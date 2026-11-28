@@ -17,7 +17,8 @@ var (
 	// ErrEpicGamesStoreAuthCodeMissing: no auth code was given.
 	ErrEpicGamesStoreAuthCodeMissing = errors.New("epic games store: auth code is required")
 	// ErrEpicGamesStoreSignInFailed: legendary did not sign in with the code.
-	// The error's message is only legendary's reason.
+	// The error's message is only legendary's reason, for the log rather than
+	// the user; it never carries the code.
 	ErrEpicGamesStoreSignInFailed = errors.New("epic games store: sign-in failed")
 	// ErrEpicGamesStoreNoAccount: legendary signed in but left no account
 	// behind (no user.json).

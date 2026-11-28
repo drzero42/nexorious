@@ -101,7 +101,7 @@ func TestTokenRequestError_OmitsCredentials(t *testing.T) {
 				t.Fatal("expected an error from an unreachable token endpoint")
 			}
 			msg := err.Error()
-			for _, leak := range []string{"secret-auth-code", "secret-refresh-token", "client_secret", "?"} {
+			for _, leak := range []string{"secret-auth-code", "secret-refresh-token", "client_secret", "code=", "refresh_token="} {
 				if strings.Contains(msg, leak) {
 					t.Errorf("error %q contains %q", msg, leak)
 				}

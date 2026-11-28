@@ -272,7 +272,7 @@ func TestConnectEpicGamesStore(t *testing.T) {
 	}{
 		{name: "legendary not configured", workDir: "", code: "good", want: ErrEpicGamesStoreNotConfigured, wantReason: "epic games store: legendary is not configured"},
 		{name: "no code", workDir: t.TempDir(), code: "", want: ErrEpicGamesStoreAuthCodeMissing, wantReason: "epic games store: auth code is required"},
-		{name: "legendary rejects the code", workDir: t.TempDir(), code: "bad", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: legendary auth --code bad: auth failed"},
+		{name: "legendary rejects the code", workDir: t.TempDir(), code: "secret-bad-code", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: legendary auth: auth failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -284,6 +284,9 @@ func TestConnectEpicGamesStore(t *testing.T) {
 			}
 			if !strings.HasPrefix(err.Error(), tc.wantReason) {
 				t.Errorf("message %q, want it to start with %q", err, tc.wantReason)
+			}
+			if tc.code != "" && strings.Contains(err.Error(), tc.code) {
+				t.Errorf("message %q carries the auth code (#1528)", err)
 			}
 			if connected(t, conns, userID, "epic-games-store") {
 				t.Error("a rejected sign-in was stored")

@@ -326,7 +326,8 @@ func isAuthError(err error) bool {
 
 // runLegendary executes legendary with the given args, setting XDG_CONFIG_HOME
 // to the session directory. Returns stdout on success, or an error wrapping
-// stderr on non-zero exit.
+// stderr on non-zero exit. The error names only the subcommand: the other
+// args can carry the user's auth code (#1528).
 func (s *session) runLegendary(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "legendary", args...) //nolint:gosec // fixed binary; args are internally-constructed legendary subcommands, not user input
 	cmd.Env = append(os.Environ(), "XDG_CONFIG_HOME="+s.dir)
@@ -334,9 +335,9 @@ func (s *session) runLegendary(ctx context.Context, args ...string) ([]byte, err
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			return nil, fmt.Errorf("epic: legendary %s: %s", strings.Join(args, " "), strings.TrimSpace(string(exitErr.Stderr)))
+			return nil, fmt.Errorf("epic: legendary %s: %s", args[0], strings.TrimSpace(string(exitErr.Stderr)))
 		}
-		return nil, fmt.Errorf("epic: legendary %s: %w", strings.Join(args, " "), err)
+		return nil, fmt.Errorf("epic: legendary %s: %w", args[0], err)
 	}
 	return out, nil
 }

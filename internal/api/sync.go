@@ -682,7 +682,9 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	case errors.Is(err, storefront.ErrEpicGamesStoreAuthCodeMissing):
 		return echo.NewHTTPError(http.StatusBadRequest, "auth_code is required")
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInFailed):
-		return echo.NewHTTPError(http.StatusBadRequest, "epic auth failed: "+err.Error())
+		// legendary's reason is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "epic: sign-in failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
+		return echo.NewHTTPError(http.StatusBadRequest, "epic auth failed")
 	case errors.Is(err, storefront.ErrEpicGamesStoreNoAccount):
 		slog.ErrorContext(c.Request().Context(), "epic: no account after sign-in", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
 		return echo.NewHTTPError(http.StatusInternalServerError, "epic: user.json missing after auth")
