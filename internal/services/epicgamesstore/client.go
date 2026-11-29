@@ -163,7 +163,10 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 	}
 	info, err := s.readUserJSON()
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, fmt.Errorf("%w: %s", ErrCodeRejected, legendaryErrorLines(stderr))
+		if reason := legendaryErrorLines(stderr); reason != "" {
+			return nil, nil, fmt.Errorf("%w: %s", ErrCodeRejected, reason)
+		}
+		return nil, nil, ErrCodeRejected
 	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("epic: read user.json after auth: %w", err)
