@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/logging"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
@@ -1827,8 +1829,11 @@ func TestListExternalGames_NoPlatforms_ReturnsEmptyArray(t *testing.T) {
 
 // ─── Epic connection-handler tests ────────────────────────────────────────────
 
-// fakeLegendary puts a stand-in legendary on PATH: `auth --code good` signs
-// in as EpicTester, any other code fails. It returns the argument lists
+// fakeLegendary puts a stand-in legendary on PATH that behaves like legendary
+// 0.20.34: `auth --code good` signs in as EpicTester, `auth --code crash`
+// crashes (non-zero exit), `auth --code hang` waits to be killed, and any
+// other code is refused the way legendary refuses it: logged to stderr, exit
+// 0, no user.json. It returns the argument lists
 // legendary was run with.
 func fakeLegendary(t *testing.T) func() []string {
 	t.Helper()
@@ -1844,8 +1849,23 @@ if [ "$1" = auth ] && [ "$3" = good ]; then
   echo '{"displayName":"EpicTester","account_id":"acct-123"}' > "$XDG_CONFIG_HOME/legendary/user.json"
   exit 0
 fi
-echo "auth failed" >&2
-exit 1
+if [ "$1" != auth ]; then
+  echo "unsupported" >&2
+  exit 1
+fi
+if [ "$3" = hang ]; then
+  exec sleep 30
+fi
+if [ "$3" = crash ]; then
+  echo "Traceback (most recent call last):" >&2
+  echo "requests.exceptions.ConnectionError: api.legendary.gl unreachable" >&2
+  exit 1
+fi
+echo "[cli] INFO: Testing existing login data if present..." >&2
+echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found" >&2
+echo "[Core] ERROR: Logging in failed with InvalidCredentialsError('errors.com.epicgames.account.oauth.authorization_code_not_found'), please try again." >&2
+echo "[cli] ERROR: Login attempt failed, please see log for details." >&2
+exit 0
 `
 	if err := os.WriteFile(filepath.Join(bin, "legendary"), []byte(script), 0o700); err != nil { //nolint:gosec // test fixture must be executable
 		t.Fatal(err)
@@ -2000,6 +2020,59 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "legendary") {
 		t.Errorf("body %s echoes the cause", rec.Body.String())
+	}
+}
+
+// legendary crashing is not the code's fault (#1532).
+func TestHandleEpicGamesStoreConnect_500WhenLegendaryCrashes(t *testing.T) {
+	truncateAllTables(t)
+	fakeLegendary(t)
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	_, token := setupTagUser(t, testDB, e, "epic-conn-crash")
+
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "crash"}, token)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A client that goes away mid-sign-in is not a server fault: it is logged at
+// info, not error (#1532).
+func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
+	truncateAllTables(t)
+	calls := fakeLegendary(t)
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	_, token := setupTagUser(t, testDB, e, "epic-conn-abandoned")
+
+	logs := &syncBuffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewJSONHandler(logs, nil))))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		// Cancel once legendary is running, as a client hanging up would.
+		for len(calls()) == 0 && ctx.Err() == nil {
+			time.Sleep(10 * time.Millisecond)
+		}
+		cancel()
+	}()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPut, "/api/sync/epic-games-store/connection", strings.NewReader(`{"auth_code":"hang"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+
+	if rec.Code >= 500 {
+		t.Errorf("status %d, want a non-fault status", rec.Code)
+	}
+	out := logs.String()
+	if !strings.Contains(out, `"msg":"epic: sign-in abandoned"`) {
+		t.Errorf("no abandoned-sign-in log in %s", out)
+	}
+	if strings.Contains(out, `"level":"ERROR"`) {
+		t.Errorf("abandoned sign-in logged an error: %s", out)
 	}
 }
 

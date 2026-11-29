@@ -10,25 +10,24 @@ import (
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
 
-// The ways ConnectEpicGamesStore rejects a sign-in. Nothing is stored after
-// any of them.
+// The ways ConnectEpicGamesStore fails: it rejects the request (not
+// configured, no code), Epic rejects the code, or the sign-in breaks on the
+// server. Nothing is stored after any of them.
 var (
 	// ErrEpicGamesStoreNotConfigured: LEGENDARY_WORK_DIR is unset, so nothing
 	// can sign in to Epic.
 	ErrEpicGamesStoreNotConfigured = errors.New("epic games store: legendary is not configured")
 	// ErrEpicGamesStoreAuthCodeMissing: no auth code was given.
 	ErrEpicGamesStoreAuthCodeMissing = errors.New("epic games store: auth code is required")
-	// ErrEpicGamesStoreSignInFailed: legendary did not sign in with the code.
-	// The error's message is only legendary's reason, for the log rather than
-	// the user; it never carries the code.
+	// ErrEpicGamesStoreSignInFailed: legendary did not sign in with the code,
+	// because Epic refused it or could not be reached; the user should get a
+	// fresh code and retry. The error's message is only legendary's reason,
+	// for the log rather than the user; it never carries the code.
 	ErrEpicGamesStoreSignInFailed = errors.New("epic games store: sign-in failed")
 	// ErrEpicGamesStoreSignInBroken: the sign-in failed on the server's side
-	// (legendary missing, its session dir or account unreadable), not because
-	// of the code. The error carries the cause, for the log.
+	// (legendary missing or crashed, its session dir or account unreadable),
+	// not because of the code. The error carries the cause, for the log.
 	ErrEpicGamesStoreSignInBroken = errors.New("epic games store: sign-in broken on the server")
-	// ErrEpicGamesStoreNoAccount: legendary signed in but left no account
-	// behind (no user.json).
-	ErrEpicGamesStoreNoAccount = errors.New("epic games store: no account after sign-in")
 )
 
 // EpicGamesStoreAccount is the Epic account a connected sign-in belongs to.
@@ -59,9 +58,6 @@ func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCod
 		return EpicGamesStoreAccount{}, reasonError{sentinel: ErrEpicGamesStoreSignInFailed, reason: err}
 	case err != nil:
 		return EpicGamesStoreAccount{}, fmt.Errorf("%w: %w", ErrEpicGamesStoreSignInBroken, err)
-	}
-	if info == nil {
-		return EpicGamesStoreAccount{}, ErrEpicGamesStoreNoAccount
 	}
 	// Epic accepted the sign-in; storing it does not depend on the caller
 	// still waiting.
