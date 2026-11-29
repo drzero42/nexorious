@@ -685,12 +685,14 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 		// legendary's reason is logged, not echoed (#1528).
 		slog.WarnContext(c.Request().Context(), "epic: sign-in failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
 		return echo.NewHTTPError(http.StatusBadRequest, "epic auth failed")
+	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken) && c.Request().Context().Err() != nil:
+		// The client went away mid-sign-in and legendary was stopped with it;
+		// nobody reads the answer, which is a 4xx so it never counts as a fault.
+		slog.InfoContext(c.Request().Context(), "epic: sign-in abandoned", logging.KeyErr, err, logging.KeySource, "epic-games-store")
+		return echo.NewHTTPError(http.StatusRequestTimeout, "Epic sign-in was cancelled")
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken):
 		slog.ErrorContext(c.Request().Context(), "epic: sign-in broken on the server", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryConfig))
 		return echo.NewHTTPError(http.StatusInternalServerError, "Epic sign-in failed on the server; see the server log")
-	case errors.Is(err, storefront.ErrEpicGamesStoreNoAccount):
-		slog.ErrorContext(c.Request().Context(), "epic: no account after sign-in", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusInternalServerError, "epic: user.json missing after auth")
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "epic: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Epic connection")

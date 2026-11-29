@@ -153,15 +153,21 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 		return nil, nil, err
 	}
 	defer closeSession(ctx, s)
-	if _, err := s.runLegendary(ctx, "auth", "--code", authCode); err != nil {
-		// legendary ran and said no: the code. Anything else, or a cancelled
-		// request, is not the code's fault.
-		if exit, ok := errors.AsType[*legendaryExitError](err); ok && ctx.Err() == nil {
-			return nil, nil, fmt.Errorf("%w: %s", ErrCodeRejected, exit.stderr)
-		}
+	// legendary catches a refused code (and an Epic it cannot reach), logs
+	// why to stderr and exits 0 without writing user.json; only a crash exits
+	// non-zero. So a non-zero exit is the server's fault, and a clean exit
+	// with no user.json is the code's.
+	_, stderr, err := s.runLegendary(ctx, "auth", "--code", authCode)
+	if err != nil {
 		return nil, nil, err
 	}
 	info, err := s.readUserJSON()
+	if errors.Is(err, fs.ErrNotExist) {
+		if reason := legendaryErrorLines(stderr); reason != "" {
+			return nil, nil, fmt.Errorf("%w: %s", ErrCodeRejected, reason)
+		}
+		return nil, nil, ErrCodeRejected
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("epic: read user.json after auth: %w", err)
 	}
@@ -176,7 +182,7 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 // and streams results to onBatch. The caller is responsible for restoring the
 // snapshot before calling this method and capturing it afterward.
 func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error {
-	out, err := s.runLegendary(ctx, "list", "--json")
+	out, _, err := s.runLegendary(ctx, "list", "--json")
 	if err != nil {
 		if isAuthError(err) {
 			return ErrAuthFailed
@@ -315,9 +321,10 @@ func (s *session) CaptureSnapshot() (map[string]string, error) {
 	return snapshot, nil
 }
 
-// ErrCodeRejected is returned by Authenticate when legendary ran and refused
-// the auth code; the error carries legendary's reason, never the code. Every
-// other Authenticate error is a fault on the server's side.
+// ErrCodeRejected is returned by Authenticate when legendary ran, did not sign
+// in and exited cleanly: Epic refused the code or could not be reached. The
+// error carries legendary's reason, never the code. Every other Authenticate
+// error is a fault on the server's side.
 var ErrCodeRejected = errors.New("epic: legendary rejected the auth code")
 
 // ErrAuthFailed is returned by GetLibrary when the legendary CLI exits with
@@ -334,7 +341,8 @@ func isAuthError(err error) bool {
 		strings.Contains(msg, "please login")
 }
 
-// legendaryExitError is legendary exiting non-zero: it ran and refused.
+// legendaryExitError is legendary exiting non-zero: it crashed, or (for a
+// subcommand other than auth) refused.
 type legendaryExitError struct{ subcommand, stderr string }
 
 func (e *legendaryExitError) Error() string {
@@ -342,20 +350,40 @@ func (e *legendaryExitError) Error() string {
 }
 
 // runLegendary executes `legendary <subcommand> <args>`, setting
-// XDG_CONFIG_HOME to the session directory. Returns stdout on success, a
-// *legendaryExitError with stderr on non-zero exit, or the exec error. Errors
-// name only the subcommand: args can carry the user's auth code (#1528).
-func (s *session) runLegendary(ctx context.Context, subcommand string, args ...string) ([]byte, error) {
+// XDG_CONFIG_HOME to the session directory. It returns stdout and stderr on
+// success, a *legendaryExitError with stderr on non-zero exit, or the exec
+// error. Errors name only the subcommand: args can carry the user's auth code
+// (#1528).
+func (s *session) runLegendary(ctx context.Context, subcommand string, args ...string) (stdout, stderr []byte, err error) {
 	cmd := exec.CommandContext(ctx, "legendary", append([]string{subcommand}, args...)...) //nolint:gosec // fixed binary; args are internally-constructed legendary subcommands, not user input
 	cmd.Env = append(os.Environ(), "XDG_CONFIG_HOME="+s.dir)
+	var errBuf bytes.Buffer
+	cmd.Stderr = &errBuf
 	out, err := cmd.Output()
 	if err != nil {
-		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-			return nil, &legendaryExitError{subcommand: subcommand, stderr: strings.TrimSpace(string(exitErr.Stderr))}
+		if exitErr := (*exec.ExitError)(nil); errors.As(err, &exitErr) {
+			return nil, nil, &legendaryExitError{subcommand: subcommand, stderr: strings.TrimSpace(errBuf.String())}
 		}
-		return nil, fmt.Errorf("epic: legendary %s: %w", subcommand, err)
+		return nil, nil, fmt.Errorf("epic: legendary %s: %w", subcommand, err)
 	}
-	return out, nil
+	return out, errBuf.Bytes(), nil
+}
+
+// legendaryErrorLines returns the ERROR and CRITICAL lines of legendary's
+// log output, which say why it failed, joined by "; ". Without any it
+// returns the whole output, trimmed.
+func legendaryErrorLines(stderr []byte) string {
+	var lines []string
+	for line := range strings.SplitSeq(string(stderr), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.Contains(line, "] ERROR: ") || strings.Contains(line, "] CRITICAL: ") {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) == 0 {
+		return strings.TrimSpace(string(stderr))
+	}
+	return strings.Join(lines, "; ")
 }
 
 type userJSON struct {
