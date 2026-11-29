@@ -9,13 +9,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
+	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
@@ -236,46 +236,12 @@ func TestConnectGOG(t *testing.T) {
 	})
 }
 
-// fakeLegendary puts a stand-in legendary on PATH that behaves like legendary
-// 0.20.34: `auth --code good` signs in as Player, `auth --code crash` crashes
-// (non-zero exit), and any other code is refused the way legendary refuses it:
-// logged to stderr, exit 0, no user.json.
-func fakeLegendary(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("fake legendary is a shell script")
-	}
-	bin := t.TempDir()
-	script := `#!/bin/sh
-if [ "$1" = auth ] && [ "$3" = good ]; then
-  mkdir -p "$XDG_CONFIG_HOME/legendary"
-  echo '{"displayName":"Player","account_id":"acct"}' > "$XDG_CONFIG_HOME/legendary/user.json"
-  exit 0
-fi
-if [ "$1" != auth ]; then
-  echo "unsupported" >&2
-  exit 1
-fi
-if [ "$3" = crash ]; then
-  echo "Traceback (most recent call last):" >&2
-  echo "requests.exceptions.ConnectionError: api.legendary.gl unreachable" >&2
-  exit 1
-fi
-echo "[cli] INFO: Testing existing login data if present..." >&2
-echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found" >&2
-echo "[Core] ERROR: Logging in failed with InvalidCredentialsError('errors.com.epicgames.account.oauth.authorization_code_not_found'), please try again." >&2
-echo "[cli] ERROR: Login attempt failed, please see log for details." >&2
-exit 0
-`
-	if err := os.WriteFile(filepath.Join(bin, "legendary"), []byte(script), 0o700); err != nil { //nolint:gosec // test fixture must be executable
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
+// epicAccount is the account the fake legendary signs in as.
+var epicAccount = epictest.Account{DisplayName: "Player", AccountID: "acct"}
 
 func TestConnectEpicGamesStore(t *testing.T) {
 	ctx := context.Background()
-	fakeLegendary(t)
+	epictest.Install(t, epicAccount)
 
 	for _, tc := range []struct {
 		name       string
@@ -284,7 +250,7 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		want       error
 		wantReason string // the start of the message
 	}{
-		{name: "legendary not configured", workDir: "", code: "good", want: ErrEpicGamesStoreNotConfigured, wantReason: "epic games store: legendary is not configured"},
+		{name: "legendary not configured", workDir: "", code: epictest.CodeGood, want: ErrEpicGamesStoreNotConfigured, wantReason: "epic games store: legendary is not configured"},
 		{name: "no code", workDir: t.TempDir(), code: "", want: ErrEpicGamesStoreAuthCodeMissing, wantReason: "epic games store: auth code is required"},
 		{name: "legendary rejects the code", workDir: t.TempDir(), code: "secret-bad-code", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: legendary rejected the auth code: [EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found"},
 	} {
@@ -314,8 +280,8 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		name, code string
 		noPath     bool
 	}{
-		{name: "legendary missing", code: "good", noPath: true},
-		{name: "legendary crashes", code: "crash"}, // #1532
+		{name: "legendary missing", code: epictest.CodeGood, noPath: true},
+		{name: "legendary crashes", code: epictest.CodeCrash}, // #1532
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -338,15 +304,15 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		truncateAllTables(t)
 		userID := seedUser(t)
 		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
-		account, err := conns.ConnectEpicGamesStore(ctx, userID, "good")
+		account, err := conns.ConnectEpicGamesStore(ctx, userID, epictest.CodeGood)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (EpicGamesStoreAccount{DisplayName: "Player", AccountID: "acct"}); account != want {
+		if want := (EpicGamesStoreAccount{DisplayName: epicAccount.DisplayName, AccountID: epicAccount.AccountID}); account != want {
 			t.Errorf("account = %+v, want %+v", account, want)
 		}
 		snapshot := loadedAs[map[string]string](t, conns, userID, "epic-games-store")
-		if !strings.Contains(snapshot["user.json"], `"displayName":"Player"`) {
+		if !strings.Contains(snapshot["user.json"], `"displayName":"`+epicAccount.DisplayName+`"`) {
 			t.Errorf("stored snapshot %v, want legendary's user.json", snapshot)
 		}
 	})
