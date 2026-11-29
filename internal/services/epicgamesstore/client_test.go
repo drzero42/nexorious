@@ -5,10 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 )
 
 func openTestSession(t *testing.T) *session {
@@ -31,47 +32,10 @@ func sessionDirs(t *testing.T, workDir string) []string {
 	return matches
 }
 
-// fakeLegendary puts a stand-in legendary on PATH that behaves like legendary
-// 0.20.34: `auth --code good` writes user.json into $XDG_CONFIG_HOME/legendary,
-// `auth --code crash` crashes (non-zero exit), and any other code is refused
-// the way legendary refuses it: logged to stderr, exit 0, no user.json.
-func fakeLegendary(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("fake legendary is a shell script")
-	}
-	bin := t.TempDir()
-	script := `#!/bin/sh
-if [ "$1" = auth ] && [ "$3" = good ]; then
-  mkdir -p "$XDG_CONFIG_HOME/legendary"
-  echo '{"displayName":"Player","account_id":"acct"}' > "$XDG_CONFIG_HOME/legendary/user.json"
-  exit 0
-fi
-if [ "$1" != auth ]; then
-  echo "unsupported" >&2
-  exit 1
-fi
-if [ "$3" = crash ]; then
-  echo "Traceback (most recent call last):" >&2
-  echo "requests.exceptions.ConnectionError: api.legendary.gl unreachable" >&2
-  exit 1
-fi
-echo "[cli] INFO: Testing existing login data if present..." >&2
-echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found" >&2
-echo "[Core] ERROR: Logging in failed with InvalidCredentialsError('errors.com.epicgames.account.oauth.authorization_code_not_found'), please try again." >&2
-echo "[cli] ERROR: Login attempt failed, please see log for details." >&2
-exit 0
-`
-	if err := os.WriteFile(filepath.Join(bin, "legendary"), []byte(script), 0o700); err != nil { //nolint:gosec // test fixture must be executable
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
-
 // Files from an earlier sign-in (the legacy per-user dir, or a session a crash
 // left behind) must never end up in a new sign-in's snapshot.
 func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
-	fakeLegendary(t)
+	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
 	workDir := t.TempDir()
 	for _, dir := range []string{
 		filepath.Join(workDir, "user-1", "legendary"),
@@ -85,7 +49,7 @@ func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
 		}
 	}
 
-	info, snapshot, err := NewClient(workDir).Authenticate(context.Background(), "good")
+	info, snapshot, err := NewClient(workDir).Authenticate(context.Background(), epictest.CodeGood)
 	if err != nil {
 		t.Fatalf("Authenticate: %v", err)
 	}
@@ -100,12 +64,12 @@ func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
 // The sign-in's session dir holds credentials, so it goes whether or not the
 // sign-in succeeded.
 func TestAuthenticate_RemovesSessionDir(t *testing.T) {
-	fakeLegendary(t)
-	for _, code := range []string{"good", "bad", "crash"} {
+	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
+	for _, code := range []string{epictest.CodeGood, "bad", epictest.CodeCrash} {
 		t.Run(code, func(t *testing.T) {
 			workDir := t.TempDir()
 			_, _, err := NewClient(workDir).Authenticate(context.Background(), code)
-			if (err != nil) != (code != "good") {
+			if (err != nil) != (code != epictest.CodeGood) {
 				t.Fatalf("Authenticate(%s) err = %v", code, err)
 			}
 			if left := sessionDirs(t, workDir); len(left) != 0 {
@@ -119,7 +83,7 @@ func TestAuthenticate_RemovesSessionDir(t *testing.T) {
 // when it crashes, so the exit status splits the user's fault from the
 // server's the opposite way to what it suggests (#1532).
 func TestAuthenticate_ClassifiesFailures(t *testing.T) {
-	fakeLegendary(t)
+	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
 
 	t.Run("refused code", func(t *testing.T) {
 		_, _, err := NewClient(t.TempDir()).Authenticate(context.Background(), "secret-bad-code")
@@ -141,7 +105,7 @@ func TestAuthenticate_ClassifiesFailures(t *testing.T) {
 	})
 
 	t.Run("crash", func(t *testing.T) {
-		_, _, err := NewClient(t.TempDir()).Authenticate(context.Background(), "crash")
+		_, _, err := NewClient(t.TempDir()).Authenticate(context.Background(), epictest.CodeCrash)
 		if err == nil || errors.Is(err, ErrCodeRejected) {
 			t.Fatalf("err = %v, want a server-side error", err)
 		}
@@ -149,7 +113,7 @@ func TestAuthenticate_ClassifiesFailures(t *testing.T) {
 
 	t.Run("missing", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
-		_, _, err := NewClient(t.TempDir()).Authenticate(context.Background(), "good")
+		_, _, err := NewClient(t.TempDir()).Authenticate(context.Background(), epictest.CodeGood)
 		if err == nil || errors.Is(err, ErrCodeRejected) {
 			t.Fatalf("err = %v, want a server-side error", err)
 		}

@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +26,7 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
+	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
@@ -1829,59 +1829,8 @@ func TestListExternalGames_NoPlatforms_ReturnsEmptyArray(t *testing.T) {
 
 // ─── Epic connection-handler tests ────────────────────────────────────────────
 
-// fakeLegendary puts a stand-in legendary on PATH that behaves like legendary
-// 0.20.34: `auth --code good` signs in as EpicTester, `auth --code crash`
-// crashes (non-zero exit), `auth --code hang` waits to be killed, and any
-// other code is refused the way legendary refuses it: logged to stderr, exit
-// 0, no user.json. It returns the argument lists
-// legendary was run with.
-func fakeLegendary(t *testing.T) func() []string {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("fake legendary is a shell script")
-	}
-	bin := t.TempDir()
-	calls := filepath.Join(bin, "calls")
-	script := `#!/bin/sh
-echo "$@" >> "` + calls + `"
-if [ "$1" = auth ] && [ "$3" = good ]; then
-  mkdir -p "$XDG_CONFIG_HOME/legendary"
-  echo '{"displayName":"EpicTester","account_id":"acct-123"}' > "$XDG_CONFIG_HOME/legendary/user.json"
-  exit 0
-fi
-if [ "$1" != auth ]; then
-  echo "unsupported" >&2
-  exit 1
-fi
-if [ "$3" = hang ]; then
-  exec sleep 30
-fi
-if [ "$3" = crash ]; then
-  echo "Traceback (most recent call last):" >&2
-  echo "requests.exceptions.ConnectionError: api.legendary.gl unreachable" >&2
-  exit 1
-fi
-echo "[cli] INFO: Testing existing login data if present..." >&2
-echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.oauth.authorization_code_not_found" >&2
-echo "[Core] ERROR: Logging in failed with InvalidCredentialsError('errors.com.epicgames.account.oauth.authorization_code_not_found'), please try again." >&2
-echo "[cli] ERROR: Login attempt failed, please see log for details." >&2
-exit 0
-`
-	if err := os.WriteFile(filepath.Join(bin, "legendary"), []byte(script), 0o700); err != nil { //nolint:gosec // test fixture must be executable
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return func() []string {
-		data, err := os.ReadFile(calls) //nolint:gosec // test-owned temp path
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.Split(strings.TrimSpace(string(data)), "\n")
-	}
-}
+// epicAccount is the account the fake legendary signs in as.
+var epicAccount = epictest.Account{DisplayName: "EpicTester", AccountID: "acct-123"}
 
 // newSyncTestAppWithEpicGamesStore builds the sync app with an Epic client.
 // Used by the Epic connection tests.
@@ -1962,7 +1911,7 @@ func newSyncTestAppWithGOG(t *testing.T, gog *gogsvc.Client) interface {
 
 func TestHandleEpicGamesStoreConnect_503WhenNotConfigured(t *testing.T) {
 	truncateAllTables(t)
-	calls := fakeLegendary(t)
+	legendary := epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(""))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-503")
 
@@ -1970,14 +1919,14 @@ func TestHandleEpicGamesStoreConnect_503WhenNotConfigured(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if got := calls(); got != nil {
+	if got := legendary.Calls(); got != nil {
 		t.Errorf("legendary must not run when not configured, ran %q", got)
 	}
 }
 
 func TestHandleEpicGamesStoreConnect_400OnMissingAuthCode(t *testing.T) {
 	truncateAllTables(t)
-	calls := fakeLegendary(t)
+	legendary := epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-400")
 
@@ -1985,14 +1934,14 @@ func TestHandleEpicGamesStoreConnect_400OnMissingAuthCode(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
-	if got := calls(); got != nil {
+	if got := legendary.Calls(); got != nil {
 		t.Errorf("legendary must not run when auth_code missing, ran %q", got)
 	}
 }
 
 func TestHandleEpicGamesStoreConnect_400OnAuthError(t *testing.T) {
 	truncateAllTables(t)
-	fakeLegendary(t)
+	epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-auth-fail")
 
@@ -2014,7 +1963,7 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-no-legendary")
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "good"}, token)
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeGood}, token)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2026,11 +1975,11 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
 // legendary crashing is not the code's fault (#1532).
 func TestHandleEpicGamesStoreConnect_500WhenLegendaryCrashes(t *testing.T) {
 	truncateAllTables(t)
-	fakeLegendary(t)
+	epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-crash")
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "crash"}, token)
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeCrash}, token)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2040,7 +1989,7 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryCrashes(t *testing.T) {
 // info, not error (#1532).
 func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 	truncateAllTables(t)
-	calls := fakeLegendary(t)
+	legendary := epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-abandoned")
 
@@ -2053,12 +2002,12 @@ func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 	defer cancel()
 	go func() {
 		// Cancel once legendary is running, as a client hanging up would.
-		for len(calls()) == 0 && ctx.Err() == nil {
+		for len(legendary.Calls()) == 0 && ctx.Err() == nil {
 			time.Sleep(10 * time.Millisecond)
 		}
 		cancel()
 	}()
-	req := httptest.NewRequestWithContext(ctx, http.MethodPut, "/api/sync/epic-games-store/connection", strings.NewReader(`{"auth_code":"hang"}`))
+	req := httptest.NewRequestWithContext(ctx, http.MethodPut, "/api/sync/epic-games-store/connection", strings.NewReader(`{"auth_code":"`+epictest.CodeHang+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
 	rec := httptest.NewRecorder()
@@ -2078,11 +2027,11 @@ func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 
 func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	truncateAllTables(t)
-	fakeLegendary(t)
+	epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	userID, token := setupTagUser(t, testDB, e, "epic-conn-ok")
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "good"}, token)
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeGood}, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
