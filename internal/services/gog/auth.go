@@ -110,14 +110,21 @@ func (c *Client) RefreshToken(ctx context.Context, refreshToken string) (*TokenR
 
 func (c *Client) postToken(ctx context.Context, form url.Values) (*TokenResponse, error) {
 	// GOG's token endpoint uses GET with query parameters, not POST with form body.
+	endpoint := c.tokenBase + "/token"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.tokenBase+"/token?"+form.Encode(), nil)
+		endpoint+"?"+form.Encode(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("gog: build token request: %w", err)
+		// Never the URL: its query holds the credentials (#1528).
+		return nil, errors.New("gog: build token request: invalid token URL")
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		// The client's *url.Error quotes the request URL, whose query holds
+		// the client secret and the code or refresh token (#1528).
+		if uerr, ok := errors.AsType[*url.Error](err); ok {
+			uerr.URL = endpoint
+		}
 		return nil, fmt.Errorf("gog: token request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()

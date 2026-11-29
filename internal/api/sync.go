@@ -682,7 +682,12 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	case errors.Is(err, storefront.ErrEpicGamesStoreAuthCodeMissing):
 		return echo.NewHTTPError(http.StatusBadRequest, "auth_code is required")
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInFailed):
-		return echo.NewHTTPError(http.StatusBadRequest, "epic auth failed: "+err.Error())
+		// legendary's reason is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "epic: sign-in failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
+		return echo.NewHTTPError(http.StatusBadRequest, "epic auth failed")
+	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken):
+		slog.ErrorContext(c.Request().Context(), "epic: sign-in broken on the server", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryConfig))
+		return echo.NewHTTPError(http.StatusInternalServerError, "Epic sign-in failed on the server; see the server log")
 	case errors.Is(err, storefront.ErrEpicGamesStoreNoAccount):
 		slog.ErrorContext(c.Request().Context(), "epic: no account after sign-in", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
 		return echo.NewHTTPError(http.StatusInternalServerError, "epic: user.json missing after auth")
@@ -1228,8 +1233,9 @@ func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 		// The message is only the reason, worded for the user.
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	case errors.Is(err, storefront.ErrGOGSignInFailed):
-		// The message is only GOG's answer (#1528).
-		return echo.NewHTTPError(http.StatusBadRequest, "gog auth failed: "+err.Error())
+		// GOG's answer is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "gog: code exchange failed", logging.KeyErr, err, logging.KeySource, "gog", logging.Cat(logging.CategoryExternalAPI))
+		return echo.NewHTTPError(http.StatusBadRequest, "gog auth failed")
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "gog: persist credentials failed", logging.KeyErr, err, logging.KeySource, "gog", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist GOG connection")

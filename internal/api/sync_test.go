@@ -1976,12 +1976,30 @@ func TestHandleEpicGamesStoreConnect_400OnAuthError(t *testing.T) {
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 	_, token := setupTagUser(t, testDB, e, "epic-conn-auth-fail")
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "bad"}, token)
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "secret-bad-code"}, token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if want := `"epic auth failed: epic: legendary auth --code bad: auth failed"`; !strings.Contains(rec.Body.String(), want) {
-		t.Errorf("body %s, want message %s", rec.Body.String(), want)
+	// legendary's reason and the code are logged, not echoed (#1528).
+	if want := `{"message":"epic auth failed"}`; !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("body %s, want %s", rec.Body.String(), want)
+	}
+}
+
+// A sign-in that breaks on the server's side answers 500, not the 400 that
+// tells the user their code was wrong (#1528).
+func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
+	truncateAllTables(t)
+	t.Setenv("PATH", t.TempDir())
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	_, token := setupTagUser(t, testDB, e, "epic-conn-no-legendary")
+
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "good"}, token)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "legendary") {
+		t.Errorf("body %s echoes the cause", rec.Body.String())
 	}
 }
 
@@ -2988,17 +3006,19 @@ func TestGOGConnection_NoClient(t *testing.T) {
 	}
 }
 
-// Each GOG connect rejection answers 400 with the message it always had.
+// Each GOG connect rejection answers 400 with its message; GOG's own answer
+// to a failed exchange is logged, not echoed (#1528).
 func TestGOGConnect_RejectionMessages(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		body     map[string]any
-		status   int // what GOG's token endpoint answers
-		wantBody string
+		name           string
+		body           map[string]any
+		status         int // what GOG's token endpoint answers
+		wantBody       string
+		mustNotContain string
 	}{
-		{"no code", map[string]any{}, http.StatusOK, "auth_code is required"},
-		{"not gog's login url", map[string]any{"auth_code": "https://example.com/?code=x"}, http.StatusOK, "that doesn't look like a GOG login URL"},
-		{"gog rejects the code", map[string]any{"auth_code": "bad"}, http.StatusBadRequest, "gog auth failed: gog: token HTTP 400"},
+		{"no code", map[string]any{}, http.StatusOK, "auth_code is required", ""},
+		{"not gog's login url", map[string]any{"auth_code": "https://example.com/?code=x"}, http.StatusOK, "that doesn't look like a GOG login URL", ""},
+		{"gog rejects the code", map[string]any{"auth_code": "bad"}, http.StatusBadRequest, "gog auth failed", "token HTTP"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -3009,6 +3029,9 @@ func TestGOGConnect_RejectionMessages(t *testing.T) {
 			rec := putJSONAuth(t, app, "/api/sync/gog/connection", tc.body, token)
 			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantBody) {
 				t.Errorf("got %d %s, want 400 %q", rec.Code, rec.Body.String(), tc.wantBody)
+			}
+			if tc.mustNotContain != "" && strings.Contains(rec.Body.String(), tc.mustNotContain) {
+				t.Errorf("body %s echoes GOG's answer %q", rec.Body.String(), tc.mustNotContain)
 			}
 		})
 	}
