@@ -2002,7 +2002,7 @@ func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 	defer cancel()
 	go func() {
 		// Cancel once legendary is running, as a client hanging up would.
-		for len(legendary.Calls()) == 0 && ctx.Err() == nil {
+		for !legendary.Ran() && ctx.Err() == nil {
 			time.Sleep(10 * time.Millisecond)
 		}
 		cancel()
@@ -2037,7 +2037,7 @@ func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	}
 	var resp map[string]string
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["display_name"] != "EpicTester" || resp["account_id"] != "acct-123" {
+	if resp["display_name"] != epicAccount.DisplayName || resp["account_id"] != epicAccount.AccountID {
 		t.Errorf("unexpected response body: %v", resp)
 	}
 

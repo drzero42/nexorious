@@ -12,6 +12,9 @@ import (
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 )
 
+// epicAccount is the account the fake legendary signs in as.
+var epicAccount = epictest.Account{DisplayName: "Player", AccountID: "acct"}
+
 func openTestSession(t *testing.T) *session {
 	t.Helper()
 	s, err := NewClient(t.TempDir()).openSession()
@@ -35,7 +38,7 @@ func sessionDirs(t *testing.T, workDir string) []string {
 // Files from an earlier sign-in (the legacy per-user dir, or a session a crash
 // left behind) must never end up in a new sign-in's snapshot.
 func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
-	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
+	epictest.Install(t, epicAccount)
 	workDir := t.TempDir()
 	for _, dir := range []string{
 		filepath.Join(workDir, "user-1", "legendary"),
@@ -53,8 +56,8 @@ func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Authenticate: %v", err)
 	}
-	if info.AccountID != "acct" {
-		t.Errorf("account id = %q, want acct", info.AccountID)
+	if info.AccountID != epicAccount.AccountID {
+		t.Errorf("account id = %q, want %q", info.AccountID, epicAccount.AccountID)
 	}
 	if _, ok := snapshot["stale.json"]; ok || len(snapshot) != 1 {
 		t.Errorf("snapshot = %v, want only user.json", snapshot)
@@ -64,8 +67,8 @@ func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
 // The sign-in's session dir holds credentials, so it goes whether or not the
 // sign-in succeeded.
 func TestAuthenticate_RemovesSessionDir(t *testing.T) {
-	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
-	for _, code := range []string{epictest.CodeGood, "bad", epictest.CodeCrash} {
+	epictest.Install(t, epicAccount)
+	for _, code := range []string{epictest.CodeGood, epictest.CodeRefused, epictest.CodeCrash} {
 		t.Run(code, func(t *testing.T) {
 			workDir := t.TempDir()
 			_, _, err := NewClient(workDir).Authenticate(context.Background(), code)
@@ -83,7 +86,7 @@ func TestAuthenticate_RemovesSessionDir(t *testing.T) {
 // when it crashes, so the exit status splits the user's fault from the
 // server's the opposite way to what it suggests (#1532).
 func TestAuthenticate_ClassifiesFailures(t *testing.T) {
-	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
+	epictest.Install(t, epicAccount)
 
 	t.Run("refused code", func(t *testing.T) {
 		_, _, err := NewClient(t.TempDir()).Authenticate(context.Background(), "secret-bad-code")

@@ -4,8 +4,8 @@
 // <code>`, the only command the sign-in runs: legendary refuses a code by
 // logging to stderr and exiting 0 without writing user.json, and exits
 // non-zero only when it crashes. When legendary's behaviour changes, change it
-// here, so every test runs against the same legendary. Only test code imports
-// this package.
+// here, so every test runs against the same legendary. It is meant for test
+// code only; nothing enforces that.
 package epictest
 
 import (
@@ -18,7 +18,9 @@ import (
 	"testing"
 )
 
-// The codes the fake answers. Any other code is refused.
+// The codes the fake answers. Any code but CodeGood, CodeCrash and CodeHang is
+// refused, so a test may use its own refused code, e.g. to check the code is
+// not echoed.
 const (
 	// CodeGood signs in as the Account passed to Install.
 	CodeGood = "good"
@@ -26,6 +28,9 @@ const (
 	CodeCrash = "crash"
 	// CodeHang never returns; legendary runs until it is killed.
 	CodeHang = "hang"
+	// CodeRefused is refused the way legendary refuses a code: its failure
+	// lines on stderr, exit 0, no user.json.
+	CodeRefused = "refused"
 )
 
 // Account is the Epic account a good code signs in as.
@@ -36,7 +41,7 @@ type Account struct {
 
 // Legendary is a fake legendary installed on PATH.
 type Legendary struct {
-	t     *testing.T
+	tb    testing.TB
 	calls string
 }
 
@@ -49,15 +54,15 @@ if [ "$1" != auth ]; then
   echo "unsupported" >&2
   exit 1
 fi
-if [ "$3" = good ]; then
+if [ "$3" = ` + CodeGood + ` ]; then
   mkdir -p "$XDG_CONFIG_HOME/legendary"
   cp "$here/user.json" "$XDG_CONFIG_HOME/legendary/user.json"
   exit 0
 fi
-if [ "$3" = hang ]; then
+if [ "$3" = ` + CodeHang + ` ]; then
   exec sleep 30
 fi
-if [ "$3" = crash ]; then
+if [ "$3" = ` + CodeCrash + ` ]; then
   echo "Traceback (most recent call last):" >&2
   echo "requests.exceptions.ConnectionError: api.legendary.gl unreachable" >&2
   exit 1
@@ -72,7 +77,7 @@ exit 0
 // Install puts a fake legendary on PATH for the rest of the test, signing in
 // as account on CodeGood. It skips the test on Windows, where the fake, a
 // shell script, cannot run.
-func Install(t *testing.T, account Account) *Legendary {
+func Install(t testing.TB, account Account) *Legendary {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("fake legendary is a shell script")
@@ -89,19 +94,27 @@ func Install(t *testing.T, account Account) *Legendary {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return &Legendary{t: t, calls: filepath.Join(bin, "calls")}
+	return &Legendary{tb: t, calls: filepath.Join(bin, "calls")}
+}
+
+// Ran reports whether legendary has been run. Unlike Calls it never fails the
+// test, so it is safe to call from another goroutine.
+func (l *Legendary) Ran() bool {
+	_, err := os.Stat(l.calls)
+	return err == nil
 }
 
 // Calls returns the argument list of each run of legendary, joined by spaces,
-// in order; nil if it never ran.
+// in order; nil if it never ran. It fails the test on a read error, so call it
+// from the test's goroutine.
 func (l *Legendary) Calls() []string {
-	l.t.Helper()
+	l.tb.Helper()
 	data, err := os.ReadFile(l.calls)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		l.t.Fatal(err)
+		l.tb.Fatal(err)
 	}
 	return strings.Split(strings.TrimSpace(string(data)), "\n")
 }

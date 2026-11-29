@@ -236,9 +236,12 @@ func TestConnectGOG(t *testing.T) {
 	})
 }
 
+// epicAccount is the account the fake legendary signs in as.
+var epicAccount = epictest.Account{DisplayName: "Player", AccountID: "acct"}
+
 func TestConnectEpicGamesStore(t *testing.T) {
 	ctx := context.Background()
-	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
+	epictest.Install(t, epicAccount)
 
 	for _, tc := range []struct {
 		name       string
@@ -305,11 +308,11 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (EpicGamesStoreAccount{DisplayName: "Player", AccountID: "acct"}); account != want {
+		if want := (EpicGamesStoreAccount{DisplayName: epicAccount.DisplayName, AccountID: epicAccount.AccountID}); account != want {
 			t.Errorf("account = %+v, want %+v", account, want)
 		}
 		snapshot := loadedAs[map[string]string](t, conns, userID, "epic-games-store")
-		if !strings.Contains(snapshot["user.json"], `"displayName":"Player"`) {
+		if !strings.Contains(snapshot["user.json"], `"displayName":"`+epicAccount.DisplayName+`"`) {
 			t.Errorf("stored snapshot %v, want legendary's user.json", snapshot)
 		}
 	})
