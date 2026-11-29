@@ -114,7 +114,8 @@ func (c *Client) postToken(ctx context.Context, form url.Values) (*TokenResponse
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		endpoint+"?"+form.Encode(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("gog: build token request: %w", err)
+		// Never the URL: its query holds the credentials (#1528).
+		return nil, errors.New("gog: build token request: invalid token URL")
 	}
 
 	resp, err := c.httpClient.Do(req)

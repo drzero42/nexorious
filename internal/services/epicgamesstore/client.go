@@ -154,6 +154,11 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 	}
 	defer closeSession(ctx, s)
 	if _, err := s.runLegendary(ctx, "auth", "--code", authCode); err != nil {
+		// legendary ran and said no: the code. Anything else, or a cancelled
+		// request, is not the code's fault.
+		if exit, ok := errors.AsType[*legendaryExitError](err); ok && ctx.Err() == nil {
+			return nil, nil, fmt.Errorf("%w: %s", ErrCodeRejected, exit.stderr)
+		}
 		return nil, nil, err
 	}
 	info, err := s.readUserJSON()
@@ -310,6 +315,11 @@ func (s *session) CaptureSnapshot() (map[string]string, error) {
 	return snapshot, nil
 }
 
+// ErrCodeRejected is returned by Authenticate when legendary ran and refused
+// the auth code; the error carries legendary's reason, never the code. Every
+// other Authenticate error is a fault on the server's side.
+var ErrCodeRejected = errors.New("epic: legendary rejected the auth code")
+
 // ErrAuthFailed is returned by GetLibrary when the legendary CLI exits with
 // an authentication-related error (session expired, not logged in, token refresh failed).
 var ErrAuthFailed = errors.New("epic: legendary authentication failed")
@@ -324,20 +334,26 @@ func isAuthError(err error) bool {
 		strings.Contains(msg, "please login")
 }
 
-// runLegendary executes legendary with the given args, setting XDG_CONFIG_HOME
-// to the session directory. Returns stdout on success, or an error wrapping
-// stderr on non-zero exit. The error names only the subcommand: the other
-// args can carry the user's auth code (#1528).
-func (s *session) runLegendary(ctx context.Context, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "legendary", args...) //nolint:gosec // fixed binary; args are internally-constructed legendary subcommands, not user input
+// legendaryExitError is legendary exiting non-zero: it ran and refused.
+type legendaryExitError struct{ subcommand, stderr string }
+
+func (e *legendaryExitError) Error() string {
+	return "epic: legendary " + e.subcommand + ": " + e.stderr
+}
+
+// runLegendary executes `legendary <subcommand> <args>`, setting
+// XDG_CONFIG_HOME to the session directory. Returns stdout on success, a
+// *legendaryExitError with stderr on non-zero exit, or the exec error. Errors
+// name only the subcommand: args can carry the user's auth code (#1528).
+func (s *session) runLegendary(ctx context.Context, subcommand string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "legendary", append([]string{subcommand}, args...)...) //nolint:gosec // fixed binary; args are internally-constructed legendary subcommands, not user input
 	cmd.Env = append(os.Environ(), "XDG_CONFIG_HOME="+s.dir)
 	out, err := cmd.Output()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return nil, fmt.Errorf("epic: legendary %s: %s", args[0], strings.TrimSpace(string(exitErr.Stderr)))
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
+			return nil, &legendaryExitError{subcommand: subcommand, stderr: strings.TrimSpace(string(exitErr.Stderr))}
 		}
-		return nil, fmt.Errorf("epic: legendary %s: %w", args[0], err)
+		return nil, fmt.Errorf("epic: legendary %s: %w", subcommand, err)
 	}
 	return out, nil
 }

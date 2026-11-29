@@ -272,7 +272,7 @@ func TestConnectEpicGamesStore(t *testing.T) {
 	}{
 		{name: "legendary not configured", workDir: "", code: "good", want: ErrEpicGamesStoreNotConfigured, wantReason: "epic games store: legendary is not configured"},
 		{name: "no code", workDir: t.TempDir(), code: "", want: ErrEpicGamesStoreAuthCodeMissing, wantReason: "epic games store: auth code is required"},
-		{name: "legendary rejects the code", workDir: t.TempDir(), code: "secret-bad-code", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: legendary auth: auth failed"},
+		{name: "legendary rejects the code", workDir: t.TempDir(), code: "secret-bad-code", want: ErrEpicGamesStoreSignInFailed, wantReason: "epic: legendary rejected the auth code: auth failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -293,6 +293,22 @@ func TestConnectEpicGamesStore(t *testing.T) {
 			}
 		})
 	}
+
+	// A sign-in that fails on the server's side is not the code's fault, so it
+	// is not a rejection (#1528).
+	t.Run("legendary missing", func(t *testing.T) {
+		truncateAllTables(t)
+		t.Setenv("PATH", t.TempDir())
+		userID := seedUser(t)
+		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
+		_, err := conns.ConnectEpicGamesStore(ctx, userID, "good")
+		if !errors.Is(err, ErrEpicGamesStoreSignInBroken) || errors.Is(err, ErrEpicGamesStoreSignInFailed) {
+			t.Fatalf("err = %v, want only %v", err, ErrEpicGamesStoreSignInBroken)
+		}
+		if connected(t, conns, userID, "epic-games-store") {
+			t.Error("a failed sign-in was stored")
+		}
+	})
 
 	t.Run("stores legendary's snapshot", func(t *testing.T) {
 		truncateAllTables(t)

@@ -1986,6 +1986,23 @@ func TestHandleEpicGamesStoreConnect_400OnAuthError(t *testing.T) {
 	}
 }
 
+// A sign-in that breaks on the server's side answers 500, not the 400 that
+// tells the user their code was wrong (#1528).
+func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
+	truncateAllTables(t)
+	t.Setenv("PATH", t.TempDir())
+	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
+	_, token := setupTagUser(t, testDB, e, "epic-conn-no-legendary")
+
+	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "good"}, token)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "legendary") {
+		t.Errorf("body %s echoes the cause", rec.Body.String())
+	}
+}
+
 func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	truncateAllTables(t)
 	fakeLegendary(t)

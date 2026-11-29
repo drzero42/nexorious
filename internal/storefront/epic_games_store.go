@@ -3,9 +3,11 @@ package storefront
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/drzero42/nexorious/internal/logging"
+	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
 
 // The ways ConnectEpicGamesStore rejects a sign-in. Nothing is stored after
@@ -20,6 +22,10 @@ var (
 	// The error's message is only legendary's reason, for the log rather than
 	// the user; it never carries the code.
 	ErrEpicGamesStoreSignInFailed = errors.New("epic games store: sign-in failed")
+	// ErrEpicGamesStoreSignInBroken: the sign-in failed on the server's side
+	// (legendary missing, its session dir or account unreadable), not because
+	// of the code. The error carries the cause, for the log.
+	ErrEpicGamesStoreSignInBroken = errors.New("epic games store: sign-in broken on the server")
 	// ErrEpicGamesStoreNoAccount: legendary signed in but left no account
 	// behind (no user.json).
 	ErrEpicGamesStoreNoAccount = errors.New("epic games store: no account after sign-in")
@@ -48,8 +54,11 @@ func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCod
 		return EpicGamesStoreAccount{}, ErrEpicGamesStoreAuthCodeMissing
 	}
 	info, snapshot, err := c.clients.Epic.Authenticate(ctx, authCode)
-	if err != nil {
+	switch {
+	case errors.Is(err, epicgamesstoresvc.ErrCodeRejected):
 		return EpicGamesStoreAccount{}, reasonError{sentinel: ErrEpicGamesStoreSignInFailed, reason: err}
+	case err != nil:
+		return EpicGamesStoreAccount{}, fmt.Errorf("%w: %w", ErrEpicGamesStoreSignInBroken, err)
 	}
 	if info == nil {
 		return EpicGamesStoreAccount{}, ErrEpicGamesStoreNoAccount
