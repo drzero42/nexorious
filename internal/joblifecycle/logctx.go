@@ -20,8 +20,8 @@ const (
 	// UserScopeItems: item lines name the item's user, Job lines name
 	// none (the store-link refresh: each item is one user's store).
 	UserScopeItems
-	// UserScopeJob: Job and item lines name the Job's user (sync, import,
-	// export).
+	// UserScopeJob: Job lines name the Job's user and item lines the item's
+	// (sync, import, export, whose items are their Job's user's).
 	UserScopeJob
 )
 
