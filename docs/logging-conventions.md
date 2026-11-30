@@ -43,7 +43,7 @@ attributes (doing so duplicates the JSON key):
 |-----------------|----------------------------------------------------|-----------|
 | `request_id`    | One HTTP request                                   | `RequestIDMiddleware` (honors inbound `X-Request-Id`, else generates) |
 | `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created; its access log line names the user only once the row has committed) via `logging.WithUserID(ctx, id)` |
-| `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)` |
+| `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)`; code logging about a Job it does not run (an API handler, a dispatch worker that just created one) seeds it the same way, per Job |
 | `river_job_id`  | River's internal job id (a Postgres sequence int)  | `logging.WorkerMiddleware` (every River job) |
 
 ### `job_id` vs `river_job_id` — they are different values
@@ -65,7 +65,8 @@ the `job_items` table, and users see. These are not the same number.
 Code that logs about one of several Jobs (a list handler, a loop over a user's
 active syncs) seeds each one on a per-Job `ctx` (`logging.WithJobID(ctx, j.ID)`),
 so the line is still found under `job_id`. That is safe only where the scope
-carries no other `job_id`, which holds for API handlers.
+carries no other `job_id`: API handlers, and a dispatch worker logging the Job it
+just created.
 
 If you log an id for a **different** entity than the user/job the code acts for
 — one the scope already holds a value for — use a distinct key: `target_user_id`
@@ -101,12 +102,13 @@ The governing rule: **if the surrounding code handles the condition and continue
 `internal/logging/keys.go` is the single source of truth. Use the `Key*` constants
 instead of string literals so keys never drift:
 
-`KeyRequestID`, `KeyJobID`, `KeyJobItemID`, `KeyRiverJobID`, `KeyTraceID`, `KeySpanID`,
+`KeyRequestID`, `KeyJobItemID`, `KeyTraceID`, `KeySpanID`,
 `KeyJobType`, `KeySource`, `KeyOperation`, `KeyExternalGameID`, `KeyExternalID`,
 `KeyDurationMS`, `KeyHost`, `KeyEndpoint`, `KeyStatus`, `KeyRoute`, `KeyOutcome`, `KeyCategory`,
 `KeyErr`, `KeyStack`, `KeyTool`.
 
-`KeyUserID` is not on the list: only the `ContextHandler` uses it (see
+`KeyUserID`, `KeyJobID` and `KeyRiverJobID` are not on the list: only
+`internal/logging` uses them, and the guard test enforces it (see
 [Correlation ids](#correlation-ids--injected-automatically-never-by-hand)).
 
 Attributes that have no constant (e.g. `"appid"`, `"backup_id"`, `"path"`) stay
