@@ -33,7 +33,7 @@ export function MobileNav() {
               <span className="sr-only">Toggle menu</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-0">
+          <SheetContent side="left" className="flex w-72 flex-col gap-0 p-0">
             <SheetHeader className="p-4 border-b">
               <SheetTitle>
                 <Link to="/games" onClick={handleNavigate} className="flex items-center gap-2">
@@ -43,7 +43,7 @@ export function MobileNav() {
               </SheetTitle>
             </SheetHeader>
 
-            <nav className="flex-1 p-4 overflow-y-auto">
+            <nav className="min-h-0 flex-1 p-4 overflow-y-auto">
               {/* Main navigation items */}
               <ul className="space-y-1">
                 {mainItems.map((item) => (
