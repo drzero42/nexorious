@@ -184,7 +184,7 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error {
 	out, _, err := s.runLegendary(ctx, "list", "--json")
 	if err != nil {
-		if refusedSignIn(err) {
+		if isSignInRefused(err) {
 			return ErrAuthFailed
 		}
 		return err
@@ -337,18 +337,18 @@ var ErrAuthFailed = errors.New("epic: legendary authentication failed")
 // from its token endpoint with a status below 500, and any 4xx without one.
 const signInRefusedLine = "Stored credentials are no longer valid! Please login again."
 
-// refusedSignIn reports whether err is legendary exiting non-zero because
+// isSignInRefused reports whether err is legendary exiting non-zero because
 // Epic refused the stored sign-in. It reads only legendary's own ERROR and
 // CRITICAL lines, so an INFO or WARNING line, a traceback, or our own error
 // text never decides it. An error that is not a *legendaryExitError
 // (legendary not on PATH, a context cancelled before it ran) never is one.
-func refusedSignIn(err error) bool {
+func isSignInRefused(err error) bool {
 	exitErr, ok := errors.AsType[*legendaryExitError](err)
 	if !ok {
 		return false
 	}
-	for _, line := range errorLines([]byte(exitErr.stderr)) {
-		if strings.HasSuffix(line, "] ERROR: "+signInRefusedLine) || strings.HasSuffix(line, "] CRITICAL: "+signInRefusedLine) {
+	for line := range strings.SplitSeq(exitErr.stderr, "\n") {
+		if msg, ok := errorMessage(line); ok && msg == signInRefusedLine {
 			return true
 		}
 	}
@@ -359,16 +359,15 @@ func refusedSignIn(err error) bool {
 // a user.json that is a JSON object whose refresh_token is a non-empty
 // string. Legendary needs nothing else from user.json to try to sign in.
 func hasRefreshToken(snapshot map[string]string) bool {
-	raw, ok := snapshot["user.json"]
+	raw, ok := snapshot[userJSONFile]
 	if !ok {
 		return false
 	}
-	var u map[string]any
+	var u userJSON
 	if err := json.Unmarshal([]byte(raw), &u); err != nil {
 		return false
 	}
-	token, ok := u["refresh_token"].(string)
-	return ok && token != ""
+	return u.RefreshToken != ""
 }
 
 // legendaryExitError is legendary exiting non-zero: it crashed, or (for a
@@ -415,21 +414,41 @@ func legendaryErrorLines(stderr []byte) string {
 func errorLines(stderr []byte) []string {
 	var lines []string
 	for line := range strings.SplitSeq(string(stderr), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.Contains(line, "] ERROR: ") || strings.Contains(line, "] CRITICAL: ") {
-			lines = append(lines, line)
+		if _, ok := errorMessage(line); ok {
+			lines = append(lines, strings.TrimSpace(line))
 		}
 	}
 	return lines
 }
 
+// errorLevelMarkers are how legendary's log lines name the ERROR and CRITICAL
+// levels, after the logger name: "[Core] ERROR: <message>".
+var errorLevelMarkers = []string{"] ERROR: ", "] CRITICAL: "}
+
+// errorMessage returns the message of an ERROR or CRITICAL line of
+// legendary's log output, and false for any other line.
+func errorMessage(line string) (string, bool) {
+	for _, marker := range errorLevelMarkers {
+		if _, msg, ok := strings.Cut(line, marker); ok {
+			return strings.TrimSpace(msg), true
+		}
+	}
+	return "", false
+}
+
+// userJSONFile is legendary's sign-in file, relative to its config directory.
+const userJSONFile = "user.json"
+
+// userJSON is the part of legendary's user.json nexorious reads. A
+// refresh_token that is not a string fails to decode.
 type userJSON struct {
-	DisplayName string `json:"displayName"`
-	AccountID   string `json:"account_id"`
+	DisplayName  string `json:"displayName"`
+	AccountID    string `json:"account_id"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 func (s *session) readUserJSON() (*EpicAccountInfo, error) {
-	path := filepath.Join(s.legendaryDir(), "user.json")
+	path := filepath.Join(s.legendaryDir(), userJSONFile)
 	data, err := os.ReadFile(path) //nolint:gosec // path is an internally-derived legendary config path, not user input
 	if err != nil {
 		return nil, fmt.Errorf("epic: read user.json: %w", err)

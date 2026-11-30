@@ -73,11 +73,13 @@ echo "$@" >> "$here/calls"
 cfg="$XDG_CONFIG_HOME/legendary"
 if [ "$1" = list ]; then
   echo "[cli] INFO: Logging in..." >&2
-  if grep -q '"refresh_token": *"` + TokenGood + `"' "$cfg/user.json" 2>/dev/null; then
+  token=$(sed -n 's/.*"refresh_token": *"\([^"]*\)".*/\1/p' "$cfg/user.json" 2>/dev/null)
+  case "$token" in
+  ` + TokenGood + `)
     echo '[{"app_name":"` + LibraryAppName + `","app_title":"Fake Game","metadata":{"namespace":"fake-ns"}}]'
     exit 0
-  fi
-  if grep -q '"refresh_token": *"` + TokenRefused + `"' "$cfg/user.json" 2>/dev/null; then
+    ;;
+  ` + TokenRefused + `)
     echo "[Core] INFO: Logging in..." >&2
     echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.auth_token.invalid_refresh_token" >&2
     echo "[Core] ERROR: Stored credentials are no longer valid! Please login again." >&2
@@ -85,13 +87,14 @@ if [ "$1" = list ]; then
     rm -f "$cfg/user.json"
     echo '{"data":{}}' > "$cfg/version.json"
     exit 1
-  fi
-  if grep -q '"refresh_token": *"` + TokenCrash + `"' "$cfg/user.json" 2>/dev/null; then
+    ;;
+  ` + TokenCrash + `)
     echo "[Core] INFO: Trying to re-use existing login session..." >&2
     echo "Traceback (most recent call last):" >&2
     echo "requests.exceptions.ConnectionError: library-service.live.use1a.on.epicgames.com unreachable" >&2
     exit 1
-  fi
+    ;;
+  esac
   echo "Traceback (most recent call last):" >&2
   echo "ValueError: No saved credentials" >&2
   exit 1

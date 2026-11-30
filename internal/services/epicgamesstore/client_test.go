@@ -494,18 +494,18 @@ ValueError: No saved credentials`, false},
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := &legendaryExitError{subcommand: "list", stderr: tc.stderr}
-			if got := refusedSignIn(err); got != tc.want {
-				t.Errorf("refusedSignIn = %v, want %v", got, tc.want)
+			if got := isSignInRefused(err); got != tc.want {
+				t.Errorf("isSignInRefused = %v, want %v", got, tc.want)
 			}
-			if got := refusedSignIn(fmt.Errorf("wrapped: %w", err)); got != tc.want {
-				t.Errorf("refusedSignIn(wrapped) = %v, want %v", got, tc.want)
+			if got := isSignInRefused(fmt.Errorf("wrapped: %w", err)); got != tc.want {
+				t.Errorf("isSignInRefused(wrapped) = %v, want %v", got, tc.want)
 			}
 		})
 	}
 
 	t.Run("not legendary's output", func(t *testing.T) {
 		err := errors.New("epic: legendary list: Stored credentials are no longer valid! Please login again.")
-		if refusedSignIn(err) {
+		if isSignInRefused(err) {
 			t.Error("an error that is not a *legendaryExitError was classified as a refusal")
 		}
 	})
@@ -515,7 +515,7 @@ ValueError: No saved credentials`, false},
 func fakeSession(t *testing.T, token string) *session {
 	t.Helper()
 	s := openTestSession(t)
-	if err := s.RestoreSnapshot(map[string]string{"user.json": `{"displayName":"Player","refresh_token":"` + token + `"}`}); err != nil {
+	if err := s.RestoreSnapshot(signInWith(token)); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -536,7 +536,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	})
 
 	t.Run("refused sign-in", func(t *testing.T) {
-		err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background(), func([]ExternalGameEntry) error { return nil })
+		err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background(), noEntries)
 		if !errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want %v", err, ErrAuthFailed)
 		}
@@ -544,7 +544,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 
 	for _, token := range []string{epictest.TokenCrash, "no-such-token"} {
 		t.Run("crash "+token, func(t *testing.T) {
-			err := fakeSession(t, token).GetLibrary(context.Background(), func([]ExternalGameEntry) error { return nil })
+			err := fakeSession(t, token).GetLibrary(context.Background(), noEntries)
 			if err == nil || errors.Is(err, ErrAuthFailed) {
 				t.Fatalf("err = %v, want a plain failure", err)
 			}
@@ -554,7 +554,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	t.Run("legendary missing", func(t *testing.T) {
 		s := fakeSession(t, epictest.TokenRefused)
 		t.Setenv("PATH", t.TempDir())
-		err := s.GetLibrary(context.Background(), func([]ExternalGameEntry) error { return nil })
+		err := s.GetLibrary(context.Background(), noEntries)
 		if err == nil || errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}
@@ -563,7 +563,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	t.Run("context cancelled before the run", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx, func([]ExternalGameEntry) error { return nil })
+		err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx, noEntries)
 		if err == nil || errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}
@@ -575,14 +575,11 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 // legendary (#1533), so the refused sign-in must stay stored.
 func TestAdapter_RealClient_KeepsRefusedSignIn(t *testing.T) {
 	epictest.Install(t, epicAccount)
-	stored := func(token string) map[string]string {
-		return map[string]string{"user.json": `{"displayName":"Player","refresh_token":"` + token + `"}`}
-	}
 
 	t.Run("refused", func(t *testing.T) {
 		var persisted map[string]string
-		a := NewAdapter(NewClient(t.TempDir()), "user1", stored(epictest.TokenRefused), func(s map[string]string) error { persisted = s; return nil })
-		err := a.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error { return nil })
+		a := NewAdapter(NewClient(t.TempDir()), "user1", signInWith(epictest.TokenRefused), func(s map[string]string) error { persisted = s; return nil })
+		err := a.GetLibrary(context.Background(), 10, noBatch)
 		if !errors.Is(err, storefrontadapter.ErrCredentials) {
 			t.Fatalf("err = %v, want ErrCredentials", err)
 		}
@@ -593,8 +590,8 @@ func TestAdapter_RealClient_KeepsRefusedSignIn(t *testing.T) {
 
 	t.Run("crash", func(t *testing.T) {
 		var persisted map[string]string
-		a := NewAdapter(NewClient(t.TempDir()), "user1", stored(epictest.TokenCrash), func(s map[string]string) error { persisted = s; return nil })
-		err := a.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error { return nil })
+		a := NewAdapter(NewClient(t.TempDir()), "user1", signInWith(epictest.TokenCrash), func(s map[string]string) error { persisted = s; return nil })
+		err := a.GetLibrary(context.Background(), 10, noBatch)
 		if err == nil || errors.Is(err, storefrontadapter.ErrCredentials) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}
