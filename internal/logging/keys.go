@@ -7,9 +7,9 @@ package logging
 // literals so keys never drift across call sites.
 const (
 	KeyRequestID      = "request_id"
-	KeyJobID          = "job_id"
+	KeyJobID          = "job_id" // only this package uses it; seed the Job with WithJobID (guard_test.go)
 	KeyJobItemID      = "item_id"
-	KeyRiverJobID     = "river_job_id"
+	KeyRiverJobID     = "river_job_id" // only this package uses it; WorkerMiddleware seeds it (guard_test.go)
 	KeyJobType        = "job_type"
 	KeyUserID         = "user_id" // only ContextHandler uses it; seed the user with WithUserID (guard_test.go)
 	KeySource         = "source"

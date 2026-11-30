@@ -13,9 +13,19 @@ import (
 
 const loggingImportPath = "github.com/drzero42/nexorious/internal/logging"
 
-// keyUserIDUses returns the position of each use of logging.KeyUserID in the
-// Go source src, under whatever name the file imports the package.
-func keyUserIDUses(t *testing.T, fset *token.FileSet, name string, src any) []string {
+// correlationKeys are the Key constants the ContextHandler injects from ctx
+// (KeyRequestID has no other writer to guard against). Code outside this
+// package seeds them on ctx and never passes them as log attributes.
+var correlationKeys = map[string]string{
+	"KeyUserID":     "logging.WithUserID",
+	"KeyJobID":      "logging.WithJobID",
+	"KeyRiverJobID": "logging.WorkerMiddleware",
+}
+
+// correlationKeyUses returns, for each use of a correlationKeys constant in
+// the Go source src, its position and the constant's name, under whatever
+// name the file imports the package.
+func correlationKeyUses(t *testing.T, fset *token.FileSet, name string, src any) [][2]string {
 	t.Helper()
 	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
 	if err != nil {
@@ -33,27 +43,32 @@ func keyUserIDUses(t *testing.T, fset *token.FileSet, name string, src any) []st
 	if local == "" {
 		return nil
 	}
-	var found []string
+	var found [][2]string
 	ast.Inspect(f, func(n ast.Node) bool {
 		sel, ok := n.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "KeyUserID" {
+		if !ok {
+			return true
+		}
+		if _, guarded := correlationKeys[sel.Sel.Name]; !guarded {
 			return true
 		}
 		if x, ok := sel.X.(*ast.Ident); ok && x.Name == local {
-			found = append(found, fset.Position(sel.Pos()).String())
+			found = append(found, [2]string{fset.Position(sel.Pos()).String(), sel.Sel.Name})
 		}
 		return true
 	})
 	return found
 }
 
-// TestNoCodeAddsUserIDByHand guards the correlation-id rule for user_id: the
-// ContextHandler injects it from ctx, so no non-test Go file outside this
-// package passes logging.KeyUserID as a log attribute. Code acting for one
-// user seeds it with WithUserID instead. The files come from go list, not a
-// directory walk, so other branches' sources under .worktrees/ are not
-// scanned.
-func TestNoCodeAddsUserIDByHand(t *testing.T) {
+// TestNoCodeAddsCorrelationIDsByHand guards the correlation-id rule for
+// user_id, job_id and river_job_id: the ContextHandler injects them from ctx,
+// so no non-test Go file outside this package names logging.KeyUserID,
+// KeyJobID or KeyRiverJobID. Code seeds the id on ctx instead, and a line
+// about a different entity uses a distinct key (target_user_id,
+// target_river_job_id). The one exception, WorkerErrorHandler's HandlePanic,
+// lives in this package. The files come from go list, not a directory walk,
+// so other branches' sources under .worktrees/ are not scanned.
+func TestNoCodeAddsCorrelationIDsByHand(t *testing.T) {
 	gobin, err := exec.LookPath("go")
 	if err != nil {
 		t.Skip("go toolchain not on PATH")
@@ -82,8 +97,9 @@ func TestNoCodeAddsUserIDByHand(t *testing.T) {
 				continue
 			}
 			scanned++
-			for _, pos := range keyUserIDUses(t, fset, filepath.Join(fields[1], name), nil) {
-				t.Errorf("%s: adds user_id by hand; seed it with logging.WithUserID (docs/logging-conventions.md)", pos)
+			for _, use := range correlationKeyUses(t, fset, filepath.Join(fields[1], name), nil) {
+				t.Errorf("%s: names logging.%s; the id comes from ctx via %s, and another entity's id needs a distinct key (docs/logging-conventions.md)",
+					use[0], use[1], correlationKeys[use[1]])
 			}
 		}
 	}
@@ -92,9 +108,9 @@ func TestNoCodeAddsUserIDByHand(t *testing.T) {
 	}
 }
 
-// TestKeyUserIDScan pins what the guard catches, so a scan that never fires
-// cannot pass silently.
-func TestKeyUserIDScan(t *testing.T) {
+// TestCorrelationKeyScan pins what the guard catches, so a scan that never
+// fires cannot pass silently.
+func TestCorrelationKeyScan(t *testing.T) {
 	const imp = `import "` + loggingImportPath + `"`
 	for _, tc := range []struct {
 		name string
@@ -104,12 +120,16 @@ func TestKeyUserIDScan(t *testing.T) {
 		{"log attribute", imp + "\nfunc f() { slog.Info(\"x\", logging.KeyUserID, id) }", 1},
 		{"aliased import", `import lg "` + loggingImportPath + "\"\nfunc f() { slog.Info(\"x\", lg.KeyUserID, id) }", 1},
 		{"package level", imp + "\nvar k = logging.KeyUserID", 1},
+		{"job_id attribute", imp + "\nfunc f() { slog.Info(\"x\", logging.KeyJobID, id) }", 1},
+		{"river_job_id attribute", imp + "\nfunc f() { slog.Info(\"x\", logging.KeyRiverJobID, id) }", 1},
 		{"seeded on ctx", imp + "\nfunc f() { ctx = logging.WithUserID(ctx, id) }", 0},
+		{"job seeded on ctx", imp + "\nfunc f() { ctx = logging.WithJobID(ctx, id) }", 0},
+		{"distinct key", imp + "\nfunc f() { slog.Info(\"x\", \"target_river_job_id\", id) }", 0},
 		{"other package's KeyUserID", "func f() { slog.Info(\"x\", other.KeyUserID, id) }", 0},
 		{"other key", imp + "\nfunc f() { slog.Info(\"x\", logging.KeySource, s) }", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := keyUserIDUses(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n")
+			got := correlationKeyUses(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n")
 			if len(got) != tc.want {
 				t.Errorf("found %d uses %v, want %d", len(got), got, tc.want)
 			}
