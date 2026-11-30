@@ -29,6 +29,7 @@ import (
 func syncKind() *joblifecycle.Kind {
 	return &joblifecycle.Kind{
 		JobType:            models.JobTypeSync,
+		UserScope:          joblifecycle.UserScopeJob,
 		DispatchRiverKinds: []string{DispatchSyncArgs{}.Kind()},
 		ItemRiverKinds:     []string{IGDBMatchArgs{}.Kind(), UserGameArgs{}.Kind()},
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {

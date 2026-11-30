@@ -111,12 +111,10 @@ const exportTimeout = 30 * time.Minute
 func runExport(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, storagePath, jobID string, rj *rivertype.JobRow, ext string,
 	load func(ctx context.Context, userID string) (func(path string) error, error),
 ) error {
-	ctx = logging.WithJobID(ctx, jobID)
-	j, err := lc.StartDispatch(ctx, jobID, rj.ID)
+	ctx, j, err := lc.StartDispatch(ctx, jobID, rj.ID)
 	if err != nil {
 		return exitOrRetry(ctx, err)
 	}
-	ctx = logging.WithUserID(ctx, j.UserID)
 	fail := func(msg string) error {
 		return exitOrRetry(ctx, lc.Fail(ctx, jobID, joblifecycle.Failure{Message: msg, CallerRiverJobID: rj.ID}))
 	}

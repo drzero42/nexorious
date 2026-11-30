@@ -126,8 +126,8 @@ func (w *StoreLinkRefreshDispatchWorker) Work(ctx context.Context, job *river.Jo
 // (DispatchArgs of the kind), so a re-run dispatch is the same dispatch.
 func (w *StoreLinkRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *river.Job[StoreLinkRefreshDispatchArgs]) error {
 	jobID := rj.Args.JobID
-	ctx = logging.WithJobID(ctx, jobID)
-	if _, err := w.LC.StartDispatch(ctx, jobID, rj.ID); err != nil {
+	ctx, _, err := w.LC.StartDispatch(ctx, jobID, rj.ID)
+	if err != nil {
 		return exitOrRetry(ctx, err)
 	}
 	groups, total, err := w.SelectGroups(ctx, rj.Args)
@@ -231,11 +231,10 @@ type storeLinkItemMeta struct {
 // of the group is the item's transition. An interrupted item records nothing
 // and is run again.
 func (w *StoreLinkRefreshItemWorker) Work(ctx context.Context, job *river.Job[StoreLinkRefreshItemArgs]) error {
-	item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
+	ctx, item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
 	if done || err != nil {
 		return err
 	}
-	ctx = logging.WithJobID(ctx, item.JobID)
 	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
 
 	var meta storeLinkItemMeta

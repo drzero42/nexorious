@@ -45,7 +45,7 @@ func newSyncJob(t *testing.T, lc *joblifecycle.Module, userID, storefront string
 	if err := testDB.NewRaw(`SELECT river_job_id FROM jobs WHERE id = ?`, c.JobID).Scan(ctx, &owner); err != nil {
 		t.Fatalf("dispatch owner: %v", err)
 	}
-	if _, err := lc.StartDispatch(ctx, c.JobID, owner); err != nil {
+	if _, _, err := lc.StartDispatch(ctx, c.JobID, owner); err != nil {
 		t.Fatalf("start dispatch: %v", err)
 	}
 	return &syncJob{ID: c.JobID, Dispatch: owner, lc: lc}
