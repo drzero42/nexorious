@@ -42,7 +42,7 @@ attributes (doing so duplicates the JSON key):
 | Key             | Meaning                                            | Seeded by |
 |-----------------|----------------------------------------------------|-----------|
 | `request_id`    | One HTTP request                                   | `RequestIDMiddleware` (honors inbound `X-Request-Id`, else generates) |
-| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created) via `logging.WithUserID(ctx, id)` |
+| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created; its access log line names the user only once the row has committed) via `logging.WithUserID(ctx, id)` |
 | `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)` |
 | `river_job_id`  | River's internal job id (a Postgres sequence int)  | `logging.WorkerMiddleware` (every River job) |
 
@@ -193,7 +193,8 @@ Never log a credential or PII value. Specifically:
 
 - No passwords, API keys, session tokens/cookies, `npsso`, OAuth/refresh tokens, the
   DB encryption key, or `DATABASE_URL` (it contains a password). Log the **error** and
-  a non-sensitive identifier (`user_id`, `username`, `storefront`) — never the secret.
+  a non-sensitive identifier (`username`, `storefront`; `user_id` comes from `ctx`) —
+  never the secret.
 - Never log full request or response bodies, or `Authorization`/`Cookie` headers. The
   Echo `RequestLogger` emits only `request_id`, `route`, `status`, `duration_ms`,
   `method`, `uri`, and `user_id` (test-asserted to exclude headers/bodies). When a
