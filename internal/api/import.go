@@ -40,6 +40,7 @@ func (h *ImportHandler) readUploadFile(c *echo.Context) ([]byte, error) {
 	lr := io.LimitReader(file, maxImportBodyBytes+1)
 	body, err := io.ReadAll(lr)
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "import: read upload failed", logging.KeyErr, err)
 		return nil, echo.NewHTTPError(http.StatusInternalServerError, "failed to read file")
 	}
 	if len(body) > maxImportBodyBytes {
@@ -125,6 +126,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		gameItemStart = now.Add(time.Microsecond)
 		poolsMeta, err := json.Marshal(map[string]any{"item_type": "pools", "data": export.Pools})
 		if err != nil {
+			slog.ErrorContext(reqCtx, "import: marshal pools item failed", logging.KeyErr, err)
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to build pools item metadata")
 		}
 		items = append(items, joblifecycle.NewItem{
@@ -168,6 +170,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 			"data":      raw,
 		})
 		if err != nil {
+			slog.ErrorContext(reqCtx, "import: marshal game item failed", logging.KeyErr, err)
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to build job item metadata")
 		}
 		items = append(items, joblifecycle.NewItem{
@@ -216,6 +219,7 @@ func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source,
 	for i, g := range games {
 		meta, err := json.Marshal(g)
 		if err != nil {
+			slog.ErrorContext(reqCtx, "import: marshal game payload failed", logging.KeyErr, err)
 			return "", 0, echo.NewHTTPError(http.StatusInternalServerError, "failed to marshal game payload")
 		}
 		// Offset by the index, so the item list keeps the file's order (#1319).

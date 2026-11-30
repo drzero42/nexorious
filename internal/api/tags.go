@@ -128,7 +128,7 @@ func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "tag name already exists")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create tag")
+		return dbWriteError(c.Request().Context(), "failed to create tag", "tags: create failed", err)
 	}
 
 	return c.JSON(http.StatusCreated, tag)
@@ -193,7 +193,7 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "tag name already exists")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to update tag")
+		return dbWriteError(c.Request().Context(), "failed to update tag", "tags: update failed", err)
 	}
 
 	return c.JSON(http.StatusOK, tag)
@@ -213,12 +213,12 @@ func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 		tagID, userID,
 	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete tag")
+		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete failed", err)
 	}
 
 	rows, err := result.RowsAffected()
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete tag")
+		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete: rows affected failed", err)
 	}
 	if rows == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")

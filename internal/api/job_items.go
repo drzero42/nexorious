@@ -12,6 +12,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/logging"
 )
 
 type JobItemsHandler struct {
@@ -66,11 +67,14 @@ func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 		 FROM job_items ji JOIN jobs j ON j.id = ji.job_id WHERE ji.id = ?`, itemID,
 	).Scan(ctx, &owner)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		logDBError(ctx, "job_items: load item owner failed", err, logging.KeyJobItemID, itemID)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job item")
 	}
 	if errors.Is(err, sql.ErrNoRows) || owner.JobUserID != userID {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
 	}
+	// Retrying the item does not depend on the client still waiting.
+	ctx = context.WithoutCancel(ctx)
 	if _, err := h.lc.Retry(ctx, owner.JobID, []string{itemID}); err != nil {
 		if errors.Is(err, joblifecycle.ErrNotRetryable) {
 			return echo.NewHTTPError(http.StatusConflict, "item is not failed, or its job is failed or cancelled")
@@ -129,7 +133,7 @@ func (h *JobItemsHandler) HandleResolveItem(c *echo.Context) error {
 	if err := reviewableImport(job, "resolved"); err != nil {
 		return err
 	}
-	ctx := c.Request().Context()
+	ctx := context.WithoutCancel(c.Request().Context())
 	if err := h.lc.Resolve(ctx, itemID, req.IGDBID); err != nil {
 		return reviewHTTPError(ctx, err, "resolve item")
 	}
@@ -152,7 +156,7 @@ func (h *JobItemsHandler) HandleSkipItem(c *echo.Context) error {
 	if err := reviewableImport(job, "skipped"); err != nil {
 		return err
 	}
-	ctx := c.Request().Context()
+	ctx := context.WithoutCancel(c.Request().Context())
 	if err := h.lc.Skip(ctx, itemID); err != nil {
 		return reviewHTTPError(ctx, err, "skip item")
 	}

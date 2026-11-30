@@ -128,3 +128,36 @@ func TestWarnDBError_Levels(t *testing.T) {
 		})
 	}
 }
+
+// A write runs detached from the request, so a failure is a database fault
+// even when the client has gone away: unlike a read, it logs an ERROR in the
+// db category, and the 500 keeps the handler's own message (#1553).
+func TestDBWriteError_ClientGoneStillLogsDBError(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	got := dbWriteError(cancelled, "failed to delete tag", "tags: delete failed", errors.New("boom"), "tag_id", "t-1")
+
+	var line map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+		t.Fatalf("want one JSON log line, got %q: %v", buf.String(), err)
+	}
+	if line["level"] != "ERROR" {
+		t.Errorf("level = %v, want ERROR", line["level"])
+	}
+	if line[logging.KeyCategory] != "db" {
+		t.Errorf("category = %v, want db", line[logging.KeyCategory])
+	}
+	if line["tag_id"] != "t-1" || line[logging.KeyErr] != "boom" {
+		t.Errorf("line = %v, want tag_id t-1 and err boom", line)
+	}
+	var he *echo.HTTPError
+	if !errors.As(got, &he) || he.Code != http.StatusInternalServerError || he.Message != "failed to delete tag" {
+		t.Errorf("returned %v, want a 500 HTTPError with the handler's message", got)
+	}
+}

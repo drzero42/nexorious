@@ -393,7 +393,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 		On("CONFLICT (user_id, storefront) DO UPDATE SET frequency = EXCLUDED.frequency, updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to save config")
+		return dbWriteError(c.Request().Context(), "failed to save config", "sync: save config failed", err)
 	}
 
 	return c.JSON(http.StatusOK, syncConfigResponse{
@@ -1154,7 +1154,7 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 		).Exec(ctx)
 		return err
 	}); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to reset sync data")
+		return dbWriteError(c.Request().Context(), "failed to reset sync data", "sync: reset sync data failed", err, logging.KeySource, sf)
 	}
 
 	return c.NoContent(http.StatusNoContent)

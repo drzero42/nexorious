@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/db"
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
 )
 
@@ -87,6 +89,7 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 	}
 	ciphertext, err := h.encrypter.Encrypt([]byte(req.URL))
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "notifications: encrypt channel url failed", logging.KeyErr, err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to encrypt url")
 	}
 	id := uuid.NewString()
@@ -101,7 +104,7 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "a channel with that name already exists")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create channel")
+		return dbWriteError(c.Request().Context(), "failed to create channel", "notifications: create channel failed", err)
 	}
 	return c.JSON(http.StatusCreated, out)
 }
@@ -134,6 +137,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 		}
 		ct, err := h.encrypter.Encrypt([]byte(url))
 		if err != nil {
+			slog.ErrorContext(c.Request().Context(), "notifications: encrypt channel url failed", logging.KeyErr, err)
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to encrypt url")
 		}
 		setClauses = append(setClauses, "encrypted_url = ?")
@@ -154,7 +158,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "a channel with that name already exists")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to update channel")
+		return dbWriteError(c.Request().Context(), "failed to update channel", "notifications: update channel failed", err)
 	}
 	return c.JSON(http.StatusOK, out)
 }
@@ -170,7 +174,7 @@ func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 		`DELETE FROM notification_channels WHERE id = ? AND user_id = ?`, id, userID,
 	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete channel")
+		return dbWriteError(c.Request().Context(), "failed to delete channel", "notifications: delete channel failed", err)
 	}
 	rows, err := res.RowsAffected()
 	if err != nil || rows == 0 {
@@ -199,6 +203,7 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	}
 	plain, err := h.encrypter.Decrypt(encURL)
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "notifications: decrypt channel url failed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to decrypt channel url")
 	}
 	if err := h.sender.Send(c.Request().Context(), string(plain),
@@ -317,7 +322,7 @@ func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to update subscriptions")
+		return dbWriteError(c.Request().Context(), "failed to update subscriptions", "notifications: replace subscriptions failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string][]string{"event_types": clean})
 }
@@ -338,7 +343,7 @@ func (h *NotificationsHandler) HandleResetSubscriptions(c *echo.Context) error {
 		return notify.SeedDefaultSubscriptions(ctx, tx, userID, isAdmin)
 	})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to reset subscriptions")
+		return dbWriteError(c.Request().Context(), "failed to reset subscriptions", "notifications: reset subscriptions failed", err)
 	}
 	return h.HandleListSubscriptions(c)
 }

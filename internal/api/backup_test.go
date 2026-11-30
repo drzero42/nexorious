@@ -294,6 +294,37 @@ func TestHandleDeleteBackup_NotFound(t *testing.T) {
 	}
 }
 
+// A delete that fails answers a fixed message: the cause names the backup's
+// path on disk, so it goes to the log, never the response (#1553).
+func TestHandleDeleteBackup_FailureDoesNotLeakCause(t *testing.T) {
+	truncateAllTables(t)
+	backupDir := t.TempDir()
+	// A non-empty directory where the archive should be makes os.Remove fail
+	// with an error carrying the path.
+	if err := os.MkdirAll(filepath.Join(backupDir, "stuck.tar.gz", "inner"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	svc := backup.NewService(nil, "", backupDir, t.TempDir(), "0.1.0")
+	e := newTestEchoBackup(t, testDB, svc)
+	_, tok := setupAdminUser(t, testDB, e, "backup-del-fail")
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/admin/backups/stuck", nil)
+	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body %q: %v", rec.Body.String(), err)
+	}
+	if body["error"] != "failed to delete backup" {
+		t.Errorf("error = %q, want %q", body["error"], "failed to delete backup")
+	}
+}
+
 // ---------------------------------------------------------------------------
 // HandleDownloadBackup
 // ---------------------------------------------------------------------------

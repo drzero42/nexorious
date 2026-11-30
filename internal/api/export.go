@@ -115,6 +115,7 @@ func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 	}
 
 	if job.FilePath == nil {
+		slog.ErrorContext(ctx, "export: completed job has no file path", logging.KeyJobID, job.ID)
 		return echo.NewHTTPError(http.StatusInternalServerError, "export file path not set")
 	}
 

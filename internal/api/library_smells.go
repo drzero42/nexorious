@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -96,6 +97,7 @@ func (h *LibrarySmellsHandler) HandleSummary(c *echo.Context) error {
 	for _, check := range librarysmells.Registry() {
 		items, err := check.Detect(ctx, h.db, userID)
 		if err != nil {
+			logDBError(ctx, "library smells: detect failed", err, "check", check.ID)
 			return echo.NewHTTPError(http.StatusInternalServerError, "detect failed")
 		}
 		out = append(out, smellSummaryItem{
@@ -123,6 +125,7 @@ func (h *LibrarySmellsHandler) HandleList(c *echo.Context) error {
 	ctx := c.Request().Context()
 	items, err := check.Detect(ctx, h.db, userID)
 	if err != nil {
+		logDBError(ctx, "library smells: detect failed", err, "check", check.ID)
 		return echo.NewHTTPError(http.StatusInternalServerError, "detect failed")
 	}
 	if items == nil {
@@ -159,12 +162,12 @@ func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
 	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
 		return echo.NewHTTPError(http.StatusBadRequest, "too many user_game_ids (max 200)")
 	}
-	applied, skipped, err := check.Apply(c.Request().Context(), h.db, userID, req.UserGameIDs)
+	applied, skipped, err := check.Apply(context.WithoutCancel(c.Request().Context()), h.db, userID, req.UserGameIDs)
 	if err != nil {
 		if errors.Is(err, usergame.ErrValidation) {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "apply failed")
+		return dbWriteError(c.Request().Context(), "apply failed", "library smells: apply failed", err, "check", check.ID)
 	}
 	return c.JSON(http.StatusOK, map[string]int{"applied": applied, "skipped": skipped})
 }
@@ -189,7 +192,7 @@ func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
 		return echo.NewHTTPError(http.StatusBadRequest, "too many user_game_ids (max 200)")
 	}
-	ctx := c.Request().Context()
+	ctx := context.WithoutCancel(c.Request().Context())
 	var ignored int
 	for _, ugID := range req.UserGameIDs {
 		// Insert only if the game belongs to the user; idempotent on conflict.
@@ -201,7 +204,7 @@ func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 			uuid.NewString(), userID, check.ID, ugID, userID,
 		).Exec(ctx)
 		if err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, "ignore failed")
+			return dbWriteError(c.Request().Context(), "ignore failed", "library smells: ignore failed", err, "check", check.ID)
 		}
 		if n, _ := res.RowsAffected(); n > 0 { //nolint:errcheck // RowsAffected advisory; count only
 			ignored++
@@ -234,9 +237,9 @@ func (h *LibrarySmellsHandler) HandleRestore(c *echo.Context) error {
 		`DELETE FROM smell_ignores
 		 WHERE user_id = ? AND check_id = ? AND user_game_id IN (?)`,
 		userID, check.ID, bun.List(req.UserGameIDs),
-	).Exec(c.Request().Context())
+	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "restore failed")
+		return dbWriteError(c.Request().Context(), "restore failed", "library smells: restore failed", err, "check", check.ID)
 	}
 	n, _ := res.RowsAffected() //nolint:errcheck // RowsAffected advisory; count only
 	return c.JSON(http.StatusOK, map[string]int{"restored": int(n)})
@@ -277,6 +280,7 @@ func (h *LibrarySmellsHandler) HandleListIgnored(c *echo.Context) error {
 		userID, check.ID,
 	).Scan(c.Request().Context(), &items)
 	if err != nil {
+		logDBError(c.Request().Context(), "library smells: list ignored failed", err, "check", check.ID)
 		return echo.NewHTTPError(http.StatusInternalServerError, "list dismissed failed")
 	}
 	if items == nil {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -88,6 +89,7 @@ func (h *BackupHandler) HandleGetConfig(c *echo.Context) error {
 	var cfg models.BackupConfig
 	err := h.db.NewSelect().Model(&cfg).Where("id = 1").Scan(c.Request().Context())
 	if err != nil {
+		logDBError(c.Request().Context(), "backup: load config failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to load backup config"})
 	}
 	schedule, scheduleTime, scheduleDay := parseCronToSchedule(cfg.ScheduleCron)
@@ -137,13 +139,14 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 			Set("retention_value = ?", req.RetentionValue).
 			Set("updated_at = now()").
 			Where("id = 1").
-			Exec(c.Request().Context())
+			Exec(context.WithoutCancel(c.Request().Context()))
 		return err
 	})
 	if errors.Is(err, backup.ErrOperationInProgress) {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
 	}
 	if err != nil {
+		logDBWriteError(c.Request().Context(), "backup: update config failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update backup config"})
 	}
 
@@ -161,6 +164,7 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 func (h *BackupHandler) HandleListBackups(c *echo.Context) error {
 	backups, err := h.svc.ListBackups()
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: list backups failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to list backups"})
 	}
 	if backups == nil {
@@ -186,7 +190,7 @@ func (h *BackupHandler) HandleCreateBackup(c *echo.Context) error {
 			return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is already in progress"})
 		}
 		slog.ErrorContext(c.Request().Context(), "backup creation failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("backup failed: %v", err)})
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "backup failed"})
 	}
 
 	// Apply retention from config
@@ -217,7 +221,8 @@ func (h *BackupHandler) HandleDeleteBackup(c *echo.Context) error {
 		if errors.Is(err, backup.ErrOperationInProgress) {
 			return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
 		}
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("failed to delete: %v", err)})
+		slog.ErrorContext(c.Request().Context(), "backup: delete failed", logging.KeyErr, err)
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to delete backup"})
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -273,12 +278,14 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 
 	src, err := file.Open()
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
 	}
 	defer func() { _ = src.Close() }()
 
 	tmp, err := os.CreateTemp("", "nexorious-restore-*.tar.gz")
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
 	}
 	tmpPath := tmp.Name()
@@ -288,6 +295,7 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
 	if err != nil {
 		_ = tmp.Close()
+		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
@@ -341,12 +349,14 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 
 	src, err := file.Open()
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
 	}
 	defer func() { _ = src.Close() }()
 
 	tmp, err := os.CreateTemp("", "nexorious-setup-restore-*.tar.gz")
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
 	}
 	tmpPath := tmp.Name()
@@ -356,6 +366,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
 	if err != nil {
 		_ = tmp.Close()
+		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
@@ -506,9 +517,9 @@ const (
 // writeRestoreResponse answers a restore request. Every answer carries
 // restarting and the id of this process: once restarting is true the server
 // restarts after the response, on success and on failure, and a client waits
-// until /health reports a different instance id (#1341). The setup-zone
-// sources keep internal error detail out of the answers of the unauthenticated
-// setup zone.
+// until /health reports a different instance id (#1341). An unexpected
+// failure answers a fixed message; its cause is only logged. A damaged archive
+// is described to an admin, but not in the unauthenticated setup zone.
 func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, source restoreSource) error {
 	ctx := c.Request().Context()
 	setupZone := source == restoreSetupUpload || source == restoreSetupDisk
@@ -548,15 +559,18 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		status, msg = http.StatusNotFound, "backup not found"
 	case errors.As(err, &incompat):
 		status, msg = http.StatusBadRequest, incompat.Error()
-	// A damaged archive the caller supplied or chose is the caller's to fix. A
-	// stored backup that no longer verifies is the server's own data gone bad:
-	// it falls through to the 500 and the error log below.
+	// A damaged archive the caller supplied or chose is the caller's to fix.
 	case errors.Is(err, backup.ErrDamagedArchive) && source != restoreStored:
 		slog.WarnContext(ctx, "restore refused: the backup archive is damaged", logging.KeyErr, err)
 		status, msg = http.StatusBadRequest, "the backup archive is damaged or incomplete"
 		if !setupZone {
 			msg = err.Error()
 		}
+	// A stored backup that no longer verifies is the server's own data gone
+	// bad: a 500 and an error log, still named as damaged.
+	case errors.Is(err, backup.ErrDamagedArchive):
+		slog.ErrorContext(ctx, "restore failed: the stored backup archive is damaged", "backup_id", res.BackupID, logging.KeyErr, err)
+		msg = "the backup archive is damaged or incomplete"
 	case errors.Is(err, backup.ErrSetupNotPending):
 		status, msg = http.StatusForbidden, backup.ErrSetupNotPending.Error()
 	case errors.Is(err, backup.ErrSetupCheckFailed):
@@ -566,10 +580,9 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	case errors.Is(err, backup.ErrBackgroundStillRunning):
 		status, msg = http.StatusServiceUnavailable, "background work did not stop in time, so nothing was restored; the server is restarting, try again once it is back"
 	default:
+		// The cause can name paths on disk or carry psql output: it goes to the
+		// log, never the response.
 		slog.ErrorContext(ctx, "restore failed", "backup_id", res.BackupID, logging.KeyErr, err)
-		if !setupZone {
-			msg = fmt.Sprintf("restore failed: %v", err)
-		}
 	}
 	if res.RolledBack {
 		body["rolled_back"] = true
