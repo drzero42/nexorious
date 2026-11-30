@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -158,9 +157,8 @@ func (h *EventsHandler) HandleList(c *echo.Context) error {
 
 	ctx := c.Request().Context()
 	var rows []eventRow
-	if err := q.Scan(context.Background(), &rows); err != nil {
-		slog.ErrorContext(ctx, "events: list query failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list events")
+	if err := q.Scan(ctx, &rows); err != nil {
+		return dbError(ctx, "events: list query failed", err)
 	}
 
 	var nextCursor *string

@@ -41,14 +41,14 @@ func (h *ExportHandler) handleExport(c *echo.Context, source string) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	count, err := h.db.NewSelect().
 		TableExpr("user_games").
 		Where("user_id = ?", userID).
 		Count(ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to count games")
+		return dbError(ctx, "export: count games", err)
 	}
 	if count == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "no games to export")
@@ -56,7 +56,7 @@ func (h *ExportHandler) handleExport(c *echo.Context, source string) error {
 
 	// The export River job is the Job's dispatch: created with it, in one
 	// transaction. Exports have no duplicate key.
-	created, err := h.lc.CreateWithDispatch(ctx, joblifecycle.NewJob{
+	created, err := h.lc.CreateWithDispatch(context.WithoutCancel(ctx), joblifecycle.NewJob{
 		UserID: userID, JobType: models.JobTypeExport, Source: source,
 		Priority: models.JobPriorityNormal, TotalItems: int(count),
 	})
@@ -91,7 +91,7 @@ func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 	}
 
 	jobID := c.Param("id")
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Load the job, scoped to the requesting user.
 	job := &models.Job{}
@@ -103,7 +103,7 @@ func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "job not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load job")
+		return dbError(ctx, "export download: load job", err)
 	}
 
 	if job.JobType != models.JobTypeExport {

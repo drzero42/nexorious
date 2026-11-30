@@ -57,8 +57,8 @@ func (h *NotificationsHandler) HandleListChannels(c *echo.Context) error {
 	var rows []channelResponse
 	if err := h.db.NewRaw(
 		`SELECT id, name, created_at FROM notification_channels WHERE user_id = ? ORDER BY created_at`, userID,
-	).Scan(context.Background(), &rows); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list channels")
+	).Scan(c.Request().Context(), &rows); err != nil {
+		return dbError(c.Request().Context(), "notifications: list channels", err)
 	}
 	if rows == nil {
 		rows = []channelResponse{}
@@ -96,7 +96,7 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 		 VALUES (?, ?, ?, ?, now())
 		 RETURNING id, name, created_at`,
 		id, userID, req.Name, ciphertext,
-	).Scan(context.Background(), &out)
+	).Scan(context.WithoutCancel(c.Request().Context()), &out)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "a channel with that name already exists")
@@ -146,7 +146,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 	query := `UPDATE notification_channels SET ` + strings.Join(setClauses, ", ") +
 		` WHERE id = ? AND user_id = ? RETURNING id, name, created_at`
 	var out channelResponse
-	err := h.db.NewRaw(query, args...).Scan(context.Background(), &out)
+	err := h.db.NewRaw(query, args...).Scan(context.WithoutCancel(c.Request().Context()), &out)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -168,7 +168,7 @@ func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 	id := c.Param("id")
 	res, err := h.db.NewRaw(
 		`DELETE FROM notification_channels WHERE id = ? AND user_id = ?`, id, userID,
-	).Exec(context.Background())
+	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete channel")
 	}
@@ -190,18 +190,18 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	var encURL string
 	err := h.db.NewRaw(
 		`SELECT encrypted_url FROM notification_channels WHERE id = ? AND user_id = ?`, id, userID,
-	).Scan(context.Background(), &encURL)
+	).Scan(c.Request().Context(), &encURL)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load channel")
+		return dbError(c.Request().Context(), "notifications: load channel", err)
 	}
 	plain, err := h.encrypter.Decrypt(encURL)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to decrypt channel url")
 	}
-	if err := h.sender.Send(context.Background(), string(plain),
+	if err := h.sender.Send(c.Request().Context(), string(plain),
 		"Nexorious test notification",
 		"This is a test notification from Nexorious."); err != nil {
 		return echo.NewHTTPError(http.StatusBadGateway, "test send failed: "+err.Error())
@@ -229,7 +229,7 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	if req.URL == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "url is required")
 	}
-	if err := h.sender.Send(context.Background(), req.URL, "Nexorious test notification", "This is a test notification from Nexorious."); err != nil {
+	if err := h.sender.Send(c.Request().Context(), req.URL, "Nexorious test notification", "This is a test notification from Nexorious."); err != nil {
 		return echo.NewHTTPError(http.StatusBadGateway, "test send failed: "+err.Error())
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -261,8 +261,8 @@ func (h *NotificationsHandler) HandleListSubscriptions(c *echo.Context) error {
 	var types []string
 	if err := h.db.NewRaw(
 		`SELECT event_type FROM notification_subscriptions WHERE user_id = ? ORDER BY event_type`, userID,
-	).Scan(context.Background(), &types); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list subscriptions")
+	).Scan(c.Request().Context(), &types); err != nil {
+		return dbError(c.Request().Context(), "notifications: list subscriptions", err)
 	}
 	if types == nil {
 		types = []string{}
@@ -301,7 +301,7 @@ func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 			clean = append(clean, t)
 		}
 	}
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.NewRaw(`DELETE FROM notification_subscriptions WHERE user_id = ?`, userID).Exec(ctx); err != nil {
 			return err
@@ -329,7 +329,7 @@ func (h *NotificationsHandler) HandleResetSubscriptions(c *echo.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	isAdmin := auth.IsAdminFromContext(c)
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.NewRaw(`DELETE FROM notification_subscriptions WHERE user_id = ?`, userID).Exec(ctx); err != nil {
