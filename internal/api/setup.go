@@ -61,9 +61,11 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	}
 
 	userID := uuid.NewString()
-	// The request creates this user and signs it in, so its lines carry the
-	// new user's id from here on.
-	logCtx := logging.WithUserID(c.Request().Context(), userID)
+	// The request is for this user, who it creates and signs in: its lines
+	// from here on, the access log line included, carry the id. A failure
+	// before the row commits names an id that was never created.
+	c.SetRequest(c.Request().WithContext(logging.WithUserID(c.Request().Context(), userID)))
+	logCtx := c.Request().Context()
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), auth.BcryptCost)
 	if err != nil {
 		slog.ErrorContext(logCtx, "setup admin: bcrypt", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
