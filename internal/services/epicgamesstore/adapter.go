@@ -34,15 +34,20 @@ func (c *Client) newSession() (librarySession, error) {
 	return s, nil
 }
 
+// epicSource is the storefront name the adapter's log lines carry.
+const epicSource = "epic-games-store"
+
 // Adapter implements storefrontadapter.Adapter for the Epic Games Store via
 // the Legendary CLI. Each GetLibrary runs in its own session directory: it
 // restores the stored snapshot there, fetches, captures the updated snapshot
 // (delegating persistence to onSnapshot), and removes the directory.
 //
-// A stored snapshot with no refresh token (hasRefreshToken) is a credentials
+// A stored snapshot with no refresh token (signInProblem) is a credentials
 // failure before legendary runs, and a captured one with no refresh token is
 // never persisted: legendary deletes user.json when Epic refuses the sign-in,
-// and saving that capture would lose the sign-in for good.
+// and saving that capture would lose the sign-in for good. Each logs one warn
+// line with the reason, so an operator can tell either from a sign-in Epic
+// refused; neither line carries any of the snapshot.
 type Adapter struct {
 	client     clientInterface
 	userID     string
@@ -74,9 +79,15 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	if !a.client.Configured() {
 		return fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
 	}
+	ctx = logging.WithUserID(ctx, a.userID)
 	// Legendary cannot sign in without a refresh token; it would crash with
-	// a traceback that reads as an outage.
-	if !hasRefreshToken(a.snapshot) {
+	// a traceback that reads as an outage. A store in this state fails here
+	// on every sync until the user reconnects, already flagged as a
+	// credentials error, so the line is a warn.
+	if reason := signInProblem(a.snapshot); reason != "" {
+		slog.WarnContext(ctx, "epic: stored sign-in unusable; legendary not run",
+			"reason", reason, logging.KeySource, epicSource,
+			logging.Cat(logging.CategoryAuth))
 		return fmt.Errorf("%w: epic stored sign-in has no refresh token", storefrontadapter.ErrCredentials)
 	}
 
@@ -130,12 +141,16 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	newSnapshot, captureErr := sess.CaptureSnapshot()
 	if captureErr != nil {
 		slog.WarnContext(ctx, "epic: capture snapshot failed",
-			logging.KeyUserID, a.userID, logging.KeyErr, captureErr,
+			logging.KeySource, epicSource, logging.KeyErr, captureErr,
 			logging.Cat(logging.CategoryExternalAPI))
-	} else if hasRefreshToken(newSnapshot) && a.onSnapshot != nil {
+	} else if reason := signInProblem(newSnapshot); reason != "" {
+		slog.WarnContext(ctx, "epic: captured snapshot not persisted; stored sign-in kept",
+			"reason", reason, logging.KeySource, epicSource,
+			logging.Cat(logging.CategoryAuth))
+	} else if a.onSnapshot != nil {
 		if err := a.onSnapshot(newSnapshot); err != nil {
 			slog.ErrorContext(ctx, "epic: persist updated snapshot failed",
-				logging.KeyUserID, a.userID, logging.KeyErr, err,
+				logging.KeySource, epicSource, logging.KeyErr, err,
 				logging.Cat(logging.CategoryDB))
 		}
 	}

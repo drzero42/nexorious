@@ -1,11 +1,16 @@
 package epicgamesstore
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -86,6 +91,62 @@ func refreshed() map[string]string {
 // deletes user.json and keeps its other files.
 func refused() map[string]string {
 	return map[string]string{"version.json": "{}"}
+}
+
+// captureLogs routes the default logger through the production
+// ContextHandler into a buffer for the rest of the test, and returns a
+// function that decodes the JSON lines whose msg is msg.
+func captureLogs(t *testing.T) (lines func(msg string) []map[string]any, raw *bytes.Buffer) {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return func(msg string) []map[string]any {
+		t.Helper()
+		var out []map[string]any
+		for l := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
+			if l == "" {
+				continue
+			}
+			var m map[string]any
+			if err := json.Unmarshal([]byte(l), &m); err != nil {
+				t.Fatalf("log line %q: %v", l, err)
+			}
+			if m["msg"] == msg {
+				out = append(out, m)
+			}
+		}
+		return out
+	}, &buf
+}
+
+// assertSkipLine checks the one warn line the adapter logs for an unusable
+// snapshot: its reason, its user_id from ctx, its category, and that no part
+// of any snapshot reached the log (#1540).
+func assertSkipLine(t *testing.T, lines []map[string]any, raw string, wantReason string) {
+	t.Helper()
+	if len(lines) != 1 {
+		t.Fatalf("got %d lines, want 1; log:\n%s", len(lines), raw)
+	}
+	l := lines[0]
+	want := map[string]any{
+		"level":    "WARN",
+		"reason":   wantReason,
+		"user_id":  "user1",
+		"source":   "epic-games-store",
+		"category": "auth",
+	}
+	for k, v := range want {
+		if l[k] != v {
+			t.Errorf("%s = %v, want %v", k, l[k], v)
+		}
+	}
+	for _, secret := range []string{"stored", "new", "refresh_tok", "Player", "Updated", "displayName", "expires_at", "version.json"} {
+		if strings.Contains(raw, `"`+secret) || strings.Contains(raw, secret+`"`) {
+			t.Errorf("log carries snapshot content %q:\n%s", secret, raw)
+		}
+	}
 }
 
 func noBatch([]storefrontadapter.ExternalGameEntry) error { return nil }
@@ -340,10 +401,16 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 	}
 	for name, snapshot := range fails {
 		t.Run(name, func(t *testing.T) {
+			lines, raw := captureLogs(t)
 			fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
 			persisted := false
 			a := NewAdapter(fake, "user1", snapshot, func(map[string]string) error { persisted = true; return nil })
 			err := a.GetLibrary(context.Background(), 10, noBatch)
+			wantReason := "user.json has no refresh token"
+			if name == "no user.json" {
+				wantReason = "no user.json"
+			}
+			assertSkipLine(t, lines("epic: stored sign-in unusable; legendary not run"), raw.String(), wantReason)
 			if !errors.Is(err, storefrontadapter.ErrCredentials) {
 				t.Errorf("err = %v, want ErrCredentials", err)
 			}
@@ -357,10 +424,14 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 	}
 
 	t.Run("only a refresh token", func(t *testing.T) {
-		fake := &fakeEpicClient{configured: true, captureSnapshot: map[string]string{}}
+		lines, raw := captureLogs(t)
+		fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
 		a := NewAdapter(fake, "user1", map[string]string{"user.json": `{"refresh_token":"t"}`}, nil)
 		if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 			t.Fatalf("err = %v, want nil", err)
+		}
+		if got := lines("epic: stored sign-in unusable; legendary not run"); len(got) != 0 {
+			t.Errorf("usable sign-in logged as unusable:\n%s", raw)
 		}
 		if !fake.getLibraryCalled {
 			t.Error("legendary was not run")
@@ -380,16 +451,18 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 	captures := map[string]struct {
 		snapshot    map[string]string
 		wantPersist bool
+		wantReason  string // the not-persisted line's reason; "" when persisted
 	}{
-		"refresh token":    {refreshed(), true},
-		"no user.json":     {refused(), false},
-		"user.json cut":    {map[string]string{"user.json": `{"refresh_tok`}, false},
-		"empty capture":    {map[string]string{}, false},
-		"no refresh_token": {map[string]string{"user.json": `{"displayName":"x"}`}, false},
+		"refresh token":    {refreshed(), true, ""},
+		"no user.json":     {refused(), false, "no user.json"},
+		"user.json cut":    {map[string]string{"user.json": `{"refresh_tok`}, false, "user.json has no refresh token"},
+		"empty capture":    {map[string]string{}, false, "no user.json"},
+		"no refresh_token": {map[string]string{"user.json": `{"displayName":"Updated","expires_at":"x"}`}, false, "user.json has no refresh token"},
 	}
 	for outcome, fetchErr := range outcomes {
 		for capture, c := range captures {
 			t.Run(outcome+"/"+capture, func(t *testing.T) {
+				lines, raw := captureLogs(t)
 				fake := &fakeEpicClient{configured: true, getLibraryErr: fetchErr, captureSnapshot: c.snapshot}
 				var got map[string]string
 				a := NewAdapter(fake, "user1", signedIn(), func(s map[string]string) error { got = s; return nil })
@@ -400,6 +473,14 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 				if (got != nil) != c.wantPersist {
 					t.Errorf("persisted = %v, want %v", got != nil, c.wantPersist)
 				}
+				dropped := lines("epic: captured snapshot not persisted; stored sign-in kept")
+				if c.wantReason == "" {
+					if len(dropped) != 0 {
+						t.Errorf("persisted capture logged as dropped:\n%s", raw)
+					}
+					return
+				}
+				assertSkipLine(t, dropped, raw.String(), c.wantReason)
 			})
 		}
 	}
