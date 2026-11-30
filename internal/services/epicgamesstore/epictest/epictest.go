@@ -1,11 +1,15 @@
 // Package epictest puts a stand-in legendary on PATH for tests in any package.
 //
-// The fake behaves like legendary 0.20.34 does for `legendary auth --code
-// <code>`, the only command the sign-in runs: legendary refuses a code by
+// The fake behaves like legendary 0.20.34 does for the two commands nexorious
+// runs. For `legendary auth --code <code>`, legendary refuses a code by
 // logging to stderr and exiting 0 without writing user.json, and exits
-// non-zero only when it crashes. When legendary's behaviour changes, change it
-// here, so every test runs against the same legendary. It is meant for test
-// code only; nothing enforces that.
+// non-zero only when it crashes. For `legendary list --json`, which carries no
+// code, the fake picks its answer from the refresh_token in the restored
+// user.json (TokenGood, TokenRefused, TokenCrash); a refused sign-in logs
+// legendary's refusal, deletes user.json and exits 1, and a user.json legendary
+// cannot read a refresh token from crashes it. When legendary's behaviour
+// changes, change it here, so every test runs against the same legendary. It
+// is meant for test code only; nothing enforces that.
 package epictest
 
 import (
@@ -33,6 +37,21 @@ const (
 	CodeRefused = "refused"
 )
 
+// The refresh tokens `list` answers, read from the restored user.json.
+const (
+	// TokenGood lists Library. A good code signs in with it.
+	TokenGood = "token-good"
+	// TokenRefused is refused by Epic: legendary logs its refusal, deletes
+	// user.json, leaves its other files and exits 1.
+	TokenRefused = "token-refused"
+	// TokenCrash crashes legendary after it logs that it re-uses the login
+	// session: a traceback on stderr and exit 1, user.json left as it was.
+	TokenCrash = "token-crash"
+)
+
+// LibraryAppName is the app_name of the one game TokenGood lists.
+const LibraryAppName = "fake-app"
+
 // Account is the Epic account a good code signs in as.
 type Account struct {
 	DisplayName string
@@ -45,18 +64,48 @@ type Legendary struct {
 	calls string
 }
 
-// script is the fake. $1 is the subcommand and $3 the code (`auth --code X`);
-// the account's user.json and the call log sit next to the script.
+// script is the fake. $1 is the subcommand. For `auth --code X`, $3 is the
+// code; `list --json` reads the refresh token from the restored user.json.
+// The account's user.json and the call log sit next to the script.
 const script = `#!/bin/sh
 here=$(dirname "$0")
 echo "$@" >> "$here/calls"
+cfg="$XDG_CONFIG_HOME/legendary"
+if [ "$1" = list ]; then
+  echo "[cli] INFO: Logging in..." >&2
+  token=$(sed -n 's/.*"refresh_token": *"\([^"]*\)".*/\1/p' "$cfg/user.json" 2>/dev/null)
+  case "$token" in
+  ` + TokenGood + `)
+    echo '[{"app_name":"` + LibraryAppName + `","app_title":"Fake Game","metadata":{"namespace":"fake-ns"}}]'
+    exit 0
+    ;;
+  ` + TokenRefused + `)
+    echo "[Core] INFO: Logging in..." >&2
+    echo "[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.auth_token.invalid_refresh_token" >&2
+    echo "[Core] ERROR: Stored credentials are no longer valid! Please login again." >&2
+    echo "[cli] ERROR: Login failed, cannot continue!" >&2
+    rm -f "$cfg/user.json"
+    echo '{"data":{}}' > "$cfg/version.json"
+    exit 1
+    ;;
+  ` + TokenCrash + `)
+    echo "[Core] INFO: Trying to re-use existing login session..." >&2
+    echo "Traceback (most recent call last):" >&2
+    echo "requests.exceptions.ConnectionError: library-service.live.use1a.on.epicgames.com unreachable" >&2
+    exit 1
+    ;;
+  esac
+  echo "Traceback (most recent call last):" >&2
+  echo "ValueError: No saved credentials" >&2
+  exit 1
+fi
 if [ "$1" != auth ]; then
   echo "unsupported" >&2
   exit 1
 fi
 if [ "$3" = ` + CodeGood + ` ]; then
-  mkdir -p "$XDG_CONFIG_HOME/legendary"
-  cp "$here/user.json" "$XDG_CONFIG_HOME/legendary/user.json"
+  mkdir -p "$cfg"
+  cp "$here/user.json" "$cfg/user.json"
   exit 0
 fi
 if [ "$3" = ` + CodeHang + ` ]; then
@@ -75,15 +124,20 @@ exit 0
 `
 
 // Install puts a fake legendary on PATH for the rest of the test, signing in
-// as account on CodeGood. It skips the test on Windows, where the fake, a
-// shell script, cannot run.
+// as account, with refresh token TokenGood, on CodeGood. It skips the test on
+// Windows, where the fake, a shell script, cannot run.
 func Install(t testing.TB, account Account) *Legendary {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("fake legendary is a shell script")
 	}
 	bin := t.TempDir()
-	user, err := json.Marshal(map[string]string{"displayName": account.DisplayName, "account_id": account.AccountID})
+	user, err := json.Marshal(map[string]string{
+		"displayName":   account.DisplayName,
+		"account_id":    account.AccountID,
+		"refresh_token": TokenGood,
+		"expires_at":    "2099-01-01T00:00:00.000000Z",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

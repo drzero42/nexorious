@@ -251,8 +251,8 @@ func previousSyncFailure(ctx context.Context, db bun.IDB, jobID string) (bool, e
 // sent sync.failed (outageFailure), so the user learns it is over (#1385). It
 // runs in the transaction that records the successful fetch, before
 // last_fetched_at moves past the outage. A store that failed only for its
-// credentials sent no sync.failed, and the user's reconnect ended it, so it
-// sends nothing.
+// credentials sent no sync.failed, and the user's reconnect or a sync the
+// storefront accepts again ended it, so it sends nothing.
 func emitSyncRecovered(ctx context.Context, tx bun.Tx, p DispatchSyncArgs) error {
 	var outage bool
 	if err := tx.NewRaw(`

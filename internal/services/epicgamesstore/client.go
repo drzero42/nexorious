@@ -184,7 +184,7 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error {
 	out, _, err := s.runLegendary(ctx, "list", "--json")
 	if err != nil {
-		if isAuthError(err) {
+		if isSignInRefused(err) {
 			return ErrAuthFailed
 		}
 		return err
@@ -327,18 +327,47 @@ func (s *session) CaptureSnapshot() (map[string]string, error) {
 // error is a fault on the server's side.
 var ErrCodeRejected = errors.New("epic: legendary rejected the auth code")
 
-// ErrAuthFailed is returned by GetLibrary when the legendary CLI exits with
-// an authentication-related error (session expired, not logged in, token refresh failed).
+// ErrAuthFailed is returned by GetLibrary when legendary reports that Epic
+// refused the stored sign-in. Legendary deletes user.json when it does, so
+// the captured snapshot then has no refresh token (see hasRefreshToken).
 var ErrAuthFailed = errors.New("epic: legendary authentication failed")
 
-// isAuthError reports whether the error from a legendary subprocess indicates
-// an authentication failure. Best-effort based on known legendary patterns.
-func isAuthError(err error) bool {
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "not logged in") ||
-		strings.Contains(msg, "login session") ||
-		strings.Contains(msg, "token failed") ||
-		strings.Contains(msg, "please login")
+// signInRefusedLine is the one ERROR line legendary logs on the list path
+// when Epic refuses the stored sign-in. It follows any errorCode Epic returns
+// from its token endpoint with a status below 500, and any 4xx without one.
+const signInRefusedLine = "Stored credentials are no longer valid! Please login again."
+
+// isSignInRefused reports whether err is legendary exiting non-zero because
+// Epic refused the stored sign-in. It reads only legendary's own ERROR and
+// CRITICAL lines, so an INFO or WARNING line, a traceback, or our own error
+// text never decides it. An error that is not a *legendaryExitError
+// (legendary not on PATH, a context cancelled before it ran) never is one.
+func isSignInRefused(err error) bool {
+	exitErr, ok := errors.AsType[*legendaryExitError](err)
+	if !ok {
+		return false
+	}
+	for line := range strings.SplitSeq(exitErr.stderr, "\n") {
+		if msg, ok := errorMessage(line); ok && msg == signInRefusedLine {
+			return true
+		}
+	}
+	return false
+}
+
+// hasRefreshToken reports whether snapshot holds a sign-in legendary can use:
+// a user.json that is a JSON object whose refresh_token is a non-empty
+// string. Legendary needs nothing else from user.json to try to sign in.
+func hasRefreshToken(snapshot map[string]string) bool {
+	raw, ok := snapshot[userJSONFile]
+	if !ok {
+		return false
+	}
+	var u userJSON
+	if err := json.Unmarshal([]byte(raw), &u); err != nil {
+		return false
+	}
+	return u.RefreshToken != ""
 }
 
 // legendaryExitError is legendary exiting non-zero: it crashed, or (for a
@@ -373,26 +402,53 @@ func (s *session) runLegendary(ctx context.Context, subcommand string, args ...s
 // log output, which say why it failed, joined by "; ". Without any it
 // returns the whole output, trimmed.
 func legendaryErrorLines(stderr []byte) string {
-	var lines []string
-	for line := range strings.SplitSeq(string(stderr), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.Contains(line, "] ERROR: ") || strings.Contains(line, "] CRITICAL: ") {
-			lines = append(lines, line)
-		}
-	}
+	lines := errorLines(stderr)
 	if len(lines) == 0 {
 		return strings.TrimSpace(string(stderr))
 	}
 	return strings.Join(lines, "; ")
 }
 
+// errorLines returns the ERROR and CRITICAL lines of legendary's log output,
+// trimmed.
+func errorLines(stderr []byte) []string {
+	var lines []string
+	for line := range strings.SplitSeq(string(stderr), "\n") {
+		if _, ok := errorMessage(line); ok {
+			lines = append(lines, strings.TrimSpace(line))
+		}
+	}
+	return lines
+}
+
+// errorLevelMarkers are how legendary's log lines name the ERROR and CRITICAL
+// levels, after the logger name: "[Core] ERROR: <message>".
+var errorLevelMarkers = []string{"] ERROR: ", "] CRITICAL: "}
+
+// errorMessage returns the message of an ERROR or CRITICAL line of
+// legendary's log output, and false for any other line.
+func errorMessage(line string) (string, bool) {
+	for _, marker := range errorLevelMarkers {
+		if _, msg, ok := strings.Cut(line, marker); ok {
+			return strings.TrimSpace(msg), true
+		}
+	}
+	return "", false
+}
+
+// userJSONFile is legendary's sign-in file, relative to its config directory.
+const userJSONFile = "user.json"
+
+// userJSON is the part of legendary's user.json nexorious reads. A
+// refresh_token that is not a string fails to decode.
 type userJSON struct {
-	DisplayName string `json:"displayName"`
-	AccountID   string `json:"account_id"`
+	DisplayName  string `json:"displayName"`
+	AccountID    string `json:"account_id"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 func (s *session) readUserJSON() (*EpicAccountInfo, error) {
-	path := filepath.Join(s.legendaryDir(), "user.json")
+	path := filepath.Join(s.legendaryDir(), userJSONFile)
 	data, err := os.ReadFile(path) //nolint:gosec // path is an internally-derived legendary config path, not user input
 	if err != nil {
 		return nil, fmt.Errorf("epic: read user.json: %w", err)

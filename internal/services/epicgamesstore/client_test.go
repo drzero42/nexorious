@@ -3,6 +3,7 @@ package epicgamesstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 // epicAccount is the account the fake legendary signs in as.
@@ -437,4 +439,164 @@ func TestRemoveStaleSessions_NoWorkDir(t *testing.T) {
 	if _, err := os.Stat(missing); !os.IsNotExist(err) {
 		t.Error("sweep created the missing work dir")
 	}
+}
+
+// legendary 0.20.34's stderr when `list` fails. Only refusals of the stored
+// sign-in are credentials failures; an INFO line, a traceback or an Epic
+// legendary cannot reach never is (#1533). The corrective-action and
+// no-errorCode lines are built from the format strings in legendary's
+// api/egs.py; the rest are legendary's actual output.
+func TestRefusedSignIn(t *testing.T) {
+	cases := []struct {
+		name   string
+		stderr string
+		want   bool
+	}{
+		{"invalid refresh token", `[cli] INFO: Logging in...
+[Core] INFO: Logging in...
+[EPCAPI] ERROR: Login to EGS API failed with errorCode: errors.com.epicgames.account.auth_token.invalid_refresh_token
+[Core] ERROR: Stored credentials are no longer valid! Please login again.
+[cli] ERROR: Login failed, cannot continue!`, true},
+		{"corrective action required", `[cli] INFO: Logging in...
+[Core] INFO: Logging in...
+[EPCAPI] ERROR: You must accept the EULA (EULA_ACCEPTANCE), open the following URL to take action: https://www.epicgames.com/id/login/eula
+[Core] ERROR: Stored credentials are no longer valid! Please login again.
+[cli] ERROR: Login failed, cannot continue!`, true},
+		{"4xx without errorCode", `[cli] INFO: Logging in...
+[Core] INFO: Logging in...
+[EPCAPI] ERROR: EGS API responded with status 403 but no error in response: {'message': 'Forbidden'}
+[Core] ERROR: Stored credentials are no longer valid! Please login again.
+[cli] ERROR: Login failed, cannot continue!`, true},
+		{"Epic unreachable, session expired", `[cli] INFO: Logging in...
+[Core] WARNING: Checking for Legendary updates failed: ProxyError('Unable to connect to proxy')
+[Core] INFO: Logging in...
+[Core] ERROR: HTTP request for login failed: ProxyError('Unable to connect to proxy'), please try again later.
+[cli] ERROR: Login failed, cannot continue!`, false},
+		{"Epic unreachable, session live", `[cli] INFO: Logging in...
+[Core] WARNING: Checking for Legendary updates failed: ProxyError('Unable to connect to proxy')
+[Core] INFO: Trying to re-use existing login session...
+[Core] WARNING: Resuming failed for unknown reason: ProxyError('Unable to connect to proxy')
+[Core] INFO: Falling back to using refresh token...
+[Core] INFO: Logging in...
+[Core] ERROR: HTTP request for login failed: ProxyError('Unable to connect to proxy'), please try again later.
+[cli] ERROR: Login failed, cannot continue!`, false},
+		{"crash after re-using the session", `[cli] INFO: Logging in...
+[Core] INFO: Trying to re-use existing login session...
+[cli] INFO: Getting game list... (this may take a while)
+Traceback (most recent call last):
+requests.exceptions.ConnectionError: HTTPSConnectionPool(host='library-service.live.use1a.on.epicgames.com', port=443)`, false},
+		{"bare traceback", `Traceback (most recent call last):
+  File "legendary/core.py", line 190, in _login
+ValueError: No saved credentials`, false},
+		{"killed before an ERROR line", `[cli] INFO: Logging in...
+[Core] INFO: Trying to re-use existing login session...`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := &legendaryExitError{subcommand: "list", stderr: tc.stderr}
+			if got := isSignInRefused(err); got != tc.want {
+				t.Errorf("isSignInRefused = %v, want %v", got, tc.want)
+			}
+			if got := isSignInRefused(fmt.Errorf("wrapped: %w", err)); got != tc.want {
+				t.Errorf("isSignInRefused(wrapped) = %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("not legendary's output", func(t *testing.T) {
+		err := errors.New("epic: legendary list: Stored credentials are no longer valid! Please login again.")
+		if isSignInRefused(err) {
+			t.Error("an error that is not a *legendaryExitError was classified as a refusal")
+		}
+	})
+}
+
+// fakeSession opens a session with the fake legendary's user.json for token.
+func fakeSession(t *testing.T, token string) *session {
+	t.Helper()
+	s := openTestSession(t)
+	if err := s.RestoreSnapshot(signInWith(token)); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
+	epictest.Install(t, epicAccount)
+
+	t.Run("library", func(t *testing.T) {
+		var got []ExternalGameEntry
+		err := fakeSession(t, epictest.TokenGood).GetLibrary(context.Background(), func(b []ExternalGameEntry) error {
+			got = append(got, b...)
+			return nil
+		})
+		if err != nil || len(got) != 1 || got[0].ExternalID != epictest.LibraryAppName {
+			t.Fatalf("err = %v, entries = %v; want the fake's one game", err, got)
+		}
+	})
+
+	t.Run("refused sign-in", func(t *testing.T) {
+		err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background(), noEntries)
+		if !errors.Is(err, ErrAuthFailed) {
+			t.Fatalf("err = %v, want %v", err, ErrAuthFailed)
+		}
+	})
+
+	for _, token := range []string{epictest.TokenCrash, "no-such-token"} {
+		t.Run("crash "+token, func(t *testing.T) {
+			err := fakeSession(t, token).GetLibrary(context.Background(), noEntries)
+			if err == nil || errors.Is(err, ErrAuthFailed) {
+				t.Fatalf("err = %v, want a plain failure", err)
+			}
+		})
+	}
+
+	t.Run("legendary missing", func(t *testing.T) {
+		s := fakeSession(t, epictest.TokenRefused)
+		t.Setenv("PATH", t.TempDir())
+		err := s.GetLibrary(context.Background(), noEntries)
+		if err == nil || errors.Is(err, ErrAuthFailed) {
+			t.Fatalf("err = %v, want a plain failure", err)
+		}
+	})
+
+	t.Run("context cancelled before the run", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx, noEntries)
+		if err == nil || errors.Is(err, ErrAuthFailed) {
+			t.Fatalf("err = %v, want a plain failure", err)
+		}
+	})
+}
+
+// Legendary deletes user.json when Epic refuses the sign-in. Persisting that
+// capture lost the sign-in for good and made every later sync crash
+// legendary (#1533), so the refused sign-in must stay stored.
+func TestAdapter_RealClient_KeepsRefusedSignIn(t *testing.T) {
+	epictest.Install(t, epicAccount)
+
+	t.Run("refused", func(t *testing.T) {
+		var persisted map[string]string
+		a := NewAdapter(NewClient(t.TempDir()), "user1", signInWith(epictest.TokenRefused), func(s map[string]string) error { persisted = s; return nil })
+		err := a.GetLibrary(context.Background(), 10, noBatch)
+		if !errors.Is(err, storefrontadapter.ErrCredentials) {
+			t.Fatalf("err = %v, want ErrCredentials", err)
+		}
+		if persisted != nil {
+			t.Errorf("persisted %v, want the refused sign-in kept", persisted)
+		}
+	})
+
+	t.Run("crash", func(t *testing.T) {
+		var persisted map[string]string
+		a := NewAdapter(NewClient(t.TempDir()), "user1", signInWith(epictest.TokenCrash), func(s map[string]string) error { persisted = s; return nil })
+		err := a.GetLibrary(context.Background(), 10, noBatch)
+		if err == nil || errors.Is(err, storefrontadapter.ErrCredentials) {
+			t.Fatalf("err = %v, want a plain failure", err)
+		}
+		if !strings.Contains(persisted["user.json"], epictest.TokenCrash) {
+			t.Errorf("persisted %v, want the capture with user.json", persisted)
+		}
+	})
 }

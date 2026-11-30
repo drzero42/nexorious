@@ -38,6 +38,11 @@ func (c *Client) newSession() (librarySession, error) {
 // the Legendary CLI. Each GetLibrary runs in its own session directory: it
 // restores the stored snapshot there, fetches, captures the updated snapshot
 // (delegating persistence to onSnapshot), and removes the directory.
+//
+// A stored snapshot with no refresh token (hasRefreshToken) is a credentials
+// failure before legendary runs, and a captured one with no refresh token is
+// never persisted: legendary deletes user.json when Epic refuses the sign-in,
+// and saving that capture would lose the sign-in for good.
 type Adapter struct {
 	client     clientInterface
 	userID     string
@@ -47,7 +52,8 @@ type Adapter struct {
 
 // NewAdapter returns a storefrontadapter.Adapter for Epic Games Store.
 // snapshot is the decrypted legendary state loaded from user_sync_configs.
-// onSnapshot is called with the updated snapshot after CaptureSnapshot; the
+// onSnapshot is called with the updated snapshot after CaptureSnapshot, on
+// success and failure alike, but only when it still has a refresh token; the
 // factory wires the DB write here. onSnapshot may be nil.
 func NewAdapter(
 	client clientInterface,
@@ -67,6 +73,11 @@ func NewAdapter(
 func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	if !a.client.Configured() {
 		return fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
+	}
+	// Legendary cannot sign in without a refresh token; it would crash with
+	// a traceback that reads as an outage.
+	if !hasRefreshToken(a.snapshot) {
+		return fmt.Errorf("%w: epic stored sign-in has no refresh token", storefrontadapter.ErrCredentials)
 	}
 
 	sess, err := a.client.newSession()
@@ -111,13 +122,17 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		return nil
 	})
 
-	// Capture updated snapshot regardless of fetch error.
+	// Capture the updated snapshot regardless of the fetch error, but persist
+	// it only while it still holds a refresh token: legendary deletes
+	// user.json when Epic refuses the sign-in, so the stored sign-in stays.
+	// This reads the snapshot, not the classification, so a reworded refusal
+	// line cannot make us save a capture that lost it.
 	newSnapshot, captureErr := sess.CaptureSnapshot()
 	if captureErr != nil {
 		slog.WarnContext(ctx, "epic: capture snapshot failed",
 			logging.KeyUserID, a.userID, logging.KeyErr, captureErr,
 			logging.Cat(logging.CategoryExternalAPI))
-	} else if len(newSnapshot) > 0 && a.onSnapshot != nil {
+	} else if hasRefreshToken(newSnapshot) && a.onSnapshot != nil {
 		if err := a.onSnapshot(newSnapshot); err != nil {
 			slog.ErrorContext(ctx, "epic: persist updated snapshot failed",
 				logging.KeyUserID, a.userID, logging.KeyErr, err,
