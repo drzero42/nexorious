@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.102.0 (2026-11-30)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: log when the Epic sync skips legendary or drops a captured snapshot by @drzero42 in https://github.com/drzero42/nexorious/pull/1543
+### Bug fixes
+* fix: move Steam's connect into the storefront module and report its rate limit by @drzero42 in https://github.com/drzero42/nexorious/pull/1526
+* fix: stop GOG and Epic connect echoing upstream errors and credentials in their 400 by @drzero42 in https://github.com/drzero42/nexorious/pull/1531
+* fix: tell a rejected Epic code from a legendary crash on sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/1534
+* fix: classify legendary sign-in failures from its error lines and keep a refused Epic sign-in stored by @drzero42 in https://github.com/drzero42/nexorious/pull/1542
+* fix(frontend): let the mobile nav drawer scroll so Sign out is reachable by @drzero42 in https://github.com/drzero42/nexorious/pull/1557
+* fix(frontend): stop next-themes logging a script-tag error on every load by @drzero42 in https://github.com/drzero42/nexorious/pull/1560
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.101.0...v0.102.0
+
 ## 0.101.0 (2026-11-28)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
