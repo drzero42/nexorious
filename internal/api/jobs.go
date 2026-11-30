@@ -198,9 +198,9 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 		return q
 	}
 	q, countQ := filtered(), filtered()
-	total, err := countQ.Count(context.Background())
+	total, err := countQ.Count(c.Request().Context())
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to count jobs")
+		return dbError(c.Request().Context(), "jobs: count jobs", err)
 	}
 
 	// Every sort column can tie (status and job_type on most rows), so end on
@@ -213,8 +213,8 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	}
 	var jobs []models.Job
 	if offset, hasRows := pageOffset(page, perPage, total); hasRows {
-		if err := q.OrderExpr(orderExpr).Limit(int64(perPage)).Offset(offset).Scan(context.Background(), &jobs); err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to list jobs")
+		if err := q.OrderExpr(orderExpr).Limit(int64(perPage)).Offset(offset).Scan(c.Request().Context(), &jobs); err != nil {
+			return dbError(c.Request().Context(), "jobs: list jobs", err)
 		}
 	}
 
@@ -223,10 +223,10 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	ctx := c.Request().Context()
 	jobDTOs := make([]map[string]any, 0, len(jobs))
 	for i := range jobs {
-		progress, err := h.jobItemCounts(context.Background(), jobs[i].ID)
+		progress, err := h.jobItemCounts(c.Request().Context(), jobs[i].ID)
 		if err != nil {
-			slog.ErrorContext(ctx, "jobs: fetch item counts failed", logging.KeyErr, err, logging.KeyJobID, jobs[i].ID, logging.Cat(logging.CategoryDB))
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to load job progress")
+			logDBError(ctx, "jobs: fetch item counts failed", err, logging.KeyJobID, jobs[i].ID)
+			return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 		}
 		jobDTOs = append(jobDTOs, toJobResponse(&jobs[i], progress))
 	}
@@ -259,9 +259,9 @@ func (h *JobsHandler) HandleJobsSummary(c *echo.Context) error {
 		WHERE user_id = ?`,
 		bun.List(models.ActiveJobStatuses()), models.JobStatusFailed,
 		userID,
-	).Scan(context.Background(), &result)
+	).Scan(c.Request().Context(), &result)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job summary")
+		return dbError(c.Request().Context(), "jobs: get job summary", err)
 	}
 
 	return c.JSON(http.StatusOK, result)
@@ -300,9 +300,9 @@ func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 		) sets
 		GROUP BY source`,
 		userID, models.JobItemStatusPendingReview, models.JobTypeSync, userID,
-	).Scan(context.Background(), &rows)
+	).Scan(c.Request().Context(), &rows)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to count pending reviews")
+		return dbError(c.Request().Context(), "jobs: count pending reviews", err)
 	}
 
 	countsBySource := make(map[string]int)
@@ -331,7 +331,7 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 	if !slices.Contains(models.JobTypes(), jobType) {
 		return invalidValue("job_type", jobType, models.JobTypes())
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	var activeJobID *string
 	var activeID string
@@ -340,7 +340,7 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 		userID, jobType, bun.List(models.ActiveJobStatuses()),
 	).Scan(ctx, &activeID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job status")
+		return dbError(c.Request().Context(), "jobs: get job status", err)
 	}
 	if err == nil {
 		activeJobID = &activeID
@@ -357,7 +357,7 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 		userID, jobType, bun.List(models.EndedJobStatuses()),
 	).Scan(ctx, &last)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job status")
+		return dbError(c.Request().Context(), "jobs: get job status", err)
 	}
 	if err == nil {
 		lastCompletedJobID = &last.ID
@@ -513,7 +513,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	source := c.QueryParam("source")
 
@@ -557,13 +557,11 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 		q = q.Where("job_type IN (?)", bun.List(jobTypes))
 	}
 	if err := q.Scan(ctx); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get recent jobs")
+		return dbError(c.Request().Context(), "jobs: get recent jobs", err)
 	}
 	if jobs == nil {
 		jobs = []models.Job{}
 	}
-
-	reqCtx := c.Request().Context()
 
 	type jobWithChanges struct {
 		models.Job
@@ -580,7 +578,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 	for _, j := range jobs {
 		progress, err := h.jobItemCounts(ctx, j.ID)
 		if err != nil {
-			slog.ErrorContext(reqCtx, "HandleRecentJobs: failed to count job items", logging.KeyJobID, j.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			logDBError(ctx, "HandleRecentJobs: failed to count job items", err, logging.KeyJobID, j.ID)
 			progress = itemProgress(nil)
 		}
 
@@ -594,7 +592,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 			ORDER BY c.created_at, c.id`,
 			j.ID,
 		).Scan(ctx, &allChanges); err != nil {
-			slog.ErrorContext(reqCtx, "HandleRecentJobs: failed to query changes", logging.KeyJobID, j.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			logDBError(ctx, "HandleRecentJobs: failed to query changes", err, logging.KeyJobID, j.ID)
 			allChanges = nil
 		}
 		lists := listChanges(allChanges, j.JobType == models.JobTypeSync)
@@ -622,7 +620,7 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 	}
 
 	jobID := c.Param("id")
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	var job models.Job
 	err := h.db.NewSelect().Model(&job).
@@ -632,13 +630,13 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job")
+		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 
 	progress, err := h.jobItemCounts(ctx, job.ID)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "jobs: fetch item counts failed", logging.KeyErr, err, logging.KeyJobID, job.ID, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load job progress")
+		logDBError(ctx, "jobs: fetch item counts failed", err, logging.KeyJobID, job.ID)
+		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 	return c.JSON(http.StatusOK, toJobResponse(&job, progress))
 }
@@ -660,12 +658,12 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 	// Verify job ownership.
 	var ownerID string
 	err := h.db.NewRaw(`SELECT user_id FROM jobs WHERE id = ?`, jobID).
-		Scan(context.Background(), &ownerID)
+		Scan(c.Request().Context(), &ownerID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job")
+		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 	if ownerID != userID {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -693,14 +691,14 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 		if err := h.db.NewRaw(
 			`SELECT COUNT(DISTINCT source_title) FROM job_items WHERE job_id = ? AND status = ?`,
 			jobID, models.JobItemStatusPendingReview,
-		).Scan(context.Background(), &total); err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to count job items")
+		).Scan(c.Request().Context(), &total); err != nil {
+			return dbError(c.Request().Context(), "jobs: count job items", err)
 		}
 	} else {
 		var err error
-		total, err = countQ.Count(context.Background())
+		total, err = countQ.Count(c.Request().Context())
 		if err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to count job items")
+			return dbError(c.Request().Context(), "jobs: count job items", err)
 		}
 	}
 
@@ -710,12 +708,12 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 			if err := h.db.NewRaw(
 				`SELECT DISTINCT ON (source_title) * FROM job_items WHERE job_id = ? AND status = ? ORDER BY source_title ASC, created_at ASC, id ASC LIMIT ? OFFSET ?`,
 				jobID, models.JobItemStatusPendingReview, perPage, offset,
-			).Scan(context.Background(), &items); err != nil {
-				return echo.NewHTTPError(http.StatusInternalServerError, "failed to list job items")
+			).Scan(c.Request().Context(), &items); err != nil {
+				return dbError(c.Request().Context(), "jobs: list job items", err)
 			}
 		} else {
-			if err := q.OrderExpr("created_at ASC, id ASC").Limit(int64(perPage)).Offset(offset).Scan(context.Background(), &items); err != nil {
-				return echo.NewHTTPError(http.StatusInternalServerError, "failed to list job items")
+			if err := q.OrderExpr("created_at ASC, id ASC").Limit(int64(perPage)).Offset(offset).Scan(c.Request().Context(), &items); err != nil {
+				return dbError(c.Request().Context(), "jobs: list job items", err)
 			}
 		}
 	}
@@ -745,19 +743,19 @@ func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 
 	var job models.Job
 	err := h.db.NewRaw(`SELECT * FROM jobs WHERE id = ? AND user_id = ?`, jobID, userID).
-		Scan(context.Background(), &job)
+		Scan(c.Request().Context(), &job)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job")
+		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 
 	if job.IsTerminal() {
 		return echo.NewHTTPError(http.StatusConflict, "job is already terminal")
 	}
 
-	if err := h.lc.Cancel(c.Request().Context(), jobID); err != nil {
+	if err := h.lc.Cancel(context.WithoutCancel(c.Request().Context()), jobID); err != nil {
 		return lifecycleHTTPError(c.Request().Context(), err, "cancel job")
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "cancelled"})
@@ -774,19 +772,19 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 
 	var job models.Job
 	err := h.db.NewRaw(`SELECT * FROM jobs WHERE id = ? AND user_id = ?`, jobID, userID).
-		Scan(context.Background(), &job)
+		Scan(c.Request().Context(), &job)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job")
+		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 
 	if job.IsActive() {
 		return echo.NewHTTPError(http.StatusConflict, "cannot delete an active job")
 	}
 
-	_, err = h.db.NewRaw(`DELETE FROM jobs WHERE id = ?`, jobID).Exec(context.Background())
+	_, err = h.db.NewRaw(`DELETE FROM jobs WHERE id = ?`, jobID).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete job")
 	}
@@ -805,15 +803,15 @@ func (h *JobsHandler) HandleRetryFailed(c *echo.Context) error {
 
 	var job models.Job
 	err := h.db.NewRaw(`SELECT * FROM jobs WHERE id = ? AND user_id = ?`, jobID, userID).
-		Scan(context.Background(), &job)
+		Scan(c.Request().Context(), &job)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job")
+		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 
-	n, err := h.lc.Retry(c.Request().Context(), jobID, nil)
+	n, err := h.lc.Retry(context.WithoutCancel(c.Request().Context()), jobID, nil)
 	if err != nil {
 		return lifecycleHTTPError(c.Request().Context(), err, "retry failed items")
 	}

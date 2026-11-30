@@ -229,12 +229,12 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	fb := filter.NewFilterBuilder()
 
 	if poolID != "" {
-		isManual, err := h.applyPoolFilter(context.Background(), fb, poolID, userID)
+		isManual, err := h.applyPoolFilter(c.Request().Context(), fb, poolID, userID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return echo.NewHTTPError(http.StatusNotFound, "pool not found")
 			}
-			return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+			return dbError(c.Request().Context(), "list user games: apply pool filter", err)
 		}
 		if isManual {
 			// Pure manual pool — no suggestions.
@@ -256,7 +256,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		fb.AddJoin("hp", "LEFT JOIN (SELECT user_game_id, COALESCE(SUM(hours_played), 0) AS total FROM user_game_platforms GROUP BY user_game_id) hp ON hp.user_game_id = ug.id")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Count query.
 	var total int
@@ -266,7 +266,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		Where("ug.user_id = ?", userID)
 	countQ = fb.Apply(countQ)
 	if err := countQ.Scan(ctx, &total); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list user games: count", err)
 	}
 
 	pages := int(math.Ceil(float64(total) / float64(perPage)))
@@ -309,7 +309,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		TableExpr("(?) AS sub", idQ).
 		ColumnExpr("id").
 		Scan(ctx, &ids); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list user games: query ids", err)
 	}
 
 	if len(ids) == 0 {
@@ -343,7 +343,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	q = q.OrderExpr("user_game.created_at DESC, user_game.id DESC")
 
 	if err := q.Scan(ctx); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list user games: load games", err)
 	}
 
 	dtos := make([]userGameWithPlatformsResponse, len(userGames))
@@ -361,7 +361,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 			`SELECT user_game_id, position FROM pool_games WHERE pool_id = ? AND user_game_id IN (?)`,
 			poolID, bun.List(pageIDs),
 		).Scan(ctx, &members); err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+			return dbError(ctx, "list user games: query pool members", err)
 		}
 		membership := make(map[string]string, len(members))
 		for _, m := range members {
@@ -438,11 +438,14 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 	}
 
 	// Validate game exists.
-	ctx := context.Background()
+	ctx := c.Request().Context()
 	gameExists, err := h.db.NewSelect().Model((*models.Game)(nil)).
 		Where("id = ?", req.GameID).
 		Exists(ctx)
-	if err != nil || !gameExists {
+	if err != nil {
+		return dbError(ctx, "create user game: check game", err)
+	}
+	if !gameExists {
 		return echo.NewHTTPError(http.StatusBadRequest, "game not found")
 	}
 
@@ -473,7 +476,7 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 		})
 	}
 
-	res, err := usergame.Acquire(ctx, h.db, usergame.AcquireParams{
+	res, err := usergame.Acquire(context.WithoutCancel(ctx), h.db, usergame.AcquireParams{
 		UserID:         userID,
 		GameID:         req.GameID,
 		Mode:           usergame.ModeCreate,
@@ -490,7 +493,7 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 
 	ug, err := LoadUserGameDetail(ctx, h.db, res.UserGameID, userID)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "create user game: reload", err)
 	}
 
 	return c.JSON(http.StatusCreated, toUserGameWithPlatformsResponse(*ug))
@@ -504,14 +507,14 @@ func (h *UserGamesHandler) HandleGetUserGame(c *echo.Context) error {
 	}
 
 	id := c.Param("id")
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	ug, err := LoadUserGameDetail(ctx, h.db, id, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "user game not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "get user game: load", err)
 	}
 
 	return c.JSON(http.StatusOK, toUserGameWithPlatformsResponse(*ug))
@@ -574,7 +577,7 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 		}
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Map allowed JSON keys onto UpdateFieldsParams.
 	p := usergame.UpdateFieldsParams{UserID: userID, UserGameID: id}
@@ -613,13 +616,13 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 		}
 	}
 
-	if err := usergame.UpdateFields(ctx, h.db, p); err != nil {
+	if err := usergame.UpdateFields(context.WithoutCancel(ctx), h.db, p); err != nil {
 		return h.httpError(c, err)
 	}
 
 	ug, err := LoadUserGameDetail(ctx, h.db, id, userID)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "update user game: reload", err)
 	}
 
 	return c.JSON(http.StatusOK, toUserGameWithPlatformsResponse(*ug))
@@ -633,7 +636,7 @@ func (h *UserGamesHandler) HandleDeleteUserGame(c *echo.Context) error {
 	}
 
 	id := c.Param("id")
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 
 	if err := usergame.Delete(ctx, h.db, usergame.DeleteParams{UserID: userID, UserGameID: id}); err != nil {
 		return h.httpError(c, err)
@@ -677,9 +680,9 @@ func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 		names = append(names, name)
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
-	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	err := h.db.RunInTx(context.WithoutCancel(ctx), nil, func(ctx context.Context, tx bun.Tx) error {
 		exists, existsErr := tx.NewSelect().Model((*models.UserGame)(nil)).
 			Where("id = ? AND user_id = ?", id, userID).Exists(ctx)
 		if existsErr != nil {
@@ -696,7 +699,7 @@ func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 
 	ug, err := LoadUserGameDetail(ctx, h.db, id, userID)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "replace tags: reload", err)
 	}
 
 	return c.JSON(http.StatusOK, toUserGameWithPlatformsResponse(*ug))
@@ -726,8 +729,8 @@ func (h *UserGamesHandler) HandleUpdateProgress(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid play_status")
 	}
 
-	ctx := context.Background()
-	if err := usergame.RecordProgress(ctx, h.db, usergame.ProgressParams{
+	ctx := c.Request().Context()
+	if err := usergame.RecordProgress(context.WithoutCancel(ctx), h.db, usergame.ProgressParams{
 		UserID:     userID,
 		UserGameID: id,
 		PlayStatus: *req.PlayStatus,
@@ -737,7 +740,7 @@ func (h *UserGamesHandler) HandleUpdateProgress(c *echo.Context) error {
 
 	ug, err := LoadUserGameDetail(ctx, h.db, id, userID)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "update progress: reload", err)
 	}
 
 	return c.JSON(http.StatusOK, toUserGameWithPlatformsResponse(*ug))
@@ -771,7 +774,7 @@ func (h *UserGamesHandler) HandleBulkUpdate(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "play_status must be a string")
 	}
 
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	updated, err := usergame.SetPlayStatusBulk(ctx, h.db, usergame.BulkStatusParams{
 		UserID:      userID,
 		UserGameIDs: req.IDs,
@@ -799,7 +802,7 @@ func (h *UserGamesHandler) HandleBulkDelete(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "ids must not be empty")
 	}
 
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	deleted, err := usergame.DeleteBulk(ctx, h.db, usergame.BulkDeleteParams{UserID: userID, UserGameIDs: req.IDs})
 	if err != nil {
 		return h.httpError(c, err)
@@ -864,7 +867,7 @@ func (h *UserGamesHandler) HandleBulkRemovePlatforms(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids is required")
 	}
 
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	removed, err := usergame.RemovePlatformBulk(ctx, h.db, usergame.BulkRemovePlatformParams{
 		UserID:      userID,
 		UserGameIDs: req.UserGameIDs,
@@ -1263,7 +1266,7 @@ func (h *UserGamesHandler) HandleClearLibrary(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	deleted, err := usergame.ClearLibrary(ctx, h.db, userID)
 	if err != nil {
 		return h.httpError(c, err)
@@ -1418,7 +1421,7 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// With ?pool=:id the pool's saved filter drives the id set, mirroring
 	// HandleListUserGames; otherwise apply the ad-hoc facet params.
@@ -1429,7 +1432,7 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 			if errors.Is(err, sql.ErrNoRows) {
 				return echo.NewHTTPError(http.StatusNotFound, "pool not found")
 			}
-			return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+			return dbError(ctx, "list user game ids: apply pool filter", err)
 		}
 		if isManual {
 			// Pure manual pool — the list view returns no suggestions.
@@ -1447,7 +1450,7 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 
 	var ids []string
 	if err := q.Scan(ctx, &ids); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list user game ids: query", err)
 	}
 	if ids == nil {
 		ids = []string{}
@@ -1463,7 +1466,7 @@ func (h *UserGamesHandler) HandleListGenres(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	var rawGenres []string
 	err := h.db.NewSelect().
@@ -1474,7 +1477,7 @@ func (h *UserGamesHandler) HandleListGenres(c *echo.Context) error {
 		Where("g.genre IS NOT NULL").
 		Scan(ctx, &rawGenres)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list genres: query", err)
 	}
 
 	set := make(map[string]bool)
@@ -1492,7 +1495,7 @@ func (h *UserGamesHandler) HandleFilterOptions(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	type row struct {
 		Genre              *string `bun:"genre"`
@@ -1509,7 +1512,7 @@ func (h *UserGamesHandler) HandleFilterOptions(c *echo.Context) error {
 		Where("ug.user_id = ?", userID).
 		Scan(ctx, &rows)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "filter options: query", err)
 	}
 
 	genres := make(map[string]bool)
@@ -1539,7 +1542,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 	resp := CollectionStatsResponse{
 		CompletionStats: map[string]int{},
 		OwnershipStats:  map[string]int{},
@@ -1560,7 +1563,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		Where("is_wishlisted = ?", false).
 		Count(ctx)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: total", err)
 	}
 	resp.TotalGames = int(total)
 
@@ -1578,7 +1581,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		GroupExpr("play_status").
 		Scan(ctx, &statusCounts)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: play status", err)
 	}
 	for _, sc := range statusCounts {
 		resp.CompletionStats[sc.PlayStatus] = sc.Count
@@ -1602,7 +1605,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		GroupExpr("ugp.ownership_status").
 		Scan(ctx, &ownershipCounts)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: ownership", err)
 	}
 	for _, oc := range ownershipCounts {
 		resp.OwnershipStats[oc.OwnershipStatus] = oc.Count
@@ -1624,7 +1627,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		GroupExpr("p.name, p.display_name").
 		Scan(ctx, &platformCounts)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: platforms", err)
 	}
 	for _, pc := range platformCounts {
 		resp.PlatformStats[pc.DisplayName] = pc.Count
@@ -1641,7 +1644,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		Where("g.genre IS NOT NULL").
 		Scan(ctx, &rawGenres)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: genres", err)
 	}
 	for _, raw := range rawGenres {
 		splitAndCount(raw, resp.GenreStats)
@@ -1669,7 +1672,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		Where("personal_rating IS NOT NULL").
 		Scan(ctx, &avgRating)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: average rating", err)
 	}
 	if avgRating.Valid {
 		v := math.Round(avgRating.Float64*100) / 100
@@ -1686,7 +1689,7 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 		Where("ug.is_wishlisted = ?", false).
 		Scan(ctx, &totalHours)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "collection stats: total hours", err)
 	}
 	resp.TotalHoursPlayed = totalHours
 

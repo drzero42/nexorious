@@ -71,9 +71,9 @@ func (h *PoolsHandler) HandleListPools(c *echo.Context) error {
 		GROUP BY p.id
 		ORDER BY p.position`,
 		userID,
-	).Scan(context.Background(), &pools)
+	).Scan(c.Request().Context(), &pools)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list pools")
+		return dbError(c.Request().Context(), "list pools: query", err)
 	}
 	if pools == nil {
 		pools = []poolListItem{}
@@ -112,7 +112,7 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 
 	now := time.Now().UTC()
 	id := uuid.NewString()
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 
 	var pool poolResponse
 	err = h.db.NewRaw(`
@@ -189,7 +189,7 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 	err := q.
 		Where("id = ? AND user_id = ?", poolID, userID).
 		Returning("id, user_id, name, color, position, filter, created_at, updated_at").
-		Scan(context.Background(), &pool)
+		Scan(context.WithoutCancel(c.Request().Context()), &pool)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -212,7 +212,7 @@ func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 	poolID := c.Param("id")
 
 	res, err := h.db.NewRaw(`DELETE FROM pools WHERE id = ? AND user_id = ?`, poolID, userID).
-		Exec(context.Background())
+		Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete pool")
 	}
@@ -243,7 +243,7 @@ func (h *PoolsHandler) HandleReorderPools(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		for i, id := range req.IDs {
 			if _, err := tx.ExecContext(ctx,
@@ -310,7 +310,7 @@ func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
 	poolID := c.Param("id")
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	var pool poolResponse
 	err := h.db.NewRaw(`
@@ -322,7 +322,7 @@ func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "get pool: query pool", err)
 	}
 	pool.HasFilter = pool.Filter != nil
 
@@ -337,7 +337,7 @@ func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 		poolID,
 	).Scan(ctx, &members)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "get pool: query members", err)
 	}
 
 	detail := poolDetailResponse{
@@ -355,7 +355,7 @@ func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 	}
 	cards, err := h.loadUserGameCards(ctx, ids)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "get pool: load games", err)
 	}
 	for _, m := range members {
 		card, ok := cards[m.UserGameID]
@@ -405,13 +405,13 @@ func (h *PoolsHandler) HandleListGameMemberships(c *echo.Context) error {
 	if userGameID == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_id is required")
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// user_game must exist and belong to the caller.
 	ugOK, err := h.db.NewSelect().Table("user_games").
 		Where("id = ? AND user_id = ?", userGameID, userID).Exists(ctx)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list game memberships: check user game", err)
 	}
 	if !ugOK {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -427,7 +427,7 @@ func (h *PoolsHandler) HandleListGameMemberships(c *echo.Context) error {
 		userID, userGameID,
 	).Scan(ctx, &memberships)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "list game memberships: query", err)
 	}
 	return c.JSON(http.StatusOK, memberships)
 }
@@ -454,13 +454,13 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 	if req.UserGameID == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_id is required")
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Pool must exist and belong to the user.
 	poolOK, err := h.db.NewSelect().Table("pools").
 		Where("id = ? AND user_id = ?", poolID, userID).Exists(ctx)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "add pool game: check pool", err)
 	}
 	if !poolOK {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -470,7 +470,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 	ugOK, err := h.db.NewSelect().Table("user_games").
 		Where("id = ? AND user_id = ?", req.UserGameID, userID).Exists(ctx)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "add pool game: check user game", err)
 	}
 	if !ugOK {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game not found")
@@ -482,7 +482,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		VALUES (?, ?, ?, NULL, now())
 		ON CONFLICT (pool_id, user_game_id) DO NOTHING`,
 		uuid.NewString(), poolID, req.UserGameID,
-	).Exec(ctx)
+	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
@@ -510,13 +510,13 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Pool must exist and belong to the user.
 	poolOK, err := h.db.NewSelect().Table("pools").
 		Where("id = ? AND user_id = ?", poolID, userID).Exists(ctx)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "bulk add pool games: check pool", err)
 	}
 	if !poolOK {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -536,7 +536,7 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 		WHERE ug.user_id = ? AND ug.id IN (?)
 		ON CONFLICT (pool_id, user_game_id) DO NOTHING`,
 		poolID, userID, bun.List(req.UserGameIDs),
-	).Exec(ctx)
+	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
@@ -561,7 +561,7 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 		WHERE pool_id = ? AND user_game_id = ?
 		  AND pool_id IN (SELECT id FROM pools WHERE user_id = ?)`,
 		poolID, userGameID, userID,
-	).Exec(context.Background())
+	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
@@ -590,19 +590,19 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Pool must exist and belong to the user.
 	poolOK, err := h.db.NewSelect().Table("pools").
 		Where("id = ? AND user_id = ?", poolID, userID).Exists(ctx)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbError(ctx, "set queue: check pool", err)
 	}
 	if !poolOK {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
 	}
 
-	err = h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	err = h.db.RunInTx(context.WithoutCancel(ctx), nil, func(ctx context.Context, tx bun.Tx) error {
 		// Guard: every listed id must already be a member of this pool.
 		if len(req.IDs) > 0 {
 			var memberCount int

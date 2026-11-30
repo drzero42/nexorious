@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -37,9 +36,9 @@ func (h *PlatformsHandler) HandleListPlatforms(c *echo.Context) error {
 			return q.OrderExpr("lower(display_name) ASC")
 		}).
 		OrderExpr("lower(\"platform\".display_name) ASC").
-		Scan(context.Background())
+		Scan(c.Request().Context())
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list platforms")
+		return dbError(c.Request().Context(), "platforms: list platforms", err)
 	}
 	resp := make([]platformResponse, len(platforms))
 	for i, p := range platforms {
@@ -126,9 +125,9 @@ func (h *PlatformsHandler) HandleSimpleList(c *echo.Context) error {
 		TableExpr("platforms").
 		ColumnExpr("name, display_name").
 		OrderExpr("lower(display_name) ASC").
-		Scan(context.Background(), &items)
+		Scan(c.Request().Context(), &items)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list platforms")
+		return dbError(c.Request().Context(), "platforms: list platforms", err)
 	}
 	return c.JSON(http.StatusOK, items)
 }
@@ -142,12 +141,12 @@ func (h *PlatformsHandler) HandleGetPlatform(c *echo.Context) error {
 		Model(&platform).
 		Where("\"platform\".name = ?", name).
 		Relation("Storefronts").
-		Scan(context.Background())
+		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "platform not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get platform")
+		return dbError(c.Request().Context(), "platforms: get platform", err)
 	}
 	return c.JSON(http.StatusOK, toPlatformResponse(platform))
 }
@@ -161,9 +160,9 @@ func (h *PlatformsHandler) HandlePlatformStorefronts(c *echo.Context) error {
 	exists, err := h.db.NewSelect().
 		TableExpr("platforms").
 		Where("name = ?", name).
-		Exists(context.Background())
+		Exists(c.Request().Context())
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to check platform")
+		return dbError(c.Request().Context(), "platforms: check platform", err)
 	}
 	if !exists {
 		return echo.NewHTTPError(http.StatusNotFound, "platform not found")
@@ -175,9 +174,9 @@ func (h *PlatformsHandler) HandlePlatformStorefronts(c *echo.Context) error {
 		Join("JOIN platform_storefronts ps ON ps.storefront = \"storefront\".name").
 		Where("ps.platform = ?", name).
 		OrderExpr("lower(\"storefront\".display_name) ASC").
-		Scan(context.Background())
+		Scan(c.Request().Context())
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list storefronts")
+		return dbError(c.Request().Context(), "platforms: list storefronts", err)
 	}
 	resp := make([]storefrontResponse, len(storefronts))
 	for i, sf := range storefronts {
@@ -201,12 +200,12 @@ func (h *PlatformsHandler) HandleDefaultStorefront(c *echo.Context) error {
 	err := h.db.NewSelect().
 		Model(&platform).
 		Where("\"platform\".name = ?", name).
-		Scan(context.Background())
+		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "platform not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get platform")
+		return dbError(c.Request().Context(), "platforms: get platform", err)
 	}
 
 	resp := defaultStorefrontResponse{
@@ -219,9 +218,9 @@ func (h *PlatformsHandler) HandleDefaultStorefront(c *echo.Context) error {
 		err = h.db.NewSelect().
 			Model(&sf).
 			Where("\"storefront\".name = ?", *platform.DefaultStorefront).
-			Scan(context.Background())
+			Scan(c.Request().Context())
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to get default storefront")
+			return dbError(c.Request().Context(), "platforms: get default storefront", err)
 		}
 		if err == nil {
 			sfResp := toStorefrontResponse(sf)
@@ -239,9 +238,9 @@ func (h *PlatformsHandler) HandleListStorefronts(c *echo.Context) error {
 	err := h.db.NewSelect().
 		Model(&storefronts).
 		OrderExpr("lower(\"storefront\".display_name) ASC").
-		Scan(context.Background())
+		Scan(c.Request().Context())
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list storefronts")
+		return dbError(c.Request().Context(), "platforms: list storefronts", err)
 	}
 	resp := make([]storefrontResponse, len(storefronts))
 	for i, sf := range storefronts {
@@ -265,9 +264,9 @@ func (h *PlatformsHandler) HandleStorefrontSimpleList(c *echo.Context) error {
 		TableExpr("storefronts").
 		ColumnExpr("name, display_name").
 		OrderExpr("lower(display_name) ASC").
-		Scan(context.Background(), &items)
+		Scan(c.Request().Context(), &items)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list storefronts")
+		return dbError(c.Request().Context(), "platforms: list storefronts", err)
 	}
 	return c.JSON(http.StatusOK, items)
 }
@@ -280,12 +279,12 @@ func (h *PlatformsHandler) HandleGetStorefront(c *echo.Context) error {
 	err := h.db.NewSelect().
 		Model(&sf).
 		Where("\"storefront\".name = ?", name).
-		Scan(context.Background())
+		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "storefront not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get storefront")
+		return dbError(c.Request().Context(), "platforms: get storefront", err)
 	}
 	return c.JSON(http.StatusOK, toStorefrontResponse(sf))
 }

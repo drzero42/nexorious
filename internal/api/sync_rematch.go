@@ -62,8 +62,8 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
-	ctx := context.Background()
 	reqCtx := c.Request().Context()
+	ctx := context.WithoutCancel(reqCtx)
 
 	var body struct {
 		IGDBID       int    `json:"igdb_id"`
@@ -82,9 +82,9 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 	if onlyThis {
 		findJobs = externalgame.OwnOpenItemJobs
 	}
-	jobIDs, err := findJobs(ctx, h.db, userID, id)
+	jobIDs, err := findJobs(reqCtx, h.db, userID, id)
 	if err != nil {
-		slog.ErrorContext(reqCtx, "sync: rematch: find items", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
+		logDBError(reqCtx, "sync: rematch: find items", err, logging.KeyExternalGameID, id)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to rematch external game")
 	}
 	jobID := ""
@@ -223,8 +223,8 @@ func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
-	ctx := context.Background()
 	reqCtx := c.Request().Context()
+	ctx := context.WithoutCancel(reqCtx)
 
 	var wrote *int32
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {

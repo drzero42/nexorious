@@ -78,9 +78,9 @@ func (h *TagsHandler) HandleListTags(c *echo.Context) error {
 		GROUP BY t.id
 		ORDER BY t.name`,
 		userID,
-	).Scan(context.Background(), &tags)
+	).Scan(c.Request().Context(), &tags)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list tags")
+		return dbError(c.Request().Context(), "list tags: query", err)
 	}
 
 	// Return an empty slice (not null) if there are no tags.
@@ -123,7 +123,7 @@ func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 		VALUES (?, ?, ?, ?, ?, ?)
 		RETURNING id, user_id, name, color, created_at, updated_at`,
 		id, userID, req.Name, req.Color, now, now,
-	).Scan(context.Background(), &tag)
+	).Scan(context.WithoutCancel(c.Request().Context()), &tag)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "tag name already exists")
@@ -185,7 +185,7 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 	err := q.
 		Where("id = ? AND user_id = ?", tagID, userID).
 		Returning("id, user_id, name, color, created_at, updated_at").
-		Scan(context.Background(), &tag)
+		Scan(context.WithoutCancel(c.Request().Context()), &tag)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -211,7 +211,7 @@ func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 	result, err := h.db.NewRaw(
 		`DELETE FROM tags WHERE id = ? AND user_id = ?`,
 		tagID, userID,
-	).Exec(context.Background())
+	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete tag")
 	}

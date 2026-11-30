@@ -66,3 +66,32 @@ func TestDBError_ClientGoneLogsDebug(t *testing.T) {
 		t.Errorf("returned %v, want a 500 HTTPError", got)
 	}
 }
+
+// The extra attributes a handler passes (a job id, a storefront) must reach
+// the line, both as a DB error and when the client went away.
+func TestLogDBError_KeepsExtraAttributes(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	for name, ctx := range map[string]context.Context{"db error": context.Background(), "client gone": cancelled} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			prev := slog.Default()
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+
+			logDBError(ctx, "jobs: fetch item counts failed", errors.New("boom"), logging.KeyJobID, "job-1")
+
+			var line map[string]any
+			if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+				t.Fatalf("want one JSON log line, got %q: %v", buf.String(), err)
+			}
+			if line[logging.KeyJobID] != "job-1" {
+				t.Errorf("%s = %v, want job-1", logging.KeyJobID, line[logging.KeyJobID])
+			}
+			if line[logging.KeyErr] != "boom" {
+				t.Errorf("%s = %v, want boom", logging.KeyErr, line[logging.KeyErr])
+			}
+		})
+	}
+}

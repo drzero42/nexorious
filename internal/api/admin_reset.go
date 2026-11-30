@@ -26,7 +26,7 @@ func NewAdminResetHandler(db *bun.DB) *AdminResetHandler {
 // Truncates all user data (library, jobs, sync configs, tags, non-admin users)
 // while preserving the admin account, catalog tables, and backup config.
 func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
-	ctx := context.Background()
+	ctx := context.WithoutCancel(c.Request().Context())
 	var deleted int64
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		// Cancel all active River jobs.

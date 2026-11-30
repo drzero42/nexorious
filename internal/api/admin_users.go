@@ -132,7 +132,7 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		return errorJSON(c, http.StatusBadRequest, "password must be at least 8 characters")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// Uniqueness check (case-sensitive, matching the existing users.username index).
 	var existing int
@@ -143,7 +143,7 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		return errorJSON(c, http.StatusBadRequest, "username already taken")
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		slog.ErrorContext(c.Request().Context(), "admin create user: uniqueness check", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "admin create user: uniqueness check", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -164,12 +164,12 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		UpdatedAt:    now,
 	}
 
-	if _, err := h.db.NewInsert().Model(user).Exec(ctx); err != nil {
+	if _, err := h.db.NewInsert().Model(user).Exec(context.WithoutCancel(ctx)); err != nil {
 		slog.ErrorContext(c.Request().Context(), "admin create user: insert", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
-	if err := notify.SeedDefaultSubscriptions(ctx, h.db, user.ID, user.IsAdmin); err != nil {
+	if err := notify.SeedDefaultSubscriptions(context.WithoutCancel(ctx), h.db, user.ID, user.IsAdmin); err != nil {
 		slog.ErrorContext(c.Request().Context(), "admin create user: seed notification subscriptions", "target_user_id", user.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
@@ -178,10 +178,10 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 
 // HandleList returns all users, newest first.
 func (h *AdminUsersHandler) HandleList(c *echo.Context) error {
-	ctx := context.Background()
+	ctx := c.Request().Context()
 	var users []models.User
 	if err := h.db.NewSelect().Model(&users).Order("created_at DESC").Scan(ctx); err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin list users: scan", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "admin list users: scan", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 	out := make([]adminUserResponse, 0, len(users))
@@ -194,12 +194,12 @@ func (h *AdminUsersHandler) HandleList(c *echo.Context) error {
 // HandleGet returns a single user by ID.
 func (h *AdminUsersHandler) HandleGet(c *echo.Context) error {
 	id := c.Param("id")
-	user, err := h.loadUser(context.Background(), id)
+	user, err := h.loadUser(c.Request().Context(), id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return errorJSON(c, http.StatusNotFound, "user not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "admin get user: scan", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(c.Request().Context(), "admin get user: scan", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 	return c.JSON(http.StatusOK, newAdminUserResponse(user))
@@ -213,13 +213,13 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 		return errorJSON(c, http.StatusBadRequest, "invalid request body")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 	user, err := h.loadUser(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return errorJSON(c, http.StatusNotFound, "user not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "admin update user: load", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "admin update user: load", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -252,7 +252,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 				return errorJSON(c, http.StatusBadRequest, "username already taken")
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
-				slog.ErrorContext(c.Request().Context(), "admin update user: uniqueness check", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+				logDBError(ctx, "admin update user: uniqueness check", err)
 				return errorJSON(c, http.StatusInternalServerError, "internal server error")
 			}
 			user.Username = newName
@@ -272,7 +272,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 
 	user.UpdatedAt = time.Now().UTC()
 
-	err = h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	err = h.db.RunInTx(context.WithoutCancel(ctx), nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.NewUpdate().Model(user).WherePK().Exec(ctx); err != nil {
 			return err
 		}
@@ -308,12 +308,12 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 		return errorJSON(c, http.StatusBadRequest, "new password must be at least 8 characters")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 	if _, err := h.loadUser(ctx, id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return errorJSON(c, http.StatusNotFound, "user not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "admin reset password: load", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "admin reset password: load", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -324,7 +324,7 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 	}
 
 	now := time.Now().UTC()
-	err = h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	err = h.db.RunInTx(context.WithoutCancel(ctx), nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
 			string(hash), now, id,
@@ -353,14 +353,14 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 // alongside the user.
 func (h *AdminUsersHandler) HandleDeletionImpact(c *echo.Context) error {
 	id := c.Param("id")
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	user, err := h.loadUser(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return errorJSON(c, http.StatusNotFound, "user not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "admin deletion impact: load", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "admin deletion impact: load", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -386,7 +386,7 @@ func (h *AdminUsersHandler) HandleDeletionImpact(c *echo.Context) error {
 	}
 	for _, q := range queries {
 		if err := h.db.QueryRowContext(ctx, q.query, q.args...).Scan(q.dest); err != nil {
-			slog.ErrorContext(c.Request().Context(), "admin deletion impact: count", logging.KeyErr, err, "query", q.query, logging.Cat(logging.CategoryDB))
+			logDBError(ctx, "admin deletion impact: count", err, "query", q.query)
 			return errorJSON(c, http.StatusInternalServerError, "internal server error")
 		}
 	}
@@ -408,13 +408,13 @@ func (h *AdminUsersHandler) HandleDeletionImpact(c *echo.Context) error {
 // HandleDelete removes a user (FK ON DELETE CASCADE wipes all related rows).
 func (h *AdminUsersHandler) HandleDelete(c *echo.Context) error {
 	id := c.Param("id")
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	if _, err := h.loadUser(ctx, id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return errorJSON(c, http.StatusNotFound, "user not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "admin delete user: load", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "admin delete user: load", err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -422,7 +422,7 @@ func (h *AdminUsersHandler) HandleDelete(c *echo.Context) error {
 		return errorJSON(c, http.StatusBadRequest, "Cannot delete your own account")
 	}
 
-	if _, err := h.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id); err != nil {
+	if _, err := h.db.ExecContext(context.WithoutCancel(ctx), `DELETE FROM users WHERE id = ?`, id); err != nil {
 		slog.ErrorContext(c.Request().Context(), "admin delete user: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}

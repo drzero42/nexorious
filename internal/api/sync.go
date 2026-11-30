@@ -223,7 +223,7 @@ func (h *SyncHandler) disconnectStorefront(c *echo.Context, sf string) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
-	if err := h.connections.Disconnect(context.Background(), userID, sf); err != nil {
+	if err := h.connections.Disconnect(context.WithoutCancel(c.Request().Context()), userID, sf); err != nil {
 		slog.ErrorContext(c.Request().Context(), "sync: disconnect failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect "+sf)
 	}
@@ -277,11 +277,11 @@ func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	var rows []models.UserSyncConfig
 	if err := h.db.NewSelect().Model(&rows).Where("user_id = ?", userID).Scan(ctx); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load configs")
+		return dbError(ctx, "sync: list configs", err)
 	}
 	byStorefront := make(map[string]*models.UserSyncConfig, len(rows))
 	for i := range rows {
@@ -325,7 +325,7 @@ func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	var row models.UserSyncConfig
 	err = h.db.NewSelect().Model(&row).Where("user_id = ? AND storefront = ?", userID, sf).Scan(ctx)
@@ -338,7 +338,7 @@ func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 		})
 	}
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get config")
+		return dbError(ctx, "sync: get config", err)
 	}
 	return c.JSON(http.StatusOK, syncConfigResponse{
 		ID: row.ID, UserID: row.UserID, Storefront: row.Storefront,
@@ -366,7 +366,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
 	}
 
-	ctx := context.Background()
+	ctx := c.Request().Context()
 	now := time.Now().UTC()
 
 	var row models.UserSyncConfig
@@ -381,7 +381,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 			UpdatedAt:  now,
 		}
 	} else if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load config")
+		return dbError(ctx, "sync: update config: load", err)
 	}
 
 	if body.Frequency != nil {
@@ -391,7 +391,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 
 	_, err = h.db.NewInsert().Model(&row).
 		On("CONFLICT (user_id, storefront) DO UPDATE SET frequency = EXCLUDED.frequency, updated_at = EXCLUDED.updated_at").
-		Exec(ctx)
+		Exec(context.WithoutCancel(ctx))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to save config")
 	}
@@ -416,7 +416,7 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	}
 	// The module's duplicate check runs under the (sync, storefront, user)
 	// lock the scheduled sync shares, so two triggers never both create one.
-	created, err := h.lc.CreateWithDispatch(context.Background(), joblifecycle.NewJob{
+	created, err := h.lc.CreateWithDispatch(context.WithoutCancel(c.Request().Context()), joblifecycle.NewJob{
 		UserID: userID, JobType: models.JobTypeSync, Source: sf, Priority: models.JobPriorityHigh,
 	})
 	if err != nil {
@@ -445,12 +445,12 @@ func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// A failed read answers 500, never an idle store: the store page treats a
 	// cleared active job as an ended sync.
 	statusReadFailed := func(what string, err error) error {
-		slog.ErrorContext(c.Request().Context(), "sync: status read failed", "what", what, logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+		logDBError(ctx, "sync: status read failed", err, "what", what, logging.KeySource, sf)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to read sync status")
 	}
 
@@ -827,9 +827,9 @@ func (h *SyncHandler) HandleGetAmazonGamesConnection(c *echo.Context) error {
 	if !h.connections.AmazonGamesConfigured() {
 		// Nothing can sign in or sync without nile, but a sign-in stored earlier
 		// is still reported so the page can offer to remove it.
-		st, err := h.connections.Load(context.Background(), auth.UserIDFromContext(c), "amazon-games")
+		st, err := h.connections.Load(c.Request().Context(), auth.UserIDFromContext(c), "amazon-games")
 		if err != nil {
-			slog.ErrorContext(c.Request().Context(), "sync: load connection status failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryDB))
+			logDBError(c.Request().Context(), "sync: load connection status failed", err, logging.KeySource, "amazon-games")
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to load Amazon Games connection")
 		}
 		return c.JSON(http.StatusOK, map[string]any{
@@ -900,7 +900,8 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
-	ctx := context.Background()
+	reqCtx := c.Request().Context()
+	ctx := context.WithoutCancel(reqCtx)
 
 	// A plain read, no lock: the Jobs in which the game or one of its
 	// editions has an open item (with the option: the game itself). Each is
@@ -910,9 +911,9 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	if onlyThis {
 		findJobs = externalgame.OwnOpenItemJobs
 	}
-	jobIDs, err := findJobs(ctx, h.db, userID, id)
+	jobIDs, err := findJobs(reqCtx, h.db, userID, id)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "sync: skip game: find items", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
+		logDBError(reqCtx, "sync: skip game: find items", err, logging.KeyExternalGameID, id)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to skip game")
 	}
 
@@ -994,7 +995,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
+	ctx := c.Request().Context()
 
 	// One entry per set of editions (#1449), from externalGameListQuery.
 	var games []externalGameResponse
@@ -1002,7 +1003,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 		userID, sf,
 	).Scan(ctx, &games)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to list external games")
+		return dbError(ctx, "sync: list external games", err)
 	}
 	if games == nil {
 		games = []externalGameResponse{}
@@ -1117,7 +1118,8 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
+	reqCtx := c.Request().Context()
+	ctx := context.WithoutCancel(reqCtx)
 
 	// Cancel the storefront's active syncs through the module first. A
 	// dispatch still running notices at its next batch: its writes are
@@ -1127,8 +1129,8 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 	if err := h.db.NewRaw(
 		`SELECT id FROM jobs WHERE user_id = ? AND source = ? AND job_type = ? AND status IN (?)`,
 		userID, sf, models.JobTypeSync, bun.List(models.ActiveJobStatuses()),
-	).Scan(ctx, &activeJobs); err != nil {
-		slog.ErrorContext(c.Request().Context(), "sync: find active jobs failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+	).Scan(reqCtx, &activeJobs); err != nil {
+		logDBError(reqCtx, "sync: find active jobs failed", err, logging.KeySource, sf)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to cancel active job")
 	}
 	for _, jobID := range activeJobs {
@@ -1174,8 +1176,8 @@ func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
 	reqCtx := c.Request().Context()
+	ctx := context.WithoutCancel(reqCtx)
 
 	var rows []struct {
 		ItemID string `bun:"item_id"`
@@ -1189,8 +1191,8 @@ func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 		  AND `+syncRetryable+`
 		ORDER BY nj.created_at DESC, nj.id, ni.id`,
 		userID, sf,
-	).Scan(ctx, &rows); err != nil {
-		slog.ErrorContext(reqCtx, "sync: retry-failed", logging.KeySource, sf, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	).Scan(reqCtx, &rows); err != nil {
+		logDBError(reqCtx, "sync: retry-failed: find items", err, logging.KeySource, sf)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to retry failed items")
 	}
 	var order []string

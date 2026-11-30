@@ -34,12 +34,12 @@ func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 
 	var item models.JobItem
 	err := h.db.NewRaw(`SELECT * FROM job_items WHERE id = ? AND user_id = ?`, itemID, userID).
-		Scan(context.Background(), &item)
+		Scan(c.Request().Context(), &item)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job item")
+		return dbError(c.Request().Context(), "get job item: query", err)
 	}
 
 	return c.JSON(http.StatusOK, item)
@@ -122,7 +122,7 @@ func (h *JobItemsHandler) HandleResolveItem(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "igdb_id is required")
 	}
 
-	_, job, err := h.loadItemAndJob(itemID, userID)
+	_, job, err := h.loadItemAndJob(c.Request().Context(), itemID, userID)
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func (h *JobItemsHandler) HandleSkipItem(c *echo.Context) error {
 	}
 	itemID := c.Param("id")
 
-	_, job, err := h.loadItemAndJob(itemID, userID)
+	_, job, err := h.loadItemAndJob(c.Request().Context(), itemID, userID)
 	if err != nil {
 		return err
 	}
@@ -160,19 +160,19 @@ func (h *JobItemsHandler) HandleSkipItem(c *echo.Context) error {
 }
 
 // loadItemAndJob loads a job_item (scoped to the user) plus its parent job.
-func (h *JobItemsHandler) loadItemAndJob(itemID, userID string) (*models.JobItem, *models.Job, error) {
+func (h *JobItemsHandler) loadItemAndJob(ctx context.Context, itemID, userID string) (*models.JobItem, *models.Job, error) {
 	var item models.JobItem
 	if err := h.db.NewRaw(`SELECT * FROM job_items WHERE id = ? AND user_id = ?`, itemID, userID).
-		Scan(context.Background(), &item); err != nil {
+		Scan(ctx, &item); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return nil, nil, echo.NewHTTPError(http.StatusInternalServerError, "failed to get job item")
+		return nil, nil, dbError(ctx, "load job item: query item", err)
 	}
 	var job models.Job
 	if err := h.db.NewRaw(`SELECT * FROM jobs WHERE id = ?`, item.JobID).
-		Scan(context.Background(), &job); err != nil {
-		return nil, nil, echo.NewHTTPError(http.StatusInternalServerError, "failed to get parent job")
+		Scan(ctx, &job); err != nil {
+		return nil, nil, dbError(ctx, "load job item: query parent job", err)
 	}
 	return &item, &job, nil
 }
