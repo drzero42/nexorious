@@ -351,7 +351,7 @@ All storefronts expose credential problems through a unified `credentials_error`
 | **Steam** | Decryption failure of `storefront_credentials`, or API key rejected by the Steam API |
 | **PSN** | Authentication failure when exchanging the NPSSO token for an access token (token expires approximately every 2 months) |
 | **GOG** | OAuth2 refresh token failure (refresh token expired or revoked) |
-| **Epic** | Decryption failure of `storefront_credentials`, or Legendary CLI reports an authentication failure |
+| **Epic** | Decryption failure of `storefront_credentials`, the stored sign-in's `user.json` has no refresh token, or Legendary CLI reports that Epic refused the stored sign-in |
 | **Humble Bundle** | Decryption failure of `storefront_credentials`, or the order API rejects the `_simpleauth_sess` session cookie (401/403); the cookie expires periodically and must be re-pasted |
 | **Amazon Games** | Decryption failure of `storefront_credentials`, or nile reports Amazon refused the refresh token (a 4xx on token refresh) or finds no signed-in user |
 
@@ -414,7 +414,7 @@ After a failed sync the next scheduled one waits: 15 minutes after the newest fa
 
 Only the first failure since the last successful fetch sends `sync.failed`; later ones are logged and stay quiet, whatever their message, so one outage sends one notice. Credential failures are not counted for this, since they send their own notice (see [Credential errors](#credential-errors)) only on the change into the error state.
 
-The first successful fetch after such an outage sends `sync.recovered`, so the user learns the outage is over. Both rules measure the outage from the store's last successful fetch, which Reset sync data leaves alone: a reset neither hides a new outage nor reports the end of one that was never notified. A store that failed only for its credentials sent no `sync.failed`, and the user's reconnect ended it, so its recovery sends nothing.
+The first successful fetch after such an outage sends `sync.recovered`, so the user learns the outage is over. Both rules measure the outage from the store's last successful fetch, which Reset sync data leaves alone: a reset neither hides a new outage nor reports the end of one that was never notified. A store that failed only for its credentials sent no `sync.failed`, and either the user's reconnect or a sync the storefront accepts again ended it, so its recovery sends nothing.
 
 ---
 
@@ -461,7 +461,7 @@ All adapters implement the same interface. The differences below are the only pl
 ### Epic Games Store
 
 - **Prerequisites:** Requires the `LEGENDARY_WORK_DIR` environment variable to be set to a writable directory. If unset, Epic sync is disabled entirely — the adapter returns an error immediately and the storefront is unavailable in the UI
-- **Auth:** Managed by the Legendary CLI. Each sign-in and sync runs in its own fresh directory under `LEGENDARY_WORK_DIR`, removed when it finishes (one left behind by a crash is removed at the next startup once it is over an hour old). A sync restores the encrypted session state snapshot from `user_sync_configs.storefront_credentials` into it, runs the CLI, then captures and re-encrypts the updated snapshot back to `storefront_credentials` — only if the stored sign-in is still the one the sync loaded, so a disconnect or reconnect during the sync wins
+- **Auth:** Managed by the Legendary CLI. Each sign-in and sync runs in its own fresh directory under `LEGENDARY_WORK_DIR`, removed when it finishes (one left behind by a crash is removed at the next startup once it is over an hour old). A sync restores the encrypted session state snapshot from `user_sync_configs.storefront_credentials` into it, runs the CLI, then captures and re-encrypts the updated snapshot back to `storefront_credentials` — only if the stored sign-in is still the one the sync loaded, so a disconnect or reconnect during the sync wins, and only while the captured `user.json` still holds a refresh token. Legendary deletes that file when Epic refuses the sign-in, so a refused sign-in stays stored and the next sync asks Epic again. Legendary is not run for a stored sign-in whose `user.json` has no refresh token
 - **Library fetch:** `legendary list --json`; DLC entries are skipped (an entry whose `metadata.mainGameItem` is present and non-null is DLC); the adapter chunks the output into batches of ≤10
 - **Rate limiting:** Handled internally by the Legendary CLI
 - **Platforms:** Epic does not expose per-game platform data; all entries are `pc-windows`

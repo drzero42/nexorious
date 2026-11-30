@@ -30,8 +30,10 @@ func newStoredCredentialsWriter(conns *Connections, userID, storefront, loaded s
 
 // bind ties a credentials failure from inner to the sign-in the sync last
 // read or saved, read at failure time: Epic and Amazon can save a refresh
-// before reporting the failure. A reconnect during the sync has a different
-// ciphertext, so the worker leaves that Connection alone.
+// before reporting the failure. (Epic does only for a capture that still has
+// a refresh token; with legendary 0.20.34 a refused sign-in's capture has
+// none, so it saves nothing then.) A reconnect during the sync has a
+// different ciphertext, so the worker leaves that Connection alone.
 func (w *storedCredentialsWriter) bind(inner storefrontadapter.Adapter) storefrontadapter.Adapter {
 	return credentialsBoundAdapter{inner: inner, w: w}
 }
