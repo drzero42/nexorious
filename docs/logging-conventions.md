@@ -42,7 +42,7 @@ attributes (doing so duplicates the JSON key):
 | Key             | Meaning                                            | Seeded by |
 |-----------------|----------------------------------------------------|-----------|
 | `request_id`    | One HTTP request                                   | `RequestIDMiddleware` (honors inbound `X-Request-Id`, else generates) |
-| `user_id`       | Authenticated user                                 | `auth.AuthMiddleware` (on authenticated routes) |
+| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (workers, the scheduler's per-store loop, setup) via `logging.WithUserID(ctx, id)` — a guard test fails on `logging.KeyUserID` outside `internal/logging` |
 | `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)` |
 | `river_job_id`  | River's internal job id (a Postgres sequence int)  | `logging.WorkerMiddleware` (every River job) |
 
