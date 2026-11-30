@@ -73,7 +73,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	}
 
 	for attempt := range 2 {
-		_, err = h.tryCreateAdmin(context.Background(), userID, req.Username, string(hash))
+		_, err = h.tryCreateAdmin(context.WithoutCancel(ctx), userID, req.Username, string(hash))
 		if err == nil {
 			break
 		}
@@ -92,11 +92,11 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	c.SetRequest(c.Request().WithContext(ctx))
 
 	// The initial setup user is always an admin.
-	if err := notify.SeedDefaultSubscriptions(context.Background(), h.db, userID, true); err != nil {
+	if err := notify.SeedDefaultSubscriptions(context.WithoutCancel(ctx), h.db, userID, true); err != nil {
 		slog.ErrorContext(ctx, "setup: seed notification subscriptions", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
-	sessionID, sessionErr := issueSession(h.db, h.cfg.SessionExpireDays, userID,
+	sessionID, sessionErr := issueSession(ctx, h.db, h.cfg.SessionExpireDays, userID,
 		c.Request().Header.Get("User-Agent"),
 		c.RealIP(),
 	)
@@ -108,10 +108,9 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	}
 	auth.SetSessionCookie(c, sessionID, h.cfg.SessionExpireDays, h.cfg.SessionCookieSecure)
 
-	resp, loadErr := loadMeResponse(context.Background(), h.db, userID)
+	resp, loadErr := loadMeResponse(ctx, h.db, userID)
 	if loadErr != nil {
-		slog.ErrorContext(ctx, "setup admin: load user", logging.KeyErr, loadErr, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(ctx, "setup admin: load user", loadErr)
 	}
 	return c.JSON(http.StatusCreated, resp)
 }
