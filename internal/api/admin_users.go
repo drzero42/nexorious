@@ -149,7 +149,7 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), auth.BcryptCost)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin create user: bcrypt", logging.KeyErr, err)
+		slog.ErrorContext(ctx, "admin create user: bcrypt", logging.KeyErr, err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -165,12 +165,12 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 	}
 
 	if _, err := h.db.NewInsert().Model(user).Exec(context.WithoutCancel(ctx)); err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin create user: insert", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "admin create user: insert", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
 	if err := notify.SeedDefaultSubscriptions(context.WithoutCancel(ctx), h.db, user.ID, user.IsAdmin); err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin create user: seed notification subscriptions", "target_user_id", user.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "admin create user: seed notification subscriptions", "target_user_id", user.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
 	return c.JSON(http.StatusCreated, newAdminUserResponse(user))
@@ -287,7 +287,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin update user: tx", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "admin update user: tx", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -319,7 +319,7 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), auth.BcryptCost)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin reset password: bcrypt", logging.KeyErr, err)
+		slog.ErrorContext(ctx, "admin reset password: bcrypt", logging.KeyErr, err)
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -340,7 +340,7 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin reset password: tx", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "admin reset password: tx", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 
@@ -423,7 +423,7 @@ func (h *AdminUsersHandler) HandleDelete(c *echo.Context) error {
 	}
 
 	if _, err := h.db.ExecContext(context.WithoutCancel(ctx), `DELETE FROM users WHERE id = ?`, id); err != nil {
-		slog.ErrorContext(c.Request().Context(), "admin delete user: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "admin delete user: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return errorJSON(c, http.StatusInternalServerError, "internal server error")
 	}
 

@@ -1020,7 +1020,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 			}
 		}
 		if err := json.Unmarshal(games[i].EditionsJSON, &games[i].Editions); err != nil {
-			slog.ErrorContext(c.Request().Context(), "sync: list external games: decode editions", logging.KeyErr, err, logging.KeyExternalGameID, games[i].ID, logging.Cat(logging.CategoryDB))
+			slog.ErrorContext(ctx, "sync: list external games: decode editions", logging.KeyErr, err, logging.KeyExternalGameID, games[i].ID, logging.Cat(logging.CategoryDB))
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to list external games")
 		}
 		for j := range games[i].Editions {

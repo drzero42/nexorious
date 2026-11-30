@@ -197,10 +197,11 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 		}
 		return q
 	}
+	ctx := c.Request().Context()
 	q, countQ := filtered(), filtered()
-	total, err := countQ.Count(c.Request().Context())
+	total, err := countQ.Count(ctx)
 	if err != nil {
-		return dbError(c.Request().Context(), "jobs: count jobs", err)
+		return dbError(ctx, "jobs: count jobs", err)
 	}
 
 	// Every sort column can tie (status and job_type on most rows), so end on
@@ -213,14 +214,13 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	}
 	var jobs []models.Job
 	if offset, hasRows := pageOffset(page, perPage, total); hasRows {
-		if err := q.OrderExpr(orderExpr).Limit(int64(perPage)).Offset(offset).Scan(c.Request().Context(), &jobs); err != nil {
-			return dbError(c.Request().Context(), "jobs: list jobs", err)
+		if err := q.OrderExpr(orderExpr).Limit(int64(perPage)).Offset(offset).Scan(ctx, &jobs); err != nil {
+			return dbError(ctx, "jobs: list jobs", err)
 		}
 	}
 
 	totalPages := int(math.Ceil(float64(total) / float64(perPage)))
 
-	ctx := c.Request().Context()
 	jobDTOs := make([]map[string]any, 0, len(jobs))
 	for i := range jobs {
 		progress, err := h.jobItemCounts(c.Request().Context(), jobs[i].ID)
@@ -340,7 +340,7 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 		userID, jobType, bun.List(models.ActiveJobStatuses()),
 	).Scan(ctx, &activeID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return dbError(c.Request().Context(), "jobs: get job status", err)
+		return dbError(ctx, "jobs: get job status", err)
 	}
 	if err == nil {
 		activeJobID = &activeID
@@ -357,7 +357,7 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 		userID, jobType, bun.List(models.EndedJobStatuses()),
 	).Scan(ctx, &last)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return dbError(c.Request().Context(), "jobs: get job status", err)
+		return dbError(ctx, "jobs: get job status", err)
 	}
 	if err == nil {
 		lastCompletedJobID = &last.ID
@@ -557,7 +557,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 		q = q.Where("job_type IN (?)", bun.List(jobTypes))
 	}
 	if err := q.Scan(ctx); err != nil {
-		return dbError(c.Request().Context(), "jobs: get recent jobs", err)
+		return dbError(ctx, "jobs: get recent jobs", err)
 	}
 	if jobs == nil {
 		jobs = []models.Job{}
@@ -630,7 +630,7 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "not found")
 		}
-		return dbError(c.Request().Context(), "jobs: get job", err)
+		return dbError(ctx, "jobs: get job", err)
 	}
 
 	progress, err := h.jobItemCounts(ctx, job.ID)

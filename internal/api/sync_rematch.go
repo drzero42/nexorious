@@ -136,8 +136,8 @@ func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string
 	}
 	needs, err := externalgame.NeedsGameRow(ctx, h.db, userID, id, igdbID)
 	if err != nil {
-		slog.WarnContext(ctx, "sync: rematch: check games row, using the storefront title",
-			logging.KeyErr, err, logging.KeyExternalGameID, id, "game_id", igdbID, logging.Cat(logging.CategoryDB))
+		warnDBError(ctx, "sync: rematch: check games row, using the storefront title", err,
+			logging.KeyExternalGameID, id, "game_id", igdbID)
 		return ""
 	}
 	if !needs {
