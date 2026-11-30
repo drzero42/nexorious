@@ -55,6 +55,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 		return err
 	}
 	ctx = logging.WithJobID(ctx, item.JobID)
+	ctx = logging.WithUserID(ctx, item.UserID)
 
 	toFinalize := func(igdbID int, confidence float64) error {
 		return exitOrRetry(ctx, w.LC.NextStage(ctx, item.ID, job.ID, joblifecycle.Stage{
@@ -142,6 +143,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 		return err
 	}
 	ctx = logging.WithJobID(ctx, item.JobID)
+	ctx = logging.WithUserID(ctx, item.UserID)
 	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
 
 	if item.ResolvedIGDBID == nil {

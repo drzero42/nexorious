@@ -41,9 +41,11 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 	}
 
 	for _, userID := range recipients {
+		// Every line about this recipient's channels carries the recipient.
+		ctx := logging.WithUserID(ctx, userID)
 		channels, err := w.loadChannels(ctx, userID)
 		if err != nil {
-			slog.WarnContext(ctx, "notify: load channels", logging.KeyUserID, userID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			slog.WarnContext(ctx, "notify: load channels", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			continue
 		}
 		for _, ch := range channels {

@@ -11,7 +11,7 @@ const (
 	KeyJobItemID      = "item_id"
 	KeyRiverJobID     = "river_job_id"
 	KeyJobType        = "job_type"
-	KeyUserID         = "user_id"
+	KeyUserID         = "user_id" // only ContextHandler uses it; seed the user with WithUserID (guard_test.go)
 	KeySource         = "source"
 	KeyOperation      = "operation"
 	KeyExternalGameID = "external_game_id" // the External game's own id (external_games.id); not KeyExternalID

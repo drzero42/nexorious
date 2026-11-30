@@ -113,6 +113,9 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 	}
 
 	for _, cfg := range configs {
+		// Each config is one user's store: what this iteration logs, and
+		// what the lifecycle logs while creating its Job, carries that user.
+		ctx := logging.WithUserID(ctx, cfg.UserID)
 		interval, known := intervals[cfg.Frequency]
 		needsSync := false
 		if cfg.LastSyncedAt == nil {
@@ -128,7 +131,7 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 			interval = 24 * time.Hour
 		}
 		if wait, backingOff := syncBackoff(ctx, w.DB, cfg, interval, now); backingOff {
-			slog.DebugContext(ctx, "CheckPendingSyncs: store is failing; backing off", logging.KeyUserID, cfg.UserID, logging.KeySource, cfg.Storefront, "retry_in", wait.Round(time.Second))
+			slog.DebugContext(ctx, "CheckPendingSyncs: store is failing; backing off", logging.KeySource, cfg.Storefront, "retry_in", wait.Round(time.Second))
 			continue
 		}
 
@@ -140,7 +143,7 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			slog.ErrorContext(ctx, "CheckPendingSyncs: create job", logging.Cat(logging.CategoryDB), logging.KeyErr, err, logging.KeyUserID, cfg.UserID, logging.KeySource, cfg.Storefront)
+			slog.ErrorContext(ctx, "CheckPendingSyncs: create job", logging.Cat(logging.CategoryDB), logging.KeyErr, err, logging.KeySource, cfg.Storefront)
 		}
 	}
 	return nil
@@ -488,7 +491,7 @@ func syncBackoff(ctx context.Context, db *bun.DB, cfg models.UserSyncConfig, int
 		   AND (?::timestamptz IS NULL OR completed_at > ?::timestamptz)`,
 		cfg.UserID, cfg.Storefront, models.JobTypeSync, models.JobStatusFailed, cfg.LastFetchedAt, cfg.LastFetchedAt,
 	).Scan(ctx, &row); err != nil {
-		slog.WarnContext(ctx, "CheckPendingSyncs: count failed syncs", logging.Cat(logging.CategoryDB), logging.KeyErr, err, logging.KeyUserID, cfg.UserID, logging.KeySource, cfg.Storefront)
+		slog.WarnContext(ctx, "CheckPendingSyncs: count failed syncs", logging.Cat(logging.CategoryDB), logging.KeyErr, err, logging.KeySource, cfg.Storefront)
 		return 0, false
 	}
 	if row.Failures == 0 || row.LastFailed == nil {

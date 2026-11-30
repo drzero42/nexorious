@@ -141,9 +141,11 @@ func upsertGame(ctx context.Context, db *bun.DB, e ExternalGameEntry, p Dispatch
 
 func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyncArgs]) error {
 	p := rj.Args
-	// Seed the application job id so every in-job log line (and the helpers below
-	// that receive this ctx) is correlated to the user-facing jobs.id.
+	// Seed the application job id and the user so every in-job log line (and
+	// the helpers and adapter below that receive this ctx) is correlated to the
+	// user-facing jobs.id and its user.
 	ctx = logging.WithJobID(ctx, p.JobID)
+	ctx = logging.WithUserID(ctx, p.UserID)
 
 	// Refused when the Job has ended, when this River job is not its
 	// dispatch owner, or when the dispatch is already done: a dispatch
@@ -182,7 +184,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 	fetchedIDs := make(map[string]struct{})
 	seenPlatforms := make(map[string][]string)
 
-	slog.InfoContext(ctx, "dispatch_sync: starting library fetch", logging.KeyUserID, p.UserID, logging.KeySource, p.Storefront)
+	slog.InfoContext(ctx, "dispatch_sync: starting library fetch", logging.KeySource, p.Storefront)
 	totalProcessed := 0
 	fetchErr := adapter.GetLibrary(ctx, 10, func(batch []ExternalGameEntry) error {
 		if ctx.Err() != nil {
@@ -473,6 +475,7 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 		return err
 	}
 	ctx = logging.WithJobID(ctx, item.JobID)
+	ctx = logging.WithUserID(ctx, item.UserID)
 	if item.ExternalGameID == nil {
 		return failItem(ctx, w.LC, item.ID, rj.ID, "external_game_id not set on job_item")
 	}
@@ -734,6 +737,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 		return err
 	}
 	ctx = logging.WithJobID(ctx, item.JobID)
+	ctx = logging.WithUserID(ctx, item.UserID)
 	if item.ExternalGameID == nil {
 		return failItem(ctx, w.LC, item.ID, rj.ID, "external_game_id not set on job_item")
 	}

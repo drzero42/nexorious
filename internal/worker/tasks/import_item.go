@@ -148,6 +148,7 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 		return err
 	}
 	ctx = logging.WithJobID(ctx, item.JobID)
+	ctx = logging.WithUserID(ctx, item.UserID)
 	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
 
 	var wrapper struct {

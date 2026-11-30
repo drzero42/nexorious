@@ -42,7 +42,7 @@ attributes (doing so duplicates the JSON key):
 | Key             | Meaning                                            | Seeded by |
 |-----------------|----------------------------------------------------|-----------|
 | `request_id`    | One HTTP request                                   | `RequestIDMiddleware` (honors inbound `X-Request-Id`, else generates) |
-| `user_id`       | Authenticated user                                 | `auth.AuthMiddleware` (on authenticated routes) |
+| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created; its access log line names the user only once the row has committed) via `logging.WithUserID(ctx, id)` |
 | `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)` |
 | `river_job_id`  | River's internal job id (a Postgres sequence int)  | `logging.WorkerMiddleware` (every River job) |
 
@@ -62,9 +62,13 @@ the `job_items` table, and users see. These are not the same number.
   explicitly — `context.WithValue` is idempotent per key, so re-seeding the same
   value never duplicates the attribute.
 
-If you log an id for a **different** entity than the request's user/job (e.g. an
+If you log an id for a **different** entity than the user/job the code acts for (e.g. an
 admin creating another user), use a distinct key like `target_user_id` — never reuse
 `user_id`/`job_id`, or the line will carry two conflicting values for one key.
+
+`user_id` is enforced: `internal/logging/guard_test.go` fails on any non-test use
+of `logging.KeyUserID` outside `internal/logging`. Code that needs the user on a
+line seeds it with `logging.WithUserID` instead.
 
 ## Leveling policy
 
@@ -88,9 +92,12 @@ The governing rule: **if the surrounding code handles the condition and continue
 instead of string literals so keys never drift:
 
 `KeyRequestID`, `KeyJobID`, `KeyJobItemID`, `KeyRiverJobID`, `KeyTraceID`, `KeySpanID`,
-`KeyJobType`, `KeyUserID`, `KeySource`, `KeyOperation`, `KeyExternalGameID`, `KeyExternalID`,
+`KeyJobType`, `KeySource`, `KeyOperation`, `KeyExternalGameID`, `KeyExternalID`,
 `KeyDurationMS`, `KeyHost`, `KeyEndpoint`, `KeyStatus`, `KeyRoute`, `KeyOutcome`, `KeyCategory`,
 `KeyErr`, `KeyStack`, `KeyTool`.
+
+`KeyUserID` is not on the list: only the `ContextHandler` uses it (see
+[Correlation ids](#correlation-ids--injected-automatically-never-by-hand)).
 
 Attributes that have no constant (e.g. `"appid"`, `"backup_id"`, `"path"`) stay
 as string literals. Add a constant only when a key is used widely enough to be
@@ -186,7 +193,8 @@ Never log a credential or PII value. Specifically:
 
 - No passwords, API keys, session tokens/cookies, `npsso`, OAuth/refresh tokens, the
   DB encryption key, or `DATABASE_URL` (it contains a password). Log the **error** and
-  a non-sensitive identifier (`user_id`, `username`, `storefront`) — never the secret.
+  a non-sensitive identifier (`username`, `storefront`; `user_id` comes from `ctx`) —
+  never the secret.
 - Never log full request or response bodies, or `Authorization`/`Cookie` headers. The
   Echo `RequestLogger` emits only `request_id`, `route`, `status`, `duration_ms`,
   `method`, `uri`, and `user_id` (test-asserted to exclude headers/bodies). When a

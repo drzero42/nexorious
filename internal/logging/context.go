@@ -31,7 +31,10 @@ func WithRiverJobID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, riverJobIDKey, id)
 }
 
-// WithUserID returns a ctx carrying the authenticated user id.
+// WithUserID returns a ctx carrying the id of the user the code acts for:
+// the authenticated user of a request, or the user a job, loop iteration or
+// setup request is about. Seed it here rather than logging KeyUserID by hand
+// (guard_test.go).
 func WithUserID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, userIDKey, id)
 }
