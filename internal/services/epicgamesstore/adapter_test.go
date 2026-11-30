@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 
@@ -121,6 +122,27 @@ func captureLogs(t *testing.T) (lines func(msg string) []map[string]any, raw *by
 	}, &buf
 }
 
+// planted marks snapshot content the logs must never carry (#1540). The
+// logging tests put it in every token, account name and file body, so one
+// plain substring search catches a leak however it is formatted.
+const planted = "PLANTED-8d2f61"
+
+// plantedSnapshot returns m with planted as the body of a sibling file, so
+// even a snapshot without a usable user.json has content that must not leak.
+func plantedSnapshot(m map[string]string) map[string]string {
+	out := map[string]string{"version.json": planted}
+	maps.Copy(out, m)
+	return out
+}
+
+// assertNoLeak fails if any snapshot content reached the log.
+func assertNoLeak(t *testing.T, raw string) {
+	t.Helper()
+	if strings.Contains(raw, planted) {
+		t.Errorf("log carries snapshot content:\n%s", raw)
+	}
+}
+
 // assertSkipLine checks the one warn line the adapter logs for an unusable
 // snapshot: its reason, its user_id from ctx, its category, and that no part
 // of any snapshot reached the log (#1540).
@@ -142,11 +164,7 @@ func assertSkipLine(t *testing.T, lines []map[string]any, raw string, wantReason
 			t.Errorf("%s = %v, want %v", k, l[k], v)
 		}
 	}
-	for _, secret := range []string{"stored", "new", "refresh_tok", "Player", "Updated", "displayName", "expires_at", "version.json"} {
-		if strings.Contains(raw, `"`+secret) || strings.Contains(raw, secret+`"`) {
-			t.Errorf("log carries snapshot content %q:\n%s", secret, raw)
-		}
-	}
+	assertNoLeak(t, raw)
 }
 
 func noBatch([]storefrontadapter.ExternalGameEntry) error { return nil }
@@ -392,9 +410,9 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 		"empty file":            {"user.json": ""},
 		"empty object":          {"user.json": "{}"},
 		"null":                  {"user.json": "null"},
-		"not JSON":              {"user.json": "{not json"},
+		"not JSON":              {"user.json": "{not json " + planted},
 		"not an object":         {"user.json": `["refresh_token"]`},
-		"no refresh_token":      {"user.json": `{"displayName":"x","expires_at":"2099-01-01T00:00:00Z"}`},
+		"no refresh_token":      {"user.json": `{"displayName":"` + planted + `","expires_at":"2099-01-01T00:00:00Z"}`},
 		"empty refresh_token":   {"user.json": `{"refresh_token":""}`},
 		"null refresh_token":    {"user.json": `{"refresh_token":null}`},
 		"numeric refresh_token": {"user.json": `{"refresh_token":42}`},
@@ -404,7 +422,7 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 			lines, raw := captureLogs(t)
 			fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
 			persisted := false
-			a := NewAdapter(fake, "user1", snapshot, func(map[string]string) error { persisted = true; return nil })
+			a := NewAdapter(fake, "user1", plantedSnapshot(snapshot), func(map[string]string) error { persisted = true; return nil })
 			err := a.GetLibrary(context.Background(), 10, noBatch)
 			wantReason := "user.json has no refresh token"
 			if name == "no user.json" {
@@ -426,13 +444,14 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 	t.Run("only a refresh token", func(t *testing.T) {
 		lines, raw := captureLogs(t)
 		fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
-		a := NewAdapter(fake, "user1", map[string]string{"user.json": `{"refresh_token":"t"}`}, nil)
+		a := NewAdapter(fake, "user1", plantedSnapshot(map[string]string{"user.json": `{"refresh_token":"` + planted + `"}`}), nil)
 		if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 			t.Fatalf("err = %v, want nil", err)
 		}
 		if got := lines("epic: stored sign-in unusable; legendary not run"); len(got) != 0 {
 			t.Errorf("usable sign-in logged as unusable:\n%s", raw)
 		}
+		assertNoLeak(t, raw.String())
 		if !fake.getLibraryCalled {
 			t.Error("legendary was not run")
 		}
@@ -453,11 +472,11 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 		wantPersist bool
 		wantReason  string // the not-persisted line's reason; "" when persisted
 	}{
-		"refresh token":    {refreshed(), true, ""},
-		"no user.json":     {refused(), false, "no user.json"},
-		"user.json cut":    {map[string]string{"user.json": `{"refresh_tok`}, false, "user.json has no refresh token"},
+		"refresh token":    {plantedSnapshot(map[string]string{"user.json": `{"displayName":"` + planted + `","refresh_token":"` + planted + `"}`}), true, ""},
+		"no user.json":     {plantedSnapshot(nil), false, "no user.json"},
+		"user.json cut":    {plantedSnapshot(map[string]string{"user.json": `{"refresh_token":"` + planted}), false, "user.json has no refresh token"},
 		"empty capture":    {map[string]string{}, false, "no user.json"},
-		"no refresh_token": {map[string]string{"user.json": `{"displayName":"Updated","expires_at":"x"}`}, false, "user.json has no refresh token"},
+		"no refresh_token": {plantedSnapshot(map[string]string{"user.json": `{"displayName":"` + planted + `","expires_at":"x"}`}), false, "user.json has no refresh token"},
 	}
 	for outcome, fetchErr := range outcomes {
 		for capture, c := range captures {
@@ -465,7 +484,7 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 				lines, raw := captureLogs(t)
 				fake := &fakeEpicClient{configured: true, getLibraryErr: fetchErr, captureSnapshot: c.snapshot}
 				var got map[string]string
-				a := NewAdapter(fake, "user1", signedIn(), func(s map[string]string) error { got = s; return nil })
+				a := NewAdapter(fake, "user1", plantedSnapshot(signInWith(planted)), func(s map[string]string) error { got = s; return nil })
 				err := a.GetLibrary(context.Background(), 10, noBatch)
 				if (err == nil) != (fetchErr == nil) {
 					t.Fatalf("err = %v, want fetch error %v", err, fetchErr)
@@ -478,6 +497,7 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 					if len(dropped) != 0 {
 						t.Errorf("persisted capture logged as dropped:\n%s", raw)
 					}
+					assertNoLeak(t, raw.String())
 					return
 				}
 				assertSkipLine(t, dropped, raw.String(), c.wantReason)

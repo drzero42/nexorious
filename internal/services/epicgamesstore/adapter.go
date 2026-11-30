@@ -140,7 +140,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	// line cannot make us save a capture that lost it.
 	newSnapshot, captureErr := sess.CaptureSnapshot()
 	if captureErr != nil {
-		slog.WarnContext(ctx, "epic: capture snapshot failed",
+		slog.WarnContext(ctx, "epic: capture snapshot failed; stored sign-in kept",
 			logging.KeySource, epicSource, logging.KeyErr, captureErr,
 			logging.Cat(logging.CategoryExternalAPI))
 	} else if reason := signInProblem(newSnapshot); reason != "" {
