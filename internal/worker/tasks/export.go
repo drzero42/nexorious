@@ -116,6 +116,7 @@ func runExport(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, storage
 	if err != nil {
 		return exitOrRetry(ctx, err)
 	}
+	ctx = logging.WithUserID(ctx, j.UserID)
 	fail := func(msg string) error {
 		return exitOrRetry(ctx, lc.Fail(ctx, jobID, joblifecycle.Failure{Message: msg, CallerRiverJobID: rj.ID}))
 	}
