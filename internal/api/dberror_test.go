@@ -95,3 +95,36 @@ func TestLogDBError_KeepsExtraAttributes(t *testing.T) {
 		})
 	}
 }
+
+// A read whose failure the handler survives logs at Warn, not Error (leveling
+// policy, docs/logging-conventions.md), and still at Debug when the client
+// went away.
+func TestWarnDBError_Levels(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	for name, tc := range map[string]struct {
+		ctx       context.Context
+		wantLevel string
+	}{
+		"db error":    {context.Background(), "WARN"},
+		"client gone": {cancelled, "DEBUG"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			prev := slog.Default()
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+
+			warnDBError(tc.ctx, "recent jobs: query changes", errors.New("boom"))
+
+			var line map[string]any
+			if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+				t.Fatalf("want one JSON log line, got %q: %v", buf.String(), err)
+			}
+			if line["level"] != tc.wantLevel {
+				t.Errorf("level = %v, want %s", line["level"], tc.wantLevel)
+			}
+		})
+	}
+}

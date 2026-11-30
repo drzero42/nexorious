@@ -24,10 +24,20 @@ func dbError(ctx context.Context, msg string, err error) error {
 // database did, so it logs at Debug rather than as a DB error. args are extra
 // attributes for the line.
 func logDBError(ctx context.Context, msg string, err error, args ...any) {
+	logDBFailure(ctx, slog.LevelError, msg, err, args...)
+}
+
+// warnDBError is logDBError for a read whose failure the handler survives: it
+// answers without that part of the response, so the failure logs at Warn.
+func warnDBError(ctx context.Context, msg string, err error, args ...any) {
+	logDBFailure(ctx, slog.LevelWarn, msg, err, args...)
+}
+
+func logDBFailure(ctx context.Context, level slog.Level, msg string, err error, args ...any) {
 	args = append([]any{logging.KeyErr, err}, args...)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		slog.DebugContext(ctx, msg+": client went away", args...)
 		return
 	}
-	slog.ErrorContext(ctx, msg, append(args, logging.Cat(logging.CategoryDB))...)
+	slog.Log(ctx, level, msg, append(args, logging.Cat(logging.CategoryDB))...)
 }

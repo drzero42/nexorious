@@ -578,7 +578,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 	for _, j := range jobs {
 		progress, err := h.jobItemCounts(ctx, j.ID)
 		if err != nil {
-			logDBError(ctx, "HandleRecentJobs: failed to count job items", err, logging.KeyJobID, j.ID)
+			warnDBError(ctx, "recent jobs: count job items", err, logging.KeyJobID, j.ID)
 			progress = itemProgress(nil)
 		}
 
@@ -592,7 +592,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 			ORDER BY c.created_at, c.id`,
 			j.ID,
 		).Scan(ctx, &allChanges); err != nil {
-			logDBError(ctx, "HandleRecentJobs: failed to query changes", err, logging.KeyJobID, j.ID)
+			warnDBError(ctx, "recent jobs: query changes", err, logging.KeyJobID, j.ID)
 			allChanges = nil
 		}
 		lists := listChanges(allChanges, j.JobType == models.JobTypeSync)
