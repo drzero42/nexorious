@@ -73,8 +73,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	}
 
 	for attempt := range 2 {
-		// Background: the admin insert must not be cut off by a client disconnect.
-		_, err = h.tryCreateAdmin(context.Background(), userID, req.Username, string(hash))
+		_, err = h.tryCreateAdmin(context.WithoutCancel(ctx), userID, req.Username, string(hash))
 		if err == nil {
 			break
 		}
@@ -92,13 +91,12 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	h.migrator.SetNeedsSetup(false)
 	c.SetRequest(c.Request().WithContext(ctx))
 
-	// The initial setup user is always an admin. Background: the subscriptions
-	// must be seeded even if the client disconnects.
-	if err := notify.SeedDefaultSubscriptions(context.Background(), h.db, userID, true); err != nil {
+	// The initial setup user is always an admin.
+	if err := notify.SeedDefaultSubscriptions(context.WithoutCancel(ctx), h.db, userID, true); err != nil {
 		slog.ErrorContext(ctx, "setup: seed notification subscriptions", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
-	sessionID, sessionErr := issueSession(h.db, h.cfg.SessionExpireDays, userID,
+	sessionID, sessionErr := issueSession(ctx, h.db, h.cfg.SessionExpireDays, userID,
 		c.Request().Header.Get("User-Agent"),
 		c.RealIP(),
 	)
@@ -112,8 +110,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 
 	resp, loadErr := loadMeResponse(ctx, h.db, userID)
 	if loadErr != nil {
-		slog.ErrorContext(ctx, "setup admin: load user", logging.KeyErr, loadErr, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(ctx, "setup admin: load user", loadErr)
 	}
 	return c.JSON(http.StatusCreated, resp)
 }

@@ -39,9 +39,10 @@ type messageResponse struct {
 	Message string `json:"message"`
 }
 
-// issueSession creates a session row and returns the raw session ID.
-// Always uses context.Background() so client disconnect cannot abort the DB write.
-func issueSession(db *bun.DB, expireDays int, userID, userAgent, ip string) (string, error) {
+// issueSession creates a session row and returns the raw session ID. The
+// insert runs without ctx's cancellation, so a client disconnect cannot abort
+// it.
+func issueSession(ctx context.Context, db *bun.DB, expireDays int, userID, userAgent, ip string) (string, error) {
 	sessionID, err := auth.GenerateSessionID()
 	if err != nil {
 		return "", fmt.Errorf("issueSession: %w", err)
@@ -54,7 +55,7 @@ func issueSession(db *bun.DB, expireDays int, userID, userAgent, ip string) (str
 		ipVal = ip
 	}
 	expiresAt := time.Now().Add(time.Duration(expireDays) * 24 * time.Hour)
-	_, err = db.ExecContext(context.Background(),
+	_, err = db.ExecContext(context.WithoutCancel(ctx),
 		`INSERT INTO user_sessions (id, user_id, session_id_hash, user_agent, ip_address, expires_at)
 		 VALUES (?, ?, ?, ?, ?, ?)`,
 		uuid.NewString(),
@@ -109,8 +110,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusUnauthorized, "incorrect username or password")
 		}
-		slog.ErrorContext(c.Request().Context(), "login: query user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "login: query user", err)
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
@@ -120,7 +120,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusUnauthorized, "user account is disabled")
 	}
 
-	sessionID, err := issueSession(h.db, h.cfg.SessionExpireDays,
+	sessionID, err := issueSession(c.Request().Context(), h.db, h.cfg.SessionExpireDays,
 		userID, c.Request().Header.Get("User-Agent"), c.RealIP())
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "login: issue session", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
@@ -130,8 +130,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "login: load user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "login: load user", err)
 	}
 	return c.JSON(http.StatusOK, resp)
 }
@@ -141,8 +140,7 @@ func (h *AuthHandler) HandleLogout(c *echo.Context) error {
 	cookie, err := c.Cookie("session_id")
 	if err == nil && cookie.Value != "" {
 		hash := auth.HashToken(cookie.Value)
-		// Background: the session must go even if the client disconnects.
-		if _, err := h.db.ExecContext(context.Background(),
+		if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 			"DELETE FROM user_sessions WHERE session_id_hash = ?", hash,
 		); err != nil {
 			slog.ErrorContext(c.Request().Context(), "logout: delete session", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
@@ -186,8 +184,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 		}
-		slog.ErrorContext(c.Request().Context(), "change password: query user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "change password: query user", err)
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(req.CurrentPassword)); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "current password is incorrect")
@@ -198,8 +195,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		slog.ErrorContext(c.Request().Context(), "change password: bcrypt", logging.KeyErr, err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
-	// Background: the new password must land even if the client disconnects.
-	if _, err := h.db.ExecContext(context.Background(),
+	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?",
 		string(newHash), userID,
 	); err != nil {
@@ -208,9 +204,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	}
 
 	currentHash, _ := c.Get("session_hash").(string)
-	// Background: once the password has changed, the other sessions must go
-	// even if the client disconnects.
-	if _, err := h.db.ExecContext(context.Background(),
+	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
 		userID, currentHash,
 	); err != nil {
@@ -231,8 +225,7 @@ func (h *AuthHandler) HandleGetMe(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusUnauthorized, "user not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "get me: query user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "get me: query user", err)
 	}
 	return c.JSON(http.StatusOK, resp)
 }
@@ -254,8 +247,7 @@ func (h *AuthHandler) HandleCheckUsername(c *echo.Context) error {
 	).Scan(&exists)
 	available := errors.Is(err, sql.ErrNoRows)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		slog.ErrorContext(c.Request().Context(), "check username: query", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "check username: query", err)
 	}
 	return c.JSON(http.StatusOK, usernameAvailabilityResponse{Available: available, Username: username})
 }
@@ -285,8 +277,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 		}
-		slog.ErrorContext(c.Request().Context(), "change username: query current", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "change username: query current", err)
 	}
 	if req.NewUsername == currentUsername {
 		return echo.NewHTTPError(http.StatusBadRequest, "new username must be different from current username")
@@ -296,14 +287,12 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		"SELECT 1 FROM users WHERE username = ? LIMIT 1", req.NewUsername,
 	).Scan(&usernameExists)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		slog.ErrorContext(c.Request().Context(), "change username: check availability", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "change username: check availability", err)
 	}
 	if err == nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "username already taken")
 	}
-	// Background: the rename must land even if the client disconnects.
-	if _, err := h.db.ExecContext(context.Background(),
+	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"UPDATE users SET username = ?, updated_at = NOW() WHERE id = ?",
 		req.NewUsername, userID,
 	); err != nil {
@@ -312,8 +301,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	}
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "change username: re-query user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "change username: re-query user", err)
 	}
 	return c.JSON(http.StatusOK, resp)
 }
@@ -340,8 +328,7 @@ func (h *AuthHandler) HandleListSessions(c *echo.Context) error {
 		userID,
 	)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "list sessions: query", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "list sessions: query", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -351,15 +338,13 @@ func (h *AuthHandler) HandleListSessions(c *echo.Context) error {
 		var hash string
 		if err := rows.Scan(&item.ID, &item.UserAgent, &item.IPAddress,
 			&item.CreatedAt, &item.LastUsedAt, &hash); err != nil {
-			slog.ErrorContext(c.Request().Context(), "list sessions: scan", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+			return dbError(c.Request().Context(), "list sessions: scan", err)
 		}
 		item.IsCurrent = hash == currentHash
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		slog.ErrorContext(c.Request().Context(), "list sessions: rows.Err", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "list sessions: rows.Err", err)
 	}
 	return c.JSON(http.StatusOK, items)
 }
@@ -378,12 +363,10 @@ func (h *AuthHandler) HandleRevokeSession(c *echo.Context) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "session not found")
 		}
-		slog.ErrorContext(c.Request().Context(), "revoke session: query", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "revoke session: query", err)
 	}
 
-	// Background: the revoke must land even if the client disconnects.
-	if _, err := h.db.ExecContext(context.Background(),
+	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"DELETE FROM user_sessions WHERE id = ? AND user_id = ?",
 		sessionRowID, userID,
 	); err != nil {
@@ -403,8 +386,7 @@ func (h *AuthHandler) HandleRevokeAllOtherSessions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	currentHash, _ := c.Get("session_hash").(string)
 
-	// Background: the revoke must land even if the client disconnects.
-	if _, err := h.db.ExecContext(context.Background(),
+	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
 		userID, currentHash,
 	); err != nil {
@@ -450,8 +432,7 @@ func (h *AuthHandler) HandleListAPIKeys(c *echo.Context) error {
 		userID,
 	)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "list api keys: query", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "list api keys: query", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -460,14 +441,12 @@ func (h *AuthHandler) HandleListAPIKeys(c *echo.Context) error {
 		var item apiKeyItem
 		if err := rows.Scan(&item.ID, &item.Name, &item.Scopes,
 			&item.LastUsedAt, &item.CreatedAt, &item.ExpiresAt); err != nil {
-			slog.ErrorContext(c.Request().Context(), "list api keys: scan", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+			return dbError(c.Request().Context(), "list api keys: scan", err)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		slog.ErrorContext(c.Request().Context(), "list api keys: rows.Err", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return dbError(c.Request().Context(), "list api keys: rows.Err", err)
 	}
 	return c.JSON(http.StatusOK, items)
 }
@@ -506,8 +485,7 @@ func (h *AuthHandler) HandleCreateAPIKey(c *echo.Context) error {
 
 	keyID := uuid.NewString()
 	now := time.Now()
-	// Background: the insert must not be cut off by a client disconnect.
-	if _, err := h.db.ExecContext(context.Background(),
+	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		`INSERT INTO api_keys (id, user_id, name, key_hash, scopes, created_at, expires_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		keyID, userID, req.Name, auth.HashToken(rawKey), scopes, now, expiresAt,
@@ -531,8 +509,7 @@ func (h *AuthHandler) HandleRevokeAPIKey(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	keyID := c.Param("id")
 
-	// Background: the revoke must land even if the client disconnects.
-	result, err := h.db.ExecContext(context.Background(),
+	result, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"UPDATE api_keys SET revoked_at = now() WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
 		keyID, userID,
 	)
