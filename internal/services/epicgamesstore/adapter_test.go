@@ -1,11 +1,17 @@
 package epicgamesstore
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
+	"strings"
 	"testing"
 
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -86,6 +92,79 @@ func refreshed() map[string]string {
 // deletes user.json and keeps its other files.
 func refused() map[string]string {
 	return map[string]string{"version.json": "{}"}
+}
+
+// captureLogs routes the default logger through the production
+// ContextHandler into a buffer for the rest of the test, and returns a
+// function that decodes the JSON lines whose msg is msg.
+func captureLogs(t *testing.T) (lines func(msg string) []map[string]any, raw *bytes.Buffer) {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return func(msg string) []map[string]any {
+		t.Helper()
+		var out []map[string]any
+		for l := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
+			if l == "" {
+				continue
+			}
+			var m map[string]any
+			if err := json.Unmarshal([]byte(l), &m); err != nil {
+				t.Fatalf("log line %q: %v", l, err)
+			}
+			if m["msg"] == msg {
+				out = append(out, m)
+			}
+		}
+		return out
+	}, &buf
+}
+
+// planted marks snapshot content the logs must never carry (#1540). The
+// logging tests put it in every token, account name and file body, so one
+// plain substring search catches a leak however it is formatted.
+const planted = "PLANTED-8d2f61"
+
+// plantedSnapshot returns m with planted as the body of a sibling file, so
+// even a snapshot without a usable user.json has content that must not leak.
+func plantedSnapshot(m map[string]string) map[string]string {
+	out := map[string]string{"version.json": planted}
+	maps.Copy(out, m)
+	return out
+}
+
+// assertNoLeak fails if any snapshot content reached the log.
+func assertNoLeak(t *testing.T, raw string) {
+	t.Helper()
+	if strings.Contains(raw, planted) {
+		t.Errorf("log carries snapshot content:\n%s", raw)
+	}
+}
+
+// assertSkipLine checks the one warn line the adapter logs for an unusable
+// snapshot: its reason, its user_id from ctx, its category, and that no part
+// of any snapshot reached the log (#1540).
+func assertSkipLine(t *testing.T, lines []map[string]any, raw string, wantReason string) {
+	t.Helper()
+	if len(lines) != 1 {
+		t.Fatalf("got %d lines, want 1; log:\n%s", len(lines), raw)
+	}
+	l := lines[0]
+	want := map[string]any{
+		"level":    "WARN",
+		"reason":   wantReason,
+		"user_id":  "user1",
+		"source":   "epic-games-store",
+		"category": "auth",
+	}
+	for k, v := range want {
+		if l[k] != v {
+			t.Errorf("%s = %v, want %v", k, l[k], v)
+		}
+	}
+	assertNoLeak(t, raw)
 }
 
 func noBatch([]storefrontadapter.ExternalGameEntry) error { return nil }
@@ -331,19 +410,25 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 		"empty file":            {"user.json": ""},
 		"empty object":          {"user.json": "{}"},
 		"null":                  {"user.json": "null"},
-		"not JSON":              {"user.json": "{not json"},
+		"not JSON":              {"user.json": "{not json " + planted},
 		"not an object":         {"user.json": `["refresh_token"]`},
-		"no refresh_token":      {"user.json": `{"displayName":"x","expires_at":"2099-01-01T00:00:00Z"}`},
+		"no refresh_token":      {"user.json": `{"displayName":"` + planted + `","expires_at":"2099-01-01T00:00:00Z"}`},
 		"empty refresh_token":   {"user.json": `{"refresh_token":""}`},
 		"null refresh_token":    {"user.json": `{"refresh_token":null}`},
 		"numeric refresh_token": {"user.json": `{"refresh_token":42}`},
 	}
 	for name, snapshot := range fails {
 		t.Run(name, func(t *testing.T) {
+			lines, raw := captureLogs(t)
 			fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
 			persisted := false
-			a := NewAdapter(fake, "user1", snapshot, func(map[string]string) error { persisted = true; return nil })
+			a := NewAdapter(fake, "user1", plantedSnapshot(snapshot), func(map[string]string) error { persisted = true; return nil })
 			err := a.GetLibrary(context.Background(), 10, noBatch)
+			wantReason := "user.json has no refresh token"
+			if name == "no user.json" {
+				wantReason = "no user.json"
+			}
+			assertSkipLine(t, lines("epic: stored sign-in unusable; legendary not run"), raw.String(), wantReason)
 			if !errors.Is(err, storefrontadapter.ErrCredentials) {
 				t.Errorf("err = %v, want ErrCredentials", err)
 			}
@@ -357,11 +442,16 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 	}
 
 	t.Run("only a refresh token", func(t *testing.T) {
-		fake := &fakeEpicClient{configured: true, captureSnapshot: map[string]string{}}
-		a := NewAdapter(fake, "user1", map[string]string{"user.json": `{"refresh_token":"t"}`}, nil)
+		lines, raw := captureLogs(t)
+		fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
+		a := NewAdapter(fake, "user1", plantedSnapshot(map[string]string{"user.json": `{"refresh_token":"` + planted + `"}`}), nil)
 		if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 			t.Fatalf("err = %v, want nil", err)
 		}
+		if got := lines("epic: stored sign-in unusable; legendary not run"); len(got) != 0 {
+			t.Errorf("usable sign-in logged as unusable:\n%s", raw)
+		}
+		assertNoLeak(t, raw.String())
 		if !fake.getLibraryCalled {
 			t.Error("legendary was not run")
 		}
@@ -380,19 +470,21 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 	captures := map[string]struct {
 		snapshot    map[string]string
 		wantPersist bool
+		wantReason  string // the not-persisted line's reason; "" when persisted
 	}{
-		"refresh token":    {refreshed(), true},
-		"no user.json":     {refused(), false},
-		"user.json cut":    {map[string]string{"user.json": `{"refresh_tok`}, false},
-		"empty capture":    {map[string]string{}, false},
-		"no refresh_token": {map[string]string{"user.json": `{"displayName":"x"}`}, false},
+		"refresh token":    {plantedSnapshot(map[string]string{"user.json": `{"displayName":"` + planted + `","refresh_token":"` + planted + `"}`}), true, ""},
+		"no user.json":     {plantedSnapshot(nil), false, "no user.json"},
+		"user.json cut":    {plantedSnapshot(map[string]string{"user.json": `{"refresh_token":"` + planted}), false, "user.json has no refresh token"},
+		"empty capture":    {map[string]string{}, false, "no user.json"},
+		"no refresh_token": {plantedSnapshot(map[string]string{"user.json": `{"displayName":"` + planted + `","expires_at":"x"}`}), false, "user.json has no refresh token"},
 	}
 	for outcome, fetchErr := range outcomes {
 		for capture, c := range captures {
 			t.Run(outcome+"/"+capture, func(t *testing.T) {
+				lines, raw := captureLogs(t)
 				fake := &fakeEpicClient{configured: true, getLibraryErr: fetchErr, captureSnapshot: c.snapshot}
 				var got map[string]string
-				a := NewAdapter(fake, "user1", signedIn(), func(s map[string]string) error { got = s; return nil })
+				a := NewAdapter(fake, "user1", plantedSnapshot(signInWith(planted)), func(s map[string]string) error { got = s; return nil })
 				err := a.GetLibrary(context.Background(), 10, noBatch)
 				if (err == nil) != (fetchErr == nil) {
 					t.Fatalf("err = %v, want fetch error %v", err, fetchErr)
@@ -400,6 +492,15 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 				if (got != nil) != c.wantPersist {
 					t.Errorf("persisted = %v, want %v", got != nil, c.wantPersist)
 				}
+				dropped := lines("epic: captured snapshot not persisted; stored sign-in kept")
+				if c.wantReason == "" {
+					if len(dropped) != 0 {
+						t.Errorf("persisted capture logged as dropped:\n%s", raw)
+					}
+					assertNoLeak(t, raw.String())
+					return
+				}
+				assertSkipLine(t, dropped, raw.String(), c.wantReason)
 			})
 		}
 	}

@@ -329,7 +329,7 @@ var ErrCodeRejected = errors.New("epic: legendary rejected the auth code")
 
 // ErrAuthFailed is returned by GetLibrary when legendary reports that Epic
 // refused the stored sign-in. Legendary deletes user.json when it does, so
-// the captured snapshot then has no refresh token (see hasRefreshToken).
+// the captured snapshot then has no refresh token (see signInProblem).
 var ErrAuthFailed = errors.New("epic: legendary authentication failed")
 
 // signInRefusedLine is the one ERROR line legendary logs on the list path
@@ -355,19 +355,21 @@ func isSignInRefused(err error) bool {
 	return false
 }
 
-// hasRefreshToken reports whether snapshot holds a sign-in legendary can use:
-// a user.json that is a JSON object whose refresh_token is a non-empty
-// string. Legendary needs nothing else from user.json to try to sign in.
-func hasRefreshToken(snapshot map[string]string) bool {
+// signInProblem says why snapshot holds no sign-in legendary can use, or ""
+// when it does: a user.json that is a JSON object whose refresh_token is a
+// non-empty string. Legendary needs nothing else from user.json to try to
+// sign in. The reason names only the file, never its contents, so it is safe
+// to log.
+func signInProblem(snapshot map[string]string) string {
 	raw, ok := snapshot[userJSONFile]
 	if !ok {
-		return false
+		return "no " + userJSONFile
 	}
 	var u userJSON
-	if err := json.Unmarshal([]byte(raw), &u); err != nil {
-		return false
+	if err := json.Unmarshal([]byte(raw), &u); err != nil || u.RefreshToken == "" {
+		return userJSONFile + " has no refresh token"
 	}
-	return u.RefreshToken != ""
+	return ""
 }
 
 // legendaryExitError is legendary exiting non-zero: it crashed, or (for a
