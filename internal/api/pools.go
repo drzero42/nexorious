@@ -125,7 +125,7 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "pool name already exists")
 		}
-		return dbWriteError(ctx, "failed to create pool", "pools: create failed", err)
+		return dbWriteError(c.Request().Context(), "failed to create pool", "pools: create failed", err)
 	}
 	pool.HasFilter = pool.Filter != nil
 	return c.JSON(http.StatusCreated, pool)
@@ -218,7 +218,7 @@ func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "failed to delete pool", "pools: delete failed", err)
+		return dbWriteError(c.Request().Context(), "failed to delete pool", "pools: delete: rows affected failed", err)
 	}
 	if rows == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -256,7 +256,7 @@ func (h *PoolsHandler) HandleReorderPools(c *echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		return dbWriteError(ctx, "failed to reorder pools", "pools: reorder failed", err)
+		return dbWriteError(c.Request().Context(), "failed to reorder pools", "pools: reorder failed", err)
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -484,7 +484,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		uuid.NewString(), poolID, req.UserGameID,
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(ctx, "database error", "pools: add game failed", err)
+		return dbWriteError(c.Request().Context(), "database error", "pools: add game failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -538,11 +538,11 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 		poolID, userID, bun.List(req.UserGameIDs),
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(ctx, "database error", "pools: bulk add games failed", err)
+		return dbWriteError(c.Request().Context(), "database error", "pools: bulk add games failed", err)
 	}
 	added, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteError(ctx, "database error", "pools: bulk add games failed", err)
+		return dbWriteError(c.Request().Context(), "database error", "pools: bulk add games: rows affected failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]int64{"added": added})
 }
@@ -567,7 +567,7 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "pools: remove game failed", err)
+		return dbWriteError(c.Request().Context(), "database error", "pools: remove game: rows affected failed", err)
 	}
 	if rows == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -637,7 +637,7 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 		if errors.Is(err, errNotAllMembers) {
 			return echo.NewHTTPError(http.StatusBadRequest, "all ids must already be pool members")
 		}
-		return dbWriteError(ctx, "database error", "pools: set queue failed", err)
+		return dbWriteError(c.Request().Context(), "database error", "pools: set queue failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }

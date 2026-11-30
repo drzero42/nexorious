@@ -146,7 +146,7 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
 	}
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: update config failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBWriteError(c.Request().Context(), "backup: update config failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update backup config"})
 	}
 
@@ -517,9 +517,9 @@ const (
 // writeRestoreResponse answers a restore request. Every answer carries
 // restarting and the id of this process: once restarting is true the server
 // restarts after the response, on success and on failure, and a client waits
-// until /health reports a different instance id (#1341). The setup-zone
-// sources keep internal error detail out of the answers of the unauthenticated
-// setup zone.
+// until /health reports a different instance id (#1341). An unexpected
+// failure answers a fixed message; its cause is only logged. A damaged archive
+// is described to an admin, but not in the unauthenticated setup zone.
 func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, source restoreSource) error {
 	ctx := c.Request().Context()
 	setupZone := source == restoreSetupUpload || source == restoreSetupDisk
@@ -559,15 +559,18 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		status, msg = http.StatusNotFound, "backup not found"
 	case errors.As(err, &incompat):
 		status, msg = http.StatusBadRequest, incompat.Error()
-	// A damaged archive the caller supplied or chose is the caller's to fix. A
-	// stored backup that no longer verifies is the server's own data gone bad:
-	// it falls through to the 500 and the error log below.
+	// A damaged archive the caller supplied or chose is the caller's to fix.
 	case errors.Is(err, backup.ErrDamagedArchive) && source != restoreStored:
 		slog.WarnContext(ctx, "restore refused: the backup archive is damaged", logging.KeyErr, err)
 		status, msg = http.StatusBadRequest, "the backup archive is damaged or incomplete"
 		if !setupZone {
 			msg = err.Error()
 		}
+	// A stored backup that no longer verifies is the server's own data gone
+	// bad: a 500 and an error log, still named as damaged.
+	case errors.Is(err, backup.ErrDamagedArchive):
+		slog.ErrorContext(ctx, "restore failed: the stored backup archive is damaged", "backup_id", res.BackupID, logging.KeyErr, err)
+		msg = "the backup archive is damaged or incomplete"
 	case errors.Is(err, backup.ErrSetupNotPending):
 		status, msg = http.StatusForbidden, backup.ErrSetupNotPending.Error()
 	case errors.Is(err, backup.ErrSetupCheckFailed):
@@ -577,10 +580,9 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	case errors.Is(err, backup.ErrBackgroundStillRunning):
 		status, msg = http.StatusServiceUnavailable, "background work did not stop in time, so nothing was restored; the server is restarting, try again once it is back"
 	default:
+		// The cause can name paths on disk or carry psql output: it goes to the
+		// log, never the response.
 		slog.ErrorContext(ctx, "restore failed", "backup_id", res.BackupID, logging.KeyErr, err)
-		if !setupZone {
-			msg = fmt.Sprintf("restore failed: %v", err)
-		}
 	}
 	if res.RolledBack {
 		body["rolled_back"] = true

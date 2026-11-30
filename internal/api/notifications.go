@@ -203,7 +203,7 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	}
 	plain, err := h.encrypter.Decrypt(encURL)
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "notifications: decrypt channel url failed", logging.KeyErr, err)
+		slog.ErrorContext(c.Request().Context(), "notifications: decrypt channel url failed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to decrypt channel url")
 	}
 	if err := h.sender.Send(c.Request().Context(), string(plain),
@@ -322,7 +322,7 @@ func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		return dbWriteError(ctx, "failed to update subscriptions", "notifications: replace subscriptions failed", err)
+		return dbWriteError(c.Request().Context(), "failed to update subscriptions", "notifications: replace subscriptions failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string][]string{"event_types": clean})
 }
@@ -343,7 +343,7 @@ func (h *NotificationsHandler) HandleResetSubscriptions(c *echo.Context) error {
 		return notify.SeedDefaultSubscriptions(ctx, tx, userID, isAdmin)
 	})
 	if err != nil {
-		return dbWriteError(ctx, "failed to reset subscriptions", "notifications: reset subscriptions failed", err)
+		return dbWriteError(c.Request().Context(), "failed to reset subscriptions", "notifications: reset subscriptions failed", err)
 	}
 	return h.HandleListSubscriptions(c)
 }

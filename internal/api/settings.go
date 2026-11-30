@@ -124,7 +124,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(ctx, "database error", "settings: save failed", err)
+		return dbWriteError(c.Request().Context(), "database error", "settings: save failed", err)
 	}
 	return c.JSON(http.StatusOK, settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme})
 }

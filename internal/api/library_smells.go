@@ -204,7 +204,7 @@ func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 			uuid.NewString(), userID, check.ID, ugID, userID,
 		).Exec(ctx)
 		if err != nil {
-			return dbWriteError(ctx, "ignore failed", "library smells: ignore failed", err, "check", check.ID)
+			return dbWriteError(c.Request().Context(), "ignore failed", "library smells: ignore failed", err, "check", check.ID)
 		}
 		if n, _ := res.RowsAffected(); n > 0 { //nolint:errcheck // RowsAffected advisory; count only
 			ignored++

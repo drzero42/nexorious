@@ -439,7 +439,7 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	if isNew {
 		_, err = h.db.NewInsert().Model(game).Exec(context.WithoutCancel(ctx))
 		if err != nil {
-			slog.ErrorContext(ctx, "games: create from IGDB failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			logDBWriteError(ctx, "games: create from IGDB failed", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create game"})
 		}
 		return c.JSON(http.StatusCreated, game)
@@ -448,7 +448,7 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	game.CreatedAt = existing.CreatedAt
 	_, err = h.db.NewUpdate().Model(game).WherePK().Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		slog.ErrorContext(ctx, "games: update from IGDB failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		logDBWriteError(ctx, "games: update from IGDB failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update game"})
 	}
 	return c.JSON(http.StatusOK, game)

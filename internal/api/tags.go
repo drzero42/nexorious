@@ -218,7 +218,7 @@ func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 
 	rows, err := result.RowsAffected()
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete failed", err)
+		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete: rows affected failed", err)
 	}
 	if rows == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
