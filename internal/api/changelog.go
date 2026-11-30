@@ -62,6 +62,7 @@ func (h *ChangelogHandler) HandleGet(c *echo.Context) error {
 
 	lastSeen, err := h.readLastSeen(ctx, userID)
 	if err != nil {
+		logDBError(ctx, "changelog: read last seen failed", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
 
@@ -112,13 +113,14 @@ func (h *ChangelogHandler) HandleUnseen(c *echo.Context) error {
 
 	lastSeen, err := h.readLastSeen(ctx, userID)
 	if err != nil {
+		logDBError(ctx, "changelog: read last seen failed", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
 	if lastSeen == "" {
 		// First authenticated encounter: capture the baseline so the user only
 		// sees the indicator on the NEXT release, never a full-history blast.
 		if err := h.setSeen(ctx, userID, h.version); err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+			return dbWriteError(ctx, "database error", "changelog: set baseline seen failed", err)
 		}
 		return c.JSON(http.StatusOK, unseenResponse{HasUnseen: false})
 	}
@@ -155,7 +157,8 @@ func (h *ChangelogHandler) advanceSeen(ctx context.Context, userID, lastSeen str
 }
 
 // setSeen upserts the caller's last_seen_changelog_version, preserving any
-// existing deal_region (a new row gets the deal_region default).
+// existing deal_region (a new row gets the deal_region default). The write does
+// not depend on the client still waiting, so it runs detached from ctx.
 func (h *ChangelogHandler) setSeen(ctx context.Context, userID, version string) error {
 	now := time.Now().UTC()
 	s := models.UserSettings{
@@ -171,6 +174,6 @@ func (h *ChangelogHandler) setSeen(ctx context.Context, userID, version string) 
 		On("CONFLICT (user_id) DO UPDATE").
 		Set("last_seen_changelog_version = EXCLUDED.last_seen_changelog_version").
 		Set("updated_at = EXCLUDED.updated_at").
-		Exec(ctx)
+		Exec(context.WithoutCancel(ctx))
 	return err
 }

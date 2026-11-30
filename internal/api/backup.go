@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -88,6 +89,7 @@ func (h *BackupHandler) HandleGetConfig(c *echo.Context) error {
 	var cfg models.BackupConfig
 	err := h.db.NewSelect().Model(&cfg).Where("id = 1").Scan(c.Request().Context())
 	if err != nil {
+		logDBError(c.Request().Context(), "backup: load config failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to load backup config"})
 	}
 	schedule, scheduleTime, scheduleDay := parseCronToSchedule(cfg.ScheduleCron)
@@ -137,13 +139,14 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 			Set("retention_value = ?", req.RetentionValue).
 			Set("updated_at = now()").
 			Where("id = 1").
-			Exec(c.Request().Context())
+			Exec(context.WithoutCancel(c.Request().Context()))
 		return err
 	})
 	if errors.Is(err, backup.ErrOperationInProgress) {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
 	}
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: update config failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update backup config"})
 	}
 
@@ -161,6 +164,7 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 func (h *BackupHandler) HandleListBackups(c *echo.Context) error {
 	backups, err := h.svc.ListBackups()
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: list backups failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to list backups"})
 	}
 	if backups == nil {
@@ -186,7 +190,7 @@ func (h *BackupHandler) HandleCreateBackup(c *echo.Context) error {
 			return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is already in progress"})
 		}
 		slog.ErrorContext(c.Request().Context(), "backup creation failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("backup failed: %v", err)})
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "backup failed"})
 	}
 
 	// Apply retention from config
@@ -217,7 +221,8 @@ func (h *BackupHandler) HandleDeleteBackup(c *echo.Context) error {
 		if errors.Is(err, backup.ErrOperationInProgress) {
 			return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
 		}
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("failed to delete: %v", err)})
+		slog.ErrorContext(c.Request().Context(), "backup: delete failed", logging.KeyErr, err)
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to delete backup"})
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -273,12 +278,14 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 
 	src, err := file.Open()
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
 	}
 	defer func() { _ = src.Close() }()
 
 	tmp, err := os.CreateTemp("", "nexorious-restore-*.tar.gz")
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
 	}
 	tmpPath := tmp.Name()
@@ -288,6 +295,7 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
 	if err != nil {
 		_ = tmp.Close()
+		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
@@ -341,12 +349,14 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 
 	src, err := file.Open()
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
 	}
 	defer func() { _ = src.Close() }()
 
 	tmp, err := os.CreateTemp("", "nexorious-setup-restore-*.tar.gz")
 	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
 	}
 	tmpPath := tmp.Name()
@@ -356,6 +366,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
 	if err != nil {
 		_ = tmp.Close()
+		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()

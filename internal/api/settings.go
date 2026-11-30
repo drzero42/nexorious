@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -54,6 +55,7 @@ func (h *SettingsHandler) HandleGet(c *echo.Context) error {
 		return c.JSON(http.StatusOK, settingsResponse{DealRegion: defaultDealRegion, DateFormat: defaultDateFormat, Theme: defaultTheme})
 	}
 	if err != nil {
+		logDBError(ctx, "settings: load failed", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
 	return c.JSON(http.StatusOK, settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme})
@@ -89,6 +91,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	case errors.Is(err, sql.ErrNoRows):
 		// keep defaults
 	default:
+		logDBError(ctx, "settings: load failed", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
 
@@ -119,9 +122,9 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		Set("date_format = EXCLUDED.date_format").
 		Set("theme = EXCLUDED.theme").
 		Set("updated_at = EXCLUDED.updated_at").
-		Exec(ctx)
+		Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(ctx, "database error", "settings: save failed", err)
 	}
 	return c.JSON(http.StatusOK, settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme})
 }

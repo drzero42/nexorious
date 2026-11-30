@@ -33,6 +33,17 @@ func warnDBError(ctx context.Context, msg string, err error, args ...any) {
 	logDBFailure(ctx, slog.LevelWarn, msg, err, args...)
 }
 
+// dbWriteError logs a failed database write in a handler and returns the 500
+// the handler sends, with public as its message. The write ran detached from
+// the request, so a client that went away is not the cause and, unlike
+// logDBError, it always logs at Error. ctx carries the request's logging
+// values. args are extra attributes for the line.
+func dbWriteError(ctx context.Context, public, msg string, err error, args ...any) error {
+	args = append([]any{logging.KeyErr, err}, args...)
+	slog.ErrorContext(ctx, msg, append(args, logging.Cat(logging.CategoryDB))...)
+	return echo.NewHTTPError(http.StatusInternalServerError, public)
+}
+
 func logDBFailure(ctx context.Context, level slog.Level, msg string, err error, args ...any) {
 	args = append([]any{logging.KeyErr, err}, args...)
 	if errors.Is(ctx.Err(), context.Canceled) {

@@ -786,7 +786,7 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 
 	_, err = h.db.NewRaw(`DELETE FROM jobs WHERE id = ?`, jobID).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete job")
+		return dbWriteError(c.Request().Context(), "failed to delete job", "jobs: delete failed", err, logging.KeyJobID, jobID)
 	}
 
 	return c.NoContent(http.StatusNoContent)

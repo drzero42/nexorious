@@ -125,7 +125,7 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "pool name already exists")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create pool")
+		return dbWriteError(ctx, "failed to create pool", "pools: create failed", err)
 	}
 	pool.HasFilter = pool.Filter != nil
 	return c.JSON(http.StatusCreated, pool)
@@ -197,7 +197,7 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "pool name already exists")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to update pool")
+		return dbWriteError(c.Request().Context(), "failed to update pool", "pools: update failed", err)
 	}
 	pool.HasFilter = pool.Filter != nil
 	return c.JSON(http.StatusOK, pool)
@@ -214,11 +214,11 @@ func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 	res, err := h.db.NewRaw(`DELETE FROM pools WHERE id = ? AND user_id = ?`, poolID, userID).
 		Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete pool")
+		return dbWriteError(c.Request().Context(), "failed to delete pool", "pools: delete failed", err)
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete pool")
+		return dbWriteError(c.Request().Context(), "failed to delete pool", "pools: delete failed", err)
 	}
 	if rows == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -256,7 +256,7 @@ func (h *PoolsHandler) HandleReorderPools(c *echo.Context) error {
 		return nil
 	})
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to reorder pools")
+		return dbWriteError(ctx, "failed to reorder pools", "pools: reorder failed", err)
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -484,7 +484,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		uuid.NewString(), poolID, req.UserGameID,
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(ctx, "database error", "pools: add game failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -538,11 +538,11 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 		poolID, userID, bun.List(req.UserGameIDs),
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(ctx, "database error", "pools: bulk add games failed", err)
 	}
 	added, err := res.RowsAffected()
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(ctx, "database error", "pools: bulk add games failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]int64{"added": added})
 }
@@ -563,11 +563,11 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 		poolID, userGameID, userID,
 	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(c.Request().Context(), "database error", "pools: remove game failed", err)
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(c.Request().Context(), "database error", "pools: remove game failed", err)
 	}
 	if rows == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "not found")
@@ -637,7 +637,7 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 		if errors.Is(err, errNotAllMembers) {
 			return echo.NewHTTPError(http.StatusBadRequest, "all ids must already be pool members")
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return dbWriteError(ctx, "database error", "pools: set queue failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }

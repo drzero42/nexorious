@@ -832,7 +832,7 @@ func (h *UserGamesHandler) HandleBulkAddPlatforms(c *echo.Context) error {
 	}
 
 	ctx := c.Request().Context()
-	added, err := usergame.AddPlatformBulk(ctx, h.db, usergame.BulkAddPlatformParams{
+	added, err := usergame.AddPlatformBulk(context.WithoutCancel(ctx), h.db, usergame.BulkAddPlatformParams{
 		UserID:      userID,
 		UserGameIDs: req.UserGameIDs,
 		Platform: usergame.PlatformInput{
@@ -1022,7 +1022,7 @@ func (h *UserGamesHandler) HandleCreatePlatform(c *echo.Context) error {
 		AcquiredDate:    acquiredDate,
 	}
 
-	res, err := usergame.AddPlatform(ctx, h.db, usergame.AddPlatformParams{
+	res, err := usergame.AddPlatform(context.WithoutCancel(ctx), h.db, usergame.AddPlatformParams{
 		UserID:     userID,
 		UserGameID: userGameID,
 		Platform:   platIn,
@@ -1118,7 +1118,7 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 		}
 	}
 
-	if err := usergame.UpdatePlatform(ctx, h.db, usergame.UpdatePlatformParams{
+	if err := usergame.UpdatePlatform(context.WithoutCancel(ctx), h.db, usergame.UpdatePlatformParams{
 		UserID:     userID,
 		UserGameID: userGameID,
 		PlatformID: platformID,
@@ -1145,7 +1145,7 @@ func (h *UserGamesHandler) HandleDeletePlatform(c *echo.Context) error {
 	platformID := c.Param("platform_id")
 	ctx := c.Request().Context()
 
-	if err := usergame.RemovePlatform(ctx, h.db, usergame.RemovePlatformParams{
+	if err := usergame.RemovePlatform(context.WithoutCancel(ctx), h.db, usergame.RemovePlatformParams{
 		UserID:     userID,
 		UserGameID: userGameID,
 		PlatformID: platformID,
@@ -1202,7 +1202,7 @@ func (h *UserGamesHandler) HandleMoveToLibrary(c *echo.Context) error {
 		})
 	}
 
-	if _, err := usergame.MoveToLibrary(ctx, h.db, usergame.MoveParams{
+	if _, err := usergame.MoveToLibrary(context.WithoutCancel(ctx), h.db, usergame.MoveParams{
 		UserID:     userID,
 		UserGameID: userGameID,
 		Platforms:  platIns,

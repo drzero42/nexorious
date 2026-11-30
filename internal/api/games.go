@@ -160,6 +160,7 @@ func (h *GamesHandler) HandleListGames(c *echo.Context) error {
 
 	total, err := query.Count(ctx)
 	if err != nil {
+		logDBError(ctx, "games: count failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "database error"})
 	}
 
@@ -172,6 +173,7 @@ func (h *GamesHandler) HandleListGames(c *echo.Context) error {
 	var games []models.Game
 	err = query.OrderExpr(orderExpr).Offset(int64(offset)).Limit(int64(perPage)).Scan(ctx, &games)
 	if err != nil {
+		logDBError(ctx, "games: list failed", err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "database error"})
 	}
 	if games == nil {
@@ -235,6 +237,7 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 			`SELECT EXISTS(SELECT 1 FROM external_games WHERE id = ? AND user_id = ?)`,
 			*req.ExternalGameID, userID,
 		).Scan(ctx, &exists); err != nil {
+			logDBError(ctx, "games: check external game ownership failed", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "ownership check failed"})
 		}
 		if !exists {
@@ -434,16 +437,18 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	}
 
 	if isNew {
-		_, err = h.db.NewInsert().Model(game).Exec(ctx)
+		_, err = h.db.NewInsert().Model(game).Exec(context.WithoutCancel(ctx))
 		if err != nil {
+			slog.ErrorContext(ctx, "games: create from IGDB failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create game"})
 		}
 		return c.JSON(http.StatusCreated, game)
 	}
 
 	game.CreatedAt = existing.CreatedAt
-	_, err = h.db.NewUpdate().Model(game).WherePK().Exec(ctx)
+	_, err = h.db.NewUpdate().Model(game).WherePK().Exec(context.WithoutCancel(ctx))
 	if err != nil {
+		slog.ErrorContext(ctx, "games: update from IGDB failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update game"})
 	}
 	return c.JSON(http.StatusOK, game)
@@ -452,9 +457,10 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 // startMaintenanceRefresh creates a refresh Job owned by userID with its
 // dispatch, through the Job lifecycle module, and returns its id. When an
 // equivalent Job (the same job_type, source system) is already active it
-// returns that Job's id and creates nothing.
+// returns that Job's id and creates nothing. Creating the Job does not depend
+// on the client still waiting, so it runs detached from ctx.
 func (h *GamesHandler) startMaintenanceRefresh(ctx context.Context, userID, jobType string) (string, error) {
-	c, err := h.lc.CreateWithDispatch(ctx, joblifecycle.NewJob{
+	c, err := h.lc.CreateWithDispatch(context.WithoutCancel(ctx), joblifecycle.NewJob{
 		UserID: userID, JobType: jobType, Source: models.JobSourceSystem, Priority: models.JobPriorityLow,
 	})
 	return c.JobID, err
