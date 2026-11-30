@@ -184,10 +184,10 @@ func (w *StoreLinkRefreshDispatchWorker) dispatchWithoutJob(ctx context.Context,
 		return maintDispatchError(ctx, w.DB, rj.JobRow, "store_link_refresh_dispatch", err)
 	}
 	if !c.Created {
-		slog.InfoContext(ctx, "store_link_refresh_dispatch: equivalent job active, skipping", "existing", c.JobID)
+		slog.InfoContext(ctx, "store_link_refresh_dispatch: equivalent job active, skipping", "existing_job_id", c.JobID)
 		return nil
 	}
-	slog.InfoContext(ctx, "store_link_refresh_dispatch: job created", logging.KeyJobID, c.JobID, "groups", len(groups), "rows", total)
+	slog.InfoContext(logging.WithJobID(ctx, c.JobID), "store_link_refresh_dispatch: job created", "groups", len(groups), "rows", total)
 	return nil
 }
 

@@ -62,13 +62,23 @@ the `job_items` table, and users see. These are not the same number.
   explicitly — `context.WithValue` is idempotent per key, so re-seeding the same
   value never duplicates the attribute.
 
-If you log an id for a **different** entity than the user/job the code acts for (e.g. an
-admin creating another user), use a distinct key like `target_user_id` — never reuse
-`user_id`/`job_id`, or the line will carry two conflicting values for one key.
+Code that logs about one of several Jobs (a list handler, a loop over a user's
+active syncs) seeds each one on a per-Job `ctx` (`logging.WithJobID(ctx, j.ID)`),
+so the line is still found under `job_id`. That is safe only where the scope
+carries no other `job_id`, which holds for API handlers.
 
-`user_id` is enforced: `internal/logging/guard_test.go` fails on any non-test use
-of `logging.KeyUserID` outside `internal/logging`. Code that needs the user on a
-line seeds it with `logging.WithUserID` instead.
+If you log an id for a **different** entity than the user/job the code acts for
+— one the scope already holds a value for — use a distinct key: `target_user_id`
+(an admin creating another user), `target_river_job_id` (job-lifecycle recovery
+naming a stuck item's River job from inside its own River job). Never reuse
+`user_id`/`job_id`/`river_job_id`, or the line will carry two conflicting values
+for one key.
+
+`user_id`, `job_id` and `river_job_id` are enforced: `internal/logging/guard_test.go`
+fails on any non-test use of `logging.KeyUserID`, `logging.KeyJobID` or
+`logging.KeyRiverJobID` outside `internal/logging`. Code that needs one on a line
+seeds it on `ctx` instead (`WithUserID`, `WithJobID`; `river_job_id` comes from
+`WorkerMiddleware`). The one exception, `HandlePanic`, lives in `internal/logging`.
 
 ## Leveling policy
 

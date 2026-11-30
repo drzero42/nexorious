@@ -182,7 +182,7 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 			}
 			r.Failed++
 		case riverCompleted:
-			slog.ErrorContext(ctx, "job lifecycle: worker returned without a result", logging.KeyJobItemID, it.ID, logging.KeyRiverJobID, *it.RiverJobID, logging.Cat(logging.CategoryValidation))
+			slog.ErrorContext(ctx, "job lifecycle: worker returned without a result", logging.KeyJobItemID, it.ID, "target_river_job_id", *it.RiverJobID, logging.Cat(logging.CategoryValidation))
 			if err := m.recoveryFailItem(ctx, tx, st, k, job, it, msgItemNoResult); err != nil {
 				return err
 			}
@@ -228,7 +228,7 @@ func (m *Module) recoverDispatch(ctx context.Context, tx bun.Tx, k *Kind, job *m
 	case riverDiscarded:
 		return msgDispatchGaveUp, nil
 	case riverCompleted:
-		slog.ErrorContext(ctx, "job lifecycle: dispatch returned without marking it done", logging.KeyRiverJobID, *job.RiverJobID, logging.Cat(logging.CategoryValidation))
+		slog.ErrorContext(ctx, "job lifecycle: dispatch returned without marking it done", "target_river_job_id", *job.RiverJobID, logging.Cat(logging.CategoryValidation))
 		return msgDispatchNoDone, nil
 	}
 	// Cancelled, gone, or never recorded.

@@ -149,7 +149,7 @@ func (w *MetadataRefreshDispatchWorker) dispatchScheduled(ctx context.Context, r
 		slog.InfoContext(ctx, "metadata_refresh_dispatch: job already active, skipping", "existing_job_id", c.JobID)
 		return nil
 	}
-	slog.InfoContext(ctx, "metadata_refresh_dispatch: job created", logging.KeyJobID, jobID, "game_count", len(games))
+	slog.InfoContext(logging.WithJobID(ctx, jobID), "metadata_refresh_dispatch: job created", "game_count", len(games))
 	return nil
 }
 

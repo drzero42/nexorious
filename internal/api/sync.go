@@ -1134,8 +1134,8 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to cancel active job")
 	}
 	for _, jobID := range activeJobs {
-		if err := h.lc.Cancel(ctx, jobID); err != nil && !errors.Is(err, joblifecycle.ErrJobNotActive) && !errors.Is(err, joblifecycle.ErrGone) {
-			slog.ErrorContext(c.Request().Context(), "sync: cancel active job failed", logging.KeyErr, err, logging.KeyJobID, jobID, logging.Cat(logging.CategoryDB))
+		if err := h.lc.Cancel(logging.WithJobID(ctx, jobID), jobID); err != nil && !errors.Is(err, joblifecycle.ErrJobNotActive) && !errors.Is(err, joblifecycle.ErrGone) {
+			slog.ErrorContext(logging.WithJobID(reqCtx, jobID), "sync: cancel active job failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to cancel active job")
 		}
 	}
@@ -1204,12 +1204,12 @@ func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 		byJob[r.JobID] = append(byJob[r.JobID], r.ItemID)
 	}
 	for _, jobID := range order {
-		_, err := h.lc.Retry(ctx, jobID, byJob[jobID])
+		_, err := h.lc.Retry(logging.WithJobID(ctx, jobID), jobID, byJob[jobID])
 		switch {
 		case err == nil, errors.Is(err, joblifecycle.ErrNotRetryable), errors.Is(err, joblifecycle.ErrDuplicateActive),
 			errors.Is(err, joblifecycle.ErrJobNotActive), errors.Is(err, joblifecycle.ErrGone):
 		default:
-			slog.ErrorContext(reqCtx, "sync: retry-failed", logging.KeySource, sf, logging.KeyJobID, jobID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			slog.ErrorContext(logging.WithJobID(reqCtx, jobID), "sync: retry-failed", logging.KeySource, sf, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to retry failed items")
 		}
 	}

@@ -223,9 +223,10 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 
 	jobDTOs := make([]map[string]any, 0, len(jobs))
 	for i := range jobs {
-		progress, err := h.jobItemCounts(c.Request().Context(), jobs[i].ID)
+		jctx := logging.WithJobID(ctx, jobs[i].ID)
+		progress, err := h.jobItemCounts(jctx, jobs[i].ID)
 		if err != nil {
-			logDBError(ctx, "jobs: fetch item counts failed", err, logging.KeyJobID, jobs[i].ID)
+			logDBError(jctx, "jobs: fetch item counts failed", err)
 			return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 		}
 		jobDTOs = append(jobDTOs, toJobResponse(&jobs[i], progress))
@@ -576,9 +577,10 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 
 	result := make([]jobWithChanges, 0, len(jobs))
 	for _, j := range jobs {
-		progress, err := h.jobItemCounts(ctx, j.ID)
+		jctx := logging.WithJobID(ctx, j.ID)
+		progress, err := h.jobItemCounts(jctx, j.ID)
 		if err != nil {
-			warnDBError(ctx, "recent jobs: count job items", err, logging.KeyJobID, j.ID)
+			warnDBError(jctx, "recent jobs: count job items", err)
 			progress = itemProgress(nil)
 		}
 
@@ -591,8 +593,8 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 			WHERE c.job_id = ?
 			ORDER BY c.created_at, c.id`,
 			j.ID,
-		).Scan(ctx, &allChanges); err != nil {
-			warnDBError(ctx, "recent jobs: query changes", err, logging.KeyJobID, j.ID)
+		).Scan(jctx, &allChanges); err != nil {
+			warnDBError(jctx, "recent jobs: query changes", err)
 			allChanges = nil
 		}
 		lists := listChanges(allChanges, j.JobType == models.JobTypeSync)
@@ -632,10 +634,11 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 		}
 		return dbError(ctx, "jobs: get job", err)
 	}
+	ctx = logging.WithJobID(ctx, job.ID)
 
 	progress, err := h.jobItemCounts(ctx, job.ID)
 	if err != nil {
-		logDBError(ctx, "jobs: fetch item counts failed", err, logging.KeyJobID, job.ID)
+		logDBError(ctx, "jobs: fetch item counts failed", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 	return c.JSON(http.StatusOK, toJobResponse(&job, progress))
@@ -784,9 +787,10 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusConflict, "cannot delete an active job")
 	}
 
-	_, err = h.db.NewRaw(`DELETE FROM jobs WHERE id = ?`, jobID).Exec(context.WithoutCancel(c.Request().Context()))
+	ctx := logging.WithJobID(c.Request().Context(), jobID)
+	_, err = h.db.NewRaw(`DELETE FROM jobs WHERE id = ?`, jobID).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "failed to delete job", "jobs: delete failed", err, logging.KeyJobID, jobID)
+		return dbWriteError(ctx, "failed to delete job", "jobs: delete failed", err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
