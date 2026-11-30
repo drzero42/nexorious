@@ -42,7 +42,7 @@ attributes (doing so duplicates the JSON key):
 | Key             | Meaning                                            | Seeded by |
 |-----------------|----------------------------------------------------|-----------|
 | `request_id`    | One HTTP request                                   | `RequestIDMiddleware` (honors inbound `X-Request-Id`, else generates) |
-| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup) via `logging.WithUserID(ctx, id)` |
+| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created) via `logging.WithUserID(ctx, id)` |
 | `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)` |
 | `river_job_id`  | River's internal job id (a Postgres sequence int)  | `logging.WorkerMiddleware` (every River job) |
 
@@ -62,12 +62,12 @@ the `job_items` table, and users see. These are not the same number.
   explicitly — `context.WithValue` is idempotent per key, so re-seeding the same
   value never duplicates the attribute.
 
-If you log an id for a **different** entity than the request's user/job (e.g. an
+If you log an id for a **different** entity than the user/job the code acts for (e.g. an
 admin creating another user), use a distinct key like `target_user_id` — never reuse
 `user_id`/`job_id`, or the line will carry two conflicting values for one key.
 
-`user_id` is enforced: `internal/logging/guard_test.go` fails on any use of
-`logging.KeyUserID` outside `internal/logging`. Code that needs the user on a
+`user_id` is enforced: `internal/logging/guard_test.go` fails on any non-test use
+of `logging.KeyUserID` outside `internal/logging`. Code that needs the user on a
 line seeds it with `logging.WithUserID` instead.
 
 ## Leveling policy

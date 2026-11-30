@@ -61,14 +61,14 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	}
 
 	userID := uuid.NewString()
-	// The request is for this user, who it creates and signs in: its lines
-	// from here on, the access log line included, carry the id. A failure
-	// before the row commits names an id that was never created.
-	c.SetRequest(c.Request().WithContext(logging.WithUserID(c.Request().Context(), userID)))
-	logCtx := c.Request().Context()
+	// The request creates this user and signs it in, so its lines carry the
+	// id. Until the row commits it names a user that may never exist: the two
+	// failure lines below carry it, the request (and its access log line) only
+	// once the row has committed.
+	ctx := logging.WithUserID(c.Request().Context(), userID)
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), auth.BcryptCost)
 	if err != nil {
-		slog.ErrorContext(logCtx, "setup admin: bcrypt", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
+		slog.ErrorContext(ctx, "setup admin: bcrypt", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 
@@ -83,16 +83,17 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 		if isUserExistsError(err) {
 			return echo.NewHTTPError(http.StatusForbidden, "setup already complete")
 		}
-		slog.ErrorContext(logCtx, "setup admin: create user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "setup admin: create user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 
 	// Always clear needsSetup — the user row has committed.
 	h.migrator.SetNeedsSetup(false)
+	c.SetRequest(c.Request().WithContext(ctx))
 
 	// The initial setup user is always an admin.
 	if err := notify.SeedDefaultSubscriptions(context.Background(), h.db, userID, true); err != nil {
-		slog.ErrorContext(logCtx, "setup: seed notification subscriptions", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "setup: seed notification subscriptions", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
 	sessionID, sessionErr := issueSession(h.db, h.cfg.SessionExpireDays, userID,
@@ -100,7 +101,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 		c.RealIP(),
 	)
 	if sessionErr != nil {
-		slog.ErrorContext(logCtx, "setup admin: issue session", logging.KeyErr, sessionErr, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "setup admin: issue session", logging.KeyErr, sessionErr, logging.Cat(logging.CategoryDB))
 		return c.JSON(http.StatusInternalServerError, map[string]string{
 			"error": "setup succeeded but session could not be created — please log in",
 		})
@@ -109,7 +110,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 
 	resp, loadErr := loadMeResponse(context.Background(), h.db, userID)
 	if loadErr != nil {
-		slog.ErrorContext(logCtx, "setup admin: load user", logging.KeyErr, loadErr, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "setup admin: load user", logging.KeyErr, loadErr, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 	return c.JSON(http.StatusCreated, resp)
