@@ -101,7 +101,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 
 	var userID, passwordHash string
 	var isActive bool
-	err := h.db.QueryRowContext(context.Background(),
+	err := h.db.QueryRowContext(c.Request().Context(),
 		"SELECT id, password_hash, is_active FROM users WHERE username = ?",
 		req.Username,
 	).Scan(&userID, &passwordHash, &isActive)
@@ -128,7 +128,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 	}
 	auth.SetSessionCookie(c, sessionID, h.cfg.SessionExpireDays, h.cfg.SessionCookieSecure)
 
-	resp, err := loadMeResponse(context.Background(), h.db, userID)
+	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "login: load user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
@@ -141,6 +141,7 @@ func (h *AuthHandler) HandleLogout(c *echo.Context) error {
 	cookie, err := c.Cookie("session_id")
 	if err == nil && cookie.Value != "" {
 		hash := auth.HashToken(cookie.Value)
+		// Background: the session must go even if the client disconnects.
 		if _, err := h.db.ExecContext(context.Background(),
 			"DELETE FROM user_sessions WHERE session_id_hash = ?", hash,
 		); err != nil {
@@ -178,7 +179,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	}
 
 	var storedHash string
-	err := h.db.QueryRowContext(context.Background(),
+	err := h.db.QueryRowContext(c.Request().Context(),
 		"SELECT password_hash FROM users WHERE id = ?", userID,
 	).Scan(&storedHash)
 	if err != nil {
@@ -197,6 +198,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		slog.ErrorContext(c.Request().Context(), "change password: bcrypt", logging.KeyErr, err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
+	// Background: the new password must land even if the client disconnects.
 	if _, err := h.db.ExecContext(context.Background(),
 		"UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?",
 		string(newHash), userID,
@@ -206,6 +208,8 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	}
 
 	currentHash, _ := c.Get("session_hash").(string)
+	// Background: once the password has changed, the other sessions must go
+	// even if the client disconnects.
 	if _, err := h.db.ExecContext(context.Background(),
 		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
 		userID, currentHash,
@@ -245,7 +249,7 @@ func (h *AuthHandler) HandleCheckUsername(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "username must be between 3 and 100 characters")
 	}
 	var exists int
-	err := h.db.QueryRowContext(context.Background(),
+	err := h.db.QueryRowContext(c.Request().Context(),
 		"SELECT 1 FROM users WHERE username = ? LIMIT 1", username,
 	).Scan(&exists)
 	available := errors.Is(err, sql.ErrNoRows)
@@ -274,7 +278,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "username must be between 3 and 100 characters")
 	}
 	var currentUsername string
-	err := h.db.QueryRowContext(context.Background(),
+	err := h.db.QueryRowContext(c.Request().Context(),
 		"SELECT username FROM users WHERE id = ?", userID,
 	).Scan(&currentUsername)
 	if err != nil {
@@ -288,7 +292,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "new username must be different from current username")
 	}
 	var usernameExists int
-	err = h.db.QueryRowContext(context.Background(),
+	err = h.db.QueryRowContext(c.Request().Context(),
 		"SELECT 1 FROM users WHERE username = ? LIMIT 1", req.NewUsername,
 	).Scan(&usernameExists)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -298,6 +302,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	if err == nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "username already taken")
 	}
+	// Background: the rename must land even if the client disconnects.
 	if _, err := h.db.ExecContext(context.Background(),
 		"UPDATE users SET username = ?, updated_at = NOW() WHERE id = ?",
 		req.NewUsername, userID,
@@ -305,7 +310,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		slog.ErrorContext(c.Request().Context(), "change username: update", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
-	resp, err := loadMeResponse(context.Background(), h.db, userID)
+	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "change username: re-query user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
@@ -329,7 +334,7 @@ func (h *AuthHandler) HandleListSessions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	currentHash, _ := c.Get("session_hash").(string)
 
-	rows, err := h.db.QueryContext(context.Background(),
+	rows, err := h.db.QueryContext(c.Request().Context(),
 		`SELECT id, user_agent, ip_address, created_at, last_used_at, session_id_hash
 		 FROM user_sessions WHERE user_id = ? AND expires_at > now() ORDER BY created_at DESC`,
 		userID,
@@ -365,7 +370,7 @@ func (h *AuthHandler) HandleRevokeSession(c *echo.Context) error {
 	sessionRowID := c.Param("id")
 
 	var sessionHash string
-	err := h.db.QueryRowContext(context.Background(),
+	err := h.db.QueryRowContext(c.Request().Context(),
 		"SELECT session_id_hash FROM user_sessions WHERE id = ? AND user_id = ?",
 		sessionRowID, userID,
 	).Scan(&sessionHash)
@@ -377,6 +382,7 @@ func (h *AuthHandler) HandleRevokeSession(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
 	}
 
+	// Background: the revoke must land even if the client disconnects.
 	if _, err := h.db.ExecContext(context.Background(),
 		"DELETE FROM user_sessions WHERE id = ? AND user_id = ?",
 		sessionRowID, userID,
@@ -397,6 +403,7 @@ func (h *AuthHandler) HandleRevokeAllOtherSessions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	currentHash, _ := c.Get("session_hash").(string)
 
+	// Background: the revoke must land even if the client disconnects.
 	if _, err := h.db.ExecContext(context.Background(),
 		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
 		userID, currentHash,
@@ -437,7 +444,7 @@ type createAPIKeyResponse struct {
 func (h *AuthHandler) HandleListAPIKeys(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 
-	rows, err := h.db.QueryContext(context.Background(),
+	rows, err := h.db.QueryContext(c.Request().Context(),
 		`SELECT id, name, scopes, last_used_at, created_at, expires_at
 		 FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC`,
 		userID,
@@ -499,6 +506,7 @@ func (h *AuthHandler) HandleCreateAPIKey(c *echo.Context) error {
 
 	keyID := uuid.NewString()
 	now := time.Now()
+	// Background: the insert must not be cut off by a client disconnect.
 	if _, err := h.db.ExecContext(context.Background(),
 		`INSERT INTO api_keys (id, user_id, name, key_hash, scopes, created_at, expires_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -523,6 +531,7 @@ func (h *AuthHandler) HandleRevokeAPIKey(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	keyID := c.Param("id")
 
+	// Background: the revoke must land even if the client disconnects.
 	result, err := h.db.ExecContext(context.Background(),
 		"UPDATE api_keys SET revoked_at = now() WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
 		keyID, userID,
