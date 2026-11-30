@@ -205,15 +205,15 @@ func TestDispatchOwnership(t *testing.T) {
 	c, _ := m.CreateWithDispatch(ctx, newJob(user))
 	owner := *loadJob(t, c.JobID).RiverJobID
 
-	if _, err := m.StartDispatch(ctx, c.JobID, owner+999); !errors.Is(err, ErrNotOwner) {
+	if _, _, err := m.StartDispatch(ctx, c.JobID, owner+999); !errors.Is(err, ErrNotOwner) {
 		t.Fatalf("second dispatch river job: err = %v, want ErrNotOwner", err)
 	}
-	j, err := m.StartDispatch(ctx, c.JobID, owner)
+	_, j, err := m.StartDispatch(ctx, c.JobID, owner)
 	if err != nil || j.Status != models.JobStatusProcessing || j.StartedAt == nil {
 		t.Fatalf("start: %+v %v", j, err)
 	}
 	// Run again (a River retry): continues.
-	if _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
+	if _, _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
 		t.Fatalf("re-run start: %v", err)
 	}
 	if err := m.MarkDispatched(ctx, c.JobID, owner, Dispatched{Items: items(user, 2)}); err != nil {
@@ -223,7 +223,7 @@ func TestDispatchOwnership(t *testing.T) {
 	if !j2.DispatchComplete || j2.RiverJobID != nil || j2.Status != models.JobStatusProcessing {
 		t.Fatalf("after mark dispatched: %+v", j2)
 	}
-	if _, err := m.StartDispatch(ctx, c.JobID, owner); !errors.Is(err, ErrDispatchDone) {
+	if _, _, err := m.StartDispatch(ctx, c.JobID, owner); !errors.Is(err, ErrDispatchDone) {
 		t.Fatalf("start after done: %v, want ErrDispatchDone", err)
 	}
 	for _, it := range loadItems(t, c.JobID) {
@@ -242,7 +242,7 @@ func TestMarkDispatchedWithNoItemsCompletes(t *testing.T) {
 	ctx := context.Background()
 	c, _ := m.CreateWithDispatch(ctx, newJob(insertUser(t)))
 	owner := *loadJob(t, c.JobID).RiverJobID
-	if _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
+	if _, _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
 		t.Fatal(err)
 	}
 	path := "/x"
@@ -286,7 +286,7 @@ func TestItemOwnership(t *testing.T) {
 	it := its[0]
 	owner := *it.RiverJobID
 
-	if err := m.Owns(ctx, it.ID, owner); err != nil {
+	if _, err := m.Owns(ctx, it.ID, owner); err != nil {
 		t.Fatalf("owns: %v", err)
 	}
 	if err := m.EndItem(ctx, it.ID, owner+999, ItemResult{Status: models.JobItemStatusCompleted}); !errors.Is(err, ErrNotOwner) {
@@ -298,7 +298,7 @@ func TestItemOwnership(t *testing.T) {
 	if err := m.EndItem(ctx, it.ID, owner, ItemResult{Status: models.JobItemStatusCompleted}); !errors.Is(err, ErrNotOwner) {
 		t.Fatalf("owner after end: %v, want ErrNotOwner", err)
 	}
-	if err := m.Owns(ctx, it.ID, owner); !errors.Is(err, ErrNotOwner) {
+	if _, err := m.Owns(ctx, it.ID, owner); !errors.Is(err, ErrNotOwner) {
 		t.Fatalf("owns after end: %v", err)
 	}
 	if err := m.EndItem(ctx, uuid.NewString(), owner, ItemResult{Status: models.JobItemStatusCompleted}); !errors.Is(err, ErrGone) {
@@ -432,7 +432,7 @@ func TestFailByDispatchOwner(t *testing.T) {
 	user := insertUser(t)
 	c, _ := m.CreateWithDispatch(ctx, newJob(user))
 	owner := *loadJob(t, c.JobID).RiverJobID
-	if _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
+	if _, _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.AddItems(ctx, c.JobID, owner, items(user, 2)); err != nil {

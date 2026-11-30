@@ -50,12 +50,10 @@ type ImportMatchWorker struct {
 // match, no IGDB, or IGDB failing on the last attempt sends it to Pending
 // review.
 func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatchArgs]) error {
-	item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
+	ctx, item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
 	if done || err != nil {
 		return err
 	}
-	ctx = logging.WithJobID(ctx, item.JobID)
-	ctx = logging.WithUserID(ctx, item.UserID)
 
 	toFinalize := func(igdbID int, confidence float64) error {
 		return exitOrRetry(ctx, w.LC.NextStage(ctx, item.ID, job.ID, joblifecycle.Stage{
@@ -138,12 +136,10 @@ type ImportFinalizeWorker struct {
 // the library write, its changes row and the item's result then commit with
 // the item's completion.
 func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFinalizeArgs]) error {
-	item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
+	ctx, item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
 	if done || err != nil {
 		return err
 	}
-	ctx = logging.WithJobID(ctx, item.JobID)
-	ctx = logging.WithUserID(ctx, item.UserID)
 	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
 
 	if item.ResolvedIGDBID == nil {

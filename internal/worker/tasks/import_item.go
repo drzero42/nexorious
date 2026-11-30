@@ -143,12 +143,10 @@ func coercePlayStatus(ctx context.Context, s *enum.PlayStatus) *string {
 // and storefronts the database does not know are left out, as they always
 // were for this format.
 func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemArgs]) error {
-	item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
+	ctx, item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
 	if done || err != nil {
 		return err
 	}
-	ctx = logging.WithJobID(ctx, item.JobID)
-	ctx = logging.WithUserID(ctx, item.UserID)
 	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
 
 	var wrapper struct {

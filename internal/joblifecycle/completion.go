@@ -146,6 +146,7 @@ func (w *EffectsWorker) Work(ctx context.Context, rj *river.Job[EffectsArgs]) er
 	if k == nil || k.Effects == nil {
 		return nil
 	}
+	ctx = k.jobLogCtx(ctx, &job)
 	if rj.Args.Outcome == OutcomeAwaitingReview && !job.IsActive() {
 		return nil
 	}

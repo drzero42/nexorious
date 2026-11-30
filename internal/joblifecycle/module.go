@@ -152,6 +152,10 @@ type Kind struct {
 	HasEffects func(o Outcome) bool
 	// Observer is optional.
 	Observer Observer
+	// UserScope says which of the kind's log lines name a user. The zero
+	// value names none, so a kind that does not say never labels its work
+	// as one user's.
+	UserScope UserScope
 }
 
 func (k *Kind) hasEffects(o Outcome) bool {

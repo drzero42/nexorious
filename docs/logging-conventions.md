@@ -42,8 +42,8 @@ attributes (doing so duplicates the JSON key):
 | Key             | Meaning                                            | Seeded by |
 |-----------------|----------------------------------------------------|-----------|
 | `request_id`    | One HTTP request                                   | `RequestIDMiddleware` (honors inbound `X-Request-Id`, else generates) |
-| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); code acting for one user (the sync, import and export workers, the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created; its access log line names the user only once the row has committed) via `logging.WithUserID(ctx, id)` |
-| `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | the worker that owns it, via `logging.WithJobID(ctx, id)`; code logging about a Job it does not run (an API handler, a dispatch worker that just created one) seeds it the same way, per Job |
+| `user_id`       | The user the code acts for                         | `auth.AuthMiddleware` (on authenticated routes); Job work per its kind's `UserScope` (see [Which Jobs carry `user_id`](#which-jobs-carry-user_id)); other code acting for one user (the scheduler's per-store loop, the notify worker per recipient, setup — its two failure lines before the new user's row commits name an id that never got created; its access log line names the user only once the row has committed) via `logging.WithUserID(ctx, id)` |
+| `job_id`        | The application job (`jobs.id`, a UUID) — the user-facing job | Job work, by the ctx `joblifecycle` returns (see below); code logging about a Job it does not run (an API handler, a dispatch worker that just created one) seeds it with `logging.WithJobID(ctx, id)`, per Job |
 | `river_job_id`  | River's internal job id (a Postgres sequence int)  | `logging.WorkerMiddleware` (every River job) |
 
 ### `job_id` vs `river_job_id` — they are different values
@@ -54,19 +54,35 @@ the `job_items` table, and users see. These are not the same number.
 
 - `river_job_id` is seeded automatically by `WorkerMiddleware` onto **every** in-job
   line — use it to correlate one execution.
-- `job_id` (the UUID) is the business id. Workers that know it seed it into `ctx`
-  near their entrypoint (e.g. `ctx = logging.WithJobID(ctx, p.JobID)`), so every line
-  below carries it. Item-scoped workers seed it after loading the job_item
-  (`item.JobID`). Id-bearing helpers (`countJobItems`, `finalizeJobCompleted`,
-  `SyncCheckJobCompletion`) seed their `jobID` parameter rather than logging it
-  explicitly — `context.WithValue` is idempotent per key, so re-seeding the same
-  value never duplicates the attribute.
+- `job_id` (the UUID) is the business id. A worker does not seed it by hand: the
+  ctx `joblifecycle` hands back carries it, so every line below does too. A
+  dispatch uses the ctx `StartDispatch` returns; an item worker the ctx
+  `loadOwnedItem` returns (from `joblifecycle.Owns`). The module's own ending
+  effects and recovery seed it the same way. `context.WithValue` is idempotent per
+  key, so re-seeding the same value never duplicates the attribute.
 
 Code that logs about one of several Jobs (a list handler, a loop over a user's
 active syncs) seeds each one on a per-Job `ctx` (`logging.WithJobID(ctx, j.ID)`),
 so the line is still found under `job_id`. That is safe only where the scope
 carries no other `job_id`: API handlers, and a dispatch worker logging the Job it
 just created.
+
+### Which Jobs carry `user_id`
+
+The same ctx carries `user_id` only when the Job's work is one user's. Each Job
+kind says so with its `UserScope` (set where it registers, in
+`tasks.RegisterLifecycleKinds`); a kind that does not say names nobody.
+
+| Job type             | Job lines (dispatch, ending effects, recovery) | Item lines |
+|----------------------|------------------------------------------------|------------|
+| `sync`, `import`, `export` | the Job's user                           | the item's user (the same) |
+| `store_link_refresh` | none — an all-users refresh is owned by an admin | the item's user (whose store it is) |
+| `metadata_refresh`   | none — shared game metadata, owned by an admin  | none |
+
+A Job owned by an admin on behalf of everyone never names that admin as
+`user_id`: the line would label system work as one user's. The rule is per Job
+type, so a store-link refresh for a single user still leaves its Job lines
+without one.
 
 If you log an id for a **different** entity than the user/job the code acts for
 — one the scope already holds a value for — use a distinct key: `target_user_id`

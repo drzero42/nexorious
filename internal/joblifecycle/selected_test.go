@@ -24,7 +24,7 @@ func startDispatch(t *testing.T, m *Module, user string) (string, int64) {
 		t.Fatal(err)
 	}
 	rid := *loadJob(t, c.JobID).RiverJobID
-	if _, err := m.StartDispatch(ctx, c.JobID, rid); err != nil {
+	if _, _, err := m.StartDispatch(ctx, c.JobID, rid); err != nil {
 		t.Fatal(err)
 	}
 	return c.JobID, rid

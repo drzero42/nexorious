@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/logging"
 )
 
 // NewJob is a Job to create. ID is generated when empty.
@@ -170,11 +171,15 @@ func (m *Module) lockDispatch(ctx context.Context, tx bun.Tx, jobID string, rive
 
 // StartDispatch is called by the dispatch owner before it starts work. A
 // pending Job becomes processing; a dispatch run again finds it processing
-// and continues. It returns the Job.
-func (m *Module) StartDispatch(ctx context.Context, jobID string, riverJobID int64) (*models.Job, error) {
+// and continues. It returns the Job, and ctx carrying the Job's log fields:
+// its id, and its user when the kind's UserScope is UserScopeJob. On an error
+// the returned ctx carries the Job id only.
+func (m *Module) StartDispatch(ctx context.Context, jobID string, riverJobID int64) (context.Context, *models.Job, error) {
+	ctx = logging.WithJobID(ctx, jobID)
 	var out *models.Job
+	var kind *Kind
 	err := m.run(ctx, "start_dispatch", func(ctx context.Context, tx bun.Tx, _ *txState) error {
-		job, _, err := m.lockDispatch(ctx, tx, jobID, riverJobID)
+		job, k, err := m.lockDispatch(ctx, tx, jobID, riverJobID)
 		if err != nil {
 			return err
 		}
@@ -191,10 +196,13 @@ func (m *Module) StartDispatch(ctx context.Context, jobID string, riverJobID int
 				job.StartedAt = &now
 			}
 		}
-		out = job
+		out, kind = job, k
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return ctx, nil, err
+	}
+	return kind.jobLogCtx(ctx, out), out, nil
 }
 
 // AddItems inserts items, each with its River job, for the dispatch owner.
@@ -307,30 +315,39 @@ func (m *Module) MarkDispatched(ctx context.Context, jobID string, riverJobID in
 }
 
 // Owns reports, without locking, whether riverJobID still owns the item: nil,
-// or the refusal it would get. A worker can stop before expensive work.
-func (m *Module) Owns(ctx context.Context, itemID string, riverJobID int64) error {
+// or the refusal it would get. A worker can stop before expensive work. It
+// returns ctx carrying the item's log fields: its Job id, and its user unless
+// the kind's UserScope is UserScopeNone. When the item is gone or cannot be
+// read, ctx comes back unchanged.
+func (m *Module) Owns(ctx context.Context, itemID string, riverJobID int64) (context.Context, error) {
 	var row struct {
 		ItemStatus models.JobItemStatus `bun:"item_status"`
 		RiverJobID *int64               `bun:"river_job_id"`
+		JobID      string               `bun:"job_id"`
+		UserID     string               `bun:"user_id"`
 		JobStatus  models.JobStatus     `bun:"job_status"`
+		JobType    string               `bun:"job_type"`
+		Source     string               `bun:"source"`
 	}
 	err := m.db.NewRaw(
-		`SELECT ji.status AS item_status, ji.river_job_id, j.status AS job_status
+		`SELECT ji.status AS item_status, ji.river_job_id, ji.job_id, ji.user_id,
+		        j.status AS job_status, j.job_type, j.source
 		 FROM job_items ji JOIN jobs j ON j.id = ji.job_id WHERE ji.id = ?`, itemID,
 	).Scan(ctx, &row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrGone
+		return ctx, ErrGone
 	}
 	if err != nil {
-		return fmt.Errorf("owns: %w", err)
+		return ctx, fmt.Errorf("owns: %w", err)
 	}
+	ctx = m.kindFor(row.JobType, row.Source).itemLogCtx(ctx, row.JobID, row.UserID)
 	if row.JobStatus != models.JobStatusPending && row.JobStatus != models.JobStatusProcessing {
-		return ErrJobNotActive
+		return ctx, ErrJobNotActive
 	}
 	if row.ItemStatus != models.JobItemStatusPending || row.RiverJobID == nil || *row.RiverJobID != riverJobID {
-		return ErrNotOwner
+		return ctx, ErrNotOwner
 	}
-	return nil
+	return ctx, nil
 }
 
 // ItemResult is how an item ended.

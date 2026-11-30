@@ -36,7 +36,10 @@ func importHasEffects(o joblifecycle.Outcome) bool {
 func RegisterLifecycleKinds(m *joblifecycle.Module) {
 	m.Register(syncKind())
 	m.Register(&joblifecycle.Kind{
-		JobType:            models.JobTypeMetadataRefresh,
+		JobType: models.JobTypeMetadataRefresh,
+		// Shared game metadata: no line names a user, not even the admin
+		// that owns the Job.
+		UserScope:          joblifecycle.UserScopeNone,
 		DispatchRiverKinds: []string{MetadataRefreshDispatchArgs{}.Kind()},
 		ItemRiverKinds:     []string{MetadataRefreshItemArgs{}.Kind()},
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
@@ -51,7 +54,10 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 		},
 	})
 	m.Register(&joblifecycle.Kind{
-		JobType:            models.JobTypeStoreLinkRefresh,
+		JobType: models.JobTypeStoreLinkRefresh,
+		// Each item is one user's store; the Job may span every user (and
+		// is then owned by an admin), so its own lines name nobody.
+		UserScope:          joblifecycle.UserScopeItems,
 		DispatchRiverKinds: []string{StoreLinkRefreshDispatchArgs{}.Kind()},
 		ItemRiverKinds:     []string{StoreLinkRefreshItemArgs{}.Kind()},
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
@@ -76,6 +82,7 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 	})
 	m.Register(&joblifecycle.Kind{
 		JobType:            models.JobTypeExport,
+		UserScope:          joblifecycle.UserScopeJob,
 		DispatchRiverKinds: []string{ExportJSONArgs{}.Kind(), ExportCSVArgs{}.Kind()},
 		ItemArgs: func(*models.Job, *models.JobItem) (river.JobArgs, error) {
 			return nil, errors.New("an export has no items")
@@ -99,6 +106,7 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 	// The nexorious import: one stage per game, plus the pools item.
 	m.Register(&joblifecycle.Kind{
 		JobType:        models.JobTypeImport,
+		UserScope:      joblifecycle.UserScopeJob,
 		Sources:        []string{models.JobSourceNexorious},
 		ItemRiverKinds: []string{ImportItemArgs{}.Kind()},
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
@@ -114,6 +122,7 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 	// completed, cancelled and recovered. Match, then finalize.
 	m.Register(&joblifecycle.Kind{
 		JobType:        models.JobTypeImport,
+		UserScope:      joblifecycle.UserScopeJob,
 		ItemRiverKinds: []string{ImportMatchArgs{}.Kind(), ImportFinalizeArgs{}.Kind()},
 		// An item that has its IGDB game (Resolved, or matched before it
 		// failed) goes to finalize; one that failed in match goes to match.
@@ -223,20 +232,23 @@ func exitOrRetry(ctx context.Context, err error) error {
 func lastAttempt(rj *rivertype.JobRow) bool { return rj.Attempt >= rj.MaxAttempts }
 
 // loadOwnedItem loads the item a lifecycle item worker was queued for and
-// checks the worker still owns it. done=true means it has nothing to do (the
-// item is gone or owned by someone else); err is a database error to return.
-func loadOwnedItem(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, itemID string, riverJobID int64) (item *models.JobItem, done bool, err error) {
+// checks the worker still owns it. It returns ctx carrying the item's log
+// fields (job_id, and user_id when the kind's UserScope says so; see
+// joblifecycle.Owns). done=true means it has nothing to do (the item is gone
+// or owned by someone else); err is a database error to return.
+func loadOwnedItem(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, itemID string, riverJobID int64) (_ context.Context, item *models.JobItem, done bool, err error) {
 	var it models.JobItem
 	if err := db.NewSelect().Model(&it).Where("id = ?", itemID).Scan(ctx); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, true, nil
+			return ctx, nil, true, nil
 		}
-		return nil, false, exitOrRetry(ctx, fmt.Errorf("load job_item: %w", err))
+		return ctx, nil, false, exitOrRetry(ctx, fmt.Errorf("load job_item: %w", err))
 	}
-	if err := lc.Owns(ctx, itemID, riverJobID); err != nil {
-		return nil, true, exitOrRetry(ctx, err)
+	ctx, err = lc.Owns(ctx, itemID, riverJobID)
+	if err != nil {
+		return ctx, nil, true, exitOrRetry(ctx, err)
 	}
-	return &it, false, nil
+	return ctx, &it, false, nil
 }
 
 // failItem fails an item its worker owns, with msg.

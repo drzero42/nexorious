@@ -123,7 +123,7 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 	if err != nil {
 		return err
 	}
-	ctx = logging.WithJobID(ctx, job.ID)
+	ctx = k.jobLogCtx(ctx, job)
 
 	// A dispatch that is not done first: when it decides the Job fails, its items
 	// are cancelled with it and need nothing queued.
@@ -156,6 +156,7 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 
 	for i := range items {
 		it := &items[i]
+		ictx := k.itemLogCtx(ctx, it.JobID, it.UserID)
 		if it.RiverJobID == nil {
 			rid, err := findLive(ctx, tx, k.ItemRiverKinds, "job_item_id", it.ID)
 			if err != nil {
@@ -177,13 +178,13 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 		case riverAvailable, riverScheduled, riverRetryable, riverPending, riverRunning:
 			continue
 		case riverDiscarded:
-			if err := m.recoveryFailItem(ctx, tx, st, k, job, it, msgItemGaveUp); err != nil {
+			if err := m.recoveryFailItem(ictx, tx, st, k, job, it, msgItemGaveUp); err != nil {
 				return err
 			}
 			r.Failed++
 		case riverCompleted:
-			slog.ErrorContext(ctx, "job lifecycle: worker returned without a result", logging.KeyJobItemID, it.ID, "target_river_job_id", *it.RiverJobID, logging.Cat(logging.CategoryValidation))
-			if err := m.recoveryFailItem(ctx, tx, st, k, job, it, msgItemNoResult); err != nil {
+			slog.ErrorContext(ictx, "job lifecycle: worker returned without a result", logging.KeyJobItemID, it.ID, "target_river_job_id", *it.RiverJobID, logging.Cat(logging.CategoryValidation))
+			if err := m.recoveryFailItem(ictx, tx, st, k, job, it, msgItemNoResult); err != nil {
 				return err
 			}
 			r.Failed++

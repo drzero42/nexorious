@@ -76,8 +76,7 @@ func (w *MetadataRefreshDispatchWorker) Work(ctx context.Context, job *river.Job
 // dispatchJob fills a Job an admin created.
 func (w *MetadataRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *river.Job[MetadataRefreshDispatchArgs]) error {
 	jobID := rj.Args.JobID
-	ctx = logging.WithJobID(ctx, jobID)
-	j, err := w.LC.StartDispatch(ctx, jobID, rj.ID)
+	ctx, j, err := w.LC.StartDispatch(ctx, jobID, rj.ID)
 	if err != nil {
 		return exitOrRetry(ctx, err)
 	}
@@ -265,12 +264,10 @@ type metadataRefreshSourceMeta struct {
 var errGameGone = errors.New("game no longer exists")
 
 func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[MetadataRefreshItemArgs]) error {
-	item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
+	ctx, item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
 	if done || err != nil {
 		return err
 	}
-	// Correlate every line below (and the IGDB calls it makes) to the parent job.
-	ctx = logging.WithJobID(ctx, item.JobID)
 	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
 
 	var sourceMeta metadataRefreshSourceMeta
