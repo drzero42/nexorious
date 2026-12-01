@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   Table,
   TableBody,
@@ -8,6 +9,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import type { FlaggedItem } from '@/api/library-health';
+import { useSmellText } from '@/hooks/use-smell-text';
 
 export interface FlaggedItemsTableProps {
   items: FlaggedItem[];
@@ -28,12 +30,14 @@ export function FlaggedItemsTable({
   onView,
   onEdit,
 }: FlaggedItemsTableProps) {
+  const { t } = useTranslation(['collections', 'common']);
+  const { detailText } = useSmellText();
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Game</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
+          <TableHead>{t('libraryHealth.table.game')}</TableHead>
+          <TableHead className="text-right">{t('libraryHealth.table.actions')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -49,13 +53,13 @@ export function FlaggedItemsTable({
               </button>
               {/* Only impossible-acquired-date sets a detail; show it under the title. */}
               {item.detail ? (
-                <div className="text-sm text-muted-foreground">{item.detail}</div>
+                <div className="text-sm text-muted-foreground">{detailText(item.detail)}</div>
               ) : null}
             </TableCell>
             <TableCell className="space-x-2 text-right">
               {autoFixable ? (
                 <Button size="sm" disabled={busy} onClick={() => onApply(item.user_game_id)}>
-                  Apply
+                  {t('libraryHealth.table.apply')}
                 </Button>
               ) : (
                 <Button
@@ -64,7 +68,7 @@ export function FlaggedItemsTable({
                   disabled={busy}
                   onClick={() => onEdit(item.user_game_id)}
                 >
-                  Edit
+                  {t('edit', { ns: 'common' })}
                 </Button>
               )}
               <Button
@@ -73,7 +77,7 @@ export function FlaggedItemsTable({
                 disabled={busy}
                 onClick={() => onIgnore(item.user_game_id)}
               >
-                Ignore
+                {t('libraryHealth.table.ignore')}
               </Button>
             </TableCell>
           </TableRow>

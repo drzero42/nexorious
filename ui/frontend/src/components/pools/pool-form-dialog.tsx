@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,7 @@ interface PoolFormBodyProps {
 /** Inner form — mounted fresh on each open via `key`, so useState initializers
  *  act as the reset mechanism without needing a setState-in-effect. */
 function PoolFormBody({ editing, onOpenChange, onSubmit, pending }: PoolFormBodyProps) {
+  const { t } = useTranslation(['collections', 'common']);
   const [name, setName] = useState(editing?.name ?? '');
   const [useColor, setUseColor] = useState(editing?.color != null);
   const [color, setColor] = useState<string>(editing?.color ?? COLOR_PALETTE[0]);
@@ -50,19 +52,17 @@ function PoolFormBody({ editing, onOpenChange, onSubmit, pending }: PoolFormBody
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{editing ? 'Edit Pool' : 'Create Pool'}</DialogTitle>
-        <DialogDescription>
-          Pools group games you plan to play. Add a filter later to get suggestions.
-        </DialogDescription>
+        <DialogTitle>{editing ? t('poolForm.editTitle') : t('poolForm.createTitle')}</DialogTitle>
+        <DialogDescription>{t('poolForm.description')}</DialogDescription>
       </DialogHeader>
       <div className="space-y-4 py-4">
         <div className="space-y-2">
-          <Label htmlFor="pool-name">Name *</Label>
+          <Label htmlFor="pool-name">{t('poolForm.name')}</Label>
           <Input
             id="pool-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Enter pool name..."
+            placeholder={t('poolForm.namePlaceholder')}
             maxLength={100}
           />
         </div>
@@ -73,18 +73,18 @@ function PoolFormBody({ editing, onOpenChange, onSubmit, pending }: PoolFormBody
               checked={useColor}
               onCheckedChange={(v) => setUseColor(v === true)}
             />
-            <Label htmlFor="pool-use-color">Use a color</Label>
+            <Label htmlFor="pool-use-color">{t('poolForm.useColor')}</Label>
           </div>
           {useColor && <ColorPicker value={color} onChange={setColor} />}
         </div>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={() => onOpenChange(false)}>
-          Cancel
+          {t('cancel', { ns: 'common' })}
         </Button>
         <Button onClick={handleSubmit} disabled={pending || !name.trim()}>
           {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {editing ? 'Save' : 'Create'}
+          {editing ? t('poolForm.save') : t('poolForm.create')}
         </Button>
       </DialogFooter>
     </>

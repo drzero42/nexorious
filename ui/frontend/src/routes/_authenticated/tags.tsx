@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { ColorPicker, COLOR_PALETTE } from '@/components/ui/color-picker';
@@ -41,10 +42,11 @@ import {
 import { DEFAULT_TAG_COLOR } from '@/components/ui/tag-selector';
 import { useAllTags, useCreateTag, useUpdateTag, useDeleteTag, useDateFormat } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 import type { Tag } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/tags')({
-  head: () => ({ meta: [{ title: 'Tags | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('tags.pageTitle', { ns: 'collections' }) }] }),
   component: TagsPage,
 });
 
@@ -102,6 +104,7 @@ const initialFormData: TagFormData = {
 };
 
 function TagsPage() {
+  const { t } = useTranslation(['collections', 'common']);
   const navigate = useNavigate();
   const { formatDate } = useDateFormat();
   const { data: tags, isLoading, error, refetch } = useAllTags();
@@ -196,7 +199,7 @@ function TagsPage() {
 
   const handleCreate = async () => {
     if (!formData.name.trim()) {
-      toast.error('Tag name is required');
+      toast.error(t('tags.nameRequired'));
       return;
     }
 
@@ -205,18 +208,18 @@ function TagsPage() {
         name: formData.name.trim(),
         color: formData.color,
       });
-      toast.success('Tag created successfully');
+      toast.success(t('tags.created'));
       setShowCreateDialog(false);
       setFormData(initialFormData);
     } catch (err) {
-      const message = errorText(err, 'Failed to create tag');
+      const message = errorText(err, t('tags.createFailed'));
       toast.error(message);
     }
   };
 
   const handleUpdate = async () => {
     if (!selectedTag || !formData.name.trim()) {
-      toast.error('Tag name is required');
+      toast.error(t('tags.nameRequired'));
       return;
     }
 
@@ -228,12 +231,12 @@ function TagsPage() {
           color: formData.color,
         },
       });
-      toast.success('Tag updated successfully');
+      toast.success(t('tags.updated'));
       setShowEditDialog(false);
       setSelectedTag(null);
       setFormData(initialFormData);
     } catch (err) {
-      const message = errorText(err, 'Failed to update tag');
+      const message = errorText(err, t('tags.updateFailed'));
       toast.error(message);
     }
   };
@@ -243,11 +246,11 @@ function TagsPage() {
 
     try {
       await deleteTagMutation.mutateAsync(selectedTag.id);
-      toast.success('Tag deleted successfully');
+      toast.success(t('tags.deleted'));
       setShowDeleteDialog(false);
       setSelectedTag(null);
     } catch (err) {
-      const message = errorText(err, 'Failed to delete tag');
+      const message = errorText(err, t('tags.deleteFailed'));
       toast.error(message);
     }
   };
@@ -269,12 +272,10 @@ function TagsPage() {
     return (
       <div className="flex flex-col items-center justify-center py-12">
         <XCircle className="h-12 w-12 text-destructive" />
-        <h2 className="mt-4 text-lg font-semibold">Failed to load tags</h2>
-        <p className="text-muted-foreground">
-          {errorText(error, 'Something went wrong. Please try again.')}
-        </p>
+        <h2 className="mt-4 text-lg font-semibold">{t('tags.loadFailed')}</h2>
+        <p className="text-muted-foreground">{errorText(error, t('loadFailedHint'))}</p>
         <Button onClick={() => refetch()} className="mt-4">
-          Try Again
+          {t('tryAgain')}
         </Button>
       </div>
     );
@@ -287,15 +288,13 @@ function TagsPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <TagIcon className="h-6 w-6" />
-            Tag Management
+            {t('tags.heading')}
           </h1>
-          <p className="text-muted-foreground">
-            Organize your games with custom tags. Click any tag to see games with that tag.
-          </p>
+          <p className="text-muted-foreground">{t('tags.subtitle')}</p>
         </div>
         <Button onClick={handleOpenCreate}>
           <Plus className="mr-2 h-4 w-4" />
-          Create Tag
+          {t('tags.create')}
         </Button>
       </div>
 
@@ -306,7 +305,7 @@ function TagsPage() {
             <div className="flex items-center gap-3">
               <TagIcon className="h-5 w-5 text-muted-foreground" />
               <div>
-                <p className="text-sm text-muted-foreground">Total Tags</p>
+                <p className="text-sm text-muted-foreground">{t('tags.stats.total')}</p>
                 <p className="text-2xl font-bold">{stats.total}</p>
               </div>
             </div>
@@ -317,7 +316,7 @@ function TagsPage() {
             <div className="flex items-center gap-3">
               <CheckCircle className="h-5 w-5 text-green-500" />
               <div>
-                <p className="text-sm text-muted-foreground">Used Tags</p>
+                <p className="text-sm text-muted-foreground">{t('tags.stats.used')}</p>
                 <p className="text-2xl font-bold">{stats.used}</p>
               </div>
             </div>
@@ -328,7 +327,7 @@ function TagsPage() {
             <div className="flex items-center gap-3">
               <XCircle className="h-5 w-5 text-muted-foreground" />
               <div>
-                <p className="text-sm text-muted-foreground">Unused Tags</p>
+                <p className="text-sm text-muted-foreground">{t('tags.stats.unused')}</p>
                 <p className="text-2xl font-bold">{stats.unused}</p>
               </div>
             </div>
@@ -339,7 +338,7 @@ function TagsPage() {
             <div className="flex items-center gap-3">
               <BarChart3 className="h-5 w-5 text-blue-500" />
               <div>
-                <p className="text-sm text-muted-foreground">Total Usage</p>
+                <p className="text-sm text-muted-foreground">{t('tags.stats.totalUsage')}</p>
                 <p className="text-2xl font-bold">{stats.totalUsage}</p>
               </div>
             </div>
@@ -350,7 +349,7 @@ function TagsPage() {
             <div className="flex items-center gap-3">
               <TrendingUp className="h-5 w-5 text-purple-500" />
               <div>
-                <p className="text-sm text-muted-foreground">Avg per Tag</p>
+                <p className="text-sm text-muted-foreground">{t('tags.stats.average')}</p>
                 <p className="text-2xl font-bold">{stats.avgUsage}</p>
               </div>
             </div>
@@ -365,14 +364,14 @@ function TagsPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search tags..."
+                placeholder={t('tags.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
               />
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Sort by:</span>
+              <span className="text-sm text-muted-foreground">{t('tags.sortBy')}</span>
               <div className="flex rounded-md border">
                 <Button
                   variant={sortField === 'name' ? 'secondary' : 'ghost'}
@@ -380,7 +379,7 @@ function TagsPage() {
                   className="rounded-r-none"
                   onClick={() => toggleSort('name')}
                 >
-                  Name
+                  {t('tags.sort.name')}
                   {sortField === 'name' && <ArrowUpDown className="ml-1 h-3 w-3" />}
                 </Button>
                 <Button
@@ -389,7 +388,7 @@ function TagsPage() {
                   className="rounded-none border-x"
                   onClick={() => toggleSort('usage')}
                 >
-                  Usage
+                  {t('tags.sort.usage')}
                   {sortField === 'usage' && <ArrowUpDown className="ml-1 h-3 w-3" />}
                 </Button>
                 <Button
@@ -398,7 +397,7 @@ function TagsPage() {
                   className="rounded-l-none"
                   onClick={() => toggleSort('created')}
                 >
-                  Date
+                  {t('tags.sort.created')}
                   {sortField === 'created' && <ArrowUpDown className="ml-1 h-3 w-3" />}
                 </Button>
               </div>
@@ -410,8 +409,8 @@ function TagsPage() {
       {/* Tags List */}
       <Card>
         <CardHeader>
-          <CardTitle>Tags ({filteredTags.length})</CardTitle>
-          <CardDescription>Click a tag to view games with that tag</CardDescription>
+          <CardTitle>{t('tags.listTitle', { total: filteredTags.length })}</CardTitle>
+          <CardDescription>{t('tags.listHint')}</CardDescription>
         </CardHeader>
         <CardContent>
           {filteredTags.length === 0 ? (
@@ -419,20 +418,18 @@ function TagsPage() {
               {searchQuery ? (
                 <>
                   <Search className="mx-auto h-12 w-12 text-muted-foreground" />
-                  <h3 className="mt-2 font-medium">No tags found</h3>
+                  <h3 className="mt-2 font-medium">{t('tags.noResults')}</h3>
                   <p className="text-sm text-muted-foreground">
-                    No tags match your search &quot;{searchQuery}&quot;
+                    {t('tags.noResultsHint', { query: searchQuery })}
                   </p>
                 </>
               ) : (
                 <>
                   <TagIcon className="mx-auto h-12 w-12 text-muted-foreground" />
-                  <h3 className="mt-2 font-medium">No tags</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Get started by creating your first tag to organize your games.
-                  </p>
+                  <h3 className="mt-2 font-medium">{t('tags.empty')}</h3>
+                  <p className="text-sm text-muted-foreground">{t('tags.emptyHint')}</p>
                   <Button onClick={handleOpenCreate} className="mt-4">
-                    Create Your First Tag
+                    {t('tags.createFirst')}
                   </Button>
                 </>
               )}
@@ -458,27 +455,27 @@ function TagsPage() {
                         <span className="font-medium">{tag.name}</span>
                         {(tag.game_count ?? 0) > 0 ? (
                           <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-                            {tag.game_count} game{tag.game_count !== 1 ? 's' : ''}
+                            {t('tags.gameCount', { count: tag.game_count })}
                           </span>
                         ) : (
                           <span className="rounded-full bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground">
-                            Unused
+                            {t('tags.unused')}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Created {formatDate(tag.created_at)}
+                        {t('tags.createdOn', { date: formatDate(tag.created_at) })}
                       </p>
                     </div>
                   </button>
                   <div className="flex items-center gap-2">
                     <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(tag)}>
                       <Pencil className="h-4 w-4" />
-                      <span className="sr-only">Edit</span>
+                      <span className="sr-only">{t('edit', { ns: 'common' })}</span>
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleOpenDelete(tag)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
-                      <span className="sr-only">Delete</span>
+                      <span className="sr-only">{t('delete', { ns: 'common' })}</span>
                     </Button>
                   </div>
                 </div>
@@ -492,22 +489,22 @@ function TagsPage() {
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create New Tag</DialogTitle>
-            <DialogDescription>Create a new tag to organize your games.</DialogDescription>
+            <DialogTitle>{t('tags.createDialog.title')}</DialogTitle>
+            <DialogDescription>{t('tags.createDialog.description')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="tag-name">Name *</Label>
+              <Label htmlFor="tag-name">{t('tags.name')}</Label>
               <Input
                 id="tag-name"
                 value={formData.name}
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="Enter tag name..."
+                placeholder={t('tags.namePlaceholder')}
                 maxLength={100}
               />
             </div>
             <div className="space-y-2">
-              <Label>Color</Label>
+              <Label>{t('tags.color')}</Label>
               <ColorPicker
                 value={formData.color}
                 onChange={(color) => setFormData((prev) => ({ ...prev, color }))}
@@ -516,11 +513,11 @@ function TagsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button onClick={handleCreate} disabled={createTagMutation.isPending}>
               {createTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create Tag
+              {t('tags.createDialog.submit')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -530,22 +527,22 @@ function TagsPage() {
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Tag</DialogTitle>
-            <DialogDescription>Update the tag details.</DialogDescription>
+            <DialogTitle>{t('tags.editDialog.title')}</DialogTitle>
+            <DialogDescription>{t('tags.editDialog.description')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="edit-tag-name">Name *</Label>
+              <Label htmlFor="edit-tag-name">{t('tags.name')}</Label>
               <Input
                 id="edit-tag-name"
                 value={formData.name}
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="Enter tag name..."
+                placeholder={t('tags.namePlaceholder')}
                 maxLength={100}
               />
             </div>
             <div className="space-y-2">
-              <Label>Color</Label>
+              <Label>{t('tags.color')}</Label>
               <ColorPicker
                 value={formData.color}
                 onChange={(color) => setFormData((prev) => ({ ...prev, color }))}
@@ -554,11 +551,11 @@ function TagsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button onClick={handleUpdate} disabled={updateTagMutation.isPending}>
               {updateTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Update Tag
+              {t('tags.editDialog.submit')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -568,21 +565,22 @@ function TagsPage() {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Tag</AlertDialogTitle>
+            <AlertDialogTitle>{t('tags.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {selectedTag && (selectedTag.game_count ?? 0) > 0
-                ? `Delete "${selectedTag.name}"? This will remove it from ${selectedTag.game_count} game${selectedTag.game_count !== 1 ? 's' : ''}.`
-                : `Delete "${selectedTag?.name}"?`}
+              {t('tags.deleteDialog.body', {
+                name: selectedTag?.name,
+                count: selectedTag?.game_count ?? 0,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete
+              {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

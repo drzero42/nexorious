@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import {
@@ -29,14 +30,16 @@ import { PoolCard } from '@/components/pools/pool-card';
 import { PoolFormDialog, type PoolFormValues } from '@/components/pools/pool-form-dialog';
 import { reorderQueue } from '@/lib/pool-queue';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 import type { PoolListItem } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/pools/')({
-  head: () => ({ meta: [{ title: 'Planning | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('pools.pageTitle', { ns: 'collections' }) }] }),
   component: PoolsIndexPage,
 });
 
 function PoolsIndexPage() {
+  const { t } = useTranslation(['collections', 'common']);
   const navigate = useNavigate();
   const { data: pools, isLoading, error, refetch } = usePools();
   const createPool = useCreatePool();
@@ -54,15 +57,15 @@ function PoolsIndexPage() {
     try {
       if (editing) {
         await updatePool.mutateAsync({ id: editing.id, data: values });
-        toast.success('Pool updated');
+        toast.success(t('pools.updated'));
       } else {
         await createPool.mutateAsync(values);
-        toast.success('Pool created');
+        toast.success(t('pools.created'));
       }
       setShowForm(false);
       setEditing(null);
     } catch (err) {
-      toast.error(errorText(err, 'Failed to save pool'));
+      toast.error(errorText(err, t('pools.saveFailed')));
     }
   };
 
@@ -70,9 +73,9 @@ function PoolsIndexPage() {
     if (!deleting) return;
     try {
       await deletePool.mutateAsync(deleting.id);
-      toast.success('Pool deleted');
+      toast.success(t('pools.deleted'));
     } catch (err) {
-      toast.error(errorText(err, 'Failed to delete pool'));
+      toast.error(errorText(err, t('pools.deleteFailed')));
     }
     setDeleting(null);
   };
@@ -89,7 +92,7 @@ function PoolsIndexPage() {
       to,
     );
     reorderPools.mutate(nextIds, {
-      onError: () => toast.error('Failed to reorder pools'),
+      onError: () => toast.error(t('pools.reorderFailed')),
     });
   };
 
@@ -106,12 +109,10 @@ function PoolsIndexPage() {
     return (
       <div className="flex flex-col items-center justify-center py-12">
         <XCircle className="h-12 w-12 text-destructive" />
-        <h2 className="mt-4 text-lg font-semibold">Failed to load pools</h2>
-        <p className="text-muted-foreground">
-          {errorText(error, 'Something went wrong. Please try again.')}
-        </p>
+        <h2 className="mt-4 text-lg font-semibold">{t('pools.loadFailed')}</h2>
+        <p className="text-muted-foreground">{errorText(error, t('loadFailedHint'))}</p>
         <Button onClick={() => refetch()} className="mt-4">
-          Try Again
+          {t('tryAgain')}
         </Button>
       </div>
     );
@@ -125,11 +126,9 @@ function PoolsIndexPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <ListChecks className="h-6 w-6" />
-            Planning
+            {t('pools.heading')}
           </h1>
-          <p className="text-muted-foreground">
-            Group games into pools and line up what to play next.
-          </p>
+          <p className="text-muted-foreground">{t('pools.subtitle')}</p>
         </div>
         <Button
           onClick={() => {
@@ -138,21 +137,21 @@ function PoolsIndexPage() {
           }}
         >
           <Plus className="mr-2 h-4 w-4" />
-          Create Pool
+          {t('pools.create')}
         </Button>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Pools ({list.length})</CardTitle>
-          <CardDescription>Drag to reorder. Click a pool to plan it.</CardDescription>
+          <CardTitle>{t('pools.listTitle', { total: list.length })}</CardTitle>
+          <CardDescription>{t('pools.listHint')}</CardDescription>
         </CardHeader>
         <CardContent>
           {list.length === 0 ? (
             <div className="py-12 text-center">
               <ListChecks className="mx-auto h-12 w-12 text-muted-foreground" />
-              <h3 className="mt-2 font-medium">No pools yet</h3>
-              <p className="text-sm text-muted-foreground">Create one to start planning.</p>
+              <h3 className="mt-2 font-medium">{t('pools.empty')}</h3>
+              <p className="text-sm text-muted-foreground">{t('pools.emptyHint')}</p>
             </div>
           ) : (
             <DndContext
@@ -192,19 +191,18 @@ function PoolsIndexPage() {
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Pool</AlertDialogTitle>
+            <AlertDialogTitle>{t('pools.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete &quot;{deleting?.name}&quot;? This removes the pool and its membership; your
-              games are not deleted.
+              {t('pools.deleteDialog.body', { name: deleting?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

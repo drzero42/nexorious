@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,14 +29,13 @@ export function SuggestionsGrid({
   onAdd,
   onOpen,
 }: SuggestionsGridProps) {
+  const { t } = useTranslation(['collections', 'common']);
   // The zone is always a drop target (so a candidate/queued card can be dragged
   // here to leave the pool), even when there is nothing to suggest.
   let body: React.ReactNode;
   if (!hasFilter) {
     body = (
-      <p className="py-8 text-center text-sm text-muted-foreground">
-        Add a filter to get suggestions.
-      </p>
+      <p className="py-8 text-center text-sm text-muted-foreground">{t('suggestions.noFilter')}</p>
     );
   } else if (isLoading) {
     body = (
@@ -46,7 +46,9 @@ export function SuggestionsGrid({
       </div>
     );
   } else if (items.length === 0) {
-    body = <p className="py-8 text-center text-sm text-muted-foreground">No matches right now.</p>;
+    body = (
+      <p className="py-8 text-center text-sm text-muted-foreground">{t('suggestions.empty')}</p>
+    );
   } else {
     body = (
       <SortableContext items={items.map((g) => g.id)} strategy={rectSortingStrategy}>
@@ -63,7 +65,7 @@ export function SuggestionsGrid({
                   className="w-full"
                   onClick={() => onAdd(game.id)}
                 >
-                  <Plus className="mr-1 h-4 w-4" /> Add
+                  <Plus className="mr-1 h-4 w-4" /> {t('suggestions.add')}
                 </Button>
               }
             />
@@ -86,10 +88,10 @@ export function SuggestionsGrid({
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
           >
-            Previous
+            {t('previous', { ns: 'common' })}
           </Button>
           <span className="text-sm text-muted-foreground">
-            Page {page} of {pages}
+            {t('page', { ns: 'common', page, pages })}
           </span>
           <Button
             variant="outline"
@@ -97,7 +99,7 @@ export function SuggestionsGrid({
             disabled={page >= pages}
             onClick={() => onPageChange(page + 1)}
           >
-            Next
+            {t('next', { ns: 'common' })}
           </Button>
         </div>
       )}

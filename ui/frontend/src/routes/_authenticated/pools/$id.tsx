@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -70,6 +71,7 @@ const collisionDetection: CollisionDetection = (args) => {
 };
 
 function PoolDetailPage() {
+  const { t } = useTranslation('collections');
   const { id } = useParams({ from: '/_authenticated/pools/$id' });
   const navigate = useNavigate();
   const { data: pool, isLoading, error } = usePool(id);
@@ -119,10 +121,10 @@ function PoolDetailPage() {
 
   useEffect(() => {
     if (!isLoading && (error || !pool)) {
-      toast.error('Pool not found');
+      toast.error(t('poolDetail.notFound'));
       void navigate({ to: '/pools' });
     }
-  }, [isLoading, error, pool, navigate]);
+  }, [isLoading, error, pool, navigate, t]);
 
   const openGame = (userGameId: string) => {
     setGameReturn({ to: '/pools/$id', params: { id }, label: 'pool' });
@@ -164,7 +166,7 @@ function PoolDetailPage() {
       {
         onError: () => {
           if (prev) qc.setQueryData(detailKey(pool.id), prev);
-          toast.error('Failed to update queue');
+          toast.error(t('poolDetail.queueFailed'));
         },
       },
     );
@@ -188,7 +190,7 @@ function PoolDetailPage() {
       {
         onError: () => {
           if (prev) qc.setQueryData(detailKey(pool.id), prev);
-          toast.error('Failed to remove from pool');
+          toast.error(t('poolDetail.removeFailed'));
         },
       },
     );
@@ -209,11 +211,11 @@ function PoolDetailPage() {
     addGame.mutate(
       { poolId: pool.id, userGameId },
       {
-        onSuccess: () => toast.success('Added to pool'),
+        onSuccess: () => toast.success(t('poolDetail.added')),
         onError: () => {
           if (prevDetail) qc.setQueryData(detailKey(pool.id), prevDetail);
           prevSug.forEach(([k, d]) => qc.setQueryData(k, d));
-          toast.error('Failed to add to pool');
+          toast.error(t('poolDetail.addFailed'));
         },
       },
     );
@@ -243,7 +245,7 @@ function PoolDetailPage() {
     } catch {
       if (prevDetail) qc.setQueryData(detailKey(pool.id), prevDetail);
       prevSug.forEach(([k, d]) => qc.setQueryData(k, d));
-      toast.error('Failed to add to pool');
+      toast.error(t('poolDetail.addFailed'));
       return;
     }
     try {
@@ -315,14 +317,12 @@ function PoolDetailPage() {
       <div className="text-center py-12">
         <div className="mx-auto max-w-md">
           <XCircle className="mx-auto h-12 w-12 text-destructive" />
-          <h3 className="mt-4 text-lg font-medium">Pool not found</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The requested pool could not be found.
-          </p>
+          <h3 className="mt-4 text-lg font-medium">{t('poolDetail.notFound')}</h3>
+          <p className="mt-2 text-sm text-muted-foreground">{t('poolDetail.notFoundHint')}</p>
           <div className="mt-6">
             <Button onClick={() => navigate({ to: '/pools' })}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Pools
+              {t('poolDetail.back')}
             </Button>
           </div>
         </div>
@@ -349,7 +349,7 @@ function PoolDetailPage() {
         </div>
         <Button variant="outline" onClick={() => setShowFilter(true)}>
           <Filter className="mr-2 h-4 w-4" />
-          {pool.has_filter ? 'Edit filter' : 'Add filter'}
+          {pool.has_filter ? t('poolDetail.editFilter') : t('poolDetail.addFilter')}
         </Button>
       </div>
 
@@ -363,7 +363,7 @@ function PoolDetailPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Queue</CardTitle>
+              <CardTitle>{t('poolDetail.queue')}</CardTitle>
             </CardHeader>
             <CardContent>
               <UpNextQueue
@@ -377,7 +377,7 @@ function PoolDetailPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Candidates ({pool.candidates.length})</CardTitle>
+              <CardTitle>{t('poolDetail.candidates', { total: pool.candidates.length })}</CardTitle>
               <PoolSortControl
                 sortBy={candSort}
                 sortOrder={candOrder}
@@ -399,7 +399,7 @@ function PoolDetailPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Suggestions</CardTitle>
+              <CardTitle>{t('poolDetail.suggestions')}</CardTitle>
               <PoolSortControl
                 sortBy={sugSort}
                 sortOrder={sugOrder}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,7 @@ import {
 import { Check } from 'lucide-react';
 import type { SmellSummaryItem } from '@/api/library-health';
 import { useSmellItems, useApplySmell, useApplyAllSmell, useIgnoreSmell } from '@/hooks';
+import { useSmellText } from '@/hooks/use-smell-text';
 import { FlaggedItemsTable } from './flagged-items-table';
 import { IgnoredItems } from './ignored-items';
 
@@ -30,6 +32,9 @@ export interface CheckSectionProps {
 }
 
 export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionProps) {
+  const { t } = useTranslation(['collections', 'common']);
+  const { checkTitle, checkDescription } = useSmellText();
+  const title = checkTitle(check);
   const [confirmAll, setConfirmAll] = useState(false);
   const [showIgnored, setShowIgnored] = useState(false);
   const [page, setPage] = useState(1);
@@ -46,9 +51,9 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
       <div className="flex items-center justify-between rounded-md border border-dashed px-4 py-3 text-muted-foreground">
         <span className="flex items-center gap-2">
           <Check className="h-4 w-4 text-green-600 dark:text-green-400" aria-hidden />
-          {check.title}
+          {title}
         </span>
-        <span className="text-sm">All clear</span>
+        <span className="text-sm">{t('libraryHealth.check.allClear')}</span>
       </div>
     );
   }
@@ -60,20 +65,20 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
     void apply
       .mutateAsync({ checkID: check.id, userGameIds: [userGameId] })
       .then((r) => {
-        toast.success(`Applied ${r.applied}, skipped ${r.skipped}`);
+        toast.success(t('libraryHealth.check.applied', { applied: r.applied, skipped: r.skipped }));
         setPage(1);
       })
-      .catch(() => toast.error('Apply failed'));
+      .catch(() => toast.error(t('libraryHealth.check.applyFailed')));
   };
 
   const handleIgnore = (userGameId: string) => {
     void ignore
       .mutateAsync({ checkID: check.id, userGameIds: [userGameId] })
       .then(() => {
-        toast.success('Ignored');
+        toast.success(t('libraryHealth.check.ignored'));
         setPage(1);
       })
-      .catch(() => toast.error('Ignore failed'));
+      .catch(() => toast.error(t('libraryHealth.check.ignoreFailed')));
   };
 
   const handleApplyAll = () => {
@@ -81,10 +86,10 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
     void applyAll
       .mutateAsync({ checkID: check.id })
       .then((r) => {
-        toast.success(`Applied ${r.applied}, skipped ${r.skipped}`);
+        toast.success(t('libraryHealth.check.applied', { applied: r.applied, skipped: r.skipped }));
         setPage(1);
       })
-      .catch(() => toast.error('Apply-to-all failed'));
+      .catch(() => toast.error(t('libraryHealth.check.applyAllFailed')));
   };
 
   return (
@@ -93,14 +98,16 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
         <AccordionTrigger>
           <span className="flex flex-1 items-center justify-between gap-3 pr-2 text-left">
             <span className="flex items-center gap-2">
-              <span className="font-medium">{check.title}</span>
-              {check.auto_fixable && <Badge variant="secondary">Auto-fix</Badge>}
+              <span className="font-medium">{title}</span>
+              {check.auto_fixable && (
+                <Badge variant="secondary">{t('libraryHealth.check.autoFix')}</Badge>
+              )}
             </span>
             <Badge>{check.count}</Badge>
           </span>
         </AccordionTrigger>
         <AccordionContent>
-          <p className="mb-3 text-sm text-muted-foreground">{check.description}</p>
+          <p className="mb-3 text-sm text-muted-foreground">{checkDescription(check)}</p>
 
           {check.auto_fixable && (
             <div className="mb-3">
@@ -110,13 +117,13 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
                 disabled={busy}
                 onClick={() => setConfirmAll(true)}
               >
-                Apply to all ({check.count})
+                {t('libraryHealth.check.applyAll', { total: check.count })}
               </Button>
             </div>
           )}
 
           {items.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t('libraryHealth.check.loading')}</p>
           ) : (
             <>
               <FlaggedItemsTable
@@ -136,10 +143,10 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
                     disabled={page <= 1 || items.isFetching}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
-                    Previous
+                    {t('previous', { ns: 'common' })}
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    Page {page} of {pages}
+                    {t('page', { ns: 'common', page, pages })}
                   </span>
                   <Button
                     size="sm"
@@ -147,7 +154,7 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
                     disabled={page >= pages || items.isFetching}
                     onClick={() => setPage((p) => p + 1)}
                   >
-                    Next
+                    {t('next', { ns: 'common' })}
                   </Button>
                 </div>
               )}
@@ -156,7 +163,9 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
 
           <div className="mt-3">
             <Button size="sm" variant="ghost" onClick={() => setShowIgnored((v) => !v)}>
-              {showIgnored ? 'Hide ignored' : 'Show ignored'}
+              {showIgnored
+                ? t('libraryHealth.check.hideIgnored')
+                : t('libraryHealth.check.showIgnored')}
             </Button>
             {showIgnored && (
               <div className="mt-2">
@@ -170,19 +179,18 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
       <AlertDialog open={confirmAll} onOpenChange={setConfirmAll}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Apply to all flagged games?</AlertDialogTitle>
+            <AlertDialogTitle>{t('libraryHealth.check.confirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will apply the suggested fix to all {check.count} games flagged by &quot;
-              {check.title}&quot;.
+              {t('libraryHealth.check.confirmBody', { count: check.count, title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleApplyAll}
             >
-              Apply
+              {t('libraryHealth.check.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

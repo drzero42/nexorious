@@ -49,7 +49,10 @@ type FlaggedItem struct {
 
 // Check is one rule in Library health, with its optional one-click fix.
 type Check struct {
-	ID          string
+	ID string
+	// Title and Description are the English text. The SPA shows its own
+	// translation, keyed by ID (libraryHealth.checks in the frontend's
+	// collections catalog), so a wording change here is made there too.
 	Title       string
 	Description string
 	Tier        Tier

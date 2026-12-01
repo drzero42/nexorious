@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import { Button } from '@/components/ui/button';
 import { ArrowUpToLine, X } from 'lucide-react';
@@ -47,6 +48,7 @@ export function CandidatesGrid({
   onRemove,
   onOpen,
 }: CandidatesGridProps) {
+  const { t } = useTranslation('collections');
   const sorted = useMemo(() => {
     const arr = [...candidates];
     arr.sort((a, b) => {
@@ -59,9 +61,7 @@ export function CandidatesGrid({
   return (
     <ZoneDroppable id={ZONE_DROPPABLE_ID.candidates} className="min-h-24 p-1">
       {candidates.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          No candidates yet — drag games here from Suggestions or the library.
-        </p>
+        <p className="py-8 text-center text-sm text-muted-foreground">{t('candidates.empty')}</p>
       ) : (
         <SortableContext items={sorted.map((g) => g.id)} strategy={rectSortingStrategy}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -76,7 +76,7 @@ export function CandidatesGrid({
                       variant="ghost"
                       size="sm"
                       onClick={() => onPromote(game.id)}
-                      aria-label="Promote to queue"
+                      aria-label={t('candidates.promote')}
                     >
                       <ArrowUpToLine className="h-4 w-4" />
                     </Button>
@@ -84,7 +84,7 @@ export function CandidatesGrid({
                       variant="ghost"
                       size="sm"
                       onClick={() => onRemove(game.id)}
-                      aria-label="Remove from pool"
+                      aria-label={t('candidates.remove')}
                     >
                       <X className="h-4 w-4 text-destructive" />
                     </Button>

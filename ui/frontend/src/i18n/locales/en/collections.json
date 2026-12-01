@@ -1,1 +1,263 @@
-{}
+{
+  "loadFailedHint": "Something went wrong. Please try again.",
+  "tryAgain": "Try Again",
+  "pools": {
+    "pageTitle": "Planning | Nexorious",
+    "heading": "Planning",
+    "subtitle": "Group games into pools and line up what to play next.",
+    "create": "Create Pool",
+    "listTitle": "Pools ({{total}})",
+    "listHint": "Drag to reorder. Click a pool to plan it.",
+    "empty": "No pools yet",
+    "emptyHint": "Create one to start planning.",
+    "loadFailed": "Failed to load pools",
+    "created": "Pool created",
+    "updated": "Pool updated",
+    "deleted": "Pool deleted",
+    "saveFailed": "Failed to save pool",
+    "deleteFailed": "Failed to delete pool",
+    "reorderFailed": "Failed to reorder pools",
+    "deleteDialog": {
+      "title": "Delete Pool",
+      "body": "Delete \"{{name}}\"? This removes the pool and its membership; your games are not deleted."
+    }
+  },
+  "poolCard": {
+    "dragHandle": "Drag to reorder",
+    "queued_one": "{{count}} queued",
+    "queued_other": "{{count}} queued",
+    "candidates_one": "{{count}} candidate",
+    "candidates_other": "{{count}} candidates",
+    "counts": "{{queued}} · {{candidates}}"
+  },
+  "poolForm": {
+    "createTitle": "Create Pool",
+    "editTitle": "Edit Pool",
+    "description": "Pools group games you plan to play. Add a filter later to get suggestions.",
+    "name": "Name *",
+    "namePlaceholder": "Enter pool name...",
+    "useColor": "Use a color",
+    "save": "Save",
+    "create": "Create"
+  },
+  "addToPool": {
+    "title": "Add to Pool",
+    "description": "Toggle which pools this game belongs to.",
+    "empty": "No pools yet — create one below.",
+    "newPlaceholder": "New pool name...",
+    "create": "Create",
+    "done": "Done",
+    "added": "Added to {{name}}",
+    "membershipFailed": "Failed to update pool membership",
+    "createFailed": "Failed to create pool"
+  },
+  "poolDetail": {
+    "notFound": "Pool not found",
+    "notFoundHint": "The requested pool could not be found.",
+    "back": "Back to Pools",
+    "editFilter": "Edit filter",
+    "addFilter": "Add filter",
+    "queue": "Queue",
+    "candidates": "Candidates ({{total}})",
+    "suggestions": "Suggestions",
+    "added": "Added to pool",
+    "addFailed": "Failed to add to pool",
+    "removeFailed": "Failed to remove from pool",
+    "queueFailed": "Failed to update queue"
+  },
+  "queue": {
+    "empty": "Nothing queued yet — drag a candidate or suggestion here, or use the promote button.",
+    "playNext": "Play Next",
+    "setPlayNext": "Set play next",
+    "demote": "Demote to candidate",
+    "remove": "Remove from pool"
+  },
+  "candidates": {
+    "empty": "No candidates yet — drag games here from Suggestions or the library.",
+    "promote": "Promote to queue",
+    "remove": "Remove from pool"
+  },
+  "suggestions": {
+    "noFilter": "Add a filter to get suggestions.",
+    "empty": "No matches right now.",
+    "add": "Add"
+  },
+  "poolFilter": {
+    "title": "Pool Filter",
+    "description": "A game is suggested if it matches ANY card below. Within a card, all facets must match.",
+    "card": "Card {{number}}",
+    "removeCard": "Remove card",
+    "facet": {
+      "genre": "Genre",
+      "theme": "Theme",
+      "platform": "Platform",
+      "storefront": "Storefront",
+      "gameMode": "Game Mode",
+      "perspective": "Perspective",
+      "tag": "Tag",
+      "playStatus": "Play status"
+    },
+    "ratingMin": "Rating min",
+    "ratingMax": "Rating max",
+    "timeToBeatMin": "Time to beat min (h)",
+    "timeToBeatMax": "Time to beat max (h)",
+    "lovedOnly": "Loved only",
+    "addCard": "Add card (OR)",
+    "clear": "Clear filter",
+    "save": "Save",
+    "needsFacet": "Add at least one facet to a card before saving.",
+    "saved": "Filter saved",
+    "saveFailed": "Failed to save filter",
+    "cleared": "Filter cleared",
+    "clearFailed": "Failed to clear filter"
+  },
+  "tags": {
+    "pageTitle": "Tags | Nexorious",
+    "heading": "Tag Management",
+    "subtitle": "Organize your games with custom tags. Click any tag to see games with that tag.",
+    "create": "Create Tag",
+    "loadFailed": "Failed to load tags",
+    "stats": {
+      "total": "Total Tags",
+      "used": "Used Tags",
+      "unused": "Unused Tags",
+      "totalUsage": "Total Usage",
+      "average": "Avg per Tag"
+    },
+    "searchPlaceholder": "Search tags...",
+    "sortBy": "Sort by:",
+    "sort": {
+      "name": "Name",
+      "usage": "Usage",
+      "created": "Date"
+    },
+    "listTitle": "Tags ({{total}})",
+    "listHint": "Click a tag to view games with that tag",
+    "noResults": "No tags found",
+    "noResultsHint": "No tags match your search \"{{query}}\"",
+    "empty": "No tags",
+    "emptyHint": "Get started by creating your first tag to organize your games.",
+    "createFirst": "Create Your First Tag",
+    "gameCount_one": "{{count}} game",
+    "gameCount_other": "{{count}} games",
+    "unused": "Unused",
+    "createdOn": "Created {{date}}",
+    "name": "Name *",
+    "namePlaceholder": "Enter tag name...",
+    "color": "Color",
+    "createDialog": {
+      "title": "Create New Tag",
+      "description": "Create a new tag to organize your games.",
+      "submit": "Create Tag"
+    },
+    "editDialog": {
+      "title": "Edit Tag",
+      "description": "Update the tag details.",
+      "submit": "Update Tag"
+    },
+    "deleteDialog": {
+      "title": "Delete Tag",
+      "body_zero": "Delete \"{{name}}\"?",
+      "body_one": "Delete \"{{name}}\"? This will remove it from {{count}} game.",
+      "body_other": "Delete \"{{name}}\"? This will remove it from {{count}} games."
+    },
+    "nameRequired": "Tag name is required",
+    "created": "Tag created successfully",
+    "updated": "Tag updated successfully",
+    "deleted": "Tag deleted successfully",
+    "createFailed": "Failed to create tag",
+    "updateFailed": "Failed to update tag",
+    "deleteFailed": "Failed to delete tag"
+  },
+  "libraryHealth": {
+    "pageTitle": "Library Health | Nexorious",
+    "heading": "Library Health",
+    "subtitle": "Data-quality checks across your collection.",
+    "refresh": "Refresh",
+    "loadFailed": "Failed to load library health",
+    "allGood": "Your library is in great shape",
+    "allGoodHint": "No issues found across all checks.",
+    "tier": {
+      "inconsistency": {
+        "label": "Inconsistencies",
+        "blurb": "Something looks wrong and probably needs fixing."
+      },
+      "nudge": {
+        "label": "Smells",
+        "blurb": "You might want to update these."
+      }
+    },
+    "check": {
+      "allClear": "All clear",
+      "autoFix": "Auto-fix",
+      "applyAll": "Apply to all ({{total}})",
+      "loading": "Loading…",
+      "showIgnored": "Show ignored",
+      "hideIgnored": "Hide ignored",
+      "applied": "Applied {{applied}}, skipped {{skipped}}",
+      "applyFailed": "Apply failed",
+      "ignored": "Ignored",
+      "ignoreFailed": "Ignore failed",
+      "applyAllFailed": "Apply-to-all failed",
+      "confirmTitle": "Apply to all flagged games?",
+      "confirmBody_one": "This will apply the suggested fix to the {{count}} game flagged by \"{{title}}\".",
+      "confirmBody_other": "This will apply the suggested fix to all {{count}} games flagged by \"{{title}}\".",
+      "confirm": "Apply"
+    },
+    "table": {
+      "game": "Game",
+      "actions": "Actions",
+      "apply": "Apply",
+      "ignore": "Ignore"
+    },
+    "ignoredList": {
+      "loading": "Loading ignored…",
+      "empty": "No ignored games.",
+      "count_one": "{{count}} ignored",
+      "count_other": "{{count}} ignored",
+      "restore": "Restore"
+    },
+    "checks": {
+      "orphan-game": {
+        "title": "Orphan game",
+        "description": "This game is in your library but isn't listed on any platform."
+      },
+      "storefront-less-platform": {
+        "title": "Storefront-less platform",
+        "description": "One of this game's platforms doesn't say which storefront it's from (Steam, GOG, Physical, …)."
+      },
+      "missing-ownership-status": {
+        "title": "Missing ownership status",
+        "description": "One of this game's platforms doesn't say whether you own it, borrowed it, and so on."
+      },
+      "impossible-acquired-date": {
+        "title": "Impossible acquired date",
+        "description": "The date you got this game is in the future, or before the game was released."
+      },
+      "wishlisted-yet-owned": {
+        "title": "Wishlisted yet owned",
+        "description": "Still on your wishlist even though it's already in your library."
+      },
+      "invalid-storefront-for-platform": {
+        "title": "Invalid storefront for platform",
+        "description": "This game has a platform and storefront that don't go together (like a PlayStation game on Steam)."
+      },
+      "played-but-not-started": {
+        "title": "Played but \"not started\"",
+        "description": "Marked as not started, but it already has playtime logged."
+      },
+      "in-progress-untouched": {
+        "title": "In progress but never touched",
+        "description": "Marked as in progress, but it has no playtime logged."
+      },
+      "unrated-after-finishing": {
+        "title": "Unrated after beating",
+        "description": "You beat this game but never gave it a rating."
+      }
+    },
+    "detail": {
+      "future": "acquired date is in the future",
+      "beforeRelease": "acquired before the game was released"
+    }
+  }
+}

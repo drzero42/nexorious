@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -47,6 +48,7 @@ interface AddToPoolDialogProps {
 }
 
 export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDialogProps) {
+  const { t } = useTranslation('collections');
   const { data: pools } = usePools();
   const { data: memberships } = useGamePoolMemberships(open ? userGameId : undefined);
   const addGame = useAddPoolGame();
@@ -60,7 +62,7 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
     const mutation = nextMember ? addGame : removeGame;
     mutation.mutate(
       { poolId, userGameId },
-      { onError: () => toast.error('Failed to update pool membership') },
+      { onError: () => toast.error(t('addToPool.membershipFailed')) },
     );
   };
 
@@ -70,10 +72,10 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
     try {
       const pool = await createPool.mutateAsync({ name });
       await addGame.mutateAsync({ poolId: pool.id, userGameId });
-      toast.success(`Added to ${name}`);
+      toast.success(t('addToPool.added', { name }));
       setNewName('');
     } catch (err) {
-      toast.error(errorText(err, 'Failed to create pool'));
+      toast.error(errorText(err, t('addToPool.createFailed')));
     }
   };
 
@@ -81,12 +83,12 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add to Pool</DialogTitle>
-          <DialogDescription>Toggle which pools this game belongs to.</DialogDescription>
+          <DialogTitle>{t('addToPool.title')}</DialogTitle>
+          <DialogDescription>{t('addToPool.description')}</DialogDescription>
         </DialogHeader>
         <div className="max-h-64 space-y-2 overflow-y-auto py-2">
           {rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No pools yet — create one below.</p>
+            <p className="text-sm text-muted-foreground">{t('addToPool.empty')}</p>
           ) : (
             rows.map(({ pool, member }) => (
               <label key={pool.id} className="flex cursor-pointer items-center gap-3 py-1">
@@ -106,15 +108,15 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="New pool name..."
+            placeholder={t('addToPool.newPlaceholder')}
             maxLength={100}
           />
           <Button variant="outline" size="sm" onClick={handleCreate} disabled={!newName.trim()}>
-            <Plus className="mr-1 h-4 w-4" /> Create
+            <Plus className="mr-1 h-4 w-4" /> {t('addToPool.create')}
           </Button>
         </div>
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>Done</Button>
+          <Button onClick={() => onOpenChange(false)}>{t('addToPool.done')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
