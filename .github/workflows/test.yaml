@@ -17,7 +17,8 @@ jobs:
   # Detect which areas a pull request touches so the heavy suites below only
   # run when relevant. On push to main (a merged PR) the Go, frontend and Helm
   # suites validate everything; the Nix build stays path-filtered there too,
-  # against the commit before the merge. The `CI Gate` job aggregates the
+  # against the commit before the merge (everything runs when that commit is
+  # missing, e.g. after a force-push). The `CI Gate` job aggregates the
   # results and is the required status check — individual suites report
   # "skipped" for untouched areas, which the gate treats as a pass.
   changes:
@@ -275,6 +276,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.nix == 'true'
     runs-on: ubuntu-latest
+    # The token only reaches install-nix-action (to raise GitHub API rate
+    # limits); it needs no write scope.
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout code

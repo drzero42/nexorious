@@ -17,7 +17,7 @@ No workflow pushes to Renovate branches; the `Nix Build` job in `test.yaml` only
 
 ## Same-ecosystem conflicts
 
-A **major** PR and its same-ecosystem **group** PR both touch the same lockfile (and, for Go, `goVendorHash`), so merging one invalidates the other. Nothing in CI rebases Renovate branches — Renovate rebases a conflicted branch itself on its next run. Branches don't need to be up to date with `main` to merge (the ruleset's required check is not strict).
+A **major** PR and its same-ecosystem **group** PR both touch the same lockfile (and, for Go, `goVendorHash`), so merging one invalidates the other. Nothing in CI rebases Renovate branches — Renovate rebases a conflicted branch itself on its next run. Branches don't need to be up to date with `main` to merge (the ruleset's required checks are not strict).
 
 To merge two same-ecosystem PRs (major + group) by hand:
 
