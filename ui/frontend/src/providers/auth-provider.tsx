@@ -5,6 +5,8 @@ import type { User } from '@/types';
 import * as authApi from '@/api/auth';
 import { ApiErrorException } from '@/api/client';
 import { followBrowserLanguage } from '@/i18n';
+import { clearLibraryPrefs } from '@/lib/library-prefs';
+import { clearExpandedChecks } from '@/lib/library-health-prefs';
 import { errorText } from '@/api/error-text';
 
 interface AuthContextValue {
@@ -70,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // fires before then gets a 401 and reloads the page, which empties the
     // cache too.
     followBrowserLanguage();
+    clearLibraryPrefs();
+    clearExpandedChecks();
     setUser(null);
     setError(null);
     try {

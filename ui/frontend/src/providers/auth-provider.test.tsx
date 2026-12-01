@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
-import { localStorageMock } from '@/test/setup';
+import { localStorageMock, sessionStorageMock } from '@/test/setup';
 import { settingsKey, useSettings } from '@/hooks/use-settings';
 import { gameKeys, useUserGameGenres } from '@/hooks/use-games';
 import { AuthProvider, useAuth } from './auth-provider';
@@ -382,6 +382,11 @@ describe('AuthProvider', () => {
       expect(queryClient.getQueryData(settingsKey)).toBeUndefined();
       // Nor anything else cached for the signed-in user.
       expect(queryClient.getQueryData(gameKeys.lists())).toBeUndefined();
+      // Nor their library view or expanded health checks.
+      expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:library-view:v1');
+      expect(sessionStorageMock.removeItem).toHaveBeenCalledWith(
+        'nexorious:library-health-expanded:v1',
+      );
     });
 
     it('shows the next user their own data after a sign-out without a reload', async () => {

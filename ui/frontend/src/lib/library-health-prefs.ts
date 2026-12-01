@@ -1,7 +1,7 @@
 // Which Library Health checks have their flagged-item lists expanded, mirrored
 // to sessionStorage so the expansion survives navigating away and back (e.g.
 // editing a game) within the same browser session. Cleared when the browser
-// closes. Companion of lib/library-prefs.ts.
+// closes, and on sign-out. Companion of lib/library-prefs.ts.
 
 const KEY = 'nexorious:library-health-expanded:v1';
 
@@ -11,6 +11,15 @@ export function saveExpandedChecks(ids: string[]): void {
     sessionStorage.setItem(KEY, JSON.stringify(ids));
   } catch {
     // Quota exceeded or serialization failure — persistence is best-effort.
+  }
+}
+
+/** Drop the saved expanded check IDs. Never throws. */
+export function clearExpandedChecks(): void {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Storage unavailable: nothing was saved.
   }
 }
 

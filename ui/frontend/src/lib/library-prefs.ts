@@ -1,6 +1,7 @@
 // Library view preferences (filters, sort, view mode, per-page, search, page)
 // mirrored to localStorage so the library view is restored across browser
-// sessions.
+// sessions. Dropped on sign-out, so the next user of the browser does not get
+// this user's filters and search.
 
 const KEY = 'nexorious:library-view:v1';
 
@@ -27,6 +28,15 @@ export function loadLibraryPrefs(): LibrarySearch | null {
     return null;
   } catch {
     return null;
+  }
+}
+
+/** Drop the saved library search params. Never throws. */
+export function clearLibraryPrefs(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage unavailable: nothing was saved.
   }
 }
 
