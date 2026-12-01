@@ -166,11 +166,11 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EXPIRY_PRESETS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.value === 'never'
+                    {EXPIRY_PRESETS.map((preset) => (
+                      <SelectItem key={preset} value={preset}>
+                        {preset === 'never'
                           ? t('apiKeys.createDialog.expiryNever')
-                          : t('apiKeys.createDialog.expiryDays', { count: Number(p.value) })}
+                          : t('apiKeys.createDialog.expiryDays', { count: Number(preset) })}
                       </SelectItem>
                     ))}
                   </SelectContent>

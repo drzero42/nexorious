@@ -81,15 +81,15 @@ export function ApiKeysSection() {
                     {isExpired(key) && <Badge variant="destructive">{t('apiKeys.expired')}</Badge>}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {[
-                      key.last_used_at
+                    {t('apiKeys.details', {
+                      used: key.last_used_at
                         ? t('apiKeys.lastUsed', { time: formatRelativeTime(key.last_used_at) })
                         : t('apiKeys.neverUsed'),
-                      t('apiKeys.created', { date: formatDate(key.created_at) }),
-                      key.expires_at
+                      created: t('apiKeys.created', { date: formatDate(key.created_at) }),
+                      expiry: key.expires_at
                         ? t('apiKeys.expires', { date: formatDate(key.expires_at) })
                         : t('apiKeys.neverExpires'),
-                    ].join(' · ')}
+                    })}
                   </p>
                 </div>
                 <Button

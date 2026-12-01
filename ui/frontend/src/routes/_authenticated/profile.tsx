@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
+import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { useCollectionStats, gameKeys } from '@/hooks';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -53,6 +54,12 @@ type UsernameError = 'tooShort' | 'taken' | 'checkFailed';
 type PasswordFailure =
   | { kind: 'validation'; reason: 'required' | 'mismatch' | 'tooShort' | 'unchanged' }
   | { kind: 'api'; err: unknown };
+
+function passwordFailureText(failure: PasswordFailure | null, t: TFunction<'profile'>): string {
+  if (!failure) return '';
+  if (failure.kind === 'api') return errorText(failure.err, t('password.changeFailed'));
+  return t(`password.errors.${failure.reason}`);
+}
 
 function calculatePasswordStrength(password: string): PasswordStrength {
   let score = 0;
@@ -252,11 +259,7 @@ function ProfilePage() {
     return <ProfilePageSkeleton />;
   }
 
-  const passwordError = !passwordFailure
-    ? ''
-    : passwordFailure.kind === 'api'
-      ? errorText(passwordFailure.err, t('password.changeFailed'))
-      : t(`password.errors.${passwordFailure.reason}`);
+  const passwordError = passwordFailureText(passwordFailure, t);
 
   const isUsernameChanged = newUsername !== user.username;
   const canSubmitUsername =

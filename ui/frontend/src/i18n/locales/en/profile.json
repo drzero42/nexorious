@@ -65,6 +65,7 @@
       "read": "read",
       "write": "write"
     },
+    "details": "{{used}} · {{created}} · {{expiry}}",
     "lastUsed": "Last used {{time}}",
     "neverUsed": "Never used",
     "created": "Created {{date}}",

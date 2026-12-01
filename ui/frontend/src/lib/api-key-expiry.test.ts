@@ -22,6 +22,6 @@ describe('expiryPresetToRFC3339', () => {
   });
 
   it('exposes preset options with "write"-friendly defaults order', () => {
-    expect(EXPIRY_PRESETS.map((p) => p.value)).toEqual(['30', '90', '365', 'never']);
+    expect(EXPIRY_PRESETS).toEqual(['30', '90', '365', 'never']);
   });
 });
