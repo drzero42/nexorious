@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@/test/test-utils';
 import { RecentActivity } from './recent-activity';
 import type { RecentJobDetail } from '@/types';
-import { JobType } from '@/types';
+import { JobType, OwnershipStatus } from '@/types';
 
 // Mock the data hook so the component renders synchronously.
 const downloadExport = vi.fn();
@@ -105,6 +105,42 @@ describe('RecentActivity', () => {
     // Without an id, the title is plain text (no link).
     expect(screen.queryByRole('link', { name: 'Half-Life' })).not.toBeInTheDocument();
     expect(screen.getByText('Half-Life')).toBeInTheDocument();
+  });
+
+  it('shows a status change as ownership labels, raw for an unknown status, nothing when one is missing', () => {
+    vi.mocked(useRecentJobs).mockReturnValue({
+      data: {
+        jobs: [
+          baseJob({
+            statusChangedItems: [
+              {
+                title: 'Portal',
+                oldStatus: OwnershipStatus.OWNED,
+                newStatus: OwnershipStatus.NO_LONGER_OWNED,
+              },
+              {
+                title: 'Half-Life',
+                oldStatus: OwnershipStatus.BORROWED,
+                newStatus: 'gifted',
+              },
+              { title: 'Doom', oldStatus: null, newStatus: OwnershipStatus.OWNED },
+            ],
+          }),
+        ],
+      },
+      isLoading: false,
+    } as ReturnType<typeof useRecentJobs>);
+
+    render(<RecentActivity source="steam" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /completed/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Status changed/i }));
+
+    expect(screen.getByText('Owned → No Longer Owned')).toBeInTheDocument();
+    expect(screen.getByText('Borrowed → gifted')).toBeInTheDocument();
+    // Only the two complete changes render an arrow; Doom's row is the title alone.
+    expect(screen.getByText('Doom')).toBeInTheDocument();
+    expect(screen.getAllByText(/→/)).toHaveLength(2);
   });
 
   it('falls back to per-item details when there are no change rows', () => {

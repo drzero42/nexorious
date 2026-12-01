@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { useJobLabels } from '@/hooks/use-job-labels';
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,7 @@ function ChangeList({
   icon: ReactNode;
 }) {
   const { t } = useTranslation('sync');
+  const { ownershipStatusLabel } = useStatusLabels();
   const [isOpen, setIsOpen] = useState(false);
   if (items.length === 0) return null;
   return (
@@ -96,8 +98,8 @@ function ChangeList({
               {item.oldStatus && item.newStatus && (
                 <span className="ml-2 text-xs">
                   {t('jobs.recentActivity.statusChange', {
-                    from: item.oldStatus,
-                    to: item.newStatus,
+                    from: ownershipStatusLabel(item.oldStatus),
+                    to: ownershipStatusLabel(item.newStatus),
                   })}
                 </span>
               )}

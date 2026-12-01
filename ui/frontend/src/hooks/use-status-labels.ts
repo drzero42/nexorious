@@ -4,13 +4,17 @@ import type { OwnershipStatus, PlayStatus } from '@/types';
 
 /**
  * Display labels for play and ownership statuses: the `common` catalog's
- * playStatus.<value> / ownershipStatus.<value>, in the language shown.
+ * playStatus.<value> / ownershipStatus.<value>, in the language shown. A
+ * status without a label shows as its raw value.
  */
 export function useStatusLabels() {
   const { t } = useTranslation('common');
-  const playStatusLabel = useCallback((status: PlayStatus) => t(`playStatus.${status}`), [t]);
+  const playStatusLabel = useCallback(
+    (status: PlayStatus | string) => t(`playStatus.${status}`, { defaultValue: status }),
+    [t],
+  );
   const ownershipStatusLabel = useCallback(
-    (status: OwnershipStatus) => t(`ownershipStatus.${status}`),
+    (status: OwnershipStatus | string) => t(`ownershipStatus.${status}`, { defaultValue: status }),
     [t],
   );
   return { playStatusLabel, ownershipStatusLabel };
