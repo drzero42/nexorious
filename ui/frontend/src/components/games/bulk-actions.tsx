@@ -27,7 +27,7 @@ import {
   usePools,
   useBulkAddPoolGames,
 } from '@/hooks';
-import { PLAY_STATUSES } from '@/lib/play-status';
+import { PlayStatusSelectItems } from '@/components/status-select-items';
 import type { PlayStatus, SelectionMode } from '@/types';
 import { ListPlus, Trash2, X } from 'lucide-react';
 
@@ -163,11 +163,7 @@ export function BulkActions({
               <SelectValue placeholder={t('bulk.changeStatus')} />
             </SelectTrigger>
             <SelectContent>
-              {PLAY_STATUSES.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {t(`playStatus.${status}`, { ns: 'common' })}
-                </SelectItem>
-              ))}
+              <PlayStatusSelectItems />
             </SelectContent>
           </Select>
 

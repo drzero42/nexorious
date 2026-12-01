@@ -10,5 +10,3 @@ export const statusIcons: Record<PlayStatus, string> = {
   [PlayStatus.DROPPED]: '❌',
   [PlayStatus.REPLAY]: '🔄',
 };
-
-// Descriptions are the `games` catalog's dashboard.statusDescription.<status>.

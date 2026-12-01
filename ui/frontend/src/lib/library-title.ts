@@ -1,22 +1,21 @@
+import type { TFunction } from 'i18next';
 import { i18n } from '@/i18n';
 import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
-import type { OwnershipStatus, PlayStatus } from '@/types';
 
-function playStatusLabel(value: string): string {
-  return (PLAY_STATUSES as string[]).includes(value)
-    ? i18n.t(`playStatus.${value as PlayStatus}`)
-    : humanize(value);
-}
+/** Translates the title's text: `games` keys, plus status and sort labels from `common`. */
+export type LibraryTitleT = TFunction<['games', 'common']>;
 
-function ownershipStatusLabel(value: string): string {
-  return (OWNERSHIP_STATUSES as string[]).includes(value)
-    ? i18n.t(`ownershipStatus.${value as OwnershipStatus}`)
-    : humanize(value);
-}
-
-function sortLabel(value: SortField): string {
-  return SORT_FIELDS.includes(value) ? i18n.t(`sort.${value}`) : value;
+/**
+ * The label for a value read from the URL: from the catalog when it is one of
+ * `values`, otherwise humanised (an unknown value still reads sensibly).
+ */
+function knownLabel<V extends string>(
+  values: readonly V[],
+  value: string,
+  label: (known: V) => string,
+): string {
+  return (values as readonly string[]).includes(value) ? label(value as V) : humanize(value);
 }
 
 /** Default library sort — kept out of the title so an unfiltered view stays "Library". */
@@ -70,21 +69,28 @@ export function buildLibraryTitle(
   sortBy: SortField,
   sortOrder: SortOrder,
   lookups: LibraryTitleLookups = {},
+  t: LibraryTitleT = i18n.getFixedT(null, ['games', 'common']),
 ): string {
   const labels: string[] = [];
 
-  for (const s of filters.status ?? []) labels.push(playStatusLabel(s));
-  if (filters.ownershipStatus) labels.push(ownershipStatusLabel(filters.ownershipStatus));
-  if (filters.isLoved === true) labels.push(i18n.t('library.title.loved', { ns: 'games' }));
-  else if (filters.isLoved === false) {
-    labels.push(i18n.t('library.title.notLoved', { ns: 'games' }));
+  for (const s of filters.status ?? []) {
+    labels.push(knownLabel(PLAY_STATUSES, s, (v) => t(`playStatus.${v}`, { ns: 'common' })));
   }
+  if (filters.ownershipStatus) {
+    labels.push(
+      knownLabel(OWNERSHIP_STATUSES, filters.ownershipStatus, (v) =>
+        t(`ownershipStatus.${v}`, { ns: 'common' }),
+      ),
+    );
+  }
+  if (filters.isLoved === true) labels.push(t('library.title.loved'));
+  else if (filters.isLoved === false) labels.push(t('library.title.notLoved'));
   for (const p of filters.platforms ?? []) labels.push(lookups.platformLabels?.[p] ?? humanize(p));
   for (const sf of filters.storefronts ?? [])
     labels.push(lookups.storefrontLabels?.[sf] ?? humanize(sf));
   for (const g of filters.genres ?? []) labels.push(g);
   for (const gm of filters.gameModes ?? []) labels.push(gm);
-  for (const t of filters.themes ?? []) labels.push(t);
+  for (const theme of filters.themes ?? []) labels.push(theme);
   for (const pp of filters.playerPerspectives ?? []) labels.push(pp);
   for (const tag of filters.tags ?? []) labels.push(tag);
 
@@ -94,21 +100,14 @@ export function buildLibraryTitle(
     const extra = labels.length - shown.length;
     filterSummary = shown.join(', ');
     if (extra > 0) {
-      filterSummary = i18n.t('library.title.more', {
-        ns: 'games',
-        list: filterSummary,
-        count: extra,
-      });
+      filterSummary = t('library.title.more', { list: filterSummary, count: extra });
     }
   }
 
   const sortIsDefault = sortBy === DEFAULT_SORT_BY && sortOrder === DEFAULT_SORT_ORDER;
-  const sortSummary = sortIsDefault
-    ? ''
-    : i18n.t('library.title.sortedBy', { ns: 'games', field: sortLabel(sortBy) });
+  const sortLabel = SORT_FIELDS.includes(sortBy) ? t(`sort.${sortBy}`, { ns: 'common' }) : sortBy;
+  const sortSummary = sortIsDefault ? '' : t('library.title.sortedBy', { field: sortLabel });
 
   const lead = [filterSummary, sortSummary].filter(Boolean).join(' · ');
-  return lead
-    ? i18n.t('library.title.withLead', { ns: 'games', lead })
-    : i18n.t('library.pageTitle', { ns: 'games' });
+  return lead ? t('library.title.withLead', { lead }) : t('library.pageTitle');
 }

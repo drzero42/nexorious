@@ -6,13 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StarRating } from '@/components/ui/star-rating';
 import { NotesEditor } from '@/components/ui/notes-editor';
 import { PlatformSelector, type PlatformSelection } from '@/components/ui/platform-selector';
@@ -33,7 +27,7 @@ import { SyncStorefront, SyncFrequency } from '@/types/sync';
 import { formatHoursPlayed, resolveImageUrl, toDateInputValue } from '@/lib/game-utils';
 import { planPlatformChanges, type PlatformDetailState } from './platform-reconcile';
 import { PlatformDetailFields } from './platform-detail-fields';
-import { PLAY_STATUSES } from '@/lib/play-status';
+import { PlayStatusSelectItems } from '@/components/status-select-items';
 import { PlayStatus, OwnershipStatus } from '@/types';
 import type { Tag, UserGame } from '@/types';
 import { ArrowLeft, Save, Loader2, Heart } from 'lucide-react';
@@ -300,11 +294,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {PLAY_STATUSES.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {t(`playStatus.${status}`, { ns: 'common' })}
-                    </SelectItem>
-                  ))}
+                  <PlayStatusSelectItems />
                 </SelectContent>
               </Select>
             </div>

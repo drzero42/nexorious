@@ -30,7 +30,7 @@ export function AddGamePage() {
     if (game.user_game_id) {
       // Reset the back-referrer so a stale prior referrer doesn't leak into
       // the existing game's detail page.
-      setGameReturn({ to: '/games', label: t('returnLabel.games') });
+      setGameReturn({ to: '/games', label: 'games' });
       navigate({ to: '/games/$id', params: { id: game.user_game_id } });
       return;
     }

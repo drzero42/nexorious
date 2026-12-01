@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -206,6 +207,7 @@ function MoveToLibraryDialog({
 
 export function GameDetailPage() {
   const { t } = useTranslation('games');
+  const { playStatusLabel, ownershipStatusLabel } = useStatusLabels();
   const { id: gameId } = Route.useParams();
   const navigate = useNavigate();
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
@@ -217,6 +219,7 @@ export function GameDetailPage() {
   const { formatDate } = useDateFormat();
 
   const gameReturn = getGameReturn();
+  const backLabel = t('backTo', { label: t(`returnLabel.${gameReturn.label}`) });
 
   const handleDelete = async () => {
     await deleteGame.mutateAsync(gameId);
@@ -236,7 +239,7 @@ export function GameDetailPage() {
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              {t('backTo', { label: gameReturn.label })}
+              {backLabel}
             </Button>
           </div>
         </div>
@@ -252,11 +255,11 @@ export function GameDetailPage() {
       <div className="flex items-center justify-between gap-2">
         <Button
           variant="outline"
-          aria-label={t('backTo', { label: gameReturn.label })}
+          aria-label={backLabel}
           onClick={() => navigateToGameReturn(navigate)}
         >
           <ArrowLeft className="h-4 w-4 sm:mr-2" />
-          <span className="hidden sm:inline">{t('backTo', { label: gameReturn.label })}</span>
+          <span className="hidden sm:inline">{backLabel}</span>
         </Button>
         <div className="flex items-center gap-2">
           <Button
@@ -346,7 +349,7 @@ export function GameDetailPage() {
               {/* Quick Stats */}
               <div className="flex flex-wrap items-center gap-3">
                 <Badge className={getStatusColor(game.play_status)}>
-                  {t(`playStatus.${game.play_status}`, { ns: 'common' })}
+                  {playStatusLabel(game.play_status)}
                 </Badge>
                 <StarRating value={game.personal_rating} readonly size="md" showLabel />
                 {game.game.rating_average != null && (
@@ -523,9 +526,7 @@ export function GameDetailPage() {
                               </span>
                             )}
                             <Badge variant="outline">
-                              {t(`ownershipStatus.${p.ownership_status ?? OwnershipStatus.OWNED}`, {
-                                ns: 'common',
-                              })}
+                              {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
                             </Badge>
                             {p.acquired_date && (
                               <span className="text-xs text-muted-foreground">
@@ -602,7 +603,7 @@ export function GameDetailPage() {
               <dt className="text-sm text-muted-foreground">{t('detail.status')}</dt>
               <dd className="mt-1">
                 <Badge className={getStatusColor(game.play_status)}>
-                  {t(`playStatus.${game.play_status}`, { ns: 'common' })}
+                  {playStatusLabel(game.play_status)}
                 </Badge>
               </dd>
             </div>

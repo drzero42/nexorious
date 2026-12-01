@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import {
   Table,
   TableBody,
@@ -15,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { Timer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
-import { formatTtb, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
+import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { statusColors } from '@/lib/play-status';
 
 // Below this width the data-dense table overflows the viewport, so we render a
@@ -114,10 +115,7 @@ function CardSkeleton() {
 
 function GameStatRow({ game }: { game: UserGame }) {
   const { t } = useTranslation('games');
-  const hasTtb =
-    game.game?.howlongtobeat_main != null ||
-    game.game?.howlongtobeat_extra != null ||
-    game.game?.howlongtobeat_completionist != null;
+  const ttb = ttbTimes(game.game);
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -132,15 +130,7 @@ function GameStatRow({ game }: { game: UserGame }) {
         </span>
       ) : null}
       <span>{t('list.igdbRating', { rating: formatIgdbRating(game.game?.rating_average) })}</span>
-      {hasTtb && (
-        <span>
-          {t('list.ttb', {
-            main: formatTtb(game.game?.howlongtobeat_main),
-            extra: formatTtb(game.game?.howlongtobeat_extra),
-            completionist: formatTtb(game.game?.howlongtobeat_completionist),
-          })}
-        </span>
-      )}
+      {ttb && <span>{t('list.ttb', ttb)}</span>}
     </div>
   );
 }
@@ -157,6 +147,7 @@ function GameCard({
   onClickGame?: (game: UserGame) => void;
 }) {
   const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   return (
     <div
       className={cn(
@@ -178,7 +169,7 @@ function GameCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-            {t(`playStatus.${game.play_status}`, { ns: 'common' })}
+            {playStatusLabel(game.play_status)}
           </Badge>
           <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
         </div>
@@ -206,6 +197,7 @@ function GameCardList({ games, selectedIds, onSelectGame, onClickGame }: GameLis
 
 function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }: GameListProps) {
   const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   return (
     <Table>
       <TableHeader>
@@ -227,6 +219,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
         ) : (
           games.map((game) => {
             const isSelected = selectedIds?.has(game.id);
+            const ttb = ttbTimes(game.game);
 
             return (
               <TableRow
@@ -252,7 +245,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
                 </TableCell>
                 <TableCell>
                   <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-                    {t(`playStatus.${game.play_status}`, { ns: 'common' })}
+                    {playStatusLabel(game.play_status)}
                   </Badge>
                 </TableCell>
                 <TableCell>
@@ -262,18 +255,10 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
                   <span className="text-sm">{formatHoursPlayed(game.hours_played)}</span>
                 </TableCell>
                 <TableCell>
-                  {game.game?.howlongtobeat_main != null ||
-                  game.game?.howlongtobeat_extra != null ||
-                  game.game?.howlongtobeat_completionist != null ? (
+                  {ttb ? (
                     <div className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Timer className="h-3 w-3" />
-                      <span>
-                        {t('ttb', {
-                          main: formatTtb(game.game?.howlongtobeat_main),
-                          extra: formatTtb(game.game?.howlongtobeat_extra),
-                          completionist: formatTtb(game.game?.howlongtobeat_completionist),
-                        })}
-                      </span>
+                      <span>{t('ttb', ttb)}</span>
                     </div>
                   ) : (
                     <span className="text-sm text-muted-foreground">—</span>

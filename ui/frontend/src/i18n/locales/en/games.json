@@ -107,7 +107,9 @@
     "found_one": "Found {{count}} game",
     "found_other": "Found {{count}} games",
     "initialTitle": "Search IGDB",
-    "initialHint": "Find games from the Internet Game Database"
+    "initialHint": "Find games from the Internet Game Database",
+    "platformsMore_one": "{{list}} +{{count}}",
+    "platformsMore_other": "{{list}} +{{count}}"
   },
   "edit": {
     "updated": "Game updated successfully",
@@ -170,7 +172,6 @@
     "averageCompletionTime": "Average Completion Time",
     "currentlyPlaying": "Currently Playing",
     "unknownPlatform": "Unknown Platform",
-    "morePlatforms": "+{{count}} more",
     "pageTitle": "Dashboard | Nexorious",
     "title": "Dashboard",
     "subtitle": "Your gaming statistics and insights",
@@ -184,11 +185,15 @@
     "ratingOutOfFive": "{{rating}}/5",
     "notAvailable": "N/A",
     "averageHoursValue": "{{hours}}h",
-    "gamesFinished": "Games Finished"
+    "gamesFinished": "Games Finished",
+    "morePlatforms_one": "+{{count}} more",
+    "morePlatforms_other": "+{{count}} more"
   },
   "returnLabel": {
     "games": "Games",
-    "wishlist": "Wishlist"
+    "wishlist": "Wishlist",
+    "libraryHealth": "Library Health",
+    "pool": "Pool"
   },
   "wishlist": {
     "pageTitle": "Wishlist | Nexorious",
@@ -219,13 +224,14 @@
     "pageTitle": "Game Details | Nexorious",
     "move": {
       "failed": "Failed to move game to library.",
-      "detailLabelMany": "Ownership & playtime (applies to all {{count}} selected)",
       "platform": "Platform",
       "title": "Move to library",
       "description": "Choose at least one platform to add this game to your library.",
       "platformPlaceholder": "Select platform...",
       "moving": "Moving…",
-      "confirm": "Move to library"
+      "confirm": "Move to library",
+      "detailLabelMany_one": "Ownership & playtime (applies to all {{count}} selected)",
+      "detailLabelMany_other": "Ownership & playtime (applies to all {{count}} selected)"
     },
     "addToPool": "Add to pool",
     "edit": "Edit",
@@ -262,8 +268,6 @@
     "personalNotes": "Personal Notes"
   },
   "confirm": {
-    "minutes": "{{minutes}} min",
-    "hours": "{{hours}} hrs",
     "main": "Main:",
     "extra": "Extra:",
     "completionist": "100%:",
@@ -271,7 +275,6 @@
     "selectPlatformsHint": "Choose which platforms you own this game on (optional)",
     "noPlatforms": "No platforms available",
     "availableOn": "Available on these platforms",
-    "otherPlatforms": "Other platforms ({{count}})",
     "detailsTitle": "Ownership & playtime (optional)",
     "detailsHint": "Set ownership, acquired date, and hours per platform. You can also do this later from the game's edit page.",
     "loadFailedTitle": "Unable to load game",
@@ -294,6 +297,13 @@
     "addingToWishlist": "Adding to Wishlist...",
     "addingToLibrary": "Adding to Library...",
     "addToWishlist": "Add to Wishlist",
-    "addToLibrary": "Add to Library"
-  }
+    "addToLibrary": "Add to Library",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} hr",
+    "hours_other": "{{count}} hrs",
+    "otherPlatforms_one": "Other platforms ({{count}})",
+    "otherPlatforms_other": "Other platforms ({{count}})"
+  },
+  "platformWithStorefront": "{{platform}} ({{storefront}})"
 }

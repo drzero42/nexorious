@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { useSearchIGDB } from '@/hooks/use-games';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { ApiErrorException } from '@/api/client';
 import type { IGDBGameCandidate } from '@/types';
 
@@ -70,7 +71,11 @@ function formatReleaseYear(releaseDate?: string): string | null {
 function formatPlatforms(platforms: string[], maxDisplay = 3): string {
   if (platforms.length === 0) return '';
   if (platforms.length <= maxDisplay) return platforms.join(', ');
-  return `${platforms.slice(0, maxDisplay).join(', ')} +${platforms.length - maxDisplay}`;
+  return i18n.t('igdbSearch.platformsMore', {
+    ns: 'games',
+    list: platforms.slice(0, maxDisplay).join(', '),
+    count: platforms.length - maxDisplay,
+  });
 }
 
 // ============================================================================
@@ -181,9 +186,9 @@ export function IGDBSearch({
 
   React.useEffect(() => {
     if (error instanceof ApiErrorException && error.status === 503) {
-      toast.error(t('igdbSearch.unavailable'));
+      toast.error(i18n.t('igdbSearch.unavailable', { ns: 'games' }));
     }
-  }, [error, t]);
+  }, [error]);
 
   const showLoading = isLoading || isFetching;
   const showResults = !showLoading && results && results.length > 0;

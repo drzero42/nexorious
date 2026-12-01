@@ -60,9 +60,9 @@ interface GamePreviewProps {
 function formatPlaytime(hours?: number): string | null {
   if (!hours || hours <= 0) return null;
   if (hours < 1) {
-    return i18n.t('confirm.minutes', { ns: 'games', minutes: Math.round(hours * 60) });
+    return i18n.t('confirm.minutes', { ns: 'games', count: Math.round(hours * 60) });
   }
-  return i18n.t('confirm.hours', { ns: 'games', hours: Math.round(hours) });
+  return i18n.t('confirm.hours', { ns: 'games', count: Math.round(hours) });
 }
 
 /**
@@ -586,7 +586,7 @@ function GameConfirmPage() {
         // Navigate to the newly created user game. Reset the back-referrer to
         // the games list so a stale prior referrer doesn't leak into the new
         // game's detail page.
-        setGameReturn({ to: '/games', label: t('returnLabel.games') });
+        setGameReturn({ to: '/games', label: 'games' });
         navigate({ to: '/games/$id', params: { id: userGame.id } });
       }
     } catch (error) {

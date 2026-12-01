@@ -1,6 +1,6 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -52,9 +52,9 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
   const { data: storefronts } = useAllStorefronts();
   const { data: options } = useFilterOptions();
   const { data: tags } = useAllTags();
-  const { t } = useTranslation('common');
+  const { playStatusLabel } = useStatusLabels();
 
-  const playStatusOpts = PLAY_STATUSES.map((s) => ({ value: s, label: t(`playStatus.${s}`) }));
+  const playStatusOpts = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
   const [cards, setCards] = useState<FilterCard[]>(
     initialFilter?.filters.length ? initialFilter.filters : [emptyCard()],

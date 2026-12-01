@@ -20,7 +20,7 @@ function WishlistPageContent() {
   const games = data?.items ?? [];
 
   const handleClickGame = (game: UserGame) => {
-    setGameReturn({ to: '/wishlist', label: t('returnLabel.wishlist') });
+    setGameReturn({ to: '/wishlist', label: 'wishlist' });
     navigate({ to: '/games/$id', params: { id: game.id } });
   };
 

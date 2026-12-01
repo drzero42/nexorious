@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import * as React from 'react';
 import * as ProgressPrimitive from '@radix-ui/react-progress';
 import { useTranslation } from 'react-i18next';
@@ -22,9 +23,10 @@ export function StatusProgress({
   className,
 }: StatusProgressProps) {
   const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   const percentage = total > 0 ? (count / total) * 100 : 0;
   const colorClass = statusColors[status];
-  const label = t(`playStatus.${status}`, { ns: 'common' });
+  const label = playStatusLabel(status);
   const icon = statusIcons[status];
   const description = t(`dashboard.statusDescription.${status}`);
 

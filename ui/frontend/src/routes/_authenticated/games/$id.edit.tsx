@@ -34,7 +34,7 @@ export function GameEditPage() {
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              {t('backTo', { label: getGameReturn().label })}
+              {t('backTo', { label: t(`returnLabel.${getGameReturn().label}`) })}
             </Button>
           </div>
         </div>

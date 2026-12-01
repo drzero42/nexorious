@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatHoursPlayed } from '@/lib/game-utils';
@@ -58,6 +59,7 @@ const journeyStatuses = [
 
 export function ProgressStatistics({ stats, className }: ProgressStatisticsProps) {
   const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   const { totalGames, completionStats, completionRate, totalHoursPlayed } = stats;
 
   const { pileOfShame } = stats;
@@ -165,12 +167,12 @@ export function ProgressStatistics({ stats, className }: ProgressStatisticsProps
                   <div
                     className={`relative z-10 flex h-16 w-16 items-center justify-center rounded-full text-2xl ${statusBgColors[status]}`}
                     role="img"
-                    aria-label={t(`playStatus.${status}`, { ns: 'common' })}
+                    aria-label={playStatusLabel(status)}
                   >
                     {statusIcons[status]}
                   </div>
                   <div className="flex-1">
-                    <h4 className="font-medium">{t(`playStatus.${status}`, { ns: 'common' })}</h4>
+                    <h4 className="font-medium">{playStatusLabel(status)}</h4>
                     <p className="text-sm text-muted-foreground">
                       {t(`dashboard.journey.${status}`, { count: completionStats[status] || 0 })}
                     </p>

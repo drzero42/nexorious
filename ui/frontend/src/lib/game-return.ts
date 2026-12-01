@@ -1,5 +1,4 @@
 import type { useNavigate } from '@tanstack/react-router';
-import { i18n } from '@/i18n';
 
 /**
  * Labeled referrer for game detail/edit "Back" navigation.
@@ -17,17 +16,23 @@ export interface GameReturn {
   /** Search params to restore (e.g. the games-list filter state). */
   search?: Record<string, string>;
   /**
-   * Label rendered in the button: `← Back to {label}`. Display text in the
-   * language shown when the caller navigated (resolve it with `t` then).
+   * Where the button leads, named by key: it renders `← Back to {label}` with
+   * the `games` catalog's returnLabel.<label>, so the text follows the language
+   * shown, not the one the caller navigated in.
    */
-  label: string;
+  label: GameReturnLabel;
+}
+
+const GAME_RETURN_LABELS = ['games', 'wishlist', 'libraryHealth', 'pool'] as const;
+type GameReturnLabel = (typeof GAME_RETURN_LABELS)[number];
+
+function isGameReturnLabel(value: unknown): value is GameReturnLabel {
+  return (GAME_RETURN_LABELS as readonly unknown[]).includes(value);
 }
 
 const STORAGE_KEY = 'game_return';
 
-function defaultReturn(): GameReturn {
-  return { to: '/games', label: i18n.t('returnLabel.games', { ns: 'games' }) };
-}
+const DEFAULT_RETURN: GameReturn = { to: '/games', label: 'games' };
 
 /** Persist the referrer before navigating into a game detail/edit page. */
 export function setGameReturn(target: GameReturn): void {
@@ -54,11 +59,11 @@ export function clearGameReturn(): void {
  */
 export function getGameReturn(): GameReturn {
   const stored = sessionStorage.getItem(STORAGE_KEY);
-  if (!stored) return defaultReturn();
+  if (!stored) return DEFAULT_RETURN;
   try {
     const parsed = JSON.parse(stored) as Partial<GameReturn>;
-    if (typeof parsed.to !== 'string' || typeof parsed.label !== 'string') {
-      return defaultReturn();
+    if (typeof parsed.to !== 'string' || !isGameReturnLabel(parsed.label)) {
+      return DEFAULT_RETURN;
     }
     return {
       to: parsed.to,
@@ -67,7 +72,7 @@ export function getGameReturn(): GameReturn {
       ...(parsed.search ? { search: parsed.search } : {}),
     };
   } catch {
-    return defaultReturn();
+    return DEFAULT_RETURN;
   }
 }
 

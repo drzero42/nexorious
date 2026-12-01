@@ -51,7 +51,7 @@ function parsePerPage(raw: string): PerPage {
 }
 
 function GamesPageContent() {
-  const { t, i18n: i18nInstance } = useTranslation('games');
+  const { t } = useTranslation(['games', 'common']);
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
 
@@ -115,10 +115,8 @@ function GamesPageContent() {
     const storefrontLabels = Object.fromEntries(
       (storefronts ?? []).map((sf) => [sf.name, sf.display_name]),
     );
-    return buildLibraryTitle(filters, sortBy, sortOrder, { platformLabels, storefrontLabels });
-    // The title is built in the language shown, so it is rebuilt when that changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, sortBy, sortOrder, platforms, storefronts, i18nInstance.language]);
+    return buildLibraryTitle(filters, sortBy, sortOrder, { platformLabels, storefrontLabels }, t);
+  }, [filters, sortBy, sortOrder, platforms, storefronts, t]);
   useDocumentTitleOverride(documentTitle);
 
   // Helper to update URL params
@@ -334,7 +332,7 @@ function GamesPageContent() {
   );
 
   const handleClickGame = (game: UserGame) => {
-    setGameReturn({ to: '/games', search, label: t('returnLabel.games') });
+    setGameReturn({ to: '/games', search, label: 'games' });
     navigate({ to: '/games/$id', params: { id: game.id } });
   };
 

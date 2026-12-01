@@ -1,14 +1,8 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from 'react-i18next';
-import { OWNERSHIP_STATUSES } from '@/lib/play-status';
+import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import type { OwnershipStatus } from '@/types';
 
 /** Editable per-platform ownership/acquired/hours detail. */
@@ -57,11 +51,7 @@ export function PlatformDetailFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {OWNERSHIP_STATUSES.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {t(`ownershipStatus.${status}`, { ns: 'common' })}
-                </SelectItem>
-              ))}
+              <OwnershipStatusSelectItems />
             </SelectContent>
           </Select>
         </div>

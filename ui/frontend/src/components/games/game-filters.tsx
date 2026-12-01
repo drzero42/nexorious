@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +12,8 @@ import { MultiSelectFilter, type MultiSelectOption } from '@/components/ui/multi
 import { PlatformIcon, StorefrontIcon } from '@/components/ui/platform-icon';
 import { useAllPlatforms, useAllStorefronts, useAllTags, useFilterOptions } from '@/hooks';
 import { OwnershipStatus } from '@/types';
-import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
+import { PLAY_STATUSES } from '@/lib/play-status';
+import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
   ArrowDownAZ,
   ArrowUpAZ,
@@ -64,6 +66,7 @@ export function GameFilters({
   onSortOrderToggle,
 }: GameFiltersProps) {
   const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const { data: platforms } = useAllPlatforms();
@@ -96,10 +99,7 @@ export function GameFilters({
   const playerPerspectiveOptions =
     filterOptions?.playerPerspectives?.map((pp) => ({ value: pp, label: pp })) ?? [];
   const tagOptions = tags?.map((tag) => ({ value: tag.name, label: tag.name })) ?? [];
-  const playStatusOptions = PLAY_STATUSES.map((s) => ({
-    value: s,
-    label: t(`playStatus.${s}`, { ns: 'common' }),
-  }));
+  const playStatusOptions = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
   // Count active filters in the "more filters" section
   const moreFiltersActiveCount = [
@@ -244,11 +244,7 @@ export function GameFilters({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t('filters.allOwnership')}</SelectItem>
-            {OWNERSHIP_STATUSES.map((status) => (
-              <SelectItem key={status} value={status}>
-                {t(`ownershipStatus.${status}`, { ns: 'common' })}
-              </SelectItem>
-            ))}
+            <OwnershipStatusSelectItems />
           </SelectContent>
         </Select>
 

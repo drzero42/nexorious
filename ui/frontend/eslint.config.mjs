@@ -32,6 +32,7 @@ const i18nConvertedFiles = [
   'src/components/games/**/*.tsx',
   'src/components/dashboard/**/*.tsx',
   'src/components/storefront-link.tsx',
+  'src/components/status-select-items.tsx',
 ];
 
 export default defineConfig([

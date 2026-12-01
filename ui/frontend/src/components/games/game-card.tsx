@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Timer, Gamepad2, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  formatTtb,
+  ttbTimes,
   formatIgdbRating,
   formatHoursPlayed,
   getCoverUrl,
@@ -47,8 +48,10 @@ export function GameCard({
   hideWishlistBadge,
 }: GameCardProps) {
   const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   const coverUrl = getCoverUrl(game);
   const achievements = bestAchievementProgress(game.platforms);
+  const ttb = ttbTimes(game.game);
 
   return (
     <Card
@@ -115,7 +118,7 @@ export function GameCard({
         ) : (
           <div className="absolute bottom-2 left-2">
             <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-              {t(`playStatus.${game.play_status}`, { ns: 'common' })}
+              {playStatusLabel(game.play_status)}
             </Badge>
           </div>
         )}
@@ -162,18 +165,10 @@ export function GameCard({
             {formatHoursPlayed(game.hours_played)}
           </span>
         </div>
-        {(game.game?.howlongtobeat_main != null ||
-          game.game?.howlongtobeat_extra != null ||
-          game.game?.howlongtobeat_completionist != null) && (
+        {ttb && (
           <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
             <Timer className="h-3 w-3" />
-            <span>
-              {t('ttb', {
-                main: formatTtb(game.game?.howlongtobeat_main),
-                extra: formatTtb(game.game?.howlongtobeat_extra),
-                completionist: formatTtb(game.game?.howlongtobeat_completionist),
-              })}
-            </span>
+            <span>{t('ttb', ttb)}</span>
           </div>
         )}
         {achievements && (

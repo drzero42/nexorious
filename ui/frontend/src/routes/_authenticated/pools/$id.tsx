@@ -125,7 +125,7 @@ function PoolDetailPage() {
   }, [isLoading, error, pool, navigate]);
 
   const openGame = (userGameId: string) => {
-    setGameReturn({ to: '/pools/$id', params: { id }, label: 'Pool' });
+    setGameReturn({ to: '/pools/$id', params: { id }, label: 'pool' });
     navigate({ to: '/games/$id', params: { id: userGameId } });
   };
 

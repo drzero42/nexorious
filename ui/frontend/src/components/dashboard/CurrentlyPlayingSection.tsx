@@ -1,26 +1,21 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { i18n } from '@/i18n';
 import { Badge } from '@/components/ui/badge';
 import { useActiveGames } from '@/hooks/use-games';
 import type { UserGame } from '@/types';
 import { getCoverUrl } from '@/lib/game-utils';
 
+/** The first platform's name (null when unknown) and how many more there are. */
 function getPlatformDisplay(game: UserGame): {
-  firstPlatform: string;
+  firstPlatform: string | null;
   additionalCount: number;
 } {
   if (!game.platforms || game.platforms.length === 0) {
-    return {
-      firstPlatform: i18n.t('dashboard.unknownPlatform', { ns: 'games' }),
-      additionalCount: 0,
-    };
+    return { firstPlatform: null, additionalCount: 0 };
   }
 
   const firstPlatform =
-    game.platforms[0].platform_details?.display_name ??
-    game.platforms[0].platform ??
-    i18n.t('dashboard.unknownPlatform', { ns: 'games' });
+    game.platforms[0].platform_details?.display_name ?? game.platforms[0].platform ?? null;
   const additionalCount = game.platforms.length - 1;
 
   return { firstPlatform, additionalCount };
@@ -96,7 +91,7 @@ export function CurrentlyPlayingSection() {
               {/* Platform badge */}
               <div className="flex items-center gap-1">
                 <Badge variant="secondary" className="text-xs">
-                  {firstPlatform}
+                  {firstPlatform ?? t('dashboard.unknownPlatform')}
                 </Badge>
                 {additionalCount > 0 && (
                   <span className="text-xs text-muted-foreground">

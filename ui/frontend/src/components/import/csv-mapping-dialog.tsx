@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { PlayStatusSelectItems } from '@/components/status-select-items';
 import {
   Dialog,
   DialogContent,
@@ -83,7 +83,6 @@ interface CsvMappingFormProps {
 }
 
 function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMappingFormProps) {
-  const { t } = useTranslation('common');
   const [mapping, setMapping] = useState<CsvMapping>(
     () => inspect.suggested_mapping ?? emptyCsvMapping(),
   );
@@ -258,11 +257,7 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.values(PlayStatus).map((ps) => (
-                        <SelectItem key={ps} value={ps}>
-                          {t(`playStatus.${ps}`)}
-                        </SelectItem>
-                      ))}
+                      <PlayStatusSelectItems />
                     </SelectContent>
                   </Select>
                 </div>
