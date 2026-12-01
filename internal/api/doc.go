@@ -1,0 +1,37 @@
+// Package api is the HTTP layer: the Echo route handlers, one file and one
+// Handler type per domain, wired together in router.go.
+//
+// New builds the Echo instance. Requests pass the observability middleware,
+// then the request gates in order:
+//
+//  1. database unavailable or restore failed: everything goes to /db-error;
+//  2. migrations pending: everything goes to /migrate, except /migrate and
+//     /api/migrate themselves;
+//  3. setup pending: everything goes to /setup, except /setup,
+//     /api/auth/setup and /api/migrate;
+//  4. maintenance mode during a restore (internal/middleware).
+//
+// /health, /metrics and the static assets each page needs pass every gate,
+// and an API request a gate stops gets a JSON state answer instead of a
+// redirect. The tests in router_test.go pin what each gate lets through.
+//
+// registerRoutes then mounts the route zones:
+//
+//   - migration zone (/migrate, /api/migrate): reachable whenever the database
+//     is (gate 1 still applies).
+//   - setup zone (/api/auth/setup): no auth, for creating the first admin or
+//     restoring a backup while no user exists.
+//   - API zone: auth.AuthMiddleware where a route needs a user, plus
+//     AdminMiddleware for the admin routes.
+//   - /api/mcp: a Bearer API key only (auth.APIKeyMiddleware, never the
+//     session cookie), behind an Origin check (the Origin host must equal the
+//     Host or be in CORS_ORIGINS). Not registered at all when MCP_ENABLED is
+//     false.
+//
+// Handlers translate between HTTP and the modules that own the data and never
+// own a rule themselves: a change to data another module owns is a call to
+// that module (usergame errors map to statuses in httpError). A failed database
+// read is answered with dbError, which logs a client that went away at Debug
+// rather than as a database failure; a failed write with dbWriteError, which
+// always logs at Error.
+package api

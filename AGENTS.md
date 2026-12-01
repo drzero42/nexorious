@@ -65,37 +65,40 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `cmd/nexctl/` — the REST client binary; its command reference is the package doc (`cmd/nexctl/doc.go`). It talks to the server only over REST (`cliclient`), puts operations shared with MCP in `internal/clientops`, and never links the MCP SDK or `internal/mcptools` (`TestNexctlDoesNotLinkMCPSDK`).
 - `internal/clientops/` — the one implementation of operations both nexctl and MCP run. Never prompts, imports neither cobra nor the MCP SDK.
 - `internal/mcptools/` — the MCP tools at `/api/mcp`, mirroring nexctl's game/pool/tag/sync/doctor trees on `clientops`. Every tool declares its scope in `toolScopes` (`scope.go`), or `addTool` panics.
-- `internal/cliui/`, `internal/cliauth/` — nexctl's terminal helpers, and the login/setup/migrate orchestration.
-- `internal/api/` — Echo route handlers per domain.
+- `internal/cliclient/` — the REST client nexctl and MCP share. Holds no business rules: an operation that combines several calls goes in `internal/clientops`.
+- `internal/cliui/`, `internal/cliauth/`, `internal/clicfg/` — nexctl's terminal helpers, the login/setup/migrate orchestration, and its local config file.
+- `internal/api/` — Echo route handlers per domain and the request gates in `router.go`. Handlers translate HTTP to the owning modules, never own rules.
 - `internal/db/` — `migrations/` (SQL, see [Migrations](#essential-workflow)) and `models/` (hand-edited Bun structs).
-- `internal/migrate/` — migration state machine and the `/migrate` handlers.
+- `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), and the `/migrate` handlers.
+- `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration runs while it says restoring.
 - `internal/joblifecycle/` — the **only** writer of `jobs.status`, `job_items.status`, `dispatch_complete` and `river_job_id`, and the creator of Jobs, items and their River jobs (spec: `docs/job-lifecycle.md`). Imports neither `internal/worker/tasks` nor `internal/api`.
-- `internal/worker/tasks/` — River workers (sync, import, export, metadata refresh); kinds register with the lifecycle in `tasks.RegisterLifecycleKinds`.
+- `internal/worker/tasks/` — the River workers that do a Job's work; every Job kind registers with the lifecycle in `tasks.RegisterLifecycleKinds`.
 - `internal/scheduler/` — periodic River jobs (`BuildPeriodicJobs`).
 - `internal/services/` — IGDB client, storefront clients, game matching, platform resolution.
 - `internal/usergame/` — the **only** place user games are mutated: API, sync and import all call its operations.
 - `internal/externalgame/` — the **only** non-test code that writes `external_games` / `external_game_platforms` or row-locks them, and the one definition of editions (ADR 0008, ADR 0009). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces the write and import rules, not the locks.
 - `internal/storefront/` — owns a storefront Connection (`user_sync_configs.storefront_credentials`): its stored shape, connecting and disconnecting it, storing and loading it, and building the library adapter from it, and its store links (ADR 0010). Read and write the stored sign-in through it: `guard_test.go` fails on a string literal naming the column outside it, and on the module importing `internal/api`, `internal/worker/tasks` or `internal/joblifecycle`.
 - `internal/librarysmells/` — library health: the Checks and their fixes, which go through `internal/usergame`.
-- `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go`.
+- `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
 - `internal/filter/` — Bun query builder for user-game list filters.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).
-- `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/backup/` — env config, shared enums, Echo middleware, backup orchestration.
-- `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages.
+- `internal/backup/` — backup and restore. Every operation runs under the service lock, and a restore always ends by restarting the process.
+- `internal/notify/` — notification events: the event-type registry, emitting events and delivering them to subscribed channels. An event that must commit with a change is emitted inside the caller's transaction.
+- `internal/logging/` — the slog handler, `Key*` constants and error categories ([docs/logging-conventions.md](docs/logging-conventions.md)). Correlation ids come from `ctx`, never by hand (`TestNoCodeAddsCorrelationIDsByHand`).
+- `internal/observability/` — the OpenTelemetry metrics and tracing setup.
+- `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/crypto/`, `internal/dbutil/` — env config, shared enums, maintenance-mode middleware, at-rest encryption of secrets, and SQL `LIKE` escaping.
+- `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
+- `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).
 
 ## Architecture
 
 ### Startup & App State Machine
-```
-DBUnavailable ↔ NeedsMigration → Migrating → Ready
-```
-Echo middleware blocks all non-migration routes until state is `Ready`. River workers and the periodic scheduler start only after migrations complete. Graceful shutdown waits for in-flight River jobs on `SIGTERM`/`SIGINT`.
+The app state machine is described in `go doc ./internal/migrate`; the request gates that hold every other route until it is `Ready`, in `go doc ./internal/api`; how `serve` starts River and the scheduler only once it is `Ready`, and drains River jobs on shutdown, in `go doc ./cmd/nexorious`.
 
 ### Database Layer
-- **ORM**: Bun (`uptrace/bun`) with the `pgdriver` driver; queries use Bun's query builder.
-- **Exception**: `internal/auth` uses raw `db.NewRaw`/`db.QueryRow` (not Bun models) to keep auth isolated.
+- **ORM**: Bun (`uptrace/bun`) with the `pgdriver` driver; queries use Bun's query builder, except in `internal/auth` (see its package doc).
 
 ### Frontend Stack
 - Vite 8 + React 19 + TypeScript
@@ -104,10 +107,7 @@ Echo middleware blocks all non-migration routes until state is `Ready`. River wo
 - Vitest + @testing-library/react
 
 ### Route Zones
-- **Migration zone** (`/migrate`, `/api/migrate/*`) — always available, bypasses state middleware
-- **Setup zone** (`/api/auth/setup/*`) — requires `Ready` state, no auth (no users exist yet)
-- **API zone** — gated by state middleware, then `AuthMiddleware` where required
-  - `/api/mcp` — Bearer API key only (`APIKeyMiddleware`, never the session cookie), behind an Origin check (`Origin` host must equal `Host` or be in `CORS_ORIGINS`). Not registered at all when `MCP_ENABLED=false`.
+The migration, setup and API zones, and the `/api/mcp` rules (API key only, never the session cookie; Origin check; absent when `MCP_ENABLED=false`), are described in `go doc ./internal/api`.
 
 ## Testing
 
@@ -226,7 +226,6 @@ Release notes and labels, cutting a release, overrides, skipping a release, 1.0.
 - **External games belong to `internal/externalgame`** — a write to `external_games` or `external_game_platforms` anywhere else fails the module's write guard test. Add an operation to the module instead; test fixtures write rows through `egtest`. Explicit row locks on these tables belong in the module too, but the guard does not check them (ADR 0009).
 - **User-game mutations belong to `internal/usergame`** — hand-chaining platform inserts skips the invariant tail (wishlist, promotion, pools, tags). Call the module's operation.
 - **Priority type mismatch** — `jobs.priority` is TEXT (`'high'`/`'low'`); `pending_tasks.priority` is INTEGER; keep the two columns apart
-- **Echo v5 route order** — register static routes before parameterised ones (e.g. `GET /sync/steam/status` before `GET /sync/:id`); Echo v5 doesn't auto-sort and will match the wrong handler otherwise
 - **Service package import cycles** — if `internal/api` imports `internal/services/steam` and vice-versa, break the cycle by having each service package define its own local summary types; `router.go` bridges them with adapter structs that satisfy the handler's interface
 - **Platform/storefront `icon` field** — DB stores bare filename (e.g. `steam-icon-light.svg`); API responses must construct `icon_url` as `/logos/storefronts/<name>/<filename>` (or `platforms/`). Logos are bundled in the SPA dist and served at `/logos/...` — not `/static/logos/`.
 - **`user_game_platforms.platform` / `.storefront` are FKs** to `platforms(name)` / `storefronts(name)` (`ON DELETE RESTRICT`). `platform` is NOT NULL; `storefront` is nullable (a row with no storefront is never matched by a `storefront = ?` filter). Tests inserting platform rows must use **seeded** names (e.g. platform `pc-windows`, storefront `steam`), not arbitrary strings like `pc`, or the insert fails with a foreign-key violation.

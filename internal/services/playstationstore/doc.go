@@ -1,0 +1,9 @@
+// Package playstationstore is the PlayStation Store storefront: a client for
+// Sony's APIs signed in with a user's NPSSO token, and the library Adapter.
+//
+// The purchased-titles GraphQL query is the library: ownership and
+// subscription status come only from it, and play history only adds playtime
+// to titles already owned. ErrPSNGraphQLSchemaChanged means Sony's persisted
+// query no longer answers and the code needs updating. ResolveConceptID maps
+// a title to its store concept for store links.
+package playstationstore
