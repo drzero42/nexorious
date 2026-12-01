@@ -93,9 +93,6 @@ func NewAdminUsersHandler(db *bun.DB) *AdminUsersHandler {
 
 // RegisterRoutes registers all admin user management routes on the given group.
 // The caller is responsible for applying AuthMiddleware + AdminMiddleware to the group.
-// Static-segment routes are registered before parameterised ones — Echo v5 does not
-// auto-sort, and the wrong order would cause GET /:id/password to be matched by
-// GET /:id.
 func (h *AdminUsersHandler) RegisterRoutes(g *echo.Group) {
 	g.POST("/api/auth/admin/users", h.HandleCreate)
 	g.GET("/api/auth/admin/users", h.HandleList)

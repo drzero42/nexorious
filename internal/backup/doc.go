@@ -5,11 +5,12 @@
 // restore is unavailable. The dump leaves out River's queue rows and the
 // restore marker: they describe the running instance, not its data.
 //
-// Service runs every backup, deletion, retention run (ApplyRetention) and
-// restore under one lock (Exclusive; a second caller gets
-// ErrOperationInProgress). A backup can be restored only when its migration
-// version lies inside the window the server sets (SetMigrationWindow, from
-// internal/migrate); otherwise it is an IncompatibleBackupError.
+// Service runs every backup, deletion, retention run and restore under one
+// lock, and a second operation started meanwhile gets ErrOperationInProgress;
+// other callers that must not overlap them take the same lock with Exclusive.
+// A backup can be restored only when its migration version lies inside the
+// window the server sets (SetMigrationWindow, from internal/migrate);
+// otherwise it is an IncompatibleBackupError.
 //
 // A restore runs in a fixed order (#1341). It validates and extracts the
 // archive and writes the restore marker (internal/restoremarker) before

@@ -4,6 +4,7 @@
 // priorities and the Job and Job item statuses).
 //
 // A struct is only a shape: the module that owns a table decides who may
-// write it (Project Structure in AGENTS.md names the owners). Check the
-// migration before naming a column.
+// write it (Job and item status: internal/joblifecycle; External games:
+// internal/externalgame; user games: internal/usergame; the stored storefront
+// sign-in: internal/storefront). Check the migration before naming a column.
 package models

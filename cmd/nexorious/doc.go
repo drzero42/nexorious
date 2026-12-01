@@ -14,7 +14,7 @@
 //
 // serve wires the app state machine (internal/migrate) to the rest: River is
 // started in one place only, the start gate (river_gate.go), once the state is
-// Ready and the Job lifecycle's recovery has run; a backup restore switches the
+// Ready, setup is no longer pending and the Job lifecycle's recovery has run; a backup restore switches the
 // gate and the database probe off for good and ends by restarting the process
 // (restart.go). On SIGTERM or SIGINT, shutdown lets running River jobs finish,
 // up to a drain timeout, then cancels them. pprof (pprof.go) is off by default

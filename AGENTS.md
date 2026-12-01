@@ -72,7 +72,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), and the `/migrate` handlers.
 - `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration runs while it says restoring.
 - `internal/joblifecycle/` — the **only** writer of `jobs.status`, `job_items.status`, `dispatch_complete` and `river_job_id`, and the creator of Jobs, items and their River jobs (spec: `docs/job-lifecycle.md`). Imports neither `internal/worker/tasks` nor `internal/api`.
-- `internal/worker/tasks/` — River workers (sync, import, export, metadata and store-link refresh); every Job kind registers with the lifecycle in `tasks.RegisterLifecycleKinds`.
+- `internal/worker/tasks/` — the River workers that do a Job's work; every Job kind registers with the lifecycle in `tasks.RegisterLifecycleKinds`.
 - `internal/scheduler/` — periodic River jobs (`BuildPeriodicJobs`).
 - `internal/services/` — IGDB client, storefront clients, game matching, platform resolution.
 - `internal/usergame/` — the **only** place user games are mutated: API, sync and import all call its operations.
@@ -95,7 +95,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 ## Architecture
 
 ### Startup & App State Machine
-The app state machine, and the request gates that block everything but the migration, setup and error pages until it is `Ready`, are described in `go doc ./internal/migrate`; how `serve` starts River and the scheduler only once it is `Ready`, and drains River jobs on shutdown, in `go doc ./cmd/nexorious`.
+The app state machine is described in `go doc ./internal/migrate`; the request gates that hold every other route until it is `Ready`, in `go doc ./internal/api`; how `serve` starts River and the scheduler only once it is `Ready`, and drains River jobs on shutdown, in `go doc ./cmd/nexorious`.
 
 ### Database Layer
 - **ORM**: Bun (`uptrace/bun`) with the `pgdriver` driver; queries use Bun's query builder, except in `internal/auth` (see its package doc).
@@ -107,10 +107,7 @@ The app state machine, and the request gates that block everything but the migra
 - Vitest + @testing-library/react
 
 ### Route Zones
-- **Migration zone** (`/migrate`, `/api/migrate/*`) — always available, bypasses state middleware
-- **Setup zone** (`/api/auth/setup/*`) — requires `Ready` state, no auth (no users exist yet)
-- **API zone** — gated by state middleware, then `AuthMiddleware` where required
-  - `/api/mcp` — Bearer API key only (`APIKeyMiddleware`, never the session cookie), behind an Origin check (`Origin` host must equal `Host` or be in `CORS_ORIGINS`). Not registered at all when `MCP_ENABLED=false`.
+The migration, setup and API zones, and the `/api/mcp` rules (API key only, never the session cookie; Origin check; absent when `MCP_ENABLED=false`), are described in `go doc ./internal/api`.
 
 ## Testing
 
@@ -229,7 +226,6 @@ Release notes and labels, cutting a release, overrides, skipping a release, 1.0.
 - **External games belong to `internal/externalgame`** — a write to `external_games` or `external_game_platforms` anywhere else fails the module's write guard test. Add an operation to the module instead; test fixtures write rows through `egtest`. Explicit row locks on these tables belong in the module too, but the guard does not check them (ADR 0009).
 - **User-game mutations belong to `internal/usergame`** — hand-chaining platform inserts skips the invariant tail (wishlist, promotion, pools, tags). Call the module's operation.
 - **Priority type mismatch** — `jobs.priority` is TEXT (`'high'`/`'low'`); `pending_tasks.priority` is INTEGER; keep the two columns apart
-- **Echo v5 route order** — register a static route before a parameterised one that would match it; details in `go doc ./internal/api`.
 - **Service package import cycles** — if `internal/api` imports `internal/services/steam` and vice-versa, break the cycle by having each service package define its own local summary types; `router.go` bridges them with adapter structs that satisfy the handler's interface
 - **Platform/storefront `icon` field** — DB stores bare filename (e.g. `steam-icon-light.svg`); API responses must construct `icon_url` as `/logos/storefronts/<name>/<filename>` (or `platforms/`). Logos are bundled in the SPA dist and served at `/logos/...` — not `/static/logos/`.
 - **`user_game_platforms.platform` / `.storefront` are FKs** to `platforms(name)` / `storefronts(name)` (`ON DELETE RESTRICT`). `platform` is NOT NULL; `storefront` is nullable (a row with no storefront is never matched by a `storefront = ?` filter). Tests inserting platform rows must use **seeded** names (e.g. platform `pc-windows`, storefront `steam`), not arbitrary strings like `pc`, or the insert fails with a foreign-key violation.

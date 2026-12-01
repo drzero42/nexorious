@@ -172,7 +172,6 @@ func NewSyncHandler(d SyncDeps) *SyncHandler {
 }
 
 // RegisterRoutes registers all sync routes on the given group.
-// Static-segment routes are registered before parameterised routes to avoid conflicts.
 func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/steam/connection", h.HandleSteamConnect)
 	g.GET("/steam/connection", h.HandleGetSteamConnection)
@@ -196,18 +195,13 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored/:id", h.HandleSkipGame)
 	g.DELETE("/ignored/:id", h.HandleUnskipGame)
-	// "external-games" is a static prefix — must be registered before /:storefront (POST)
-	// per Echo v5 route ordering rules.
 	g.POST("/external-games/:id/rematch", h.HandleRematchExternalGame)
-	// static route /:storefront/external-games/retry-failed registered before
-	// parameterised /:storefront routes per Echo v5 ordering rules.
 	g.POST("/:storefront/external-games/retry-failed", h.HandleRetryFailedExternalGames)
 	g.GET("/config", h.HandleListConfig)
 	g.GET("/config/:storefront", h.HandleGetConfig)
 	g.PUT("/config/:storefront", h.HandleUpdateConfig)
-	// "/:storefront/data" must be registered before "/:storefront" (POST) per Echo v5
-	// static-before-parameterised ordering; the leading DELETE /ignored/:id registration
-	// means "ignored" resolves as a storefront slug rather than "data" as an ignored-item ID.
+	// Echo prefers a static segment over a parameter whatever the order, so
+	// DELETE /ignored/data reaches HandleUnskipGame, never this route.
 	g.DELETE("/:storefront/data", h.HandleResetSyncData)
 	g.POST("/:storefront", h.HandleTriggerSync)
 	g.GET("/:storefront/status", h.HandleGetSyncStatus)

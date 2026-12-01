@@ -1,22 +1,32 @@
 // Package api is the HTTP layer: the Echo route handlers, one file and one
-// Handler type per domain (games, user games, pools, tags, sync, import,
-// export, jobs, backups, notifications, admin, auth, setup, MCP), wired
-// together in router.go.
+// Handler type per domain, wired together in router.go.
 //
 // New builds the Echo instance. Requests pass the observability middleware,
-// then the request gates in order: database unavailable or restore failed
-// (to /db-error), migrations pending (to /migrate), setup pending (to /setup),
-// then maintenance mode during a restore (internal/middleware). Each gate lets
-// through only its own pages, /health, /metrics and the static assets it
-// needs; an API request it stops gets a JSON state answer instead of a
-// redirect. registerRoutes then mounts the route zones: migration and setup
-// routes, public auth, and the groups behind auth.AuthMiddleware (with
-// AdminMiddleware for the admin routes). /api/mcp is behind APIKeyMiddleware
-// and an Origin check, and is not registered when MCP is disabled.
+// then the request gates in order:
 //
-// Echo v5 does not sort routes: register a static path before a parameterised
-// one that would match it (GET /sync/steam/status before GET /sync/:id), or
-// the parameterised route answers it.
+//  1. database unavailable or restore failed: everything goes to /db-error;
+//  2. migrations pending: everything goes to /migrate, except /migrate and
+//     /api/migrate themselves;
+//  3. setup pending: everything goes to /setup, except /setup,
+//     /api/auth/setup and /api/migrate;
+//  4. maintenance mode during a restore (internal/middleware).
+//
+// /health, /metrics and the static assets each page needs pass every gate,
+// and an API request a gate stops gets a JSON state answer instead of a
+// redirect. The tests in router_test.go pin what each gate lets through.
+//
+// registerRoutes then mounts the route zones:
+//
+//   - migration zone (/migrate, /api/migrate): reachable whenever the database
+//     is (gate 1 still applies).
+//   - setup zone (/api/auth/setup): no auth, for creating the first admin or
+//     restoring a backup while no user exists.
+//   - API zone: auth.AuthMiddleware where a route needs a user, plus
+//     AdminMiddleware for the admin routes.
+//   - /api/mcp: a Bearer API key only (auth.APIKeyMiddleware, never the
+//     session cookie), behind an Origin check (the Origin host must equal the
+//     Host or be in CORS_ORIGINS). Not registered at all when MCP_ENABLED is
+//     false.
 //
 // Handlers translate between HTTP and the modules that own the data and never
 // own a rule themselves: a change to data another module owns is a call to

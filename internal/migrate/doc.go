@@ -18,6 +18,10 @@
 // the squashed baseline, then migrates); any other unknown history is
 // MigrationRefused. Pending Bun or River migrations are NeedsMigration, and
 // Ready is stored only after a leftover restore marker has been cleared.
+// restore_marker_test.go pins the marker rules
+// (TestDetermineState_RestoringMarkerTouchesNothing,
+// TestDetermineState_CleanupClearsBeforeReady,
+// TestRunMigrations_RefusesWhenMarkerAppears).
 //
 // A migration run applies the Bun migrations (internal/db/migrations) and
 // River's own under Bun's migration lock. A backup can only be restored within
