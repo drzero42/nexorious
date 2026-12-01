@@ -3,16 +3,14 @@
 //
 // Every Job kind is registered with internal/joblifecycle in
 // RegisterLifecycleKinds (lifecycle.go): which River kinds run its dispatch
-// and its items, how to build their args, its duplicate key (one active sync
-// per user and storefront, one import per user and source, one metadata
-// refresh in all) and which user its log lines name. A new kind is added
-// there; TestJobKindLogLinesNameTheirUser checks the log scope of each.
+// and its items, how to build their args, its duplicate key (whether a second
+// active Job of the kind is refused, and per what) and which user its log lines
+// name. A new kind is added there; TestJobKindLogLinesNameTheirUser checks the
+// log scope of each.
 //
-// Workers never write jobs.status, job_items.status, dispatch_complete or
-// river_job_id: they ask the module for a transition (StartDispatch, AddItems,
-// MarkDispatched, EndItem, NextStage, AwaitReview), and a refused transition
-// ends the River job cleanly. Library writes go through internal/usergame,
-// and External game writes through internal/externalgame.
+// A worker asks internal/joblifecycle for every Job and item transition, and a
+// refused transition ends the River job cleanly. Library writes go through
+// internal/usergame, and External game writes through internal/externalgame.
 //
 // The pipelines, by River kind:
 //

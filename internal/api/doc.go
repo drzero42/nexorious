@@ -15,13 +15,13 @@
 // and an Origin check, and is not registered when MCP is disabled.
 //
 // Echo v5 does not sort routes: register a static path before a parameterised
-// one that would match it (GET /sync/steam/status before GET /sync/:id).
+// one that would match it (GET /sync/steam/status before GET /sync/:id), or
+// the parameterised route answers it.
 //
-// Handlers translate between HTTP and the modules that own the data; they do
-// not own rules themselves. User-game changes go through internal/usergame
-// (httpError maps its errors to statuses), Job and item status through
-// internal/joblifecycle, External games through internal/externalgame, and
-// storefront Connections through internal/storefront. A failed database read
-// is logged and answered with dbError, a failed write with dbWriteError, so a
-// client that went away is not logged as a database failure.
+// Handlers translate between HTTP and the modules that own the data and never
+// own a rule themselves: a change to data another module owns is a call to
+// that module (usergame errors map to statuses in httpError). A failed database
+// read is answered with dbError, which logs a client that went away at Debug
+// rather than as a database failure; a failed write with dbWriteError, which
+// always logs at Error.
 package api
