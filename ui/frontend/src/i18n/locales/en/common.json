@@ -82,5 +82,8 @@
     "backups": "Backups",
     "maintenance": "Maintenance",
     "updates": "Updates"
+  },
+  "relativeTime": {
+    "justNow": "Just now"
   }
 }
