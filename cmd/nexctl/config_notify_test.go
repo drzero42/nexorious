@@ -35,8 +35,8 @@ func sampleChannels() []map[string]any {
 // sampleEventTypes returns a reusable list of event types.
 func sampleEventTypes() []map[string]any {
 	return []map[string]any{
-		{"type": "sync.completed", "scope": "user", "category": "sync", "label": "Sync completed", "default_on": true},
-		{"type": "import.completed", "scope": "user", "category": "import", "label": "Import completed", "default_on": false},
+		{"type": "sync.completed", "scope": "user", "category_id": "sync", "category": "Sync", "label": "Sync completed", "default_on": true},
+		{"type": "import.completed", "scope": "user", "category_id": "import_export", "category": "Import / Export", "label": "Import completed", "default_on": false},
 	}
 }
 
@@ -411,6 +411,29 @@ func TestNotifyEventsQuiet(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 2 || lines[0] != "sync.completed" || lines[1] != "import.completed" {
 		t.Errorf("quiet output = %q, want two bare type lines", out)
+	}
+}
+
+// The JSON output carries each category's stable ID next to its name, so
+// scripts need not match on the English name (#1591).
+func TestNotifyEventsJSONKeepsCategoryID(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/notifications/event-types", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(sampleEventTypes())
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	out, err := runConfigNotify(t, srv.URL, "config", "notify", "events", "--json")
+	if err != nil {
+		t.Fatalf("events --json: %v\n%s", err, out)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("unmarshal %q: %v", out, err)
+	}
+	if len(got) != 2 || got[1]["category_id"] != "import_export" || got[1]["category"] != "Import / Export" {
+		t.Errorf("json output = %v, want category_id and category on each event type", got)
 	}
 }
 

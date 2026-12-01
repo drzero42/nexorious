@@ -53,7 +53,7 @@ function AdminActivityPage() {
     }
   }, [currentUser, navigate]);
 
-  const [category, setCategory] = useState<string>(ALL);
+  const [categoryId, setCategoryId] = useState<string>(ALL);
   const [scope, setScope] = useState<string>(ALL);
   const [user, setUser] = useState<string>('');
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -71,20 +71,20 @@ function AdminActivityPage() {
 
   const typeOptions = useMemo(() => {
     const all = eventTypes ?? [];
-    return category === ALL ? all : all.filter((m) => m.category_id === category);
-  }, [eventTypes, category]);
+    return categoryId === ALL ? all : all.filter((m) => m.category_id === categoryId);
+  }, [eventTypes, categoryId]);
 
   const filters: AdminEventFilters = useMemo(() => {
     const range = dayRangeToUTC(since, until);
     return {
       type: typeFilter === ALL ? undefined : typeFilter,
-      categoryId: typeFilter === ALL && category !== ALL ? category : undefined,
+      categoryId: typeFilter === ALL && categoryId !== ALL ? categoryId : undefined,
       scope: scope === ALL ? undefined : (scope as 'user' | 'admin'),
       user: user.trim() || undefined,
       since: range.since,
       until: range.until,
     };
-  }, [typeFilter, category, scope, user, since, until]);
+  }, [typeFilter, categoryId, scope, user, since, until]);
 
   const rangeInverted = isRangeInverted(since, until);
 
@@ -108,9 +108,9 @@ function AdminActivityPage() {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <Select
-              value={category}
+              value={categoryId}
               onValueChange={(v) => {
-                setCategory(v);
+                setCategoryId(v);
                 setTypeFilter(ALL);
                 setExpanded(null);
               }}

@@ -44,11 +44,12 @@ type NotifyChannel struct {
 // EventType is one notification event type as returned by
 // GET /api/notifications/event-types.
 type EventType struct {
-	Type      string `json:"type"`
-	Scope     string `json:"scope"`
-	Category  string `json:"category"`
-	Label     string `json:"label"`
-	DefaultOn bool   `json:"default_on"`
+	Type       string `json:"type"`
+	Scope      string `json:"scope"`
+	CategoryID string `json:"category_id"`
+	Category   string `json:"category"`
+	Label      string `json:"label"`
+	DefaultOn  bool   `json:"default_on"`
 }
 
 // subscriptionsEnvelope is the wire envelope for GET/PUT /api/notifications/subscriptions
