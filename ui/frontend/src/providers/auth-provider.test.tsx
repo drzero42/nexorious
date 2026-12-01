@@ -6,7 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
 import { localStorageMock } from '@/test/setup';
 import { settingsKey, useSettings } from '@/hooks/use-settings';
-import { gameKeys } from '@/hooks/use-games';
+import { gameKeys, useUserGameGenres } from '@/hooks/use-games';
 import { AuthProvider, useAuth } from './auth-provider';
 
 // In test environment, NODE_ENV is 'test' so apiUrl defaults to '/api'
@@ -47,15 +47,22 @@ function TestConsumer() {
   );
 }
 
-// Shows the settings only while signed in, as the authenticated layout does.
-function SignedInSettings() {
+// Shows the signed-in user's data only while signed in, as the authenticated
+// layout does: their settings and something from their library.
+function SignedInData() {
   const { isAuthenticated } = useAuth();
-  return isAuthenticated ? <DealRegion /> : null;
+  return isAuthenticated ? <UserDataProbe /> : null;
 }
 
-function DealRegion() {
-  const { data } = useSettings();
-  return <div data-testid="deal-region">{data?.dealRegion ?? 'none'}</div>;
+function UserDataProbe() {
+  const { data: settings } = useSettings();
+  const { data: genres } = useUserGameGenres();
+  return (
+    <>
+      <div data-testid="deal-region">{settings?.dealRegion ?? 'none'}</div>
+      <div data-testid="genres">{genres?.join(',') ?? 'none'}</div>
+    </>
+  );
 }
 
 // Test component that throws when used outside provider
@@ -377,35 +384,43 @@ describe('AuthProvider', () => {
       expect(queryClient.getQueryData(gameKeys.lists())).toBeUndefined();
     });
 
-    it('shows the next user their own settings after a sign-out without a reload', async () => {
+    it('shows the next user their own data after a sign-out without a reload', async () => {
       const user = userEvent.setup();
+      const first = { region: 'DK', genres: ['RPG'], user: mockApiUser };
+      const second = {
+        region: 'US',
+        genres: ['Puzzle'],
+        user: { id: 'second-user-id', username: 'seconduser', is_admin: false },
+      };
+      let current = first;
       server.use(
         http.get(`${API_URL}/auth/me`, () =>
           HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 }),
         ),
-      );
-      let region = 'DK';
-      server.use(
         http.get(`${API_URL}/settings`, () =>
           HttpResponse.json({
-            deal_region: region,
+            deal_region: current.region,
             date_format: 'auto',
             theme: 'system',
             language: 'en',
           }),
         ),
-        http.post(`${API_URL}/auth/login`, () => HttpResponse.json(mockApiUser)),
+        http.get(`${API_URL}/user-games/genres`, () =>
+          HttpResponse.json({ genres: current.genres }),
+        ),
+        http.post(`${API_URL}/auth/login`, () => HttpResponse.json(current.user)),
         http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})),
       );
 
-      // The app's settings stale time, so a kept entry would be shown as is.
+      // Nothing goes stale during the test, so a kept entry would be shown
+      // as is rather than refetched.
       const queryClient = new QueryClient({
-        defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: false } },
+        defaultOptions: { queries: { staleTime: Infinity, retry: false } },
       });
       render(
         <AuthProvider>
           <TestConsumer />
-          <SignedInSettings />
+          <SignedInData />
         </AuthProvider>,
         { queryClient },
       );
@@ -417,14 +432,23 @@ describe('AuthProvider', () => {
       await waitFor(() => {
         expect(screen.getByTestId('deal-region')).toHaveTextContent('DK');
       });
+      await waitFor(() => {
+        expect(screen.getByTestId('genres')).toHaveTextContent('RPG');
+      });
 
       await user.click(screen.getByText('Logout'));
       await waitFor(() => {
         expect(screen.getByTestId('authenticated')).toHaveTextContent('not-authenticated');
       });
 
-      region = 'US';
+      current = second;
       await user.click(screen.getByText('Login'));
+      await waitFor(() => {
+        expect(screen.getByTestId('user')).toHaveTextContent('seconduser');
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('genres')).toHaveTextContent('Puzzle');
+      });
       await waitFor(() => {
         expect(screen.getByTestId('deal-region')).toHaveTextContent('US');
       });

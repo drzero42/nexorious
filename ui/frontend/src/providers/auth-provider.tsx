@@ -65,14 +65,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Ignore errors — the server clears the cookie; we clear local state regardless.
     }
     // The next user of this browser must not inherit this user's language or
-    // anything cached for them. The cache is cleared only once the signed-in
-    // pages are gone: clearing under them makes their queries refetch without a
-    // session, and the 401 reloads the page.
+    // anything cached for them. The cache is cleared after leaving the signed-in
+    // pages, so their queries are not refetched without a session. A poll that
+    // fires before then gets a 401 and reloads the page, which empties the
+    // cache too.
     followBrowserLanguage();
     setUser(null);
     setError(null);
-    await navigate({ to: '/login' });
-    queryClient.clear();
+    try {
+      await navigate({ to: '/login' });
+    } finally {
+      queryClient.clear();
+    }
   }, [navigate, queryClient]);
 
   const clearError = useCallback(() => setError(null), []);
