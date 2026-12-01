@@ -166,6 +166,7 @@ func (h *ChangelogHandler) setSeen(ctx context.Context, userID, version string) 
 		DealRegion:               defaultDealRegion,
 		DateFormat:               defaultDateFormat,
 		Theme:                    defaultTheme,
+		Language:                 defaultLanguage,
 		LastSeenChangelogVersion: &version,
 		CreatedAt:                now,
 		UpdatedAt:                now,

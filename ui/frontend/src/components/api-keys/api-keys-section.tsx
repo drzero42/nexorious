@@ -18,6 +18,7 @@ import { KeyRound, Plus, Trash2, Loader2 } from 'lucide-react';
 import { useApiKeys, useRevokeApiKey, useDateFormat } from '@/hooks';
 import type { ApiKey } from '@/api/auth';
 import { CreateApiKeyDialog } from './create-api-key-dialog';
+import { errorText } from '@/api/error-text';
 
 function isExpired(key: ApiKey): boolean {
   return key.expires_at !== null && new Date(key.expires_at).getTime() < Date.now();
@@ -36,7 +37,7 @@ export function ApiKeysSection() {
       await revokeApiKey.mutateAsync(toRevoke.id);
       toast.success(`Revoked "${toRevoke.name}"`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to revoke API key');
+      toast.error(errorText(err, 'Failed to revoke API key'));
     } finally {
       setToRevoke(null);
     }

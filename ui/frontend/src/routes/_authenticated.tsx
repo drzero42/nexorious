@@ -3,6 +3,7 @@ import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { RouteGuard } from '@/components/route-guard';
 import { ThemeSync } from '@/components/theme/theme-sync';
+import { LanguageSync } from '@/i18n/language-sync';
 import { Sidebar, MobileNav } from '@/components/navigation';
 import { useHealthStatus } from '@/hooks/use-health-status';
 import { useAdminHealthWarnings } from '@/hooks/use-admin-health-warnings';
@@ -36,6 +37,7 @@ export function AuthenticatedLayout() {
   return (
     <RouteGuard>
       <ThemeSync />
+      <LanguageSync />
       <div className="flex h-screen flex-col md:flex-row">
         <MobileNav />
         <Sidebar />

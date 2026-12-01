@@ -16,6 +16,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
 } from './connection';
+import { errorText } from '@/api/error-text';
 
 const gogAuthCodeSchema = z.object({
   authCode: z.string().trim().min(1, 'Enter the GOG URL or authorization code'),
@@ -60,7 +61,7 @@ export function GOGConnectionCard({
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to connect GOG';
+      const message = errorText(err, 'Failed to connect GOG');
       setError('authCode', { message });
       toast.error(message);
     }
@@ -72,7 +73,7 @@ export function GOGConnectionCard({
       toast.success('GOG disconnected');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect GOG');
+      toast.error(errorText(err, 'Failed to disconnect GOG'));
     }
   };
 

@@ -5,4 +5,6 @@ export interface Settings {
   dealRegion: string;
   dateFormat: DateFormatPref;
   theme: ThemePref;
+  /** "auto" or a language code; resolve it with `resolveSavedLanguage`. */
+  language: string;
 }

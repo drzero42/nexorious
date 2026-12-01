@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { QueryClient } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
+import { localStorageMock } from '@/test/setup';
+import { settingsKey } from '@/hooks/use-settings';
 import { AuthProvider, useAuth } from './auth-provider';
 
 // In test environment, NODE_ENV is 'test' so apiUrl defaults to '/api'
@@ -325,6 +328,57 @@ describe('AuthProvider', () => {
       });
 
       expect(screen.getByTestId('user')).toHaveTextContent('no-user');
+    });
+  });
+
+  describe('session end', () => {
+    it('drops the cached language and settings on logout', async () => {
+      const user = userEvent.setup();
+      server.use(http.get(`${API_URL}/auth/me`, () => HttpResponse.json(mockApiUser)));
+
+      // Default gcTime, so the seeded settings outlive having no observer.
+      const queryClient = new QueryClient();
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('authenticated');
+      });
+      expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('language');
+      queryClient.setQueryData(settingsKey, { language: 'es' });
+      expect(queryClient.getQueryData(settingsKey)).toBeDefined();
+
+      server.use(http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})));
+      await user.click(screen.getByText('Logout'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('not-authenticated');
+      });
+      // The next user of this browser must not inherit the saved language.
+      expect(localStorageMock.removeItem).toHaveBeenCalledWith('language');
+      expect(queryClient.getQueryData(settingsKey)).toBeUndefined();
+    });
+
+    it('drops the cached language when the session check finds no session', async () => {
+      server.use(
+        http.get(`${API_URL}/auth/me`, () =>
+          HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 }),
+        ),
+      );
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('loading')).toHaveTextContent('not-loading');
+      });
+      expect(localStorageMock.removeItem).toHaveBeenCalledWith('language');
     });
   });
 

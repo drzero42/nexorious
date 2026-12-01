@@ -33,6 +33,7 @@ import {
 import * as adminApi from '@/api/admin';
 import type { AdminUser, UserDeletionImpact } from '@/types';
 import { useDateFormat } from '@/hooks';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/admin/users/$id')({
   component: EditUserPage,
@@ -151,7 +152,7 @@ function EditUserPage() {
         setFormData(data);
         setOriginalData(data);
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to fetch user';
+        const errorMessage = errorText(err, 'Failed to fetch user');
         setError(errorMessage);
       } finally {
         setIsLoading(false);
@@ -209,7 +210,7 @@ function EditUserPage() {
 
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to update user';
+      const errorMessage = errorText(err, 'Failed to update user');
       setError(errorMessage);
     } finally {
       setIsSaving(false);
@@ -233,7 +234,7 @@ function EditUserPage() {
 
       setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to reset password';
+      const errorMessage = errorText(err, 'Failed to reset password');
       setError(errorMessage);
     } finally {
       setIsSaving(false);
@@ -253,7 +254,7 @@ function EditUserPage() {
       const impact = await adminApi.getUserDeletionImpact(user.id);
       setDeletionImpact(impact);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to get deletion impact';
+      const errorMessage = errorText(err, 'Failed to get deletion impact');
       setError(errorMessage);
       setShowDeleteDialog(false);
     } finally {
@@ -270,7 +271,7 @@ function EditUserPage() {
       toast.success('User deleted successfully');
       navigate({ to: '/admin/users' });
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to delete user';
+      const errorMessage = errorText(err, 'Failed to delete user');
       setError(errorMessage);
       setIsSaving(false);
     }

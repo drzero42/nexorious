@@ -1,10 +1,13 @@
 export type DateFormatPref = 'auto' | 'iso' | 'dmy' | 'mdy';
 
-export const DATE_FORMAT_OPTIONS: { value: DateFormatPref; label: string }[] = [
-  { value: 'auto', label: 'Auto (use browser locale)' },
-  { value: 'iso', label: 'YYYY-MM-DD' },
-  { value: 'dmy', label: 'DD-MM-YYYY' },
-  { value: 'mdy', label: 'MM-DD-YYYY' },
+// A fixed format is labelled with its pattern, which is not translated. Auto
+// has no pattern; its label is the `profile` catalog's
+// preferences.dateFormat.auto, resolved when shown.
+export const DATE_FORMAT_OPTIONS: { value: DateFormatPref; pattern?: string }[] = [
+  { value: 'auto' },
+  { value: 'iso', pattern: 'YYYY-MM-DD' },
+  { value: 'dmy', pattern: 'DD-MM-YYYY' },
+  { value: 'mdy', pattern: 'MM-DD-YYYY' },
 ];
 
 function toDate(value: string | number | Date | null | undefined): Date | null {

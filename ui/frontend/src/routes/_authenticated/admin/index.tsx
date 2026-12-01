@@ -10,6 +10,7 @@ import { Users, UserPlus, Shield, Gamepad2, CheckCircle, AlertCircle } from 'luc
 import * as adminApi from '@/api/admin';
 import type { AdminStatistics } from '@/types';
 import { useDateFormat } from '@/hooks';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/admin/')({
   head: () => ({ meta: [{ title: 'Admin | Nexorious' }] }),
@@ -58,7 +59,7 @@ function AdminDashboardPage() {
         const stats = await adminApi.getAdminStatistics();
         setStatistics(stats);
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to fetch statistics';
+        const errorMessage = errorText(err, 'Failed to fetch statistics');
         setError(errorMessage);
       } finally {
         setIsLoading(false);

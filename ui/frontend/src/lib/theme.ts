@@ -2,14 +2,14 @@ import { Monitor, Sun, Moon, type LucideIcon } from 'lucide-react';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 
-export interface ThemeOption {
+interface ThemeOption {
   value: ThemePref;
-  label: string;
   icon: LucideIcon;
 }
 
+// Labels are the `common` catalog's theme.<value>, resolved when shown.
 export const THEME_OPTIONS: ThemeOption[] = [
-  { value: 'system', label: 'System', icon: Monitor },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', icon: Monitor },
+  { value: 'light', icon: Sun },
+  { value: 'dark', icon: Moon },
 ];

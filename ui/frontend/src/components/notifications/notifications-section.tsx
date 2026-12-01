@@ -26,6 +26,7 @@ import {
 } from '@/hooks/use-notifications';
 import { useDateFormat } from '@/hooks';
 import { ChannelDialog } from './channel-dialog';
+import { errorText } from '@/api/error-text';
 import type { NotificationChannel } from '@/api/notifications';
 
 export function NotificationsSection() {
@@ -64,7 +65,7 @@ export function NotificationsSection() {
       await deleteChannel.mutateAsync(deleteTarget.id);
       toast.success('Channel deleted');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete channel');
+      toast.error(errorText(err, 'Failed to delete channel'));
     } finally {
       setDeleteTarget(null);
     }
@@ -77,7 +78,7 @@ export function NotificationsSection() {
     try {
       await putSubscriptions.mutateAsync(next);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update subscriptions');
+      toast.error(errorText(err, 'Failed to update subscriptions'));
     }
   };
 
@@ -86,7 +87,7 @@ export function NotificationsSection() {
       await resetSubscriptions.mutateAsync();
       toast.success('Subscriptions reset to defaults');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to reset subscriptions');
+      toast.error(errorText(err, 'Failed to reset subscriptions'));
     } finally {
       setResetDialogOpen(false);
     }

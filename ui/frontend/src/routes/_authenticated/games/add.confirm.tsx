@@ -29,6 +29,7 @@ import type { Platform } from '@/types/platform';
 import { OwnershipStatus, toGameId } from '@/types';
 import { setGameReturn } from '@/lib/game-return';
 import { SELECTED_GAME_STORAGE_KEY } from './add';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/games/add/confirm')({
   head: () => ({ meta: [{ title: 'Add Game | Nexorious' }] }),
@@ -580,7 +581,7 @@ function GameConfirmPage() {
         navigate({ to: '/games/$id', params: { id: userGame.id } });
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to add game';
+      const message = errorText(error, 'Failed to add game');
       toast.error(message);
       setIsSubmitting(false);
     }

@@ -23,6 +23,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
 } from './connection';
+import { errorText } from '@/api/error-text';
 
 const amazonRedirectSchema = z.object({
   redirectUrl: z.string().trim().min(1, 'Paste the address Amazon took you to'),
@@ -74,7 +75,7 @@ export function AmazonGamesConnectionCard({
       setLogin(await startMutation.mutateAsync());
       reset();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not start an Amazon sign-in');
+      toast.error(errorText(err, 'Could not start an Amazon sign-in'));
     }
   };
 
@@ -92,7 +93,7 @@ export function AmazonGamesConnectionCard({
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to connect Amazon Games';
+      const message = errorText(err, 'Failed to connect Amazon Games');
       setError('redirectUrl', { message });
       toast.error(message);
     }
@@ -104,7 +105,7 @@ export function AmazonGamesConnectionCard({
       toast.success('Amazon Games disconnected');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect Amazon Games');
+      toast.error(errorText(err, 'Failed to disconnect Amazon Games'));
     }
   };
 

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import * as syncApi from '@/api/sync';
 import { jobsKeys } from '@/hooks/use-jobs';
 import { SyncStorefront } from '@/types';
+import { errorText } from '@/api/error-text';
 import type {
   SyncConfig,
   SyncConfigUpdateData,
@@ -510,7 +511,7 @@ export function useSkipExternalGame() {
       queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
     },
     onError: (err: Error) => {
-      toast.error(err.message ?? 'Failed to skip game');
+      toast.error(errorText(err, 'Failed to skip game'));
     },
   });
 }
@@ -529,7 +530,7 @@ export function useUnskipExternalGame() {
       queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
     },
     onError: (err: Error) => {
-      toast.error(err.message ?? 'Failed to unskip game');
+      toast.error(errorText(err, 'Failed to unskip game'));
     },
   });
 }
@@ -545,7 +546,7 @@ export function useRetryFailedExternalGames() {
       queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
     },
     onError: (err: Error) => {
-      toast.error(err.message ?? 'Failed to retry failed games');
+      toast.error(errorText(err, 'Failed to retry failed games'));
     },
   });
 }
@@ -575,7 +576,7 @@ export function useRematchExternalGame() {
     onError: (err: Error) => {
       // The caller asks keep or remove and repeats the request.
       if (syncApi.isOrphanActionRequired(err)) return;
-      toast.error(err.message ?? 'Failed to rematch game');
+      toast.error(errorText(err, 'Failed to rematch game'));
     },
   });
 }

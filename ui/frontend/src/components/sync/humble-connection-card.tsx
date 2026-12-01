@@ -14,6 +14,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
 } from './connection';
+import { errorText } from '@/api/error-text';
 
 const humbleCredentialsSchema = z.object({
   sessionCookie: z.string().trim().min(1, 'Session cookie is required'),
@@ -59,7 +60,7 @@ export function HumbleConnectionCard({
       toast.success('Humble Bundle connected successfully');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to connect Humble Bundle');
+      toast.error(errorText(err, 'Failed to connect Humble Bundle'));
     }
   };
 
@@ -69,7 +70,7 @@ export function HumbleConnectionCard({
       toast.success('Humble Bundle disconnected');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect Humble Bundle');
+      toast.error(errorText(err, 'Failed to disconnect Humble Bundle'));
     }
   };
 

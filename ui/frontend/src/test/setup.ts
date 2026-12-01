@@ -3,6 +3,8 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, afterAll, vi } from 'vitest';
 import type React from 'react';
 import { server } from './mocks/server';
+// The real English catalog, so text queries match the English strings.
+import '@/i18n';
 
 // Establish API mocking before all tests
 beforeAll(() => {

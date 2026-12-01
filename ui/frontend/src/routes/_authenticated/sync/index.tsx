@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPPORTED_SYNC_STOREFRONTS, SyncStorefront, SyncFrequency } from '@/types';
+import { errorText } from '@/api/error-text';
 import type { SyncConfig } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/sync/')({
@@ -150,7 +151,7 @@ export function SyncPage() {
       await triggerSync(storefront);
       toast.success(`${storefront} sync started successfully`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to trigger sync';
+      const message = errorText(err, 'Failed to trigger sync');
       toast.error(message);
       throw err;
     }

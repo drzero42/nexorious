@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as settingsApi from '@/api/settings';
 import type { Settings } from '@/types/settings';
 
-const settingsKey = ['settings'] as const;
+export const settingsKey = ['settings'] as const;
 
 export function useSettings() {
   return useQuery<Settings, Error>({
