@@ -13,7 +13,7 @@ Renovate runs two scripts as `postUpgradeTasks` (both are in the self-hosted `al
 - `nix/update-go-vendor-hash.sh` on every gomod update, so a Go PR (including a rebase) arrives with `goVendorHash` recomputed in the same commit. See [nix.md](nix.md).
 - `ui/frontend/scripts/regen-route-tree.sh` on TanStack Router updates, so a router bump's PR arrives with the regenerated `routeTree.gen.ts`. The script also works by hand.
 
-No workflow pushes to Renovate branches; `nix.yaml` only verifies.
+No workflow pushes to Renovate branches; the `Nix Build` job in `test.yaml` only verifies.
 
 ## Same-ecosystem conflicts
 

@@ -15,10 +15,11 @@ concurrency:
 
 jobs:
   # Detect which areas a pull request touches so the heavy suites below only
-  # run when relevant. On push-to-main we validate everything. The `CI Gate`
-  # job aggregates the results and is the single required status check —
-  # individual suites report "skipped" for untouched areas, which the gate
-  # treats as a pass.
+  # run when relevant. On push to main (a merged PR) the Go, frontend and Helm
+  # suites validate everything; the Nix build stays path-filtered there too,
+  # against the commit before the merge. The `CI Gate` job aggregates the
+  # results and is the required status check — individual suites report
+  # "skipped" for untouched areas, which the gate treats as a pass.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
@@ -26,46 +27,79 @@ jobs:
       go: ${{ steps.filter.outputs.go }}
       frontend: ${{ steps.filter.outputs.frontend }}
       helm: ${{ steps.filter.outputs.helm }}
+      nix: ${{ steps.filter.outputs.nix }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          # Full history so the PR base commit is present for the diff below.
+          # Full history so the base commit is present for the diff below.
           fetch-depth: 0
 
       - name: Determine changed areas
         id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
           go=false
           frontend=false
           helm=false
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            # push to main — validate all.
+          nix=false
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="$PR_BASE_SHA"
+          else
+            # push to main — validate all suites except the Nix build.
             go=true
             frontend=true
             helm=true
-          else
-            BASE='${{ github.event.pull_request.base.sha }}'
-            CHANGED="$(git diff --name-only "$BASE" HEAD)"
-            echo "Changed files:"
-            echo "$CHANGED"
-            while IFS= read -r f; do
-              [ -z "$f" ] && continue
-              case "$f" in
-                # CI / build infra changes re-validate everything.
-                .github/*) go=true; frontend=true; helm=true ;;
-                *.go|go.mod|go.sum|.golangci.yml|internal/db/migrations/*) go=true ;;
-                ui/frontend/*) frontend=true ;;
-                deploy/helm/*) helm=true ;;
-              esac
-            done <<< "$CHANGED"
+            BASE="$PUSH_BEFORE_SHA"
           fi
-          echo "Resolved areas: go=$go frontend=$frontend helm=$helm"
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            # No usable base to diff against: build everything.
+            echo "Base commit $BASE not found; validating everything."
+            go=true
+            frontend=true
+            helm=true
+            nix=true
+            CHANGED=""
+          else
+            CHANGED="$(git diff --name-only "$BASE" HEAD)"
+          fi
+          echo "Changed files:"
+          echo "$CHANGED"
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              # This workflow and its composite action re-validate everything.
+              # Other files under .github/ cannot affect these suites.
+              .github/workflows/test.yaml|.github/actions/*)
+                go=true; frontend=true; helm=true; nix=true ;;
+              # Everything the Go build and Go tests read: source, migrations,
+              # testdata fixtures, and the pages (ui/ui.go) and guides
+              # (docs/embed.go) embedded into the binary.
+              *.go|go.mod|go.sum|.golangci.yml|cmd/*|internal/*) go=true ;;
+              docs/user-guide.md|docs/admin-guide.md) go=true ;;
+              ui/frontend/*) frontend=true ;;
+              ui/*) go=true ;;
+              deploy/helm/*) helm=true ;;
+            esac
+            # Inputs that can break the Nix build while every other suite
+            # passes: the Go vendor hash and toolchain pin, the frontend's npm
+            # deps and build script (run under nixpkgs' Node), the nile patch
+            # nix/package.nix applies, and the flake itself.
+            case "$f" in
+              go.mod|go.sum|ui/frontend/package.json|ui/frontend/package-lock.json|deploy/docker/nile/*|nix/*|flake.nix|flake.lock)
+                nix=true ;;
+            esac
+          done <<< "$CHANGED"
+          echo "Resolved areas: go=$go frontend=$frontend helm=$helm nix=$nix"
           {
             echo "go=$go"
             echo "frontend=$frontend"
             echo "helm=$helm"
+            echo "nix=$nix"
           } >> "$GITHUB_OUTPUT"
 
   # PR-only: on push to main, race.yaml runs the same suite under -race (and
@@ -236,10 +270,43 @@ jobs:
           grep -q '^kind: Cluster$' /tmp/cnpg.yaml
           grep -q 'name: nexorious-postgresql-app$' /tmp/cnpg.yaml
 
-  # Single required status check. Passes when every suite either succeeded or
-  # was skipped (area untouched); fails if any suite failed or was cancelled.
-  # Branch protection requires only this job, so path-skipped suites never
-  # block a merge.
+  nix-build:
+    name: Nix Build
+    needs: changes
+    if: needs.changes.outputs.nix == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Verify only: nothing here pushes to the PR branch. Renovate updates
+      # goVendorHash itself (postUpgradeTasks → nix/update-go-vendor-hash.sh);
+      # for a hand-made go.mod/go.sum change, run that script and commit.
+      - name: Build packages
+        run: |
+          set +e
+          # Build both the server and the client. They share one vendorHash
+          # (flake.nix → goVendorHash), so building both here guards the client
+          # too — nothing else in CI/release builds .#nexctl via Nix.
+          nix build .#nexorious .#nexctl 2>&1 | tee /tmp/nix-build.log
+          BUILD_EXIT=${PIPESTATUS[0]}
+          set -e
+          if [ "$BUILD_EXIT" -ne 0 ] && grep -q "hash mismatch" /tmp/nix-build.log; then
+            echo "::error file=flake.nix::goVendorHash is stale. Run ./nix/update-go-vendor-hash.sh and commit flake.nix."
+          fi
+          exit "$BUILD_EXIT"
+
+  # Required status check. Passes when every suite either succeeded or was
+  # skipped (area untouched); fails if any suite failed or was cancelled.
+  # Branch protection requires this job rather than the suites, so path-skipped
+  # suites never block a merge. (The ruleset also requires PR Commit Message's
+  # "Parse squash commit message", which runs outside this workflow.)
   ci-gate:
     name: CI Gate
     needs:
@@ -249,6 +316,7 @@ jobs:
       - frontend-tests
       - frontend-checks
       - helm-lint
+      - nix-build
     if: always()
     runs-on: ubuntu-latest
     steps:

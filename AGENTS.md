@@ -188,7 +188,7 @@ Hooks enforce the quality bar (zero Go build/`golangci-lint` errors, zero `npm r
 
 ### Nix
 
-After any `go.mod` / `go.sum` change, run `./nix/update-go-vendor-hash.sh` and commit the updated `goVendorHash` in `flake.nix`; the `Nix Build` workflow fails on a stale hash. Details: [docs/agents/nix.md](docs/agents/nix.md).
+After any `go.mod` / `go.sum` change, run `./nix/update-go-vendor-hash.sh` and commit the updated `goVendorHash` in `flake.nix`; the `Nix Build` job fails `CI Gate` on a stale hash. Details: [docs/agents/nix.md](docs/agents/nix.md).
 
 ## Agent skills
 
