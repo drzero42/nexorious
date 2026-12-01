@@ -202,12 +202,8 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 			if err != nil {
 				return nil, acquireError(err)
 			}
-			if _, err := tx.NewRaw(
-				`INSERT INTO changes (id, job_id, user_id, external_game_id, user_game_id, change_type, title, created_at)
-				 VALUES (?, ?, ?, NULL, ?, ?, ?, now())`,
-				uuid.NewString(), item.JobID, item.UserID, res.UserGameID, importChangeType(res), item.SourceTitle,
-			).Exec(ctx); err != nil {
-				return nil, fmt.Errorf("insert change: %w", err)
+			if err := insertImportChange(ctx, tx, item, res); err != nil {
+				return nil, err
 			}
 			return json.Marshal(map[string]any{
 				"game_id":         gd.IGDBID,
