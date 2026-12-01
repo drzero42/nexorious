@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useCollectionStats, gameKeys } from '@/hooks';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,17 +27,32 @@ import { NotificationsSection } from '@/components/notifications/notifications-s
 import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
 import { PreferencesSection } from '@/components/profile/preferences-section';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/profile')({
-  head: () => ({ meta: [{ title: 'Profile | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('pageTitle', { ns: 'profile' }) }] }),
   component: ProfilePage,
 });
 
+// The word typed to confirm clearing the library. It is compared against the
+// input, so it is the same in every language.
+const CLEAR_CONFIRM_WORD = 'DELETE';
+
+const strongMarkup = { strong: <strong /> };
+
 interface PasswordStrength {
   score: number;
-  label: string;
+  level: 'weak' | 'medium' | 'strong';
   color: string;
 }
+
+type UsernameError = 'tooShort' | 'taken' | 'checkFailed';
+
+// A password-form failure: a validation rule that failed, or the error the
+// server returned. Turned into text when rendered.
+type PasswordFailure =
+  | { kind: 'validation'; reason: 'required' | 'mismatch' | 'tooShort' | 'unchanged' }
+  | { kind: 'api'; err: unknown };
 
 function calculatePasswordStrength(password: string): PasswordStrength {
   let score = 0;
@@ -49,9 +64,9 @@ function calculatePasswordStrength(password: string): PasswordStrength {
   if (/[0-9]/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
 
-  if (score <= 2) return { score, label: 'Weak', color: 'bg-red-500' };
-  if (score <= 4) return { score, label: 'Medium', color: 'bg-yellow-500' };
-  return { score, label: 'Strong', color: 'bg-green-500' };
+  if (score <= 2) return { score, level: 'weak', color: 'bg-red-500' };
+  if (score <= 4) return { score, level: 'medium', color: 'bg-yellow-500' };
+  return { score, level: 'strong', color: 'bg-green-500' };
 }
 
 function ProfilePageSkeleton() {
@@ -84,7 +99,7 @@ function ProfilePage() {
   const [newUsername, setNewUsername] = useState(user?.username ?? '');
   const [isCheckingUsername, setIsCheckingUsername] = useState(false);
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
-  const [usernameError, setUsernameError] = useState('');
+  const [usernameError, setUsernameError] = useState<UsernameError | null>(null);
   const [isSubmittingUsername, setIsSubmittingUsername] = useState(false);
 
   // Password state
@@ -94,7 +109,7 @@ function ProfilePage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
+  const [passwordFailure, setPasswordFailure] = useState<PasswordFailure | null>(null);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
 
   // Derived values
@@ -121,7 +136,7 @@ function ProfilePage() {
       setClearConfirmText('');
       void navigate({ to: '/games' });
     } catch (err) {
-      toast.error(errorText(err, 'Failed to clear library'));
+      toast.error(errorText(err, t('clearDialog.failed')));
     } finally {
       setIsClearing(false);
     }
@@ -132,13 +147,13 @@ function ProfilePage() {
     async (username: string) => {
       if (!username || !user || username === user.username) {
         setUsernameAvailable(null);
-        setUsernameError('');
+        setUsernameError(null);
         return;
       }
 
       if (username.length < 3) {
         setUsernameAvailable(false);
-        setUsernameError('Username must be at least 3 characters');
+        setUsernameError('tooShort');
         return;
       }
 
@@ -146,10 +161,10 @@ function ProfilePage() {
       try {
         const result = await authApi.checkUsernameAvailability(username);
         setUsernameAvailable(result.available);
-        setUsernameError(result.available ? '' : 'Username is already taken');
+        setUsernameError(result.available ? null : 'taken');
       } catch {
         setUsernameAvailable(false);
-        setUsernameError('Error checking username availability');
+        setUsernameError('checkFailed');
       } finally {
         setIsCheckingUsername(false);
       }
@@ -176,53 +191,51 @@ function ProfilePage() {
     setIsSubmittingUsername(true);
     try {
       await authApi.changeUsername(newUsername);
-      toast.success('Username updated successfully! Please log in again.');
+      toast.success(t('account.updated'));
       // After username change, we need to re-login since the session might be invalidated
       setTimeout(() => {
         void logout();
       }, 1500);
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to update username');
-      toast.error(errorMessage);
+      toast.error(errorText(err, t('account.updateFailed')));
     } finally {
       setIsSubmittingUsername(false);
     }
   };
 
   const handlePasswordSubmit = async () => {
-    setPasswordError('');
+    setPasswordFailure(null);
 
     // Validation
     if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordError('All password fields are required');
+      setPasswordFailure({ kind: 'validation', reason: 'required' });
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match');
+      setPasswordFailure({ kind: 'validation', reason: 'mismatch' });
       return;
     }
 
     if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters');
+      setPasswordFailure({ kind: 'validation', reason: 'tooShort' });
       return;
     }
 
     if (currentPassword === newPassword) {
-      setPasswordError('New password must be different from current password');
+      setPasswordFailure({ kind: 'validation', reason: 'unchanged' });
       return;
     }
 
     setIsSubmittingPassword(true);
     try {
       await authApi.changePassword(currentPassword, newPassword);
-      toast.success('Password changed successfully! Please log in again.');
+      toast.success(t('password.changed'));
       setTimeout(() => {
         void logout();
       }, 1500);
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to change password');
-      setPasswordError(errorMessage);
+      setPasswordFailure({ kind: 'api', err });
     } finally {
       setIsSubmittingPassword(false);
     }
@@ -232,12 +245,18 @@ function ProfilePage() {
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
-    setPasswordError('');
+    setPasswordFailure(null);
   };
 
   if (!user) {
     return <ProfilePageSkeleton />;
   }
+
+  const passwordError = !passwordFailure
+    ? ''
+    : passwordFailure.kind === 'api'
+      ? errorText(passwordFailure.err, t('password.changeFailed'))
+      : t(`password.errors.${passwordFailure.reason}`);
 
   const isUsernameChanged = newUsername !== user.username;
   const canSubmitUsername =
@@ -255,10 +274,8 @@ function ProfilePage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold">Profile Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account information and security settings
-        </p>
+        <h1 className="text-2xl font-bold">{t('header.title')}</h1>
+        <p className="text-muted-foreground">{t('header.description')}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -269,14 +286,14 @@ function ProfilePage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <User className="h-5 w-5" />
-                Account Information
+                {t('account.title')}
               </CardTitle>
-              <CardDescription>Update your username</CardDescription>
+              <CardDescription>{t('account.description')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Current Username Display */}
               <div>
-                <Label>Current Username</Label>
+                <Label>{t('account.currentUsername')}</Label>
                 <div className="mt-1 rounded-md border bg-muted/50 p-3 font-medium">
                   {user.username}
                 </div>
@@ -284,14 +301,14 @@ function ProfilePage() {
 
               {/* New Username Input */}
               <div>
-                <Label htmlFor="newUsername">New Username</Label>
+                <Label htmlFor="newUsername">{t('account.newUsername')}</Label>
                 <div className="relative mt-1">
                   <Input
                     id="newUsername"
                     type="text"
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
-                    placeholder="Enter new username"
+                    placeholder={t('account.newUsernamePlaceholder')}
                     className={
                       usernameAvailable === true
                         ? 'border-green-500 pr-10'
@@ -313,11 +330,13 @@ function ProfilePage() {
                   </div>
                 </div>
                 {usernameError && (
-                  <p className="mt-2 text-sm text-red-600 dark:text-red-400">{usernameError}</p>
+                  <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+                    {t(`account.errors.${usernameError}`)}
+                  </p>
                 )}
                 {usernameAvailable === true && (
                   <p className="mt-2 text-sm text-green-600 dark:text-green-400">
-                    Username is available
+                    {t('account.available')}
                   </p>
                 )}
               </div>
@@ -325,7 +344,7 @@ function ProfilePage() {
               {/* Update Username Button */}
               <Button onClick={handleUsernameSubmit} disabled={!canSubmitUsername}>
                 {isSubmittingUsername && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Update Username
+                {t('account.update')}
               </Button>
             </CardContent>
           </Card>
@@ -333,20 +352,20 @@ function ProfilePage() {
           {/* Password & Security Section */}
           <Card>
             <CardHeader>
-              <CardTitle>Password & Security</CardTitle>
-              <CardDescription>Change your password</CardDescription>
+              <CardTitle>{t('password.title')}</CardTitle>
+              <CardDescription>{t('password.description')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Current Password */}
               <div>
-                <Label htmlFor="currentPassword">Current Password</Label>
+                <Label htmlFor="currentPassword">{t('password.current')}</Label>
                 <div className="relative mt-1">
                   <Input
                     id="currentPassword"
                     type={showCurrentPassword ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Enter current password"
+                    placeholder={t('password.currentPlaceholder')}
                     className="pr-10"
                   />
                   <button
@@ -354,7 +373,7 @@ function ProfilePage() {
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                     className="absolute inset-y-0 right-0 flex items-center pr-3"
                     aria-label={
-                      showCurrentPassword ? 'Hide current password' : 'Show current password'
+                      showCurrentPassword ? t('password.hideCurrent') : t('password.showCurrent')
                     }
                   >
                     {showCurrentPassword ? (
@@ -368,21 +387,21 @@ function ProfilePage() {
 
               {/* New Password */}
               <div>
-                <Label htmlFor="newPassword">New Password</Label>
+                <Label htmlFor="newPassword">{t('password.new')}</Label>
                 <div className="relative mt-1">
                   <Input
                     id="newPassword"
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
+                    placeholder={t('password.newPlaceholder')}
                     className="pr-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     className="absolute inset-y-0 right-0 flex items-center pr-3"
-                    aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                    aria-label={showNewPassword ? t('password.hideNew') : t('password.showNew')}
                   >
                     {showNewPassword ? (
                       <EyeOff className="h-5 w-5 text-muted-foreground" />
@@ -398,7 +417,7 @@ function ProfilePage() {
                     <div className="flex items-center gap-2">
                       <Progress value={(passwordStrength.score / 6) * 100} className="h-2 flex-1" />
                       <span className="text-sm text-muted-foreground">
-                        {passwordStrength.label}
+                        {t(`password.strength.${passwordStrength.level}`)}
                       </span>
                     </div>
                   </div>
@@ -407,14 +426,14 @@ function ProfilePage() {
 
               {/* Confirm New Password */}
               <div>
-                <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                <Label htmlFor="confirmPassword">{t('password.confirm')}</Label>
                 <div className="relative mt-1">
                   <Input
                     id="confirmPassword"
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
+                    placeholder={t('password.confirmPlaceholder')}
                     className={
                       confirmPassword
                         ? passwordsMatch
@@ -428,7 +447,7 @@ function ProfilePage() {
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute inset-y-0 right-0 flex items-center pr-3"
                     aria-label={
-                      showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                      showConfirmPassword ? t('password.hideConfirm') : t('password.showConfirm')
                     }
                   >
                     {showConfirmPassword ? (
@@ -440,7 +459,7 @@ function ProfilePage() {
                 </div>
                 {confirmPassword && !passwordsMatch && (
                   <p className="mt-2 text-sm text-red-600 dark:text-red-400">
-                    Passwords do not match
+                    {t('password.mismatch')}
                   </p>
                 )}
               </div>
@@ -461,10 +480,10 @@ function ProfilePage() {
                   variant="destructive"
                 >
                   {isSubmittingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Change Password
+                  {t('password.change')}
                 </Button>
                 <Button onClick={resetPasswordForm} variant="outline" type="button">
-                  Cancel
+                  {t('cancel', { ns: 'common' })}
                 </Button>
               </div>
             </CardContent>
@@ -484,23 +503,23 @@ function ProfilePage() {
         <div className="hidden lg:block">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm">Username Requirements</CardTitle>
+              <CardTitle className="text-sm">{t('requirements.username')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <ul className="space-y-1 text-xs text-muted-foreground">
-                <li>3-100 characters long</li>
-                <li>Letters, numbers, underscore only</li>
-                <li>No spaces or special characters</li>
-                <li>Must be unique</li>
+                <li>{t('requirements.usernameLength')}</li>
+                <li>{t('requirements.usernameCharacters')}</li>
+                <li>{t('requirements.usernameNoSpaces')}</li>
+                <li>{t('requirements.usernameUnique')}</li>
               </ul>
 
               <div>
-                <h4 className="mb-2 text-sm font-semibold">Password Requirements</h4>
+                <h4 className="mb-2 text-sm font-semibold">{t('requirements.password')}</h4>
                 <ul className="space-y-1 text-xs text-muted-foreground">
-                  <li>Minimum 8 characters</li>
-                  <li>At least one uppercase letter</li>
-                  <li>At least one number</li>
-                  <li>Special character recommended</li>
+                  <li>{t('requirements.passwordLength')}</li>
+                  <li>{t('requirements.passwordUppercase')}</li>
+                  <li>{t('requirements.passwordNumber')}</li>
+                  <li>{t('requirements.passwordSpecial')}</li>
                 </ul>
               </div>
             </CardContent>
@@ -513,18 +532,20 @@ function ProfilePage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
             <Trash2 className="h-5 w-5" />
-            Danger Zone
+            {t('dangerZone.title')}
           </CardTitle>
-          <CardDescription>These actions are permanent and cannot be undone.</CardDescription>
+          <CardDescription>{t('dangerZone.description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium">Clear Library</p>
-              <p className="text-sm text-muted-foreground">Remove all games from your library.</p>
+              <p className="font-medium">{t('dangerZone.clearLibrary')}</p>
+              <p className="text-sm text-muted-foreground">
+                {t('dangerZone.clearLibraryDescription')}
+              </p>
             </div>
             <Button variant="destructive" onClick={() => setIsClearDialogOpen(true)}>
-              Clear Library
+              {t('dangerZone.clearLibrary')}
             </Button>
           </div>
         </CardContent>
@@ -541,23 +562,37 @@ function ProfilePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Clear Library</DialogTitle>
+            <DialogTitle>{t('clearDialog.title')}</DialogTitle>
             <DialogDescription>
-              This will permanently remove all{' '}
-              <strong>
-                {stats?.totalGames ?? '?'} game{stats?.totalGames === 1 ? '' : 's'}
-              </strong>{' '}
-              from your library. This cannot be undone.
+              {stats?.totalGames === undefined ? (
+                <Trans
+                  t={t}
+                  i18nKey="clearDialog.descriptionUnknownCount"
+                  components={strongMarkup}
+                />
+              ) : (
+                <Trans
+                  t={t}
+                  i18nKey="clearDialog.description"
+                  count={stats.totalGames}
+                  components={strongMarkup}
+                />
+              )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              Type <strong>DELETE</strong> to confirm:
+              <Trans
+                t={t}
+                i18nKey="clearDialog.confirmPrompt"
+                values={{ word: CLEAR_CONFIRM_WORD }}
+                components={strongMarkup}
+              />
             </p>
             <Input
               value={clearConfirmText}
               onChange={(e) => setClearConfirmText(e.target.value)}
-              placeholder="Type DELETE to confirm"
+              placeholder={t('clearDialog.confirmPlaceholder', { word: CLEAR_CONFIRM_WORD })}
               autoComplete="off"
             />
           </div>
@@ -569,20 +604,20 @@ function ProfilePage() {
                 setClearConfirmText('');
               }}
             >
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button
               variant="destructive"
-              disabled={clearConfirmText !== 'DELETE' || isClearing}
+              disabled={clearConfirmText !== CLEAR_CONFIRM_WORD || isClearing}
               onClick={handleClearLibrary}
             >
               {isClearing ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Clearing...
+                  {t('clearDialog.clearing')}
                 </>
               ) : (
-                'Clear Library'
+                t('clearDialog.clear')
               )}
             </Button>
           </DialogFooter>
