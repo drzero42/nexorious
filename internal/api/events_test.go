@@ -61,6 +61,7 @@ type eventsListResp struct {
 	Events []struct {
 		ID            string          `json:"id"`
 		Type          string          `json:"type"`
+		CategoryID    string          `json:"category_id"`
 		Category      string          `json:"category"`
 		Scope         string          `json:"scope"`
 		OccurredAt    time.Time       `json:"occurred_at"`
@@ -226,6 +227,14 @@ func TestAdminEvents_Filters(t *testing.T) {
 	if r := get("?type=" + notify.TypeImportCompleted); len(r.Events) != 1 || r.Events[0].ID != "evt-imp" {
 		t.Errorf("type filter wrong: %+v", r.Events)
 	}
+	if r := get("?category_id=" + notify.CategoryBackups); len(r.Events) != 1 || r.Events[0].ID != "evt-bkp" ||
+		r.Events[0].CategoryID != notify.CategoryBackups || r.Events[0].Category != "Backups" {
+		t.Errorf("category_id filter wrong: %+v", r.Events)
+	}
+	if r := get("?category_id=no_such_category"); len(r.Events) != 0 {
+		t.Errorf("unknown category_id should match nothing: %+v", r.Events)
+	}
+	// The display-name filter predates category_id and must keep working.
 	if r := get("?category=Backups"); len(r.Events) != 1 || r.Events[0].ID != "evt-bkp" {
 		t.Errorf("category filter wrong: %+v", r.Events)
 	}

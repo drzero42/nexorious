@@ -1,6 +1,7 @@
 export interface AdminEvent {
   id: string;
   type: string;
+  categoryId: string;
   category: string;
   scope: 'user' | 'admin';
   occurredAt: string;
@@ -18,7 +19,7 @@ export interface AdminEventListResponse {
 
 export interface AdminEventFilters {
   type?: string;
-  category?: string;
+  categoryId?: string;
   scope?: 'user' | 'admin';
   user?: string;
   since?: string;

@@ -97,10 +97,10 @@ export function NotificationsSection() {
     }
   };
 
-  // Group event types by category
+  // Group event types by category ID
   const categorised = eventTypes
     ? eventTypes.reduce<Record<string, typeof eventTypes>>((acc, et) => {
-        const cat = et.category;
+        const cat = et.category_id;
         if (!acc[cat]) acc[cat] = [];
         acc[cat].push(et);
         return acc;
@@ -200,10 +200,10 @@ export function NotificationsSection() {
               </div>
             ) : (
               <div className="space-y-6">
-                {Object.entries(categorised).map(([category, types]) => (
-                  <div key={category}>
+                {Object.entries(categorised).map(([categoryId, types]) => (
+                  <div key={categoryId}>
                     <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {categoryName(category)}
+                      {categoryName(types[0])}
                     </h4>
                     <div className="space-y-3">
                       {types.map((et) => {
