@@ -125,7 +125,6 @@
     "tags": "Tags",
     "createFirst": "Create some tags first to use them here.",
     "selectAll": "Select All",
-    "clear": "Clear",
     "selectedHeading": "Selected ({{count}})",
     "availableHeading": "Available ({{count}})",
     "gameCount_one": "{{count}} game",
