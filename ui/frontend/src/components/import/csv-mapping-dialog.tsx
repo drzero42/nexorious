@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { PlayStatusSelectItems } from '@/components/status-select-items';
 import {
   Dialog,
@@ -26,19 +27,22 @@ import { emptyCsvMapping, initStatusValueMap, availableHeaders } from './csv-map
 // shadcn Select cannot hold an empty-string value, so "no column" uses a sentinel.
 const NONE = '__none__';
 
+// Labels are csvMapping.field.<key> in the sync catalog.
 const OPTIONAL_FIELDS = [
-  { key: 'igdb_id', label: 'IGDB ID' },
-  { key: 'platform', label: 'Platform' },
-  { key: 'storefront', label: 'Storefront' },
-  { key: 'rating', label: 'Rating' },
-  { key: 'notes', label: 'Notes' },
-  { key: 'acquired_date', label: 'Acquired date' },
-  { key: 'hours_played', label: 'Hours played' },
-  { key: 'tags', label: 'Tags' },
-  { key: 'loved', label: 'Loved' },
+  'igdb_id',
+  'platform',
+  'storefront',
+  'rating',
+  'notes',
+  'acquired_date',
+  'hours_played',
+  'tags',
+  'loved',
 ] as const;
 
-type OptionalKey = (typeof OPTIONAL_FIELDS)[number]['key'];
+type OptionalKey = (typeof OPTIONAL_FIELDS)[number];
+
+const RATING_SCALES = [5, 10, 100] as const;
 
 interface CsvMappingDialogProps {
   open: boolean;
@@ -83,6 +87,7 @@ interface CsvMappingFormProps {
 }
 
 function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMappingFormProps) {
+  const { t } = useTranslation('sync');
   const [mapping, setMapping] = useState<CsvMapping>(
     () => inspect.suggested_mapping ?? emptyCsvMapping(),
   );
@@ -121,11 +126,11 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
     onChange: (raw: string) => void,
   ) => (
     <Select value={value || NONE} onValueChange={onChange}>
-      <SelectTrigger id={id} aria-label={`${label} column`}>
-        <SelectValue placeholder="— none —" />
+      <SelectTrigger id={id} aria-label={t('csvMapping.columnAria', { field: label })}>
+        <SelectValue placeholder={t('csvMapping.none')} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NONE}>— none —</SelectItem>
+        <SelectItem value={NONE}>{t('csvMapping.none')}</SelectItem>
         {availableHeaders(inspect.headers, mapping, value).map((h) => (
           <SelectItem key={h} value={h}>
             {h}
@@ -135,24 +140,37 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
     </Select>
   );
 
+  const titleSelect = columnSelect(
+    'csv-title',
+    t('csvMapping.field.title'),
+    mapping.columns.title,
+    (raw) => setColumn('title', raw),
+  );
+  const statusSelect = columnSelect(
+    'csv-status',
+    t('csvMapping.field.status'),
+    mapping.status.column,
+    handleStatusColumn,
+  );
+
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Import CSV</DialogTitle>
+        <DialogTitle>{t('csvMapping.title')}</DialogTitle>
         <DialogDescription>
-          {inspect.row_count} rows detected. Map your CSV columns to Nexorious fields.
+          {t('csvMapping.rowsDetected', { count: inspect.row_count })}
         </DialogDescription>
       </DialogHeader>
 
       <div className="space-y-5">
         <div className="grid grid-cols-2 items-center gap-2">
-          <Label htmlFor="csv-format">Preset</Label>
+          <Label htmlFor="csv-format">{t('csvMapping.preset')}</Label>
           <Select value={format} onValueChange={setFormat}>
-            <SelectTrigger id="csv-format" aria-label="Preset">
+            <SelectTrigger id="csv-format" aria-label={t('csvMapping.preset')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="generic">Generic CSV</SelectItem>
+              <SelectItem value="generic">{t('csvMapping.genericCsv')}</SelectItem>
               {presets.map((p) => (
                 <SelectItem key={p.slug} value={p.slug}>
                   {p.name}
@@ -164,50 +182,52 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
 
         {isPreset && (
           <p className="text-sm text-muted-foreground">
-            {isAutoDetected && 'Detected automatically. '}
-            Columns, play-status, platforms, ratings and dates are mapped automatically by the{' '}
-            {presets.find((p) => p.slug === format)?.name ?? format} preset.
-            {isAutoDetected && ' Switch the Preset above to Generic CSV to map columns yourself.'}
+            {t(isAutoDetected ? 'csvMapping.presetDetected' : 'csvMapping.presetMapped', {
+              preset: presets.find((p) => p.slug === format)?.name ?? format,
+            })}
           </p>
         )}
 
         {!isPreset && (
           <section className="space-y-3">
-            <h4 className="text-sm font-semibold">1 · Map columns</h4>
+            <h4 className="text-sm font-semibold">{t('csvMapping.mapColumns')}</h4>
 
             <div className="grid grid-cols-2 items-center gap-2">
               <Label htmlFor="csv-title">
-                Title <span className="text-red-500">*</span>
+                {t('csvMapping.field.title')} <span className="text-red-500">*</span>
               </Label>
-              {columnSelect('csv-title', 'Title', mapping.columns.title, (raw) =>
-                setColumn('title', raw),
-              )}
+              {titleSelect}
             </div>
 
             <div className="grid grid-cols-2 items-center gap-2">
-              <Label htmlFor="csv-status">Play status</Label>
-              {columnSelect('csv-status', 'Play status', mapping.status.column, handleStatusColumn)}
+              <Label htmlFor="csv-status">{t('csvMapping.field.status')}</Label>
+              {statusSelect}
             </div>
 
-            {OPTIONAL_FIELDS.map((f) => (
-              <div key={f.key} className="grid grid-cols-2 items-center gap-2">
-                <Label htmlFor={`csv-${f.key}`}>{f.label}</Label>
+            {OPTIONAL_FIELDS.map((key) => (
+              <div key={key} className="grid grid-cols-2 items-center gap-2">
+                <Label htmlFor={`csv-${key}`}>{t(`csvMapping.field.${key}`)}</Label>
                 <div className="flex items-center gap-2">
-                  {columnSelect(`csv-${f.key}`, f.label, mapping.columns[f.key], (raw) =>
-                    setColumn(f.key, raw),
+                  {columnSelect(
+                    `csv-${key}`,
+                    t(`csvMapping.field.${key}`),
+                    mapping.columns[key],
+                    (raw) => setColumn(key, raw),
                   )}
-                  {f.key === 'rating' && mapping.columns.rating && (
+                  {key === 'rating' && mapping.columns.rating && (
                     <Select
                       value={String(mapping.rating_scale)}
                       onValueChange={(v) => setMapping((m) => ({ ...m, rating_scale: Number(v) }))}
                     >
-                      <SelectTrigger aria-label="Rating scale" className="w-28">
+                      <SelectTrigger aria-label={t('csvMapping.ratingScale')} className="w-28">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="5">out of 5</SelectItem>
-                        <SelectItem value="10">out of 10</SelectItem>
-                        <SelectItem value="100">out of 100</SelectItem>
+                        {RATING_SCALES.map((max) => (
+                          <SelectItem key={max} value={String(max)}>
+                            {t('csvMapping.outOf', { max })}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   )}
@@ -223,7 +243,7 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
                   setMapping((m) => ({ ...m, merge_by_title: checked }))
                 }
               />
-              <Label htmlFor="csv-merge">Merge rows with the same title</Label>
+              <Label htmlFor="csv-merge">{t('csvMapping.mergeByTitle')}</Label>
             </div>
           </section>
         )}
@@ -232,17 +252,16 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
           mapping.status.column &&
           (statusColumnInfo?.distinct_values.length ?? 0) > 0 && (
             <section className="space-y-3">
-              <h4 className="text-sm font-semibold">2 · Map status values</h4>
+              <h4 className="text-sm font-semibold">{t('csvMapping.mapStatusValues')}</h4>
               {statusColumnInfo?.distinct_truncated && (
                 <p className="text-xs text-muted-foreground">
-                  Showing the first {statusColumnInfo.distinct_values.length} values; any others
-                  import as Not Started.
+                  {t('csvMapping.truncated', { count: statusColumnInfo.distinct_values.length })}
                 </p>
               )}
               {statusColumnInfo?.distinct_values.map((value) => (
                 <div key={value} className="grid grid-cols-2 items-center gap-2">
                   <Label htmlFor={`csv-sv-${value}`} className="truncate">
-                    "{value}"
+                    {t('csvMapping.quotedValue', { value })}
                   </Label>
                   <Select
                     value={mapping.status.value_map[value] ?? PlayStatus.NOT_STARTED}
@@ -253,7 +272,10 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
                       }))
                     }
                   >
-                    <SelectTrigger id={`csv-sv-${value}`} aria-label={`Status for ${value}`}>
+                    <SelectTrigger
+                      id={`csv-sv-${value}`}
+                      aria-label={t('csvMapping.statusFor', { value })}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -268,7 +290,7 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
 
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={isImporting}>
-          Cancel
+          {t('cancel', { ns: 'common' })}
         </Button>
         <Button
           onClick={() => onImport({ format, mapping })}
@@ -277,12 +299,12 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
           {isImporting ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Importing...
+              {t('csvMapping.importing')}
             </>
           ) : (
             <>
               <Upload className="mr-2 h-4 w-4" />
-              Import {inspect.row_count} games
+              {t('csvMapping.importRows', { count: inspect.row_count })}
             </>
           )}
         </Button>

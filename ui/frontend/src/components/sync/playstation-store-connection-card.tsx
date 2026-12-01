@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ExternalLink } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { useConfigurePlaystationStore, useDisconnectPlaystationStore } from '@/hooks';
 import {
   CodeHelpAccordion,
@@ -13,14 +14,18 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  helpMarkup,
 } from './connection';
 import { errorText } from '@/api/error-text';
+
+// Storefront name shown in this card's text.
+const SERVICE = 'PlayStation Network';
 
 const playstationStoreCredentialsSchema = z.object({
   npssoToken: z
     .string()
-    .length(64, 'NPSSO token must be exactly 64 characters')
-    .regex(/^[A-Za-z0-9]+$/, 'NPSSO token must contain only alphanumeric characters'),
+    .length(64, { error: () => i18n.t('cards.psn.tokenLength', { ns: 'sync' }) })
+    .regex(/^[A-Za-z0-9]+$/, { error: () => i18n.t('cards.psn.tokenFormat', { ns: 'sync' }) }),
 });
 
 type PlaystationStoreCredentialsForm = z.infer<typeof playstationStoreCredentialsSchema>;
@@ -38,6 +43,7 @@ export function PlaystationStoreConnectionCard({
   onlineId,
   onConnectionChange,
 }: PlaystationStoreConnectionCardProps) {
+  const { t } = useTranslation('sync');
   const {
     register,
     handleSubmit,
@@ -58,41 +64,43 @@ export function PlaystationStoreConnectionCard({
       const result = await configureMutation.mutateAsync(data.npssoToken);
 
       if (!result.valid) {
-        const errorMessage = result.error || 'Configuration failed';
+        const errorMessage = result.error || t('cards.psn.configurationFailed');
         setError('npssoToken', { message: errorMessage });
         toast.error(errorMessage);
         return;
       }
 
-      toast.success('PlayStation Network connected successfully');
+      toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to connect PlayStation Network'));
+      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
     }
   };
 
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success('PlayStation Network disconnected');
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to disconnect PlayStation Network'));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
   // Show form if not configured OR credentials error (e.g. token expired)
   const showForm = !isConfigured || credentialsError;
+  const markup = helpMarkup();
+  const npssoTokenField = register('npssoToken');
 
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>PlayStation Network Connection</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? 'Your PlayStation Network account is connected'
-              : 'Connect your PlayStation Network account to sync your game library'}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -101,58 +109,45 @@ export function PlaystationStoreConnectionCard({
           <div className="space-y-4">
             {credentialsError && (
               <CredentialsErrorBanner
-                title="Your NPSSO token has expired"
-                description="Please enter a new NPSSO token to continue syncing your PlayStation games."
+                title={t('cards.psn.tokenExpired')}
+                description={t('cards.psn.enterNew')}
               />
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="npssoToken">NPSSO Token</Label>
+                <Label htmlFor="npssoToken">{t('cards.psn.tokenLabel')}</Label>
                 <Input
                   id="npssoToken"
                   type="password"
-                  placeholder="64-character alphanumeric token"
-                  {...register('npssoToken')}
+                  placeholder={t('cards.psn.tokenPlaceholder')}
+                  {...npssoTokenField}
                   disabled={isConfiguring}
                 />
                 {errors.npssoToken && (
                   <p className="text-sm text-destructive">{errors.npssoToken.message}</p>
                 )}
 
-                <CodeHelpAccordion value="npsso-help" trigger="How do I get my NPSSO token?">
-                  <p className="font-medium text-foreground">
-                    Your NPSSO token is a session cookie that allows Nexorious to access your
-                    PlayStation game library.
-                  </p>
+                <CodeHelpAccordion value="npsso-help" trigger={t('cards.psn.help')}>
+                  <p className="font-medium text-foreground">{t('cards.psn.helpIntro')}</p>
                   <ol className="list-outside list-decimal pl-5 space-y-1">
                     <li>
-                      Go to{' '}
-                      <a
-                        href="https://ca.account.sony.com/api/v1/ssocookie"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary underline underline-offset-4"
-                      >
-                        Sony SSO Cookie Page <ExternalLink className="inline h-3 w-3" />
-                      </a>
+                      <Trans
+                        t={t}
+                        i18nKey="cards.psn.ssoPage"
+                        components={helpMarkup('https://ca.account.sony.com/api/v1/ssocookie')}
+                      />
                     </li>
-                    <li>Sign in with your PlayStation Network account if prompted</li>
-                    <li>
-                      Copy the entire 64-character code that appears on the page (it will look like
-                      a long string of letters and numbers)
-                    </li>
-                    <li>Paste it into the field above</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
+                    <li>{t('cards.psn.copyCode')}</li>
+                    <li>{t('connection.pasteAbove')}</li>
                   </ol>
                   <div className="mt-2 space-y-2">
                     <div className="rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
-                      <strong>Security Note:</strong> Your NPSSO token expires approximately every 2
-                      months. You&apos;ll need to get a new token when it expires. The token is
-                      stored securely and only used to sync your library.
+                      <Trans t={t} i18nKey="cards.psn.securityNote" components={markup} />
                     </div>
                     <div className="rounded border border-blue-200 bg-blue-50 p-2 text-blue-800 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
-                      <strong>Note:</strong> PS3 games cannot be synced due to PlayStation Network
-                      API limitations. Only PS4, PS5, and PS Vita games are supported.
+                      <Trans t={t} i18nKey="cards.psn.ps3Note" components={markup} />
                     </div>
                   </div>
                 </CodeHelpAccordion>
@@ -160,8 +155,12 @@ export function PlaystationStoreConnectionCard({
 
               <ConnectSubmitButton
                 isPending={isConfiguring}
-                idleLabel={credentialsError ? 'Reconfigure' : 'Configure PSN'}
-                pendingLabel={credentialsError ? 'Reconfiguring...' : 'Configuring...'}
+                idleLabel={
+                  credentialsError ? t('connection.reconfigure') : t('cards.psn.configure')
+                }
+                pendingLabel={
+                  credentialsError ? t('connection.reconfiguring') : t('cards.psn.configuring')
+                }
               />
             </form>
           </div>
@@ -169,7 +168,7 @@ export function PlaystationStoreConnectionCard({
           <div className="space-y-4">
             <ConnectedSummary name={onlineId} />
             <DisconnectDialog
-              serviceLabel="PlayStation Network"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />

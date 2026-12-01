@@ -1,7 +1,8 @@
 import { ExternalLink } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { editionLabel } from '@/lib/edition-label';
+import { useEditionLabel } from '@/hooks/use-edition-label';
+import { useTranslation } from 'react-i18next';
 import type { ExternalGameEdition } from '@/types';
 
 interface EditionChoiceProps {
@@ -22,10 +23,12 @@ const ALL = 'all';
  * storefront's id for it and its store link.
  */
 export function EditionChoice({ name, editions, value, onChange }: EditionChoiceProps) {
+  const { t } = useTranslation('sync');
+  const editionLabel = useEditionLabel();
   return (
     <div className="space-y-2">
       <p id={`${name}-legend`} className="text-sm font-medium">
-        Editions
+        {t('edition.legend')}
       </p>
       <RadioGroup
         aria-labelledby={`${name}-legend`}
@@ -35,21 +38,21 @@ export function EditionChoice({ name, editions, value, onChange }: EditionChoice
         <div className="flex items-center gap-2">
           <RadioGroupItem id={`${name}-${ALL}`} value={ALL} />
           <Label htmlFor={`${name}-${ALL}`} className="font-normal">
-            All editions
+            {t('edition.all')}
           </Label>
         </div>
         {editions.map((edition) => (
           <div key={edition.id} className="flex items-center gap-2">
             <RadioGroupItem id={`${name}-${edition.id}`} value={edition.id} />
             <Label htmlFor={`${name}-${edition.id}`} className="font-normal">
-              Only {editionLabel(edition)}
+              {t('edition.only', { edition: editionLabel(edition) })}
             </Label>
             {edition.store_url && (
               <a
                 href={edition.store_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Store page of ${editionLabel(edition)}`}
+                aria-label={t('edition.storePage', { edition: editionLabel(edition) })}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <ExternalLink className="h-3 w-3" aria-hidden />

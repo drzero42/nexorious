@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -25,6 +26,7 @@ export function DisconnectDialog({
   isDisconnecting,
   onDisconnect,
 }: DisconnectDialogProps) {
+  const { t } = useTranslation('sync');
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -32,23 +34,25 @@ export function DisconnectDialog({
           {isDisconnecting ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Disconnecting...
+              {t('connection.disconnect.pending')}
             </>
           ) : (
-            'Disconnect'
+            t('connection.disconnect.button')
           )}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Disconnect {serviceLabel}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Your sync settings will be preserved but syncing will stop until you reconnect.
-          </AlertDialogDescription>
+          <AlertDialogTitle>
+            {t('connection.disconnect.title', { service: serviceLabel })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{t('connection.disconnect.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onDisconnect}>Disconnect</AlertDialogAction>
+          <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+          <AlertDialogAction onClick={onDisconnect}>
+            {t('connection.disconnect.button')}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

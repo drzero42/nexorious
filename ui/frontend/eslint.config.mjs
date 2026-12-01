@@ -33,6 +33,14 @@ const i18nConvertedFiles = [
   'src/components/dashboard/**/*.tsx',
   'src/components/storefront-link.tsx',
   'src/components/status-select-items.tsx',
+  // Sync, import and jobs (#1569).
+  'src/routes/_authenticated/sync/**/*.tsx',
+  'src/routes/_authenticated/jobs/**/*.tsx',
+  'src/routes/_authenticated/review.tsx',
+  'src/routes/_authenticated/import-export.tsx',
+  'src/components/sync/**/*.tsx',
+  'src/components/import/**/*.tsx',
+  'src/components/jobs/**/*.tsx',
 ];
 
 export default defineConfig([

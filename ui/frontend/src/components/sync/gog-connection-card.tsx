@@ -6,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ExternalLink, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { useConnectGOG, useDisconnectGOG, useGOGConnection } from '@/hooks';
 import { GOG_AUTH_URL } from '@/types';
 import {
@@ -15,11 +17,18 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  helpMarkup,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront name shown in this card's text.
+const SERVICE = 'GOG';
+
 const gogAuthCodeSchema = z.object({
-  authCode: z.string().trim().min(1, 'Enter the GOG URL or authorization code'),
+  authCode: z
+    .string()
+    .trim()
+    .min(1, { error: () => i18n.t('cards.gog.codeRequired', { ns: 'sync' }) }),
 });
 
 type GOGAuthCodeForm = z.infer<typeof gogAuthCodeSchema>;
@@ -35,6 +44,7 @@ export function GOGConnectionCard({
   credentialsError = false,
   onConnectionChange,
 }: GOGConnectionCardProps) {
+  const { t } = useTranslation('sync');
   const { data: connection } = useGOGConnection();
   const connectMutation = useConnectGOG();
   const disconnectMutation = useDisconnectGOG();
@@ -57,11 +67,11 @@ export function GOGConnectionCard({
   const onSubmit = async (data: GOGAuthCodeForm) => {
     try {
       const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(`GOG connected as ${result.username}`);
+      toast.success(t('connection.connectedAsToast', { service: SERVICE, name: result.username }));
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = errorText(err, 'Failed to connect GOG');
+      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
       setError('authCode', { message });
       toast.error(message);
     }
@@ -70,18 +80,21 @@ export function GOGConnectionCard({
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success('GOG disconnected');
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to disconnect GOG'));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
+
+  const markup = helpMarkup();
+  const authCodeField = register('authCode');
 
   const playtimeNote = (
     <Alert>
       <Info className="h-4 w-4" />
       <AlertDescription>
-        <strong>Note:</strong> GOG does not provide playtime data via its library API.
+        <Trans t={t} i18nKey="cards.gog.noPlaytime" components={markup} />
       </AlertDescription>
     </Alert>
   );
@@ -90,11 +103,11 @@ export function GOGConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>GOG Connection</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? 'Your GOG account is connected'
-              : 'Connect your GOG account to sync your game library'}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -104,7 +117,7 @@ export function GOGConnectionCard({
             <ConnectedSummary name={username} />
             {playtimeNote}
             <DisconnectDialog
-              serviceLabel="GOG"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />
@@ -113,67 +126,64 @@ export function GOGConnectionCard({
           <div className="space-y-4">
             {resolvedCredentialsError && (
               <CredentialsErrorBanner
-                title="GOG credentials are invalid or could not be decrypted"
-                description="Please re-authorize with GOG to continue syncing your library."
+                title={t('connection.credentialsInvalid', { service: SERVICE })}
+                description={t('connection.reauthorize', { service: SERVICE })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {playtimeNote}
 
               <div className="space-y-2">
-                <Label htmlFor="authCode">GOG URL or Authorization Code</Label>
+                <Label htmlFor="authCode">{t('cards.gog.codeLabel')}</Label>
                 <Input
                   id="authCode"
                   type="text"
-                  placeholder="Paste the full GOG URL or just the code"
+                  placeholder={t('cards.gog.codePlaceholder')}
                   autoComplete="off"
-                  {...register('authCode')}
+                  {...authCodeField}
                   disabled={isConnecting}
                 />
                 {errors.authCode && (
                   <p className="text-sm text-destructive">{errors.authCode.message}</p>
                 )}
 
-                <CodeHelpAccordion
-                  value="gog-code-help"
-                  trigger="How do I get an authorization code?"
-                >
-                  <p className="font-medium text-foreground">
-                    GOG requires you to log in once to issue a short-lived authorization code.
-                  </p>
+                <CodeHelpAccordion value="gog-code-help" trigger={t('connection.authCode.help')}>
+                  <p className="font-medium text-foreground">{t('cards.gog.helpIntro')}</p>
                   <ol className="list-outside list-decimal pl-5 space-y-1">
                     <li>
-                      <a
-                        href={GOG_AUTH_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary underline underline-offset-4"
-                      >
-                        Open the GOG login page <ExternalLink className="inline h-3 w-3" />
-                      </a>{' '}
-                      in a new tab
+                      <Trans
+                        t={t}
+                        i18nKey="connection.authCode.openLogin"
+                        values={{ service: SERVICE }}
+                        components={helpMarkup(GOG_AUTH_URL)}
+                      />
                     </li>
-                    <li>Sign in with your GOG account if prompted</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
                     <li>
-                      After login, you will be redirected to a GOG page — copy the entire URL from
-                      your browser&apos;s address bar (it contains <code>?code=…</code>)
+                      <Trans t={t} i18nKey="cards.gog.copyUrl" components={markup} />
                     </li>
                     <li>
-                      Paste the URL into the field above (you can also paste just the{' '}
-                      <code>code</code> value if you prefer)
+                      <Trans t={t} i18nKey="cards.gog.pasteUrl" components={markup} />
                     </li>
                   </ol>
                   <div className="mt-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
-                    <strong>Note:</strong> The authorization code is single-use and expires within a
-                    few minutes. Paste it as soon as you copy it.
+                    <Trans t={t} i18nKey="connection.authCode.singleUse" components={markup} />
                   </div>
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                idleLabel={resolvedCredentialsError ? 'Reconfigure' : 'Connect GOG'}
-                pendingLabel={resolvedCredentialsError ? 'Reconfiguring...' : 'Connecting...'}
+                idleLabel={
+                  resolvedCredentialsError
+                    ? t('connection.reconfigure')
+                    : t('connection.connect', { service: SERVICE })
+                }
+                pendingLabel={
+                  resolvedCredentialsError
+                    ? t('connection.reconfiguring')
+                    : t('connection.connecting')
+                }
               />
             </form>
           </div>

@@ -6,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ExternalLink, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import {
   useConnectEpicGamesStore,
   useDisconnectEpicGamesStore,
@@ -19,22 +21,23 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  helpMarkup,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront names shown in this card's text: the full name, and the short form
+// some sentences use.
+const SERVICE = 'Epic Games Store';
+const SERVICE_SHORT = 'Epic Games';
+
 const epicGamesStoreAuthCodeSchema = z.object({
-  authCode: z.string().trim().min(1, 'Authorization code is required'),
+  authCode: z
+    .string()
+    .trim()
+    .min(1, { error: () => i18n.t('cards.epic.codeRequired', { ns: 'sync' }) }),
 });
 
 type EpicGamesStoreAuthCodeForm = z.infer<typeof epicGamesStoreAuthCodeSchema>;
-
-function disabledMessage(reason?: string): string {
-  switch (reason) {
-    case 'legendary_not_configured':
-    default:
-      return 'Epic Games Store sync is disabled on this server. Contact your administrator to enable it.';
-  }
-}
 
 interface EpicGamesStoreConnectionCardProps {
   isConfigured: boolean;
@@ -47,6 +50,7 @@ export function EpicGamesStoreConnectionCard({
   credentialsError = false,
   onConnectionChange,
 }: EpicGamesStoreConnectionCardProps) {
+  const { t } = useTranslation('sync');
   const { data: connection } = useEpicGamesStoreConnection();
   const connectMutation = useConnectEpicGamesStore();
   const disconnectMutation = useDisconnectEpicGamesStore();
@@ -70,11 +74,13 @@ export function EpicGamesStoreConnectionCard({
   const onSubmit = async (data: EpicGamesStoreAuthCodeForm) => {
     try {
       const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(`Epic Games connected as ${result.displayName}`);
+      toast.success(
+        t('connection.connectedAsToast', { service: SERVICE_SHORT, name: result.displayName }),
+      );
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = errorText(err, 'Failed to connect Epic Games Store');
+      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
       setError('authCode', { message });
       toast.error(message);
     }
@@ -83,18 +89,26 @@ export function EpicGamesStoreConnectionCard({
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success('Epic Games Store disconnected');
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to disconnect Epic Games Store'));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
+
+  const markup = helpMarkup();
+  const authCodeField = register('authCode');
 
   const playtimeNote = (
     <Alert>
       <Info className="h-4 w-4" />
       <AlertDescription>
-        <strong>Note:</strong> Epic Games Store does not provide playtime data.
+        <Trans
+          t={t}
+          i18nKey="connection.noPlaytime"
+          values={{ service: SERVICE }}
+          components={markup}
+        />
       </AlertDescription>
     </Alert>
   );
@@ -103,11 +117,11 @@ export function EpicGamesStoreConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Epic Games Store Connection</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? 'Your Epic Games Store account is connected'
-              : 'Connect your Epic Games Store account to sync your game library'}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -115,14 +129,14 @@ export function EpicGamesStoreConnectionCard({
         {isDisabled ? (
           <Alert>
             <Info className="h-4 w-4" />
-            <AlertDescription>{disabledMessage(connection?.reason)}</AlertDescription>
+            <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
           </Alert>
         ) : isConfigured && !resolvedCredentialsError ? (
           <div className="space-y-4">
             <ConnectedSummary name={displayName} />
             {playtimeNote}
             <DisconnectDialog
-              serviceLabel="Epic Games Store"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />
@@ -131,65 +145,62 @@ export function EpicGamesStoreConnectionCard({
           <div className="space-y-4">
             {resolvedCredentialsError && (
               <CredentialsErrorBanner
-                title="Epic Games credentials are invalid or could not be decrypted"
-                description="Please re-authorize with Epic Games to continue syncing your library."
+                title={t('connection.credentialsInvalid', { service: SERVICE_SHORT })}
+                description={t('connection.reauthorize', { service: SERVICE_SHORT })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {playtimeNote}
 
               <div className="space-y-2">
-                <Label htmlFor="authCode">Authorization Code</Label>
+                <Label htmlFor="authCode">{t('connection.authCode.label')}</Label>
                 <Input
                   id="authCode"
                   type="text"
-                  placeholder="Paste the authorization code from Epic Games"
+                  placeholder={t('cards.epic.codePlaceholder')}
                   autoComplete="off"
-                  {...register('authCode')}
+                  {...authCodeField}
                   disabled={isConnecting}
                 />
                 {errors.authCode && (
                   <p className="text-sm text-destructive">{errors.authCode.message}</p>
                 )}
 
-                <CodeHelpAccordion
-                  value="epic-code-help"
-                  trigger="How do I get an authorization code?"
-                >
-                  <p className="font-medium text-foreground">
-                    Epic Games requires you to log in once to issue a short-lived authorization
-                    code.
-                  </p>
+                <CodeHelpAccordion value="epic-code-help" trigger={t('connection.authCode.help')}>
+                  <p className="font-medium text-foreground">{t('cards.epic.helpIntro')}</p>
                   <ol className="list-outside list-decimal pl-5 space-y-1">
                     <li>
-                      <a
-                        href={EPIC_AUTH_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary underline underline-offset-4"
-                      >
-                        Open the Epic Games login page <ExternalLink className="inline h-3 w-3" />
-                      </a>{' '}
-                      in a new tab
+                      <Trans
+                        t={t}
+                        i18nKey="connection.authCode.openLogin"
+                        values={{ service: SERVICE_SHORT }}
+                        components={helpMarkup(EPIC_AUTH_URL)}
+                      />
                     </li>
-                    <li>Sign in with your Epic Games account if prompted</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE_SHORT })}</li>
                     <li>
-                      The page will display a JSON response containing an{' '}
-                      <code>authorizationCode</code> value
+                      <Trans t={t} i18nKey="cards.epic.jsonResponse" components={markup} />
                     </li>
-                    <li>Copy the code and paste it into the field above</li>
+                    <li>{t('cards.epic.copyCode')}</li>
                   </ol>
                   <div className="mt-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
-                    <strong>Note:</strong> The authorization code is single-use and expires within a
-                    few minutes. Paste it as soon as you copy it.
+                    <Trans t={t} i18nKey="connection.authCode.singleUse" components={markup} />
                   </div>
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                idleLabel={resolvedCredentialsError ? 'Reconfigure' : 'Connect Epic Games Store'}
-                pendingLabel={resolvedCredentialsError ? 'Reconfiguring...' : 'Connecting...'}
+                idleLabel={
+                  resolvedCredentialsError
+                    ? t('connection.reconfigure')
+                    : t('connection.connect', { service: SERVICE })
+                }
+                pendingLabel={
+                  resolvedCredentialsError
+                    ? t('connection.reconfiguring')
+                    : t('connection.connecting')
+                }
               />
             </form>
           </div>

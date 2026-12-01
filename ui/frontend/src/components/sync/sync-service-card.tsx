@@ -5,6 +5,7 @@ import { Loader2, RefreshCw } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { config as envConfig } from '@/lib/env';
 import { useStorefront, useDateFormat } from '@/hooks';
+import { useTranslation } from 'react-i18next';
 import type { SyncConfig, SyncStatus } from '@/types';
 
 interface SyncServiceCardProps {
@@ -26,6 +27,7 @@ export function SyncServiceCard({
   isSyncing = false,
   externalGameCount,
 }: SyncServiceCardProps) {
+  const { t } = useTranslation('sync');
   const { formatRelativeTime } = useDateFormat();
   const { data: storefront } = useStorefront(config.storefront);
   const displayName = storefront?.display_name ?? config.storefront;
@@ -40,7 +42,7 @@ export function SyncServiceCard({
               {storefront?.icon_url && (
                 <img
                   src={`${envConfig.staticUrl}${storefront.icon_url}`}
-                  alt={`${displayName} icon`}
+                  alt={t('serviceCard.iconAlt', { name: displayName })}
                   width={28}
                   height={28}
                   className="h-7 w-7"
@@ -59,10 +61,14 @@ export function SyncServiceCard({
                 </Link>
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Last synced: {formatRelativeTime(config.lastSyncedAt, 'Never')}
+                {t('serviceCard.lastSynced', {
+                  time: formatRelativeTime(config.lastSyncedAt, t('serviceCard.never')),
+                })}
               </p>
               {externalGameCount !== undefined && externalGameCount > 0 && (
-                <p className="text-sm text-muted-foreground">{externalGameCount} games</p>
+                <p className="text-sm text-muted-foreground">
+                  {t('serviceCard.gameCount', { count: externalGameCount })}
+                </p>
               )}
             </div>
           </div>
@@ -77,16 +83,16 @@ export function SyncServiceCard({
               </Link>
             )}
             {credentialsError ? (
-              <Badge variant="destructive">Credentials Error</Badge>
+              <Badge variant="destructive">{t('serviceCard.credentialsError')}</Badge>
             ) : config.isConfigured ? (
               <Badge
                 variant="outline"
                 className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
               >
-                Connected
+                {t('connection.connected')}
               </Badge>
             ) : (
-              <Badge variant="muted">Not Configured</Badge>
+              <Badge variant="muted">{t('serviceCard.notConfigured')}</Badge>
             )}
           </div>
         </div>
@@ -101,12 +107,12 @@ export function SyncServiceCard({
           {isCurrentlySyncing ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Syncing...
+              {t('serviceCard.syncing')}
             </>
           ) : (
             <>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Sync Now
+              {t('serviceCard.syncNow')}
             </>
           )}
         </Button>

@@ -59,32 +59,11 @@ export interface ManualSyncResponse {
   status: string;
 }
 
-// Helper to get human-readable frequency label
-export function getSyncFrequencyLabel(frequency: SyncFrequency): string {
-  const labels: Record<SyncFrequency, string> = {
-    [SyncFrequency.MANUAL]: 'Manual',
-    [SyncFrequency.HOURLY]: 'Every hour',
-    [SyncFrequency.DAILY]: 'Daily',
-    [SyncFrequency.WEEKLY]: 'Weekly',
-  };
-  return labels[frequency];
-}
-
 export interface SteamVerifyResponse {
   valid: boolean;
   steamUsername: string | null;
   error: string | null;
 }
-
-// Error message mapping for Steam verification
-export const STEAM_VERIFY_ERROR_MESSAGES: Record<string, string> = {
-  invalid_api_key: 'Invalid API key. Please check and try again.',
-  invalid_steam_id: 'Steam ID not found. Please verify the number.',
-  private_profile:
-    'Your Steam profile or game details are set to private. Please make them public and try again.',
-  rate_limited: 'Steam API rate limit reached. Please try again in a few minutes.',
-  network_error: 'Could not connect to Steam. Please try again.',
-};
 
 // Epic Auth Types
 

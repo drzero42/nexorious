@@ -215,47 +215,6 @@ export interface RecentJobsResponse {
 // ============================================================================
 
 /**
- * Get a human-readable label for a job type.
- */
-export function getJobTypeLabel(type: JobType): string {
-  const labels: Record<JobType, string> = {
-    [JobType.SYNC]: 'Sync',
-    [JobType.IMPORT]: 'Import',
-    [JobType.EXPORT]: 'Export',
-    [JobType.METADATA_REFRESH]: 'Metadata Refresh',
-    [JobType.STORE_LINK_REFRESH]: 'Store Link Refresh',
-  };
-  return labels[type] || type;
-}
-
-/**
- * Static labels for non-storefront job sources. Storefront-typed sources derive
- * their label from the storefronts catalog via useJobSourceLabel() — the catalog
- * is the single source of truth for storefront display names.
- */
-export const NON_STOREFRONT_JOB_SOURCE_LABELS: Partial<Record<JobSource, string>> = {
-  [JobSource.MANUAL]: 'Manual',
-  [JobSource.VGLIST]: 'vglist',
-  [JobSource.NEXORIOUS]: 'Nexorious',
-  [JobSource.CSV]: 'CSV',
-  [JobSource.SYSTEM]: 'System',
-};
-
-/**
- * Get a human-readable label for a job status.
- */
-export function getJobStatusLabel(status: JobStatus): string {
-  const labels: Record<JobStatus, string> = {
-    [JobStatus.PENDING]: 'Pending',
-    [JobStatus.PROCESSING]: 'Processing',
-    [JobStatus.COMPLETED]: 'Completed',
-    [JobStatus.FAILED]: 'Failed',
-    [JobStatus.CANCELLED]: 'Cancelled',
-  };
-  return labels[status] || status;
-}
-
-/**
  * Get CSS classes for a job status badge.
  */
 export function getJobStatusVariant(
@@ -272,25 +231,6 @@ export function getJobStatusVariant(
     case JobStatus.CANCELLED:
     default:
       return 'outline';
-  }
-}
-
-/**
- * Format duration in seconds to human-readable string.
- */
-export function formatDuration(seconds: number | null): string {
-  if (seconds === null || seconds === undefined) return '-';
-
-  if (seconds < 60) {
-    return `${Math.round(seconds)}s`;
-  } else if (seconds < 3600) {
-    const minutes = Math.floor(seconds / 60);
-    const secs = Math.round(seconds % 60);
-    return secs > 0 ? `${minutes}m ${secs}s` : `${minutes}m`;
-  } else {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.round((seconds % 3600) / 60);
-    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
   }
 }
 
@@ -341,21 +281,6 @@ export function canCancelJob(job: Job): boolean {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function canDeleteJob(_job: Job): boolean {
   return true;
-}
-
-/**
- * Get a human-readable label for a job item status.
- */
-export function getJobItemStatusLabel(status: JobItemStatus): string {
-  const labels: Record<JobItemStatus, string> = {
-    [JobItemStatus.PENDING]: 'Pending',
-    [JobItemStatus.COMPLETED]: 'Completed',
-    [JobItemStatus.PENDING_REVIEW]: 'Pending Review',
-    [JobItemStatus.SKIPPED]: 'Skipped',
-    [JobItemStatus.FAILED]: 'Failed',
-    [JobItemStatus.CANCELLED]: 'Cancelled',
-  };
-  return labels[status];
 }
 
 /**

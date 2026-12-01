@@ -35,8 +35,10 @@ import {
 } from '@/hooks/use-sync';
 import { retryJobItem } from '@/api/jobs';
 import { isOrphanActionRequired } from '@/api/sync';
-import { editionLabel } from '@/lib/edition-label';
+import { useEditionLabel } from '@/hooks/use-edition-label';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { ExternalGame, ExternalGameEdition, IGDBGameCandidate, SyncStorefront } from '@/types';
 
 interface ExternalGamesSectionProps {
@@ -79,15 +81,27 @@ function hasSeveralEditions(game: ExternalGame) {
  * chosen game is added either way.
  */
 function OrphanQuestion({ req }: { req: RematchRequest }) {
-  const current = req.game.igdb_title ?? 'The game in your library';
-  const subject = req.edition ? `${req.game.title} (${editionLabel(req.edition)})` : req.game.title;
+  const { t } = useTranslation('sync');
+  const editionLabel = useEditionLabel();
+  const current = req.game.igdb_title ?? t('externalGames.orphan.currentFallback');
+  const subject = req.edition
+    ? t('externalGames.orphan.subjectWithEdition', {
+        title: req.game.title,
+        edition: editionLabel(req.edition),
+      })
+    : req.game.title;
   return (
     <AlertDialogHeader>
-      <AlertDialogTitle>Keep {req.game.igdb_title ?? 'the game'} in your library?</AlertDialogTitle>
+      <AlertDialogTitle>
+        {req.game.igdb_title
+          ? t('externalGames.orphan.title', { game: req.game.igdb_title })
+          : t('externalGames.orphan.titleFallback')}
+      </AlertDialogTitle>
       <AlertDialogDescription>
-        {subject} will be matched to {req.newTitle} instead. {current} then has no copies left in
-        your library: all of its copies came from {subject}.
-        <span className="mt-2 block">{req.newTitle} is added to your library either way.</span>
+        {t('externalGames.orphan.description', { subject, newTitle: req.newTitle, current })}
+        <span className="mt-2 block">
+          {t('externalGames.orphan.addedEitherWay', { newTitle: req.newTitle })}
+        </span>
       </AlertDialogDescription>
     </AlertDialogHeader>
   );
@@ -112,6 +126,7 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
   ) : (
     <>{game.title}</>
   );
+  const editionLabel = useEditionLabel();
   if (!sameTitle) return title;
   return (
     <div>
@@ -124,13 +139,13 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
 // The note a choice of one edition gets where the decision will not last: a
 // game without a decision takes the oldest same-title decision when the sync
 // next works on it (ADR 0008).
-function editionDecisionNote(decision: EditionDecision): string | null {
+function editionDecisionNote(decision: EditionDecision, t: TFunction<'sync'>): string | null {
   const unmatched = decision.game.resolved_igdb_id === null;
   if (decision.kind === 'unskip' && unmatched) {
-    return 'This edition has no match, so the next sync skips it again while its other editions stay skipped. Find it a match to keep it apart.';
+    return t('externalGames.decision.unskip.unmatchedNote');
   }
   if (decision.kind === 'skip' && unmatched) {
-    return 'The other editions have no match yet: when a sync next works on them, they take this skip too, unless you decide them first.';
+    return t('externalGames.decision.skip.unmatchedNote');
   }
   return null;
 }
@@ -144,9 +159,9 @@ interface EditionDecisionDialogProps {
 // EditionDecisionDialog asks, before a Skip or Unskip of an entry of more than
 // one edition, whether it is for all editions (the default) or one alone.
 function EditionDecisionDialog({ decision, onCancel, onConfirm }: EditionDecisionDialogProps) {
+  const { t } = useTranslation('sync');
   const [editionId, setEditionId] = useState<string | null>(null);
-  const verb = decision.kind === 'skip' ? 'Skip' : 'Unskip';
-  const note = editionId !== null ? editionDecisionNote(decision) : null;
+  const note = editionId !== null ? editionDecisionNote(decision, t) : null;
   return (
     <AlertDialog
       open
@@ -157,10 +172,10 @@ function EditionDecisionDialog({ decision, onCancel, onConfirm }: EditionDecisio
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {verb} "{decision.game.title}"
+            {t(`externalGames.decision.${decision.kind}.title`, { title: decision.game.title })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            This game has more than one edition on the storefront. {verb} all of them, or one alone.
+            {t(`externalGames.decision.${decision.kind}.description`)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <EditionChoice
@@ -171,8 +186,10 @@ function EditionDecisionDialog({ decision, onCancel, onConfirm }: EditionDecisio
         />
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={onCancel}>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => onConfirm(editionId)}>{verb}</AlertDialogAction>
+          <AlertDialogCancel onClick={onCancel}>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+          <AlertDialogAction onClick={() => onConfirm(editionId)}>
+            {t(`externalGames.decision.${decision.kind}.confirm`)}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -189,6 +206,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const { mutate: retryAll, isPending: isRetryingAll } = useRetryFailedExternalGames();
   const queryClient = useQueryClient();
   const hash = useRouterState({ select: (s) => s.location.hash });
+  const { t } = useTranslation('sync');
 
   const [matching, setMatching] = useState<Matching | null>(null);
   const [pendingRematch, setPendingRematch] = useState<RematchRequest | null>(null);
@@ -285,7 +303,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         {needsReview.length > 0 && (
           <Card id="needs-review" className="scroll-mt-4">
             <CardHeader>
-              <CardTitle className="text-base">Pending Review ({needsReview.length})</CardTitle>
+              <CardTitle className="text-base">
+                {t('externalGames.pendingReview', { count: needsReview.length })}
+              </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
@@ -302,7 +322,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                           onClick={() => setMatching({ game, editionId: null })}
                           disabled={isRematching}
                         >
-                          Find Match
+                          {t('externalGames.findMatch')}
                         </Button>
                         <Button
                           size="sm"
@@ -310,7 +330,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                           onClick={() => handleSkip(game)}
                           disabled={isSkipping}
                         >
-                          Skip
+                          {t('externalGames.skip')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -324,14 +344,16 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         {failed.length > 0 && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between py-3">
-              <CardTitle className="text-base">Failed ({failed.length})</CardTitle>
+              <CardTitle className="text-base">
+                {t('externalGames.failed', { count: failed.length })}
+              </CardTitle>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => retryAll(storefront)}
                 disabled={isRetryingAll}
               >
-                Retry All
+                {t('externalGames.retryAll')}
               </Button>
             </CardHeader>
             <CardContent className="p-0">
@@ -349,7 +371,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                           onClick={() => handleRetryGame(game)}
                           disabled={retryingItemId === game.id || !game.failed_job_item_id}
                         >
-                          Retry
+                          {t('externalGames.retry')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -363,11 +385,10 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         {unmatched.length > 0 && (
           <Card id="unmatched" className="scroll-mt-4">
             <CardHeader>
-              <CardTitle className="text-base">Unmatched ({unmatched.length})</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Not matched to a game yet, for example after unskipping. Find a match to add it to
-                your library.
-              </p>
+              <CardTitle className="text-base">
+                {t('externalGames.unmatched', { count: unmatched.length })}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">{t('externalGames.unmatchedHint')}</p>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
@@ -384,7 +405,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                           onClick={() => setMatching({ game, editionId: null })}
                           disabled={isRematching}
                         >
-                          Find Match
+                          {t('externalGames.findMatch')}
                         </Button>
                         <Button
                           size="sm"
@@ -392,7 +413,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                           onClick={() => handleSkip(game)}
                           disabled={isSkipping}
                         >
-                          Skip
+                          {t('externalGames.skip')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -408,7 +429,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
             <Card>
               <CardHeader className="py-3">
                 <CollapsibleTrigger className="flex w-full items-center justify-between">
-                  <CardTitle className="text-base">Matched ({matched.length})</CardTitle>
+                  <CardTitle className="text-base">
+                    {t('externalGames.matched', { count: matched.length })}
+                  </CardTitle>
                   <ChevronDown
                     className={cn(
                       'h-4 w-4 text-muted-foreground transition-transform',
@@ -422,9 +445,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Storefront Title</TableHead>
-                        <TableHead>IGDB Title</TableHead>
-                        <TableHead>Platform</TableHead>
+                        <TableHead>{t('externalGames.column.storefrontTitle')}</TableHead>
+                        <TableHead>{t('externalGames.column.igdbTitle')}</TableHead>
+                        <TableHead>{t('externalGames.column.platform')}</TableHead>
                         <TableHead />
                       </TableRow>
                     </TableHeader>
@@ -445,7 +468,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                               onClick={() => setMatching({ game, editionId: null })}
                               disabled={isRematching}
                             >
-                              Change Match
+                              {t('externalGames.changeMatch')}
                             </Button>
                             {hasSeveralEditions(game) && (
                               <Button
@@ -454,7 +477,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                                 onClick={() => handleSkip(game)}
                                 disabled={isSkipping}
                               >
-                                Skip
+                                {t('externalGames.skip')}
                               </Button>
                             )}
                           </TableCell>
@@ -473,7 +496,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
             <Card>
               <CardHeader className="py-3">
                 <CollapsibleTrigger className="flex w-full items-center justify-between">
-                  <CardTitle className="text-base">Skipped ({skipped.length})</CardTitle>
+                  <CardTitle className="text-base">
+                    {t('externalGames.skipped', { count: skipped.length })}
+                  </CardTitle>
                   <ChevronDown
                     className={cn(
                       'h-4 w-4 text-muted-foreground transition-transform',
@@ -498,7 +523,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                               onClick={() => handleUnskip(game)}
                               disabled={isUnskipping}
                             >
-                              Unskip
+                              {t('externalGames.unskip')}
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -515,7 +540,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
       {matching && (
         <IGDBMatchDialog
           open
-          title={`Match "${matching.game.title}"`}
+          title={t('externalGames.matchTitle', { title: matching.game.title })}
           initialQuery={matching.game.title}
           externalGameId={matching.editionId ?? matching.game.id}
           editions={matching.game.editions}
@@ -544,7 +569,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
           <AlertDialogContent>
             <OrphanQuestion req={pendingRematch} />
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setPendingRematch(null)}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel onClick={() => setPendingRematch(null)}>
+                {t('cancel', { ns: 'common' })}
+              </AlertDialogCancel>
               <AlertDialogAction
                 className="border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground"
                 onClick={() => {
@@ -552,7 +579,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                   setPendingRematch(null);
                 }}
               >
-                Keep it, without copies
+                {t('externalGames.orphan.keep')}
               </AlertDialogAction>
               <AlertDialogAction
                 className="bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"
@@ -561,7 +588,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                   setPendingRematch(null);
                 }}
               >
-                Remove it from library
+                {t('externalGames.orphan.remove')}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

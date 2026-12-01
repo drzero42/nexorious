@@ -12,14 +12,13 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useJobLabels } from '@/hooks/use-job-labels';
 import { useJobSourceLabel, useDateFormat } from '@/hooks';
 import type { Job } from '@/types';
 import {
   JobStatus,
-  getJobTypeLabel,
-  getJobStatusLabel,
   getJobStatusVariant,
-  formatDuration,
   canCancelJob,
   canDeleteJob,
   isJobInProgress,
@@ -44,7 +43,9 @@ export function JobCard({
   isCancelling,
   isDeleting,
 }: JobCardProps) {
+  const { t } = useTranslation('sync');
   const jobSourceLabel = useJobSourceLabel();
+  const { jobTypeLabel, jobStatusLabel, durationLabel } = useJobLabels();
   const { formatRelativeTime } = useDateFormat();
   const showProgress = job.status === JobStatus.PROCESSING;
 
@@ -54,12 +55,13 @@ export function JobCard({
         <Card className="transition-colors hover:border-primary/50">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex min-w-0 items-center gap-4">
-              <Badge variant={getJobStatusVariant(job.status)}>
-                {getJobStatusLabel(job.status)}
-              </Badge>
+              <Badge variant={getJobStatusVariant(job.status)}>{jobStatusLabel(job.status)}</Badge>
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium">
-                  {getJobTypeLabel(job.jobType)} - {jobSourceLabel(job.source)}
+                  {t('jobs.title', {
+                    type: jobTypeLabel(job.jobType),
+                    source: jobSourceLabel(job.source),
+                  })}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {formatRelativeTime(job.createdAt)}
@@ -83,15 +85,20 @@ export function JobCard({
         <div className="flex items-start justify-between">
           <div>
             <CardTitle className="text-lg">
-              {getJobTypeLabel(job.jobType)} - {jobSourceLabel(job.source)}
+              {t('jobs.title', {
+                type: jobTypeLabel(job.jobType),
+                source: jobSourceLabel(job.source),
+              })}
             </CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              Started {formatRelativeTime(job.startedAt || job.createdAt)}
+              {t('jobs.card.started', {
+                when: formatRelativeTime(job.startedAt || job.createdAt),
+              })}
             </p>
           </div>
           <Badge variant={getJobStatusVariant(job.status)}>
             {isJobInProgress(job) && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-            {getJobStatusLabel(job.status)}
+            {jobStatusLabel(job.status)}
           </Badge>
         </div>
       </CardHeader>
@@ -103,14 +110,18 @@ export function JobCard({
             <div className="mb-2 flex justify-between gap-2 text-sm text-muted-foreground">
               <span>
                 {job.progress.pendingReview > 0
-                  ? `${job.progress.pendingReview} waiting for your review`
-                  : 'Progress'}
+                  ? t('jobs.progress.waitingForReview', { count: job.progress.pendingReview })
+                  : t('jobs.progress.label')}
               </span>
               <span className="whitespace-nowrap">
-                {job.progress.done} / {job.progress.total} ({job.progress.percent}%)
+                {t('jobs.progress.counts', {
+                  done: job.progress.done,
+                  total: job.progress.total,
+                  percent: job.progress.percent,
+                })}
               </span>
             </div>
-            <Progress value={job.progress.percent} aria-label="Progress" />
+            <Progress value={job.progress.percent} aria-label={t('jobs.progress.label')} />
           </div>
         )}
 
@@ -118,13 +129,13 @@ export function JobCard({
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-muted-foreground" />
-            <span className="text-muted-foreground">Duration:</span>
-            <span className="font-medium">{formatDuration(job.durationSeconds)}</span>
+            <span className="text-muted-foreground">{t('jobs.card.duration')}</span>
+            <span className="font-medium">{durationLabel(job.durationSeconds)}</span>
           </div>
           {!showProgress && job.progress && job.progress.pendingReview > 0 && (
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-muted-foreground" />
-              <span className="text-muted-foreground">Pending Review:</span>
+              <span className="text-muted-foreground">{t('jobs.card.pendingReview')}</span>
               <span className="font-medium">{job.progress.pendingReview}</span>
             </div>
           )}
@@ -149,7 +160,7 @@ export function JobCard({
         >
           <Link to="/jobs/$id" params={{ id: String(job.id) }}>
             <ExternalLink className="mr-2 h-4 w-4" />
-            View Details
+            {t('jobs.card.viewDetails')}
           </Link>
         </Button>
         {canCancelJob(job) && onCancel && (
@@ -165,7 +176,7 @@ export function JobCard({
             ) : (
               <XCircle className="mr-2 h-4 w-4" />
             )}
-            Cancel
+            {t('cancel', { ns: 'common' })}
           </Button>
         )}
         {canDeleteJob(job) && onDelete && (
@@ -181,7 +192,7 @@ export function JobCard({
             ) : (
               <Trash2 className="mr-2 h-4 w-4" />
             )}
-            Delete
+            {t('jobs.card.delete')}
           </Button>
         )}
       </CardFooter>

@@ -32,12 +32,7 @@ import {
   ExternalGamesSection,
 } from '@/components/sync';
 import { RecentActivity } from '@/components/jobs';
-import {
-  SyncStorefront,
-  SyncFrequency,
-  SUPPORTED_SYNC_STOREFRONTS,
-  getSyncFrequencyLabel,
-} from '@/types';
+import { SyncStorefront, SyncFrequency, SUPPORTED_SYNC_STOREFRONTS } from '@/types';
 import type { SyncConfigUpdateData } from '@/types';
 import { JobProgressCard } from '@/components/jobs';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
@@ -68,9 +63,11 @@ import { RefreshCw, Loader2, AlertCircle, Clock, ChevronDown } from 'lucide-reac
 import { config as envConfig } from '@/lib/env';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { errorText } from '@/api/error-text';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/sync/$storefront')({
-  head: () => ({ meta: [{ title: 'Sync | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('overview.pageTitle', { ns: 'sync' }) }] }),
   component: SyncDetailPage,
 });
 
@@ -89,11 +86,12 @@ export function ConnectionToggle({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation('sync');
   const label = credentialsError
-    ? 'Credentials Error'
+    ? t('serviceCard.credentialsError')
     : isConfigured
-      ? 'Connected'
-      : 'Not Configured';
+      ? t('connection.connected')
+      : t('serviceCard.notConfigured');
   // A native button styled as the badge (a div badge inside a button is not
   // valid content for it).
   return (
@@ -170,6 +168,7 @@ function SyncDetailPage() {
   const { storefront: storefrontParam } = Route.useParams();
   const storefront = storefrontParam as SyncStorefront;
   const queryClient = useQueryClient();
+  const { t } = useTranslation('sync');
   const { formatRelativeTime } = useDateFormat();
 
   // Local state for optimistic updates
@@ -231,8 +230,8 @@ function SyncDetailPage() {
 
   // Title and heading share one source (the catalog), so they cannot disagree.
   useEffect(() => {
-    document.title = `${displayName} Sync | Nexorious`;
-  }, [displayName]);
+    document.title = t('storefront.pageTitle', { name: displayName });
+  }, [displayName, t]);
 
   // Use local state if set, otherwise use config values
   const effectiveFrequency = localFrequency ?? config?.frequency ?? SyncFrequency.DAILY;
@@ -268,9 +267,9 @@ function SyncDetailPage() {
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
       await updateConfig({ storefront, data });
-      toast.success('Settings updated');
+      toast.success(t('storefront.settingsUpdated'));
     } catch (err) {
-      const message = errorText(err, 'Failed to update settings');
+      const message = errorText(err, t('storefront.settingsUpdateFailed'));
       toast.error(message);
       // Reset local state on error
       if (data.frequency !== undefined) setLocalFrequency(null);
@@ -285,9 +284,9 @@ function SyncDetailPage() {
   const handleTriggerSync = async () => {
     try {
       await triggerSync(storefront);
-      toast.success(`${displayName} sync started`);
+      toast.success(t('storefront.syncStarted', { name: displayName }));
     } catch (err) {
-      const message = errorText(err, 'Failed to start sync');
+      const message = errorText(err, t('storefront.syncStartFailed'));
       toast.error(message);
     }
   };
@@ -298,9 +297,9 @@ function SyncDetailPage() {
     event.preventDefault();
     try {
       await resetSync(storefront);
-      toast.success(`${displayName} sync data reset`);
+      toast.success(t('storefront.resetDone', { name: displayName }));
     } catch (err) {
-      const message = errorText(err, 'Failed to reset sync data');
+      const message = errorText(err, t('storefront.resetFailed'));
       toast.error(message);
     }
   };
@@ -309,9 +308,9 @@ function SyncDetailPage() {
     if (!activeJob) return;
     try {
       await cancelJob(activeJob.id);
-      toast.success('Sync cancelled');
+      toast.success(t('storefront.cancelled'));
     } catch (err) {
-      const message = errorText(err, 'Failed to cancel sync');
+      const message = errorText(err, t('storefront.cancelFailed'));
       toast.error(message);
     }
   };
@@ -320,13 +319,13 @@ function SyncDetailPage() {
   if (!isValidPlatform) {
     return (
       <div className="text-center py-12">
-        <h3 className="mt-4 text-lg font-medium">Storefront not found</h3>
+        <h3 className="mt-4 text-lg font-medium">{t('storefront.notFound.title')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">
-          The sync storefront &quot;{storefrontParam}&quot; is not supported.
+          {t('storefront.notFound.description', { storefront: storefrontParam })}
         </p>
         <div className="mt-6">
           <Link to="/sync">
-            <Button>Back to Sync</Button>
+            <Button>{t('storefront.backToSync')}</Button>
           </Link>
         </div>
       </div>
@@ -343,16 +342,14 @@ function SyncDetailPage() {
         {/* Header */}
         <div className="flex items-center gap-4">
           <Button variant="outline" asChild>
-            <Link to="/sync">Back to Sync</Link>
+            <Link to="/sync">{t('storefront.backToSync')}</Link>
           </Button>
         </div>
 
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>
-            Failed to load sync configuration for {displayName}. Please try again later.
-          </AlertDescription>
+          <AlertTitle>{t('overview.errorTitle')}</AlertTitle>
+          <AlertDescription>{t('storefront.loadFailed', { name: displayName })}</AlertDescription>
         </Alert>
       </div>
     );
@@ -364,11 +361,11 @@ function SyncDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav className="flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            Dashboard
+            {t('nav.dashboard', { ns: 'shell' })}
           </Link>
           <span className="mx-2">/</span>
           <Link to="/sync" className="hover:text-foreground">
-            Sync
+            {t('overview.heading')}
           </Link>
           <span className="mx-2">/</span>
           <span className="text-foreground">{displayName}</span>
@@ -385,27 +382,28 @@ function SyncDetailPage() {
             >
               <AlertDialogTrigger asChild>
                 <Button variant="ghost" disabled={isResetting}>
-                  Reset
+                  {t('storefront.reset.button')}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Reset sync data?</AlertDialogTitle>
+                  <AlertDialogTitle>{t('storefront.reset.title')}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This will remove all imported games and match history for {displayName}. Your
-                    game library entries will not be deleted. This cannot be undone.
+                    {t('storefront.reset.description', { name: displayName })}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel disabled={isResetting}>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel disabled={isResetting}>
+                    {t('cancel', { ns: 'common' })}
+                  </AlertDialogCancel>
                   <AlertDialogAction onClick={handleReset} disabled={isResetting}>
                     {isResetting ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Resetting...
+                        {t('storefront.reset.resetting')}
                       </>
                     ) : (
-                      'Reset'
+                      t('storefront.reset.button')
                     )}
                   </AlertDialogAction>
                 </AlertDialogFooter>
@@ -416,12 +414,12 @@ function SyncDetailPage() {
             {isSyncing ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Syncing...
+                {t('serviceCard.syncing')}
               </>
             ) : (
               <>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                Sync Now
+                {t('serviceCard.syncNow')}
               </>
             )}
           </Button>
@@ -436,7 +434,7 @@ function SyncDetailPage() {
               {storefrontInfo?.icon_url && (
                 <img
                   src={`${envConfig.staticUrl}${storefrontInfo.icon_url}`}
-                  alt={`${displayName} icon`}
+                  alt={t('serviceCard.iconAlt', { name: displayName })}
                   loading="lazy"
                   className="h-10 w-10"
                 />
@@ -449,13 +447,15 @@ function SyncDetailPage() {
                 </h1>
                 {(status?.externalGameCount ?? 0) > 0 && (
                   <span className="whitespace-nowrap text-base font-normal text-muted-foreground">
-                    {status!.externalGameCount} games
+                    {t('serviceCard.gameCount', { count: status!.externalGameCount })}
                   </span>
                 )}
               </div>
               <CardDescription className="flex items-center gap-2 mt-1">
                 <Clock className="h-4 w-4" />
-                Last synced: {formatRelativeTime(config.lastSyncedAt, 'Never')}
+                {t('serviceCard.lastSynced', {
+                  time: formatRelativeTime(config.lastSyncedAt, t('serviceCard.never')),
+                })}
               </CardDescription>
             </div>
             <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
@@ -471,13 +471,13 @@ function SyncDetailPage() {
                   onValueChange={(value) => handleFrequencyChange(value as SyncFrequency)}
                   disabled={isUpdating}
                 >
-                  <SelectTrigger className="w-[140px]" aria-label="Sync frequency">
+                  <SelectTrigger className="w-[140px]" aria-label={t('storefront.frequencyLabel')}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {Object.values(SyncFrequency).map((freq) => (
                       <SelectItem key={freq} value={freq}>
-                        {getSyncFrequencyLabel(freq)}
+                        {t(`storefront.frequency.${freq}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import {
   useImportNexorious,
   useImportSource,
@@ -17,7 +19,7 @@ import {
   useInspectCsv,
   useImportCsv,
 } from '@/hooks';
-import { ExportFormat, JobType, JobStatus, getExportFormatDisplayInfo } from '@/types';
+import { ExportFormat, JobType, JobStatus } from '@/types';
 import type { ImportSourceInfo, CsvInspectResponse, CsvMapping } from '@/types';
 import { CsvMappingDialog } from '@/components/import/csv-mapping-dialog';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,9 +39,13 @@ import {
 import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/import-export')({
-  head: () => ({ meta: [{ title: 'Import & Export | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('importExport.pageTitle', { ns: 'sync' }) }] }),
   component: ImportExportPage,
 });
+
+// Format names, not translated.
+const NEXORIOUS_JSON = 'Nexorious JSON';
+const CSV = 'CSV';
 
 interface ImportCardProps {
   title: string;
@@ -60,6 +66,7 @@ function ImportCard({
   disabled,
   onFileSelect,
 }: ImportCardProps) {
+  const { t } = useTranslation('sync');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleButtonClick = () => {
@@ -114,12 +121,12 @@ function ImportCard({
             {isUploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Uploading...
+                {t('importExport.uploading')}
               </>
             ) : (
               <>
                 <Upload className="mr-2 h-4 w-4" />
-                Select File
+                {t('importExport.selectFile')}
               </>
             )}
           </Button>
@@ -136,8 +143,24 @@ interface ExportCardProps {
   disabled?: boolean;
 }
 
+const EXPORT_FEATURES = {
+  [ExportFormat.JSON]: [
+    'importExport.exportFormats.json.features.complete',
+    'importExport.exportFormats.json.features.metadata',
+    'importExport.exportFormats.json.features.reimport',
+  ],
+  [ExportFormat.CSV]: [
+    'importExport.exportFormats.csv.features.spreadsheet',
+    'importExport.exportFormats.csv.features.readable',
+    'importExport.exportFormats.csv.features.analysis',
+  ],
+} as const;
+
+const aboutMarkup = { strong: <strong /> };
+
 function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps) {
-  const info = getExportFormatDisplayInfo(format);
+  const { t } = useTranslation('sync');
+  const features = EXPORT_FEATURES[format].map((key) => t(key));
   const Icon = format === ExportFormat.JSON ? FileJson : FileSpreadsheet;
   const isDisabled = disabled || isExporting;
 
@@ -150,13 +173,17 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
           <div className="bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 rounded-lg p-3">
             <Icon className="h-6 w-6" />
           </div>
-          <h3 className="text-lg font-semibold">{info.title}</h3>
+          <h3 className="text-lg font-semibold">
+            {t(`importExport.exportFormats.${format}.title`)}
+          </h3>
         </div>
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{info.description}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(`importExport.exportFormats.${format}.description`)}
+          </p>
 
           <ul className="space-y-2">
-            {info.features.map((feature) => (
+            {features.map((feature) => (
               <li key={feature} className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
                 {feature}
@@ -172,12 +199,12 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
             {isExporting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Exporting...
+                {t('importExport.exporting')}
               </>
             ) : (
               <>
                 <Download className="mr-2 h-4 w-4" />
-                Export {format.toUpperCase()}
+                {t('importExport.exportFormat', { format: format.toUpperCase() })}
               </>
             )}
           </Button>
@@ -188,6 +215,7 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
 }
 
 export function ImportExportPage() {
+  const { t } = useTranslation('sync');
   const [uploadingSlug, setUploadingSlug] = useState<string | null>(null);
   const [exportingCollectionFormat, setExportingCollectionFormat] = useState<ExportFormat | null>(
     null,
@@ -307,10 +335,10 @@ export function ImportExportPage() {
     try {
       const result =
         slug === 'nexorious' ? await importNexorious(file) : await importFromSource({ slug, file });
-      toast.success(`Import started: ${result.message}`);
+      toast.success(t('importExport.importStarted', { message: result.message }));
       setDismissedJobId(null);
     } catch (error) {
-      toast.error(errorText(error, 'Import failed'));
+      toast.error(errorText(error, t('importExport.importFailed')));
     } finally {
       setUploadingSlug(null);
     }
@@ -323,7 +351,7 @@ export function ImportExportPage() {
       setCsvInspect(result);
       setCsvDialogOpen(true);
     } catch (error) {
-      toast.error(errorText(error, 'Failed to read CSV'));
+      toast.error(errorText(error, t('importExport.csvReadFailed')));
     }
   };
 
@@ -335,11 +363,11 @@ export function ImportExportPage() {
         format: result.format,
         mapping: result.mapping,
       });
-      toast.success(`Import started: ${created.message}`);
+      toast.success(t('importExport.importStarted', { message: created.message }));
       setCsvDialogOpen(false);
       setDismissedJobId(null);
     } catch (error) {
-      toast.error(errorText(error, 'Import failed'));
+      toast.error(errorText(error, t('importExport.importFailed')));
     }
   };
 
@@ -348,11 +376,11 @@ export function ImportExportPage() {
 
     try {
       const result = await exportCollection(format);
-      toast.success(`Export started: ${result.message}`);
+      toast.success(t('importExport.exportStarted', { message: result.message }));
       // Reset dismissed job; the mutation optimistically marks the job active.
       setDismissedJobId(null);
     } catch (error) {
-      const message = errorText(error, 'Export failed');
+      const message = errorText(error, t('importExport.exportFailed'));
       toast.error(message);
     } finally {
       setExportingCollectionFormat(null);
@@ -364,12 +392,12 @@ export function ImportExportPage() {
 
     cancelJob(activeJob.id, {
       onSuccess: () => {
-        toast.success('Job cancelled');
+        toast.success(t('importExport.jobCancelled'));
         queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.IMPORT) });
         queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.EXPORT) });
       },
       onError: (error) => {
-        toast.error(errorText(error, 'Failed to cancel job'));
+        toast.error(errorText(error, t('importExport.cancelFailed')));
       },
     });
   };
@@ -379,10 +407,10 @@ export function ImportExportPage() {
 
     downloadExport(activeJob.id, {
       onSuccess: () => {
-        toast.success('Download started');
+        toast.success(t('exportDownload.started'));
       },
       onError: (error) => {
-        toast.error(errorText(error, 'Failed to download export'));
+        toast.error(errorText(error, t('exportDownload.failed')));
       },
     });
   };
@@ -400,7 +428,7 @@ export function ImportExportPage() {
       const result = await retryFailedItems(activeJob.id);
       toast.success(result.message);
     } catch (error) {
-      toast.error(errorText(error, 'Failed to retry items'));
+      toast.error(errorText(error, t('importExport.retryFailedItems')));
     }
   };
 
@@ -410,15 +438,13 @@ export function ImportExportPage() {
       <div className="mb-6">
         <nav className="mb-2 flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            Dashboard
+            {t('nav.dashboard', { ns: 'shell' })}
           </Link>
           <span className="mx-2">/</span>
-          <span className="text-foreground">Import / Export</span>
+          <span className="text-foreground">{t('importExport.heading')}</span>
         </nav>
-        <h1 className="text-2xl font-bold">Import / Export</h1>
-        <p className="text-muted-foreground">
-          Import your game collection from various sources or export your data for backup.
-        </p>
+        <h1 className="text-2xl font-bold">{t('importExport.heading')}</h1>
+        <p className="text-muted-foreground">{t('importExport.intro')}</p>
       </div>
 
       {/* Active Job Progress View */}
@@ -451,12 +477,12 @@ export function ImportExportPage() {
                     {isRetrying ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Retrying...
+                        {t('importExport.retrying')}
                       </>
                     ) : (
                       <>
                         <RotateCcw className="mr-2 h-4 w-4" />
-                        Retry Failed
+                        {t('importExport.retryFailed')}
                       </>
                     )}
                   </Button>
@@ -472,12 +498,12 @@ export function ImportExportPage() {
                   {isDownloading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Downloading...
+                      {t('exportDownload.downloading')}
                     </>
                   ) : (
                     <>
                       <Download className="mr-2 h-4 w-4" />
-                      Download Export
+                      {t('exportDownload.button')}
                     </>
                   )}
                 </Button>
@@ -486,7 +512,7 @@ export function ImportExportPage() {
               {/* Start New button */}
               <Button variant="outline" onClick={handleDismissJob}>
                 <RotateCcw className="mr-2 h-4 w-4" />
-                Start New
+                {t('importExport.startNew')}
               </Button>
             </div>
           )}
@@ -496,16 +522,16 @@ export function ImportExportPage() {
       {/* Import Section - hidden only when job is in progress */}
       {!hasActiveJob && (
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">Import Games</h2>
+          <h2 className="mb-4 text-lg font-semibold">{t('importExport.importHeading')}</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Nexorious JSON — separate, non-registry path */}
             <ImportCard
-              title="Nexorious JSON"
-              description="Restore a previous Nexorious export with all metadata, ratings, play status, and notes intact."
+              title={NEXORIOUS_JSON}
+              description={t('importExport.nexoriousImport.description')}
               features={[
-                'Full metadata restoration',
-                'Preserves ratings and notes',
-                'Non-interactive import',
+                t('importExport.nexoriousImport.features.metadata'),
+                t('importExport.nexoriousImport.features.ratings'),
+                t('importExport.nexoriousImport.features.nonInteractive'),
               ]}
               accept=".json,application/json"
               isUploading={uploadingSlug === 'nexorious'}
@@ -514,9 +540,13 @@ export function ImportExportPage() {
             />
             {/* CSV — separate, non-registry path with two-step inspect+map flow */}
             <ImportCard
-              title="CSV"
-              description="Import a library from any tracker's CSV export. You'll map its columns to Nexorious fields in the next step. Requires IGDB to be configured."
-              features={['Map any CSV layout', 'Matches games to IGDB', 'Interactive review']}
+              title={CSV}
+              description={t('importExport.csvImport.description')}
+              features={[
+                t('importExport.csvImport.features.anyLayout'),
+                t('importExport.csvImport.features.igdb'),
+                t('importExport.csvImport.features.review'),
+              ]}
               accept=".csv,text/csv"
               isUploading={isInspecting}
               disabled={hasActiveJob}
@@ -541,7 +571,7 @@ export function ImportExportPage() {
       {/* Export Section - hidden only when job is in progress */}
       {!hasActiveJob && (
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">Export</h2>
+          <h2 className="mb-4 text-lg font-semibold">{t('importExport.exportHeading')}</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <ExportCard
               format={ExportFormat.JSON}
@@ -562,16 +592,13 @@ export function ImportExportPage() {
       {/* Info Alert - always visible */}
       <Alert className="mb-6">
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>About Import / Export</AlertTitle>
+        <AlertTitle>{t('importExport.about.title')}</AlertTitle>
         <AlertDescription>
           <p className="mb-2">
-            <strong>Nexorious JSON</strong> is the recommended format for importing on other
-            Nexorious instances. It preserves all metadata including IGDB IDs, ratings, notes, and
-            platform associations.
+            <Trans t={t} i18nKey="importExport.about.json" components={aboutMarkup} />
           </p>
           <p>
-            <strong>CSV exports</strong> are useful for spreadsheet analysis but are not recommended
-            for re-import due to potential data loss.
+            <Trans t={t} i18nKey="importExport.about.csv" components={aboutMarkup} />
           </p>
         </AlertDescription>
       </Alert>
