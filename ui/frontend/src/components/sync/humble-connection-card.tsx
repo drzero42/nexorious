@@ -2,7 +2,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { ExternalLink } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,11 +14,15 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  helpMarkup,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
 const humbleCredentialsSchema = z.object({
-  sessionCookie: z.string().trim().min(1, 'Session cookie is required'),
+  sessionCookie: z
+    .string()
+    .trim()
+    .min(1, { error: () => i18n.t('cards.humble.cookieRequired', { ns: 'sync' }) }),
 });
 
 type HumbleCredentialsForm = z.infer<typeof humbleCredentialsSchema>;
@@ -33,6 +38,7 @@ export function HumbleConnectionCard({
   credentialsError,
   onConnectionChange,
 }: HumbleConnectionCardProps) {
+  const { t } = useTranslation('sync');
   const {
     register,
     handleSubmit,
@@ -52,39 +58,41 @@ export function HumbleConnectionCard({
     try {
       const result = await connectMutation.mutateAsync(data.sessionCookie);
       if (!result.valid) {
-        const errorMessage = result.error || 'Connection failed';
+        const errorMessage = result.error || t('cards.humble.connectionFailed');
         setError('sessionCookie', { message: errorMessage });
         toast.error(errorMessage);
         return;
       }
-      toast.success('Humble Bundle connected successfully');
+      toast.success(t('connection.connectedToast', { service: 'Humble Bundle' }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to connect Humble Bundle'));
+      toast.error(errorText(err, t('connection.connectFailed', { service: 'Humble Bundle' })));
     }
   };
 
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success('Humble Bundle disconnected');
+      toast.success(t('connection.disconnectedToast', { service: 'Humble Bundle' }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to disconnect Humble Bundle'));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: 'Humble Bundle' })));
     }
   };
 
   const showForm = !isConfigured || credentialsError;
+  const markup = helpMarkup();
+  const sessionCookieField = register('sessionCookie');
 
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Humble Bundle Connection</CardTitle>
+          <CardTitle>{t('connection.title', { service: 'Humble Bundle' })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? 'Your Humble Bundle account is connected'
-              : 'Connect your Humble Bundle account to sync your DRM-free game downloads'}
+              ? t('connection.connectedDescription', { service: 'Humble Bundle' })
+              : t('cards.humble.connectDescription')}
           </CardDescription>
         </div>
       </CardHeader>
@@ -93,71 +101,60 @@ export function HumbleConnectionCard({
           <div className="space-y-4">
             {credentialsError && (
               <CredentialsErrorBanner
-                title="Your Humble Bundle session has expired"
-                description="Please paste a fresh _simpleauth_sess cookie to continue syncing your library."
+                title={t('cards.humble.sessionExpired')}
+                description={t('cards.humble.pasteFresh')}
               />
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="sessionCookie">Session cookie (_simpleauth_sess)</Label>
+                <Label htmlFor="sessionCookie">{t('cards.humble.cookieLabel')}</Label>
                 <Input
                   id="sessionCookie"
                   type="text"
-                  placeholder="Paste the value of your _simpleauth_sess cookie"
+                  placeholder={t('cards.humble.cookiePlaceholder')}
                   autoComplete="off"
-                  {...register('sessionCookie')}
+                  {...sessionCookieField}
                   disabled={isConnecting}
                 />
                 {errors.sessionCookie && (
                   <p className="text-sm text-destructive">{errors.sessionCookie.message}</p>
                 )}
 
-                <CodeHelpAccordion
-                  value="humble-help"
-                  trigger="How do I get my _simpleauth_sess cookie?"
-                >
-                  <p className="font-medium text-foreground">
-                    The _simpleauth_sess cookie is a session token that lets Nexorious read your
-                    Humble Bundle library. Only DRM-free game downloads are imported — never ebooks,
-                    audio, video, or Steam-key-only titles.
-                  </p>
+                <CodeHelpAccordion value="humble-help" trigger={t('cards.humble.help')}>
+                  <p className="font-medium text-foreground">{t('cards.humble.helpIntro')}</p>
                   <ol className="list-outside list-decimal pl-5 space-y-1">
                     <li>
-                      Sign in at{' '}
-                      <a
-                        href="https://www.humblebundle.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary underline underline-offset-4"
-                      >
-                        humblebundle.com <ExternalLink className="inline h-3 w-3" />
-                      </a>{' '}
-                      in your browser.
+                      <Trans
+                        t={t}
+                        i18nKey="cards.humble.signIn"
+                        components={helpMarkup('https://www.humblebundle.com')}
+                      />
                     </li>
                     <li>
-                      Open your browser&apos;s developer tools (F12) and go to the{' '}
-                      <strong>Application</strong> tab (Chrome/Edge) or <strong>Storage</strong> tab
-                      (Firefox).
+                      <Trans t={t} i18nKey="cards.humble.devTools" components={markup} />
                     </li>
                     <li>
-                      Under <strong>Cookies → https://www.humblebundle.com</strong>, find the cookie
-                      named <code>_simpleauth_sess</code>.
+                      <Trans t={t} i18nKey="cards.humble.findCookie" components={markup} />
                     </li>
-                    <li>Copy its entire value and paste it into the field above.</li>
+                    <li>{t('cards.humble.copyValue')}</li>
                   </ol>
                   <div className="mt-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
-                    <strong>Security Note:</strong> This cookie grants access to your Humble library
-                    and expires periodically. It is stored encrypted and only used to sync your
-                    games. You&apos;ll re-paste it when it expires.
+                    <Trans t={t} i18nKey="cards.humble.securityNote" components={markup} />
                   </div>
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                idleLabel={credentialsError ? 'Reconnect' : 'Connect Humble Bundle'}
-                pendingLabel={credentialsError ? 'Reconnecting...' : 'Connecting...'}
+                idleLabel={
+                  credentialsError
+                    ? t('connection.reconnect')
+                    : t('connection.connect', { service: 'Humble Bundle' })
+                }
+                pendingLabel={
+                  credentialsError ? t('connection.reconnecting') : t('connection.connecting')
+                }
               />
             </form>
           </div>

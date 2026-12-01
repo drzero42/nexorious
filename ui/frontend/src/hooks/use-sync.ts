@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import * as syncApi from '@/api/sync';
 import { jobsKeys } from '@/hooks/use-jobs';
 import { SyncStorefront } from '@/types';
@@ -509,6 +510,7 @@ export function useExternalGames(platform: SyncStorefront, options?: { refetchIn
  * Invalidates all sync queries and the review badge on success.
  */
 export function useSkipExternalGame() {
+  const { t } = useTranslation('sync');
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, onlyThisEdition }: { id: string; onlyThisEdition?: boolean }) =>
@@ -519,7 +521,7 @@ export function useSkipExternalGame() {
       queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
     },
     onError: (err: Error) => {
-      toast.error(errorText(err, 'Failed to skip game'));
+      toast.error(errorText(err, t('actions.skipFailed')));
     },
   });
 }
@@ -528,6 +530,7 @@ export function useSkipExternalGame() {
  * Invalidates all sync queries and the review badge on success.
  */
 export function useUnskipExternalGame() {
+  const { t } = useTranslation('sync');
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, onlyThisEdition }: { id: string; onlyThisEdition?: boolean }) =>
@@ -538,7 +541,7 @@ export function useUnskipExternalGame() {
       queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
     },
     onError: (err: Error) => {
-      toast.error(errorText(err, 'Failed to unskip game'));
+      toast.error(errorText(err, t('actions.unskipFailed')));
     },
   });
 }
@@ -547,6 +550,7 @@ export function useUnskipExternalGame() {
  * Invalidates external games query on success.
  */
 export function useRetryFailedExternalGames() {
+  const { t } = useTranslation('sync');
   const queryClient = useQueryClient();
   return useMutation<void, Error, SyncStorefront>({
     mutationFn: (storefront) => syncApi.retryFailedExternalGames(storefront),
@@ -554,7 +558,7 @@ export function useRetryFailedExternalGames() {
       queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
     },
     onError: (err: Error) => {
-      toast.error(errorText(err, 'Failed to retry failed games'));
+      toast.error(errorText(err, t('actions.retryFailedGamesFailed')));
     },
   });
 }
@@ -563,6 +567,7 @@ export function useRetryFailedExternalGames() {
  * Invalidates all sync queries and the review badge on success.
  */
 export function useRematchExternalGame() {
+  const { t } = useTranslation('sync');
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -584,7 +589,7 @@ export function useRematchExternalGame() {
     onError: (err: Error) => {
       // The caller asks keep or remove and repeats the request.
       if (syncApi.isOrphanActionRequired(err)) return;
-      toast.error(errorText(err, 'Failed to rematch game'));
+      toast.error(errorText(err, t('actions.rematchFailed')));
     },
   });
 }

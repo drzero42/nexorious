@@ -20,10 +20,12 @@ import { AlertCircle, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPPORTED_SYNC_STOREFRONTS, SyncStorefront, SyncFrequency } from '@/types';
 import { errorText } from '@/api/error-text';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import type { SyncConfig } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/sync/')({
-  head: () => ({ meta: [{ title: 'Sync | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('overview.pageTitle', { ns: 'sync' }) }] }),
   component: SyncPage,
 });
 
@@ -123,6 +125,7 @@ function SyncServiceCardWithStatus({
 export function SyncPage() {
   const { data: configs, isLoading, error } = useSyncConfigs();
   const { mutateAsync: triggerSync } = useTriggerSync();
+  const { t } = useTranslation('sync');
 
   // Create map of existing configs by storefront
   const configsByStorefront = new Map<SyncStorefront, SyncConfig>();
@@ -149,9 +152,9 @@ export function SyncPage() {
   const handleTriggerSync = async (storefront: SyncStorefront) => {
     try {
       await triggerSync(storefront);
-      toast.success(`${storefront} sync started successfully`);
+      toast.success(t('overview.syncStarted', { storefront }));
     } catch (err) {
-      const message = errorText(err, 'Failed to trigger sync');
+      const message = errorText(err, t('overview.syncFailed'));
       toast.error(message);
       throw err;
     }
@@ -163,16 +166,13 @@ export function SyncPage() {
       <div className="mb-6">
         <nav className="mb-2 flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            Dashboard
+            {t('overview.breadcrumbDashboard')}
           </Link>
           <span className="mx-2">/</span>
-          <span className="text-foreground">Sync</span>
+          <span className="text-foreground">{t('overview.heading')}</span>
         </nav>
-        <h1 className="text-2xl font-bold">Sync</h1>
-        <p className="text-muted-foreground">
-          Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, and Amazon Games libraries
-          with Nexorious.
-        </p>
+        <h1 className="text-2xl font-bold">{t('overview.heading')}</h1>
+        <p className="text-muted-foreground">{t('overview.description')}</p>
       </div>
 
       {isLoading && <SyncPageSkeleton />}
@@ -180,10 +180,8 @@ export function SyncPage() {
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>
-            Failed to load sync configurations. Please try again later.
-          </AlertDescription>
+          <AlertTitle>{t('overview.errorTitle')}</AlertTitle>
+          <AlertDescription>{t('overview.loadFailed')}</AlertDescription>
         </Alert>
       )}
 
@@ -203,17 +201,10 @@ export function SyncPage() {
           {/* Info Alert */}
           <Alert className="mb-6">
             <Info className="h-4 w-4" />
-            <AlertTitle>About Storefront Syncing</AlertTitle>
+            <AlertTitle>{t('overview.about.title')}</AlertTitle>
             <AlertDescription>
-              <p className="mb-2">
-                Connect your gaming storefronts to automatically sync your game libraries. New games
-                will appear in your collection, and you can review pending items before they&apos;re
-                added.
-              </p>
-              <p>
-                Configure sync frequency for each storefront individually from the storefront
-                details page. Manual sync is always available regardless of your settings.
-              </p>
+              <p className="mb-2">{t('overview.about.connect')}</p>
+              <p>{t('overview.about.frequency')}</p>
             </AlertDescription>
           </Alert>
         </>

@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
+import { useJobLabels } from '@/hooks/use-job-labels';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +26,7 @@ import {
   useSkipJobItem,
 } from '@/hooks';
 import { IGDBMatchDialog } from '@/components/sync/igdb-match-dialog';
-import { JobItemStatus, JobStatus, getJobItemStatusLabel, getJobItemStatusVariant } from '@/types';
+import { JobItemStatus, JobStatus, getJobItemStatusVariant } from '@/types';
 import { errorText } from '@/api/error-text';
 
 interface JobItemsDetailsProps {
@@ -56,6 +58,8 @@ function StatusSection({
   defaultOpen = false,
   canRetry,
 }: StatusSectionProps) {
+  const { t } = useTranslation('sync');
+  const { jobItemStatusLabel } = useJobLabels();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [page, setPage] = useState(1);
   const prevCountRef = useRef(count);
@@ -90,21 +94,21 @@ function StatusSection({
   const handleSkip = async (itemId: string) => {
     try {
       await skipMutation.mutateAsync(itemId);
-      toast.success('Item skipped');
+      toast.success(t('jobs.items.skipped'));
       refetch();
     } catch (error) {
-      toast.error(errorText(error, 'Failed to skip item'));
+      toast.error(errorText(error, t('jobs.items.skipFailed')));
     }
   };
 
   const handleSelectMatch = async (itemId: string, igdbId: number) => {
     try {
       await resolveMutation.mutateAsync({ itemId, igdbId });
-      toast.success('Match applied');
+      toast.success(t('jobs.items.matchApplied'));
       setMatchItem(null);
       refetch();
     } catch (error) {
-      toast.error(errorText(error, 'Failed to apply match'));
+      toast.error(errorText(error, t('jobs.items.matchFailed')));
     }
   };
 
@@ -113,17 +117,17 @@ function StatusSection({
       const result = await retryAllMutation.mutateAsync(jobId);
       toast.success(result.message);
     } catch (error) {
-      toast.error(errorText(error, 'Failed to retry items'));
+      toast.error(errorText(error, t('jobs.items.retryAllFailed')));
     }
   };
 
   const handleRetryItem = async (itemId: string) => {
     try {
       await retryItemMutation.mutateAsync(itemId);
-      toast.success('Item queued for retry');
+      toast.success(t('jobs.items.retryQueued'));
       refetch();
     } catch (error) {
-      toast.error(errorText(error, 'Failed to retry item'));
+      toast.error(errorText(error, t('jobs.items.retryFailed')));
     }
   };
 
@@ -153,7 +157,7 @@ function StatusSection({
           <div className="flex items-center gap-2">
             {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             {iconMap[status]}
-            <span>{getJobItemStatusLabel(status)}</span>
+            <span>{jobItemStatusLabel(status)}</span>
           </div>
           <div className="flex items-center gap-2">
             {canRetryAll && (
@@ -172,7 +176,7 @@ function StatusSection({
                 ) : (
                   <RotateCcw className="h-3 w-3 mr-1" />
                 )}
-                Retry All
+                {t('jobs.items.retryAll')}
               </Button>
             )}
             <Badge variant={getJobItemStatusVariant(status)}>{displayCount}</Badge>
@@ -221,7 +225,7 @@ function StatusSection({
                       onClick={() => handleRetryItem(item.id)}
                       disabled={retryItemMutation.isPending}
                       className="ml-2 h-8"
-                      title="Retry"
+                      title={t('jobs.items.retry')}
                     >
                       {retryItemMutation.isPending ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -239,7 +243,7 @@ function StatusSection({
                         onClick={() => setMatchItem({ id: item.id, title: item.sourceTitle })}
                       >
                         <Search className="h-3 w-3 mr-1" />
-                        Find Match
+                        {t('jobs.items.findMatch')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -247,7 +251,7 @@ function StatusSection({
                         className="h-8"
                         onClick={() => handleSkip(item.id)}
                         disabled={skipMutation.isPending}
-                        title="Skip"
+                        title={t('jobs.items.skip')}
                       >
                         <Ban className="h-3 w-3" />
                       </Button>
@@ -263,10 +267,10 @@ function StatusSection({
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1}
                   >
-                    Previous
+                    {t('jobs.items.previous')}
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    Page {page} of {data.pages}
+                    {t('jobs.items.page', { page, pages: data.pages })}
                   </span>
                   <Button
                     variant="outline"
@@ -274,7 +278,7 @@ function StatusSection({
                     onClick={() => setPage((p) => Math.min(data.pages, p + 1))}
                     disabled={page >= data.pages}
                   >
-                    Next
+                    {t('jobs.items.next')}
                   </Button>
                 </div>
               )}
@@ -285,7 +289,7 @@ function StatusSection({
       {matchItem && (
         <IGDBMatchDialog
           open
-          title="Find IGDB Match"
+          title={t('jobs.items.matchDialogTitle')}
           initialQuery={matchItem.title}
           onClose={() => setMatchItem(null)}
           onSelect={(candidate) => handleSelectMatch(matchItem.id, candidate.igdb_id)}
@@ -296,6 +300,7 @@ function StatusSection({
 }
 
 export function JobItemsDetails({ jobId, progress, jobStatus }: JobItemsDetailsProps) {
+  const { t } = useTranslation('sync');
   // Retry reopens a completed Job; a failed or cancelled Job is never reopened
   // (the server answers 409), and an active one is still being worked.
   const canRetry = jobStatus === JobStatus.COMPLETED;
@@ -322,7 +327,7 @@ export function JobItemsDetails({ jobId, progress, jobStatus }: JobItemsDetailsP
   return (
     <div className="rounded-lg border">
       <div className="border-b p-3">
-        <h3 className="font-medium">Item Details</h3>
+        <h3 className="font-medium">{t('jobs.items.heading')}</h3>
       </div>
       <div className="divide-y">
         {sections.map(({ status, count, defaultOpen }) => (

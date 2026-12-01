@@ -1,1 +1,474 @@
-{}
+{
+  "jobs": {
+    "type": {
+      "sync": "Sync",
+      "import": "Import",
+      "export": "Export",
+      "metadata_refresh": "Metadata Refresh",
+      "store_link_refresh": "Store Link Refresh"
+    },
+    "status": {
+      "pending": "Pending",
+      "processing": "Processing",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "itemStatus": {
+      "pending": "Pending",
+      "completed": "Completed",
+      "pending_review": "Pending Review",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "source": {
+      "manual": "Manual",
+      "system": "System"
+    },
+    "title": "{{type}} - {{source}}",
+    "duration": {
+      "none": "-",
+      "seconds": "{{seconds}}s",
+      "minutes": "{{minutes}}m",
+      "minutesSeconds": "{{minutes}}m {{seconds}}s",
+      "hours": "{{hours}}h",
+      "hoursMinutes": "{{hours}}h {{minutes}}m"
+    },
+    "progress": {
+      "label": "Progress",
+      "waitingForReview_one": "{{count}} waiting for your review",
+      "waitingForReview_other": "{{count}} waiting for your review",
+      "counts": "{{done}} / {{total}} ({{percent}}%)",
+      "matched": "Matched",
+      "pendingReview": "Pending Review",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "pending": "Pending",
+      "confirmTitle": "Cancel Job",
+      "confirmDescription": "Are you sure you want to cancel this job? This will stop processing and remove the job.",
+      "keepRunning": "Keep Running",
+      "confirmCancel": "Cancel Job"
+    },
+    "card": {
+      "started": "Started {{when}}",
+      "duration": "Duration:",
+      "pendingReview": "Pending Review:",
+      "viewDetails": "View Details",
+      "delete": "Delete"
+    },
+    "items": {
+      "heading": "Item Details",
+      "retryAll": "Retry All",
+      "retry": "Retry",
+      "findMatch": "Find Match",
+      "skip": "Skip",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{pages}}",
+      "matchDialogTitle": "Find IGDB Match",
+      "skipped": "Item skipped",
+      "skipFailed": "Failed to skip item",
+      "matchApplied": "Match applied",
+      "matchFailed": "Failed to apply match",
+      "retryAllFailed": "Failed to retry items",
+      "retryQueued": "Item queued for retry",
+      "retryFailed": "Failed to retry item"
+    },
+    "recentActivity": {
+      "heading": "Recent Activity",
+      "added": "Added to library",
+      "updated": "Updated",
+      "removed": "Removed from storefront",
+      "statusChanged": "Status changed",
+      "alreadyInLibrary": "Already in library",
+      "skipped": "Skipped",
+      "statusChange": "{{from}} → {{to}}",
+      "games_one": "{{count}} games",
+      "games_other": "{{count}} games",
+      "completed_one": "{{count}} completed",
+      "completed_other": "{{count}} completed",
+      "failed_one": "{{count}} failed",
+      "failed_other": "{{count}} failed",
+      "exportReady_one": "Export file ready ({{count}} games). Available for 24 hours.",
+      "exportReady_other": "Export file ready ({{count}} games). Available for 24 hours.",
+      "downloadStarted": "Download started",
+      "downloadFailed": "Failed to download export",
+      "downloading": "Downloading...",
+      "downloadExport": "Download Export",
+      "emptyTitle": "No recent activity",
+      "emptyHint_one": "Completed activity from the last {{count}} days will appear here.",
+      "emptyHint_other": "Completed activity from the last {{count}} days will appear here."
+    }
+  },
+  "redirect": {
+    "jobsMoved": "Jobs page has been consolidated into Import/Export",
+    "jobDetailsMoved": "Job details are now shown inline on Import/Export",
+    "reviewMoved": "Review items are now on the Sync page",
+    "toImportExport": "Redirecting to Import/Export...",
+    "toSync": "Redirecting to Sync..."
+  },
+  "importExport": {
+    "pageTitle": "Import & Export | Nexorious",
+    "breadcrumbDashboard": "Dashboard",
+    "heading": "Import / Export",
+    "intro": "Import your game collection from various sources or export your data for backup.",
+    "uploading": "Uploading...",
+    "selectFile": "Select File",
+    "exporting": "Exporting...",
+    "exportFormat": "Export {{format}}",
+    "importStarted": "Import started: {{message}}",
+    "importFailed": "Import failed",
+    "csvReadFailed": "Failed to read CSV",
+    "exportStarted": "Export started: {{message}}",
+    "exportFailed": "Export failed",
+    "jobCancelled": "Job cancelled",
+    "cancelFailed": "Failed to cancel job",
+    "downloadStarted": "Download started",
+    "downloadFailed": "Failed to download export",
+    "retryFailedItems": "Failed to retry items",
+    "retrying": "Retrying...",
+    "retryFailed": "Retry Failed",
+    "downloading": "Downloading...",
+    "downloadExport": "Download Export",
+    "startNew": "Start New",
+    "importHeading": "Import Games",
+    "exportHeading": "Export",
+    "nexoriousImport": {
+      "description": "Restore a previous Nexorious export with all metadata, ratings, play status, and notes intact.",
+      "features": {
+        "metadata": "Full metadata restoration",
+        "ratings": "Preserves ratings and notes",
+        "nonInteractive": "Non-interactive import"
+      }
+    },
+    "csvImport": {
+      "description": "Import a library from any tracker's CSV export. You'll map its columns to Nexorious fields in the next step. Requires IGDB to be configured.",
+      "features": {
+        "anyLayout": "Map any CSV layout",
+        "igdb": "Matches games to IGDB",
+        "review": "Interactive review"
+      }
+    },
+    "exportFormats": {
+      "json": {
+        "title": "JSON Format",
+        "description": "Export your entire game collection to a JSON file for backup or transfer.",
+        "features": {
+          "complete": "Complete collection",
+          "metadata": "Includes all metadata",
+          "reimport": "Recommended for re-import"
+        }
+      },
+      "csv": {
+        "title": "CSV Format",
+        "description": "Export your collection to a CSV file for use in spreadsheet applications.",
+        "features": {
+          "spreadsheet": "Spreadsheet compatible",
+          "readable": "Human readable",
+          "analysis": "Good for analysis"
+        }
+      }
+    },
+    "about": {
+      "title": "About Import / Export",
+      "json": "<strong>Nexorious JSON</strong> is the recommended format for importing on other Nexorious instances. It preserves all metadata including IGDB IDs, ratings, notes, and platform associations.",
+      "csv": "<strong>CSV exports</strong> are useful for spreadsheet analysis but are not recommended for re-import due to potential data loss."
+    }
+  },
+  "csvMapping": {
+    "title": "Import CSV",
+    "rowsDetected_one": "{{count}} row detected. Map your CSV columns to Nexorious fields.",
+    "rowsDetected_other": "{{count}} rows detected. Map your CSV columns to Nexorious fields.",
+    "preset": "Preset",
+    "genericCsv": "Generic CSV",
+    "presetMapped": "Columns, play-status, platforms, ratings and dates are mapped automatically by the {{preset}} preset.",
+    "presetDetected": "Detected automatically. Columns, play-status, platforms, ratings and dates are mapped automatically by the {{preset}} preset. Switch the Preset above to Generic CSV to map columns yourself.",
+    "mapColumns": "1 · Map columns",
+    "mapStatusValues": "2 · Map status values",
+    "columnAria": "{{field}} column",
+    "none": "— none —",
+    "field": {
+      "title": "Title",
+      "status": "Play status",
+      "igdb_id": "IGDB ID",
+      "platform": "Platform",
+      "storefront": "Storefront",
+      "rating": "Rating",
+      "notes": "Notes",
+      "acquired_date": "Acquired date",
+      "hours_played": "Hours played",
+      "tags": "Tags",
+      "loved": "Loved"
+    },
+    "ratingScale": "Rating scale",
+    "outOf": "out of {{max}}",
+    "mergeByTitle": "Merge rows with the same title",
+    "truncated_one": "Showing the first {{count}} value; any others import as Not Started.",
+    "truncated_other": "Showing the first {{count}} values; any others import as Not Started.",
+    "quotedValue": "\"{{value}}\"",
+    "statusFor": "Status for {{value}}",
+    "importing": "Importing...",
+    "importRows_one": "Import {{count}} game",
+    "importRows_other": "Import {{count}} games"
+  },
+  "actions": {
+    "skipFailed": "Failed to skip game",
+    "unskipFailed": "Failed to unskip game",
+    "retryFailedGamesFailed": "Failed to retry failed games",
+    "rematchFailed": "Failed to rematch game"
+  },
+  "connection": {
+    "title": "{{service}} Connection",
+    "connectedDescription": "Your {{service}} account is connected",
+    "connectDescription": "Connect your {{service}} account to sync your game library",
+    "connected": "Connected",
+    "connectedAs": "Connected as {{name}}",
+    "connectedToast": "{{service}} connected successfully",
+    "connectedAsToast": "{{service}} connected as {{name}}",
+    "connectedShortToast": "{{service}} connected",
+    "disconnectedToast": "{{service}} disconnected",
+    "connectFailed": "Failed to connect {{service}}",
+    "disconnectFailed": "Failed to disconnect {{service}}",
+    "credentialsInvalid": "{{service}} credentials are invalid or could not be decrypted",
+    "reauthorize": "Please re-authorize with {{service}} to continue syncing your library.",
+    "noPlaytime": "<strong>Note:</strong> {{service}} does not provide playtime data.",
+    "disabled": "{{service}} sync is disabled on this server. Contact your administrator to enable it.",
+    "signInIfPrompted": "Sign in with your {{service}} account if prompted",
+    "pasteAbove": "Paste it into the field above",
+    "connect": "Connect {{service}}",
+    "connecting": "Connecting...",
+    "reconfigure": "Reconfigure",
+    "reconfiguring": "Reconfiguring...",
+    "reconnect": "Reconnect",
+    "reconnecting": "Reconnecting...",
+    "authCode": {
+      "label": "Authorization Code",
+      "help": "How do I get an authorization code?",
+      "openLogin": "<anchor>Open the {{service}} login page <icon /></anchor> in a new tab",
+      "singleUse": "<strong>Note:</strong> The authorization code is single-use and expires within a few minutes. Paste it as soon as you copy it."
+    },
+    "disconnect": {
+      "button": "Disconnect",
+      "pending": "Disconnecting...",
+      "title": "Disconnect {{service}}?",
+      "description": "Your sync settings will be preserved but syncing will stop until you reconnect."
+    }
+  },
+  "cards": {
+    "steam": {
+      "steamIdLength": "Steam ID must be 17 digits",
+      "steamIdFormat": "Invalid Steam ID format",
+      "apiKeyLength": "API key must be 32 characters",
+      "apiKeyFormat": "Invalid API key format",
+      "verificationFailed": "Verification failed",
+      "verifyError": {
+        "invalid_api_key": "Invalid API key. Please check and try again.",
+        "invalid_steam_id": "Steam ID not found. Please verify the number.",
+        "private_profile": "Your Steam profile or game details are set to private. Please make them public and try again.",
+        "rate_limited": "Steam API rate limit reached. Please try again in a few minutes.",
+        "network_error": "Could not connect to Steam. Please try again."
+      },
+      "reenter": "Please re-enter your Steam credentials to continue syncing.",
+      "steamId": "Steam ID",
+      "steamIdHelp": "How do I find my Steam ID?",
+      "steamIdIntro": "Your Steam ID is a 17-digit number that uniquely identifies your account.",
+      "openProfile": "Open Steam and go to your <strong>Profile</strong>",
+      "lookAtUrl": "Look at the URL:",
+      "profilesUrl": "If it shows <code>steamcommunity.com/profiles/76561198...</code>, that number is your Steam ID",
+      "customUrl": "If it shows <code>steamcommunity.com/id/customname/</code>, you have a custom URL",
+      "customUrlSteps": "<strong>If you have a custom URL:</strong> Go to <anchor>steamid.io <icon /></anchor>, paste your profile URL, and copy the <strong>steamID64</strong> value",
+      "publicRequired": "<strong>Important:</strong> Your Steam profile must be set to <strong>Public</strong> for sync to work.",
+      "privacySettings": "Go to Steam → Settings → Privacy Settings",
+      "profilePublic": "Set \"My profile\" to Public",
+      "gameDetailsPublic": "Set \"Game details\" to Public",
+      "apiKey": "Steam Web API Key",
+      "apiKeyHelp": "How do I get an API key?",
+      "apiKeyIntro": "A Steam Web API key allows Nexorious to read your game library.",
+      "apiKeyRegistration": "Go to <anchor>Steam Web API Key Registration <icon /></anchor>",
+      "domain": "Enter a domain name (you can use <code>localhost</code> or any domain)",
+      "register": "Click <strong>Register</strong> and copy the 32-character key",
+      "keepPrivate": "<strong>Note:</strong> Keep your API key private. It's stored securely and only used to sync your library.",
+      "verifyAndConnect": "Verify & Connect",
+      "verifying": "Verifying..."
+    },
+    "gog": {
+      "codeRequired": "Enter the GOG URL or authorization code",
+      "noPlaytime": "<strong>Note:</strong> GOG does not provide playtime data via its library API.",
+      "codeLabel": "GOG URL or Authorization Code",
+      "codePlaceholder": "Paste the full GOG URL or just the code",
+      "helpIntro": "GOG requires you to log in once to issue a short-lived authorization code.",
+      "copyUrl": "After login, you will be redirected to a GOG page — copy the entire URL from your browser's address bar (it contains <code>?code=…</code>)",
+      "pasteUrl": "Paste the URL into the field above (you can also paste just the <code>code</code> value if you prefer)"
+    },
+    "epic": {
+      "codeRequired": "Authorization code is required",
+      "codePlaceholder": "Paste the authorization code from Epic Games",
+      "helpIntro": "Epic Games requires you to log in once to issue a short-lived authorization code.",
+      "jsonResponse": "The page will display a JSON response containing an <code>authorizationCode</code> value",
+      "copyCode": "Copy the code and paste it into the field above"
+    },
+    "humble": {
+      "cookieRequired": "Session cookie is required",
+      "connectionFailed": "Connection failed",
+      "connectDescription": "Connect your Humble Bundle account to sync your DRM-free game downloads",
+      "sessionExpired": "Your Humble Bundle session has expired",
+      "pasteFresh": "Please paste a fresh _simpleauth_sess cookie to continue syncing your library.",
+      "cookieLabel": "Session cookie (_simpleauth_sess)",
+      "cookiePlaceholder": "Paste the value of your _simpleauth_sess cookie",
+      "help": "How do I get my _simpleauth_sess cookie?",
+      "helpIntro": "The _simpleauth_sess cookie is a session token that lets Nexorious read your Humble Bundle library. Only DRM-free game downloads are imported — never ebooks, audio, video, or Steam-key-only titles.",
+      "signIn": "Sign in at <anchor>humblebundle.com <icon /></anchor> in your browser.",
+      "devTools": "Open your browser's developer tools (F12) and go to the <strong>Application</strong> tab (Chrome/Edge) or <strong>Storage</strong> tab (Firefox).",
+      "findCookie": "Under <strong>Cookies → https://www.humblebundle.com</strong>, find the cookie named <code>_simpleauth_sess</code>.",
+      "copyValue": "Copy its entire value and paste it into the field above.",
+      "securityNote": "<strong>Security Note:</strong> This cookie grants access to your Humble library and expires periodically. It is stored encrypted and only used to sync your games. You'll re-paste it when it expires."
+    },
+    "amazon": {
+      "addressRequired": "Paste the address Amazon took you to",
+      "startFailed": "Could not start an Amazon sign-in",
+      "connectDescription": "Connect your Amazon account to sync your Amazon Games and Prime Gaming library",
+      "signInInvalid": "Amazon sign-in is no longer valid",
+      "signInAgainDescription": "Please sign in to Amazon again to continue syncing your library.",
+      "signInAgain": "Sign in to Amazon again",
+      "signIn": "Sign in with Amazon",
+      "openSignIn": "<anchor>Open the Amazon sign-in page <icon /></anchor> and sign in",
+      "copyAddress": "Copy the full address of the amazon.com page you land on",
+      "pasteBelow": "Paste it below",
+      "addressLabel": "Address after signing in",
+      "help": "What address do I paste?",
+      "helpBody": "After you sign in, Amazon sends you to an amazon.com page whose address contains <code>openid.oa2.authorization_code</code>. Copy that whole address from the browser's address bar. The page itself may look empty or like the Amazon home page.",
+      "expiry": "<strong>Note:</strong> The sign-in expires after 15 minutes. If it does, choose “Start a new sign-in”.",
+      "startNew": "Start a new sign-in"
+    },
+    "psn": {
+      "tokenLength": "NPSSO token must be exactly 64 characters",
+      "tokenFormat": "NPSSO token must contain only alphanumeric characters",
+      "configurationFailed": "Configuration failed",
+      "tokenExpired": "Your NPSSO token has expired",
+      "enterNew": "Please enter a new NPSSO token to continue syncing your PlayStation games.",
+      "tokenLabel": "NPSSO Token",
+      "tokenPlaceholder": "64-character alphanumeric token",
+      "help": "How do I get my NPSSO token?",
+      "helpIntro": "Your NPSSO token is a session cookie that allows Nexorious to access your PlayStation game library.",
+      "ssoPage": "Go to <anchor>Sony SSO Cookie Page <icon /></anchor>",
+      "copyCode": "Copy the entire 64-character code that appears on the page (it will look like a long string of letters and numbers)",
+      "securityNote": "<strong>Security Note:</strong> Your NPSSO token expires approximately every 2 months. You'll need to get a new token when it expires. The token is stored securely and only used to sync your library.",
+      "ps3Note": "<strong>Note:</strong> PS3 games cannot be synced due to PlayStation Network API limitations. Only PS4, PS5, and PS Vita games are supported.",
+      "configure": "Configure PSN",
+      "configuring": "Configuring..."
+    }
+  },
+  "overview": {
+    "pageTitle": "Sync | Nexorious",
+    "breadcrumbDashboard": "Dashboard",
+    "heading": "Sync",
+    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, and Amazon Games libraries with Nexorious.",
+    "syncStarted": "{{storefront}} sync started successfully",
+    "syncFailed": "Failed to trigger sync",
+    "errorTitle": "Error",
+    "loadFailed": "Failed to load sync configurations. Please try again later.",
+    "about": {
+      "title": "About Storefront Syncing",
+      "connect": "Connect your gaming storefronts to automatically sync your game libraries. New games will appear in your collection, and you can review pending items before they're added.",
+      "frequency": "Configure sync frequency for each storefront individually from the storefront details page. Manual sync is always available regardless of your settings."
+    }
+  },
+  "serviceCard": {
+    "iconAlt": "{{name}} icon",
+    "lastSynced": "Last synced: {{time}}",
+    "never": "Never",
+    "gameCount_one": "{{count}} game",
+    "gameCount_other": "{{count}} games",
+    "credentialsError": "Credentials Error",
+    "connected": "Connected",
+    "notConfigured": "Not Configured",
+    "syncing": "Syncing...",
+    "syncNow": "Sync Now"
+  },
+  "storefront": {
+    "pageTitle": "{{name}} Sync | Nexorious",
+    "settingsUpdated": "Settings updated",
+    "settingsUpdateFailed": "Failed to update settings",
+    "syncStarted": "{{name}} sync started",
+    "syncStartFailed": "Failed to start sync",
+    "resetDone": "{{name}} sync data reset",
+    "resetFailed": "Failed to reset sync data",
+    "cancelled": "Sync cancelled",
+    "cancelFailed": "Failed to cancel sync",
+    "notFound": {
+      "title": "Storefront not found",
+      "description": "The sync storefront \"{{storefront}}\" is not supported."
+    },
+    "backToSync": "Back to Sync",
+    "loadFailed": "Failed to load sync configuration for {{name}}. Please try again later.",
+    "reset": {
+      "button": "Reset",
+      "title": "Reset sync data?",
+      "description": "This will remove all imported games and match history for {{name}}. Your game library entries will not be deleted. This cannot be undone.",
+      "resetting": "Resetting..."
+    },
+    "frequencyLabel": "Sync frequency",
+    "frequency": {
+      "manual": "Manual",
+      "hourly": "Every hour",
+      "daily": "Daily",
+      "weekly": "Weekly"
+    }
+  },
+  "edition": {
+    "legend": "Editions",
+    "all": "All editions",
+    "only": "Only {{edition}}",
+    "storePage": "Store page of {{edition}}",
+    "noPlatforms": "No platforms",
+    "label": "{{platforms}} · ID {{id}}"
+  },
+  "igdbMatch": {
+    "title": "Find IGDB Match"
+  },
+  "externalGames": {
+    "pendingReview": "Pending Review ({{count}})",
+    "failed": "Failed ({{count}})",
+    "unmatched": "Unmatched ({{count}})",
+    "unmatchedHint": "Not matched to a game yet, for example after unskipping. Find a match to add it to your library.",
+    "matched": "Matched ({{count}})",
+    "skipped": "Skipped ({{count}})",
+    "findMatch": "Find Match",
+    "changeMatch": "Change Match",
+    "skip": "Skip",
+    "unskip": "Unskip",
+    "retry": "Retry",
+    "retryAll": "Retry All",
+    "matchTitle": "Match \"{{title}}\"",
+    "column": {
+      "storefrontTitle": "Storefront Title",
+      "igdbTitle": "IGDB Title",
+      "platform": "Platform"
+    },
+    "decision": {
+      "skip": {
+        "title": "Skip \"{{title}}\"",
+        "description": "This game has more than one edition on the storefront. Skip all of them, or one alone.",
+        "confirm": "Skip",
+        "unmatchedNote": "The other editions have no match yet: when a sync next works on them, they take this skip too, unless you decide them first."
+      },
+      "unskip": {
+        "title": "Unskip \"{{title}}\"",
+        "description": "This game has more than one edition on the storefront. Unskip all of them, or one alone.",
+        "confirm": "Unskip",
+        "unmatchedNote": "This edition has no match, so the next sync skips it again while its other editions stay skipped. Find it a match to keep it apart."
+      }
+    },
+    "orphan": {
+      "title": "Keep {{game}} in your library?",
+      "titleFallback": "Keep the game in your library?",
+      "currentFallback": "The game in your library",
+      "subjectWithEdition": "{{title}} ({{edition}})",
+      "description": "{{subject}} will be matched to {{newTitle}} instead. {{current}} then has no copies left in your library: all of its copies came from {{subject}}.",
+      "addedEitherWay": "{{newTitle}} is added to your library either way.",
+      "keep": "Keep it, without copies",
+      "remove": "Remove it from library"
+    }
+  }
+}

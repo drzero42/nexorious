@@ -70,31 +70,3 @@ export interface CsvMapping {
   rating_scale: number;
   merge_by_title: boolean;
 }
-
-// Helper to get export format display info
-export function getExportFormatDisplayInfo(format: ExportFormat): {
-  title: string;
-  description: string;
-  features: string[];
-} {
-  const info: Record<
-    ExportFormat,
-    {
-      title: string;
-      description: string;
-      features: string[];
-    }
-  > = {
-    [ExportFormat.JSON]: {
-      title: 'JSON Format',
-      description: 'Export your entire game collection to a JSON file for backup or transfer.',
-      features: ['Complete collection', 'Includes all metadata', 'Recommended for re-import'],
-    },
-    [ExportFormat.CSV]: {
-      title: 'CSV Format',
-      description: 'Export your collection to a CSV file for use in spreadsheet applications.',
-      features: ['Spreadsheet compatible', 'Human readable', 'Good for analysis'],
-    },
-  };
-  return info[format];
-}

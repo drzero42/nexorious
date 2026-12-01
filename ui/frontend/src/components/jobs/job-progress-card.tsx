@@ -14,9 +14,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Loader2, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useJobLabels } from '@/hooks/use-job-labels';
 import { useJobSourceLabel } from '@/hooks';
 import type { Job } from '@/types';
-import { getJobTypeLabel, getJobStatusLabel, getJobStatusVariant, isJobInProgress } from '@/types';
+import { getJobStatusVariant, isJobInProgress } from '@/types';
 
 interface JobProgressCardProps {
   job: Job;
@@ -26,7 +28,9 @@ interface JobProgressCardProps {
 
 export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCardProps) {
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const { t } = useTranslation('sync');
   const jobSourceLabel = useJobSourceLabel();
+  const { jobTypeLabel, jobStatusLabel } = useJobLabels();
   const showProgress = isJobInProgress(job);
 
   const handleCancel = async () => {
@@ -40,11 +44,14 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">
-              {getJobTypeLabel(job.jobType)} - {jobSourceLabel(job.source)}
+              {t('jobs.title', {
+                type: jobTypeLabel(job.jobType),
+                source: jobSourceLabel(job.source),
+              })}
             </CardTitle>
             <Badge variant={getJobStatusVariant(job.status)}>
               {isJobInProgress(job) && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-              {getJobStatusLabel(job.status)}
+              {jobStatusLabel(job.status)}
             </Badge>
           </div>
         </CardHeader>
@@ -54,43 +61,47 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
               <div className="mb-2 flex justify-between gap-2 text-sm text-muted-foreground">
                 <span>
                   {job.progress.pendingReview > 0
-                    ? `${job.progress.pendingReview} waiting for your review`
-                    : 'Progress'}
+                    ? t('jobs.progress.waitingForReview', { count: job.progress.pendingReview })
+                    : t('jobs.progress.label')}
                 </span>
                 <span className="whitespace-nowrap">
-                  {job.progress.done} / {job.progress.total} ({job.progress.percent}%)
+                  {t('jobs.progress.counts', {
+                    done: job.progress.done,
+                    total: job.progress.total,
+                    percent: job.progress.percent,
+                  })}
                 </span>
               </div>
-              <Progress value={job.progress.percent} aria-label="Progress" />
+              <Progress value={job.progress.percent} aria-label={t('jobs.progress.label')} />
             </div>
           )}
 
           {job.progress && (
             <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
               <div>
-                <div className="text-muted-foreground">Matched</div>
+                <div className="text-muted-foreground">{t('jobs.progress.matched')}</div>
                 <div className="text-lg font-semibold text-green-700 dark:text-green-400">
                   {job.progress.completed}
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">Pending Review</div>
+                <div className="text-muted-foreground">{t('jobs.progress.pendingReview')}</div>
                 <div className="text-lg font-semibold text-yellow-700 dark:text-yellow-400">
                   {job.progress.pendingReview}
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">Skipped</div>
+                <div className="text-muted-foreground">{t('jobs.progress.skipped')}</div>
                 <div className="text-lg font-semibold">{job.progress.skipped}</div>
               </div>
               <div>
-                <div className="text-muted-foreground">Failed</div>
+                <div className="text-muted-foreground">{t('jobs.progress.failed')}</div>
                 <div className="text-lg font-semibold text-red-600 dark:text-red-400">
                   {job.progress.failed}
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">Pending</div>
+                <div className="text-muted-foreground">{t('jobs.progress.pending')}</div>
                 <div className="text-lg font-semibold">{job.progress.pending}</div>
               </div>
             </div>
@@ -116,7 +127,7 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
                 ) : (
                   <XCircle className="mr-2 h-4 w-4" />
                 )}
-                Cancel
+                {t('cancel', { ns: 'common' })}
               </Button>
             </div>
           )}
@@ -126,21 +137,18 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel Job</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to cancel this job? This will stop processing and remove the
-              job.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t('jobs.progress.confirmTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('jobs.progress.confirmDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep Running</AlertDialogCancel>
+            <AlertDialogCancel>{t('jobs.progress.keepRunning')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleCancel}
               disabled={isCancelling}
               className="bg-amber-600 hover:bg-amber-700"
             >
               {isCancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Cancel Job
+              {t('jobs.progress.confirmCancel')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

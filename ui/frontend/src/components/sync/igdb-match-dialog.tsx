@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { IGDBSearch } from '@/components/games/igdb-search';
 import { EditionChoice } from './edition-choice';
+import { useTranslation } from 'react-i18next';
 import type { ExternalGameEdition, IGDBGameCandidate } from '@/types';
 
 interface IGDBMatchDialogProps {
@@ -28,7 +29,7 @@ interface IGDBMatchDialogProps {
 
 export function IGDBMatchDialog({
   open,
-  title = 'Find IGDB Match',
+  title,
   initialQuery,
   onClose,
   onSelect,
@@ -37,6 +38,7 @@ export function IGDBMatchDialog({
   editionId = null,
   onEditionChange,
 }: IGDBMatchDialogProps) {
+  const { t } = useTranslation('sync');
   return (
     <Dialog
       open={open}
@@ -46,7 +48,7 @@ export function IGDBMatchDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{title ?? t('igdbMatch.title')}</DialogTitle>
         </DialogHeader>
         {editions && editions.length > 1 && onEditionChange && (
           <EditionChoice

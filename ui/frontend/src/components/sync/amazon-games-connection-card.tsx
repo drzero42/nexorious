@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ExternalLink, Info, Loader2 } from 'lucide-react';
+import { Info, Loader2 } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import {
   useAmazonGamesConnection,
   useConnectAmazonGames,
@@ -22,22 +24,21 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  helpMarkup,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
 const amazonRedirectSchema = z.object({
-  redirectUrl: z.string().trim().min(1, 'Paste the address Amazon took you to'),
+  redirectUrl: z
+    .string()
+    .trim()
+    .min(1, { error: () => i18n.t('cards.amazon.addressRequired', { ns: 'sync' }) }),
 });
 
 type AmazonRedirectForm = z.infer<typeof amazonRedirectSchema>;
 
-function disabledMessage(reason?: string): string {
-  switch (reason) {
-    case 'nile_not_installed':
-    default:
-      return 'Amazon Games sync is disabled on this server. Contact your administrator to enable it.';
-  }
-}
+// Placeholder showing the address's shape, not words.
+const REDIRECT_URL_EXAMPLE = 'amazon.com/?…authorization_code=…';
 
 interface AmazonGamesConnectionCardProps {
   isConfigured: boolean;
@@ -50,6 +51,7 @@ export function AmazonGamesConnectionCard({
   credentialsError = false,
   onConnectionChange,
 }: AmazonGamesConnectionCardProps) {
+  const { t } = useTranslation('sync');
   const { data: connection } = useAmazonGamesConnection();
   const startMutation = useStartAmazonGamesLogin();
   const connectMutation = useConnectAmazonGames();
@@ -75,7 +77,7 @@ export function AmazonGamesConnectionCard({
       setLogin(await startMutation.mutateAsync());
       reset();
     } catch (err) {
-      toast.error(errorText(err, 'Could not start an Amazon sign-in'));
+      toast.error(errorText(err, t('cards.amazon.startFailed')));
     }
   };
 
@@ -87,13 +89,15 @@ export function AmazonGamesConnectionCard({
         redirectUrl: data.redirectUrl,
       });
       toast.success(
-        result.username ? `Amazon Games connected as ${result.username}` : 'Amazon Games connected',
+        result.username
+          ? t('connection.connectedAsToast', { service: 'Amazon Games', name: result.username })
+          : t('connection.connectedShortToast', { service: 'Amazon Games' }),
       );
       setLogin(null);
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = errorText(err, 'Failed to connect Amazon Games');
+      const message = errorText(err, t('connection.connectFailed', { service: 'Amazon Games' }));
       setError('redirectUrl', { message });
       toast.error(message);
     }
@@ -102,18 +106,26 @@ export function AmazonGamesConnectionCard({
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success('Amazon Games disconnected');
+      toast.success(t('connection.disconnectedToast', { service: 'Amazon Games' }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, 'Failed to disconnect Amazon Games'));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: 'Amazon Games' })));
     }
   };
+
+  const markup = helpMarkup();
+  const redirectUrlField = register('redirectUrl');
 
   const playtimeNote = (
     <Alert>
       <Info className="h-4 w-4" />
       <AlertDescription>
-        <strong>Note:</strong> Amazon Games does not provide playtime data.
+        <Trans
+          t={t}
+          i18nKey="connection.noPlaytime"
+          values={{ service: 'Amazon Games' }}
+          components={markup}
+        />
       </AlertDescription>
     </Alert>
   );
@@ -132,11 +144,11 @@ export function AmazonGamesConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Amazon Games Connection</CardTitle>
+          <CardTitle>{t('connection.title', { service: 'Amazon Games' })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? 'Your Amazon account is connected'
-              : 'Connect your Amazon account to sync your Amazon Games and Prime Gaming library'}
+              ? t('connection.connectedDescription', { service: 'Amazon' })
+              : t('cards.amazon.connectDescription')}
           </CardDescription>
         </div>
       </CardHeader>
@@ -145,7 +157,9 @@ export function AmazonGamesConnectionCard({
           <div className="space-y-4">
             <Alert>
               <Info className="h-4 w-4" />
-              <AlertDescription>{disabledMessage(connection?.reason)}</AlertDescription>
+              <AlertDescription>
+                {t('connection.disabled', { service: 'Amazon Games' })}
+              </AlertDescription>
             </Alert>
             {connection?.connected && disconnect}
           </div>
@@ -159,8 +173,8 @@ export function AmazonGamesConnectionCard({
           <div className="space-y-4">
             {resolvedCredentialsError && (
               <CredentialsErrorBanner
-                title="Amazon sign-in is no longer valid"
-                description="Please sign in to Amazon again to continue syncing your library."
+                title={t('cards.amazon.signInInvalid')}
+                description={t('cards.amazon.signInAgainDescription')}
               />
             )}
             {playtimeNote}
@@ -173,34 +187,32 @@ export function AmazonGamesConnectionCard({
                 disabled={startMutation.isPending}
               >
                 {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {resolvedCredentialsError ? 'Sign in to Amazon again' : 'Sign in with Amazon'}
+                {resolvedCredentialsError
+                  ? t('cards.amazon.signInAgain')
+                  : t('cards.amazon.signIn')}
               </Button>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <ol className="list-outside list-decimal pl-5 space-y-1 text-sm">
                   <li>
-                    <a
-                      href={login.loginUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline underline-offset-4"
-                    >
-                      Open the Amazon sign-in page <ExternalLink className="inline h-3 w-3" />
-                    </a>{' '}
-                    and sign in
+                    <Trans
+                      t={t}
+                      i18nKey="cards.amazon.openSignIn"
+                      components={helpMarkup(login.loginUrl)}
+                    />
                   </li>
-                  <li>Copy the full address of the amazon.com page you land on</li>
-                  <li>Paste it below</li>
+                  <li>{t('cards.amazon.copyAddress')}</li>
+                  <li>{t('cards.amazon.pasteBelow')}</li>
                 </ol>
 
                 <div className="space-y-2">
-                  <Label htmlFor="amazonRedirectUrl">Address after signing in</Label>
+                  <Label htmlFor="amazonRedirectUrl">{t('cards.amazon.addressLabel')}</Label>
                   <Input
                     id="amazonRedirectUrl"
                     type="text"
-                    placeholder="amazon.com/?…authorization_code=…"
+                    placeholder={REDIRECT_URL_EXAMPLE}
                     autoComplete="off"
-                    {...register('redirectUrl')}
+                    {...redirectUrlField}
                     disabled={isConnecting}
                     aria-invalid={errors.redirectUrl ? true : undefined}
                     aria-describedby={errors.redirectUrl ? 'amazonRedirectUrlError' : undefined}
@@ -212,24 +224,28 @@ export function AmazonGamesConnectionCard({
                     </p>
                   )}
 
-                  <CodeHelpAccordion value="amazon-code-help" trigger="What address do I paste?">
+                  <CodeHelpAccordion value="amazon-code-help" trigger={t('cards.amazon.help')}>
                     <p>
-                      After you sign in, Amazon sends you to an amazon.com page whose address
-                      contains <code>openid.oa2.authorization_code</code>. Copy that whole address
-                      from the browser&apos;s address bar. The page itself may look empty or like
-                      the Amazon home page.
+                      <Trans t={t} i18nKey="cards.amazon.helpBody" components={markup} />
                     </p>
                     <div className="mt-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
-                      <strong>Note:</strong> The sign-in expires after 15 minutes. If it does,
-                      choose &ldquo;Start a new sign-in&rdquo;.
+                      <Trans t={t} i18nKey="cards.amazon.expiry" components={markup} />
                     </div>
                   </CodeHelpAccordion>
                 </div>
 
                 <ConnectSubmitButton
                   isPending={isConnecting}
-                  idleLabel={resolvedCredentialsError ? 'Reconfigure' : 'Connect Amazon Games'}
-                  pendingLabel={resolvedCredentialsError ? 'Reconfiguring...' : 'Connecting...'}
+                  idleLabel={
+                    resolvedCredentialsError
+                      ? t('connection.reconfigure')
+                      : t('connection.connect', { service: 'Amazon Games' })
+                  }
+                  pendingLabel={
+                    resolvedCredentialsError
+                      ? t('connection.reconfiguring')
+                      : t('connection.connecting')
+                  }
                 />
                 <Button
                   type="button"
@@ -238,7 +254,7 @@ export function AmazonGamesConnectionCard({
                   onClick={handleStart}
                   disabled={startMutation.isPending || isConnecting}
                 >
-                  Start a new sign-in
+                  {t('cards.amazon.startNew')}
                 </Button>
               </form>
             )}
