@@ -5,6 +5,7 @@ on:
   release:
     types: [published]
   pull_request:
+    branches: [main]
     paths:
       - 'deploy/packaging/**'
       - 'Dockerfile'
@@ -12,6 +13,12 @@ on:
 
 permissions:
   contents: read
+
+# A new push to a packaging PR supersedes the run for the previous commit.
+# Release runs are never cancelled (and are keyed on their own tag ref).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -33,6 +40,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/frontend/package-lock.json
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -40,11 +49,14 @@ jobs:
           go-version-file: go.mod
 
       - name: Install nfpm
+        env:
+          # renovate: datasource=github-releases depName=goreleaser/nfpm
+          NFPM_TOOL_VERSION: v2.49.0
         run: |
           set -euo pipefail
           cd /tmp
           curl -sSL \
-            https://github.com/goreleaser/nfpm/releases/download/v2.46.3/nfpm_2.46.3_Linux_x86_64.tar.gz \
+            "https://github.com/goreleaser/nfpm/releases/download/${NFPM_TOOL_VERSION}/nfpm_${NFPM_TOOL_VERSION#v}_Linux_x86_64.tar.gz" \
             -o nfpm.tgz
           tar xzf nfpm.tgz nfpm
           sudo install -m0755 nfpm /usr/local/bin/nfpm
@@ -52,15 +64,18 @@ jobs:
 
       - name: Compute versions
         id: versions
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           COMMIT=$(git rev-parse HEAD)
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            TAG="${{ github.event.release.tag_name }}"
+          if [[ "$EVENT_NAME" == "release" ]]; then
             VERSION="${TAG#v}"
             PKG_VERSION="$VERSION"
           else
-            VERSION="0.0.0-pr${{ github.event.pull_request.number }}"
+            VERSION="0.0.0-pr${PR_NUMBER}"
             PKG_VERSION="0.0.0"
           fi
           echo "commit=$COMMIT"           >> "$GITHUB_OUTPUT"
@@ -222,12 +237,15 @@ jobs:
 
       - name: Compute version
         id: v
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            TAG="${{ github.event.release.tag_name }}"
+          if [[ "$EVENT_NAME" == "release" ]]; then
             echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "value=0.0.0-pr${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+            echo "value=0.0.0-pr${PR_NUMBER}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up QEMU
@@ -329,9 +347,9 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$TAG_NAME" dist/* --clobber
+        run: gh release upload "$TAG" dist/* --clobber
 
   chart:
     name: Push Helm chart
@@ -351,9 +369,10 @@ jobs:
 
       - name: Compute chart version
         id: cv
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          V="${{ github.event.release.tag_name }}"
-          V="${V#v}"
+          V="${TAG#v}"
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Add bjw-s Helm repo
@@ -364,18 +383,22 @@ jobs:
 
       - name: Package Helm chart
         id: pkg
+        env:
+          CHART_VERSION: ${{ steps.cv.outputs.version }}
         run: |
           PKG=$(helm package deploy/helm/ \
-            --version "${{ steps.cv.outputs.version }}" \
-            --app-version "${{ steps.cv.outputs.version }}" \
+            --version "$CHART_VERSION" \
+            --app-version "$CHART_VERSION" \
             | awk '{print $NF}')
           echo "path=$PKG" >> "$GITHUB_OUTPUT"
 
       - name: Log in to ghcr.io (Helm)
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | \
+          echo "$REGISTRY_TOKEN" | \
             helm registry login ghcr.io \
-              --username "${{ github.actor }}" \
+              --username "$GITHUB_ACTOR" \
               --password-stdin
 
       # `helm registry login` writes to Helm's own config, which the attest
@@ -390,9 +413,11 @@ jobs:
 
       - name: Push Helm chart
         id: push
+        env:
+          CHART_PKG: ${{ steps.pkg.outputs.path }}
         run: |
           set -euo pipefail
-          OUT=$(helm push "${{ steps.pkg.outputs.path }}" oci://ghcr.io/drzero42/charts 2>&1)
+          OUT=$(helm push "$CHART_PKG" oci://ghcr.io/drzero42/charts 2>&1)
           echo "$OUT"
           DIGEST=$(echo "$OUT" | awk '/^Digest:/ {print $2}')
           if [[ -z "$DIGEST" ]]; then
@@ -422,18 +447,18 @@ jobs:
       - name: Fast-forward release branch and pin nix version
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
-          VERSION="${VERSION#v}"
-          RELEASE_SHA="${{ github.sha }}"
+          VERSION="${TAG#v}"
+          RELEASE_SHA="${GITHUB_SHA}"
 
           # Fast-forward (or create) the release branch to the release commit.
-          if gh api "repos/${{ github.repository }}/git/refs/heads/release" -q .ref 2>/dev/null; then
-            gh api "repos/${{ github.repository }}/git/refs/heads/release" \
+          if gh api "repos/${GITHUB_REPOSITORY}/git/refs/heads/release" -q .ref 2>/dev/null; then
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs/heads/release" \
               -X PATCH --field sha="${RELEASE_SHA}" --field force=true
           else
-            gh api "repos/${{ github.repository }}/git/refs" \
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
               -X POST --field ref="refs/heads/release" --field sha="${RELEASE_SHA}"
           fi
 
@@ -441,22 +466,22 @@ jobs:
           # nix/release-version.txt. This file is absent from main, so
           # nix builds from main get "main-<shortrev>" while builds from
           # the release branch get the clean semver.
-          BASE_TREE=$(gh api "repos/${{ github.repository }}/git/commits/${RELEASE_SHA}" -q .tree.sha)
-          BLOB=$(gh api "repos/${{ github.repository }}/git/blobs" \
+          BASE_TREE=$(gh api "repos/${GITHUB_REPOSITORY}/git/commits/${RELEASE_SHA}" -q .tree.sha)
+          BLOB=$(gh api "repos/${GITHUB_REPOSITORY}/git/blobs" \
             -X POST --field content="${VERSION}" --field encoding="utf-8" -q .sha)
-          NEW_TREE=$(gh api "repos/${{ github.repository }}/git/trees" \
+          NEW_TREE=$(gh api "repos/${GITHUB_REPOSITORY}/git/trees" \
             -X POST --input - <<EOF
           {"base_tree":"${BASE_TREE}","tree":[{"path":"nix/release-version.txt","mode":"100644","type":"blob","sha":"${BLOB}"}]}
           EOF
           )
           NEW_TREE_SHA=$(echo "${NEW_TREE}" | jq -r .sha)
-          NEW_COMMIT=$(gh api "repos/${{ github.repository }}/git/commits" \
+          NEW_COMMIT=$(gh api "repos/${GITHUB_REPOSITORY}/git/commits" \
             -X POST --input - <<EOF
           {"message":"chore: pin nix version to ${VERSION}","tree":"${NEW_TREE_SHA}","parents":["${RELEASE_SHA}"]}
           EOF
           )
           NEW_COMMIT_SHA=$(echo "${NEW_COMMIT}" | jq -r .sha)
-          gh api "repos/${{ github.repository }}/git/refs/heads/release" \
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs/heads/release" \
             -X PATCH --field sha="${NEW_COMMIT_SHA}" --field force=true
 
   verify-attestations:
@@ -469,14 +494,17 @@ jobs:
     steps:
       - name: Compute version
         id: v
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${{ github.event.release.tag_name }}"
           echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to ghcr.io
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | \
-            docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$REGISTRY_TOKEN" | \
+            docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Download dist artifact
         uses: actions/download-artifact@v8
@@ -487,11 +515,12 @@ jobs:
       - name: Verify image provenance and SBOM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.v.outputs.value }}
         run: |
           set -euo pipefail
-          REF="oci://ghcr.io/drzero42/nexorious:${{ steps.v.outputs.value }}"
-          gh attestation verify "$REF" --repo "${{ github.repository }}"
-          gh attestation verify "$REF" --repo "${{ github.repository }}" \
+          REF="oci://ghcr.io/drzero42/nexorious:${VERSION}"
+          gh attestation verify "$REF" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$REF" --repo "$GITHUB_REPOSITORY" \
             --predicate-type https://spdx.dev/Document
 
       - name: Verify a release binary
@@ -501,13 +530,14 @@ jobs:
           set -euo pipefail
           set -- dist/nexorious_*_linux_amd64
           BIN=$1
-          gh attestation verify "$BIN" --repo "${{ github.repository }}"
+          gh attestation verify "$BIN" --repo "$GITHUB_REPOSITORY"
 
       - name: Verify chart provenance
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.v.outputs.value }}
         run: |
           set -euo pipefail
           gh attestation verify \
-            "oci://ghcr.io/drzero42/charts/nexorious:${{ steps.v.outputs.value }}" \
-            --repo "${{ github.repository }}"
+            "oci://ghcr.io/drzero42/charts/nexorious:${VERSION}" \
+            --repo "$GITHUB_REPOSITORY"
