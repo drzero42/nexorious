@@ -1,4 +1,5 @@
 import type { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Labeled referrer for game detail/edit "Back" navigation.
@@ -85,4 +86,10 @@ export function navigateToGameReturn(navigate: ReturnType<typeof useNavigate>): 
   // TanStack's typed route union can't be expressed for a target read from
   // storage at runtime, so the stored navigation is replayed through one cast.
   navigate(arg as Parameters<typeof navigate>[0]);
+}
+
+/** The back button's text, `Back to {label}`, for the stored referrer in the language shown. */
+export function useGameReturnBackText(): string {
+  const { t } = useTranslation('games');
+  return t('backTo', { label: t(`returnLabel.${getGameReturn().label}`) });
 }

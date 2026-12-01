@@ -1,5 +1,4 @@
 import type { TFunction } from 'i18next';
-import { i18n } from '@/i18n';
 import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
 
@@ -10,7 +9,7 @@ export type LibraryTitleT = TFunction<['games', 'common']>;
  * The label for a value read from the URL: from the catalog when it is one of
  * `values`, otherwise humanised (an unknown value still reads sensibly).
  */
-function knownLabel<V extends string>(
+function catalogLabelOrHumanized<V extends string>(
   values: readonly V[],
   value: string,
   label: (known: V) => string,
@@ -65,20 +64,22 @@ function humanize(value: string): string {
  *   - filters + sort            → "Not Started · by IGDB Rating — Library | Nexorious"
  */
 export function buildLibraryTitle(
+  t: LibraryTitleT,
   filters: LibraryTitleFilters,
   sortBy: SortField,
   sortOrder: SortOrder,
   lookups: LibraryTitleLookups = {},
-  t: LibraryTitleT = i18n.getFixedT(null, ['games', 'common']),
 ): string {
   const labels: string[] = [];
 
   for (const s of filters.status ?? []) {
-    labels.push(knownLabel(PLAY_STATUSES, s, (v) => t(`playStatus.${v}`, { ns: 'common' })));
+    labels.push(
+      catalogLabelOrHumanized(PLAY_STATUSES, s, (v) => t(`playStatus.${v}`, { ns: 'common' })),
+    );
   }
   if (filters.ownershipStatus) {
     labels.push(
-      knownLabel(OWNERSHIP_STATUSES, filters.ownershipStatus, (v) =>
+      catalogLabelOrHumanized(OWNERSHIP_STATUSES, filters.ownershipStatus, (v) =>
         t(`ownershipStatus.${v}`, { ns: 'common' }),
       ),
     );

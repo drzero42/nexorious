@@ -59,7 +59,7 @@ import {
 } from '@/components/games/platform-detail-fields';
 import { useAllPlatforms, useSettings, useDateFormat } from '@/hooks';
 import { buildDealLinks } from '@/lib/deal-links';
-import { getGameReturn, navigateToGameReturn } from '@/lib/game-return';
+import { navigateToGameReturn, useGameReturnBackText } from '@/lib/game-return';
 import { errorText } from '@/api/error-text';
 import type { UserGamePlatformData } from '@/api/games';
 
@@ -218,8 +218,7 @@ export function GameDetailPage() {
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
 
-  const gameReturn = getGameReturn();
-  const backLabel = t('backTo', { label: t(`returnLabel.${gameReturn.label}`) });
+  const backLabel = useGameReturnBackText();
 
   const handleDelete = async () => {
     await deleteGame.mutateAsync(gameId);

@@ -186,6 +186,8 @@ export function IGDBSearch({
 
   React.useEffect(() => {
     if (error instanceof ApiErrorException && error.status === 503) {
+      // The global instance, not the component's `t`: with `t` as a dependency,
+      // a language change would show the toast again for the same error.
       toast.error(i18n.t('igdbSearch.unavailable', { ns: 'games' }));
     }
   }, [error]);

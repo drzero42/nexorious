@@ -322,7 +322,7 @@ function selectionLabel(platforms: Platform[], selection: PlatformSelection): st
   if (!platform) return selection.platform;
   const storefront = platform.storefronts?.find((sf) => sf.name === selection.storefront);
   return storefront
-    ? i18n.t('platformStorefront', {
+    ? i18n.t('platformSlashStorefront', {
         ns: 'games',
         platform: platform.display_name,
         storefront: storefront.display_name,

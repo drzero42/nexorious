@@ -6,7 +6,7 @@ import { i18n } from '@/i18n';
 import { useUserGames, useUserGameIds, useAllPlatforms, useAllStorefronts } from '@/hooks';
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
-import type { SortField, SortOrder } from '@/lib/sort-options';
+import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
 import { setGameReturn } from '@/lib/game-return';
 import {
   saveLibraryPrefs,
@@ -30,17 +30,6 @@ export const Route = createFileRoute('/_authenticated/games/')({
   head: () => ({ meta: [{ title: i18n.t('library.pageTitle', { ns: 'games' }) }] }),
   component: GamesPage,
 });
-
-// The order a field sorts in when it is picked.
-const DEFAULT_SORT_ORDER: Record<SortField, SortOrder> = {
-  title: 'asc',
-  created_at: 'desc',
-  howlongtobeat_main: 'asc',
-  personal_rating: 'desc',
-  release_date: 'desc',
-  hours_played: 'desc',
-  rating_average: 'desc',
-};
 
 const VALID_PER_PAGE = [25, 50, 100, 500] as const;
 type PerPage = (typeof VALID_PER_PAGE)[number];
@@ -115,7 +104,7 @@ function GamesPageContent() {
     const storefrontLabels = Object.fromEntries(
       (storefronts ?? []).map((sf) => [sf.name, sf.display_name]),
     );
-    return buildLibraryTitle(filters, sortBy, sortOrder, { platformLabels, storefrontLabels }, t);
+    return buildLibraryTitle(t, filters, sortBy, sortOrder, { platformLabels, storefrontLabels });
   }, [filters, sortBy, sortOrder, platforms, storefronts, t]);
   useDocumentTitleOverride(documentTitle);
 
@@ -233,8 +222,7 @@ function GamesPageContent() {
 
   const handleSortByChange = useCallback(
     (newSortBy: SortField) => {
-      const newOrder = DEFAULT_SORT_ORDER[newSortBy] ?? 'asc';
-      updateParams({ sort: newSortBy, order: newOrder, page: undefined });
+      updateParams({ sort: newSortBy, order: DEFAULT_SORT_ORDER[newSortBy], page: undefined });
     },
     [updateParams],
   );

@@ -371,7 +371,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
                     );
                     const label = platform
                       ? storefront
-                        ? t('platformStorefront', {
+                        ? t('platformSlashStorefront', {
                             platform: platform.display_name,
                             storefront: storefront.display_name,
                           })

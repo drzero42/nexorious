@@ -102,7 +102,7 @@ export function formatPlatformLabel(p: {
   const platform = p.platform_details?.display_name || p.platform;
   const storefront = p.storefront_details?.display_name || p.storefront;
   if (platform && storefront) {
-    return i18n.t('platformWithStorefront', { ns: 'games', platform, storefront });
+    return i18n.t('platformParenStorefront', { ns: 'games', platform, storefront });
   }
   return platform || storefront || i18n.t('unknown');
 }

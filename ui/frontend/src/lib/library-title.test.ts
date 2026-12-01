@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { buildLibraryTitle } from './library-title';
+import { i18n } from '@/i18n';
+import { buildLibraryTitle as build, type LibraryTitleT } from './library-title';
+
+// The English catalog, as the library page passes its own `t`.
+const t: LibraryTitleT = i18n.getFixedT(null, ['games', 'common']);
+type TitleArgs = Parameters<typeof build> extends [LibraryTitleT, ...infer Rest] ? Rest : never;
+const buildLibraryTitle = (...args: TitleArgs) => build(t, ...args);
 
 describe('buildLibraryTitle', () => {
   it('is just "Library" with no filters and default sort', () => {

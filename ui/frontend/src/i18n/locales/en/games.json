@@ -132,7 +132,6 @@
     "notes": "Personal Notes",
     "notesPlaceholder": "Add your personal notes about this game..."
   },
-  "platformStorefront": "{{platform}} / {{storefront}}",
   "dashboard": {
     "statusDescription": {
       "not_started": "Games waiting to be played",
@@ -305,5 +304,6 @@
     "otherPlatforms_one": "Other platforms ({{count}})",
     "otherPlatforms_other": "Other platforms ({{count}})"
   },
-  "platformWithStorefront": "{{platform}} ({{storefront}})"
+  "platformSlashStorefront": "{{platform}} / {{storefront}}",
+  "platformParenStorefront": "{{platform}} ({{storefront}})"
 }

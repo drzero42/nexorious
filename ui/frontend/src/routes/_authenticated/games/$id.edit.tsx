@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { getGameReturn, navigateToGameReturn } from '@/lib/game-return';
+import { navigateToGameReturn, useGameReturnBackText } from '@/lib/game-return';
 
 export const Route = createFileRoute('/_authenticated/games/$id/edit')({
   head: () => ({ meta: [{ title: i18n.t('editPage.pageTitle', { ns: 'games' }) }] }),
@@ -16,6 +16,7 @@ export const Route = createFileRoute('/_authenticated/games/$id/edit')({
 
 export function GameEditPage() {
   const { t } = useTranslation('games');
+  const backText = useGameReturnBackText();
   const { id: gameId } = Route.useParams();
   const navigate = useNavigate();
 
@@ -34,7 +35,7 @@ export function GameEditPage() {
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              {t('backTo', { label: t(`returnLabel.${getGameReturn().label}`) })}
+              {backText}
             </Button>
           </div>
         </div>
