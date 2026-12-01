@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
+import { heldResponse } from '@/test/held-response';
+import { endSession } from '@/lib/session';
 import { QueryWrapper, createTestQueryClient } from '@/test/test-utils';
 import {
   useSyncConfigs,
@@ -22,6 +24,17 @@ import { SyncStorefront, SyncFrequency } from '@/types';
 import * as syncApi from '@/api/sync';
 
 const API_URL = '/api';
+
+// A client the test can read the hook's cache writes from: they have no
+// observer here, so gcTime 0 would collect them first.
+function cacheReadable() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  return { queryClient, wrapper };
+}
 
 // Mock sync config data (API format - snake_case)
 const mockSyncConfigApi = {
@@ -410,6 +423,30 @@ describe('use-sync hooks', () => {
 
       expect(result.current.error?.message).toBe('Update failed');
     });
+
+    it('does not write the config once the session ended during the save', async () => {
+      const response = heldResponse();
+      server.use(
+        http.put(`${API_URL}/sync/config/steam`, async () => {
+          await response.released;
+          return HttpResponse.json({ ...mockSyncConfigApi, frequency: 'weekly' });
+        }),
+      );
+      const { queryClient, wrapper } = cacheReadable();
+      const { result } = renderHook(() => useUpdateSyncConfig(), { wrapper });
+
+      result.current.mutate({
+        storefront: SyncStorefront.STEAM,
+        data: { frequency: SyncFrequency.WEEKLY },
+      });
+      await waitFor(() => expect(result.current.isPending).toBe(true));
+      endSession();
+      queryClient.clear();
+      response.release();
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(queryClient.getQueryData(syncKeys.config(SyncStorefront.STEAM))).toBeUndefined();
+    });
   });
 
   describe('useTriggerSync', () => {
@@ -467,6 +504,32 @@ describe('use-sync hooks', () => {
       });
 
       expect(result.current.error?.message).toBe('Sync already in progress');
+    });
+
+    it('does not mark the sync active once the session ended during the trigger', async () => {
+      const response = heldResponse();
+      server.use(
+        http.post(`${API_URL}/sync/steam`, async () => {
+          await response.released;
+          return HttpResponse.json({
+            message: 'Sync started',
+            job_id: 'job-123',
+            storefront: 'steam',
+            status: 'queued',
+          });
+        }),
+      );
+      const { queryClient, wrapper } = cacheReadable();
+      const { result } = renderHook(() => useTriggerSync(), { wrapper });
+
+      result.current.mutate(SyncStorefront.STEAM);
+      await waitFor(() => expect(result.current.isPending).toBe(true));
+      endSession();
+      queryClient.clear();
+      response.release();
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(queryClient.getQueryData(syncKeys.status(SyncStorefront.STEAM))).toBeUndefined();
     });
   });
 

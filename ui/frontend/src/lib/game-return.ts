@@ -33,6 +33,15 @@ export function setGameReturn(target: GameReturn): void {
   }
 }
 
+/** Drop the stored referrer. Never throws. */
+export function clearGameReturn(): void {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // sessionStorage unavailable: nothing was stored.
+  }
+}
+
 /**
  * Read the stored referrer, defaulting to the games list when absent or
  * unparseable (direct-URL load, refresh, or a malformed value).

@@ -10,6 +10,7 @@ import type {
   CsvInspectResponse,
   CsvMapping,
 } from '@/types';
+import { currentSession, isCurrentSession } from '@/lib/session';
 import { jobsKeys } from './use-jobs';
 
 // Query Keys
@@ -21,11 +22,14 @@ export const importExportKeys = {
 
 // Optimistically mark a job type active so the progress card appears
 // immediately, without waiting for the next status poll. Mirrors useTriggerSync.
+// Skipped once the session the request started in has ended (lib/session.ts).
 function markJobTypeActive(
   queryClient: ReturnType<typeof useQueryClient>,
   jobType: JobType,
   jobId: string,
+  session: number | undefined,
 ) {
+  if (!isCurrentSession(session)) return;
   queryClient.setQueryData<JobTypeStatus>(jobsKeys.typeStatus(jobType), (old) => ({
     isActive: true,
     activeJobId: jobId,
@@ -42,10 +46,11 @@ function markJobTypeActive(
  */
 export function useImportNexorious() {
   const queryClient = useQueryClient();
-  return useMutation<ImportJobCreatedResponse, Error, File>({
+  return useMutation<ImportJobCreatedResponse, Error, File, number>({
     mutationFn: (file) => importExportApi.importNexoriousJson(file),
-    onSuccess: (result) => {
-      markJobTypeActive(queryClient, JobType.IMPORT, result.job_id);
+    onMutate: currentSession,
+    onSuccess: (result, _vars, session) => {
+      markJobTypeActive(queryClient, JobType.IMPORT, result.job_id, session);
     },
   });
 }
@@ -62,10 +67,11 @@ export function useImportSources() {
 /** Generic import upload for a registered source slug. */
 export function useImportSource() {
   const queryClient = useQueryClient();
-  return useMutation<ImportJobCreatedResponse, Error, { slug: string; file: File }>({
+  return useMutation<ImportJobCreatedResponse, Error, { slug: string; file: File }, number>({
     mutationFn: ({ slug, file }) => importExportApi.importFromSource(slug, file),
-    onSuccess: (result) => {
-      markJobTypeActive(queryClient, JobType.IMPORT, result.job_id);
+    onMutate: currentSession,
+    onSuccess: (result, _vars, session) => {
+      markJobTypeActive(queryClient, JobType.IMPORT, result.job_id, session);
     },
   });
 }
@@ -83,11 +89,13 @@ export function useImportCsv() {
   return useMutation<
     ImportJobCreatedResponse,
     Error,
-    { file: File; format: string; mapping: CsvMapping }
+    { file: File; format: string; mapping: CsvMapping },
+    number
   >({
     mutationFn: ({ file, format, mapping }) => importExportApi.importCsv(file, format, mapping),
-    onSuccess: (result) => {
-      markJobTypeActive(queryClient, JobType.IMPORT, result.job_id);
+    onMutate: currentSession,
+    onSuccess: (result, _vars, session) => {
+      markJobTypeActive(queryClient, JobType.IMPORT, result.job_id, session);
     },
   });
 }
@@ -99,15 +107,16 @@ export function useImportCsv() {
  */
 export function useExportCollection() {
   const queryClient = useQueryClient();
-  return useMutation<ExportJobCreatedResponse, Error, ExportFormat>({
+  return useMutation<ExportJobCreatedResponse, Error, ExportFormat, number>({
     mutationFn: (format) => {
       if (format === 'json') {
         return importExportApi.exportCollectionJson();
       }
       return importExportApi.exportCollectionCsv();
     },
-    onSuccess: (result) => {
-      markJobTypeActive(queryClient, JobType.EXPORT, result.job_id);
+    onMutate: currentSession,
+    onSuccess: (result, _vars, session) => {
+      markJobTypeActive(queryClient, JobType.EXPORT, result.job_id, session);
     },
   });
 }

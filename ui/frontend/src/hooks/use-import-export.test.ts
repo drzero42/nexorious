@@ -1,12 +1,15 @@
 import { createElement, type ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
+import { heldResponse } from '@/test/held-response';
+import { endSession } from '@/lib/session';
 import { QueryWrapper } from '@/test/test-utils';
 import { useImportNexorious, useExportCollection, useDownloadExport } from './use-import-export';
 import { jobsKeys } from './use-jobs';
+import * as importExportApi from '@/api/import-export';
 import { ExportFormat, JobType } from '@/types';
 import type { JobTypeStatus } from '@/types';
 
@@ -39,6 +42,10 @@ function createCacheReadableQueryClient() {
 describe('use-import-export hooks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('useImportNexorious', () => {
@@ -177,6 +184,34 @@ describe('use-import-export hooks', () => {
         lastCompletedJobId: 'job-prev',
         lastCompletedAt: '2026-01-01T00:00:00Z',
       });
+    });
+
+    it('does not mark the import active once the session ended during the upload', async () => {
+      // Held at the API call: msw fails a multipart upload whose response is held.
+      const response = heldResponse();
+      vi.spyOn(importExportApi, 'importNexoriousJson').mockImplementation(async () => {
+        await response.released;
+        return {
+          job_id: 'job-new',
+          source: 'nexorious',
+          status: 'pending',
+          message: 'Import job created.',
+          total_items: 3,
+        };
+      });
+      const queryClient = createCacheReadableQueryClient();
+      const { result } = renderHook(() => useImportNexorious(), {
+        wrapper: wrapperFor(queryClient),
+      });
+
+      result.current.mutate(new File(['{"games": []}'], 'backup.json'));
+      await waitFor(() => expect(result.current.isPending).toBe(true));
+      endSession();
+      queryClient.clear();
+      response.release();
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(queryClient.getQueryData(jobsKeys.typeStatus(JobType.IMPORT))).toBeUndefined();
     });
   });
 

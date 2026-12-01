@@ -5,6 +5,7 @@ import * as syncApi from '@/api/sync';
 import { jobsKeys } from '@/hooks/use-jobs';
 import { SyncStorefront } from '@/types';
 import { errorText } from '@/api/error-text';
+import { currentSession, isCurrentSession } from '@/lib/session';
 import type {
   SyncConfig,
   SyncConfigUpdateData,
@@ -139,25 +140,32 @@ export function useSyncStatuses() {
 export function useUpdateSyncConfig() {
   const queryClient = useQueryClient();
 
-  return useMutation<SyncConfig, Error, { storefront: SyncStorefront; data: SyncConfigUpdateData }>(
-    {
-      mutationFn: ({ storefront, data }) => syncApi.updateSyncConfig(storefront, data),
-      onSuccess: (updatedConfig, { storefront }) => {
-        // Update the specific config in cache
-        queryClient.setQueryData(syncKeys.config(storefront), updatedConfig);
-        // Invalidate the configs list to refetch
-        queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      },
+  return useMutation<
+    SyncConfig,
+    Error,
+    { storefront: SyncStorefront; data: SyncConfigUpdateData },
+    number
+  >({
+    mutationFn: ({ storefront, data }) => syncApi.updateSyncConfig(storefront, data),
+    onMutate: currentSession,
+    onSuccess: (updatedConfig, { storefront }, session) => {
+      if (!isCurrentSession(session)) return;
+      // Update the specific config in cache
+      queryClient.setQueryData(syncKeys.config(storefront), updatedConfig);
+      // Invalidate the configs list to refetch
+      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
     },
-  );
+  });
 }
 
 export function useTriggerSync() {
   const queryClient = useQueryClient();
 
-  return useMutation<ManualSyncResponse, Error, SyncStorefront>({
+  return useMutation<ManualSyncResponse, Error, SyncStorefront, number>({
     mutationFn: (platform) => syncApi.triggerSync(platform),
-    onSuccess: (result, platform) => {
+    onMutate: currentSession,
+    onSuccess: (result, platform, session) => {
+      if (!isCurrentSession(session)) return;
       // Optimistically set isSyncing to true and include the jobId from the response
       // This ensures the job progress card can immediately fetch job details
       // without waiting for the next status poll

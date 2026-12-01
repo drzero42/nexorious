@@ -4,9 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
-import { localStorageMock } from '@/test/setup';
-import { settingsKey } from '@/hooks/use-settings';
+import { localStorageMock, sessionStorageMock } from '@/test/setup';
+import { settingsKey, useSettings } from '@/hooks/use-settings';
+import { gameKeys, useUserGameGenres } from '@/hooks/use-games';
 import { AuthProvider, useAuth } from './auth-provider';
+
+// One navigate for the whole provider, so a test can make it fail.
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => navigate,
+}));
 
 // In test environment, NODE_ENV is 'test' so apiUrl defaults to '/api'
 // MSW intercepts relative URLs as absolute URLs with the origin
@@ -43,6 +51,31 @@ function TestConsumer() {
       <button onClick={() => void auth.logout()}>Logout</button>
       <button onClick={() => auth.clearError()}>Clear Error</button>
     </div>
+  );
+}
+
+// Signs out where a failed sign-out is expected, so it is not an unhandled
+// rejection.
+function LogoutIgnoringFailure() {
+  const { logout } = useAuth();
+  return <button onClick={() => logout().catch(() => {})}>Logout ignoring failure</button>;
+}
+
+// Shows the signed-in user's data only while signed in, as the authenticated
+// layout does: their settings and something from their library.
+function SignedInData() {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <UserDataProbe /> : null;
+}
+
+function UserDataProbe() {
+  const { data: settings } = useSettings();
+  const { data: genres } = useUserGameGenres();
+  return (
+    <>
+      <div data-testid="deal-region">{settings?.dealRegion ?? 'none'}</div>
+      <div data-testid="genres">{genres?.join(',') ?? 'none'}</div>
+    </>
   );
 }
 
@@ -332,7 +365,7 @@ describe('AuthProvider', () => {
   });
 
   describe('session end', () => {
-    it('drops the cached language and settings on logout', async () => {
+    it('drops the cached language and all cached data on logout', async () => {
       const user = userEvent.setup();
       server.use(http.get(`${API_URL}/auth/me`, () => HttpResponse.json(mockApiUser)));
 
@@ -349,6 +382,7 @@ describe('AuthProvider', () => {
       });
       expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('nexorious:language:v1');
       queryClient.setQueryData(settingsKey, { language: 'es' });
+      queryClient.setQueryData(gameKeys.lists(), [{ id: 'first-users-game' }]);
       expect(queryClient.getQueryData(settingsKey)).toBeDefined();
 
       server.use(http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})));
@@ -360,6 +394,84 @@ describe('AuthProvider', () => {
       // The next user of this browser must not inherit the saved language.
       expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:language:v1');
       expect(queryClient.getQueryData(settingsKey)).toBeUndefined();
+      // Nor anything else cached for the signed-in user.
+      expect(queryClient.getQueryData(gameKeys.lists())).toBeUndefined();
+      // Nor their library view or expanded health checks.
+      expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:library-view:v1');
+      expect(sessionStorageMock.removeItem).toHaveBeenCalledWith(
+        'nexorious:library-health-expanded:v1',
+      );
+      expect(sessionStorageMock.removeItem).toHaveBeenCalledWith('game_return');
+    });
+
+    it('shows the next user their own data after a sign-out without a reload', async () => {
+      const user = userEvent.setup();
+      const first = { region: 'DK', genres: ['RPG'], user: mockApiUser };
+      const second = {
+        region: 'US',
+        genres: ['Puzzle'],
+        user: { id: 'second-user-id', username: 'seconduser', is_admin: false },
+      };
+      let current = first;
+      server.use(
+        http.get(`${API_URL}/auth/me`, () =>
+          HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 }),
+        ),
+        http.get(`${API_URL}/settings`, () =>
+          HttpResponse.json({
+            deal_region: current.region,
+            date_format: 'auto',
+            theme: 'system',
+            language: 'en',
+          }),
+        ),
+        http.get(`${API_URL}/user-games/genres`, () =>
+          HttpResponse.json({ genres: current.genres }),
+        ),
+        http.post(`${API_URL}/auth/login`, () => HttpResponse.json(current.user)),
+        http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})),
+      );
+
+      // Nothing goes stale during the test, so a kept entry would be shown
+      // as is rather than refetched.
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+      });
+      render(
+        <AuthProvider>
+          <TestConsumer />
+          <SignedInData />
+        </AuthProvider>,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('loading')).toHaveTextContent('not-loading');
+      });
+
+      await user.click(screen.getByText('Login'));
+      await waitFor(() => {
+        expect(screen.getByTestId('deal-region')).toHaveTextContent('DK');
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('genres')).toHaveTextContent('RPG');
+      });
+
+      await user.click(screen.getByText('Logout'));
+      await waitFor(() => {
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('not-authenticated');
+      });
+
+      current = second;
+      await user.click(screen.getByText('Login'));
+      await waitFor(() => {
+        expect(screen.getByTestId('user')).toHaveTextContent('seconduser');
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('genres')).toHaveTextContent('Puzzle');
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('deal-region')).toHaveTextContent('US');
+      });
     });
 
     it('drops the cached language when the session check finds no session', async () => {
@@ -379,6 +491,8 @@ describe('AuthProvider', () => {
         expect(screen.getByTestId('loading')).toHaveTextContent('not-loading');
       });
       expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:language:v1');
+      // An expired session leaves its user's library view behind as well.
+      expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:library-view:v1');
     });
 
     it('keeps the cached language when the session check fails for another reason', async () => {
@@ -400,6 +514,35 @@ describe('AuthProvider', () => {
       // A failed check says nothing about the session: the next load that
       // succeeds should still paint in the cached language.
       expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('nexorious:language:v1');
+      expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('nexorious:library-view:v1');
+    });
+
+    it('clears the cache even when leaving the signed-in pages fails', async () => {
+      const user = userEvent.setup();
+      server.use(
+        http.get(`${API_URL}/auth/me`, () => HttpResponse.json(mockApiUser)),
+        http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})),
+      );
+      navigate.mockRejectedValueOnce(new Error('navigation failed'));
+      const queryClient = new QueryClient();
+      render(
+        <AuthProvider>
+          <TestConsumer />
+          <LogoutIgnoringFailure />
+        </AuthProvider>,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('authenticated');
+      });
+      queryClient.setQueryData(gameKeys.lists(), [{ id: 'first-users-game' }]);
+
+      await user.click(screen.getByText('Logout ignoring failure'));
+
+      await waitFor(() => {
+        expect(queryClient.getQueryData(gameKeys.lists())).toBeUndefined();
+      });
+      expect(navigate).toHaveBeenCalledWith({ to: '/login' });
     });
   });
 
