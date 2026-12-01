@@ -9,7 +9,7 @@ export interface IgnoredItemsProps {
 }
 
 export function IgnoredItems({ checkID }: IgnoredItemsProps) {
-  const { t } = useTranslation('collections');
+  const { t } = useTranslation(['collections', 'common']);
   const [page, setPage] = useState(1);
   const { data, isLoading, isFetching } = useIgnoredItems(checkID, page, true);
   const restore = useRestoreSmell();
@@ -62,16 +62,18 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
             disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            {t('previous')}
+            {t('previous', { ns: 'common' })}
           </Button>
-          <span className="text-sm text-muted-foreground">{t('page', { page, pages })}</span>
+          <span className="text-sm text-muted-foreground">
+            {t('page', { ns: 'common', page, pages })}
+          </span>
           <Button
             size="sm"
             variant="outline"
             disabled={page >= pages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
-            {t('next')}
+            {t('next', { ns: 'common' })}
           </Button>
         </div>
       )}

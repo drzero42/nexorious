@@ -1,11 +1,6 @@
 {
   "loadFailedHint": "Something went wrong. Please try again.",
   "tryAgain": "Try Again",
-  "edit": "Edit",
-  "delete": "Delete",
-  "previous": "Previous",
-  "next": "Next",
-  "page": "Page {{page}} of {{pages}}",
   "pools": {
     "pageTitle": "Planning | Nexorious",
     "heading": "Planning",
@@ -162,9 +157,9 @@
     },
     "deleteDialog": {
       "title": "Delete Tag",
-      "body": "Delete \"{{name}}\"?",
-      "bodyWithGames_one": "Delete \"{{name}}\"? This will remove it from {{count}} game.",
-      "bodyWithGames_other": "Delete \"{{name}}\"? This will remove it from {{count}} games."
+      "body_zero": "Delete \"{{name}}\"?",
+      "body_one": "Delete \"{{name}}\"? This will remove it from {{count}} game.",
+      "body_other": "Delete \"{{name}}\"? This will remove it from {{count}} games."
     },
     "nameRequired": "Tag name is required",
     "created": "Tag created successfully",
@@ -180,7 +175,6 @@
     "subtitle": "Data-quality checks across your collection.",
     "refresh": "Refresh",
     "loadFailed": "Failed to load library health",
-    "tryAgain": "Try again",
     "allGood": "Your library is in great shape",
     "allGoodHint": "No issues found across all checks.",
     "tier": {

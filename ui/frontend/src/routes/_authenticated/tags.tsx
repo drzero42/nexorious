@@ -471,11 +471,11 @@ function TagsPage() {
                   <div className="flex items-center gap-2">
                     <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(tag)}>
                       <Pencil className="h-4 w-4" />
-                      <span className="sr-only">{t('edit')}</span>
+                      <span className="sr-only">{t('edit', { ns: 'common' })}</span>
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleOpenDelete(tag)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
-                      <span className="sr-only">{t('delete')}</span>
+                      <span className="sr-only">{t('delete', { ns: 'common' })}</span>
                     </Button>
                   </div>
                 </div>
@@ -567,12 +567,10 @@ function TagsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('tags.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {selectedTag && (selectedTag.game_count ?? 0) > 0
-                ? t('tags.deleteDialog.bodyWithGames', {
-                    name: selectedTag.name,
-                    count: selectedTag.game_count,
-                  })
-                : t('tags.deleteDialog.body', { name: selectedTag?.name })}
+              {t('tags.deleteDialog.body', {
+                name: selectedTag?.name,
+                count: selectedTag?.game_count ?? 0,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -582,7 +580,7 @@ function TagsPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t('delete')}
+              {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

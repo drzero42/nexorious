@@ -13,7 +13,7 @@ interface PoolCardProps {
 }
 
 export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
-  const { t } = useTranslation('collections');
+  const { t } = useTranslation(['collections', 'common']);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: pool.id,
   });
@@ -56,11 +56,11 @@ export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" onClick={() => onEdit(pool)}>
           <Pencil className="h-4 w-4" />
-          <span className="sr-only">{t('edit')}</span>
+          <span className="sr-only">{t('edit', { ns: 'common' })}</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={() => onDelete(pool)}>
           <Trash2 className="h-4 w-4 text-destructive" />
-          <span className="sr-only">{t('delete')}</span>
+          <span className="sr-only">{t('delete', { ns: 'common' })}</span>
         </Button>
       </div>
     </div>

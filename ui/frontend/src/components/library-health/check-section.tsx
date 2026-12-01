@@ -143,10 +143,10 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
                     disabled={page <= 1 || items.isFetching}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
-                    {t('previous')}
+                    {t('previous', { ns: 'common' })}
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    {t('page', { page, pages })}
+                    {t('page', { ns: 'common', page, pages })}
                   </span>
                   <Button
                     size="sm"
@@ -154,7 +154,7 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
                     disabled={page >= pages || items.isFetching}
                     onClick={() => setPage((p) => p + 1)}
                   >
-                    {t('next')}
+                    {t('next', { ns: 'common' })}
                   </Button>
                 </div>
               )}

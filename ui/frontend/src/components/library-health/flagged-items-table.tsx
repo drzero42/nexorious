@@ -30,7 +30,7 @@ export function FlaggedItemsTable({
   onView,
   onEdit,
 }: FlaggedItemsTableProps) {
-  const { t } = useTranslation('collections');
+  const { t } = useTranslation(['collections', 'common']);
   const { detailText } = useSmellText();
   return (
     <Table>
@@ -68,7 +68,7 @@ export function FlaggedItemsTable({
                   disabled={busy}
                   onClick={() => onEdit(item.user_game_id)}
                 >
-                  {t('edit')}
+                  {t('edit', { ns: 'common' })}
                 </Button>
               )}
               <Button

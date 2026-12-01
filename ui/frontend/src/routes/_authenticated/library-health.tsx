@@ -146,7 +146,7 @@ export function LibraryHealthPage() {
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <p className="font-semibold">{t('libraryHealth.loadFailed')}</p>
             <p className="text-sm text-muted-foreground">{errorText(error, t('loadFailedHint'))}</p>
-            <Button onClick={handleRefresh}>{t('libraryHealth.tryAgain')}</Button>
+            <Button onClick={handleRefresh}>{t('tryAgain')}</Button>
           </CardContent>
         </Card>
       )}

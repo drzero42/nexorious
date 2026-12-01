@@ -29,7 +29,7 @@ export function SuggestionsGrid({
   onAdd,
   onOpen,
 }: SuggestionsGridProps) {
-  const { t } = useTranslation('collections');
+  const { t } = useTranslation(['collections', 'common']);
   // The zone is always a drop target (so a candidate/queued card can be dragged
   // here to leave the pool), even when there is nothing to suggest.
   let body: React.ReactNode;
@@ -88,16 +88,18 @@ export function SuggestionsGrid({
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
           >
-            {t('previous')}
+            {t('previous', { ns: 'common' })}
           </Button>
-          <span className="text-sm text-muted-foreground">{t('page', { page, pages })}</span>
+          <span className="text-sm text-muted-foreground">
+            {t('page', { ns: 'common', page, pages })}
+          </span>
           <Button
             variant="outline"
             size="sm"
             disabled={page >= pages}
             onClick={() => onPageChange(page + 1)}
           >
-            {t('next')}
+            {t('next', { ns: 'common' })}
           </Button>
         </div>
       )}
