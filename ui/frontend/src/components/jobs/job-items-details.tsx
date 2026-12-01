@@ -267,10 +267,10 @@ function StatusSection({
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1}
                   >
-                    {t('jobs.items.previous')}
+                    {t('previous', { ns: 'common' })}
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    {t('jobs.items.page', { page, pages: data.pages })}
+                    {t('page', { ns: 'common', page, pages: data.pages })}
                   </span>
                   <Button
                     variant="outline"
@@ -278,7 +278,7 @@ function StatusSection({
                     onClick={() => setPage((p) => Math.min(data.pages, p + 1))}
                     disabled={page >= data.pages}
                   >
-                    {t('jobs.items.next')}
+                    {t('next', { ns: 'common' })}
                   </Button>
                 </div>
               )}

@@ -502,7 +502,7 @@ export function TagSelectorCompact({
               disabled={disabled || selectedTagIds.length === 0}
               className="text-xs text-primary hover:text-primary/80 font-medium disabled:text-muted-foreground disabled:cursor-not-allowed"
             >
-              {t('tagSelector.clear')}
+              {t('clear', { ns: 'common' })}
             </button>
           </div>
         </div>

@@ -80,9 +80,7 @@
   },
   "pagination": {
     "label": "pagination",
-    "previous": "Previous",
     "previousLabel": "Go to previous page",
-    "next": "Next",
     "nextLabel": "Go to next page",
     "morePages": "More pages"
   },
@@ -127,7 +125,6 @@
     "tags": "Tags",
     "createFirst": "Create some tags first to use them here.",
     "selectAll": "Select All",
-    "clear": "Clear",
     "selectedHeading": "Selected ({{count}})",
     "availableHeading": "Available ({{count}})",
     "gameCount_one": "{{count}} game",
