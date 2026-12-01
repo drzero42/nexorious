@@ -12,16 +12,32 @@ import { toast } from 'sonner';
 import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import * as adminApi from '@/api/admin';
 import { errorText } from '@/api/error-text';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/admin/users/new')({
-  head: () => ({ meta: [{ title: 'New User | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('newUser.pageTitle', { ns: 'admin' }) }] }),
   component: CreateUserPage,
 });
 
 interface PasswordStrength {
   score: number;
-  label: string;
+  label: 'weak' | 'medium' | 'strong';
 }
+
+// A failed submit: a validation message by its catalog key, or the API
+// failure, turned into text when rendered.
+type FormError =
+  | {
+      kind: 'invalid';
+      key:
+        | 'usernameRequired'
+        | 'newUser.usernameTooShort'
+        | 'newUser.passwordRequired'
+        | 'newUser.passwordsDoNotMatch'
+        | 'newUser.passwordTooShort';
+    }
+  | { kind: 'failed'; err: unknown };
 
 function calculatePasswordStrength(password: string): PasswordStrength {
   let score = 0;
@@ -34,12 +50,13 @@ function calculatePasswordStrength(password: string): PasswordStrength {
   if (/[0-9]/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
 
-  if (score <= 2) return { score, label: 'Weak' };
-  if (score <= 4) return { score, label: 'Medium' };
-  return { score, label: 'Strong' };
+  if (score <= 2) return { score, label: 'weak' };
+  if (score <= 4) return { score, label: 'medium' };
+  return { score, label: 'strong' };
 }
 
 function CreateUserPage() {
+  const { t } = useTranslation('admin');
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
 
@@ -50,7 +67,7 @@ function CreateUserPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<FormError | null>(null);
 
   // Derived values
   const passwordStrength = useMemo(() => calculatePasswordStrength(password), [password]);
@@ -65,31 +82,31 @@ function CreateUserPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError(null);
 
     // Validation
     if (!username.trim()) {
-      setError('Username is required');
+      setError({ kind: 'invalid', key: 'usernameRequired' });
       return;
     }
 
     if (username.trim().length < 3) {
-      setError('Username must be at least 3 characters');
+      setError({ kind: 'invalid', key: 'newUser.usernameTooShort' });
       return;
     }
 
     if (!password) {
-      setError('Password is required');
+      setError({ kind: 'invalid', key: 'newUser.passwordRequired' });
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError({ kind: 'invalid', key: 'newUser.passwordsDoNotMatch' });
       return;
     }
 
     if (password.length < 6) {
-      setError('Password must be at least 6 characters long');
+      setError({ kind: 'invalid', key: 'newUser.passwordTooShort' });
       return;
     }
 
@@ -101,11 +118,10 @@ function CreateUserPage() {
         password,
         is_admin: isAdmin,
       });
-      toast.success('User created successfully');
+      toast.success(t('newUser.created'));
       navigate({ to: '/admin/users' });
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to create user');
-      setError(errorMessage);
+      setError({ kind: 'failed', err });
     } finally {
       setIsLoading(false);
     }
@@ -124,26 +140,23 @@ function CreateUserPage() {
       {/* Header */}
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/admin/users" aria-label="Back to users">
+          <Link to="/admin/users" aria-label={t('backToUsersLabel')}>
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
         <div>
           <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
             <Link to="/admin/users" className="hover:text-foreground">
-              User Management
+              {t('userManagement')}
             </Link>
             <span>/</span>
-            <span>Create User</span>
+            <span>{t('createUser')}</span>
           </nav>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <UserPlus className="h-6 w-6" />
-            Create New User
+            {t('newUser.title')}
           </h1>
-          <p className="text-muted-foreground">
-            Create a new user account with username and password. You can also assign admin
-            privileges.
-          </p>
+          <p className="text-muted-foreground">{t('newUser.subtitle')}</p>
         </div>
       </div>
 
@@ -152,14 +165,18 @@ function CreateUserPage() {
         <div className="lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>User Details</CardTitle>
-              <CardDescription>Enter the new user&apos;s account information</CardDescription>
+              <CardTitle>{t('newUser.detailsTitle')}</CardTitle>
+              <CardDescription>{t('newUser.detailsDescription')}</CardDescription>
             </CardHeader>
             <CardContent>
               {error && (
                 <Alert variant="destructive" className="mb-6">
                   <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{error}</AlertDescription>
+                  <AlertDescription>
+                    {error.kind === 'invalid'
+                      ? t(error.key)
+                      : errorText(error.err, t('newUser.createFailed'))}
+                  </AlertDescription>
                 </Alert>
               )}
 
@@ -167,28 +184,26 @@ function CreateUserPage() {
                 {/* Username */}
                 <div>
                   <Label htmlFor="username">
-                    Username <span className="text-destructive">*</span>
+                    {t('newUser.username')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="username"
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter username"
+                    placeholder={t('newUser.usernamePlaceholder')}
                     className="mt-1"
                     disabled={isLoading}
                     autoComplete="username"
                   />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Username will be used for login and display purposes
-                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('newUser.usernameHint')}</p>
                 </div>
 
                 {/* Password */}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="password">
-                      Password <span className="text-destructive">*</span>
+                      {t('newUser.password')} <span className="text-destructive">*</span>
                     </Label>
                     <div className="relative mt-1">
                       <Input
@@ -196,7 +211,7 @@ function CreateUserPage() {
                         type={showPassword ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter password"
+                        placeholder={t('newUser.passwordPlaceholder')}
                         className="pr-10"
                         disabled={isLoading}
                         autoComplete="new-password"
@@ -205,7 +220,7 @@ function CreateUserPage() {
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         className="absolute inset-y-0 right-0 flex items-center pr-3"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                       >
                         {showPassword ? (
                           <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -224,7 +239,7 @@ function CreateUserPage() {
                             className="h-2 flex-1"
                           />
                           <span className="text-xs text-muted-foreground">
-                            {passwordStrength.label}
+                            {t(`newUser.strength.${passwordStrength.label}`)}
                           </span>
                         </div>
                       </div>
@@ -233,7 +248,7 @@ function CreateUserPage() {
 
                   <div>
                     <Label htmlFor="confirmPassword">
-                      Confirm Password <span className="text-destructive">*</span>
+                      {t('newUser.confirmPassword')} <span className="text-destructive">*</span>
                     </Label>
                     <div className="relative mt-1">
                       <Input
@@ -241,7 +256,7 @@ function CreateUserPage() {
                         type={showConfirmPassword ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Confirm password"
+                        placeholder={t('newUser.confirmPasswordPlaceholder')}
                         className={`pr-10 ${
                           confirmPassword
                             ? passwordsMatch
@@ -256,7 +271,7 @@ function CreateUserPage() {
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                         className="absolute inset-y-0 right-0 flex items-center pr-3"
-                        aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showConfirmPassword ? t('hidePassword') : t('showPassword')}
                       >
                         {showConfirmPassword ? (
                           <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -266,7 +281,9 @@ function CreateUserPage() {
                       </button>
                     </div>
                     {confirmPassword && !passwordsMatch && (
-                      <p className="mt-1 text-xs text-destructive">Passwords do not match</p>
+                      <p className="mt-1 text-xs text-destructive">
+                        {t('newUser.passwordsDoNotMatch')}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -281,12 +298,9 @@ function CreateUserPage() {
                   />
                   <div>
                     <label htmlFor="isAdmin" className="font-medium text-sm cursor-pointer">
-                      Admin User
+                      {t('newUser.adminUser')}
                     </label>
-                    <p className="text-xs text-muted-foreground">
-                      Grant administrative privileges to this user. Admin users can manage other
-                      users and system settings.
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t('newUser.adminUserHint')}</p>
                   </div>
                 </div>
 
@@ -298,11 +312,11 @@ function CreateUserPage() {
                     onClick={() => navigate({ to: '/admin/users' })}
                     disabled={isLoading}
                   >
-                    Cancel
+                    {t('cancel', { ns: 'common' })}
                   </Button>
                   <Button type="submit" disabled={!canSubmit}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Create User
+                    {t('createUser')}
                   </Button>
                 </div>
               </form>
@@ -314,41 +328,41 @@ function CreateUserPage() {
         <div className="hidden lg:block">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm">Requirements</CardTitle>
+              <CardTitle className="text-sm">{t('newUser.requirements')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
                 <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-2">
-                  Username
+                  {t('newUser.username')}
                 </h4>
                 <ul className="space-y-1 text-xs text-muted-foreground">
-                  <li>3-100 characters long</li>
-                  <li>Letters, numbers, underscore only</li>
-                  <li>No spaces or special characters</li>
-                  <li>Must be unique</li>
+                  <li>{t('newUser.usernameRules.length')}</li>
+                  <li>{t('newUser.usernameRules.characters')}</li>
+                  <li>{t('newUser.usernameRules.noSpaces')}</li>
+                  <li>{t('newUser.usernameRules.unique')}</li>
                 </ul>
               </div>
 
               <div>
                 <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-2">
-                  Password
+                  {t('newUser.password')}
                 </h4>
                 <ul className="space-y-1 text-xs text-muted-foreground">
-                  <li>Minimum 6 characters</li>
-                  <li>At least one uppercase letter (recommended)</li>
-                  <li>At least one number (recommended)</li>
-                  <li>Special character (recommended)</li>
+                  <li>{t('newUser.passwordRules.length')}</li>
+                  <li>{t('newUser.passwordRules.uppercase')}</li>
+                  <li>{t('newUser.passwordRules.number')}</li>
+                  <li>{t('newUser.passwordRules.special')}</li>
                 </ul>
               </div>
 
               <div>
                 <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-2">
-                  Admin Privileges
+                  {t('newUser.adminPrivileges')}
                 </h4>
                 <ul className="space-y-1 text-xs text-muted-foreground">
-                  <li>Access to user management</li>
-                  <li>System settings configuration</li>
-                  <li>Platform administration</li>
+                  <li>{t('newUser.adminRules.users')}</li>
+                  <li>{t('newUser.adminRules.settings')}</li>
+                  <li>{t('newUser.adminRules.platforms')}</li>
                 </ul>
               </div>
             </CardContent>

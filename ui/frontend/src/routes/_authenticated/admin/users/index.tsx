@@ -28,27 +28,30 @@ import * as adminApi from '@/api/admin';
 import type { AdminUser } from '@/types';
 import { useDateFormat, useMediaQuery } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/admin/users/')({
-  head: () => ({ meta: [{ title: 'Users | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('users.pageTitle', { ns: 'admin' }) }] }),
   component: AdminUsersPage,
 });
 
 type StatusFilter = 'all' | 'active' | 'inactive' | 'admin';
 
 function UserStatusBadges({ user }: { user: AdminUser }) {
+  const { t } = useTranslation('admin');
   return (
     <div className="flex flex-wrap gap-1">
       {user.isAdmin && (
         <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50">
-          Admin
+          {t('role.admin')}
         </Badge>
       )}
       {!user.isActive ? (
-        <Badge variant="destructive">Inactive</Badge>
+        <Badge variant="destructive">{t('role.inactive')}</Badge>
       ) : !user.isAdmin ? (
         <Badge className="bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50">
-          User
+          {t('role.user')}
         </Badge>
       ) : null}
     </div>
@@ -84,6 +87,7 @@ function UsersTableSkeleton() {
 }
 
 function AdminUsersPage() {
+  const { t } = useTranslation('admin');
   const { formatDateTime } = useDateFormat();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -92,7 +96,7 @@ function AdminUsersPage() {
   const isMobile = useMediaQuery('(max-width: 639px)');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
@@ -113,8 +117,7 @@ function AdminUsersPage() {
         const fetchedUsers = await adminApi.getUsers();
         setUsers(fetchedUsers);
       } catch (err) {
-        const errorMessage = errorText(err, 'Failed to fetch users');
-        setError(errorMessage);
+        setError(err);
       } finally {
         setIsLoading(false);
       }
@@ -147,7 +150,7 @@ function AdminUsersPage() {
   const handleToggleUserStatus = async (user: AdminUser) => {
     // Prevent self-deactivation
     if (user.id === currentUser?.id) {
-      toast.error('You cannot deactivate your own account');
+      toast.error(t('cannotDeactivateSelf'));
       return;
     }
 
@@ -155,9 +158,9 @@ function AdminUsersPage() {
       setTogglingUserId(user.id);
       const updatedUser = await adminApi.updateUser(user.id, { is_active: !user.isActive });
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updatedUser : u)));
-      toast.success(`User ${updatedUser.isActive ? 'activated' : 'deactivated'} successfully`);
+      toast.success(updatedUser.isActive ? t('users.activated') : t('users.deactivated'));
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to toggle user status');
+      const errorMessage = errorText(err, t('users.toggleFailed'));
       toast.error(errorMessage);
     } finally {
       setTogglingUserId(null);
@@ -196,28 +199,26 @@ function AdminUsersPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Users className="h-6 w-6" />
-            User Management
+            {t('userManagement')}
           </h1>
-          <p className="text-muted-foreground">
-            Manage all users in the system. Create, edit, activate, and deactivate user accounts.
-          </p>
+          <p className="text-muted-foreground">{t('users.subtitle')}</p>
         </div>
         <Button asChild>
           <Link to="/admin/users/new">
             <UserPlus className="mr-2 h-4 w-4" />
-            Create User
+            {t('createUser')}
           </Link>
         </Button>
       </div>
 
       {/* Error Alert */}
-      {error && (
+      {error != null && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between">
-            <span>{error}</span>
+            <span>{errorText(error, t('users.loadFailed'))}</span>
             <Button variant="outline" size="sm" onClick={() => setError(null)}>
-              Dismiss
+              {t('dismiss')}
             </Button>
           </AlertDescription>
         </Alert>
@@ -230,7 +231,7 @@ function AdminUsersPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by username..."
+                placeholder={t('users.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
@@ -238,17 +239,17 @@ function AdminUsersPage() {
             </div>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
               <SelectTrigger className="w-full sm:w-48">
-                <SelectValue placeholder="Filter by status" />
+                <SelectValue placeholder={t('users.filterPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Users</SelectItem>
-                <SelectItem value="active">Active Only</SelectItem>
-                <SelectItem value="inactive">Inactive Only</SelectItem>
-                <SelectItem value="admin">Admins Only</SelectItem>
+                <SelectItem value="all">{t('users.filter.all')}</SelectItem>
+                <SelectItem value="active">{t('users.filter.active')}</SelectItem>
+                <SelectItem value="inactive">{t('users.filter.inactive')}</SelectItem>
+                <SelectItem value="admin">{t('users.filter.admin')}</SelectItem>
               </SelectContent>
             </Select>
             <div className="flex items-center text-sm text-muted-foreground">
-              Showing {filteredUsers.length} of {users.length} users
+              {t('users.showing', { shown: filteredUsers.length, count: users.length })}
             </div>
           </div>
         </CardContent>
@@ -257,20 +258,18 @@ function AdminUsersPage() {
       {/* Users Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Users ({filteredUsers.length})</CardTitle>
-          <CardDescription>A list of all users registered in the system</CardDescription>
+          <CardTitle>{t('users.listTitle', { count: filteredUsers.length })}</CardTitle>
+          <CardDescription>{t('users.listDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
           {filteredUsers.length === 0 ? (
             <div className="text-center py-12">
               <p className="text-muted-foreground">
-                {searchQuery || statusFilter !== 'all'
-                  ? 'No users match your search criteria.'
-                  : 'No users found.'}
+                {searchQuery || statusFilter !== 'all' ? t('users.noMatches') : t('users.noUsers')}
               </p>
               {(searchQuery || statusFilter !== 'all') && (
                 <Button variant="link" onClick={clearFilters} className="mt-2">
-                  Clear filters
+                  {t('users.clearFilters')}
                 </Button>
               )}
             </div>
@@ -293,12 +292,12 @@ function AdminUsersPage() {
                     </div>
                     <Button variant="link" asChild>
                       <Link to="/admin/users/$id" params={{ id: user.id }}>
-                        View
+                        {t('view')}
                       </Link>
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground mt-3">
-                    Created {formatDateTime(user.createdAt)}
+                    {t('createdAt', { date: formatDateTime(user.createdAt) })}
                   </p>
                 </div>
               ))}
@@ -308,11 +307,11 @@ function AdminUsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Last Updated</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t('users.columns.user')}</TableHead>
+                  <TableHead>{t('users.columns.status')}</TableHead>
+                  <TableHead>{t('users.columns.created')}</TableHead>
+                  <TableHead>{t('users.columns.lastUpdated')}</TableHead>
+                  <TableHead className="text-right">{t('users.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -328,7 +327,7 @@ function AdminUsersPage() {
                         <div>
                           <p className="font-medium">{user.username}</p>
                           <p className="text-xs text-muted-foreground">
-                            ID: {user.id.substring(0, 8)}...
+                            {t('users.shortId', { id: user.id.substring(0, 8) })}
                           </p>
                         </div>
                       </div>
@@ -346,7 +345,7 @@ function AdminUsersPage() {
                       <div className="flex justify-end gap-2">
                         <Button variant="link" size="sm" asChild>
                           <Link to="/admin/users/$id" params={{ id: user.id }}>
-                            View
+                            {t('view')}
                           </Link>
                         </Button>
                         <Button
@@ -358,9 +357,9 @@ function AdminUsersPage() {
                           {togglingUserId === user.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : user.isActive ? (
-                            'Deactivate'
+                            t('users.deactivate')
                           ) : (
-                            'Activate'
+                            t('users.activate')
                           )}
                         </Button>
                       </div>

@@ -23,11 +23,17 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useHealthStatus } from '@/hooks/use-health-status';
 import * as adminApi from '@/api/admin';
 import { errorText } from '@/api/error-text';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/admin/maintenance')({
-  head: () => ({ meta: [{ title: 'Maintenance | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('maintenance.pageTitle', { ns: 'admin' }) }] }),
   component: MaintenancePage,
 });
+
+// The word typed to confirm a database reset. It is a fixed token, not
+// translated: the check compares against it.
+const RESET_WORD = 'RESET';
 
 // mostRecentCompletedJobId returns the id of whichever status has the more
 // recent last-completed job, so the result card shows the job that finished most
@@ -58,6 +64,7 @@ function MaintenancePageSkeleton() {
 }
 
 export function MaintenancePage() {
+  const { t } = useTranslation('admin');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -84,12 +91,12 @@ export function MaintenancePage() {
       await adminApi.resetDatabase();
       // Clear the entire query cache — every data type was wiped by the reset.
       queryClient.clear();
-      toast.success('Database reset complete');
+      toast.success(t('maintenance.resetDone'));
       setResetStep(0);
       setResetConfirmText('');
       void navigate({ to: '/dashboard' });
     } catch (err) {
-      toast.error(errorText(err, 'Failed to reset database'));
+      toast.error(errorText(err, t('maintenance.resetFailed')));
     } finally {
       setIsResetting(false);
     }
@@ -132,10 +139,10 @@ export function MaintenancePage() {
       setShowCompletedFallback(true);
       const { jobId } = await adminApi.startStoreLinkRefreshJob();
       setStartedJobId(jobId);
-      toast.success('Store link refresh job started');
+      toast.success(t('maintenance.storeLinkStarted'));
       queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.STORE_LINK_REFRESH) });
     } catch (err) {
-      const message = errorText(err, 'Failed to start store link refresh');
+      const message = errorText(err, t('maintenance.storeLinkFailed'));
       toast.error(message);
     } finally {
       setIsStoreLinkLoading(false);
@@ -148,10 +155,10 @@ export function MaintenancePage() {
       setShowCompletedFallback(true);
       const { jobId } = await adminApi.startMetadataRefreshJob();
       setStartedJobId(jobId);
-      toast.success('Metadata refresh job started');
+      toast.success(t('maintenance.metadataStarted'));
       queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.METADATA_REFRESH) });
     } catch (err) {
-      const message = errorText(err, 'Failed to start metadata refresh');
+      const message = errorText(err, t('maintenance.metadataFailed'));
       toast.error(message);
     } finally {
       setIsRefreshLoading(false);
@@ -163,14 +170,14 @@ export function MaintenancePage() {
 
     cancelJob(activeJob.id, {
       onSuccess: () => {
-        toast.success('Job cancelled');
+        toast.success(t('maintenance.jobCancelled'));
         queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.METADATA_REFRESH) });
         queryClient.invalidateQueries({
           queryKey: jobsKeys.typeStatus(JobType.STORE_LINK_REFRESH),
         });
       },
       onError: (error) => {
-        toast.error(errorText(error, 'Failed to cancel job'));
+        toast.error(errorText(error, t('maintenance.cancelFailed')));
       },
     });
   };
@@ -194,19 +201,17 @@ export function MaintenancePage() {
       <div className="border-b pb-5">
         <nav className="mb-2 flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            Dashboard
+            {t('breadcrumb.dashboard')}
           </Link>
           <span className="mx-2">/</span>
           <Link to="/admin" className="hover:text-foreground">
-            Admin
+            {t('breadcrumb.admin')}
           </Link>
           <span className="mx-2">/</span>
-          <span className="text-foreground">Maintenance</span>
+          <span className="text-foreground">{t('maintenance.breadcrumb')}</span>
         </nav>
-        <h1 className="text-3xl font-bold">System Maintenance</h1>
-        <p className="mt-2 text-muted-foreground">
-          Administrative tools for database maintenance and data management
-        </p>
+        <h1 className="text-3xl font-bold">{t('maintenance.title')}</h1>
+        <p className="mt-2 text-muted-foreground">{t('maintenance.subtitle')}</p>
       </div>
 
       {/* Active Job Progress View */}
@@ -227,7 +232,7 @@ export function MaintenancePage() {
             <div className="flex gap-3">
               <Button variant="outline" onClick={handleDismissJob}>
                 <RotateCcw className="mr-2 h-4 w-4" />
-                Start New
+                {t('maintenance.startNew')}
               </Button>
             </div>
           )}
@@ -240,16 +245,12 @@ export function MaintenancePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <RefreshCw className="h-5 w-5" />
-              IGDB Data Refresh
+              {t('maintenance.igdbTitle')}
             </CardTitle>
-            <CardDescription>Update game metadata from IGDB across your collection</CardDescription>
+            <CardDescription>{t('maintenance.igdbDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Start a background job to refresh game modes, themes, player perspectives, and other
-              metadata from IGDB for all games in your collection. This operation runs
-              asynchronously and respects IGDB rate limits.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('maintenance.igdbDetail')}</p>
             {igdbUnavailable ? (
               <TooltipProvider>
                 <Tooltip>
@@ -257,11 +258,11 @@ export function MaintenancePage() {
                     <div className="w-full">
                       <Button disabled className="w-full">
                         <RefreshCw className="mr-2 h-4 w-4" />
-                        Refresh All Game Metadata
+                        {t('maintenance.refreshMetadata')}
                       </Button>
                     </div>
                   </TooltipTrigger>
-                  <TooltipContent>IGDB not configured</TooltipContent>
+                  <TooltipContent>{t('maintenance.igdbNotConfigured')}</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             ) : (
@@ -273,12 +274,12 @@ export function MaintenancePage() {
                 {isRefreshLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Starting...
+                    {t('maintenance.starting')}
                   </>
                 ) : (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4" />
-                    Refresh All Game Metadata
+                    {t('maintenance.refreshMetadata')}
                   </>
                 )}
               </Button>
@@ -293,17 +294,12 @@ export function MaintenancePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <RefreshCw className="h-5 w-5" />
-              Store Links
+              {t('maintenance.storeLinksTitle')}
             </CardTitle>
-            <CardDescription>
-              Re-fetch storefront product links for your synced games.
-            </CardDescription>
+            <CardDescription>{t('maintenance.storeLinksDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Start a background job to re-resolve storefront product links for all synced games.
-              This operation runs asynchronously and re-fetches links from upstream storefronts.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('maintenance.storeLinksDetail')}</p>
             <Button
               onClick={handleStartStoreLinkRefresh}
               disabled={isStoreLinkLoading}
@@ -312,12 +308,12 @@ export function MaintenancePage() {
               {isStoreLinkLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Starting...
+                  {t('maintenance.starting')}
                 </>
               ) : (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4" />
-                  Refresh store links
+                  {t('maintenance.refreshStoreLinks')}
                 </>
               )}
             </Button>
@@ -338,20 +334,20 @@ export function MaintenancePage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
             <AlertTriangle className="h-5 w-5" />
-            Danger Zone
+            {t('maintenance.dangerZone')}
           </CardTitle>
-          <CardDescription>These actions are permanent and cannot be undone.</CardDescription>
+          <CardDescription>{t('maintenance.dangerZoneDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium">Reset Database</p>
+              <p className="font-medium">{t('maintenance.resetDatabase')}</p>
               <p className="text-sm text-muted-foreground">
-                Delete all users, libraries, sync configs, jobs, and tags.
+                {t('maintenance.resetDatabaseDetail')}
               </p>
             </div>
             <Button variant="destructive" onClick={() => setResetStep(1)}>
-              Reset Database
+              {t('maintenance.resetDatabase')}
             </Button>
           </div>
         </CardContent>
@@ -366,18 +362,15 @@ export function MaintenancePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reset Database</DialogTitle>
-            <DialogDescription>
-              Are you sure? This will delete all users (except you), all libraries, all sync
-              configs, jobs, and tags. This cannot be undone.
-            </DialogDescription>
+            <DialogTitle>{t('maintenance.resetDatabase')}</DialogTitle>
+            <DialogDescription>{t('maintenance.resetConfirm')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setResetStep(0)}>
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button variant="destructive" onClick={() => setResetStep(2)}>
-              Yes, continue
+              {t('maintenance.yesContinue')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -395,19 +388,29 @@ export function MaintenancePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Last Chance</DialogTitle>
+            <DialogTitle>{t('maintenance.lastChance')}</DialogTitle>
             <DialogDescription>
-              Type <strong>RESET</strong> to confirm. This action is irreversible.
+              <Trans
+                t={t}
+                i18nKey="maintenance.typeToConfirmIrreversible"
+                values={{ word: RESET_WORD }}
+                components={{ strong: <strong /> }}
+              />
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              Type <strong>RESET</strong> to confirm:
+              <Trans
+                t={t}
+                i18nKey="maintenance.typeToConfirm"
+                values={{ word: RESET_WORD }}
+                components={{ strong: <strong /> }}
+              />
             </p>
             <Input
               value={resetConfirmText}
               onChange={(e) => setResetConfirmText(e.target.value)}
-              placeholder="Type RESET to confirm"
+              placeholder={t('maintenance.typeToConfirmPlaceholder', { word: RESET_WORD })}
               autoComplete="off"
             />
           </div>
@@ -419,20 +422,20 @@ export function MaintenancePage() {
                 setResetConfirmText('');
               }}
             >
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button
               variant="destructive"
-              disabled={resetConfirmText !== 'RESET' || isResetting}
+              disabled={resetConfirmText !== RESET_WORD || isResetting}
               onClick={handleReset}
             >
               {isResetting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Resetting...
+                  {t('maintenance.resetting')}
                 </>
               ) : (
-                'Reset Database'
+                t('maintenance.resetDatabase')
               )}
             </Button>
           </DialogFooter>

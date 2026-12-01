@@ -34,24 +34,46 @@ import * as adminApi from '@/api/admin';
 import type { AdminUser, UserDeletionImpact } from '@/types';
 import { useDateFormat } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { Trans, useTranslation } from 'react-i18next';
+
+// What the error alert shows: a validation message by its catalog key, or an
+// API failure with its per-action fallback, turned into text when rendered.
+type PageError =
+  | {
+      kind: 'invalid';
+      key: 'usernameRequired' | 'cannotDeactivateSelf' | 'editUser.cannotRemoveOwnAdmin';
+    }
+  | {
+      kind: 'failed';
+      err: unknown;
+      fallback:
+        | 'editUser.loadFailed'
+        | 'editUser.updateFailed'
+        | 'editUser.passwordResetFailed'
+        | 'editUser.impactFailed'
+        | 'editUser.deleteFailed';
+    };
+
+type SuccessKey = 'editUser.updated' | 'editUser.passwordResetDetail';
 
 export const Route = createFileRoute('/_authenticated/admin/users/$id')({
   component: EditUserPage,
 });
 
 function UserStatusBadges({ user }: { user: AdminUser }) {
+  const { t } = useTranslation('admin');
   return (
     <div className="flex flex-wrap gap-1">
       {user.isAdmin && (
         <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50">
-          Admin
+          {t('role.admin')}
         </Badge>
       )}
       {!user.isActive ? (
-        <Badge variant="destructive">Inactive</Badge>
+        <Badge variant="destructive">{t('role.inactive')}</Badge>
       ) : !user.isAdmin ? (
         <Badge className="bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50">
-          User
+          {t('role.user')}
         </Badge>
       ) : null}
     </div>
@@ -84,6 +106,7 @@ function EditUserSkeleton() {
 }
 
 function EditUserPage() {
+  const { t } = useTranslation('admin');
   const { formatDateTime } = useDateFormat();
   const navigate = useNavigate();
   const { id: userId } = Route.useParams();
@@ -92,8 +115,8 @@ function EditUserPage() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [error, setError] = useState<PageError | null>(null);
+  const [successKey, setSuccessKey] = useState<SuccessKey | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -152,8 +175,7 @@ function EditUserPage() {
         setFormData(data);
         setOriginalData(data);
       } catch (err) {
-        const errorMessage = errorText(err, 'Failed to fetch user');
-        setError(errorMessage);
+        setError({ kind: 'failed', err, fallback: 'editUser.loadFailed' });
       } finally {
         setIsLoading(false);
       }
@@ -170,18 +192,18 @@ function EditUserPage() {
 
     // Validate form
     if (!formData.username.trim()) {
-      setError('Username is required');
+      setError({ kind: 'invalid', key: 'usernameRequired' });
       return;
     }
 
     // Check for self-modification restrictions
     if (isEditingSelf) {
       if (!formData.isActive) {
-        setError('You cannot deactivate your own account');
+        setError({ kind: 'invalid', key: 'cannotDeactivateSelf' });
         return;
       }
       if (!formData.isAdmin) {
-        setError('You cannot remove your own admin privileges');
+        setError({ kind: 'invalid', key: 'editUser.cannotRemoveOwnAdmin' });
         return;
       }
     }
@@ -189,7 +211,7 @@ function EditUserPage() {
     try {
       setIsSaving(true);
       setError(null);
-      setSuccessMessage(null);
+      setSuccessKey(null);
 
       const updatedUser = await adminApi.updateUser(user.id, {
         username: formData.username.trim(),
@@ -205,13 +227,12 @@ function EditUserPage() {
       };
       setFormData(data);
       setOriginalData(data);
-      setSuccessMessage('User updated successfully');
-      toast.success('User updated successfully');
+      setSuccessKey('editUser.updated');
+      toast.success(t('editUser.updated'));
 
-      setTimeout(() => setSuccessMessage(null), 3000);
+      setTimeout(() => setSuccessKey(null), 3000);
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to update user');
-      setError(errorMessage);
+      setError({ kind: 'failed', err, fallback: 'editUser.updateFailed' });
     } finally {
       setIsSaving(false);
     }
@@ -227,15 +248,14 @@ function EditUserPage() {
 
       await adminApi.resetUserPassword(user.id, newPassword.trim());
 
-      setSuccessMessage('Password reset successfully. User will need to log in again.');
-      toast.success('Password reset successfully');
+      setSuccessKey('editUser.passwordResetDetail');
+      toast.success(t('editUser.passwordReset'));
       setNewPassword('');
       setShowPasswordReset(false);
 
-      setTimeout(() => setSuccessMessage(null), 5000);
+      setTimeout(() => setSuccessKey(null), 5000);
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to reset password');
-      setError(errorMessage);
+      setError({ kind: 'failed', err, fallback: 'editUser.passwordResetFailed' });
     } finally {
       setIsSaving(false);
     }
@@ -254,8 +274,7 @@ function EditUserPage() {
       const impact = await adminApi.getUserDeletionImpact(user.id);
       setDeletionImpact(impact);
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to get deletion impact');
-      setError(errorMessage);
+      setError({ kind: 'failed', err, fallback: 'editUser.impactFailed' });
       setShowDeleteDialog(false);
     } finally {
       setIsDeletionImpactLoading(false);
@@ -268,11 +287,10 @@ function EditUserPage() {
     try {
       setIsSaving(true);
       await adminApi.deleteUser(user.id);
-      toast.success('User deleted successfully');
+      toast.success(t('editUser.deleted'));
       navigate({ to: '/admin/users' });
     } catch (err) {
-      const errorMessage = errorText(err, 'Failed to delete user');
-      setError(errorMessage);
+      setError({ kind: 'failed', err, fallback: 'editUser.deleteFailed' });
       setIsSaving(false);
     }
   };
@@ -287,7 +305,7 @@ function EditUserPage() {
   const resetForm = () => {
     setFormData({ ...originalData });
     setError(null);
-    setSuccessMessage(null);
+    setSuccessKey(null);
   };
 
   // Show loading state
@@ -304,19 +322,19 @@ function EditUserPage() {
       {/* Header */}
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/admin/users" aria-label="Back to users">
+          <Link to="/admin/users" aria-label={t('backToUsersLabel')}>
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
         <div>
           <h1 className="text-2xl font-bold">
-            {user ? `Edit User: ${user.username}` : 'User Not Found'}
+            {user ? t('editUser.title', { username: user.username }) : t('editUser.notFound')}
           </h1>
           {user && (
             <p className="text-muted-foreground">
-              User ID: {user.id} - Created {formatDateTime(user.createdAt)}
+              {t('editUser.idAndCreated', { id: user.id, date: formatDateTime(user.createdAt) })}
               {isEditingSelf && (
-                <span className="ml-2 text-primary font-medium">(This is you)</span>
+                <span className="ml-2 text-primary font-medium">{t('editUser.thisIsYou')}</span>
               )}
             </p>
           )}
@@ -328,19 +346,21 @@ function EditUserPage() {
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between">
-            <span>{error}</span>
+            <span>
+              {error.kind === 'invalid' ? t(error.key) : errorText(error.err, t(error.fallback))}
+            </span>
             <Button variant="outline" size="sm" onClick={() => setError(null)}>
-              Dismiss
+              {t('dismiss')}
             </Button>
           </AlertDescription>
         </Alert>
       )}
 
       {/* Success Alert */}
-      {successMessage && (
+      {successKey && (
         <Alert className="border-green-500 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/30 dark:text-green-300">
           <Check className="h-4 w-4" />
-          <AlertDescription>{successMessage}</AlertDescription>
+          <AlertDescription>{t(successKey)}</AlertDescription>
         </Alert>
       )}
 
@@ -349,8 +369,8 @@ function EditUserPage() {
           {/* User Information Card */}
           <Card>
             <CardHeader>
-              <CardTitle>User Information</CardTitle>
-              <CardDescription>Edit user details and permissions</CardDescription>
+              <CardTitle>{t('editUser.infoTitle')}</CardTitle>
+              <CardDescription>{t('editUser.infoDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Current Status Display */}
@@ -365,7 +385,7 @@ function EditUserPage() {
                     <p className="font-medium text-lg">{user.username}</p>
                     <UserStatusBadges user={user} />
                     <p className="text-sm text-muted-foreground mt-1">
-                      Last updated {formatDateTime(user.updatedAt)}
+                      {t('editUser.lastUpdated', { date: formatDateTime(user.updatedAt) })}
                     </p>
                   </div>
                 </div>
@@ -373,7 +393,7 @@ function EditUserPage() {
 
               {/* Username Input */}
               <div>
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="username">{t('editUser.username')}</Label>
                 <Input
                   id="username"
                   value={formData.username}
@@ -384,7 +404,7 @@ function EditUserPage() {
 
               {/* Account Status */}
               <div className="space-y-4">
-                <Label>Account Status</Label>
+                <Label>{t('editUser.accountStatus')}</Label>
 
                 <div className="flex items-center space-x-3">
                   <Checkbox
@@ -399,9 +419,9 @@ function EditUserPage() {
                     htmlFor="isActive"
                     className={`text-sm ${isEditingSelf ? 'text-muted-foreground' : ''}`}
                   >
-                    Account is active
+                    {t('editUser.isActive')}
                     {isEditingSelf && (
-                      <span className="text-xs ml-2">(Cannot modify your own account status)</span>
+                      <span className="text-xs ml-2">{t('editUser.cannotModifyOwnStatus')}</span>
                     )}
                   </label>
                 </div>
@@ -419,11 +439,9 @@ function EditUserPage() {
                     htmlFor="isAdmin"
                     className={`text-sm ${isEditingSelf ? 'text-muted-foreground' : ''}`}
                   >
-                    Administrator privileges
+                    {t('editUser.isAdmin')}
                     {isEditingSelf && (
-                      <span className="text-xs ml-2">
-                        (Cannot modify your own admin privileges)
-                      </span>
+                      <span className="text-xs ml-2">{t('editUser.cannotModifyOwnAdmin')}</span>
                     )}
                   </label>
                 </div>
@@ -433,10 +451,10 @@ function EditUserPage() {
               <div className="flex gap-3 pt-4 border-t">
                 <Button onClick={handleSave} disabled={!hasChanges || isSaving}>
                   {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save Changes
+                  {t('editUser.saveChanges')}
                 </Button>
                 <Button variant="outline" onClick={resetForm} disabled={!hasChanges || isSaving}>
-                  Reset
+                  {t('editUser.reset')}
                 </Button>
               </div>
             </CardContent>
@@ -445,36 +463,35 @@ function EditUserPage() {
           {/* Account Actions Card */}
           <Card>
             <CardHeader>
-              <CardTitle>Account Actions</CardTitle>
-              <CardDescription>Password reset and account deletion</CardDescription>
+              <CardTitle>{t('editUser.actionsTitle')}</CardTitle>
+              <CardDescription>{t('editUser.actionsDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Password Reset */}
               <div className="border rounded-lg p-4">
-                <h4 className="font-medium mb-2">Reset Password</h4>
+                <h4 className="font-medium mb-2">{t('editUser.resetPassword')}</h4>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Generate a new password for this user. They will need to log in again with the new
-                  password.
+                  {t('editUser.resetPasswordHint')}
                 </p>
 
                 {showPasswordReset ? (
                   <div className="space-y-3">
                     <div>
-                      <Label htmlFor="newPassword">New Password</Label>
+                      <Label htmlFor="newPassword">{t('editUser.newPassword')}</Label>
                       <div className="relative mt-1">
                         <Input
                           id="newPassword"
                           type={showNewPassword ? 'text' : 'password'}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Enter new password"
+                          placeholder={t('editUser.newPasswordPlaceholder')}
                           className="pr-10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNewPassword(!showNewPassword)}
                           className="absolute inset-y-0 right-0 flex items-center pr-3"
-                          aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                          aria-label={showNewPassword ? t('hidePassword') : t('showPassword')}
                         >
                           {showNewPassword ? (
                             <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -491,7 +508,7 @@ function EditUserPage() {
                         disabled={!newPassword.trim() || isSaving}
                       >
                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Reset Password
+                        {t('editUser.resetPassword')}
                       </Button>
                       <Button
                         variant="outline"
@@ -501,13 +518,13 @@ function EditUserPage() {
                         }}
                         disabled={isSaving}
                       >
-                        Cancel
+                        {t('cancel', { ns: 'common' })}
                       </Button>
                     </div>
                   </div>
                 ) : (
                   <Button variant="secondary" onClick={() => setShowPasswordReset(true)}>
-                    Reset Password
+                    {t('editUser.resetPassword')}
                   </Button>
                 )}
               </div>
@@ -515,14 +532,11 @@ function EditUserPage() {
               {/* Delete User */}
               {!isEditingSelf && (
                 <div className="border border-destructive/50 rounded-lg p-4">
-                  <h4 className="font-medium text-destructive mb-2">Delete User</h4>
-                  <p className="text-sm text-destructive/80 mb-4">
-                    Permanently delete this user account and all associated data. This action cannot
-                    be undone.
-                  </p>
+                  <h4 className="font-medium text-destructive mb-2">{t('editUser.deleteUser')}</h4>
+                  <p className="text-sm text-destructive/80 mb-4">{t('editUser.deleteUserHint')}</p>
                   <Button variant="destructive" onClick={startDeletion} disabled={isSaving}>
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Delete User
+                    {t('editUser.deleteUser')}
                   </Button>
                 </div>
               )}
@@ -534,12 +548,12 @@ function EditUserPage() {
         <Card className="max-w-md">
           <CardContent className="pt-6">
             <div className="text-center py-12">
-              <h3 className="text-lg font-medium mb-2">User Not Found</h3>
+              <h3 className="text-lg font-medium mb-2">{t('editUser.notFound')}</h3>
               <p className="text-muted-foreground mb-4">
-                The user with ID &quot;{userId}&quot; could not be found.
+                {t('editUser.notFoundDetail', { id: userId })}
               </p>
               <Button asChild>
-                <Link to="/admin/users">Back to Users</Link>
+                <Link to="/admin/users">{t('editUser.backToUsers')}</Link>
               </Button>
             </div>
           </CardContent>
@@ -554,7 +568,7 @@ function EditUserPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center gap-2">
                   <AlertTriangle className="h-5 w-5 text-destructive" />
-                  Delete User: {user?.username}
+                  {t('editUser.deleteTitle', { username: user?.username })}
                 </AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="space-y-4">
@@ -564,46 +578,46 @@ function EditUserPage() {
                       </div>
                     ) : deletionImpact ? (
                       <>
-                        <p>This action will permanently delete the following data:</p>
+                        <p>{t('editUser.deleteIntro')}</p>
                         <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 space-y-2 text-sm">
                           <div className="flex justify-between">
-                            <span>Games in collection:</span>
+                            <span>{t('editUser.impact.games')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_games}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>User-created tags:</span>
+                            <span>{t('editUser.impact.tags')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_tags}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>Import jobs:</span>
+                            <span>{t('editUser.impact.importJobs')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_import_jobs}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>Export jobs:</span>
+                            <span>{t('editUser.impact.exportJobs')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_export_jobs}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>Sync jobs:</span>
+                            <span>{t('editUser.impact.syncJobs')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_sync_jobs}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>Sync configs:</span>
+                            <span>{t('editUser.impact.syncConfigs')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_sync_configs}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>Active sessions:</span>
+                            <span>{t('editUser.impact.sessions')}</span>
                             <span className="font-medium text-destructive">
                               {deletionImpact.total_sessions}
                             </span>
@@ -619,49 +633,55 @@ function EditUserPage() {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel onClick={cancelDeletion}>Cancel</AlertDialogCancel>
+                <AlertDialogCancel onClick={cancelDeletion}>
+                  {t('cancel', { ns: 'common' })}
+                </AlertDialogCancel>
                 <Button
                   variant="destructive"
                   onClick={() => setDeletionStep(2)}
                   disabled={isDeletionImpactLoading || !deletionImpact}
                 >
-                  Continue
+                  {t('editUser.continue')}
                 </Button>
               </AlertDialogFooter>
             </>
           ) : (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Final Confirmation</AlertDialogTitle>
+                <AlertDialogTitle>{t('editUser.finalTitle')}</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="space-y-4">
                     <p>
-                      To confirm deletion, please type the username{' '}
-                      <strong>{user?.username}</strong> in the field below:
+                      <Trans
+                        t={t}
+                        i18nKey="editUser.finalPrompt"
+                        values={{ username: user?.username }}
+                        components={{ strong: <strong /> }}
+                      />
                     </p>
                     <Input
                       value={usernameConfirmation}
                       onChange={(e) => setUsernameConfirmation(e.target.value)}
-                      placeholder="Enter username to confirm"
+                      placeholder={t('editUser.confirmPlaceholder')}
                     />
                     <Alert variant="destructive">
                       <AlertTriangle className="h-4 w-4" />
-                      <AlertDescription>
-                        This will permanently delete all user data and cannot be undone.
-                      </AlertDescription>
+                      <AlertDescription>{t('editUser.finalWarning')}</AlertDescription>
                     </Alert>
                   </div>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => setDeletionStep(1)}>Back</AlertDialogCancel>
+                <AlertDialogCancel onClick={() => setDeletionStep(1)}>
+                  {t('editUser.back')}
+                </AlertDialogCancel>
                 <AlertDialogAction
                   onClick={confirmDeletion}
                   disabled={isSaving || usernameConfirmation !== user?.username}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
                   {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Delete User
+                  {t('editUser.deleteUser')}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>
