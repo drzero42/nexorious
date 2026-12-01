@@ -43,5 +43,44 @@
   "delete": "Delete",
   "previous": "Previous",
   "next": "Next",
-  "page": "Page {{page}} of {{pages}}"
+  "page": "Page {{page}} of {{pages}}",
+  "eventTypes": {
+    "sync": {
+      "completed": "Sync completed",
+      "completed_with_errors": "Sync completed with errors",
+      "failed": "Sync failed",
+      "recovered": "Sync working again",
+      "auth_expired": "Storefront needs reconnect",
+      "needs_review": "Sync has items needing review",
+      "diff": "Game changes digest per sync"
+    },
+    "import": {
+      "completed": "Import completed",
+      "failed": "Import failed"
+    },
+    "export": {
+      "completed": "Export completed",
+      "failed": "Export failed"
+    },
+    "admin": {
+      "backup": {
+        "completed": "Scheduled backup completed",
+        "failed": "Scheduled backup failed"
+      },
+      "maintenance": {
+        "completed": "Maintenance tasks completed",
+        "failed": "Maintenance tasks failed"
+      },
+      "version": {
+        "available": "New version available"
+      }
+    }
+  },
+  "eventCategories": {
+    "sync": "Sync",
+    "importExport": "Import / Export",
+    "backups": "Backups",
+    "maintenance": "Maintenance",
+    "updates": "Updates"
+  }
 }

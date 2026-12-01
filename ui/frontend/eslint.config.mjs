@@ -47,6 +47,8 @@ const i18nConvertedFiles = [
   'src/routes/_authenticated/library-health.tsx',
   'src/components/pools/**/*.tsx',
   'src/components/library-health/**/*.tsx',
+  // Admin (#1571).
+  'src/routes/_authenticated/admin/**/*.tsx',
 ];
 
 export default defineConfig([

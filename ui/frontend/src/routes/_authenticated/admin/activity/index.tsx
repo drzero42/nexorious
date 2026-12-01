@@ -28,15 +28,20 @@ import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
 import { dayRangeToUTC, isRangeInverted } from '@/lib/date-range';
 import type { AdminEventFilters } from '@/types';
 import { useDateFormat } from '@/hooks';
+import { useEventTypeText } from '@/hooks/use-event-type-text';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/admin/activity/')({
-  head: () => ({ meta: [{ title: 'Activity | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('activity.pageTitle', { ns: 'admin' }) }] }),
   component: AdminActivityPage,
 });
 
 const ALL = 'all';
 
 function AdminActivityPage() {
+  const { t } = useTranslation('admin');
+  const { eventTypeLabel, categoryName } = useEventTypeText();
   const { formatDateTime } = useDateFormat();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -90,13 +95,13 @@ function AdminActivityPage() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center gap-2">
         <Activity className="h-6 w-6" />
-        <h1 className="text-2xl font-bold">Activity</h1>
+        <h1 className="text-2xl font-bold">{t('activity.title')}</h1>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>System events</CardTitle>
-          <CardDescription>Recent activity across the system, newest first.</CardDescription>
+          <CardTitle>{t('activity.cardTitle')}</CardTitle>
+          <CardDescription>{t('activity.cardDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-3">
@@ -109,13 +114,13 @@ function AdminActivityPage() {
               }}
             >
               <SelectTrigger className="w-48">
-                <SelectValue placeholder="Category" />
+                <SelectValue placeholder={t('activity.category')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All categories</SelectItem>
+                <SelectItem value={ALL}>{t('activity.allCategories')}</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {c}
+                    {categoryName(c)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -129,13 +134,13 @@ function AdminActivityPage() {
               }}
             >
               <SelectTrigger className="w-56">
-                <SelectValue placeholder="Type" />
+                <SelectValue placeholder={t('activity.type')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All types</SelectItem>
+                <SelectItem value={ALL}>{t('activity.allTypes')}</SelectItem>
                 {typeOptions.map((m) => (
                   <SelectItem key={m.type} value={m.type}>
-                    {m.label}
+                    {eventTypeLabel(m)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -149,18 +154,18 @@ function AdminActivityPage() {
               }}
             >
               <SelectTrigger className="w-40">
-                <SelectValue placeholder="Scope" />
+                <SelectValue placeholder={t('activity.scope')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All scopes</SelectItem>
-                <SelectItem value="user">User</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value={ALL}>{t('activity.allScopes')}</SelectItem>
+                <SelectItem value="user">{t('activity.scopeUser')}</SelectItem>
+                <SelectItem value="admin">{t('activity.scopeAdmin')}</SelectItem>
               </SelectContent>
             </Select>
 
             <Input
               className="w-56"
-              placeholder="Filter by user…"
+              placeholder={t('activity.userFilter')}
               value={user}
               onChange={(e) => {
                 setUser(e.target.value);
@@ -176,15 +181,15 @@ function AdminActivityPage() {
                 id="activity-date-range-label"
                 className="text-sm text-muted-foreground whitespace-nowrap"
               >
-                Date range
+                {t('activity.dateRange')}
               </span>
               <Label htmlFor="activity-since" className="text-sm">
-                From
+                {t('activity.from')}
               </Label>
               <Input
                 id="activity-since"
                 type="date"
-                aria-label="From date"
+                aria-label={t('activity.fromDate')}
                 className="w-36 border-0 shadow-none focus-visible:ring-0"
                 value={since}
                 max={until || undefined}
@@ -197,12 +202,12 @@ function AdminActivityPage() {
                 –
               </span>
               <Label htmlFor="activity-until" className="text-sm">
-                To
+                {t('activity.to')}
               </Label>
               <Input
                 id="activity-until"
                 type="date"
-                aria-label="To date"
+                aria-label={t('activity.toDate')}
                 className="w-36 border-0 shadow-none focus-visible:ring-0"
                 value={until}
                 min={since || undefined}
@@ -215,9 +220,9 @@ function AdminActivityPage() {
           </div>
 
           {rangeInverted ? (
-            <p className="text-sm text-destructive">The “To” date is before the “From” date.</p>
+            <p className="text-sm text-destructive">{t('activity.rangeInverted')}</p>
           ) : isError ? (
-            <p className="text-sm text-destructive">Failed to load events.</p>
+            <p className="text-sm text-destructive">{t('activity.loadFailed')}</p>
           ) : isLoading ? (
             <div className="space-y-2">
               <Skeleton className="h-10 w-full" />
@@ -225,16 +230,16 @@ function AdminActivityPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : events.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No events match these filters.</p>
+            <p className="text-sm text-muted-foreground">{t('activity.noEvents')}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8" />
-                  <TableHead>Type</TableHead>
-                  <TableHead>When</TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Detail</TableHead>
+                  <TableHead>{t('activity.columns.type')}</TableHead>
+                  <TableHead>{t('activity.columns.when')}</TableHead>
+                  <TableHead>{t('activity.columns.user')}</TableHead>
+                  <TableHead>{t('activity.columns.detail')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -256,7 +261,7 @@ function AdminActivityPage() {
                           <span className="font-medium">{e.title}</span>
                           {e.category && (
                             <Badge variant="secondary" className="w-fit">
-                              {e.category}
+                              {categoryName(e.category)}
                             </Badge>
                           )}
                         </div>
@@ -285,7 +290,7 @@ function AdminActivityPage() {
 
           {hasNextPage && (
             <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
-              {isFetchingNextPage ? 'Loading…' : 'Load more'}
+              {isFetchingNextPage ? t('activity.loading') : t('activity.loadMore')}
             </Button>
           )}
         </CardContent>

@@ -75,9 +75,11 @@ import type {
 } from '@/types';
 import { useDateFormat } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { Trans, useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/admin/backups')({
-  head: () => ({ meta: [{ title: 'Backups | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('backups.pageTitle', { ns: 'admin' }) }] }),
   component: BackupPage,
 });
 
@@ -89,22 +91,39 @@ function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
 
-function getBackupTypeBadge(type: string) {
+const BACKUP_TYPES = ['scheduled', 'manual', 'pre_restore'] as const;
+type KnownBackupType = (typeof BACKUP_TYPES)[number];
+
+function isKnownBackupType(type: string): type is KnownBackupType {
+  return (BACKUP_TYPES as readonly string[]).includes(type);
+}
+
+// The display name of a backup type; an unknown type shows its raw value.
+function useBackupTypeLabel() {
+  const { t } = useTranslation('admin');
+  return (type: string) => (isKnownBackupType(type) ? t(`backups.type.${type}`) : type);
+}
+
+function BackupTypeBadge({ type }: { type: string }) {
+  const label = useBackupTypeLabel()(type);
   switch (type) {
     case 'scheduled':
-      return <Badge variant="default">Scheduled</Badge>;
+      return <Badge variant="default">{label}</Badge>;
     case 'manual':
-      return <Badge variant="secondary">Manual</Badge>;
+      return <Badge variant="secondary">{label}</Badge>;
     case 'pre_restore':
       return (
         <Badge variant="outline" className="border-orange-500 text-orange-600 dark:text-orange-400">
-          Pre-restore
+          {label}
         </Badge>
       );
     default:
-      return <Badge variant="outline">{type}</Badge>;
+      return <Badge variant="outline">{label}</Badge>;
   }
 }
+
+// Day-of-week values as the API numbers them, Monday first.
+const WEEKDAYS = ['0', '1', '2', '3', '4', '5', '6'] as const;
 
 function BackupPageSkeleton() {
   return (
@@ -123,6 +142,8 @@ function BackupPageSkeleton() {
 }
 
 export function BackupPage() {
+  const { t } = useTranslation('admin');
+  const backupTypeLabel = useBackupTypeLabel();
   const { formatDateTime } = useDateFormat();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -167,10 +188,10 @@ export function BackupPage() {
       setRetentionMode(configData.retentionMode);
       setRetentionValue(configData.retentionValue);
     } catch (err) {
-      const message = errorText(err, 'Failed to load backup configuration');
+      const message = errorText(err, t('backups.configLoadFailed'));
       toast.error(message);
     }
-  }, []);
+  }, [t]);
 
   // Load the backup list independently; only the Available Backups card waits on it.
   const loadBackups = useCallback(async () => {
@@ -179,12 +200,12 @@ export function BackupPage() {
       const backupsData = await backupApi.listBackups();
       setBackups(backupsData);
     } catch (err) {
-      const message = errorText(err, 'Failed to load backups');
+      const message = errorText(err, t('backups.loadFailed'));
       toast.error(message);
     } finally {
       setBackupsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // Admin guard — navigation only, no setState
   useEffect(() => {
@@ -214,9 +235,9 @@ export function BackupPage() {
         retention_value: retentionValue,
       });
       setConfig(updated);
-      toast.success('Backup configuration saved');
+      toast.success(t('backups.configSaved'));
     } catch (err) {
-      const message = errorText(err, 'Failed to save configuration');
+      const message = errorText(err, t('backups.configSaveFailed'));
       toast.error(message);
     } finally {
       setIsSavingConfig(false);
@@ -231,7 +252,7 @@ export function BackupPage() {
       // Reload backups list after a short delay (config is unaffected by create)
       setTimeout(() => void loadBackups(), 2000);
     } catch (err) {
-      const message = errorText(err, 'Failed to create backup');
+      const message = errorText(err, t('backups.createFailed'));
       toast.error(message);
     } finally {
       setIsCreatingBackup(false);
@@ -243,9 +264,9 @@ export function BackupPage() {
       setIsDownloading(backupId);
       const { blob, filename } = await backupApi.downloadBackup(backupId);
       triggerBlobDownload(blob, filename);
-      toast.success('Backup downloaded');
+      toast.success(t('backups.downloaded'));
     } catch (err) {
-      const message = errorText(err, 'Failed to download backup');
+      const message = errorText(err, t('backups.downloadFailed'));
       toast.error(message);
     } finally {
       setIsDownloading(null);
@@ -257,10 +278,10 @@ export function BackupPage() {
     try {
       setIsDeleting(deleteBackupId);
       await backupApi.deleteBackup(deleteBackupId);
-      toast.success('Backup deleted');
+      toast.success(t('backups.deleted'));
       setBackups(backups.filter((b) => b.id !== deleteBackupId));
     } catch (err) {
-      const message = errorText(err, 'Failed to delete backup');
+      const message = errorText(err, t('backups.deleteFailed'));
       toast.error(message);
     } finally {
       setIsDeleting(null);
@@ -304,15 +325,16 @@ export function BackupPage() {
     const oldId = typeof body?.instance_id === 'string' ? body.instance_id : before?.instance_id;
     let outcome: RestoreOutcome;
     if (result) {
-      const warning = result.migration_error ? ` Warning: ${result.migration_error}.` : '';
-      outcome = { kind: 'success', message: result.message + warning };
+      const message = result.migration_error
+        ? t('backups.restoreWarning', { message: result.message, error: result.migration_error })
+        : result.message;
+      outcome = { kind: 'success', message };
     } else if (body) {
       outcome = { kind: 'error', message: errorMessage };
     } else {
       outcome = {
         kind: 'error',
-        message:
-          'The restore request got no answer, so its outcome is unknown. Check the backups list and the server logs.',
+        message: t('backups.restoreNoAnswer'),
       };
     }
     setRestartWait({ outcome, timedOut: false });
@@ -330,13 +352,16 @@ export function BackupPage() {
   const handleRestore = async () => {
     if (!restoreBackupId) return;
     const id = restoreBackupId;
-    await runRestore(() => backupApi.restoreBackup(id), 'Failed to restore backup');
+    await runRestore(() => backupApi.restoreBackup(id), t('backups.restoreFailed'));
   };
 
   const handleUploadRestore = async () => {
     if (!uploadFile) return;
     const file = uploadFile;
-    await runRestore(() => backupApi.uploadAndRestoreBackup(file), 'Failed to restore from upload');
+    await runRestore(
+      () => backupApi.uploadAndRestoreBackup(file),
+      t('backups.uploadRestoreFailed'),
+    );
   };
 
   if (!currentUser) {
@@ -359,19 +384,17 @@ export function BackupPage() {
       <div className="border-b pb-5">
         <nav className="mb-2 flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            Dashboard
+            {t('breadcrumb.dashboard')}
           </Link>
           <span className="mx-2">/</span>
           <Link to="/admin" className="hover:text-foreground">
-            Admin
+            {t('breadcrumb.admin')}
           </Link>
           <span className="mx-2">/</span>
-          <span className="text-foreground">Backup / Restore</span>
+          <span className="text-foreground">{t('backups.title')}</span>
         </nav>
-        <h1 className="text-3xl font-bold">Backup / Restore</h1>
-        <p className="mt-2 text-muted-foreground">
-          Full system backup and restore for disaster recovery and migration
-        </p>
+        <h1 className="text-3xl font-bold">{t('backups.title')}</h1>
+        <p className="mt-2 text-muted-foreground">{t('backups.subtitle')}</p>
       </div>
 
       {/* Configuration and Actions */}
@@ -381,28 +404,28 @@ export function BackupPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              Backup Schedule
+              {t('backups.scheduleTitle')}
             </CardTitle>
-            <CardDescription>Configure automatic backup schedule and retention</CardDescription>
+            <CardDescription>{t('backups.scheduleDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>Schedule</Label>
+              <Label>{t('backups.schedule')}</Label>
               <Select value={schedule} onValueChange={(v) => setSchedule(v as BackupSchedule)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="manual">Manual only</SelectItem>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="weekly">Weekly</SelectItem>
+                  <SelectItem value="manual">{t('backups.scheduleOption.manual')}</SelectItem>
+                  <SelectItem value="daily">{t('backups.scheduleOption.daily')}</SelectItem>
+                  <SelectItem value="weekly">{t('backups.scheduleOption.weekly')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {schedule !== 'manual' && (
               <div className="space-y-2">
-                <Label>Time (UTC)</Label>
+                <Label>{t('backups.timeUtc')}</Label>
                 <Input
                   type="time"
                   value={scheduleTime}
@@ -413,7 +436,7 @@ export function BackupPage() {
 
             {schedule === 'weekly' && (
               <div className="space-y-2">
-                <Label>Day of Week</Label>
+                <Label>{t('backups.dayOfWeek')}</Label>
                 <Select
                   value={String(scheduleDay)}
                   onValueChange={(v) => setScheduleDay(Number(v))}
@@ -422,20 +445,18 @@ export function BackupPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0">Monday</SelectItem>
-                    <SelectItem value="1">Tuesday</SelectItem>
-                    <SelectItem value="2">Wednesday</SelectItem>
-                    <SelectItem value="3">Thursday</SelectItem>
-                    <SelectItem value="4">Friday</SelectItem>
-                    <SelectItem value="5">Saturday</SelectItem>
-                    <SelectItem value="6">Sunday</SelectItem>
+                    {WEEKDAYS.map((day) => (
+                      <SelectItem key={day} value={day}>
+                        {t(`backups.weekday.${day}`)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
             )}
 
             <div className="space-y-2">
-              <Label>Retention Policy</Label>
+              <Label>{t('backups.retentionPolicy')}</Label>
               <div className="flex gap-2">
                 <Select
                   value={retentionMode}
@@ -445,8 +466,8 @@ export function BackupPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="count">Keep last</SelectItem>
-                    <SelectItem value="days">Keep for</SelectItem>
+                    <SelectItem value="count">{t('backups.keepLast')}</SelectItem>
+                    <SelectItem value="days">{t('backups.keepFor')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Input
@@ -457,7 +478,9 @@ export function BackupPage() {
                   className="w-20"
                 />
                 <span className="flex items-center text-sm text-muted-foreground">
-                  {retentionMode === 'count' ? 'backups' : 'days'}
+                  {retentionMode === 'count'
+                    ? t('backups.retentionBackups')
+                    : t('backups.retentionDays')}
                 </span>
               </div>
             </div>
@@ -466,10 +489,10 @@ export function BackupPage() {
               {isSavingConfig ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
+                  {t('backups.saving')}
                 </>
               ) : (
-                'Save Configuration'
+                t('backups.saveConfig')
               )}
             </Button>
           </CardContent>
@@ -480,27 +503,27 @@ export function BackupPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <DatabaseBackup className="h-5 w-5" />
-              Backup Actions
+              {t('backups.actionsTitle')}
             </CardTitle>
-            <CardDescription>Create backups or restore from existing ones</CardDescription>
+            <CardDescription>{t('backups.actionsDescription')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium">Create Backup Now</p>
-                  <p className="text-sm text-muted-foreground">Full database and file backup</p>
+                  <p className="font-medium">{t('backups.createNow')}</p>
+                  <p className="text-sm text-muted-foreground">{t('backups.createNowDetail')}</p>
                 </div>
                 <Button onClick={handleCreateBackup} disabled={isCreatingBackup}>
                   {isCreatingBackup ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Creating...
+                      {t('backups.creating')}
                     </>
                   ) : (
                     <>
                       <DatabaseBackup className="mr-2 h-4 w-4" />
-                      Backup Now
+                      {t('backups.backupNow')}
                     </>
                   )}
                 </Button>
@@ -510,14 +533,14 @@ export function BackupPage() {
             <div className="rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium">Restore from File</p>
+                  <p className="font-medium">{t('backups.restoreFromFile')}</p>
                   <p className="text-sm text-muted-foreground">
-                    Upload a backup archive to restore
+                    {t('backups.restoreFromFileDetail')}
                   </p>
                 </div>
                 <Button variant="outline" onClick={() => setUploadDialogOpen(true)}>
                   <Upload className="mr-2 h-4 w-4" />
-                  Upload & Restore
+                  {t('backups.uploadAndRestore')}
                 </Button>
               </div>
             </div>
@@ -530,12 +553,12 @@ export function BackupPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <HardDrive className="h-5 w-5" />
-            Available Backups
+            {t('backups.available')}
           </CardTitle>
           <CardDescription>
             {backupsLoading
-              ? 'Loading backups…'
-              : `${backups.length} backup${backups.length !== 1 ? 's' : ''} available`}
+              ? t('backups.loadingBackups')
+              : t('backups.availableCount', { count: backups.length })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -548,18 +571,18 @@ export function BackupPage() {
           ) : backups.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
               <DatabaseBackup className="mb-4 h-12 w-12 opacity-50" />
-              <p>No backups yet</p>
-              <p className="text-sm">Create your first backup to protect your data</p>
+              <p>{t('backups.noBackups')}</p>
+              <p className="text-sm">{t('backups.noBackupsHint')}</p>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Size</TableHead>
-                  <TableHead>Contents</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t('backups.columns.created')}</TableHead>
+                  <TableHead>{t('backups.columns.type')}</TableHead>
+                  <TableHead>{t('backups.columns.size')}</TableHead>
+                  <TableHead>{t('backups.columns.contents')}</TableHead>
+                  <TableHead className="text-right">{t('backups.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -568,7 +591,9 @@ export function BackupPage() {
                     <TableCell className="font-medium">
                       {formatDateTime(backup.createdAt)}
                     </TableCell>
-                    <TableCell>{getBackupTypeBadge(backup.backupType)}</TableCell>
+                    <TableCell>
+                      <BackupTypeBadge type={backup.backupType} />
+                    </TableCell>
                     <TableCell>{formatBytes(backup.sizeBytes)}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -603,7 +628,7 @@ export function BackupPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          aria-label="Restore backup"
+                          aria-label={t('backups.restoreBackup')}
                           onClick={() => {
                             setRestoreBackupId(backup.id);
                             setRestoreConfirmed(false);
@@ -639,33 +664,49 @@ export function BackupPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-orange-500" />
-              Restore from Backup
+              {t('backups.restoreTitle')}
             </DialogTitle>
-            <DialogDescription>
-              This will completely replace all current data with the backup contents.
-            </DialogDescription>
+            <DialogDescription>{t('backups.restoreDescription')}</DialogDescription>
           </DialogHeader>
           {restoreBackup && (
             <div className="space-y-4">
               <div className="rounded-lg bg-muted p-4 text-sm">
                 <p>
-                  <strong>Backup:</strong> {formatDateTime(restoreBackup.createdAt)}
+                  <Trans
+                    t={t}
+                    i18nKey="backups.detailBackup"
+                    values={{ date: formatDateTime(restoreBackup.createdAt) }}
+                    components={{ strong: <strong /> }}
+                  />
                 </p>
                 <p>
-                  <strong>Type:</strong> {restoreBackup.backupType}
+                  <Trans
+                    t={t}
+                    i18nKey="backups.detailType"
+                    values={{ type: backupTypeLabel(restoreBackup.backupType) }}
+                    components={{ strong: <strong /> }}
+                  />
                 </p>
                 <p>
-                  <strong>Contents:</strong> {restoreBackup.stats.users} users,{' '}
-                  {restoreBackup.stats.games} games, {restoreBackup.stats.tags} tags
+                  <Trans
+                    t={t}
+                    i18nKey="backups.detailContents"
+                    values={{
+                      users: t('backups.users', { count: restoreBackup.stats.users }),
+                      games: t('backups.games', { count: restoreBackup.stats.games }),
+                      tags: t('backups.tags', { count: restoreBackup.stats.tags }),
+                    }}
+                    components={{ strong: <strong /> }}
+                  />
                 </p>
               </div>
               <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200">
-                <p className="font-medium">Warning:</p>
+                <p className="font-medium">{t('backups.warning')}</p>
                 <ul className="mt-1 list-inside list-disc">
-                  <li>All current data will be permanently replaced</li>
-                  <li>A pre-restore backup will be created automatically</li>
-                  <li>All running and queued background work is cancelled</li>
-                  <li>The server restarts, and you may have to log in again</li>
+                  <li>{t('backups.warnings.replaced')}</li>
+                  <li>{t('backups.warnings.preRestore')}</li>
+                  <li>{t('backups.warnings.cancelled')}</li>
+                  <li>{t('backups.warnings.restart')}</li>
                 </ul>
               </div>
               <div className="flex items-center space-x-2">
@@ -675,14 +716,14 @@ export function BackupPage() {
                   onCheckedChange={(checked) => setRestoreConfirmed(checked === true)}
                 />
                 <Label htmlFor="restore-confirm" className="text-sm">
-                  I understand this action cannot be undone
+                  {t('backups.understand')}
                 </Label>
               </div>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRestoreBackupId(null)}>
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button
               variant="destructive"
@@ -692,10 +733,10 @@ export function BackupPage() {
               {isRestoring ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Restoring...
+                  {t('backups.restoring')}
                 </>
               ) : (
-                'Restore'
+                t('backups.restore')
               )}
             </Button>
           </DialogFooter>
@@ -717,15 +758,13 @@ export function BackupPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Upload className="h-5 w-5" />
-              Restore from Upload
+              {t('backups.uploadTitle')}
             </DialogTitle>
-            <DialogDescription>
-              Upload a backup archive (.tar.gz) to restore from.
-            </DialogDescription>
+            <DialogDescription>{t('backups.uploadDescription')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Backup File</Label>
+              <Label>{t('backups.backupFile')}</Label>
               <Input
                 type="file"
                 accept=".tar.gz,.tgz"
@@ -736,20 +775,30 @@ export function BackupPage() {
               <>
                 <div className="rounded-lg bg-muted p-4 text-sm">
                   <p>
-                    <strong>File:</strong> {uploadFile.name}
+                    <Trans
+                      t={t}
+                      i18nKey="backups.detailFile"
+                      values={{ name: uploadFile.name }}
+                      components={{ strong: <strong /> }}
+                    />
                   </p>
                   <p>
-                    <strong>Size:</strong> {formatBytes(uploadFile.size)}
+                    <Trans
+                      t={t}
+                      i18nKey="backups.detailSize"
+                      values={{ size: formatBytes(uploadFile.size) }}
+                      components={{ strong: <strong /> }}
+                    />
                   </p>
                 </div>
                 <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200">
-                  <p className="font-medium">Warning:</p>
+                  <p className="font-medium">{t('backups.warning')}</p>
                   <ul className="mt-1 list-inside list-disc">
-                    <li>All current data will be permanently replaced</li>
-                    <li>A pre-restore backup will be created automatically</li>
-                    <li>The file will be validated before restore</li>
-                    <li>All running and queued background work is cancelled</li>
-                    <li>The server restarts, and you may have to log in again</li>
+                    <li>{t('backups.warnings.replaced')}</li>
+                    <li>{t('backups.warnings.preRestore')}</li>
+                    <li>{t('backups.warnings.validated')}</li>
+                    <li>{t('backups.warnings.cancelled')}</li>
+                    <li>{t('backups.warnings.restart')}</li>
                   </ul>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -759,7 +808,7 @@ export function BackupPage() {
                     onCheckedChange={(checked) => setUploadConfirmed(checked === true)}
                   />
                   <Label htmlFor="upload-confirm" className="text-sm">
-                    I understand this action cannot be undone
+                    {t('backups.understand')}
                   </Label>
                 </div>
               </>
@@ -767,7 +816,7 @@ export function BackupPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setUploadDialogOpen(false)}>
-              Cancel
+              {t('cancel', { ns: 'common' })}
             </Button>
             <Button
               variant="destructive"
@@ -777,10 +826,10 @@ export function BackupPage() {
               {isRestoring ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Restoring...
+                  {t('backups.restoring')}
                 </>
               ) : (
-                'Restore'
+                t('backups.restore')
               )}
             </Button>
           </DialogFooter>
@@ -792,23 +841,23 @@ export function BackupPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {restartWait?.outcome.kind === 'success' ? 'Restore completed' : 'Restore failed'}
+              {restartWait?.outcome.kind === 'success'
+                ? t('backups.restoreCompleted')
+                : t('backups.restoreFailedTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription>{restartWait?.outcome.message}</AlertDialogDescription>
           </AlertDialogHeader>
           {restartWait?.timedOut ? (
             <>
-              <p className="text-sm text-destructive">
-                The server did not come back after the restore. Check the server logs.
-              </p>
+              <p className="text-sm text-destructive">{t('backups.serverDidNotReturn')}</p>
               <AlertDialogFooter>
-                <Button onClick={() => window.location.reload()}>Reload</Button>
+                <Button onClick={() => window.location.reload()}>{t('backups.reload')}</Button>
               </AlertDialogFooter>
             </>
           ) : (
             <p className="flex items-center text-sm text-muted-foreground">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              The server is restarting. This page reloads when it is back.
+              {t('backups.serverRestarting')}
             </p>
           )}
         </AlertDialogContent>
@@ -821,18 +870,16 @@ export function BackupPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Backup?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This backup will be permanently deleted. This action cannot be undone.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t('backups.deleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('backups.deleteDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
