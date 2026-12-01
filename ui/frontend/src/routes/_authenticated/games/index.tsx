@@ -1,9 +1,12 @@
 import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Suspense, useMemo, useCallback, useState, useEffect } from 'react';
 import { Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { useUserGames, useUserGameIds, useAllPlatforms, useAllStorefronts } from '@/hooks';
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
+import type { SortField, SortOrder } from '@/lib/sort-options';
 import { setGameReturn } from '@/lib/game-return';
 import {
   saveLibraryPrefs,
@@ -24,35 +27,20 @@ import { toast } from 'sonner';
 import type { OwnershipStatus, UserGame, SelectionMode } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/games/')({
-  head: () => ({ meta: [{ title: 'Library | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('library.pageTitle', { ns: 'games' }) }] }),
   component: GamesPage,
 });
 
-type SortField =
-  | 'title'
-  | 'created_at'
-  | 'howlongtobeat_main'
-  | 'personal_rating'
-  | 'release_date'
-  | 'hours_played'
-  | 'rating_average';
-type SortOrder = 'asc' | 'desc';
-
-interface SortOption {
-  value: SortField;
-  label: string;
-  defaultOrder: SortOrder;
-}
-
-const SORT_OPTIONS: SortOption[] = [
-  { value: 'title', label: 'Title', defaultOrder: 'asc' },
-  { value: 'created_at', label: 'Date Added', defaultOrder: 'desc' },
-  { value: 'howlongtobeat_main', label: 'Time to Beat', defaultOrder: 'asc' },
-  { value: 'personal_rating', label: 'My Rating', defaultOrder: 'desc' },
-  { value: 'release_date', label: 'Release Date', defaultOrder: 'desc' },
-  { value: 'hours_played', label: 'Hours Played', defaultOrder: 'desc' },
-  { value: 'rating_average', label: 'IGDB Rating', defaultOrder: 'desc' },
-];
+// The order a field sorts in when it is picked.
+const DEFAULT_SORT_ORDER: Record<SortField, SortOrder> = {
+  title: 'asc',
+  created_at: 'desc',
+  howlongtobeat_main: 'asc',
+  personal_rating: 'desc',
+  release_date: 'desc',
+  hours_played: 'desc',
+  rating_average: 'desc',
+};
 
 const VALID_PER_PAGE = [25, 50, 100, 500] as const;
 type PerPage = (typeof VALID_PER_PAGE)[number];
@@ -63,6 +51,7 @@ function parsePerPage(raw: string): PerPage {
 }
 
 function GamesPageContent() {
+  const { t, i18n: i18nInstance } = useTranslation('games');
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
 
@@ -127,7 +116,9 @@ function GamesPageContent() {
       (storefronts ?? []).map((sf) => [sf.name, sf.display_name]),
     );
     return buildLibraryTitle(filters, sortBy, sortOrder, { platformLabels, storefrontLabels });
-  }, [filters, sortBy, sortOrder, platforms, storefronts]);
+    // The title is built in the language shown, so it is rebuilt when that changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, sortBy, sortOrder, platforms, storefronts, i18nInstance.language]);
   useDocumentTitleOverride(documentTitle);
 
   // Helper to update URL params
@@ -244,8 +235,7 @@ function GamesPageContent() {
 
   const handleSortByChange = useCallback(
     (newSortBy: SortField) => {
-      const option = SORT_OPTIONS.find((o) => o.value === newSortBy);
-      const newOrder = option?.defaultOrder ?? 'asc';
+      const newOrder = DEFAULT_SORT_ORDER[newSortBy] ?? 'asc';
       updateParams({ sort: newSortBy, order: newOrder, page: undefined });
     },
     [updateParams],
@@ -305,7 +295,7 @@ function GamesPageContent() {
           setSelectionMode('all-collection');
         }
       } catch {
-        toast.error('Failed to select all games');
+        toast.error(t('library.selectAllFailed'));
       }
     } else if (selectionMode === 'all-collection') {
       // All in collection selected -> clear
@@ -319,6 +309,7 @@ function GamesPageContent() {
     totalCount,
     fetchAllIds,
     clearSelection,
+    t,
   ]);
 
   const handlePageChange = useCallback(
@@ -343,7 +334,7 @@ function GamesPageContent() {
   );
 
   const handleClickGame = (game: UserGame) => {
-    setGameReturn({ to: '/games', search, label: 'Games' });
+    setGameReturn({ to: '/games', search, label: t('returnLabel.games') });
     navigate({ to: '/games/$id', params: { id: game.id } });
   };
 
@@ -352,17 +343,17 @@ function GamesPageContent() {
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Game Library</h1>
+          <h1 className="text-2xl font-bold">{t('library.heading')}</h1>
           {data && (
             <span className="text-muted-foreground">
-              {data.total} game{data.total !== 1 ? 's' : ''}
+              {t('library.count', { count: data.total })}
             </span>
           )}
         </div>
         <Button asChild>
           <Link to="/games/add">
             <Plus className="h-4 w-4 mr-2" />
-            Add Game
+            {t('library.addGame')}
           </Link>
         </Button>
       </div>
@@ -440,20 +431,21 @@ function GamesPageContent() {
 
 // Loading fallback for Suspense
 function GamesPageLoading() {
+  const { t } = useTranslation('games');
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Game Library</h1>
+          <h1 className="text-2xl font-bold">{t('library.heading')}</h1>
         </div>
         <Button asChild>
           <Link to="/games/add">
             <Plus className="h-4 w-4 mr-2" />
-            Add Game
+            {t('library.addGame')}
           </Link>
         </Button>
       </div>
-      <div className="text-muted-foreground">Loading...</div>
+      <div className="text-muted-foreground">{t('loading', { ns: 'common' })}</div>
     </div>
   );
 }

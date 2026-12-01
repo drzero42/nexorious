@@ -12,6 +12,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { useSearchIGDB } from '@/hooks/use-games';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { ApiErrorException } from '@/api/client';
 import type { IGDBGameCandidate } from '@/types';
 
@@ -84,6 +85,7 @@ interface GameResultItemProps {
 }
 
 function GameResultItem({ game, onSelect, showLibraryStatus }: GameResultItemProps) {
+  const { t } = useTranslation('games');
   const releaseYear = formatReleaseYear(game.release_date);
   const platformsDisplay = formatPlatforms(game.platforms);
   const inLibrary = Boolean(showLibraryStatus && game.user_game_id);
@@ -100,7 +102,7 @@ function GameResultItem({ game, onSelect, showLibraryStatus }: GameResultItemPro
           {game.cover_art_url ? (
             <img
               src={game.cover_art_url}
-              alt={`${game.title} cover`}
+              alt={t('igdbSearch.coverAlt', { title: game.title })}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               loading="lazy"
             />
@@ -117,12 +119,16 @@ function GameResultItem({ game, onSelect, showLibraryStatus }: GameResultItemPro
             <span className="font-medium text-sm truncate">{game.title}</span>
             {inLibrary && (
               <Badge variant="secondary" className="flex-shrink-0">
-                {game.user_game_is_wishlisted ? 'In wishlist' : 'In library'}
+                {game.user_game_is_wishlisted
+                  ? t('igdbSearch.inWishlist')
+                  : t('igdbSearch.inLibrary')}
               </Badge>
             )}
           </div>
 
-          {inLibrary && <div className="text-xs text-muted-foreground">Click to view</div>}
+          {inLibrary && (
+            <div className="text-xs text-muted-foreground">{t('igdbSearch.clickToView')}</div>
+          )}
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {releaseYear && (
@@ -155,13 +161,14 @@ function GameResultItem({ game, onSelect, showLibraryStatus }: GameResultItemPro
 export function IGDBSearch({
   onSelect,
   disabled = false,
-  placeholder = 'Search for a game...',
+  placeholder,
   className,
   autoFocus = false,
   initialQuery = '',
   externalGameId,
   showLibraryStatus = false,
 }: IGDBSearchProps) {
+  const { t } = useTranslation('games');
   const [query, setQuery] = React.useState(initialQuery);
   const debouncedQuery = useDebounce(query, 300);
 
@@ -174,9 +181,9 @@ export function IGDBSearch({
 
   React.useEffect(() => {
     if (error instanceof ApiErrorException && error.status === 503) {
-      toast.error('IGDB is currently unavailable');
+      toast.error(t('igdbSearch.unavailable'));
     }
-  }, [error]);
+  }, [error, t]);
 
   const showLoading = isLoading || isFetching;
   const showResults = !showLoading && results && results.length > 0;
@@ -190,10 +197,10 @@ export function IGDBSearch({
 
   return (
     <div className={cn('w-full', className)}>
-      <p className="mb-1.5 text-xs text-muted-foreground">Search by title or IGDB ID</p>
+      <p className="mb-1.5 text-xs text-muted-foreground">{t('igdbSearch.hint')}</p>
       <Command shouldFilter={false} className="rounded-lg border shadow-md">
         <CommandInput
-          placeholder={placeholder}
+          placeholder={placeholder ?? t('igdbSearch.placeholder')}
           value={query}
           onValueChange={setQuery}
           disabled={disabled}
@@ -204,7 +211,9 @@ export function IGDBSearch({
           {showLoading && (
             <div className="flex items-center justify-center py-6">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-sm text-muted-foreground">Searching IGDB...</span>
+              <span className="ml-2 text-sm text-muted-foreground">
+                {t('igdbSearch.searching')}
+              </span>
             </div>
           )}
 
@@ -212,7 +221,7 @@ export function IGDBSearch({
           {showMinChars && (
             <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
               <Search className="h-8 w-8 mb-2 opacity-50" />
-              <p className="text-sm">Type at least 3 characters to search</p>
+              <p className="text-sm">{t('igdbSearch.minChars')}</p>
             </div>
           )}
 
@@ -222,18 +231,16 @@ export function IGDBSearch({
               <div className="flex flex-col items-center justify-center py-6">
                 <Gamepad2 className="h-8 w-8 mb-2 text-muted-foreground/50" />
                 <p className="text-sm text-muted-foreground">
-                  No games found for &quot;{debouncedQuery}&quot;
+                  {t('igdbSearch.noResults', { query: debouncedQuery })}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">Try a different search term</p>
+                <p className="text-xs text-muted-foreground mt-1">{t('igdbSearch.tryDifferent')}</p>
               </div>
             </CommandEmpty>
           )}
 
           {/* Results */}
           {showResults && (
-            <CommandGroup
-              heading={`Found ${results.length} game${results.length !== 1 ? 's' : ''}`}
-            >
+            <CommandGroup heading={t('igdbSearch.found', { count: results.length })}>
               {results.map((game) => (
                 <GameResultItem
                   key={game.igdb_id}
@@ -249,8 +256,8 @@ export function IGDBSearch({
           {!query && (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
               <Search className="h-10 w-10 mb-3 opacity-50" />
-              <p className="text-sm font-medium">Search IGDB</p>
-              <p className="text-xs mt-1">Find games from the Internet Game Database</p>
+              <p className="text-sm font-medium">{t('igdbSearch.initialTitle')}</p>
+              <p className="text-xs mt-1">{t('igdbSearch.initialHint')}</p>
             </div>
           )}
         </CommandList>

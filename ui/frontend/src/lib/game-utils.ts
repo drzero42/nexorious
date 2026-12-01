@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n';
 import { config } from '@/lib/env';
 import type { UserGame, UserGamePlatform } from '@/types';
 
@@ -27,11 +28,11 @@ export function getCoverUrl(game: UserGame): string | null {
 
 export function formatTtb(hours: number | null | undefined): string {
   if (hours == null) return '—';
-  return `${bucketHours(hours)}h`;
+  return i18n.t('hoursShort', { hours: bucketHours(hours) });
 }
 
 export function formatHoursPlayed(hours: number | null | undefined): string {
-  return `${bucketHours(hours ?? 0)}h`;
+  return i18n.t('hoursShort', { hours: bucketHours(hours ?? 0) });
 }
 
 export function formatIgdbRating(value: number | null | undefined): string {
@@ -73,5 +74,5 @@ export function formatPlatformLabel(p: {
   const platform = p.platform_details?.display_name || p.platform;
   const storefront = p.storefront_details?.display_name || p.storefront;
   if (platform && storefront) return `${platform} (${storefront})`;
-  return platform || storefront || 'Unknown';
+  return platform || storefront || i18n.t('unknown');
 }

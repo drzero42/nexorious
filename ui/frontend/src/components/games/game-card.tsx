@@ -4,6 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { PlatformIconList } from '@/components/ui/platform-icon';
 import type { UserGame } from '@/types';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Timer, Gamepad2, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -13,7 +14,11 @@ import {
   getCoverUrl,
   bestAchievementProgress,
 } from '@/lib/game-utils';
-import { statusColors, statusLabels } from '@/lib/play-status';
+import { statusColors } from '@/lib/play-status';
+
+// Decorative glyphs, not text: kept out of the catalog.
+const FILLED_STAR = '\u2605';
+const EMPTY_STAR = '\u2606';
 
 export interface GameCardProps {
   game: UserGame;
@@ -41,6 +46,7 @@ export function GameCard({
   className,
   hideWishlistBadge,
 }: GameCardProps) {
+  const { t } = useTranslation('games');
   const coverUrl = getCoverUrl(game);
   const achievements = bestAchievementProgress(game.platforms);
 
@@ -58,7 +64,7 @@ export function GameCard({
         {coverUrl ? (
           <img
             src={coverUrl}
-            alt={game.game?.title ?? 'Game cover'}
+            alt={game.game?.title ?? t('card.coverAlt')}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             className="object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
@@ -79,7 +85,7 @@ export function GameCard({
                   d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
-              <p className="mt-2 text-sm">No Cover</p>
+              <p className="mt-2 text-sm">{t('card.noCover')}</p>
             </div>
           </div>
         )}
@@ -102,14 +108,14 @@ export function GameCard({
           !hideWishlistBadge && (
             <div className="absolute bottom-2 left-2">
               <Badge variant="secondary" className="text-xs">
-                Wishlisted
+                {t('card.wishlisted')}
               </Badge>
             </div>
           )
         ) : (
           <div className="absolute bottom-2 left-2">
             <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-              {statusLabels[game.play_status]}
+              {t(`playStatus.${game.play_status}`, { ns: 'common' })}
             </Badge>
           </div>
         )}
@@ -125,8 +131,8 @@ export function GameCard({
       </div>
 
       <CardContent className="p-3">
-        <h3 className="font-medium truncate" title={game.game?.title ?? 'Unknown Game'}>
-          {game.game?.title ?? 'Unknown Game'}
+        <h3 className="font-medium truncate" title={game.game?.title ?? t('unknownGame')}>
+          {game.game?.title ?? t('unknownGame')}
         </h3>
         {game.platforms && game.platforms.length > 0 && (
           <div className="mt-1">
@@ -136,12 +142,12 @@ export function GameCard({
         <div className="flex items-center justify-between mt-2">
           {game.personal_rating ? (
             <div className="flex items-center space-x-1">
-              <span className="text-yellow-400">&#9733;</span>
+              <span className="text-yellow-400">{FILLED_STAR}</span>
               <span className="text-sm font-medium">{game.personal_rating}</span>
             </div>
           ) : (
             <div className="flex items-center space-x-1 text-muted-foreground">
-              <span>&#9734;</span>
+              <span>{EMPTY_STAR}</span>
             </div>
           )}
           {game.game?.rating_average != null && (
@@ -162,9 +168,11 @@ export function GameCard({
           <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
             <Timer className="h-3 w-3" />
             <span>
-              {formatTtb(game.game?.howlongtobeat_main)} /{' '}
-              {formatTtb(game.game?.howlongtobeat_extra)} /{' '}
-              {formatTtb(game.game?.howlongtobeat_completionist)}
+              {t('ttb', {
+                main: formatTtb(game.game?.howlongtobeat_main),
+                extra: formatTtb(game.game?.howlongtobeat_extra),
+                completionist: formatTtb(game.game?.howlongtobeat_completionist),
+              })}
             </span>
           </div>
         )}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -26,7 +27,8 @@ import {
   usePools,
   useBulkAddPoolGames,
 } from '@/hooks';
-import { PlayStatus, SelectionMode } from '@/types';
+import { PLAY_STATUSES } from '@/lib/play-status';
+import type { PlayStatus, SelectionMode } from '@/types';
 import { ListPlus, Trash2, X } from 'lucide-react';
 
 export interface BulkActionsProps {
@@ -40,17 +42,6 @@ export interface BulkActionsProps {
   onSelectAllClick: () => void;
 }
 
-const statusOptions: { value: PlayStatus; label: string }[] = [
-  { value: PlayStatus.NOT_STARTED, label: 'Not Started' },
-  { value: PlayStatus.IN_PROGRESS, label: 'In Progress' },
-  { value: PlayStatus.COMPLETED, label: 'Completed' },
-  { value: PlayStatus.MASTERED, label: 'Mastered' },
-  { value: PlayStatus.DOMINATED, label: 'Dominated' },
-  { value: PlayStatus.SHELVED, label: 'Shelved' },
-  { value: PlayStatus.DROPPED, label: 'Dropped' },
-  { value: PlayStatus.REPLAY, label: 'Replay' },
-];
-
 export function BulkActions({
   selectedIds,
   onClearSelection,
@@ -60,6 +51,7 @@ export function BulkActions({
   totalCount,
   onSelectAllClick,
 }: BulkActionsProps) {
+  const { t } = useTranslation('games');
   const bulkUpdate = useBulkUpdateUserGames();
   const bulkDelete = useBulkDeleteUserGames();
   const { data: pools } = usePools();
@@ -101,12 +93,12 @@ export function BulkActions({
       await bulkAddPoolGames.mutateAsync({ poolId, userGameIds: ids });
       const pool = pools?.find((p) => p.id === poolId);
       toast.success(
-        `Added ${ids.length} game${ids.length !== 1 ? 's' : ''} to ${pool?.name ?? 'pool'}`,
+        t('bulk.addedToPool', { count: ids.length, pool: pool?.name ?? t('bulk.poolFallback') }),
       );
       onClearSelection();
       onSuccess?.();
     } catch {
-      toast.error('Failed to add games to pool');
+      toast.error(t('bulk.addToPoolFailed'));
     }
   };
 
@@ -126,16 +118,16 @@ export function BulkActions({
   // Determine label text
   const getSelectionLabel = (): string => {
     if (isAllCollectionSelected) {
-      return `All ${totalCount} in library selected`;
+      return t('bulk.allInLibrary', { count: totalCount });
     }
     if (isAllVisibleSelected) {
       // Check if visible = total (collapsed state)
       if (visibleCount === totalCount) {
-        return `All ${totalCount} game${totalCount !== 1 ? 's' : ''} selected`;
+        return t('bulk.allGames', { count: totalCount });
       }
-      return `All ${visibleCount} visible selected`;
+      return t('bulk.allVisible', { count: visibleCount });
     }
-    return 'Select all';
+    return t('bulk.selectAll');
   };
 
   return (
@@ -159,7 +151,7 @@ export function BulkActions({
           <div className="h-4 w-px bg-border" />
 
           <span className="text-sm text-muted-foreground">
-            {selectedCount} game{selectedCount !== 1 ? 's' : ''} selected
+            {t('bulk.selected', { count: selectedCount })}
           </span>
 
           {/* Bulk status change */}
@@ -168,12 +160,12 @@ export function BulkActions({
             disabled={isLoading}
           >
             <SelectTrigger className="w-40">
-              <SelectValue placeholder="Change status" />
+              <SelectValue placeholder={t('bulk.changeStatus')} />
             </SelectTrigger>
             <SelectContent>
-              {statusOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+              {PLAY_STATUSES.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {t(`playStatus.${status}`, { ns: 'common' })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -184,7 +176,7 @@ export function BulkActions({
             <Select onValueChange={handleAddToPool} disabled={isLoading}>
               <SelectTrigger className="w-40">
                 <ListPlus className="h-4 w-4" />
-                <SelectValue placeholder="Add to pool" />
+                <SelectValue placeholder={t('bulk.addToPool')} />
               </SelectTrigger>
               <SelectContent>
                 {pools.map((pool) => (
@@ -201,22 +193,20 @@ export function BulkActions({
             <AlertDialogTrigger asChild>
               <Button variant="destructive" size="sm" disabled={isLoading}>
                 <Trash2 className="h-4 w-4 mr-1" />
-                Remove
+                {t('remove', { ns: 'common' })}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Remove from collection?</AlertDialogTitle>
+                <AlertDialogTitle>{t('bulk.removeTitle')}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Are you sure you want to remove {selectedCount} game
-                  {selectedCount !== 1 ? 's' : ''} from your collection? This action cannot be
-                  undone.
+                  {t('bulk.removeDescription', { count: selectedCount })}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
                 <AlertDialogAction onClick={handleDelete} disabled={bulkDelete.isPending}>
-                  Remove
+                  {t('remove', { ns: 'common' })}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -225,7 +215,7 @@ export function BulkActions({
           {/* Clear selection */}
           <Button variant="ghost" size="sm" onClick={onClearSelection} disabled={isLoading}>
             <X className="h-4 w-4 mr-1" />
-            Clear
+            {t('clear', { ns: 'common' })}
           </Button>
         </>
       )}

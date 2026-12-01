@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -32,27 +33,17 @@ import { SyncStorefront, SyncFrequency } from '@/types/sync';
 import { formatHoursPlayed, resolveImageUrl, toDateInputValue } from '@/lib/game-utils';
 import { planPlatformChanges, type PlatformDetailState } from './platform-reconcile';
 import { PlatformDetailFields } from './platform-detail-fields';
+import { PLAY_STATUSES } from '@/lib/play-status';
 import { PlayStatus, OwnershipStatus } from '@/types';
 import type { Tag, UserGame } from '@/types';
 import { ArrowLeft, Save, Loader2, Heart } from 'lucide-react';
-
-// Status options
-const PLAY_STATUS_OPTIONS: { value: PlayStatus; label: string }[] = [
-  { value: PlayStatus.NOT_STARTED, label: 'Not Started' },
-  { value: PlayStatus.IN_PROGRESS, label: 'In Progress' },
-  { value: PlayStatus.COMPLETED, label: 'Completed' },
-  { value: PlayStatus.MASTERED, label: 'Mastered' },
-  { value: PlayStatus.DOMINATED, label: 'Dominated' },
-  { value: PlayStatus.SHELVED, label: 'Shelved' },
-  { value: PlayStatus.DROPPED, label: 'Dropped' },
-  { value: PlayStatus.REPLAY, label: 'Replay' },
-];
 
 export interface GameEditFormProps {
   game: UserGame;
 }
 
 export function GameEditForm({ game }: GameEditFormProps) {
+  const { t } = useTranslation('games');
   const navigate = useNavigate();
 
   // Form state
@@ -82,7 +73,9 @@ export function GameEditForm({ game }: GameEditFormProps) {
     ),
   );
   const [personalNotes, setPersonalNotes] = useState(game.personal_notes ?? '');
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(game.tags?.map((t) => t.id) ?? []);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
+    game.tags?.map((tag) => tag.id) ?? [],
+  );
   const [createdTags, setCreatedTags] = useState<Tag[]>([]);
   const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformSelection[]>(
     game.platforms
@@ -149,11 +142,11 @@ export function GameEditForm({ game }: GameEditFormProps) {
 
   const allTags = useMemo(() => {
     const byId = new Map<string, Tag>();
-    for (const t of tags) byId.set(t.id, t);
-    for (const t of createdTags) byId.set(t.id, t);
+    for (const tag of tags) byId.set(tag.id, tag);
+    for (const tag of createdTags) byId.set(tag.id, tag);
     return [...byId.values()];
   }, [tags, createdTags]);
-  const tagNameById = useMemo(() => new Map(allTags.map((t) => [t.id, t.name])), [allTags]);
+  const tagNameById = useMemo(() => new Map(allTags.map((tag) => [tag.id, tag.name])), [allTags]);
 
   const handleSave = async () => {
     try {
@@ -221,11 +214,11 @@ export function GameEditForm({ game }: GameEditFormProps) {
         .filter((name): name is string => name !== undefined);
       await replaceTags.mutateAsync({ userGameId: game.id, tags: tagNames });
 
-      toast.success('Game updated successfully');
+      toast.success(t('edit.updated'));
       navigate({ to: `/games/${game.id}` });
     } catch (error) {
       console.error('Failed to update game:', error);
-      toast.error('Failed to update game');
+      toast.error(t('edit.updateFailed'));
     }
   };
 
@@ -234,10 +227,10 @@ export function GameEditForm({ game }: GameEditFormProps) {
       const created = await createTag.mutateAsync({ name });
       setCreatedTags((prev) => [...prev, created]);
       setSelectedTagIds((prev) => [...prev, created.id]);
-      toast.success(`Tag "${name}" created`);
+      toast.success(t('edit.tagCreated', { name }));
     } catch (error) {
       console.error('Failed to create tag:', error);
-      toast.error('Failed to create tag');
+      toast.error(t('edit.tagCreateFailed'));
     }
   };
 
@@ -253,7 +246,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       <div className="flex items-center justify-between">
         <Button variant="outline" onClick={handleCancel}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Cancel
+          {t('cancel', { ns: 'common' })}
         </Button>
         <Button onClick={handleSave} disabled={isSaving}>
           {isSaving ? (
@@ -261,7 +254,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
           ) : (
             <Save className="mr-2 h-4 w-4" />
           )}
-          Save Changes
+          {t('edit.save')}
         </Button>
       </div>
 
@@ -295,21 +288,21 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Status & Rating */}
       <Card>
         <CardHeader>
-          <CardTitle>Status & Rating</CardTitle>
+          <CardTitle>{t('edit.statusAndRating')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Play Status */}
             <div className="space-y-2">
-              <Label htmlFor="play-status">Play Status</Label>
+              <Label htmlFor="play-status">{t('edit.playStatus')}</Label>
               <Select value={playStatus} onValueChange={(v) => setPlayStatus(v as PlayStatus)}>
                 <SelectTrigger id="play-status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {PLAY_STATUS_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
+                  {PLAY_STATUSES.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {t(`playStatus.${status}`, { ns: 'common' })}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -318,13 +311,13 @@ export function GameEditForm({ game }: GameEditFormProps) {
 
             {/* Personal Rating */}
             <div className="space-y-2">
-              <Label>Personal Rating</Label>
+              <Label>{t('edit.personalRating')}</Label>
               <StarRating value={personalRating} onChange={setPersonalRating} clearable size="lg" />
             </div>
 
             {/* Is Loved */}
             <div className="space-y-2">
-              <Label>Loved</Label>
+              <Label>{t('edit.loved')}</Label>
               <div className="flex items-center gap-2 pt-2">
                 <Checkbox
                   id="is-loved"
@@ -336,7 +329,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
                   className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-1"
                 >
                   <Heart className={`h-4 w-4 ${isLoved ? 'text-red-500 fill-red-500' : ''}`} />
-                  Mark as loved
+                  {t('edit.markAsLoved')}
                 </label>
               </div>
             </div>
@@ -347,16 +340,16 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Progress */}
       <Card>
         <CardHeader>
-          <CardTitle>Progress</CardTitle>
+          <CardTitle>{t('edit.progress')}</CardTitle>
         </CardHeader>
         <CardContent>
           {/* Hours Played - now per-platform */}
           <div className="space-y-2">
-            <Label>Total Hours Played</Label>
-            <p className="text-sm text-muted-foreground">
-              Playtime and ownership are tracked per platform below.
+            <Label>{t('edit.totalHours')}</Label>
+            <p className="text-sm text-muted-foreground">{t('edit.perPlatformHint')}</p>
+            <p className="text-lg font-medium">
+              {t('edit.hoursTotal', { hours: formatHoursPlayed(totalHoursPlayed) })}
             </p>
-            <p className="text-lg font-medium">{formatHoursPlayed(totalHoursPlayed)} total</p>
           </div>
         </CardContent>
       </Card>
@@ -364,7 +357,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Copies */}
       <Card>
         <CardHeader>
-          <CardTitle>Copies</CardTitle>
+          <CardTitle>{t('edit.copies')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {platformsLoading ? (
@@ -388,7 +381,10 @@ export function GameEditForm({ game }: GameEditFormProps) {
                     );
                     const label = platform
                       ? storefront
-                        ? `${platform.display_name} / ${storefront.display_name}`
+                        ? t('platformStorefront', {
+                            platform: platform.display_name,
+                            storefront: storefront.display_name,
+                          })
                         : platform.display_name
                       : s.platform;
                     const detail = detailFor(s);
@@ -425,7 +421,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Tags */}
       <Card>
         <CardHeader>
-          <CardTitle>Tags</CardTitle>
+          <CardTitle>{t('edit.tags')}</CardTitle>
         </CardHeader>
         <CardContent>
           {tagsLoading ? (
@@ -437,7 +433,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
               onChange={setSelectedTagIds}
               onCreateTag={handleCreateTag}
               allowCreate
-              placeholder="Select tags..."
+              placeholder={t('edit.tagsPlaceholder')}
             />
           )}
         </CardContent>
@@ -446,13 +442,13 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Personal Notes */}
       <Card>
         <CardHeader>
-          <CardTitle>Personal Notes</CardTitle>
+          <CardTitle>{t('edit.notes')}</CardTitle>
         </CardHeader>
         <CardContent>
           <NotesEditor
             value={personalNotes}
             onChange={setPersonalNotes}
-            placeholder="Add your personal notes about this game..."
+            placeholder={t('edit.notesPlaceholder')}
           />
         </CardContent>
       </Card>
@@ -460,7 +456,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Bottom Actions */}
       <div className="flex items-center justify-end gap-4">
         <Button variant="outline" onClick={handleCancel}>
-          Cancel
+          {t('cancel', { ns: 'common' })}
         </Button>
         <Button onClick={handleSave} disabled={isSaving}>
           {isSaving ? (
@@ -468,7 +464,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
           ) : (
             <Save className="mr-2 h-4 w-4" />
           )}
-          Save Changes
+          {t('edit.save')}
         </Button>
       </div>
     </div>

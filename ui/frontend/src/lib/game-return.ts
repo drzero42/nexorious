@@ -1,4 +1,5 @@
 import type { useNavigate } from '@tanstack/react-router';
+import { i18n } from '@/i18n';
 
 /**
  * Labeled referrer for game detail/edit "Back" navigation.
@@ -15,13 +16,18 @@ export interface GameReturn {
   params?: Record<string, string>;
   /** Search params to restore (e.g. the games-list filter state). */
   search?: Record<string, string>;
-  /** Human label rendered in the button: `← Back to {label}`. */
+  /**
+   * Label rendered in the button: `← Back to {label}`. Display text in the
+   * language shown when the caller navigated (resolve it with `t` then).
+   */
   label: string;
 }
 
 const STORAGE_KEY = 'game_return';
 
-const DEFAULT_RETURN: GameReturn = { to: '/games', label: 'Games' };
+function defaultReturn(): GameReturn {
+  return { to: '/games', label: i18n.t('returnLabel.games', { ns: 'games' }) };
+}
 
 /** Persist the referrer before navigating into a game detail/edit page. */
 export function setGameReturn(target: GameReturn): void {
@@ -48,11 +54,11 @@ export function clearGameReturn(): void {
  */
 export function getGameReturn(): GameReturn {
   const stored = sessionStorage.getItem(STORAGE_KEY);
-  if (!stored) return DEFAULT_RETURN;
+  if (!stored) return defaultReturn();
   try {
     const parsed = JSON.parse(stored) as Partial<GameReturn>;
     if (typeof parsed.to !== 'string' || typeof parsed.label !== 'string') {
-      return DEFAULT_RETURN;
+      return defaultReturn();
     }
     return {
       to: parsed.to,
@@ -61,7 +67,7 @@ export function getGameReturn(): GameReturn {
       ...(parsed.search ? { search: parsed.search } : {}),
     };
   } catch {
-    return DEFAULT_RETURN;
+    return defaultReturn();
   }
 }
 

@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useTranslation } from 'react-i18next';
 
 const PER_PAGE_OPTIONS = [25, 50, 100, 500] as const;
 
@@ -65,6 +66,7 @@ export function GamesPagination({
   onPerPageChange,
   showPerPageSelector,
 }: GamesPaginationProps) {
+  const { t } = useTranslation('games');
   if (totalPages <= 1) return null;
 
   const pageRange = getPageRange(page, totalPages);
@@ -75,7 +77,7 @@ export function GamesPagination({
     <div className="flex items-center justify-between">
       {showPerPageSelector ? (
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Per page</span>
+          <span className="text-sm text-muted-foreground">{t('pagination.perPage')}</span>
           <Select value={String(perPage)} onValueChange={(v) => onPerPageChange(Number(v))}>
             <SelectTrigger className="w-20">
               <SelectValue />

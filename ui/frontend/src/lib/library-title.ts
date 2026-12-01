@@ -1,9 +1,23 @@
-import { sortOptions, type SortField, type SortOrder } from '@/lib/sort-options';
-import { playStatusLabels, ownershipStatusLabels } from '@/lib/filter-labels';
+import { i18n } from '@/i18n';
+import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
+import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import type { OwnershipStatus, PlayStatus } from '@/types';
 
-const sortLabels: Record<string, string> = Object.fromEntries(
-  sortOptions.map((o) => [o.value, o.label]),
-);
+function playStatusLabel(value: string): string {
+  return (PLAY_STATUSES as string[]).includes(value)
+    ? i18n.t(`playStatus.${value as PlayStatus}`)
+    : humanize(value);
+}
+
+function ownershipStatusLabel(value: string): string {
+  return (OWNERSHIP_STATUSES as string[]).includes(value)
+    ? i18n.t(`ownershipStatus.${value as OwnershipStatus}`)
+    : humanize(value);
+}
+
+function sortLabel(value: SortField): string {
+  return SORT_FIELDS.includes(value) ? i18n.t(`sort.${value}`) : value;
+}
 
 /** Default library sort — kept out of the title so an unfiltered view stays "Library". */
 const DEFAULT_SORT_BY: SortField = 'title';
@@ -59,14 +73,12 @@ export function buildLibraryTitle(
 ): string {
   const labels: string[] = [];
 
-  for (const s of filters.status ?? []) labels.push(playStatusLabels[s] ?? humanize(s));
-  if (filters.ownershipStatus) {
-    labels.push(
-      ownershipStatusLabels[filters.ownershipStatus] ?? humanize(filters.ownershipStatus),
-    );
+  for (const s of filters.status ?? []) labels.push(playStatusLabel(s));
+  if (filters.ownershipStatus) labels.push(ownershipStatusLabel(filters.ownershipStatus));
+  if (filters.isLoved === true) labels.push(i18n.t('library.title.loved', { ns: 'games' }));
+  else if (filters.isLoved === false) {
+    labels.push(i18n.t('library.title.notLoved', { ns: 'games' }));
   }
-  if (filters.isLoved === true) labels.push('Loved');
-  else if (filters.isLoved === false) labels.push('Not loved');
   for (const p of filters.platforms ?? []) labels.push(lookups.platformLabels?.[p] ?? humanize(p));
   for (const sf of filters.storefronts ?? [])
     labels.push(lookups.storefrontLabels?.[sf] ?? humanize(sf));
@@ -80,12 +92,23 @@ export function buildLibraryTitle(
   if (labels.length > 0) {
     const shown = labels.slice(0, MAX_LABELS);
     const extra = labels.length - shown.length;
-    filterSummary = shown.join(', ') + (extra > 0 ? `, +${extra} more` : '');
+    filterSummary = shown.join(', ');
+    if (extra > 0) {
+      filterSummary = i18n.t('library.title.more', {
+        ns: 'games',
+        list: filterSummary,
+        count: extra,
+      });
+    }
   }
 
   const sortIsDefault = sortBy === DEFAULT_SORT_BY && sortOrder === DEFAULT_SORT_ORDER;
-  const sortSummary = sortIsDefault ? '' : `by ${sortLabels[sortBy] ?? sortBy}`;
+  const sortSummary = sortIsDefault
+    ? ''
+    : i18n.t('library.title.sortedBy', { ns: 'games', field: sortLabel(sortBy) });
 
   const lead = [filterSummary, sortSummary].filter(Boolean).join(' · ');
-  return lead ? `${lead} — Library | Nexorious` : 'Library | Nexorious';
+  return lead
+    ? i18n.t('library.title.withLead', { ns: 'games', lead })
+    : i18n.t('library.pageTitle', { ns: 'games' });
 }

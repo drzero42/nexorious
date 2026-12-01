@@ -1,5 +1,6 @@
 import { GameCard } from './game-card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from 'react-i18next';
 import type { UserGame } from '@/types';
 
 const gridClasses = 'grid grid-cols-[repeat(auto-fill,minmax(min(180px,45%),1fr))] gap-4';
@@ -32,6 +33,7 @@ export function GameGrid({
   onClickGame,
   hideWishlistBadge,
 }: GameGridProps) {
+  const { t } = useTranslation('games');
   if (isLoading) {
     return (
       <div className={gridClasses}>
@@ -45,8 +47,8 @@ export function GameGrid({
   if (games.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p>No games found</p>
-        <p className="text-sm">Try adjusting your filters or add some games to your library.</p>
+        <p>{t('grid.empty')}</p>
+        <p className="text-sm">{t('grid.emptyHint')}</p>
       </div>
     );
   }

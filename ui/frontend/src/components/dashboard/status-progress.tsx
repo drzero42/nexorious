@@ -1,9 +1,10 @@
 import * as React from 'react';
 import * as ProgressPrimitive from '@radix-ui/react-progress';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { PlayStatus } from '@/types';
-import { statusColors, statusLabels } from '@/lib/play-status';
-import { statusIcons, statusDescriptions } from './status-progress-data';
+import { statusColors } from '@/lib/play-status';
+import { statusIcons } from './status-progress-data';
 
 interface StatusProgressProps {
   status: PlayStatus;
@@ -20,11 +21,12 @@ export function StatusProgress({
   showDescription = false,
   className,
 }: StatusProgressProps) {
+  const { t } = useTranslation('games');
   const percentage = total > 0 ? (count / total) * 100 : 0;
   const colorClass = statusColors[status];
-  const label = statusLabels[status];
+  const label = t(`playStatus.${status}`, { ns: 'common' });
   const icon = statusIcons[status];
-  const description = statusDescriptions[status];
+  const description = t(`dashboard.statusDescription.${status}`);
 
   return (
     <div className={cn('space-y-2', className)}>
@@ -36,11 +38,13 @@ export function StatusProgress({
           <div>
             <span className="font-medium text-foreground">{label}</span>
             <span className="ml-2 text-sm text-muted-foreground">
-              ({count} {count === 1 ? 'game' : 'games'})
+              {t('dashboard.statusCount', { count })}
             </span>
           </div>
         </div>
-        <span className="text-sm text-muted-foreground">{percentage.toFixed(1)}%</span>
+        <span className="text-sm text-muted-foreground">
+          {t('dashboard.percent', { value: percentage.toFixed(1) })}
+        </span>
       </div>
       <ProgressPrimitive.Root
         className="relative h-2 w-full overflow-hidden rounded-full bg-secondary"

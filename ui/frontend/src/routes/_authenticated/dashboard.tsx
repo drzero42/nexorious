@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { useCollectionStats } from '@/hooks';
 import { ProgressStatistics, CurrentlyPlayingSection } from '@/components/dashboard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { PlayStatus } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/dashboard')({
-  head: () => ({ meta: [{ title: 'Dashboard | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('dashboard.pageTitle', { ns: 'games' }) }] }),
   component: DashboardPage,
 });
 
@@ -48,16 +50,15 @@ function DashboardSkeleton() {
 }
 
 function EmptyState() {
+  const { t } = useTranslation('games');
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center py-12">
         <div className="mb-4 text-6xl">🎮</div>
-        <h3 className="mb-2 text-lg font-semibold">No games in your collection</h3>
-        <p className="mb-4 text-center text-muted-foreground">
-          Add some games to see your statistics and track your gaming progress!
-        </p>
+        <h3 className="mb-2 text-lg font-semibold">{t('dashboard.emptyTitle')}</h3>
+        <p className="mb-4 text-center text-muted-foreground">{t('dashboard.emptyBody')}</p>
         <Button asChild>
-          <Link to="/games/add">Add Your First Game</Link>
+          <Link to="/games/add">{t('dashboard.addFirstGame')}</Link>
         </Button>
       </CardContent>
     </Card>
@@ -65,6 +66,7 @@ function EmptyState() {
 }
 
 function TopGenres({ genreStats }: { genreStats: Record<string, number> }) {
+  const { t } = useTranslation('games');
   const sortedGenres = Object.entries(genreStats)
     .sort(([, a], [, b]) => b - a)
     .slice(0, 5);
@@ -78,7 +80,7 @@ function TopGenres({ genreStats }: { genreStats: Record<string, number> }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Top Genres</CardTitle>
+        <CardTitle>{t('dashboard.topGenres')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {sortedGenres.map(([genre, count]) => (
@@ -110,6 +112,7 @@ function PersonalStats({
     completionStats: Record<PlayStatus, number>;
   };
 }) {
+  const { t } = useTranslation('games');
   // Find the most played game stats
   const completedGames =
     (stats.completionStats[PlayStatus.COMPLETED] || 0) +
@@ -119,25 +122,28 @@ function PersonalStats({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Personal Stats</CardTitle>
+        <CardTitle>{t('dashboard.personalStats')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Average Rating</span>
+          <span className="text-sm font-medium">{t('dashboard.averageRating')}</span>
           <span className="text-sm text-muted-foreground">
             {stats.averageRating != null && stats.averageRating > 0
-              ? `${stats.averageRating.toFixed(1)}/5`
-              : 'N/A'}
+              ? t('dashboard.ratingOutOfFive', { rating: stats.averageRating.toFixed(1) })
+              : t('dashboard.notAvailable')}
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Average Hours per Game</span>
+          <span className="text-sm font-medium">{t('dashboard.averageHoursPerGame')}</span>
           <span className="text-sm text-muted-foreground">
-            {stats.totalGames > 0 ? (stats.totalHoursPlayed / stats.totalGames).toFixed(1) : 0}h
+            {t('dashboard.averageHoursValue', {
+              hours:
+                stats.totalGames > 0 ? (stats.totalHoursPlayed / stats.totalGames).toFixed(1) : 0,
+            })}
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Games Finished</span>
+          <span className="text-sm font-medium">{t('dashboard.gamesFinished')}</span>
           <span className="text-sm text-muted-foreground">{completedGames}</span>
         </div>
       </CardContent>
@@ -146,14 +152,15 @@ function PersonalStats({
 }
 
 function DashboardPage() {
+  const { t } = useTranslation('games');
   const { data: stats, isLoading, error } = useCollectionStats();
 
   return (
     <div>
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Dashboard</h1>
-        <p className="text-muted-foreground">Your gaming statistics and insights</p>
+        <h1 className="text-2xl font-bold">{t('dashboard.title')}</h1>
+        <p className="text-muted-foreground">{t('dashboard.subtitle')}</p>
       </div>
 
       {isLoading && <DashboardSkeleton />}
@@ -161,7 +168,7 @@ function DashboardPage() {
       {error && (
         <Card>
           <CardContent className="py-8 text-center text-destructive">
-            Failed to load statistics. Please try again later.
+            {t('dashboard.loadFailed')}
           </CardContent>
         </Card>
       )}

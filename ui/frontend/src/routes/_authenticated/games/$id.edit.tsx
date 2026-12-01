@@ -5,14 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
 import { ArrowLeft } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { getGameReturn, navigateToGameReturn } from '@/lib/game-return';
 
 export const Route = createFileRoute('/_authenticated/games/$id/edit')({
-  head: () => ({ meta: [{ title: 'Edit Game | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('editPage.pageTitle', { ns: 'games' }) }] }),
   component: GameEditPage,
 });
 
 export function GameEditPage() {
+  const { t } = useTranslation('games');
   const { id: gameId } = Route.useParams();
   const navigate = useNavigate();
 
@@ -26,14 +29,12 @@ export function GameEditPage() {
     return (
       <div className="text-center py-12">
         <div className="mx-auto max-w-md">
-          <h3 className="mt-4 text-lg font-medium">Game not found</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The requested game could not be found in your collection.
-          </p>
+          <h3 className="mt-4 text-lg font-medium">{t('notFound.title')}</h3>
+          <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to {getGameReturn().label}
+              {t('backTo', { label: getGameReturn().label })}
             </Button>
           </div>
         </div>

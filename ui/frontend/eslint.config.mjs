@@ -25,6 +25,13 @@ const i18nConvertedFiles = [
   'src/components/docs/**/*.tsx',
   'src/components/route-guard.tsx',
   'src/providers/auth-provider.tsx',
+  // Games (#1568).
+  'src/routes/_authenticated/games/**/*.tsx',
+  'src/routes/_authenticated/dashboard.tsx',
+  'src/routes/_authenticated/wishlist.tsx',
+  'src/components/games/**/*.tsx',
+  'src/components/dashboard/**/*.tsx',
+  'src/components/storefront-link.tsx',
 ];
 
 export default defineConfig([

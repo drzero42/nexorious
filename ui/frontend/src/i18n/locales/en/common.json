@@ -5,5 +5,38 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
-  }
+  },
+  "unknown": "Unknown",
+  "hoursShort": "{{hours}}h",
+  "playStatus": {
+    "not_started": "Not Started",
+    "in_progress": "In Progress",
+    "completed": "Completed",
+    "mastered": "Mastered",
+    "dominated": "Dominated",
+    "shelved": "Shelved",
+    "dropped": "Dropped",
+    "replay": "Replay"
+  },
+  "ownershipStatus": {
+    "owned": "Owned",
+    "borrowed": "Borrowed",
+    "rented": "Rented",
+    "subscription": "Subscription",
+    "no_longer_owned": "No Longer Owned"
+  },
+  "sort": {
+    "title": "Title",
+    "created_at": "Date Added",
+    "howlongtobeat_main": "Time to Beat",
+    "personal_rating": "My Rating",
+    "release_date": "Release Date",
+    "hours_played": "Hours Played",
+    "rating_average": "IGDB Rating",
+    "ascending": "Ascending",
+    "descending": "Descending"
+  },
+  "cancel": "Cancel",
+  "clear": "Clear",
+  "remove": "Remove"
 }

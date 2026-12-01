@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/test-utils';
 import { PlayStatus } from '@/types';
 import { StatusProgress } from './status-progress';
-import { statusColors, statusLabels } from '@/lib/play-status';
-import { statusIcons, statusDescriptions } from './status-progress-data';
+import { statusColors } from '@/lib/play-status';
+import { statusIcons } from './status-progress-data';
 
 describe('StatusProgress', () => {
   it('renders the status label and count', () => {
@@ -63,9 +63,7 @@ describe('status exports', () => {
   // with a per-map shape check that mirrors the original assertions.
   it.each([
     ['colors', statusColors, (v: unknown) => expect(v).toMatch(/^bg-/)],
-    ['labels', statusLabels, (v: unknown) => expect(typeof v).toBe('string')],
     ['icons', statusIcons, (v: unknown) => expect(v).toBeDefined()],
-    ['descriptions', statusDescriptions, (v: unknown) => expect(typeof v).toBe('string')],
   ] as const)('has %s for all play statuses', (_name, map, check) => {
     Object.values(PlayStatus).forEach((status) => {
       expect(map[status]).toBeDefined();
