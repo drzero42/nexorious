@@ -102,7 +102,7 @@ describe('GameDetailPage — Back to Games navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/games', label: 'Games', search: { q: 'foo', status: 'completed' } }),
+      JSON.stringify({ to: '/games', label: 'games', search: { q: 'foo', status: 'completed' } }),
     );
 
     const { GameDetailPage } = await import('./$id.index');
@@ -120,7 +120,7 @@ describe('GameDetailPage — Back to Games navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/library-health', label: 'Library Health' }),
+      JSON.stringify({ to: '/library-health', label: 'libraryHealth' }),
     );
 
     const { GameDetailPage } = await import('./$id.index');
@@ -147,7 +147,7 @@ describe('GameDetailPage — Back to Games navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/games', label: 'Games', search: { status: 'in_progress' } }),
+      JSON.stringify({ to: '/games', label: 'games', search: { status: 'in_progress' } }),
     );
 
     const { useUserGame } = vi.mocked(await import('@/hooks'));
@@ -190,7 +190,7 @@ describe('GameDetailPage — Back to Games navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/games', label: 'Games', search: { q: 'rpg' } }),
+      JSON.stringify({ to: '/games', label: 'games', search: { q: 'rpg' } }),
     );
 
     const mockMutateAsync = vi.fn().mockResolvedValue(undefined);
@@ -224,7 +224,7 @@ describe('GameDetailPage — Back to Games navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/games', label: 'Games', search: { page: '2', status: 'completed' } }),
+      JSON.stringify({ to: '/games', label: 'games', search: { page: '2', status: 'completed' } }),
     );
 
     const { GameDetailPage } = await import('./$id.index');

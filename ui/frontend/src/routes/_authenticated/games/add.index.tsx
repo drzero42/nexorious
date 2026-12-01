@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { IGDBSearch } from '@/components/games/igdb-search';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -10,11 +12,12 @@ import type { IGDBGameCandidate } from '@/types';
 export const SELECTED_GAME_STORAGE_KEY = 'nexorious_selected_game';
 
 export const Route = createFileRoute('/_authenticated/games/add/')({
-  head: () => ({ meta: [{ title: 'Add Game | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('add.pageTitle', { ns: 'games' }) }] }),
   component: AddGamePage,
 });
 
 export function AddGamePage() {
+  const { t } = useTranslation('games');
   const navigate = useNavigate();
   const { data: health } = useHealthStatus();
   const igdbUnavailable = health?.igdb_status !== undefined && health.igdb_status !== 'ok';
@@ -27,7 +30,7 @@ export function AddGamePage() {
     if (game.user_game_id) {
       // Reset the back-referrer so a stale prior referrer doesn't leak into
       // the existing game's detail page.
-      setGameReturn({ to: '/games', label: 'Games' });
+      setGameReturn({ to: '/games', label: 'games' });
       navigate({ to: '/games/$id', params: { id: game.user_game_id } });
       return;
     }
@@ -39,7 +42,7 @@ export function AddGamePage() {
     <IGDBSearch
       onSelect={handleGameSelect}
       autoFocus
-      placeholder="Search for a game to add..."
+      placeholder={t('add.searchPlaceholder')}
       disabled={igdbUnavailable}
       showLibraryStatus
     />
@@ -51,14 +54,12 @@ export function AddGamePage() {
         <Button variant="ghost" size="icon" asChild>
           <Link to="/games">
             <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">Back to library</span>
+            <span className="sr-only">{t('add.backToLibrary')}</span>
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold">Add Game</h1>
-          <p className="text-muted-foreground">
-            Search IGDB to find and add a game to your library
-          </p>
+          <h1 className="text-2xl font-bold">{t('add.title')}</h1>
+          <p className="text-muted-foreground">{t('add.subtitle')}</p>
         </div>
       </div>
 
@@ -69,7 +70,7 @@ export function AddGamePage() {
               <TooltipTrigger asChild>
                 <div>{search}</div>
               </TooltipTrigger>
-              <TooltipContent>IGDB not configured</TooltipContent>
+              <TooltipContent>{t('add.igdbNotConfigured')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
         ) : (

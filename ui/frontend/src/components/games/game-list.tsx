@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import {
   Table,
   TableBody,
@@ -13,14 +14,18 @@ import { PlatformIconList } from '@/components/ui/platform-icon';
 import type { UserGame } from '@/types';
 import { cn } from '@/lib/utils';
 import { Timer } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
-import { formatTtb, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
-import { statusColors, statusLabels } from '@/lib/play-status';
+import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
+import { statusColors } from '@/lib/play-status';
 
 // Below this width the data-dense table overflows the viewport, so we render a
 // stacked card layout instead. `lg` (not `md`) because the sidebar reappears at
 // `md`, leaving too little room for the full table on tablets.
 const COMPACT_QUERY = '(max-width: 1023px)';
+
+// Decorative glyphs, not text: kept out of the catalog.
+const FILLED_STAR = '\u2605';
 
 export interface GameListProps {
   games: UserGame[];
@@ -31,19 +36,20 @@ export interface GameListProps {
 }
 
 function GameCover({ game, className }: { game: UserGame; className?: string }) {
+  const { t } = useTranslation('games');
   const coverUrl = getCoverUrl(game);
   return (
     <div className={cn('relative bg-muted rounded overflow-hidden', className)}>
       {coverUrl ? (
         <img
           src={coverUrl}
-          alt={game.game?.title ?? 'Game cover'}
+          alt={game.game?.title ?? t('card.coverAlt')}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           loading="lazy"
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
-          N/A
+          {t('list.noCover')}
         </div>
       )}
     </div>
@@ -108,10 +114,8 @@ function CardSkeleton() {
 }
 
 function GameStatRow({ game }: { game: UserGame }) {
-  const hasTtb =
-    game.game?.howlongtobeat_main != null ||
-    game.game?.howlongtobeat_extra != null ||
-    game.game?.howlongtobeat_completionist != null;
+  const { t } = useTranslation('games');
+  const ttb = ttbTimes(game.game);
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -121,18 +125,12 @@ function GameStatRow({ game }: { game: UserGame }) {
       </span>
       {game.personal_rating ? (
         <span className="flex items-center gap-1">
-          <span className="text-yellow-400">&#9733;</span>
+          <span className="text-yellow-400">{FILLED_STAR}</span>
           <span className="font-medium text-foreground">{game.personal_rating}</span>
         </span>
       ) : null}
-      <span>IGDB {formatIgdbRating(game.game?.rating_average)}</span>
-      {hasTtb && (
-        <span>
-          TTB {formatTtb(game.game?.howlongtobeat_main)} /{' '}
-          {formatTtb(game.game?.howlongtobeat_extra)} /{' '}
-          {formatTtb(game.game?.howlongtobeat_completionist)}
-        </span>
-      )}
+      <span>{t('list.igdbRating', { rating: formatIgdbRating(game.game?.rating_average) })}</span>
+      {ttb && <span>{t('list.ttb', ttb)}</span>}
     </div>
   );
 }
@@ -148,6 +146,8 @@ function GameCard({
   onSelectGame?: (id: string) => void;
   onClickGame?: (game: UserGame) => void;
 }) {
+  const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   return (
     <div
       className={cn(
@@ -164,12 +164,12 @@ function GameCard({
       <GameCover game={game} className="h-16 w-12 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
-          <span className="font-medium truncate">{game.game?.title ?? 'Unknown Game'}</span>
+          <span className="font-medium truncate">{game.game?.title ?? t('unknownGame')}</span>
           {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-            {statusLabels[game.play_status]}
+            {playStatusLabel(game.play_status)}
           </Badge>
           <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
         </div>
@@ -196,19 +196,21 @@ function GameCardList({ games, selectedIds, onSelectGame, onClickGame }: GameLis
 }
 
 function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }: GameListProps) {
+  const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   return (
     <Table>
       <TableHeader>
         <TableRow>
           {onSelectGame && <TableHead className="w-12" />}
-          <TableHead className="w-16">Cover</TableHead>
-          <TableHead>Title</TableHead>
-          <TableHead className="w-28">Status</TableHead>
-          <TableHead className="w-36">Platform(s)</TableHead>
-          <TableHead className="w-20">Hours</TableHead>
-          <TableHead className="w-32">Time to Beat</TableHead>
-          <TableHead className="w-20">Rating</TableHead>
-          <TableHead className="w-20">IGDB</TableHead>
+          <TableHead className="w-16">{t('list.column.cover')}</TableHead>
+          <TableHead>{t('list.column.title')}</TableHead>
+          <TableHead className="w-28">{t('list.column.status')}</TableHead>
+          <TableHead className="w-36">{t('list.column.platforms')}</TableHead>
+          <TableHead className="w-20">{t('list.column.hours')}</TableHead>
+          <TableHead className="w-32">{t('list.column.timeToBeat')}</TableHead>
+          <TableHead className="w-20">{t('list.column.rating')}</TableHead>
+          <TableHead className="w-20">{t('list.column.igdb')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -217,6 +219,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
         ) : (
           games.map((game) => {
             const isSelected = selectedIds?.has(game.id);
+            const ttb = ttbTimes(game.game);
 
             return (
               <TableRow
@@ -235,14 +238,14 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <span className="font-medium truncate max-w-xs">
-                      {game.game?.title ?? 'Unknown Game'}
+                      {game.game?.title ?? t('unknownGame')}
                     </span>
                     {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
                   </div>
                 </TableCell>
                 <TableCell>
                   <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-                    {statusLabels[game.play_status]}
+                    {playStatusLabel(game.play_status)}
                   </Badge>
                 </TableCell>
                 <TableCell>
@@ -252,16 +255,10 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
                   <span className="text-sm">{formatHoursPlayed(game.hours_played)}</span>
                 </TableCell>
                 <TableCell>
-                  {game.game?.howlongtobeat_main != null ||
-                  game.game?.howlongtobeat_extra != null ||
-                  game.game?.howlongtobeat_completionist != null ? (
+                  {ttb ? (
                     <div className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Timer className="h-3 w-3" />
-                      <span>
-                        {formatTtb(game.game?.howlongtobeat_main)} /{' '}
-                        {formatTtb(game.game?.howlongtobeat_extra)} /{' '}
-                        {formatTtb(game.game?.howlongtobeat_completionist)}
-                      </span>
+                      <span>{t('ttb', ttb)}</span>
                     </div>
                   ) : (
                     <span className="text-sm text-muted-foreground">—</span>
@@ -270,7 +267,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
                 <TableCell>
                   {game.personal_rating ? (
                     <div className="flex items-center gap-1">
-                      <span className="text-yellow-400">&#9733;</span>
+                      <span className="text-yellow-400">{FILLED_STAR}</span>
                       <span className="text-sm font-medium">{game.personal_rating}</span>
                     </div>
                   ) : (
@@ -296,13 +293,14 @@ export function GameList({
   onSelectGame,
   onClickGame,
 }: GameListProps) {
+  const { t } = useTranslation('games');
   const isCompact = useMediaQuery(COMPACT_QUERY);
 
   if (!isLoading && games.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p>No games found</p>
-        <p className="text-sm">Try adjusting your filters or add some games to your library.</p>
+        <p>{t('grid.empty')}</p>
+        <p className="text-sm">{t('grid.emptyHint')}</p>
       </div>
     );
   }

@@ -1,4 +1,10 @@
-import { PlayStatus } from '@/types';
+import { OwnershipStatus, PlayStatus } from '@/types';
+
+// Every play status and ownership status, in display order. Labels are the
+// `common` catalog's playStatus.<value> / ownershipStatus.<value>, resolved
+// when shown.
+export const PLAY_STATUSES = Object.values(PlayStatus);
+export const OWNERSHIP_STATUSES = Object.values(OwnershipStatus);
 
 // Canonical badge background colour per play status. Single source of truth for
 // the game list, the game card, and the dashboard status breakdown.
@@ -11,16 +17,4 @@ export const statusColors: Record<PlayStatus, string> = {
   [PlayStatus.SHELVED]: 'bg-orange-500',
   [PlayStatus.DROPPED]: 'bg-red-500',
   [PlayStatus.REPLAY]: 'bg-cyan-500',
-};
-
-// Canonical human-readable label per play status.
-export const statusLabels: Record<PlayStatus, string> = {
-  [PlayStatus.NOT_STARTED]: 'Not Started',
-  [PlayStatus.IN_PROGRESS]: 'In Progress',
-  [PlayStatus.COMPLETED]: 'Completed',
-  [PlayStatus.MASTERED]: 'Mastered',
-  [PlayStatus.DOMINATED]: 'Dominated',
-  [PlayStatus.SHELVED]: 'Shelved',
-  [PlayStatus.DROPPED]: 'Dropped',
-  [PlayStatus.REPLAY]: 'Replay',
 };

@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -22,16 +23,9 @@ import {
   useAllTags,
 } from '@/hooks';
 import { sanitizeFilter, isValidFilter } from '@/lib/pool-filter';
-import { statusLabels } from '@/lib/play-status';
-import { PlayStatus } from '@/types';
+import { PLAY_STATUSES } from '@/lib/play-status';
 import { errorText } from '@/api/error-text';
 import type { FilterCard, PoolFilter } from '@/types';
-
-// PlayStatus is an enum in types/game.ts; enumerate its values (multi-select).
-const playStatusOpts = Object.values(PlayStatus).map((s) => ({
-  value: s,
-  label: statusLabels[s],
-}));
 
 interface PoolFilterEditorProps {
   poolId: string;
@@ -58,6 +52,9 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
   const { data: storefronts } = useAllStorefronts();
   const { data: options } = useFilterOptions();
   const { data: tags } = useAllTags();
+  const { playStatusLabel } = useStatusLabels();
+
+  const playStatusOpts = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
   const [cards, setCards] = useState<FilterCard[]>(
     initialFilter?.filters.length ? initialFilter.filters : [emptyCard()],

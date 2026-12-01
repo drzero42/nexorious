@@ -1,21 +1,9 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { OwnershipStatus } from '@/types';
-
-const OWNERSHIP_STATUS_OPTIONS: { value: OwnershipStatus; label: string }[] = [
-  { value: OwnershipStatus.OWNED, label: 'Owned' },
-  { value: OwnershipStatus.BORROWED, label: 'Borrowed' },
-  { value: OwnershipStatus.RENTED, label: 'Rented' },
-  { value: OwnershipStatus.SUBSCRIPTION, label: 'Subscription' },
-  { value: OwnershipStatus.NO_LONGER_OWNED, label: 'No Longer Owned' },
-];
+import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useTranslation } from 'react-i18next';
+import { OwnershipStatusSelectItems } from '@/components/status-select-items';
+import type { OwnershipStatus } from '@/types';
 
 /** Editable per-platform ownership/acquired/hours detail. */
 export interface PlatformDetail {
@@ -46,13 +34,14 @@ export function PlatformDetailFields({
   hoursSynced = false,
   disabled = false,
 }: PlatformDetailFieldsProps) {
+  const { t } = useTranslation('games');
   return (
     <div className="p-4 rounded-lg border bg-muted/30">
       <div className="font-medium mb-3">{label}</div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Ownership Status */}
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Ownership</Label>
+          <Label className="text-xs text-muted-foreground">{t('platformDetail.ownership')}</Label>
           <Select
             value={value.ownershipStatus}
             onValueChange={(v) => onChange({ ...value, ownershipStatus: v as OwnershipStatus })}
@@ -62,18 +51,14 @@ export function PlatformDetailFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {OWNERSHIP_STATUS_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
+              <OwnershipStatusSelectItems />
             </SelectContent>
           </Select>
         </div>
 
         {/* Acquired Date */}
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Acquired</Label>
+          <Label className="text-xs text-muted-foreground">{t('platformDetail.acquired')}</Label>
           <Input
             type="date"
             className="h-9"
@@ -85,7 +70,9 @@ export function PlatformDetailFields({
 
         {/* Hours Played */}
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Hours{hoursSynced && ' (Synced)'}</Label>
+          <Label className="text-xs text-muted-foreground">
+            {hoursSynced ? t('platformDetail.hoursSynced') : t('platformDetail.hours')}
+          </Label>
           <div className="flex items-center gap-2">
             <Input
               type="number"
@@ -96,7 +83,7 @@ export function PlatformDetailFields({
               onChange={(e) => onChange({ ...value, hoursPlayed: parseFloat(e.target.value) || 0 })}
               disabled={disabled || hoursSynced}
             />
-            <span className="text-sm text-muted-foreground">hrs</span>
+            <span className="text-sm text-muted-foreground">{t('platformDetail.hoursUnit')}</span>
           </div>
         </div>
       </div>

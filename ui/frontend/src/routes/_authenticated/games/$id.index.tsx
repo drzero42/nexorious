@@ -1,5 +1,8 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -47,12 +50,7 @@ import {
   formatPlatformLabel,
   resolveImageUrl,
 } from '@/lib/game-utils';
-import { statusLabels } from '@/lib/play-status';
-import {
-  OwnershipStatus,
-  type PlayStatus,
-  type OwnershipStatus as OwnershipStatusType,
-} from '@/types';
+import { OwnershipStatus, type PlayStatus } from '@/types';
 import { PlatformSelector, type PlatformSelection } from '@/components/ui/platform-selector';
 import { TagBadge } from '@/components/ui/tag-selector';
 import {
@@ -61,14 +59,18 @@ import {
 } from '@/components/games/platform-detail-fields';
 import { useAllPlatforms, useSettings, useDateFormat } from '@/hooks';
 import { buildDealLinks } from '@/lib/deal-links';
-import { getGameReturn, navigateToGameReturn } from '@/lib/game-return';
+import { navigateToGameReturn, useGameReturnBackText } from '@/lib/game-return';
 import { errorText } from '@/api/error-text';
 import type { UserGamePlatformData } from '@/api/games';
 
 export const Route = createFileRoute('/_authenticated/games/$id/')({
-  head: () => ({ meta: [{ title: 'Game Details | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('detail.pageTitle', { ns: 'games' }) }] }),
   component: GameDetailPage,
 });
+
+// Deal sites' names: proper nouns, not translated.
+const ITAD_NAME = 'IsThereAnyDeal';
+const PSPRICES_NAME = 'PSprices';
 
 // Get status color classes
 function getStatusColor(status: PlayStatus): string {
@@ -85,18 +87,6 @@ function getStatusColor(status: PlayStatus): string {
   return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200';
 }
 
-// Format ownership status for display
-function formatOwnershipStatus(status: OwnershipStatusType): string {
-  const labels: Record<OwnershipStatusType, string> = {
-    owned: 'Owned',
-    borrowed: 'Borrowed',
-    rented: 'Rented',
-    subscription: 'Subscription',
-    no_longer_owned: 'No Longer Owned',
-  };
-  return labels[status] || status;
-}
-
 // ============================================================================
 // Move to Library dialog
 // ============================================================================
@@ -110,6 +100,7 @@ function MoveToLibraryDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation('games');
   const { data: allPlatforms = [] } = useAllPlatforms();
   const moveToLibrary = useMoveToLibrary();
 
@@ -119,14 +110,14 @@ function MoveToLibraryDialog({
     acquiredDate: '',
     hoursPlayed: 0,
   });
-  const [error, setError] = React.useState<string | null>(null);
+  const [failure, setFailure] = React.useState<unknown>(null);
 
   const canConfirm =
     selections.length > 0 && selections.every((s) => s.platform !== '') && !moveToLibrary.isPending;
 
   const handleConfirm = async () => {
     if (!canConfirm) return;
-    setError(null);
+    setFailure(null);
 
     // Build platforms array — one PlatformDetailFields drives shared ownership/hours/acquired
     // for all selected rows; each row contributes its own platform + storefront.
@@ -142,7 +133,7 @@ function MoveToLibraryDialog({
       await moveToLibrary.mutateAsync({ userGameId, platforms });
       onOpenChange(false);
     } catch (err) {
-      setError(errorText(err, 'Failed to move game to library.'));
+      setFailure(err);
     }
   };
 
@@ -152,30 +143,28 @@ function MoveToLibraryDialog({
     : undefined;
   const detailLabel =
     selections.length > 1
-      ? `Ownership & playtime (applies to all ${selections.length} selected)`
+      ? t('detail.move.detailLabelMany', { count: selections.length })
       : firstSelection?.platform !== ''
-        ? (firstPlatform?.display_name ?? firstSelection?.platform ?? 'Platform')
-        : 'Platform';
+        ? (firstPlatform?.display_name ?? firstSelection?.platform ?? t('detail.move.platform'))
+        : t('detail.move.platform');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Move to library</DialogTitle>
-          <DialogDescription>
-            Choose at least one platform to add this game to your library.
-          </DialogDescription>
+          <DialogTitle>{t('detail.move.title')}</DialogTitle>
+          <DialogDescription>{t('detail.move.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div>
-            <p className="text-sm font-medium mb-2">Platform</p>
+            <p className="text-sm font-medium mb-2">{t('detail.move.platform')}</p>
             <PlatformSelector
               selectedPlatforms={selections}
               availablePlatforms={allPlatforms}
               onChange={setSelections}
               disabled={moveToLibrary.isPending}
-              placeholder="Select platform..."
+              placeholder={t('detail.move.platformPlaceholder')}
             />
           </div>
 
@@ -188,7 +177,11 @@ function MoveToLibraryDialog({
             />
           )}
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {failure != null && (
+            <p className="text-sm text-destructive">
+              {errorText(failure, t('detail.move.failed'))}
+            </p>
+          )}
         </div>
 
         <DialogFooter>
@@ -197,10 +190,10 @@ function MoveToLibraryDialog({
             onClick={() => onOpenChange(false)}
             disabled={moveToLibrary.isPending}
           >
-            Cancel
+            {t('cancel', { ns: 'common' })}
           </Button>
           <Button onClick={handleConfirm} disabled={!canConfirm}>
-            {moveToLibrary.isPending ? 'Moving…' : 'Move to library'}
+            {moveToLibrary.isPending ? t('detail.move.moving') : t('detail.move.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -213,6 +206,8 @@ function MoveToLibraryDialog({
 // ============================================================================
 
 export function GameDetailPage() {
+  const { t } = useTranslation('games');
+  const { playStatusLabel, ownershipStatusLabel } = useStatusLabels();
   const { id: gameId } = Route.useParams();
   const navigate = useNavigate();
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
@@ -223,7 +218,7 @@ export function GameDetailPage() {
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
 
-  const gameReturn = getGameReturn();
+  const backLabel = useGameReturnBackText();
 
   const handleDelete = async () => {
     await deleteGame.mutateAsync(gameId);
@@ -238,14 +233,12 @@ export function GameDetailPage() {
     return (
       <div className="text-center py-12">
         <div className="mx-auto max-w-md">
-          <h3 className="mt-4 text-lg font-medium">Game not found</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The requested game could not be found in your collection.
-          </p>
+          <h3 className="mt-4 text-lg font-medium">{t('notFound.title')}</h3>
+          <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to {gameReturn.label}
+              {backLabel}
             </Button>
           </div>
         </div>
@@ -261,47 +254,48 @@ export function GameDetailPage() {
       <div className="flex items-center justify-between gap-2">
         <Button
           variant="outline"
-          aria-label={`Back to ${gameReturn.label}`}
+          aria-label={backLabel}
           onClick={() => navigateToGameReturn(navigate)}
         >
           <ArrowLeft className="h-4 w-4 sm:mr-2" />
-          <span className="hidden sm:inline">Back to {gameReturn.label}</span>
+          <span className="hidden sm:inline">{backLabel}</span>
         </Button>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            aria-label="Add to pool"
+            aria-label={t('detail.addToPool')}
             onClick={() => setShowPoolDialog(true)}
           >
             <ListPlus className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Add to pool</span>
+            <span className="hidden sm:inline">{t('detail.addToPool')}</span>
           </Button>
           <Button
             variant="outline"
-            aria-label="Edit"
+            aria-label={t('detail.edit')}
             onClick={() => navigate({ to: '/games/$id/edit', params: { id: gameId } })}
           >
             <Edit className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Edit</span>
+            <span className="hidden sm:inline">{t('detail.edit')}</span>
           </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" aria-label="Remove">
+              <Button variant="destructive" aria-label={t('remove', { ns: 'common' })}>
                 <Trash2 className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Remove</span>
+                <span className="hidden sm:inline">{t('remove', { ns: 'common' })}</span>
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Remove from collection?</AlertDialogTitle>
+                <AlertDialogTitle>{t('detail.removeTitle')}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Are you sure you want to remove &ldquo;{game.game.title}&rdquo; from your
-                  collection? This action cannot be undone.
+                  {t('detail.removeDescription', { title: game.game.title })}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>Remove</AlertDialogAction>
+                <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete}>
+                  {t('remove', { ns: 'common' })}
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -331,7 +325,7 @@ export function GameDetailPage() {
                   <div className="h-full w-full flex items-center justify-center text-muted-foreground">
                     <div className="text-center">
                       <div className="text-4xl mb-2">🎮</div>
-                      <p className="text-sm">No Cover</p>
+                      <p className="text-sm">{t('detail.noCover')}</p>
                     </div>
                   </div>
                 )}
@@ -354,7 +348,7 @@ export function GameDetailPage() {
               {/* Quick Stats */}
               <div className="flex flex-wrap items-center gap-3">
                 <Badge className={getStatusColor(game.play_status)}>
-                  {statusLabels[game.play_status]}
+                  {playStatusLabel(game.play_status)}
                 </Badge>
                 <StarRating value={game.personal_rating} readonly size="md" showLabel />
                 {game.game.rating_average != null && (
@@ -363,7 +357,7 @@ export function GameDetailPage() {
                     <span className="text-sm font-medium">
                       {formatIgdbRating(game.game.rating_average)}
                     </span>
-                    <span className="text-sm text-muted-foreground">IGDB</span>
+                    <span className="text-sm text-muted-foreground">{t('detail.igdb')}</span>
                   </div>
                 )}
               </div>
@@ -372,43 +366,45 @@ export function GameDetailPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
                 {game.game.publisher && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">Publisher</dt>
+                    <dt className="font-medium text-muted-foreground">{t('detail.publisher')}</dt>
                     <dd className="mt-1">{game.game.publisher}</dd>
                   </div>
                 )}
                 {game.game.genre && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">Genre</dt>
+                    <dt className="font-medium text-muted-foreground">{t('detail.genre')}</dt>
                     <dd className="mt-1">{game.game.genre}</dd>
                   </div>
                 )}
                 {game.game.release_date && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">Release Date</dt>
+                    <dt className="font-medium text-muted-foreground">{t('detail.releaseDate')}</dt>
                     <dd className="mt-1">{formatDate(game.game.release_date)}</dd>
                   </div>
                 )}
                 {game.game.game_modes && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">Game Modes</dt>
+                    <dt className="font-medium text-muted-foreground">{t('detail.gameModes')}</dt>
                     <dd className="mt-1">{game.game.game_modes}</dd>
                   </div>
                 )}
                 {game.game.themes && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">Themes</dt>
+                    <dt className="font-medium text-muted-foreground">{t('detail.themes')}</dt>
                     <dd className="mt-1">{game.game.themes}</dd>
                   </div>
                 )}
                 {game.game.player_perspectives && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">Perspectives</dt>
+                    <dt className="font-medium text-muted-foreground">
+                      {t('detail.perspectives')}
+                    </dt>
                     <dd className="mt-1">{game.game.player_perspectives}</dd>
                   </div>
                 )}
                 {game.game.igdb_slug && (
                   <div>
-                    <dt className="font-medium text-muted-foreground">IGDB</dt>
+                    <dt className="font-medium text-muted-foreground">{t('detail.igdb')}</dt>
                     <dd className="mt-1">
                       <a
                         href={`https://www.igdb.com/games/${game.game.igdb_slug}`}
@@ -416,7 +412,7 @@ export function GameDetailPage() {
                         rel="noopener noreferrer"
                         className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 inline-flex items-center gap-1"
                       >
-                        View
+                        {t('detail.view')}
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     </dd>
@@ -435,10 +431,10 @@ export function GameDetailPage() {
                     onOpenChange={setMoveDialogOpen}
                   />
                   <div className="flex items-center justify-between">
-                    <h3 className="font-medium">Wishlist</h3>
+                    <h3 className="font-medium">{t('detail.wishlist')}</h3>
                     <Button size="sm" onClick={() => setMoveDialogOpen(true)}>
                       <Library className="mr-2 h-4 w-4" />
-                      Move to library
+                      {t('detail.moveToLibrary')}
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -446,7 +442,9 @@ export function GameDetailPage() {
                       href={dealLinks.itad}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`Search IsThereAnyDeal for ${game.game?.title ?? 'this game'} deals (opens in new tab)`}
+                      aria-label={t('detail.itadLabel', {
+                        title: game.game?.title ?? t('detail.thisGame'),
+                      })}
                       className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#2f2e35]">
@@ -457,8 +455,8 @@ export function GameDetailPage() {
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium">IsThereAnyDeal</div>
-                        <div className="text-xs text-muted-foreground">PC deals</div>
+                        <div className="text-sm font-medium">{ITAD_NAME}</div>
+                        <div className="text-xs text-muted-foreground">{t('detail.pcDeals')}</div>
                       </div>
                       <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </a>
@@ -466,7 +464,9 @@ export function GameDetailPage() {
                       href={dealLinks.psprices}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`Search PSprices for ${game.game?.title ?? 'this game'} deals (opens in new tab)`}
+                      aria-label={t('detail.pspricesLabel', {
+                        title: game.game?.title ?? t('detail.thisGame'),
+                      })}
                       className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md">
@@ -477,8 +477,10 @@ export function GameDetailPage() {
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium">PSprices</div>
-                        <div className="text-xs text-muted-foreground">Console deals</div>
+                        <div className="text-sm font-medium">{PSPRICES_NAME}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {t('detail.consoleDeals')}
+                        </div>
                       </div>
                       <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </a>
@@ -489,7 +491,7 @@ export function GameDetailPage() {
                 game.platforms &&
                 game.platforms.length > 0 && (
                   <div>
-                    <h3 className="font-medium mb-2">Copies</h3>
+                    <h3 className="font-medium mb-2">{t('detail.copies')}</h3>
                     <div className="space-y-2">
                       {game.platforms.map((p) => (
                         <div
@@ -501,7 +503,9 @@ export function GameDetailPage() {
                               {p.platform_details && (
                                 <PlatformIcon platform={p.platform_details} size="sm" decorative />
                               )}
-                              {p.platform_details?.display_name || p.platform || 'Unknown'}
+                              {p.platform_details?.display_name ||
+                                p.platform ||
+                                t('unknown', { ns: 'common' })}
                             </span>
                             {p.storefront_details && (
                               <StorefrontLabel
@@ -514,11 +518,14 @@ export function GameDetailPage() {
                             {p.achievements_total != null && p.achievements_total > 0 && (
                               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Trophy className="h-3 w-3" />
-                                {p.achievements_unlocked ?? 0}/{p.achievements_total}
+                                {t('detail.achievements', {
+                                  unlocked: p.achievements_unlocked ?? 0,
+                                  total: p.achievements_total,
+                                })}
                               </span>
                             )}
                             <Badge variant="outline">
-                              {formatOwnershipStatus(p.ownership_status ?? OwnershipStatus.OWNED)}
+                              {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
                             </Badge>
                             {p.acquired_date && (
                               <span className="text-xs text-muted-foreground">
@@ -538,11 +545,11 @@ export function GameDetailPage() {
                 game.game.howlongtobeat_extra ||
                 game.game.howlongtobeat_completionist) && (
                 <div>
-                  <h3 className="font-medium mb-2">How Long to Beat</h3>
+                  <h3 className="font-medium mb-2">{t('detail.howLongToBeat')}</h3>
                   <div className="grid grid-cols-3 gap-2">
                     {game.game.howlongtobeat_main && (
                       <div className="bg-blue-50 dark:bg-blue-950 p-3 rounded-lg text-center">
-                        <div className="text-xs text-muted-foreground">Main Story</div>
+                        <div className="text-xs text-muted-foreground">{t('detail.mainStory')}</div>
                         <div className="font-bold text-blue-700 dark:text-blue-300">
                           {formatTtb(game.game.howlongtobeat_main)}
                         </div>
@@ -550,7 +557,7 @@ export function GameDetailPage() {
                     )}
                     {game.game.howlongtobeat_extra && (
                       <div className="bg-green-50 dark:bg-green-950 p-3 rounded-lg text-center">
-                        <div className="text-xs text-muted-foreground">Main + Extra</div>
+                        <div className="text-xs text-muted-foreground">{t('detail.mainExtra')}</div>
                         <div className="font-bold text-green-700 dark:text-green-300">
                           {formatTtb(game.game.howlongtobeat_extra)}
                         </div>
@@ -558,7 +565,9 @@ export function GameDetailPage() {
                     )}
                     {game.game.howlongtobeat_completionist && (
                       <div className="bg-purple-50 dark:bg-purple-950 p-3 rounded-lg text-center">
-                        <div className="text-xs text-muted-foreground">Completionist</div>
+                        <div className="text-xs text-muted-foreground">
+                          {t('detail.completionist')}
+                        </div>
                         <div className="font-bold text-purple-700 dark:text-purple-300">
                           {formatTtb(game.game.howlongtobeat_completionist)}
                         </div>
@@ -571,7 +580,7 @@ export function GameDetailPage() {
               {/* Description */}
               {game.game.description && (
                 <div>
-                  <h3 className="font-medium mb-2">Description</h3>
+                  <h3 className="font-medium mb-2">{t('detail.description')}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     {game.game.description}
                   </p>
@@ -585,27 +594,27 @@ export function GameDetailPage() {
       {/* Personal Information Card */}
       <Card>
         <CardHeader>
-          <CardTitle>Your Information</CardTitle>
+          <CardTitle>{t('detail.yourInformation')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             <div className="bg-muted/50 p-4 rounded-lg">
-              <dt className="text-sm text-muted-foreground">Status</dt>
+              <dt className="text-sm text-muted-foreground">{t('detail.status')}</dt>
               <dd className="mt-1">
                 <Badge className={getStatusColor(game.play_status)}>
-                  {statusLabels[game.play_status]}
+                  {playStatusLabel(game.play_status)}
                 </Badge>
               </dd>
             </div>
             <div className="bg-muted/50 p-4 rounded-lg">
-              <dt className="text-sm text-muted-foreground mb-1">Rating</dt>
+              <dt className="text-sm text-muted-foreground mb-1">{t('detail.rating')}</dt>
               <dd>
                 <StarRating value={game.personal_rating} readonly size="sm" />
               </dd>
             </div>
             <div className="bg-muted/50 p-4 rounded-lg">
               <dt className="text-sm text-muted-foreground flex items-center gap-1">
-                <Clock className="h-4 w-4" /> Hours Played
+                <Clock className="h-4 w-4" /> {t('detail.hoursPlayed')}
               </dt>
               <dd className="mt-1 font-medium">{formatHoursPlayed(game.hours_played)}</dd>
               {/* Playtime breakdown by storefront */}
@@ -626,7 +635,7 @@ export function GameDetailPage() {
 
           {game.tags && game.tags.length > 0 && (
             <div className="mt-4">
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">Tags</h4>
+              <h4 className="text-sm font-medium text-muted-foreground mb-2">{t('detail.tags')}</h4>
               <div className="flex flex-wrap gap-2">
                 {game.tags.map((tag) => (
                   <TagBadge key={tag.id} tag={tag} size="sm" />
@@ -637,7 +646,9 @@ export function GameDetailPage() {
 
           {game.personal_notes && (
             <div className="mt-4">
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">Personal Notes</h4>
+              <h4 className="text-sm font-medium text-muted-foreground mb-2">
+                {t('detail.personalNotes')}
+              </h4>
               <div
                 className="prose prose-sm dark:prose-invert max-w-none bg-muted/50 p-4 rounded-lg"
                 dangerouslySetInnerHTML={{ __html: game.personal_notes }}

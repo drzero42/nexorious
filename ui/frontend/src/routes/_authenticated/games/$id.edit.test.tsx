@@ -46,7 +46,7 @@ describe('GameEditPage — error state Back navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/games', label: 'Games', search: { q: 'zelda', sort: 'title' } }),
+      JSON.stringify({ to: '/games', label: 'games', search: { q: 'zelda', sort: 'title' } }),
     );
 
     const { GameEditPage } = await import('./$id.edit');
@@ -64,7 +64,7 @@ describe('GameEditPage — error state Back navigation', () => {
     const user = userEvent.setup();
     sessionStorage.setItem(
       'game_return',
-      JSON.stringify({ to: '/library-health', label: 'Library Health' }),
+      JSON.stringify({ to: '/library-health', label: 'libraryHealth' }),
     );
 
     const { GameEditPage } = await import('./$id.edit');

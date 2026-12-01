@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n';
 import { config } from '@/lib/env';
 import type { UserGame, UserGamePlatform } from '@/types';
 
@@ -27,11 +28,39 @@ export function getCoverUrl(game: UserGame): string | null {
 
 export function formatTtb(hours: number | null | undefined): string {
   if (hours == null) return '—';
-  return `${bucketHours(hours)}h`;
+  return i18n.t('hoursShort', { hours: bucketHours(hours) });
+}
+
+/**
+ * A game's three HowLongToBeat times (main, extra, completionist), formatted
+ * for the `games` catalog's ttb strings, or null when it has none of them.
+ */
+export function ttbTimes(
+  game:
+    | {
+        howlongtobeat_main?: number | null;
+        howlongtobeat_extra?: number | null;
+        howlongtobeat_completionist?: number | null;
+      }
+    | null
+    | undefined,
+): { main: string; extra: string; completionist: string } | null {
+  if (
+    game?.howlongtobeat_main == null &&
+    game?.howlongtobeat_extra == null &&
+    game?.howlongtobeat_completionist == null
+  ) {
+    return null;
+  }
+  return {
+    main: formatTtb(game?.howlongtobeat_main),
+    extra: formatTtb(game?.howlongtobeat_extra),
+    completionist: formatTtb(game?.howlongtobeat_completionist),
+  };
 }
 
 export function formatHoursPlayed(hours: number | null | undefined): string {
-  return `${bucketHours(hours ?? 0)}h`;
+  return i18n.t('hoursShort', { hours: bucketHours(hours ?? 0) });
 }
 
 export function formatIgdbRating(value: number | null | undefined): string {
@@ -72,6 +101,8 @@ export function formatPlatformLabel(p: {
 }): string {
   const platform = p.platform_details?.display_name || p.platform;
   const storefront = p.storefront_details?.display_name || p.storefront;
-  if (platform && storefront) return `${platform} (${storefront})`;
-  return platform || storefront || 'Unknown';
+  if (platform && storefront) {
+    return i18n.t('platformParenStorefront', { ns: 'games', platform, storefront });
+  }
+  return platform || storefront || i18n.t('unknown');
 }

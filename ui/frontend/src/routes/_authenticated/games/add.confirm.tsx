@@ -11,6 +11,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,13 +34,17 @@ import { SELECTED_GAME_STORAGE_KEY } from './add';
 import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/games/add/confirm')({
-  head: () => ({ meta: [{ title: 'Add Game | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('add.pageTitle', { ns: 'games' }) }] }),
   component: GameConfirmPage,
 });
 
 // ============================================================================
 // Types
 // ============================================================================
+
+// Disclosure arrows: decorative glyphs, not text.
+const EXPANDED = '\u25BC';
+const COLLAPSED = '\u25B6';
 
 interface GamePreviewProps {
   game: IGDBGameCandidate;
@@ -54,9 +60,9 @@ interface GamePreviewProps {
 function formatPlaytime(hours?: number): string | null {
   if (!hours || hours <= 0) return null;
   if (hours < 1) {
-    return `${Math.round(hours * 60)} min`;
+    return i18n.t('confirm.minutes', { ns: 'games', count: Math.round(hours * 60) });
   }
-  return `${Math.round(hours)} hrs`;
+  return i18n.t('confirm.hours', { ns: 'games', count: Math.round(hours) });
 }
 
 /**
@@ -105,6 +111,7 @@ function getOtherPlatforms(
 // ============================================================================
 
 function GamePreviewCard({ game }: GamePreviewProps) {
+  const { t } = useTranslation('games');
   const { formatDate } = useDateFormat();
   const releaseDate = formatDate(game.release_date, '');
   const mainPlaytime = formatPlaytime(game.howlongtobeat_main);
@@ -120,7 +127,7 @@ function GamePreviewCard({ game }: GamePreviewProps) {
             {game.cover_art_url ? (
               <img
                 src={game.cover_art_url}
-                alt={`${game.title} cover`}
+                alt={t('igdbSearch.coverAlt', { title: game.title })}
                 loading="lazy"
                 className="object-cover w-full h-full"
               />
@@ -157,21 +164,21 @@ function GamePreviewCard({ game }: GamePreviewProps) {
                 {mainPlaytime && (
                   <div className="flex items-center gap-1.5 bg-muted px-2 py-1 rounded">
                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">Main:</span>
+                    <span className="text-muted-foreground">{t('confirm.main')}</span>
                     <span className="font-medium">{mainPlaytime}</span>
                   </div>
                 )}
                 {extraPlaytime && (
                   <div className="flex items-center gap-1.5 bg-muted px-2 py-1 rounded">
                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">Extra:</span>
+                    <span className="text-muted-foreground">{t('confirm.extra')}</span>
                     <span className="font-medium">{extraPlaytime}</span>
                   </div>
                 )}
                 {completionistPlaytime && (
                   <div className="flex items-center gap-1.5 bg-muted px-2 py-1 rounded">
                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">100%:</span>
+                    <span className="text-muted-foreground">{t('confirm.completionist')}</span>
                     <span className="font-medium">{completionistPlaytime}</span>
                   </div>
                 )}
@@ -206,6 +213,7 @@ function PlatformSelectionSection({
   onChange,
   disabled = false,
 }: PlatformSelectionSectionProps) {
+  const { t } = useTranslation('games');
   const [showOtherPlatforms, setShowOtherPlatforms] = React.useState(false);
 
   // Filter platforms based on IGDB data
@@ -228,11 +236,9 @@ function PlatformSelectionSection({
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <Monitor className="h-5 w-5" />
-            Select Your Platforms
+            {t('confirm.selectPlatforms')}
           </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Choose which platforms you own this game on (optional)
-          </p>
+          <p className="text-sm text-muted-foreground">{t('confirm.selectPlatformsHint')}</p>
         </CardHeader>
         <CardContent>
           {platforms.length > 0 ? (
@@ -245,7 +251,7 @@ function PlatformSelectionSection({
           ) : (
             <div className="text-center py-8 text-muted-foreground">
               <Monitor className="w-12 h-12 mx-auto mb-4 text-muted-foreground/50" />
-              <p className="text-sm">No platforms available</p>
+              <p className="text-sm">{t('confirm.noPlatforms')}</p>
             </div>
           )}
         </CardContent>
@@ -258,18 +264,16 @@ function PlatformSelectionSection({
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
           <Monitor className="h-5 w-5" />
-          Select Your Platforms
+          {t('confirm.selectPlatforms')}
         </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Choose which platforms you own this game on (optional)
-        </p>
+        <p className="text-sm text-muted-foreground">{t('confirm.selectPlatformsHint')}</p>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* IGDB Platforms - Available for this game */}
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
             <Gamepad2 className="h-4 w-4" />
-            <span>Available on these platforms</span>
+            <span>{t('confirm.availableOn')}</span>
           </div>
           <PlatformSelectorCompact
             selectedPlatforms={selectedPlatforms}
@@ -288,8 +292,8 @@ function PlatformSelectionSection({
               className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors w-full"
             >
               <Monitor className="h-4 w-4" />
-              <span>Other platforms ({otherPlatforms.length})</span>
-              <span className="ml-auto text-xs">{showOtherPlatforms ? '▼' : '▶'}</span>
+              <span>{t('confirm.otherPlatforms', { count: otherPlatforms.length })}</span>
+              <span className="ml-auto text-xs">{showOtherPlatforms ? EXPANDED : COLLAPSED}</span>
             </button>
             {showOtherPlatforms && (
               <PlatformSelectorCompact
@@ -318,7 +322,11 @@ function selectionLabel(platforms: Platform[], selection: PlatformSelection): st
   if (!platform) return selection.platform;
   const storefront = platform.storefronts?.find((sf) => sf.name === selection.storefront);
   return storefront
-    ? `${platform.display_name} / ${storefront.display_name}`
+    ? i18n.t('platformSlashStorefront', {
+        ns: 'games',
+        platform: platform.display_name,
+        storefront: storefront.display_name,
+      })
     : platform.display_name;
 }
 
@@ -342,6 +350,7 @@ function PlatformDetailsSection({
   onChange,
   disabled = false,
 }: PlatformDetailsSectionProps) {
+  const { t } = useTranslation('games');
   const [open, setOpen] = React.useState(false);
   const active = selectedPlatforms.filter((s) => s.platform);
 
@@ -358,14 +367,13 @@ function PlatformDetailsSection({
         >
           <CardTitle className="text-lg flex items-center gap-2">
             <Clock className="h-5 w-5" />
-            Ownership &amp; playtime (optional)
+            {t('confirm.detailsTitle')}
           </CardTitle>
-          <span className="ml-auto text-xs text-muted-foreground">{open ? '▼' : '▶'}</span>
+          <span className="ml-auto text-xs text-muted-foreground">
+            {open ? EXPANDED : COLLAPSED}
+          </span>
         </button>
-        <p className="text-sm text-muted-foreground">
-          Set ownership, acquired date, and hours per platform. You can also do this later from the
-          game&apos;s edit page.
-        </p>
+        <p className="text-sm text-muted-foreground">{t('confirm.detailsHint')}</p>
       </CardHeader>
       {open && (
         <CardContent className="space-y-4">
@@ -439,16 +447,17 @@ function ConfirmPageSkeleton() {
 }
 
 function ErrorState({ message, onBack }: { message: string; onBack: () => void }) {
+  const { t } = useTranslation('games');
   return (
     <div className="text-center py-12">
       <div className="mx-auto max-w-md">
         <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
-        <h3 className="mt-4 text-lg font-medium">Unable to load game</h3>
+        <h3 className="mt-4 text-lg font-medium">{t('confirm.loadFailedTitle')}</h3>
         <p className="mt-2 text-sm text-muted-foreground">{message}</p>
         <div className="mt-6">
           <Button onClick={onBack}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Search
+            {t('confirm.backToSearch')}
           </Button>
         </div>
       </div>
@@ -461,6 +470,7 @@ function ErrorState({ message, onBack }: { message: string; onBack: () => void }
 // ============================================================================
 
 function GameConfirmPage() {
+  const { t } = useTranslation('games');
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Record<string, string>;
 
@@ -510,11 +520,10 @@ function GameConfirmPage() {
   );
   const resolvedGame = game ?? igdbResults?.[0] ?? null;
 
-  // Derive error message rather than storing it in state
-  const gameLoadError = React.useMemo<string | null>(() => {
-    if (!igdbId) return 'No game ID provided. Please search for a game first.';
-    if (!isIGDBLoading && !resolvedGame)
-      return 'Game data not found. Please search for the game again.';
+  // Derive the load failure rather than storing it in state
+  const gameLoadError = React.useMemo<'noGameId' | 'gameDataNotFound' | null>(() => {
+    if (!igdbId) return 'noGameId';
+    if (!isIGDBLoading && !resolvedGame) return 'gameDataNotFound';
     return null;
   }, [igdbId, isIGDBLoading, resolvedGame]);
 
@@ -534,7 +543,7 @@ function GameConfirmPage() {
 
   const handleSubmit = async () => {
     if (!igdbId || !resolvedGame) {
-      toast.error('No game selected');
+      toast.error(t('confirm.noGameSelected'));
       return;
     }
 
@@ -554,7 +563,7 @@ function GameConfirmPage() {
           isWishlisted: true,
         });
 
-        toast.success(`Added "${resolvedGame.title}" to your wishlist!`);
+        toast.success(t('confirm.addedToWishlist', { title: resolvedGame.title }));
         navigate({ to: '/wishlist' });
       } else {
         // Library path: existing behavior unchanged
@@ -572,16 +581,16 @@ function GameConfirmPage() {
           }),
         });
 
-        toast.success(`Added "${resolvedGame.title}" to your library!`);
+        toast.success(t('confirm.addedToLibrary', { title: resolvedGame.title }));
 
         // Navigate to the newly created user game. Reset the back-referrer to
         // the games list so a stale prior referrer doesn't leak into the new
         // game's detail page.
-        setGameReturn({ to: '/games', label: 'Games' });
+        setGameReturn({ to: '/games', label: 'games' });
         navigate({ to: '/games/$id', params: { id: userGame.id } });
       }
     } catch (error) {
-      const message = errorText(error, 'Failed to add game');
+      const message = errorText(error, t('confirm.addFailed'));
       toast.error(message);
       setIsSubmitting(false);
     }
@@ -596,9 +605,7 @@ function GameConfirmPage() {
   if (gameLoadError || !resolvedGame) {
     return (
       <ErrorState
-        message={
-          gameLoadError ?? 'The selected game could not be found. Please try searching again.'
-        }
+        message={gameLoadError ? t(`confirm.${gameLoadError}`) : t('confirm.gameNotFound')}
         onBack={handleBack}
       />
     );
@@ -611,15 +618,15 @@ function GameConfirmPage() {
         <Button variant="ghost" size="icon" asChild>
           <Link to="/games/add">
             <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">Back to search</span>
+            <span className="sr-only">{t('confirm.backToSearchLabel')}</span>
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold">Confirm Game</h1>
+          <h1 className="text-2xl font-bold">{t('confirm.title')}</h1>
           <p className="text-muted-foreground">
             {destination === 'library'
-              ? 'Review the game details and select your platforms'
-              : 'Review the game details before adding to your wishlist'}
+              ? t('confirm.subtitleLibrary')
+              : t('confirm.subtitleWishlist')}
           </p>
         </div>
       </div>
@@ -628,7 +635,7 @@ function GameConfirmPage() {
       <GamePreviewCard game={resolvedGame} />
 
       {/* Destination toggle */}
-      <div className="flex gap-2" role="group" aria-label="Add destination">
+      <div className="flex gap-2" role="group" aria-label={t('confirm.destination')}>
         <Button
           type="button"
           variant={destination === 'library' ? 'default' : 'outline'}
@@ -636,7 +643,7 @@ function GameConfirmPage() {
           disabled={isSubmitting}
           aria-pressed={destination === 'library'}
         >
-          Library
+          {t('confirm.library')}
         </Button>
         <Button
           type="button"
@@ -645,7 +652,7 @@ function GameConfirmPage() {
           disabled={isSubmitting}
           aria-pressed={destination === 'wishlist'}
         >
-          Wishlist
+          {t('confirm.wishlist')}
         </Button>
       </div>
 
@@ -671,27 +678,26 @@ function GameConfirmPage() {
           />
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Wishlisted games have no platforms yet — you&apos;ll choose them when you move the game to
-          your library.
-        </p>
+        <p className="text-sm text-muted-foreground">{t('confirm.wishlistHint')}</p>
       )}
 
       {/* Action Buttons */}
       <div className="flex justify-end gap-3 pt-2">
         <Button variant="outline" onClick={handleBack} disabled={isSubmitting}>
-          Cancel
+          {t('cancel', { ns: 'common' })}
         </Button>
         <Button onClick={handleSubmit} disabled={isSubmitting}>
           {isSubmitting ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {destination === 'wishlist' ? 'Adding to Wishlist...' : 'Adding to Library...'}
+              {destination === 'wishlist'
+                ? t('confirm.addingToWishlist')
+                : t('confirm.addingToLibrary')}
             </>
           ) : (
             <>
               <Plus className="mr-2 h-4 w-4" />
-              {destination === 'wishlist' ? 'Add to Wishlist' : 'Add to Library'}
+              {destination === 'wishlist' ? t('confirm.addToWishlist') : t('confirm.addToLibrary')}
             </>
           )}
         </Button>

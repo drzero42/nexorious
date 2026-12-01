@@ -1,3 +1,4 @@
+import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +12,8 @@ import { MultiSelectFilter, type MultiSelectOption } from '@/components/ui/multi
 import { PlatformIcon, StorefrontIcon } from '@/components/ui/platform-icon';
 import { useAllPlatforms, useAllStorefronts, useAllTags, useFilterOptions } from '@/hooks';
 import { OwnershipStatus } from '@/types';
-import { playStatusOptions, ownershipStatusOptions } from '@/lib/filter-labels';
+import { PLAY_STATUSES } from '@/lib/play-status';
+import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
   ArrowDownAZ,
   ArrowUpAZ,
@@ -24,7 +26,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { useState } from 'react';
-import { sortOptions, type SortField, type SortOrder } from '@/lib/sort-options';
+import { useTranslation } from 'react-i18next';
+import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
 
 export interface GameFiltersProps {
   filters: {
@@ -62,6 +65,8 @@ export function GameFilters({
   onSortByChange,
   onSortOrderToggle,
 }: GameFiltersProps) {
+  const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const { data: platforms } = useAllPlatforms();
@@ -77,7 +82,7 @@ export function GameFilters({
       label: p.display_name,
       icon: <PlatformIcon platform={p} size="sm" decorative />,
     })) ?? []),
-    { value: 'unknown', label: 'Unknown' },
+    { value: 'unknown', label: t('unknown', { ns: 'common' }) },
   ].sort((a, b) => a.label.localeCompare(b.label));
 
   const storefrontOptions: MultiSelectOption[] = [
@@ -86,14 +91,15 @@ export function GameFilters({
       label: s.display_name,
       icon: <StorefrontIcon storefront={s} size="sm" decorative />,
     })) ?? []),
-    { value: 'unknown', label: 'Unknown' },
+    { value: 'unknown', label: t('unknown', { ns: 'common' }) },
   ].sort((a, b) => a.label.localeCompare(b.label));
   const genreOptions = filterOptions?.genres?.map((g) => ({ value: g, label: g })) ?? [];
   const gameModeOptions = filterOptions?.gameModes?.map((gm) => ({ value: gm, label: gm })) ?? [];
-  const themeOptions = filterOptions?.themes?.map((t) => ({ value: t, label: t })) ?? [];
+  const themeOptions = filterOptions?.themes?.map((th) => ({ value: th, label: th })) ?? [];
   const playerPerspectiveOptions =
     filterOptions?.playerPerspectives?.map((pp) => ({ value: pp, label: pp })) ?? [];
-  const tagOptions = tags?.map((t) => ({ value: t.name, label: t.name })) ?? [];
+  const tagOptions = tags?.map((tag) => ({ value: tag.name, label: tag.name })) ?? [];
+  const playStatusOptions = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
   // Count active filters in the "more filters" section
   const moreFiltersActiveCount = [
@@ -140,17 +146,17 @@ export function GameFilters({
     <div className="flex flex-col gap-3">
       {/* Sort row */}
       <div className="flex flex-wrap gap-4 items-center">
-        <span className="text-sm text-muted-foreground w-14">Sort by:</span>
+        <span className="text-sm text-muted-foreground w-14">{t('filters.sortBy')}</span>
 
         {/* Sort dropdown */}
         <Select value={sortBy} onValueChange={(value) => onSortByChange(value as SortField)}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Sort by" />
+            <SelectValue placeholder={t('filters.sortByPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
-            {sortOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
+            {SORT_FIELDS.map((field) => (
+              <SelectItem key={field} value={field}>
+                {t(`sort.${field}`, { ns: 'common' })}
               </SelectItem>
             ))}
           </SelectContent>
@@ -161,7 +167,11 @@ export function GameFilters({
           variant="outline"
           size="icon"
           onClick={onSortOrderToggle}
-          title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+          title={
+            sortOrder === 'asc'
+              ? t('sort.ascending', { ns: 'common' })
+              : t('sort.descending', { ns: 'common' })
+          }
         >
           {sortBy === 'title' ? (
             sortOrder === 'asc' ? (
@@ -200,12 +210,12 @@ export function GameFilters({
 
       {/* Primary Filters row - always visible */}
       <div className="flex flex-wrap gap-4 items-center">
-        <span className="text-sm text-muted-foreground w-14">Filters:</span>
+        <span className="text-sm text-muted-foreground w-14">{t('filters.filters')}</span>
 
         {/* Search */}
         <Input
           type="search"
-          placeholder="Search games..."
+          placeholder={t('filters.searchPlaceholder')}
           value={filters.search}
           onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
           className="w-full sm:w-64"
@@ -213,7 +223,7 @@ export function GameFilters({
 
         {/* Play Status filter (multi-select) */}
         <MultiSelectFilter
-          label="Play Status"
+          label={t('filters.playStatus')}
           options={playStatusOptions}
           selected={filters.status ?? []}
           onChange={(selected) => onFiltersChange({ ...filters, status: selected })}
@@ -230,15 +240,11 @@ export function GameFilters({
           }
         >
           <SelectTrigger className="w-44">
-            <SelectValue placeholder="Ownership" />
+            <SelectValue placeholder={t('filters.ownershipPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Ownership</SelectItem>
-            {ownershipStatusOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
+            <SelectItem value="all">{t('filters.allOwnership')}</SelectItem>
+            <OwnershipStatusSelectItems />
           </SelectContent>
         </Select>
 
@@ -253,18 +259,18 @@ export function GameFilters({
           }
         >
           <SelectTrigger className="w-36">
-            <SelectValue placeholder="Loved" />
+            <SelectValue placeholder={t('filters.lovedPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All games</SelectItem>
-            <SelectItem value="true">Loved only</SelectItem>
-            <SelectItem value="false">Not loved</SelectItem>
+            <SelectItem value="all">{t('filters.allGames')}</SelectItem>
+            <SelectItem value="true">{t('filters.lovedOnly')}</SelectItem>
+            <SelectItem value="false">{t('filters.notLoved')}</SelectItem>
           </SelectContent>
         </Select>
 
         {/* Platform filter (multi-select) */}
         <MultiSelectFilter
-          label="Platforms"
+          label={t('filters.platforms')}
           options={platformOptions}
           selected={filters.platforms ?? []}
           onChange={(selected) => onFiltersChange({ ...filters, platforms: selected })}
@@ -282,7 +288,7 @@ export function GameFilters({
           ) : (
             <ChevronDown className="h-4 w-4" />
           )}
-          More filters
+          {t('filters.moreFilters')}
           {moreFiltersActiveCount > 0 && (
             <span className="ml-1 rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-xs font-medium">
               {moreFiltersActiveCount}
@@ -294,7 +300,7 @@ export function GameFilters({
         {hasActiveFilters && (
           <Button variant="outline" size="sm" onClick={clearFilters}>
             <X className="h-4 w-4 mr-1" />
-            Clear
+            {t('clear', { ns: 'common' })}
           </Button>
         )}
       </div>
@@ -304,7 +310,7 @@ export function GameFilters({
         <div className="flex flex-wrap gap-4 items-center pl-[4.5rem] border-l-2 border-muted ml-[1.75rem]">
           {/* Storefront filter (multi-select) */}
           <MultiSelectFilter
-            label="Storefronts"
+            label={t('filters.storefronts')}
             options={storefrontOptions}
             selected={filters.storefronts ?? []}
             onChange={(selected) => onFiltersChange({ ...filters, storefronts: selected })}
@@ -312,7 +318,7 @@ export function GameFilters({
 
           {/* Genre filter (multi-select) */}
           <MultiSelectFilter
-            label="Genres"
+            label={t('filters.genres')}
             options={genreOptions}
             selected={filters.genres ?? []}
             onChange={(selected) => onFiltersChange({ ...filters, genres: selected })}
@@ -320,7 +326,7 @@ export function GameFilters({
 
           {/* Game Mode filter (multi-select) */}
           <MultiSelectFilter
-            label="Game Modes"
+            label={t('filters.gameModes')}
             options={gameModeOptions}
             selected={filters.gameModes ?? []}
             onChange={(selected) => onFiltersChange({ ...filters, gameModes: selected })}
@@ -328,7 +334,7 @@ export function GameFilters({
 
           {/* Theme filter (multi-select) */}
           <MultiSelectFilter
-            label="Themes"
+            label={t('filters.themes')}
             options={themeOptions}
             selected={filters.themes ?? []}
             onChange={(selected) => onFiltersChange({ ...filters, themes: selected })}
@@ -336,7 +342,7 @@ export function GameFilters({
 
           {/* Player Perspective filter (multi-select) */}
           <MultiSelectFilter
-            label="Perspectives"
+            label={t('filters.perspectives')}
             options={playerPerspectiveOptions}
             selected={filters.playerPerspectives ?? []}
             onChange={(selected) => onFiltersChange({ ...filters, playerPerspectives: selected })}
@@ -344,7 +350,7 @@ export function GameFilters({
 
           {/* Tags filter (multi-select) */}
           <MultiSelectFilter
-            label="Tags"
+            label={t('filters.tags')}
             options={tagOptions}
             selected={filters.tags ?? []}
             onChange={(selected) => onFiltersChange({ ...filters, tags: selected })}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PlayStatusSelectItems } from '@/components/status-select-items';
 import {
   Dialog,
   DialogContent,
@@ -20,7 +21,6 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Upload } from 'lucide-react';
 import { PlayStatus } from '@/types';
 import type { CsvInspectResponse, CsvMapping, CsvPresetInfo } from '@/types';
-import { statusLabels } from '@/lib/play-status';
 import { emptyCsvMapping, initStatusValueMap, availableHeaders } from './csv-mapping';
 
 // shadcn Select cannot hold an empty-string value, so "no column" uses a sentinel.
@@ -257,11 +257,7 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.values(PlayStatus).map((ps) => (
-                        <SelectItem key={ps} value={ps}>
-                          {statusLabels[ps]}
-                        </SelectItem>
-                      ))}
+                      <PlayStatusSelectItems />
                     </SelectContent>
                   </Select>
                 </div>

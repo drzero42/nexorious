@@ -110,11 +110,11 @@ export function LibraryHealthPage() {
   // Both record Library Health as the referrer so the game's back button (and
   // edit → detail → back) returns here rather than to the games library.
   const onView = (userGameId: string) => {
-    setGameReturn({ to: '/library-health', label: 'Library Health' });
+    setGameReturn({ to: '/library-health', label: 'libraryHealth' });
     void navigate({ to: '/games/$id', params: { id: userGameId } });
   };
   const onEdit = (userGameId: string) => {
-    setGameReturn({ to: '/library-health', label: 'Library Health' });
+    setGameReturn({ to: '/library-health', label: 'libraryHealth' });
     void navigate({ to: '/games/$id/edit', params: { id: userGameId } });
   };
 

@@ -1,27 +1,28 @@
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { useActiveGames } from '@/hooks/use-games';
 import type { UserGame } from '@/types';
 import { getCoverUrl } from '@/lib/game-utils';
 
+/** The first platform's name (null when unknown) and how many more there are. */
 function getPlatformDisplay(game: UserGame): {
-  firstPlatform: string;
+  firstPlatform: string | null;
   additionalCount: number;
 } {
   if (!game.platforms || game.platforms.length === 0) {
-    return { firstPlatform: 'Unknown Platform', additionalCount: 0 };
+    return { firstPlatform: null, additionalCount: 0 };
   }
 
   const firstPlatform =
-    game.platforms[0].platform_details?.display_name ??
-    game.platforms[0].platform ??
-    'Unknown Platform';
+    game.platforms[0].platform_details?.display_name ?? game.platforms[0].platform ?? null;
   const additionalCount = game.platforms.length - 1;
 
   return { firstPlatform, additionalCount };
 }
 
 export function CurrentlyPlayingSection() {
+  const { t } = useTranslation('games');
   const { data, isLoading } = useActiveGames();
 
   // Hide section if loading or no games
@@ -31,7 +32,7 @@ export function CurrentlyPlayingSection() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-semibold">Currently Playing</h2>
+      <h2 className="text-2xl font-semibold">{t('dashboard.currentlyPlaying')}</h2>
 
       {/* Horizontal scroll container: stays within the viewport width and shows
           a horizontal scrollbar when there are more games than fit on screen. */}
@@ -52,7 +53,7 @@ export function CurrentlyPlayingSection() {
                 {coverUrl ? (
                   <img
                     src={coverUrl}
-                    alt={game.game?.title ?? 'Game cover'}
+                    alt={game.game?.title ?? t('card.coverAlt')}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     className="group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
@@ -73,7 +74,7 @@ export function CurrentlyPlayingSection() {
                           d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                         />
                       </svg>
-                      <p className="mt-2 text-sm">No Cover</p>
+                      <p className="mt-2 text-sm">{t('card.noCover')}</p>
                     </div>
                   </div>
                 )}
@@ -82,18 +83,20 @@ export function CurrentlyPlayingSection() {
               {/* Game title */}
               <h3
                 className="text-sm font-medium line-clamp-2 mb-1"
-                title={game.game?.title ?? 'Unknown Game'}
+                title={game.game?.title ?? t('unknownGame')}
               >
-                {game.game?.title ?? 'Unknown Game'}
+                {game.game?.title ?? t('unknownGame')}
               </h3>
 
               {/* Platform badge */}
               <div className="flex items-center gap-1">
                 <Badge variant="secondary" className="text-xs">
-                  {firstPlatform}
+                  {firstPlatform ?? t('dashboard.unknownPlatform')}
                 </Badge>
                 {additionalCount > 0 && (
-                  <span className="text-xs text-muted-foreground">+{additionalCount} more</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t('dashboard.morePlatforms', { count: additionalCount })}
+                  </span>
                 )}
               </div>
             </Link>
