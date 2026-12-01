@@ -4,6 +4,7 @@
  */
 
 import { formatDate, type DateFormatPref } from '@/lib/format-date';
+import type { OwnershipStatus } from './game';
 
 // ============================================================================
 // Enums
@@ -181,8 +182,8 @@ export interface SyncChangeItem {
    * present, Recent Activity renders the title as a link to /games/$id.
    */
   userGameId?: string | null;
-  oldStatus?: string | null;
-  newStatus?: string | null;
+  oldStatus?: OwnershipStatus | null;
+  newStatus?: OwnershipStatus | null;
 }
 
 export interface RecentJobDetail {
