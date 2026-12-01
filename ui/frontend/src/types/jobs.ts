@@ -239,17 +239,17 @@ export function getJobStatusVariant(
 
 /**
  * Format a date string to a relative time (e.g., "5m ago") in `lng`, the
- * interface language by default. `nullLabel` is the caller's placeholder for a
- * missing date (e.g. '-' for activity, a translated "Never" for last-sync
- * timestamps). The counts come from `Intl.RelativeTimeFormat`, so every
+ * interface language; components get it bound through `useDateFormat`.
+ * `nullLabel` is the caller's placeholder for a missing date (e.g. '-' for
+ * activity, a translated "Never" for last-sync timestamps). The counts come from `Intl.RelativeTimeFormat`, so every
  * language gets its own grammar without catalog entries; only "Just now" is in
  * the catalog. A date a week or more old is shown in the date format setting.
  */
 export function formatRelativeTime(
   dateStr: string | null,
-  nullLabel = '-',
-  pref: DateFormatPref = 'auto',
-  lng: string = i18n.resolvedLanguage ?? i18n.language,
+  nullLabel: string,
+  pref: DateFormatPref,
+  lng: string,
 ): string {
   if (!dateStr) return nullLabel;
   const date = new Date(dateStr);
