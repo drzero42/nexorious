@@ -5,7 +5,8 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
 import { localStorageMock } from '@/test/setup';
-import { settingsKey } from '@/hooks/use-settings';
+import { settingsKey, useSettings } from '@/hooks/use-settings';
+import { gameKeys } from '@/hooks/use-games';
 import { AuthProvider, useAuth } from './auth-provider';
 
 // In test environment, NODE_ENV is 'test' so apiUrl defaults to '/api'
@@ -44,6 +45,17 @@ function TestConsumer() {
       <button onClick={() => auth.clearError()}>Clear Error</button>
     </div>
   );
+}
+
+// Shows the settings only while signed in, as the authenticated layout does.
+function SignedInSettings() {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <DealRegion /> : null;
+}
+
+function DealRegion() {
+  const { data } = useSettings();
+  return <div data-testid="deal-region">{data?.dealRegion ?? 'none'}</div>;
 }
 
 // Test component that throws when used outside provider
@@ -332,7 +344,7 @@ describe('AuthProvider', () => {
   });
 
   describe('session end', () => {
-    it('drops the cached language and settings on logout', async () => {
+    it('drops the cached language and all cached data on logout', async () => {
       const user = userEvent.setup();
       server.use(http.get(`${API_URL}/auth/me`, () => HttpResponse.json(mockApiUser)));
 
@@ -349,6 +361,7 @@ describe('AuthProvider', () => {
       });
       expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('nexorious:language:v1');
       queryClient.setQueryData(settingsKey, { language: 'es' });
+      queryClient.setQueryData(gameKeys.lists(), [{ id: 'first-users-game' }]);
       expect(queryClient.getQueryData(settingsKey)).toBeDefined();
 
       server.use(http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})));
@@ -360,6 +373,61 @@ describe('AuthProvider', () => {
       // The next user of this browser must not inherit the saved language.
       expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:language:v1');
       expect(queryClient.getQueryData(settingsKey)).toBeUndefined();
+      // Nor anything else cached for the signed-in user.
+      expect(queryClient.getQueryData(gameKeys.lists())).toBeUndefined();
+    });
+
+    it('shows the next user their own settings after a sign-out without a reload', async () => {
+      const user = userEvent.setup();
+      server.use(
+        http.get(`${API_URL}/auth/me`, () =>
+          HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 }),
+        ),
+      );
+      let region = 'DK';
+      server.use(
+        http.get(`${API_URL}/settings`, () =>
+          HttpResponse.json({
+            deal_region: region,
+            date_format: 'auto',
+            theme: 'system',
+            language: 'en',
+          }),
+        ),
+        http.post(`${API_URL}/auth/login`, () => HttpResponse.json(mockApiUser)),
+        http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})),
+      );
+
+      // The app's settings stale time, so a kept entry would be shown as is.
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: false } },
+      });
+      render(
+        <AuthProvider>
+          <TestConsumer />
+          <SignedInSettings />
+        </AuthProvider>,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('loading')).toHaveTextContent('not-loading');
+      });
+
+      await user.click(screen.getByText('Login'));
+      await waitFor(() => {
+        expect(screen.getByTestId('deal-region')).toHaveTextContent('DK');
+      });
+
+      await user.click(screen.getByText('Logout'));
+      await waitFor(() => {
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('not-authenticated');
+      });
+
+      region = 'US';
+      await user.click(screen.getByText('Login'));
+      await waitFor(() => {
+        expect(screen.getByTestId('deal-region')).toHaveTextContent('US');
+      });
     });
 
     it('drops the cached language when the session check finds no session', async () => {

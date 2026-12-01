@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@/types';
 import * as authApi from '@/api/auth';
 import { ApiErrorException } from '@/api/client';
-import { settingsKey } from '@/hooks/use-settings';
 import { followBrowserLanguage } from '@/i18n';
 import { errorText } from '@/api/error-text';
 
@@ -65,13 +64,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore errors — the server clears the cookie; we clear local state regardless.
     }
-    // The next user of this browser must not inherit this user's settings or
-    // language. Dropping all cached data on sign-out is #1575.
-    queryClient.removeQueries({ queryKey: settingsKey });
+    // The next user of this browser must not inherit this user's language or
+    // anything cached for them. The cache is cleared only once the signed-in
+    // pages are gone: clearing under them makes their queries refetch without a
+    // session, and the 401 reloads the page.
     followBrowserLanguage();
     setUser(null);
     setError(null);
     await navigate({ to: '/login' });
+    queryClient.clear();
   }, [navigate, queryClient]);
 
   const clearError = useCallback(() => setError(null), []);
