@@ -5,6 +5,7 @@ on:
   release:
     types: [published]
   pull_request:
+    branches: [main]
     paths:
       - 'deploy/packaging/**'
       - 'Dockerfile'
@@ -12,6 +13,12 @@ on:
 
 permissions:
   contents: read
+
+# A new push to a packaging PR supersedes the run for the previous commit.
+# Release runs are never cancelled (and are keyed on their own tag ref).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -33,6 +40,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/frontend/package-lock.json
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -40,11 +49,14 @@ jobs:
           go-version-file: go.mod
 
       - name: Install nfpm
+        env:
+          # renovate: datasource=github-releases depName=goreleaser/nfpm
+          NFPM_VERSION: v2.49.0
         run: |
           set -euo pipefail
           cd /tmp
           curl -sSL \
-            https://github.com/goreleaser/nfpm/releases/download/v2.46.3/nfpm_2.46.3_Linux_x86_64.tar.gz \
+            "https://github.com/goreleaser/nfpm/releases/download/${NFPM_VERSION}/nfpm_${NFPM_VERSION#v}_Linux_x86_64.tar.gz" \
             -o nfpm.tgz
           tar xzf nfpm.tgz nfpm
           sudo install -m0755 nfpm /usr/local/bin/nfpm
@@ -52,15 +64,18 @@ jobs:
 
       - name: Compute versions
         id: versions
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           COMMIT=$(git rev-parse HEAD)
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            TAG="${{ github.event.release.tag_name }}"
+          if [[ "$EVENT_NAME" == "release" ]]; then
             VERSION="${TAG#v}"
             PKG_VERSION="$VERSION"
           else
-            VERSION="0.0.0-pr${{ github.event.pull_request.number }}"
+            VERSION="0.0.0-pr${PR_NUMBER}"
             PKG_VERSION="0.0.0"
           fi
           echo "commit=$COMMIT"           >> "$GITHUB_OUTPUT"
@@ -222,12 +237,15 @@ jobs:
 
       - name: Compute version
         id: v
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            TAG="${{ github.event.release.tag_name }}"
+          if [[ "$EVENT_NAME" == "release" ]]; then
             echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "value=0.0.0-pr${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+            echo "value=0.0.0-pr${PR_NUMBER}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up QEMU
@@ -351,9 +369,10 @@ jobs:
 
       - name: Compute chart version
         id: cv
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          V="${{ github.event.release.tag_name }}"
-          V="${V#v}"
+          V="${TAG#v}"
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Add bjw-s Helm repo
@@ -422,10 +441,10 @@ jobs:
       - name: Fast-forward release branch and pin nix version
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
-          VERSION="${VERSION#v}"
+          VERSION="${TAG#v}"
           RELEASE_SHA="${{ github.sha }}"
 
           # Fast-forward (or create) the release branch to the release commit.
@@ -469,8 +488,9 @@ jobs:
     steps:
       - name: Compute version
         id: v
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${{ github.event.release.tag_name }}"
           echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to ghcr.io
