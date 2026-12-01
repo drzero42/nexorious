@@ -54,8 +54,7 @@
       "started": "Started {{when}}",
       "duration": "Duration:",
       "pendingReview": "Pending Review:",
-      "viewDetails": "View Details",
-      "delete": "Delete"
+      "viewDetails": "View Details"
     },
     "items": {
       "heading": "Item Details",
@@ -63,9 +62,6 @@
       "retry": "Retry",
       "findMatch": "Find Match",
       "skip": "Skip",
-      "previous": "Previous",
-      "next": "Next",
-      "page": "Page {{page}} of {{pages}}",
       "matchDialogTitle": "Find IGDB Match",
       "skipped": "Item skipped",
       "skipFailed": "Failed to skip item",

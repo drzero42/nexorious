@@ -271,11 +271,11 @@ export function GameDetailPage() {
           </Button>
           <Button
             variant="outline"
-            aria-label={t('detail.edit')}
+            aria-label={t('edit', { ns: 'common' })}
             onClick={() => navigate({ to: '/games/$id/edit', params: { id: gameId } })}
           >
             <Edit className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">{t('detail.edit')}</span>
+            <span className="hidden sm:inline">{t('edit', { ns: 'common' })}</span>
           </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>

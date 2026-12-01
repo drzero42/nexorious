@@ -233,7 +233,6 @@
       "detailLabelMany_other": "Ownership & playtime (applies to all {{count}} selected)"
     },
     "addToPool": "Add to pool",
-    "edit": "Edit",
     "removeTitle": "Remove from collection?",
     "removeDescription": "Are you sure you want to remove “{{title}}” from your collection? This action cannot be undone.",
     "noCover": "No Cover",

@@ -63,7 +63,7 @@ const PaginationPrevious = ({
       {...props}
     >
       <ChevronLeft className="h-4 w-4" />
-      <span>{t('pagination.previous')}</span>
+      <span>{t('previous', { ns: 'common' })}</span>
     </PaginationLink>
   );
 };
@@ -78,7 +78,7 @@ const PaginationNext = ({ className, ...props }: React.ComponentProps<typeof Pag
       className={cn('gap-1 pr-2.5', className)}
       {...props}
     >
-      <span>{t('pagination.next')}</span>
+      <span>{t('next', { ns: 'common' })}</span>
       <ChevronRight className="h-4 w-4" />
     </PaginationLink>
   );

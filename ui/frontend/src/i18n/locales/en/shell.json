@@ -80,9 +80,7 @@
   },
   "pagination": {
     "label": "pagination",
-    "previous": "Previous",
     "previousLabel": "Go to previous page",
-    "next": "Next",
     "nextLabel": "Go to next page",
     "morePages": "More pages"
   },
