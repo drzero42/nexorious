@@ -1,15 +1,21 @@
 ---
 name: Release Please
 
+# Every run reconciles from the state of main and the release PR's labels, so
+# a missed run is picked up by the next merge (a merged release PR stays
+# `autorelease: pending` until a run tags it). Run it by hand
+# (workflow_dispatch) to reconcile without waiting for a merge.
 on:
   push:
     branches: [main]
-  schedule:
-    # Daily reconciliation at 06:00 UTC. Catches edge cases where a push to
-    # main didn't trigger the action (e.g. concurrent merges). The Release PR
-    # is updated in-place; this is idempotent.
-    - cron: '0 6 * * *'
   workflow_dispatch:
+
+# Merges in quick succession queue instead of running release-please twice at
+# once. Never cancel a running run: it may be creating a release. A newer
+# queued run replaces an older queued one, which is fine: it sees a later main.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
 
 jobs:
   release-please:
