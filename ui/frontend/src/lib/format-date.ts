@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n';
+
 export type DateFormatPref = 'auto' | 'iso' | 'dmy' | 'mdy';
 
 // A fixed format is labelled with its pattern, which is not translated. Auto
@@ -67,4 +69,36 @@ export function formatDateTime(
   if (!d) return nullLabel;
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return `${formatDate(d, pref)} ${time}`;
+}
+
+/**
+ * Format a date string to a relative time (e.g., "5m ago") in `lng`, the
+ * interface language; components get it bound through `useDateFormat`.
+ * `nullLabel` is the caller's placeholder for a missing date (e.g. '-' for
+ * activity, a translated "Never" for last-sync timestamps). The counts come
+ * from `Intl.RelativeTimeFormat`, so every language gets its own grammar
+ * without catalog entries; only "Just now" is in the catalog. A date a week or
+ * more old is shown in the date format setting (`formatDate`).
+ */
+export function formatRelativeTime(
+  dateStr: string | null,
+  nullLabel: string,
+  pref: DateFormatPref,
+  lng: string,
+): string {
+  if (!dateStr) return nullLabel;
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffMins < 1) return i18n.t('relativeTime.justNow', { ns: 'common', lng });
+  // numeric 'always' keeps "1d ago" rather than "yesterday".
+  const rtf = new Intl.RelativeTimeFormat(lng, { style: 'narrow', numeric: 'always' });
+  if (diffMins < 60) return rtf.format(-diffMins, 'minute');
+  if (diffHours < 24) return rtf.format(-diffHours, 'hour');
+  if (diffDays < 7) return rtf.format(-diffDays, 'day');
+  return formatDate(date, pref);
 }
