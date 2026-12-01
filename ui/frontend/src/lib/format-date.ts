@@ -72,22 +72,22 @@ export function formatDateTime(
 }
 
 /**
- * Format a date string to a relative time (e.g., "5m ago") in `lng`, the
+ * Format `value` as a relative time (e.g., "5m ago") in `lng`, the
  * interface language; components get it bound through `useDateFormat`.
- * `nullLabel` is the caller's placeholder for a missing date (e.g. '-' for
- * activity, a translated "Never" for last-sync timestamps). The counts come
+ * `nullLabel` is the caller's placeholder for a missing or invalid date (e.g.
+ * '-' for activity, a translated "Never" for last-sync timestamps). The counts come
  * from `Intl.RelativeTimeFormat`, so every language gets its own grammar
  * without catalog entries; only "Just now" is in the catalog. A date a week or
  * more old is shown in the date format setting (`formatDate`).
  */
 export function formatRelativeTime(
-  dateStr: string | null,
+  value: string | number | Date | null | undefined,
   nullLabel: string,
   pref: DateFormatPref,
   lng: string,
 ): string {
-  if (!dateStr) return nullLabel;
-  const date = new Date(dateStr);
+  const date = toDate(value);
+  if (!date) return nullLabel;
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);
