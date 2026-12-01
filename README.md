@@ -25,10 +25,12 @@ It is **not** a launcher or a library manager. Nexorious never installs, downloa
 - **Your library is scattered across storefronts.** If you buy games on Steam *and* Epic *and* GOG *and* PlayStation *and* pick up the odd physical copy, Nexorious gives you one consolidated, searchable view of everything you own. This is its core value.
 - **Stop buying games you already own.** Before grabbing that bundle or sale, check Nexorious to see whether — and on which storefront — you already own the game.
 - **Search, don't type.** Add a game by searching for it — Nexorious pulls everything from IGDB automatically: cover art, descriptions, release dates, genres, ratings, and time-to-beat estimates. Your collection looks complete without manual data entry.
-- **Own your data.** Self-hosted, single binary, no third-party cloud, MIT-licensed.
+- **Own your data.** Self-hosted, a single server binary, no third-party cloud, MIT-licensed.
 - **Automatic library sync** from Steam, PlayStation Network, GOG, Epic Games Store, Humble Bundle, and Amazon Games today, with more sources on the way.
 - **Migrating from another tracker?** Whether you're leaving Darkadia (RIP), vglist, Grouvee, or Completionator, your collection doesn't have to stay behind. Export your library and import it straight into Nexorious — games, platforms, ratings, notes, and the date you added each game come across. Known formats are recognised automatically, and any other tracker's CSV can be mapped column-by-column.
 - **You want to know how bad your pile of shame is.** Nexorious counts the games you own but have never played, so you can confront — and maybe finally shrink — your backlog.
+- **You can't decide what to play next.** Planning pools turn your backlog into ordered queues — one per play partner, mood, or genre — and suggest games from your library and wishlist that fit.
+- **You live in the terminal or work with AI agents.** Everything in the web UI is reachable from the `nexctl` command-line client, and AI chats and agents can browse and manage your collection over MCP.
 
 ## Reasons not to use Nexorious
 
@@ -50,9 +52,16 @@ It is **not** a launcher or a library manager. Nexorious never installs, downloa
 - **Sync Integrations**: Automatic library sync from Steam, PlayStation Network (PSN), GOG, Humble Bundle, Epic Games Store (via legendary-gl), and Amazon Games (via nile)
 - **Rich Game Discovery**: Search and import games from IGDB's extensive database with automatic metadata population
 - **Progress Tracking**: Track play status, personal ratings, time played, and detailed notes
+- **Wishlist**: Keep the games you want but don't own yet, with price-and-deal links; a game moves to your library when you buy it or a storefront sync finds it
+- **Tags**: Your own coloured labels for organising games, usable in library filters
+- **Planning**: Pools of games you plan to play, ordered into queues, with filter-driven suggestions; wishlisted games sit alongside owned ones, and finished games drop out automatically
+- **Library Health**: Checks that flag inconsistent or out-of-date data in your collection, with one-click fixes
+- **Notifications**: Hear about failing syncs, expired storefront sign-ins, finished jobs and more on any service [Shoutrrr](https://containrrr.dev/shoutrrr/) supports — Telegram, Discord, Slack, Matrix, email, webhooks
 - **Import & Export**: Export your collection to JSON or CSV; import from Nexorious's own JSON or CSV, a vglist JSON export, a Darkadia, Grouvee, or Completionator CSV, or any other tracker's CSV via column mapping
-- **Easy to self-host**: single Go binary with the React SPA embedded — run the container image, the Helm chart, native `.deb`/`.rpm` packages, or the raw binary
-- **Modern Tech Stack**: Go backend with React + Vite frontend
+- **Command-line client**: `nexctl`, a separate optional download, covers cataloguing, pools, tags, syncs, import/export, and administration — handy for scripting and bulk edits
+- **AI agent access (MCP)**: AI chats and agents connect with a read- or write-scoped API key to look up, add, and edit games, plan pools, review sync matches, and fix library issues
+- **Multi-user**: One server hosts several users, each with their own collection; admins manage accounts in the web UI or with `nexctl`
+- **Easy to self-host**: single Go server binary with the React SPA embedded — run the container image, the Helm chart, native `.deb`/`.rpm` packages, or the raw binary
 
 ## Documentation
 
