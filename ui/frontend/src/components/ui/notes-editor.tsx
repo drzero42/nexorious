@@ -1,8 +1,10 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { cn } from '@/lib/utils';
+import { i18n } from '@/i18n';
 import { Button } from './button';
 import {
   Bold,
@@ -27,10 +29,11 @@ export interface NotesEditorProps {
 export function NotesEditor({
   value = '',
   onChange,
-  placeholder = 'Write something...',
+  placeholder,
   editable = true,
   className,
 }: NotesEditorProps) {
+  const { t } = useTranslation('shell');
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -39,7 +42,8 @@ export function NotesEditor({
         },
       }),
       Placeholder.configure({
-        placeholder,
+        // Read each time it is drawn, so the default follows the interface language.
+        placeholder: () => placeholder ?? i18n.t('notesEditor.placeholder', { ns: 'shell' }),
       }),
     ],
     content: value,
@@ -86,21 +90,21 @@ export function NotesEditor({
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleBold().run()}
               active={editor.isActive('bold')}
-              title="Bold (Ctrl+B)"
+              title={t('notesEditor.bold')}
             >
               <Bold className="h-4 w-4" />
             </ToolbarButton>
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleItalic().run()}
               active={editor.isActive('italic')}
-              title="Italic (Ctrl+I)"
+              title={t('notesEditor.italic')}
             >
               <Italic className="h-4 w-4" />
             </ToolbarButton>
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleStrike().run()}
               active={editor.isActive('strike')}
-              title="Strikethrough"
+              title={t('notesEditor.strikethrough')}
             >
               <Strikethrough className="h-4 w-4" />
             </ToolbarButton>
@@ -113,28 +117,28 @@ export function NotesEditor({
             <ToolbarButton
               onClick={() => editor.chain().focus().setParagraph().run()}
               active={!editor.isActive('heading')}
-              title="Paragraph"
+              title={t('notesEditor.paragraph')}
             >
               <Pilcrow className="h-4 w-4" />
             </ToolbarButton>
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
               active={editor.isActive('heading', { level: 1 })}
-              title="Heading 1"
+              title={t('notesEditor.heading1')}
             >
               <Heading1 className="h-4 w-4" />
             </ToolbarButton>
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
               active={editor.isActive('heading', { level: 2 })}
-              title="Heading 2"
+              title={t('notesEditor.heading2')}
             >
               <Heading2 className="h-4 w-4" />
             </ToolbarButton>
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
               active={editor.isActive('heading', { level: 3 })}
-              title="Heading 3"
+              title={t('notesEditor.heading3')}
             >
               <Heading3 className="h-4 w-4" />
             </ToolbarButton>
@@ -147,14 +151,14 @@ export function NotesEditor({
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleBulletList().run()}
               active={editor.isActive('bulletList')}
-              title="Bullet list"
+              title={t('notesEditor.bulletList')}
             >
               <List className="h-4 w-4" />
             </ToolbarButton>
             <ToolbarButton
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
               active={editor.isActive('orderedList')}
-              title="Numbered list"
+              title={t('notesEditor.numberedList')}
             >
               <ListOrdered className="h-4 w-4" />
             </ToolbarButton>

@@ -1,1 +1,155 @@
-{}
+{
+  "appName": "Nexorious",
+  "changeTheme": "Change theme",
+  "login": {
+    "pageTitle": "Login | Nexorious",
+    "description": "Sign in to your account to continue",
+    "username": "Username",
+    "usernamePlaceholder": "Enter your username",
+    "password": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "submit": "Sign in",
+    "submitting": "Signing in...",
+    "failed": "Login failed"
+  },
+  "routeGuard": {
+    "loading": "Loading"
+  },
+  "banners": {
+    "igdbNotConfigured": "<strong>IGDB is not configured</strong> — game search and scheduled metadata refresh are unavailable. An administrator needs to set <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code>.",
+    "igdbInvalidCredentials": "<strong>IGDB credentials are invalid</strong> — game search and scheduled metadata refresh are unavailable. An administrator needs to verify <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code> are correct.",
+    "dbRolePrivileged": "<strong>The database role is a superuser</strong> — Nexorious connects to PostgreSQL as <code>{{role}}</code>, which can run programs on the database host, so restoring a crafted backup file could run commands there. <fix>How to fix this</fix>"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "library": "Library",
+    "wishlist": "Wishlist",
+    "addGame": "Add Game",
+    "sync": "Sync",
+    "tags": "Tags",
+    "planning": "Planning",
+    "libraryHealth": "Library Health",
+    "importExport": "Import / Export",
+    "help": "Help",
+    "administration": "Administration",
+    "adminDashboard": "Admin Dashboard",
+    "userManagement": "User Management",
+    "activity": "Activity",
+    "maintenance": "Maintenance",
+    "backupRestore": "Backup / Restore",
+    "adminGuide": "Admin Guide"
+  },
+  "account": {
+    "heading": "Account",
+    "profile": "Profile",
+    "signOut": "Sign out"
+  },
+  "mobileNav": {
+    "toggleMenu": "Toggle menu"
+  },
+  "versionFooter": {
+    "version": "Version: {{version}}",
+    "github": "GitHub",
+    "updateAvailable": "A newer version is available"
+  },
+  "whatsNew": {
+    "title": "What's new",
+    "fullTitle": "Full changelog",
+    "unseen": "new changelog entries",
+    "unavailable": "The changelog is unavailable for this build.",
+    "upToDate": "You're up to date — nothing new since you last looked.",
+    "viewFull": "View full changelog"
+  },
+  "docs": {
+    "onThisPage": "On this page"
+  },
+  "help": {
+    "forbidden": "You are not authorized to view this guide.",
+    "notFound": "That guide could not be found.",
+    "loadFailed": "Something went wrong loading this guide."
+  },
+  "starRating": {
+    "rated": "Rated {{value}} out of 5 stars",
+    "notRated": "Not rated",
+    "none": "none",
+    "instructions": "Rate from 1 to 5 stars. Current rating: {{current}}. Use arrow keys to navigate, Enter to select.",
+    "instructionsClearable": "Rate from 1 to 5 stars. Current rating: {{current}}. Use arrow keys to navigate, Enter to select, 0 to clear.",
+    "star_one": "{{count}} star",
+    "star_other": "{{count}} stars",
+    "short": "({{value}}/5)"
+  },
+  "pagination": {
+    "label": "pagination",
+    "previous": "Previous",
+    "previousLabel": "Go to previous page",
+    "next": "Next",
+    "nextLabel": "Go to next page",
+    "morePages": "More pages"
+  },
+  "platformSelector": {
+    "remove": "Remove {{name}}",
+    "removeWithStorefront": "Remove {{name}} / {{storefront}}",
+    "removeUnknown": "Remove platform",
+    "removeUnknownWithStorefront": "Remove platform / {{storefront}}",
+    "changeStorefront": "Change storefront: {{name}}",
+    "selectStorefront": "Select storefront",
+    "searchStorefronts": "Search storefronts...",
+    "noStorefrontsFound": "No storefronts found",
+    "noStorefront": "No storefront",
+    "changePlatform": "Change platform: {{name}}",
+    "selectPlatform": "Select platform...",
+    "searchPlatforms": "Search platforms...",
+    "noPlatformsFound": "No platforms found",
+    "platforms": "Platforms",
+    "addPlatform": "Add platform",
+    "noPlatformsAvailable": "No platforms available",
+    "storefrontLabel": "Storefront:",
+    "addStorefront": "Add another storefront"
+  },
+  "tagSelector": {
+    "removeTag": "Remove tag {{name}}",
+    "selectTags": "Select tags",
+    "placeholder": "Select tags...",
+    "more_one": "+{{count}} more",
+    "more_other": "+{{count}} more",
+    "search": "Search tags...",
+    "selectedOf_one": "{{count}} of {{total}} selected",
+    "selectedOf_other": "{{count}} of {{total}} selected",
+    "selectedOfMax_one": "{{count}} of {{total}} selected (max {{max}})",
+    "selectedOfMax_other": "{{count}} of {{total}} selected (max {{max}})",
+    "all": "All",
+    "none": "None",
+    "createNew": "Create new",
+    "create": "Create \"{{name}}\"",
+    "noTags": "No tags available",
+    "typeToCreate": "Type to create a new tag",
+    "noMatch": "No tags matching \"{{query}}\"",
+    "tags": "Tags",
+    "createFirst": "Create some tags first to use them here.",
+    "selectAll": "Select All",
+    "clear": "Clear",
+    "selectedHeading": "Selected ({{count}})",
+    "availableHeading": "Available ({{count}})",
+    "gameCount_one": "{{count}} game",
+    "gameCount_other": "{{count}} games"
+  },
+  "notesEditor": {
+    "placeholder": "Write something...",
+    "bold": "Bold (Ctrl+B)",
+    "italic": "Italic (Ctrl+I)",
+    "strikethrough": "Strikethrough",
+    "paragraph": "Paragraph",
+    "heading1": "Heading 1",
+    "heading2": "Heading 2",
+    "heading3": "Heading 3",
+    "bulletList": "Bullet list",
+    "numberedList": "Numbered list"
+  },
+  "multiSelectFilter": {
+    "withCount": "{{label}} ({{count}})",
+    "noOptions": "No options available"
+  },
+  "colorPicker": {
+    "select": "Select color {{color}}"
+  }
+}

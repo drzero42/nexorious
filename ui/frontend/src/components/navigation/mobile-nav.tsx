@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { Menu, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -9,6 +10,7 @@ import { useNavItems, NavLink, NavSectionCollapsible } from './index';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
 export function MobileNav() {
+  const { t } = useTranslation('shell');
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const { mainItems, adminSection } = useNavItems();
@@ -30,7 +32,7 @@ export function MobileNav() {
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">
               <Menu className="h-5 w-5" />
-              <span className="sr-only">Toggle menu</span>
+              <span className="sr-only">{t('mobileNav.toggleMenu')}</span>
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="flex w-72 flex-col gap-0 p-0">
@@ -38,7 +40,7 @@ export function MobileNav() {
               <SheetTitle>
                 <Link to="/games" onClick={handleNavigate} className="flex items-center gap-2">
                   <img src="/logo.svg" alt="" className="h-7 w-7" />
-                  Nexorious
+                  {t('appName')}
                 </Link>
               </SheetTitle>
             </SheetHeader>
@@ -63,7 +65,7 @@ export function MobileNav() {
               {/* Account section */}
               <div className="mt-6 pt-4 border-t">
                 <p className="px-3 mb-2 text-xs font-semibold uppercase text-muted-foreground">
-                  Account
+                  {t('account.heading')}
                 </p>
                 <ul className="space-y-1">
                   <li>
@@ -86,7 +88,7 @@ export function MobileNav() {
                       className="flex w-full items-center gap-2 px-3 py-2 rounded-md hover:bg-muted transition-colors text-left"
                     >
                       <LogOut className="h-4 w-4" />
-                      <span>Sign out</span>
+                      <span>{t('account.signOut')}</span>
                     </button>
                   </li>
                 </ul>
@@ -97,7 +99,7 @@ export function MobileNav() {
 
         <Link to="/games" className="flex items-center gap-2 font-bold text-lg">
           <img src="/logo.svg" alt="" className="h-7 w-7" />
-          Nexorious
+          {t('appName')}
         </Link>
       </div>
 

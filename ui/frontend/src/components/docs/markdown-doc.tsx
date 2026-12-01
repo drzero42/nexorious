@@ -3,6 +3,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { resolveDocHref } from '@/lib/doc-links';
 
 interface TocEntry {
@@ -63,6 +64,7 @@ function makeDocLink(
 }
 
 export function MarkdownDoc({ slug, markdown }: { slug: string; markdown: string }) {
+  const { t } = useTranslation('shell');
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
@@ -99,10 +101,10 @@ export function MarkdownDoc({ slug, markdown }: { slug: string; markdown: string
     <div className="flex gap-8">
       {toc.length > 0 && (
         <nav
-          aria-label="On this page"
+          aria-label={t('docs.onThisPage')}
           className="hidden lg:block w-56 shrink-0 sticky top-6 self-start text-sm"
         >
-          <p className="mb-2 font-medium text-muted-foreground">On this page</p>
+          <p className="mb-2 font-medium text-muted-foreground">{t('docs.onThisPage')}</p>
           <ul className="space-y-1">
             {toc.map((e) => (
               <li key={e.id} className={e.level === 3 ? 'pl-3' : ''}>

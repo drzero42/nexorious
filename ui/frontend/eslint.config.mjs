@@ -10,7 +10,22 @@ import i18next from 'eslint-plugin-i18next';
 // its own paths as it is converted; the rule then flags literal text in their
 // JSX. It does not see toasts, validation messages, label maps or template
 // literals, so check those by reading the code.
-const i18nConvertedFiles = ['src/components/profile/preferences-section.tsx'];
+const i18nConvertedFiles = [
+  'src/components/profile/preferences-section.tsx',
+  // Shell and sign-in (#1567).
+  'src/routes/__root.tsx',
+  'src/routes/_public.tsx',
+  'src/routes/_public/**/*.tsx',
+  'src/routes/_authenticated.tsx',
+  'src/routes/index.tsx',
+  'src/routes/_authenticated/help/**/*.tsx',
+  'src/components/navigation/**/*.tsx',
+  'src/components/theme/**/*.tsx',
+  'src/components/ui/**/*.tsx',
+  'src/components/docs/**/*.tsx',
+  'src/components/route-guard.tsx',
+  'src/providers/auth-provider.tsx',
+];
 
 export default defineConfig([
   globalIgnores(['dist/**', 'coverage/**']),
@@ -49,6 +64,8 @@ export default defineConfig([
   },
   {
     files: i18nConvertedFiles,
+    // Tests render fixture text that is not interface text.
+    ignores: ['**/*.test.tsx'],
     plugins: { i18next },
     rules: {
       // JSX text, plus only the attributes that carry interface text: other

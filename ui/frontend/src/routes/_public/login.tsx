@@ -1,18 +1,21 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/providers';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_public/login')({
-  head: () => ({ meta: [{ title: 'Login | Nexorious' }] }),
+  head: () => ({ meta: [{ title: i18n.t('login.pageTitle', { ns: 'shell' }) }] }),
   component: LoginPage,
 });
 
 function LoginPage() {
+  const { t } = useTranslation('shell');
   const navigate = useNavigate();
   const { login, isAuthenticated, isLoading, error, clearError } = useAuth();
   const [username, setUsername] = useState('');
@@ -46,7 +49,7 @@ function LoginPage() {
     return (
       <Card className="w-full max-w-sm">
         <CardContent className="flex items-center justify-center p-6">
-          <div className="text-muted-foreground">Loading...</div>
+          <div className="text-muted-foreground">{t('loading', { ns: 'common' })}</div>
         </CardContent>
       </Card>
     );
@@ -61,8 +64,8 @@ function LoginPage() {
     <Card className="w-full max-w-sm">
       <CardHeader className="space-y-2 text-center">
         <img src="/logo.svg" alt="" className="mx-auto h-14 w-14" />
-        <CardTitle className="text-2xl font-bold">Nexorious</CardTitle>
-        <CardDescription>Sign in to your account to continue</CardDescription>
+        <CardTitle className="text-2xl font-bold">{t('appName')}</CardTitle>
+        <CardDescription>{t('login.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -73,11 +76,11 @@ function LoginPage() {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="username">Username</Label>
+            <Label htmlFor="username">{t('login.username')}</Label>
             <Input
               id="username"
               type="text"
-              placeholder="Enter your username"
+              placeholder={t('login.usernamePlaceholder')}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -88,11 +91,11 @@ function LoginPage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t('login.password')}</Label>
             <Input
               id="password"
               type="password"
-              placeholder="Enter your password"
+              placeholder={t('login.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -106,7 +109,7 @@ function LoginPage() {
             className="w-full"
             disabled={isSubmitting || !username || !password}
           >
-            {isSubmitting ? 'Signing in...' : 'Sign in'}
+            {isSubmitting ? t('login.submitting') : t('login.submit')}
           </Button>
         </form>
       </CardContent>

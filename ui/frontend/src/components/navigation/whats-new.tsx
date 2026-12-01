@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,6 +13,7 @@ const MarkdownDoc = lazy(() =>
 );
 
 export function WhatsNew() {
+  const { t } = useTranslation('shell');
   const queryClient = useQueryClient();
   const { data: unseen } = useChangelogUnseen();
   const [open, setOpen] = useState(false);
@@ -37,10 +39,10 @@ export function WhatsNew() {
         onClick={openDialog}
         className="inline-flex items-center gap-1 underline hover:text-foreground"
       >
-        What&apos;s new
+        {t('whatsNew.title')}
         {hasUnseen && (
           <span
-            aria-label="new changelog entries"
+            aria-label={t('whatsNew.unseen')}
             className="ml-0.5 inline-block h-2 w-2 rounded-full bg-primary"
           />
         )}
@@ -51,7 +53,7 @@ export function WhatsNew() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-4 w-4" />
-              {showAll ? 'Full changelog' : "What's new"}
+              {showAll ? t('whatsNew.fullTitle') : t('whatsNew.title')}
             </DialogTitle>
           </DialogHeader>
 
@@ -62,13 +64,9 @@ export function WhatsNew() {
               <Skeleton className="h-4 w-5/6" />
             </div>
           ) : !data?.available ? (
-            <p className="text-sm text-muted-foreground">
-              The changelog is unavailable for this build.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('whatsNew.unavailable')}</p>
           ) : data.entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              You&apos;re up to date — nothing new since you last looked.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('whatsNew.upToDate')}</p>
           ) : (
             <Suspense fallback={<Skeleton className="h-24 w-full" />}>
               <MarkdownDoc slug="changelog" markdown={data.markdown} />
@@ -78,7 +76,7 @@ export function WhatsNew() {
           {!showAll && !isLoading && data?.available && (
             <div className="pt-2">
               <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>
-                View full changelog
+                {t('whatsNew.viewFull')}
               </Button>
             </div>
           )}

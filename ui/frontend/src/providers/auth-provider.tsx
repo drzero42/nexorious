@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@/types';
 import * as authApi from '@/api/auth';
@@ -24,7 +25,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation('shell');
+  // The failure itself, not its text: the text is built when shown, so it
+  // follows a language change.
+  const [loginError, setLoginError] = useState<{ cause: unknown } | null>(null);
+  const error = loginError && errorText(loginError.cause, t('login.failed'));
 
   const isAuthenticated = !!user;
 
@@ -46,12 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (username: string, password: string): Promise<void> => {
     setIsLoading(true);
-    setError(null);
+    setLoginError(null);
     try {
       const loggedInUser = await authApi.login(username, password);
       setUser(loggedInUser);
     } catch (err) {
-      setError(errorText(err, 'Login failed'));
+      setLoginError({ cause: err });
       setUser(null);
       throw err;
     } finally {
@@ -71,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // before then gets a 401 and reloads the page, which empties the cache too.
     endSession();
     setUser(null);
-    setError(null);
+    setLoginError(null);
     try {
       await navigate({ to: '/login' });
     } finally {
@@ -79,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [navigate, queryClient]);
 
-  const clearError = useCallback(() => setError(null), []);
+  const clearError = useCallback(() => setLoginError(null), []);
 
   const value: AuthContextValue = {
     user,
