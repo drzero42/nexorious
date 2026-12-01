@@ -1,6 +1,8 @@
-// Package cliclient is a thin HTTP client over the Nexorious /api/auth/*,
-// /api/migrate/*, and /health endpoints used by the CLI to bootstrap an admin,
-// run migrations, and manage an API key.
+// Package cliclient is the HTTP client nexctl and the MCP tools use to reach a
+// Nexorious server's REST API: login, setup and migrations, API keys, games and
+// the library, import and export, Jobs, sync, library health, backups and the
+// changelog. It holds no business rules; operations that combine several calls
+// belong in internal/clientops.
 package cliclient
 
 import (

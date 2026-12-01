@@ -65,24 +65,29 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `cmd/nexctl/` — the REST client binary; its command reference is the package doc (`cmd/nexctl/doc.go`). It talks to the server only over REST (`cliclient`), puts operations shared with MCP in `internal/clientops`, and never links the MCP SDK or `internal/mcptools` (`TestNexctlDoesNotLinkMCPSDK`).
 - `internal/clientops/` — the one implementation of operations both nexctl and MCP run. Never prompts, imports neither cobra nor the MCP SDK.
 - `internal/mcptools/` — the MCP tools at `/api/mcp`, mirroring nexctl's game/pool/tag/sync/doctor trees on `clientops`. Every tool declares its scope in `toolScopes` (`scope.go`), or `addTool` panics.
-- `internal/cliui/`, `internal/cliauth/` — nexctl's terminal helpers, and the login/setup/migrate orchestration.
-- `internal/api/` — Echo route handlers per domain.
+- `internal/cliui/`, `internal/cliauth/`, `internal/clicfg/`, `internal/cliclient/` — nexctl's terminal helpers, the login/setup/migrate orchestration, its local config file, and the REST client nexctl and MCP share. `cliclient` holds no business rules; multi-call operations go in `clientops`.
+- `internal/api/` — Echo route handlers per domain and the request gates in `router.go`. Handlers translate HTTP to the owning modules, never own rules.
 - `internal/db/` — `migrations/` (SQL, see [Migrations](#essential-workflow)) and `models/` (hand-edited Bun structs).
-- `internal/migrate/` — migration state machine and the `/migrate` handlers.
+- `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), and the `/migrate` handlers.
+- `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` writes it, `internal/migrate` reads it, and no migration runs while it says restoring.
 - `internal/joblifecycle/` — the **only** writer of `jobs.status`, `job_items.status`, `dispatch_complete` and `river_job_id`, and the creator of Jobs, items and their River jobs (spec: `docs/job-lifecycle.md`). Imports neither `internal/worker/tasks` nor `internal/api`.
-- `internal/worker/tasks/` — River workers (sync, import, export, metadata refresh); kinds register with the lifecycle in `tasks.RegisterLifecycleKinds`.
+- `internal/worker/tasks/` — River workers (sync, import, export, metadata and store-link refresh); every Job kind registers with the lifecycle in `tasks.RegisterLifecycleKinds`.
 - `internal/scheduler/` — periodic River jobs (`BuildPeriodicJobs`).
 - `internal/services/` — IGDB client, storefront clients, game matching, platform resolution.
 - `internal/usergame/` — the **only** place user games are mutated: API, sync and import all call its operations.
 - `internal/externalgame/` — the **only** non-test code that writes `external_games` / `external_game_platforms` or row-locks them, and the one definition of editions (ADR 0008, ADR 0009). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces the write and import rules, not the locks.
 - `internal/storefront/` — owns a storefront Connection (`user_sync_configs.storefront_credentials`): its stored shape, connecting and disconnecting it, storing and loading it, and building the library adapter from it, and its store links (ADR 0010). Read and write the stored sign-in through it: `guard_test.go` fails on a string literal naming the column outside it, and on the module importing `internal/api`, `internal/worker/tasks` or `internal/joblifecycle`.
 - `internal/librarysmells/` — library health: the Checks and their fixes, which go through `internal/usergame`.
-- `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go`.
+- `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
 - `internal/filter/` — Bun query builder for user-game list filters.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).
-- `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/backup/` — env config, shared enums, Echo middleware, backup orchestration.
-- `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages.
+- `internal/backup/` — backup and restore. Every operation runs under the service lock, and a restore always ends by restarting the process.
+- `internal/notify/` — notification events: the event-type registry, emitting an event (`Emit`, or `EmitTx` in the caller's transaction) and delivering it to subscribed channels.
+- `internal/logging/`, `internal/observability/` — the slog handler, `Key*` constants and error categories ([docs/logging-conventions.md](docs/logging-conventions.md)), and the OpenTelemetry metrics and tracing setup.
+- `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/crypto/`, `internal/dbutil/` — env config, shared enums, maintenance-mode middleware, at-rest encryption of secrets, and SQL `LIKE` escaping.
+- `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
+- `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).
 
 ## Architecture
