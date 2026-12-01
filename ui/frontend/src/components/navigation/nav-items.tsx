@@ -16,11 +16,13 @@ import {
   BookOpen,
   Stethoscope,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { NavItem, NavSection } from './types';
 import { usePendingReviewCount } from '@/hooks/use-jobs';
 import { useImportSources, useSmellSummary } from '@/hooks';
 
 export function useNavItems() {
+  const { t } = useTranslation('shell');
   const { data: reviewData } = usePendingReviewCount();
   const { data: importSources } = useImportSources();
   // Split the pending-review backlog by surface: registry-backed import sources
@@ -40,91 +42,91 @@ export function useNavItems() {
   const mainItems: NavItem[] = [
     {
       href: '/dashboard',
-      label: 'Dashboard',
+      label: t('nav.dashboard'),
       icon: <LayoutDashboard className="h-4 w-4" />,
     },
     {
       href: '/games',
-      label: 'Library',
+      label: t('nav.library'),
       icon: <Library className="h-4 w-4" />,
     },
     {
       href: '/wishlist',
-      label: 'Wishlist',
+      label: t('nav.wishlist'),
       icon: <Heart className="h-4 w-4" />,
     },
     {
       href: '/games/add',
-      label: 'Add Game',
+      label: t('nav.addGame'),
       icon: <Plus className="h-4 w-4" />,
     },
     {
       href: '/sync',
-      label: 'Sync',
+      label: t('nav.sync'),
       icon: <RefreshCw className="h-4 w-4" />,
       badge: syncReviewCount,
     },
     {
       href: '/tags',
-      label: 'Tags',
+      label: t('nav.tags'),
       icon: <Tag className="h-4 w-4" />,
     },
     {
       href: '/pools',
-      label: 'Planning',
+      label: t('nav.planning'),
       icon: <ListChecks className="h-4 w-4" />,
     },
     {
       href: '/library-health',
-      label: 'Library Health',
+      label: t('nav.libraryHealth'),
       icon: <Stethoscope className="h-4 w-4" />,
       badge: inconsistencyCount,
     },
     {
       href: '/import-export',
-      label: 'Import / Export',
+      label: t('nav.importExport'),
       icon: <ArrowLeftRight className="h-4 w-4" />,
       badge: importReviewCount,
     },
     {
       href: '/help/user-guide',
-      label: 'Help',
+      label: t('nav.help'),
       icon: <HelpCircle className="h-4 w-4" />,
     },
   ];
 
   const adminSection: NavSection = {
-    label: 'Administration',
+    label: t('nav.administration'),
     icon: <Shield className="h-4 w-4" />,
     items: [
       {
         href: '/admin',
-        label: 'Admin Dashboard',
+        label: t('nav.adminDashboard'),
         icon: <LayoutDashboard className="h-4 w-4" />,
       },
       {
         href: '/admin/users',
-        label: 'User Management',
+        label: t('nav.userManagement'),
         icon: <Users className="h-4 w-4" />,
       },
       {
         href: '/admin/activity',
-        label: 'Activity',
+        label: t('nav.activity'),
         icon: <Activity className="h-4 w-4" />,
       },
       {
         href: '/admin/maintenance',
-        label: 'Maintenance',
+        label: t('nav.maintenance'),
         icon: <Wrench className="h-4 w-4" />,
       },
       {
         href: '/admin/backups',
-        label: 'Backup / Restore',
+        label: t('nav.backupRestore'),
         icon: <DatabaseBackup className="h-4 w-4" />,
       },
       {
         href: '/help/admin-guide',
-        label: 'Admin Guide',
+        label: t('nav.adminGuide'),
         icon: <BookOpen className="h-4 w-4" />,
       },
     ],

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
+import { Trans, useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { RouteGuard } from '@/components/route-guard';
 import { ThemeSync } from '@/components/theme/theme-sync';
@@ -27,7 +28,11 @@ function useInvalidateGamesOnImportComplete() {
   useJobCompletionEffect(importStatus?.activeJobId, onImportComplete);
 }
 
+// The markup the warning banners' catalog text may use.
+const bannerMarkup = { strong: <strong />, code: <code className="font-mono" /> };
+
 export function AuthenticatedLayout() {
+  const { t } = useTranslation('shell');
   useInvalidateGamesOnImportComplete();
   const { data: health } = useHealthStatus();
   const { user } = useAuth();
@@ -47,10 +52,7 @@ export function AuthenticatedLayout() {
               role="alert"
               className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
             >
-              <strong>IGDB is not configured</strong> — game search and scheduled metadata refresh
-              are unavailable. An administrator needs to set{' '}
-              <code className="font-mono">IGDB_CLIENT_ID</code> and{' '}
-              <code className="font-mono">IGDB_CLIENT_SECRET</code>.
+              <Trans t={t} i18nKey="banners.igdbNotConfigured" components={bannerMarkup} />
             </div>
           )}
           {health?.igdb_status === 'invalid_credentials' && (
@@ -58,10 +60,7 @@ export function AuthenticatedLayout() {
               role="alert"
               className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
             >
-              <strong>IGDB credentials are invalid</strong> — game search and scheduled metadata
-              refresh are unavailable. An administrator needs to verify{' '}
-              <code className="font-mono">IGDB_CLIENT_ID</code> and{' '}
-              <code className="font-mono">IGDB_CLIENT_SECRET</code> are correct.
+              <Trans t={t} i18nKey="banners.igdbInvalidCredentials" components={bannerMarkup} />
             </div>
           )}
           {privilegedDbRole && (
@@ -69,17 +68,22 @@ export function AuthenticatedLayout() {
               role="alert"
               className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
             >
-              <strong>The database role is a superuser</strong> — Nexorious connects to PostgreSQL
-              as <code className="font-mono">{privilegedDbRole.role}</code>, which can run programs
-              on the database host, so restoring a crafted backup file could run commands there.{' '}
-              <Link
-                to="/help/$slug"
-                params={{ slug: 'admin-guide' }}
-                hash="fixing-the-database-role-warning"
-                className="underline"
-              >
-                How to fix this
-              </Link>
+              <Trans
+                t={t}
+                i18nKey="banners.dbRolePrivileged"
+                values={{ role: privilegedDbRole.role }}
+                components={{
+                  ...bannerMarkup,
+                  fix: (
+                    <Link
+                      to="/help/$slug"
+                      params={{ slug: 'admin-guide' }}
+                      hash="fixing-the-database-role-warning"
+                      className="underline"
+                    />
+                  ),
+                }}
+              />
             </div>
           )}
           <main className="flex-1 p-6 overflow-auto min-h-0 min-w-0">

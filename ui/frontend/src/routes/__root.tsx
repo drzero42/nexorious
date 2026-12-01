@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { QueryProvider, AuthProvider } from '@/providers';
 import { DocumentTitle, DocumentTitleProvider } from '@/lib/document-title';
 import { takeRestoreOutcome } from '@/lib/server-restart';
+import { i18n } from '@/i18n';
 import '@fontsource/geist-sans/400.css';
 import '@fontsource/geist-sans/700.css';
 import '@fontsource/geist-mono/400.css';
@@ -13,7 +14,7 @@ import '@/styles/globals.css';
 
 export const Route = createRootRoute({
   head: () => ({
-    meta: [{ title: 'Nexorious' }],
+    meta: [{ title: i18n.t('appName', { ns: 'shell' }) }],
   }),
   component: RootComponent,
 });

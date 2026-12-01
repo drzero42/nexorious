@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Star } from 'lucide-react';
 
@@ -31,6 +32,7 @@ export function StarRating({
   className,
   id,
 }: StarRatingProps) {
+  const { t } = useTranslation('shell');
   const [hoveredStar, setHoveredStar] = React.useState<number | null>(null);
   const [focusedIndex, setFocusedIndex] = React.useState<number | null>(null);
 
@@ -122,9 +124,12 @@ export function StarRating({
 
   const getAriaLabel = () => {
     if (readonly) {
-      return value ? `Rated ${value} out of 5 stars` : 'Not rated';
+      return value ? t('starRating.rated', { value }) : t('starRating.notRated');
     }
-    return `Rate from 1 to 5 stars. Current rating: ${value || 'none'}. Use arrow keys to navigate, Enter to select${clearable ? ', 0 to clear' : ''}.`;
+    const current = value ? String(value) : t('starRating.none');
+    return clearable
+      ? t('starRating.instructionsClearable', { current })
+      : t('starRating.instructions', { current });
   };
 
   return (
@@ -157,7 +162,7 @@ export function StarRating({
               tabIndex={-1}
               onClick={() => handleClick(star)}
               onMouseEnter={() => isInteractive && setHoveredStar(star)}
-              aria-label={isInteractive ? `${star} star${star > 1 ? 's' : ''}` : undefined}
+              aria-label={isInteractive ? t('starRating.star', { count: star }) : undefined}
               aria-pressed={!readonly ? value === star : undefined}
               className={cn(
                 'transition-all duration-150 ease-in-out',
@@ -183,7 +188,7 @@ export function StarRating({
 
       {showLabel && (
         <span className={cn('text-muted-foreground ml-2', config.text)}>
-          {value !== null ? `(${value}/5)` : 'Not rated'}
+          {value !== null ? t('starRating.short', { value }) : t('starRating.notRated')}
         </span>
       )}
     </div>

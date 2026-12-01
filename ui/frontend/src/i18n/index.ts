@@ -25,6 +25,12 @@
  *   `cleared_one` / `cleared_other` keys holding `{{count}}`. Never build a
  *   plural with a ternary on the count.
  * - Toasts are ordinary calls: `toast.success(t('…'))` inside the component.
+ * - A sentence with markup in it (`<strong>`, `<code>`, a link) is one
+ *   catalog entry rendered with `<Trans t={t} i18nKey="…" components={…} />`,
+ *   the markup named in the text (`<strong>…</strong>`), so a translation can
+ *   move it. See the warning banners in `routes/_authenticated.tsx`.
+ * - A page title in a route's `head()` is `i18n.t('…', { ns })`. It is read
+ *   on navigation, so after a language change it updates on the next one.
  * - Text defined outside a component is resolved when it is shown, never when
  *   the module loads (the language is not known then, and may change):
  *   - A label map holds keys or the values a key is built from, not text:

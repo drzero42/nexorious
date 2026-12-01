@@ -6,6 +6,7 @@ import * as authApi from '@/api/auth';
 import { ApiErrorException } from '@/api/client';
 import { endSession } from '@/lib/session';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 
 interface AuthContextValue {
   user: User | null;
@@ -51,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const loggedInUser = await authApi.login(username, password);
       setUser(loggedInUser);
     } catch (err) {
-      setError(errorText(err, 'Login failed'));
+      setError(errorText(err, i18n.t('login.failed', { ns: 'shell' })));
       setUser(null);
       throw err;
     } finally {

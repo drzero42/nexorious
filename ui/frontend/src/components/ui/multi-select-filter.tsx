@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,6 +29,7 @@ export function MultiSelectFilter({
   disabled = false,
   className,
 }: MultiSelectFilterProps) {
+  const { t } = useTranslation('shell');
   const [open, setOpen] = React.useState(false);
 
   const handleToggle = (value: string) => {
@@ -38,7 +40,10 @@ export function MultiSelectFilter({
     }
   };
 
-  const displayText = selected.length > 0 ? `${label} (${selected.length})` : label;
+  const displayText =
+    selected.length > 0
+      ? t('multiSelectFilter.withCount', { label, count: selected.length })
+      : label;
 
   return (
     <div className={cn('relative', className)}>
@@ -71,7 +76,7 @@ export function MultiSelectFilter({
         >
           {options.length === 0 ? (
             <div className="py-2 text-center text-sm text-muted-foreground">
-              No options available
+              {t('multiSelectFilter.noOptions')}
             </div>
           ) : (
             <div className="flex flex-col gap-1">

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/providers';
 
 interface RouteGuardProps {
@@ -7,6 +8,7 @@ interface RouteGuardProps {
 }
 
 export function RouteGuard({ children }: RouteGuardProps) {
+  const { t } = useTranslation('shell');
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useAuth();
   // The live region is rendered empty and "Loading" is written into it after
@@ -14,8 +16,8 @@ export function RouteGuard({ children }: RouteGuardProps) {
   // that already exists, and can miss text the region was created with.
   const liveRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (liveRef.current) liveRef.current.textContent = isLoading ? 'Loading' : '';
-  }, [isLoading]);
+    if (liveRef.current) liveRef.current.textContent = isLoading ? t('routeGuard.loading') : '';
+  }, [isLoading, t]);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {

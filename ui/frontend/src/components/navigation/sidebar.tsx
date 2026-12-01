@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { LogOut, User, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,6 +14,7 @@ import { VersionFooter } from './version-footer';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
 export function Sidebar() {
+  const { t } = useTranslation('shell');
   const { user, logout } = useAuth();
   const { mainItems, adminSection } = useNavItems();
   return (
@@ -21,7 +23,7 @@ export function Sidebar() {
       <div className="p-4 border-b">
         <Link to="/games" className="flex items-center gap-2">
           <img src="/logo.svg" alt="" className="h-8 w-8" />
-          <h1 className="text-xl font-bold">Nexorious</h1>
+          <h1 className="text-xl font-bold">{t('appName')}</h1>
         </Link>
       </div>
 
@@ -60,12 +62,12 @@ export function Sidebar() {
             <DropdownMenuItem asChild className="cursor-pointer">
               <Link to="/profile">
                 <User className="mr-2 h-4 w-4" />
-                <span>Profile</span>
+                <span>{t('account.profile')}</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void logout()} className="cursor-pointer">
               <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
+              <span>{t('account.logOut')}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

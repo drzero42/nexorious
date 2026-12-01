@@ -1,4 +1,6 @@
 {
+  "close": "Close",
+  "loading": "Loading...",
   "theme": {
     "system": "System",
     "light": "Light",

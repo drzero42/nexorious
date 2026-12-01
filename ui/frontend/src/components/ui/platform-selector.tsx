@@ -1,4 +1,6 @@
 import * as React from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Monitor, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -48,10 +50,16 @@ function storefrontLabel(platform: Platform | undefined, storefront?: string): s
 }
 
 /** Accessible label for a row's remove control. */
-function removeLabel(platform: Platform | undefined, storefront?: string): string {
-  const name = platform?.display_name ?? 'platform';
-  const sf = storefrontLabel(platform, storefront);
-  return sf ? `Remove ${name} / ${sf}` : `Remove ${name}`;
+function removeLabel(
+  t: TFunction<'shell'>,
+  platform: Platform | undefined,
+  storefront?: string,
+): string {
+  const name = platform?.display_name ?? t('platformSelector.platformFallback');
+  const storefrontName = storefrontLabel(platform, storefront);
+  return storefrontName
+    ? t('platformSelector.removeWithStorefront', { name, storefront: storefrontName })
+    : t('platformSelector.remove', { name });
 }
 
 // ============================================================================
@@ -75,6 +83,7 @@ function StorefrontSelector({
   allowNone = true,
   disabled = false,
 }: StorefrontSelectorProps) {
+  const { t } = useTranslation('shell');
   const [open, setOpen] = React.useState(false);
   const showNone = allowNone || selectedStorefront == null;
   const selected = storefronts.find((s) => s.name === selectedStorefront);
@@ -87,27 +96,31 @@ function StorefrontSelector({
           role="combobox"
           aria-expanded={open}
           aria-label={
-            selected ? `Change storefront: ${selected.display_name}` : 'Select storefront'
+            selected
+              ? t('platformSelector.changeStorefront', { name: selected.display_name })
+              : t('platformSelector.selectStorefront')
           }
           disabled={disabled}
           className={cn('h-8 w-full justify-between text-xs', !selected && 'text-muted-foreground')}
         >
           <span className="flex items-center gap-1.5 min-w-0">
             {selected && <StorefrontIcon storefront={selected} size="sm" decorative />}
-            <span className="truncate">{selected?.display_name ?? 'Select storefront'}</span>
+            <span className="truncate">
+              {selected?.display_name ?? t('platformSelector.selectStorefront')}
+            </span>
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[220px] p-0" align="start">
         <Command>
-          <CommandInput placeholder="Search storefronts..." />
+          <CommandInput placeholder={t('platformSelector.searchStorefronts')} />
           <CommandList>
-            <CommandEmpty>No storefronts found</CommandEmpty>
+            <CommandEmpty>{t('platformSelector.noStorefrontsFound')}</CommandEmpty>
             <CommandGroup>
               {showNone && (
                 <CommandItem
-                  value="No storefront"
+                  value={t('platformSelector.noStorefront')}
                   onSelect={() => {
                     onStorefrontChange(undefined);
                     setOpen(false);
@@ -120,7 +133,7 @@ function StorefrontSelector({
                       selectedStorefront == null ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  No storefront
+                  {t('platformSelector.noStorefront')}
                 </CommandItem>
               )}
               {storefronts.map((storefront) => {
@@ -193,6 +206,7 @@ function PlatformRowEditor({
   onStorefrontChange,
   onRemove,
 }: PlatformRowEditorProps) {
+  const { t } = useTranslation('shell');
   const [open, setOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
 
@@ -220,7 +234,11 @@ function PlatformRowEditor({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            aria-label={platform ? `Change platform: ${platform.display_name}` : placeholder}
+            aria-label={
+              platform
+                ? t('platformSelector.changePlatform', { name: platform.display_name })
+                : placeholder
+            }
             disabled={disabled}
             className={cn('flex-1 justify-between min-w-0', !platform && 'text-muted-foreground')}
           >
@@ -238,15 +256,15 @@ function PlatformRowEditor({
         <PopoverContent className="w-[280px] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Search platforms..."
+              placeholder={t('platformSelector.searchPlatforms')}
               value={searchQuery}
               onValueChange={setSearchQuery}
             />
             <CommandList>
               {filteredPlatforms.length === 0 ? (
-                <CommandEmpty>No platforms found</CommandEmpty>
+                <CommandEmpty>{t('platformSelector.noPlatformsFound')}</CommandEmpty>
               ) : (
-                <CommandGroup heading="Platforms">
+                <CommandGroup heading={t('platformSelector.platforms')}>
                   {filteredPlatforms.map((p) => {
                     const isCurrent = p.name === selection.platform;
                     const itemDisabled = !isCurrent && isPlatformExhausted(p, otherRows);
@@ -296,7 +314,7 @@ function PlatformRowEditor({
         className="shrink-0 h-8 w-8 p-0"
       >
         <X className="h-4 w-4" />
-        <span className="sr-only">{removeLabel(platform, selection.storefront)}</span>
+        <span className="sr-only">{removeLabel(t, platform, selection.storefront)}</span>
       </Button>
     </div>
   );
@@ -307,10 +325,11 @@ export function PlatformSelector({
   availablePlatforms,
   onChange,
   disabled = false,
-  placeholder = 'Select platform...',
+  placeholder,
   className,
   id,
 }: PlatformSelectorProps) {
+  const { t } = useTranslation('shell');
   const handleAddRow = () => {
     if (disabled) return;
     onChange([
@@ -355,7 +374,7 @@ export function PlatformSelector({
               selection={selection}
               allRows={selectedPlatforms}
               availablePlatforms={availablePlatforms}
-              placeholder={placeholder}
+              placeholder={placeholder ?? t('platformSelector.selectPlatform')}
               disabled={disabled}
               onPlatformChange={handlePlatformChange}
               onStorefrontChange={handleStorefrontChange}
@@ -373,7 +392,7 @@ export function PlatformSelector({
         disabled={disabled || availablePlatforms.length === 0 || allExhausted}
       >
         <Plus className="mr-2 h-4 w-4" />
-        Add platform
+        {t('platformSelector.addPlatform')}
       </Button>
     </div>
   );
@@ -403,6 +422,7 @@ export function PlatformSelectorCompact({
   disabled = false,
   className,
 }: PlatformSelectorCompactProps) {
+  const { t } = useTranslation('shell');
   const handleToggle = (platform: Platform) => {
     if (disabled) return;
     const rows = selectedPlatforms.filter((s) => s.platform === platform.name);
@@ -447,7 +467,7 @@ export function PlatformSelectorCompact({
     return (
       <div className={cn('text-center py-8 text-muted-foreground', className)}>
         <Monitor className="w-12 h-12 mx-auto mb-4 text-muted-foreground/50" />
-        <p className="text-sm">No platforms available</p>
+        <p className="text-sm">{t('platformSelector.noPlatformsAvailable')}</p>
       </div>
     );
   }
@@ -487,7 +507,9 @@ export function PlatformSelectorCompact({
               <div className="mt-2 ml-7 space-y-2">
                 {rows.map((row) => (
                   <div key={row.key} className="flex items-center gap-2">
-                    <Label className="text-xs text-muted-foreground">Storefront:</Label>
+                    <Label className="text-xs text-muted-foreground">
+                      {t('platformSelector.storefrontLabel')}
+                    </Label>
                     <StorefrontSelector
                       storefronts={availableStorefronts(platform, selectedPlatforms, row.key)}
                       allowNone={
@@ -507,7 +529,7 @@ export function PlatformSelectorCompact({
                         className="h-7 w-7 p-0"
                       >
                         <X className="h-3.5 w-3.5" />
-                        <span className="sr-only">{removeLabel(platform, row.storefront)}</span>
+                        <span className="sr-only">{removeLabel(t, platform, row.storefront)}</span>
                       </Button>
                     )}
                   </div>
@@ -522,7 +544,7 @@ export function PlatformSelectorCompact({
                     className="h-7 text-xs text-primary"
                   >
                     <Plus className="mr-1 h-3.5 w-3.5" />
-                    Add another storefront
+                    {t('platformSelector.addStorefront')}
                   </Button>
                 )}
               </div>

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { useDoc } from '@/hooks';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiErrorException } from '@/api/client';
@@ -27,6 +28,7 @@ function DocSkeleton() {
 }
 
 function HelpDocPage() {
+  const { t } = useTranslation('shell');
   const { slug } = Route.useParams();
   const { data, isLoading, error } = useDoc(slug);
 
@@ -38,10 +40,10 @@ function HelpDocPage() {
     const status = error instanceof ApiErrorException ? error.status : 0;
     const message =
       status === 403
-        ? 'You are not authorized to view this guide.'
+        ? t('help.forbidden')
         : status === 404
-          ? 'That guide could not be found.'
-          : 'Something went wrong loading this guide.';
+          ? t('help.notFound')
+          : t('help.loadFailed');
     return (
       <div className="mx-auto max-w-5xl p-6">
         <p className="text-muted-foreground">{message}</p>

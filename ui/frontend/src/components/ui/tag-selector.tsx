@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Plus, Search, Tag as TagIcon, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ interface TagBadgeProps {
 }
 
 export function TagBadge({ tag, onRemove, size = 'md', className }: TagBadgeProps) {
+  const { t } = useTranslation('shell');
   const bgColor = tag.color ?? DEFAULT_TAG_COLOR;
   const textColor = getTextColor(bgColor);
   const sizeClasses = size === 'sm' ? 'text-xs px-2 py-0.5' : 'text-sm px-2.5 py-1';
@@ -77,7 +79,7 @@ export function TagBadge({ tag, onRemove, size = 'md', className }: TagBadgeProp
             onRemove();
           }}
           className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-white/20 focus:outline-none focus:ring-1 focus:ring-white/50 transition-colors"
-          aria-label={`Remove tag ${tag.name}`}
+          aria-label={t('tagSelector.removeTag', { name: tag.name })}
         >
           <X className="h-2.5 w-2.5" />
         </button>
@@ -121,13 +123,14 @@ export function TagSelector({
   onChange,
   onCreateTag,
   disabled = false,
-  placeholder = 'Select tags...',
+  placeholder,
   allowCreate = false,
   showGameCounts = true,
   maxSelection,
   className,
   id,
 }: TagSelectorProps) {
+  const { t } = useTranslation('shell');
   const [open, setOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
 
@@ -202,7 +205,7 @@ export function TagSelector({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            aria-label="Select tags"
+            aria-label={t('tagSelector.selectTags')}
             disabled={disabled}
             className={cn(
               'w-full justify-between min-h-[40px] h-auto py-2',
@@ -219,14 +222,14 @@ export function TagSelector({
                       <TagBadge key={tag.id} tag={tag} size="sm" />
                     ))}
                     <Badge variant="secondary" className="text-xs">
-                      +{selectedTags.length - 2} more
+                      {t('tagSelector.more', { count: selectedTags.length - 2 })}
                     </Badge>
                   </>
                 )
               ) : (
                 <span className="flex items-center gap-2">
                   <TagIcon className="h-4 w-4" />
-                  {placeholder}
+                  {placeholder ?? t('tagSelector.placeholder')}
                 </span>
               )}
             </div>
@@ -236,7 +239,7 @@ export function TagSelector({
         <PopoverContent className="w-[300px] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Search tags..."
+              placeholder={t('tagSelector.search')}
               value={searchQuery}
               onValueChange={setSearchQuery}
             />
@@ -245,8 +248,16 @@ export function TagSelector({
               <CommandGroup>
                 <div className="flex items-center justify-between px-2 py-1.5 text-xs text-muted-foreground">
                   <span>
-                    {selectedTagIds.length} of {filteredTags.length} selected
-                    {maxSelection && ` (max ${maxSelection})`}
+                    {maxSelection
+                      ? t('tagSelector.selectedOfMax', {
+                          count: selectedTagIds.length,
+                          total: filteredTags.length,
+                          max: maxSelection,
+                        })
+                      : t('tagSelector.selectedOf', {
+                          count: selectedTagIds.length,
+                          total: filteredTags.length,
+                        })}
                   </span>
                   <div className="flex gap-2">
                     <button
@@ -255,7 +266,7 @@ export function TagSelector({
                       disabled={disabled || isMaxReached}
                       className="text-primary hover:text-primary/80 disabled:text-muted-foreground disabled:cursor-not-allowed"
                     >
-                      All
+                      {t('tagSelector.all')}
                     </button>
                     <span className="text-muted-foreground/50">|</span>
                     <button
@@ -264,7 +275,7 @@ export function TagSelector({
                       disabled={disabled || selectedTagIds.length === 0}
                       className="text-primary hover:text-primary/80 disabled:text-muted-foreground disabled:cursor-not-allowed"
                     >
-                      None
+                      {t('tagSelector.none')}
                     </button>
                   </div>
                 </div>
@@ -275,10 +286,10 @@ export function TagSelector({
               {/* Create new tag option */}
               {canCreateNewTag && onCreateTag && (
                 <>
-                  <CommandGroup heading="Create new">
+                  <CommandGroup heading={t('tagSelector.createNew')}>
                     <CommandItem onSelect={handleCreateTag} className="cursor-pointer">
                       <Plus className="mr-2 h-4 w-4" />
-                      Create &quot;{searchQuery.trim()}&quot;
+                      {t('tagSelector.create', { name: searchQuery.trim() })}
                     </CommandItem>
                   </CommandGroup>
                   <CommandSeparator />
@@ -291,22 +302,24 @@ export function TagSelector({
                   {availableTags.length === 0 ? (
                     <div className="flex flex-col items-center gap-2 py-4">
                       <TagIcon className="h-8 w-8 text-muted-foreground/50" />
-                      <p className="text-sm text-muted-foreground">No tags available</p>
+                      <p className="text-sm text-muted-foreground">{t('tagSelector.noTags')}</p>
                       {allowCreate && (
-                        <p className="text-xs text-muted-foreground">Type to create a new tag</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t('tagSelector.typeToCreate')}
+                        </p>
                       )}
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-2 py-4">
                       <Search className="h-6 w-6 text-muted-foreground/50" />
                       <p className="text-sm text-muted-foreground">
-                        No tags matching &quot;{searchQuery}&quot;
+                        {t('tagSelector.noMatch', { query: searchQuery })}
                       </p>
                     </div>
                   )}
                 </CommandEmpty>
               ) : (
-                <CommandGroup heading="Tags">
+                <CommandGroup heading={t('tagSelector.tags')}>
                   {filteredTags.map((tag) => {
                     const isSelected = selectedTagIds.includes(tag.id);
                     const isDisabledItem = !isSelected && isMaxReached;
@@ -399,6 +412,7 @@ export function TagSelectorCompact({
   disabled = false,
   className,
 }: TagSelectorCompactProps) {
+  const { t } = useTranslation('shell');
   const [searchQuery, setSearchQuery] = React.useState('');
 
   // Filter available tags based on search
@@ -438,8 +452,8 @@ export function TagSelectorCompact({
     return (
       <div className={cn('text-center py-8 text-muted-foreground', className)}>
         <TagIcon className="w-12 h-12 mx-auto mb-4 text-muted-foreground/50" />
-        <p className="text-sm">No tags available</p>
-        <p className="text-xs mt-1">Create some tags first to use them here.</p>
+        <p className="text-sm">{t('tagSelector.noTags')}</p>
+        <p className="text-xs mt-1">{t('tagSelector.createFirst')}</p>
       </div>
     );
   }
@@ -458,7 +472,7 @@ export function TagSelectorCompact({
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               'disabled:cursor-not-allowed disabled:opacity-50',
             )}
-            placeholder="Search tags..."
+            placeholder={t('tagSelector.search')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             disabled={disabled}
@@ -467,7 +481,10 @@ export function TagSelectorCompact({
 
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
-            {selectedTags.length} of {filteredTags.length} selected
+            {t('tagSelector.selectedOf', {
+              count: selectedTags.length,
+              total: filteredTags.length,
+            })}
           </span>
           <div className="flex gap-2">
             <button
@@ -476,7 +493,7 @@ export function TagSelectorCompact({
               disabled={disabled}
               className="text-xs text-primary hover:text-primary/80 font-medium disabled:text-muted-foreground disabled:cursor-not-allowed"
             >
-              Select All
+              {t('tagSelector.selectAll')}
             </button>
             <span className="text-muted-foreground/50">|</span>
             <button
@@ -485,7 +502,7 @@ export function TagSelectorCompact({
               disabled={disabled || selectedTagIds.length === 0}
               className="text-xs text-primary hover:text-primary/80 font-medium disabled:text-muted-foreground disabled:cursor-not-allowed"
             >
-              Clear
+              {t('tagSelector.clear')}
             </button>
           </div>
         </div>
@@ -494,7 +511,7 @@ export function TagSelectorCompact({
       {filteredTags.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground">
           <Search className="w-8 h-8 mx-auto mb-2 text-muted-foreground/50" />
-          <p className="text-sm">No tags matching &quot;{searchQuery}&quot;</p>
+          <p className="text-sm">{t('tagSelector.noMatch', { query: searchQuery })}</p>
         </div>
       ) : (
         <div className="max-h-96 overflow-y-auto pr-1 space-y-4">
@@ -503,7 +520,7 @@ export function TagSelectorCompact({
             <div>
               <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
                 <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
-                Selected ({selectedTags.length})
+                {t('tagSelector.selectedHeading', { count: selectedTags.length })}
               </h4>
               <div className="space-y-2">
                 {selectedTags.map((tag) => (
@@ -524,7 +541,7 @@ export function TagSelectorCompact({
             <div>
               <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
                 <TagIcon className="w-4 h-4 text-muted-foreground" />
-                Available ({unselectedTags.length})
+                {t('tagSelector.availableHeading', { count: unselectedTags.length })}
               </h4>
               <div className="space-y-2">
                 {unselectedTags.map((tag) => (
@@ -553,6 +570,7 @@ interface TagListItemProps {
 }
 
 function TagListItem({ tag, isSelected, disabled, onToggle }: TagListItemProps) {
+  const { t } = useTranslation('shell');
   return (
     <label
       className={cn(
@@ -581,7 +599,7 @@ function TagListItem({ tag, isSelected, disabled, onToggle }: TagListItemProps) 
       </div>
       {tag.game_count !== undefined && tag.game_count > 0 && (
         <span className="text-xs text-muted-foreground flex-shrink-0">
-          {tag.game_count} game{tag.game_count !== 1 ? 's' : ''}
+          {t('tagSelector.gameCount', { count: tag.game_count })}
         </span>
       )}
     </label>

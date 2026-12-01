@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 
 /** Predefined color palette shared by tags and pools. */
@@ -29,6 +30,7 @@ export function ColorPicker({
   value: string;
   onChange: (color: string) => void;
 }) {
+  const { t } = useTranslation('shell');
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
@@ -51,7 +53,7 @@ export function ColorPicker({
             }`}
             style={{ backgroundColor: color }}
             onClick={() => onChange(color)}
-            aria-label={`Select color ${color}`}
+            aria-label={t('colorPicker.select', { color })}
           />
         ))}
       </div>
