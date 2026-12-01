@@ -89,7 +89,7 @@ export function SyncServiceCard({
                 variant="outline"
                 className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
               >
-                {t('serviceCard.connected')}
+                {t('connection.connected')}
               </Badge>
             ) : (
               <Badge variant="muted">{t('serviceCard.notConfigured')}</Badge>

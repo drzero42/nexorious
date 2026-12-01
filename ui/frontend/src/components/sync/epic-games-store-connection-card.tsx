@@ -25,6 +25,11 @@ import {
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront names shown in this card's text: the full name, and the short form
+// some sentences use.
+const SERVICE = 'Epic Games Store';
+const SERVICE_SHORT = 'Epic Games';
+
 const epicGamesStoreAuthCodeSchema = z.object({
   authCode: z
     .string()
@@ -70,15 +75,12 @@ export function EpicGamesStoreConnectionCard({
     try {
       const result = await connectMutation.mutateAsync(data.authCode);
       toast.success(
-        t('connection.connectedAsToast', { service: 'Epic Games', name: result.displayName }),
+        t('connection.connectedAsToast', { service: SERVICE_SHORT, name: result.displayName }),
       );
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = errorText(
-        err,
-        t('connection.connectFailed', { service: 'Epic Games Store' }),
-      );
+      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
       setError('authCode', { message });
       toast.error(message);
     }
@@ -87,12 +89,10 @@ export function EpicGamesStoreConnectionCard({
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: 'Epic Games Store' }));
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(
-        errorText(err, t('connection.disconnectFailed', { service: 'Epic Games Store' })),
-      );
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
@@ -106,7 +106,7 @@ export function EpicGamesStoreConnectionCard({
         <Trans
           t={t}
           i18nKey="connection.noPlaytime"
-          values={{ service: 'Epic Games Store' }}
+          values={{ service: SERVICE }}
           components={markup}
         />
       </AlertDescription>
@@ -117,11 +117,11 @@ export function EpicGamesStoreConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: 'Epic Games Store' })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? t('connection.connectedDescription', { service: 'Epic Games Store' })
-              : t('connection.connectDescription', { service: 'Epic Games Store' })}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -129,16 +129,14 @@ export function EpicGamesStoreConnectionCard({
         {isDisabled ? (
           <Alert>
             <Info className="h-4 w-4" />
-            <AlertDescription>
-              {t('connection.disabled', { service: 'Epic Games Store' })}
-            </AlertDescription>
+            <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
           </Alert>
         ) : isConfigured && !resolvedCredentialsError ? (
           <div className="space-y-4">
             <ConnectedSummary name={displayName} />
             {playtimeNote}
             <DisconnectDialog
-              serviceLabel="Epic Games Store"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />
@@ -147,8 +145,8 @@ export function EpicGamesStoreConnectionCard({
           <div className="space-y-4">
             {resolvedCredentialsError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: 'Epic Games' })}
-                description={t('connection.reauthorize', { service: 'Epic Games' })}
+                title={t('connection.credentialsInvalid', { service: SERVICE_SHORT })}
+                description={t('connection.reauthorize', { service: SERVICE_SHORT })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -175,11 +173,11 @@ export function EpicGamesStoreConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: 'Epic Games' }}
+                        values={{ service: SERVICE_SHORT }}
                         components={helpMarkup(EPIC_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: 'Epic Games' })}</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE_SHORT })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.epic.jsonResponse" components={markup} />
                     </li>
@@ -196,7 +194,7 @@ export function EpicGamesStoreConnectionCard({
                 idleLabel={
                   resolvedCredentialsError
                     ? t('connection.reconfigure')
-                    : t('connection.connect', { service: 'Epic Games Store' })
+                    : t('connection.connect', { service: SERVICE })
                 }
                 pendingLabel={
                   resolvedCredentialsError

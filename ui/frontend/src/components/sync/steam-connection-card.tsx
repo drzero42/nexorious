@@ -19,6 +19,9 @@ import {
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront name shown in this card's text.
+const SERVICE = 'Steam';
+
 const steamCredentialsSchema = z.object({
   steamId: z
     .string()
@@ -111,20 +114,20 @@ export function SteamConnectionCard({
 
       // Credentials are persisted server-side by the verify step (into the
       // encrypted user_sync_configs blob); no client-side profile write needed.
-      toast.success(t('connection.connectedToast', { service: 'Steam' }));
+      toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.connectFailed', { service: 'Steam' })));
+      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
     }
   };
 
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: 'Steam' }));
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: 'Steam' })));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
@@ -136,11 +139,11 @@ export function SteamConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: 'Steam' })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? t('connection.connectedDescription', { service: 'Steam' })
-              : t('connection.connectDescription', { service: 'Steam' })}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -149,7 +152,7 @@ export function SteamConnectionCard({
           <div className="space-y-4">
             <ConnectedSummary name={steamUsername || verifiedUsername || undefined} />
             <DisconnectDialog
-              serviceLabel="Steam"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />
@@ -158,7 +161,7 @@ export function SteamConnectionCard({
           <div className="space-y-4">
             {credentialsError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: 'Steam' })}
+                title={t('connection.credentialsInvalid', { service: SERVICE })}
                 description={t('cards.steam.reenter')}
               />
             )}
@@ -234,7 +237,7 @@ export function SteamConnectionCard({
                         components={helpMarkup('https://steamcommunity.com/dev/apikey')}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: 'Steam' })}</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.steam.domain" components={markup} />
                     </li>

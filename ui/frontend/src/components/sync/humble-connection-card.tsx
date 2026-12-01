@@ -18,6 +18,9 @@ import {
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront name shown in this card's text.
+const SERVICE = 'Humble Bundle';
+
 const humbleCredentialsSchema = z.object({
   sessionCookie: z
     .string()
@@ -63,20 +66,20 @@ export function HumbleConnectionCard({
         toast.error(errorMessage);
         return;
       }
-      toast.success(t('connection.connectedToast', { service: 'Humble Bundle' }));
+      toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.connectFailed', { service: 'Humble Bundle' })));
+      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
     }
   };
 
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: 'Humble Bundle' }));
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: 'Humble Bundle' })));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
@@ -88,10 +91,10 @@ export function HumbleConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: 'Humble Bundle' })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? t('connection.connectedDescription', { service: 'Humble Bundle' })
+              ? t('connection.connectedDescription', { service: SERVICE })
               : t('cards.humble.connectDescription')}
           </CardDescription>
         </div>
@@ -150,7 +153,7 @@ export function HumbleConnectionCard({
                 idleLabel={
                   credentialsError
                     ? t('connection.reconnect')
-                    : t('connection.connect', { service: 'Humble Bundle' })
+                    : t('connection.connect', { service: SERVICE })
                 }
                 pendingLabel={
                   credentialsError ? t('connection.reconnecting') : t('connection.connecting')
@@ -162,7 +165,7 @@ export function HumbleConnectionCard({
           <div className="space-y-4">
             <ConnectedSummary />
             <DisconnectDialog
-              serviceLabel="Humble Bundle"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />

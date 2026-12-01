@@ -18,6 +18,9 @@ import {
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront name shown in this card's text.
+const SERVICE = 'PlayStation Network';
+
 const playstationStoreCredentialsSchema = z.object({
   npssoToken: z
     .string()
@@ -67,24 +70,20 @@ export function PlaystationStoreConnectionCard({
         return;
       }
 
-      toast.success(t('connection.connectedToast', { service: 'PlayStation Network' }));
+      toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(
-        errorText(err, t('connection.connectFailed', { service: 'PlayStation Network' })),
-      );
+      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
     }
   };
 
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: 'PlayStation Network' }));
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(
-        errorText(err, t('connection.disconnectFailed', { service: 'PlayStation Network' })),
-      );
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
@@ -97,11 +96,11 @@ export function PlaystationStoreConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: 'PlayStation Network' })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? t('connection.connectedDescription', { service: 'PlayStation Network' })
-              : t('connection.connectDescription', { service: 'PlayStation Network' })}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -139,7 +138,7 @@ export function PlaystationStoreConnectionCard({
                         components={helpMarkup('https://ca.account.sony.com/api/v1/ssocookie')}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: 'PlayStation Network' })}</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
                     <li>{t('cards.psn.copyCode')}</li>
                     <li>{t('connection.pasteAbove')}</li>
                   </ol>
@@ -169,7 +168,7 @@ export function PlaystationStoreConnectionCard({
           <div className="space-y-4">
             <ConnectedSummary name={onlineId} />
             <DisconnectDialog
-              serviceLabel="PlayStation Network"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />

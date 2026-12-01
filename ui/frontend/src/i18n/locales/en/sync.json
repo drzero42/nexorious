@@ -84,20 +84,16 @@
       "alreadyInLibrary": "Already in library",
       "skipped": "Skipped",
       "statusChange": "{{from}} → {{to}}",
-      "games_one": "{{count}} games",
+      "games_one": "{{count}} game",
       "games_other": "{{count}} games",
       "completed_one": "{{count}} completed",
       "completed_other": "{{count}} completed",
       "failed_one": "{{count}} failed",
       "failed_other": "{{count}} failed",
-      "exportReady_one": "Export file ready ({{count}} games). Available for 24 hours.",
+      "exportReady_one": "Export file ready ({{count}} game). Available for 24 hours.",
       "exportReady_other": "Export file ready ({{count}} games). Available for 24 hours.",
-      "downloadStarted": "Download started",
-      "downloadFailed": "Failed to download export",
-      "downloading": "Downloading...",
-      "downloadExport": "Download Export",
       "emptyTitle": "No recent activity",
-      "emptyHint_one": "Completed activity from the last {{count}} days will appear here.",
+      "emptyHint_one": "Completed activity from the last day will appear here.",
       "emptyHint_other": "Completed activity from the last {{count}} days will appear here."
     }
   },
@@ -110,7 +106,6 @@
   },
   "importExport": {
     "pageTitle": "Import & Export | Nexorious",
-    "breadcrumbDashboard": "Dashboard",
     "heading": "Import / Export",
     "intro": "Import your game collection from various sources or export your data for backup.",
     "uploading": "Uploading...",
@@ -124,13 +119,9 @@
     "exportFailed": "Export failed",
     "jobCancelled": "Job cancelled",
     "cancelFailed": "Failed to cancel job",
-    "downloadStarted": "Download started",
-    "downloadFailed": "Failed to download export",
     "retryFailedItems": "Failed to retry items",
     "retrying": "Retrying...",
     "retryFailed": "Retry Failed",
-    "downloading": "Downloading...",
-    "downloadExport": "Download Export",
     "startNew": "Start New",
     "importHeading": "Import Games",
     "exportHeading": "Export",
@@ -361,7 +352,6 @@
   },
   "overview": {
     "pageTitle": "Sync | Nexorious",
-    "breadcrumbDashboard": "Dashboard",
     "heading": "Sync",
     "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, and Amazon Games libraries with Nexorious.",
     "syncStarted": "{{storefront}} sync started successfully",
@@ -381,7 +371,6 @@
     "gameCount_one": "{{count}} game",
     "gameCount_other": "{{count}} games",
     "credentialsError": "Credentials Error",
-    "connected": "Connected",
     "notConfigured": "Not Configured",
     "syncing": "Syncing...",
     "syncNow": "Sync Now"
@@ -470,5 +459,11 @@
       "keep": "Keep it, without copies",
       "remove": "Remove it from library"
     }
+  },
+  "exportDownload": {
+    "started": "Download started",
+    "failed": "Failed to download export",
+    "downloading": "Downloading...",
+    "button": "Download Export"
   }
 }

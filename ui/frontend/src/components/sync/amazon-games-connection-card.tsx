@@ -28,6 +28,11 @@ import {
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront names shown in this card's text: the full name, and the short form
+// some sentences use.
+const SERVICE = 'Amazon Games';
+const SERVICE_SHORT = 'Amazon';
+
 const amazonRedirectSchema = z.object({
   redirectUrl: z
     .string()
@@ -90,14 +95,14 @@ export function AmazonGamesConnectionCard({
       });
       toast.success(
         result.username
-          ? t('connection.connectedAsToast', { service: 'Amazon Games', name: result.username })
-          : t('connection.connectedShortToast', { service: 'Amazon Games' }),
+          ? t('connection.connectedAsToast', { service: SERVICE, name: result.username })
+          : t('connection.connectedShortToast', { service: SERVICE }),
       );
       setLogin(null);
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = errorText(err, t('connection.connectFailed', { service: 'Amazon Games' }));
+      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
       setError('redirectUrl', { message });
       toast.error(message);
     }
@@ -106,10 +111,10 @@ export function AmazonGamesConnectionCard({
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: 'Amazon Games' }));
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: 'Amazon Games' })));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
@@ -123,7 +128,7 @@ export function AmazonGamesConnectionCard({
         <Trans
           t={t}
           i18nKey="connection.noPlaytime"
-          values={{ service: 'Amazon Games' }}
+          values={{ service: SERVICE }}
           components={markup}
         />
       </AlertDescription>
@@ -134,7 +139,7 @@ export function AmazonGamesConnectionCard({
   // missing from the server.
   const disconnect = (
     <DisconnectDialog
-      serviceLabel="Amazon Games"
+      serviceLabel={SERVICE}
       isDisconnecting={disconnectMutation.isPending}
       onDisconnect={handleDisconnect}
     />
@@ -144,10 +149,10 @@ export function AmazonGamesConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: 'Amazon Games' })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? t('connection.connectedDescription', { service: 'Amazon' })
+              ? t('connection.connectedDescription', { service: SERVICE_SHORT })
               : t('cards.amazon.connectDescription')}
           </CardDescription>
         </div>
@@ -157,9 +162,7 @@ export function AmazonGamesConnectionCard({
           <div className="space-y-4">
             <Alert>
               <Info className="h-4 w-4" />
-              <AlertDescription>
-                {t('connection.disabled', { service: 'Amazon Games' })}
-              </AlertDescription>
+              <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
             </Alert>
             {connection?.connected && disconnect}
           </div>
@@ -239,7 +242,7 @@ export function AmazonGamesConnectionCard({
                   idleLabel={
                     resolvedCredentialsError
                       ? t('connection.reconfigure')
-                      : t('connection.connect', { service: 'Amazon Games' })
+                      : t('connection.connect', { service: SERVICE })
                   }
                   pendingLabel={
                     resolvedCredentialsError

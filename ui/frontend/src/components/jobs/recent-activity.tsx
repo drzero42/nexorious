@@ -161,9 +161,8 @@ function ExportDownloadButton({ jobId }: { jobId: string }) {
     <Button
       onClick={() =>
         downloadExport(jobId, {
-          onSuccess: () => toast.success(t('jobs.recentActivity.downloadStarted')),
-          onError: (error) =>
-            toast.error(errorText(error, t('jobs.recentActivity.downloadFailed'))),
+          onSuccess: () => toast.success(t('exportDownload.started')),
+          onError: (error) => toast.error(errorText(error, t('exportDownload.failed'))),
         })
       }
       disabled={isPending}
@@ -173,12 +172,12 @@ function ExportDownloadButton({ jobId }: { jobId: string }) {
       {isPending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          {t('jobs.recentActivity.downloading')}
+          {t('exportDownload.downloading')}
         </>
       ) : (
         <>
           <Download className="mr-2 h-4 w-4" />
-          {t('jobs.recentActivity.downloadExport')}
+          {t('exportDownload.button')}
         </>
       )}
     </Button>

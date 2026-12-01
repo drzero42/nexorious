@@ -166,7 +166,7 @@ export function SyncPage() {
       <div className="mb-6">
         <nav className="mb-2 flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            {t('overview.breadcrumbDashboard')}
+            {t('nav.dashboard', { ns: 'shell' })}
           </Link>
           <span className="mx-2">/</span>
           <span className="text-foreground">{t('overview.heading')}</span>

@@ -407,10 +407,10 @@ export function ImportExportPage() {
 
     downloadExport(activeJob.id, {
       onSuccess: () => {
-        toast.success(t('importExport.downloadStarted'));
+        toast.success(t('exportDownload.started'));
       },
       onError: (error) => {
-        toast.error(errorText(error, t('importExport.downloadFailed')));
+        toast.error(errorText(error, t('exportDownload.failed')));
       },
     });
   };
@@ -438,7 +438,7 @@ export function ImportExportPage() {
       <div className="mb-6">
         <nav className="mb-2 flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            {t('importExport.breadcrumbDashboard')}
+            {t('nav.dashboard', { ns: 'shell' })}
           </Link>
           <span className="mx-2">/</span>
           <span className="text-foreground">{t('importExport.heading')}</span>
@@ -498,12 +498,12 @@ export function ImportExportPage() {
                   {isDownloading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {t('importExport.downloading')}
+                      {t('exportDownload.downloading')}
                     </>
                   ) : (
                     <>
                       <Download className="mr-2 h-4 w-4" />
-                      {t('importExport.downloadExport')}
+                      {t('exportDownload.button')}
                     </>
                   )}
                 </Button>

@@ -21,6 +21,9 @@ import {
 } from './connection';
 import { errorText } from '@/api/error-text';
 
+// Storefront name shown in this card's text.
+const SERVICE = 'GOG';
+
 const gogAuthCodeSchema = z.object({
   authCode: z
     .string()
@@ -64,11 +67,11 @@ export function GOGConnectionCard({
   const onSubmit = async (data: GOGAuthCodeForm) => {
     try {
       const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(t('connection.connectedAsToast', { service: 'GOG', name: result.username }));
+      toast.success(t('connection.connectedAsToast', { service: SERVICE, name: result.username }));
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = errorText(err, t('connection.connectFailed', { service: 'GOG' }));
+      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
       setError('authCode', { message });
       toast.error(message);
     }
@@ -77,10 +80,10 @@ export function GOGConnectionCard({
   const handleDisconnect = async () => {
     try {
       await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: 'GOG' }));
+      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: 'GOG' })));
+      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
     }
   };
 
@@ -100,11 +103,11 @@ export function GOGConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: 'GOG' })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
             {isConfigured
-              ? t('connection.connectedDescription', { service: 'GOG' })
-              : t('connection.connectDescription', { service: 'GOG' })}
+              ? t('connection.connectedDescription', { service: SERVICE })
+              : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -114,7 +117,7 @@ export function GOGConnectionCard({
             <ConnectedSummary name={username} />
             {playtimeNote}
             <DisconnectDialog
-              serviceLabel="GOG"
+              serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
               onDisconnect={handleDisconnect}
             />
@@ -123,8 +126,8 @@ export function GOGConnectionCard({
           <div className="space-y-4">
             {resolvedCredentialsError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: 'GOG' })}
-                description={t('connection.reauthorize', { service: 'GOG' })}
+                title={t('connection.credentialsInvalid', { service: SERVICE })}
+                description={t('connection.reauthorize', { service: SERVICE })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -151,11 +154,11 @@ export function GOGConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: 'GOG' }}
+                        values={{ service: SERVICE }}
                         components={helpMarkup(GOG_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: 'GOG' })}</li>
+                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.gog.copyUrl" components={markup} />
                     </li>
@@ -174,7 +177,7 @@ export function GOGConnectionCard({
                 idleLabel={
                   resolvedCredentialsError
                     ? t('connection.reconfigure')
-                    : t('connection.connect', { service: 'GOG' })
+                    : t('connection.connect', { service: SERVICE })
                 }
                 pendingLabel={
                   resolvedCredentialsError

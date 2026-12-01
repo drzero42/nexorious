@@ -90,7 +90,7 @@ export function ConnectionToggle({
   const label = credentialsError
     ? t('serviceCard.credentialsError')
     : isConfigured
-      ? t('serviceCard.connected')
+      ? t('connection.connected')
       : t('serviceCard.notConfigured');
   // A native button styled as the badge (a div badge inside a button is not
   // valid content for it).
@@ -361,7 +361,7 @@ function SyncDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav className="flex items-center text-sm text-muted-foreground">
           <Link to="/dashboard" className="hover:text-foreground">
-            {t('overview.breadcrumbDashboard')}
+            {t('nav.dashboard', { ns: 'shell' })}
           </Link>
           <span className="mx-2">/</span>
           <Link to="/sync" className="hover:text-foreground">
