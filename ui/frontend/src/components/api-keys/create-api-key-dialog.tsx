@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -46,6 +47,7 @@ interface CreateApiKeyDialogProps {
 }
 
 export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogProps) {
+  const { t } = useTranslation('profile');
   const createApiKey = useCreateApiKey();
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
   const [scopes, setScopes] = useState<'read' | 'write'>('write');
@@ -60,6 +62,8 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
     resolver: zodResolver(schema),
     defaultValues: { name: '' },
   });
+
+  const nameField = register('name');
 
   const handleClose = () => {
     // Clear the revealed key and form state, then notify the parent.
@@ -79,14 +83,14 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
       });
       setCreated(result);
     } catch (err) {
-      toast.error(errorText(err, 'Failed to create API key'));
+      toast.error(errorText(err, t('apiKeys.createDialog.createFailed')));
     }
   };
 
   const handleCopy = async () => {
     if (!created) return;
     await navigator.clipboard.writeText(created.key);
-    toast.success('API key copied to clipboard');
+    toast.success(t('apiKeys.createdDialog.copied'));
   };
 
   return (
@@ -95,13 +99,13 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
         {created ? (
           <>
             <DialogHeader>
-              <DialogTitle>API key created</DialogTitle>
-              <DialogDescription>Your new key is ready to use.</DialogDescription>
+              <DialogTitle>{t('apiKeys.createdDialog.title')}</DialogTitle>
+              <DialogDescription>{t('apiKeys.createdDialog.description')}</DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>Copy this now — it won&apos;t be shown again.</AlertDescription>
+                <AlertDescription>{t('apiKeys.createdDialog.warning')}</AlertDescription>
               </Alert>
               <div className="flex items-center gap-2">
                 <code className="flex-1 break-all rounded-md border bg-muted/50 p-3 font-mono text-sm">
@@ -112,7 +116,7 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
                   variant="outline"
                   size="icon"
                   onClick={handleCopy}
-                  aria-label="Copy API key"
+                  aria-label={t('apiKeys.createdDialog.copy')}
                 >
                   <Copy className="h-4 w-4" />
                 </Button>
@@ -120,51 +124,53 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
             </div>
             <DialogFooter>
               <Button type="button" onClick={handleClose}>
-                Done
+                {t('apiKeys.createdDialog.done')}
               </Button>
             </DialogFooter>
           </>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)}>
             <DialogHeader>
-              <DialogTitle>New API key</DialogTitle>
-              <DialogDescription>Create a key for programmatic access.</DialogDescription>
+              <DialogTitle>{t('apiKeys.createDialog.title')}</DialogTitle>
+              <DialogDescription>{t('apiKeys.createDialog.description')}</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
               <div>
-                <Label htmlFor="api-key-name">Name</Label>
+                <Label htmlFor="api-key-name">{t('apiKeys.createDialog.name')}</Label>
                 <Input
                   id="api-key-name"
                   className="mt-1"
-                  placeholder="e.g. CI token"
-                  {...register('name')}
+                  placeholder={t('apiKeys.createDialog.namePlaceholder')}
+                  {...nameField}
                 />
                 {errors.name && (
                   <p className="mt-1 text-sm text-destructive">{errors.name.message}</p>
                 )}
               </div>
               <div>
-                <Label htmlFor="api-key-scopes">Scopes</Label>
+                <Label htmlFor="api-key-scopes">{t('apiKeys.createDialog.scopes')}</Label>
                 <Select value={scopes} onValueChange={(v) => setScopes(v as 'read' | 'write')}>
                   <SelectTrigger id="api-key-scopes" className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="write">Read &amp; write</SelectItem>
-                    <SelectItem value="read">Read only</SelectItem>
+                    <SelectItem value="write">{t('apiKeys.createDialog.scopeWrite')}</SelectItem>
+                    <SelectItem value="read">{t('apiKeys.createDialog.scopeRead')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label htmlFor="api-key-expiry">Expiry</Label>
+                <Label htmlFor="api-key-expiry">{t('apiKeys.createDialog.expiry')}</Label>
                 <Select value={expiry} onValueChange={(v) => setExpiry(v as ExpiryPreset)}>
                   <SelectTrigger id="api-key-expiry" className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {EXPIRY_PRESETS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
+                    {EXPIRY_PRESETS.map((preset) => (
+                      <SelectItem key={preset} value={preset}>
+                        {preset === 'never'
+                          ? t('apiKeys.createDialog.expiryNever')
+                          : t('apiKeys.createDialog.expiryDays', { count: Number(preset) })}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -173,11 +179,11 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={handleClose}>
-                Cancel
+                {t('cancel', { ns: 'common' })}
               </Button>
               <Button type="submit" disabled={createApiKey.isPending}>
                 {createApiKey.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create
+                {t('apiKeys.createDialog.create')}
               </Button>
             </DialogFooter>
           </form>

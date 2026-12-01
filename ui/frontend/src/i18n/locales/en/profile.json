@@ -55,6 +55,189 @@
     "cleared_other": "Cleared {{count}} games from your library"
   },
   "apiKeys": {
-    "nameRequired": "Name is required"
+    "nameRequired": "Name is required",
+    "title": "API Keys",
+    "description": "Manage keys for programmatic access to your account.",
+    "new": "New API key",
+    "empty": "No API keys yet.",
+    "expired": "Expired",
+    "scope": {
+      "read": "read",
+      "write": "write"
+    },
+    "details": "{{used}} · {{created}} · {{expiry}}",
+    "lastUsed": "Last used {{time}}",
+    "neverUsed": "Never used",
+    "created": "Created {{date}}",
+    "expires": "Expires {{date}}",
+    "neverExpires": "Never expires",
+    "revokeLabel": "Revoke {{name}}",
+    "revoked": "Revoked \"{{name}}\"",
+    "revokeFailed": "Failed to revoke API key",
+    "revokeDialog": {
+      "title": "Revoke API key?",
+      "description": "This permanently revokes <strong>{{name}}</strong>. Any client using it will stop working immediately. This cannot be undone.",
+      "confirm": "Revoke"
+    },
+    "createDialog": {
+      "title": "New API key",
+      "description": "Create a key for programmatic access.",
+      "name": "Name",
+      "namePlaceholder": "e.g. CI token",
+      "scopes": "Scopes",
+      "scopeWrite": "Read & write",
+      "scopeRead": "Read only",
+      "expiry": "Expiry",
+      "expiryDays_one": "{{count}} day",
+      "expiryDays_other": "{{count}} days",
+      "expiryNever": "Never",
+      "create": "Create",
+      "createFailed": "Failed to create API key"
+    },
+    "createdDialog": {
+      "title": "API key created",
+      "description": "Your new key is ready to use.",
+      "warning": "Copy this now — it won't be shown again.",
+      "copy": "Copy API key",
+      "copied": "API key copied to clipboard",
+      "done": "Done"
+    }
+  },
+  "pageTitle": "Profile | Nexorious",
+  "header": {
+    "title": "Profile Settings",
+    "description": "Manage your account information and security settings"
+  },
+  "account": {
+    "title": "Account Information",
+    "description": "Update your username",
+    "currentUsername": "Current Username",
+    "newUsername": "New Username",
+    "newUsernamePlaceholder": "Enter new username",
+    "available": "Username is available",
+    "update": "Update Username",
+    "updated": "Username updated successfully! Please log in again.",
+    "updateFailed": "Failed to update username",
+    "errors": {
+      "tooShort": "Username must be at least 3 characters",
+      "taken": "Username is already taken",
+      "checkFailed": "Error checking username availability"
+    }
+  },
+  "password": {
+    "title": "Password & Security",
+    "description": "Change your password",
+    "current": "Current Password",
+    "currentPlaceholder": "Enter current password",
+    "showCurrent": "Show current password",
+    "hideCurrent": "Hide current password",
+    "new": "New Password",
+    "newPlaceholder": "Enter new password",
+    "showNew": "Show new password",
+    "hideNew": "Hide new password",
+    "confirm": "Confirm New Password",
+    "confirmPlaceholder": "Confirm new password",
+    "showConfirm": "Show confirm password",
+    "hideConfirm": "Hide confirm password",
+    "mismatch": "Passwords do not match",
+    "change": "Change Password",
+    "changed": "Password changed successfully! Please log in again.",
+    "changeFailed": "Failed to change password",
+    "strength": {
+      "weak": "Weak",
+      "medium": "Medium",
+      "strong": "Strong"
+    },
+    "errors": {
+      "required": "All password fields are required",
+      "mismatch": "New passwords do not match",
+      "tooShort": "New password must be at least 8 characters",
+      "unchanged": "New password must be different from current password"
+    }
+  },
+  "requirements": {
+    "username": "Username Requirements",
+    "usernameLength": "3-100 characters long",
+    "usernameCharacters": "Letters, numbers, underscore only",
+    "usernameNoSpaces": "No spaces or special characters",
+    "usernameUnique": "Must be unique",
+    "password": "Password Requirements",
+    "passwordLength": "Minimum 8 characters",
+    "passwordUppercase": "At least one uppercase letter",
+    "passwordNumber": "At least one number",
+    "passwordSpecial": "Special character recommended"
+  },
+  "dangerZone": {
+    "title": "Danger Zone",
+    "description": "These actions are permanent and cannot be undone.",
+    "clearLibrary": "Clear Library",
+    "clearLibraryDescription": "Remove all games from your library."
+  },
+  "clearDialog": {
+    "title": "Clear Library",
+    "description_one": "This will permanently remove all <strong>{{count}} game</strong> from your library. This cannot be undone.",
+    "description_other": "This will permanently remove all <strong>{{count}} games</strong> from your library. This cannot be undone.",
+    "descriptionUnknownCount": "This will permanently remove all <strong>? games</strong> from your library. This cannot be undone.",
+    "confirmPrompt": "Type <strong>{{word}}</strong> to confirm:",
+    "confirmPlaceholder": "Type {{word}} to confirm",
+    "clear": "Clear Library",
+    "clearing": "Clearing...",
+    "failed": "Failed to clear library"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "channels": {
+      "sectionLabel": "Notification channels",
+      "title": "Channels",
+      "add": "Add channel",
+      "empty": "No channels yet. Add one to start receiving notifications.",
+      "added": "Added {{date}}",
+      "editLabel": "Edit {{name}}",
+      "deleteLabel": "Delete {{name}}",
+      "deleted": "Channel deleted",
+      "deleteFailed": "Failed to delete channel"
+    },
+    "events": {
+      "sectionLabel": "Event subscriptions",
+      "title": "Events",
+      "reset": "Reset to defaults",
+      "empty": "No event types available.",
+      "updateFailed": "Failed to update subscriptions",
+      "resetDone": "Subscriptions reset to defaults",
+      "resetFailed": "Failed to reset subscriptions"
+    },
+    "deleteDialog": {
+      "title": "Delete channel",
+      "description": "Delete “{{name}}”? This cannot be undone."
+    },
+    "resetDialog": {
+      "title": "Reset to defaults?",
+      "description": "This will discard your customizations and restore the default event subscriptions.",
+      "confirm": "Reset"
+    },
+    "channelDialog": {
+      "addTitle": "Add Channel",
+      "editTitle": "Edit Channel",
+      "addDescription": "Add a notification channel using a Shoutrrr URL.",
+      "editDescription": "Update the channel name or URL.",
+      "name": "Name",
+      "namePlaceholder": "e.g. My Phone",
+      "nameRequired": "Name is required",
+      "url": "Shoutrrr URL",
+      "urlOptional": "Shoutrrr URL (optional)",
+      "urlRequired": "URL is required",
+      "urlPlaceholderAdd": "ntfy://ntfy.sh/topic or discord://token@id",
+      "urlPlaceholderEdit": "Leave blank to keep current URL",
+      "urlHelp": "Shoutrrr URL, e.g. <code>ntfy://ntfy.sh/topic</code>, <code>discord://token@id</code>, <code>smtp://user:pass@host</code>",
+      "sendTest": "Send test",
+      "testNeedsUrl": "Enter a URL to test first",
+      "testSent": "Test notification sent",
+      "testFailed": "Test failed",
+      "save": "Save",
+      "add": "Add Channel",
+      "updated": "Channel updated",
+      "created": "Channel added",
+      "saveFailed": "Failed to save channel"
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -25,11 +26,14 @@ import {
   useResetSubscriptions,
 } from '@/hooks/use-notifications';
 import { useDateFormat } from '@/hooks';
+import { useEventTypeText } from '@/hooks/use-event-type-text';
 import { ChannelDialog } from './channel-dialog';
 import { errorText } from '@/api/error-text';
 import type { NotificationChannel } from '@/api/notifications';
 
 export function NotificationsSection() {
+  const { t } = useTranslation('profile');
+  const { eventTypeLabel, categoryName } = useEventTypeText();
   const { formatDate } = useDateFormat();
   const { data: channels, isLoading: channelsLoading } = useChannels();
   const { data: eventTypes, isLoading: eventTypesLoading } = useEventTypes();
@@ -63,9 +67,9 @@ export function NotificationsSection() {
     if (!deleteTarget) return;
     try {
       await deleteChannel.mutateAsync(deleteTarget.id);
-      toast.success('Channel deleted');
+      toast.success(t('notifications.channels.deleted'));
     } catch (err) {
-      toast.error(errorText(err, 'Failed to delete channel'));
+      toast.error(errorText(err, t('notifications.channels.deleteFailed')));
     } finally {
       setDeleteTarget(null);
     }
@@ -74,20 +78,20 @@ export function NotificationsSection() {
   const handleToggleEvent = async (type: string, currentlyOn: boolean) => {
     if (!subscriptions) return;
     const current = subscriptions.event_types;
-    const next = currentlyOn ? current.filter((t) => t !== type) : [...current, type];
+    const next = currentlyOn ? current.filter((et) => et !== type) : [...current, type];
     try {
       await putSubscriptions.mutateAsync(next);
     } catch (err) {
-      toast.error(errorText(err, 'Failed to update subscriptions'));
+      toast.error(errorText(err, t('notifications.events.updateFailed')));
     }
   };
 
   const handleReset = async () => {
     try {
       await resetSubscriptions.mutateAsync();
-      toast.success('Subscriptions reset to defaults');
+      toast.success(t('notifications.events.resetDone'));
     } catch (err) {
-      toast.error(errorText(err, 'Failed to reset subscriptions'));
+      toast.error(errorText(err, t('notifications.events.resetFailed')));
     } finally {
       setResetDialogOpen(false);
     }
@@ -112,19 +116,19 @@ export function NotificationsSection() {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Bell className="h-5 w-5" />
-              Notifications
+              {t('notifications.title')}
             </CardTitle>
           </div>
         </CardHeader>
 
         <CardContent className="space-y-8">
           {/* ── Channels ── */}
-          <section aria-label="Notification channels">
+          <section aria-label={t('notifications.channels.sectionLabel')}>
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Channels</h3>
+              <h3 className="text-sm font-semibold">{t('notifications.channels.title')}</h3>
               <Button size="sm" variant="outline" onClick={handleOpenAdd}>
                 <Plus className="mr-1 h-4 w-4" />
-                Add channel
+                {t('notifications.channels.add')}
               </Button>
             </div>
 
@@ -134,9 +138,7 @@ export function NotificationsSection() {
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : !channels || channels.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No channels yet. Add one to start receiving notifications.
-              </p>
+              <p className="text-sm text-muted-foreground">{t('notifications.channels.empty')}</p>
             ) : (
               <div className="divide-y rounded-md border">
                 {channels.map((ch) => (
@@ -144,7 +146,7 @@ export function NotificationsSection() {
                     <div>
                       <p className="text-sm font-medium">{ch.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        Added {formatDate(ch.created_at)}
+                        {t('notifications.channels.added', { date: formatDate(ch.created_at) })}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -152,7 +154,7 @@ export function NotificationsSection() {
                         variant="ghost"
                         size="sm"
                         onClick={() => handleOpenEdit(ch)}
-                        aria-label={`Edit ${ch.name}`}
+                        aria-label={t('notifications.channels.editLabel', { name: ch.name })}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -160,7 +162,7 @@ export function NotificationsSection() {
                         variant="ghost"
                         size="sm"
                         onClick={() => setDeleteTarget(ch)}
-                        aria-label={`Delete ${ch.name}`}
+                        aria-label={t('notifications.channels.deleteLabel', { name: ch.name })}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
@@ -172,9 +174,9 @@ export function NotificationsSection() {
           </section>
 
           {/* ── Event toggles ── */}
-          <section aria-label="Event subscriptions">
+          <section aria-label={t('notifications.events.sectionLabel')}>
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Events</h3>
+              <h3 className="text-sm font-semibold">{t('notifications.events.title')}</h3>
               <Button
                 size="sm"
                 variant="outline"
@@ -186,7 +188,7 @@ export function NotificationsSection() {
                 ) : (
                   <RotateCcw className="mr-1 h-4 w-4" />
                 )}
-                Reset to defaults
+                {t('notifications.events.reset')}
               </Button>
             </div>
 
@@ -201,7 +203,7 @@ export function NotificationsSection() {
                 {Object.entries(categorised).map(([category, types]) => (
                   <div key={category}>
                     <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {category}
+                      {categoryName(category)}
                     </h4>
                     <div className="space-y-3">
                       {types.map((et) => {
@@ -212,14 +214,14 @@ export function NotificationsSection() {
                               htmlFor={`event-${et.type}`}
                               className="cursor-pointer text-sm font-normal"
                             >
-                              {et.label}
+                              {eventTypeLabel(et)}
                             </Label>
                             <Switch
                               id={`event-${et.type}`}
                               checked={isOn}
                               onCheckedChange={() => handleToggleEvent(et.type, isOn)}
                               disabled={putSubscriptions.isPending}
-                              aria-label={et.label}
+                              aria-label={eventTypeLabel(et)}
                             />
                           </div>
                         );
@@ -229,7 +231,7 @@ export function NotificationsSection() {
                 ))}
 
                 {Object.keys(categorised).length === 0 && (
-                  <p className="text-sm text-muted-foreground">No event types available.</p>
+                  <p className="text-sm text-muted-foreground">{t('notifications.events.empty')}</p>
                 )}
               </div>
             )}
@@ -248,19 +250,19 @@ export function NotificationsSection() {
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete channel</AlertDialogTitle>
+            <AlertDialogTitle>{t('notifications.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete &ldquo;{deleteTarget?.name}&rdquo;? This cannot be undone.
+              {t('notifications.deleteDialog.description', { name: deleteTarget?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteChannel.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete
+              {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -270,14 +272,16 @@ export function NotificationsSection() {
       <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reset to defaults?</AlertDialogTitle>
+            <AlertDialogTitle>{t('notifications.resetDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will discard your customizations and restore the default event subscriptions.
+              {t('notifications.resetDialog.description')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleReset}>Reset</AlertDialogAction>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleReset}>
+              {t('notifications.resetDialog.confirm')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

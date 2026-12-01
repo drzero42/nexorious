@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -22,17 +23,27 @@ import {
   useTestUrl,
 } from '@/hooks/use-notifications';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 import type { NotificationChannel } from '@/api/notifications';
 
+// Messages are functions so they are translated when validation runs, not when
+// this module loads.
+const nameRequired = () => i18n.t('notifications.channelDialog.nameRequired', { ns: 'profile' });
+
 const addSchema = z.object({
-  name: z.string().min(1, 'Name is required').trim(),
-  url: z.string().min(1, 'URL is required').trim(),
+  name: z.string().min(1, { error: nameRequired }).trim(),
+  url: z
+    .string()
+    .min(1, { error: () => i18n.t('notifications.channelDialog.urlRequired', { ns: 'profile' }) })
+    .trim(),
 });
 
 const editSchema = z.object({
-  name: z.string().min(1, 'Name is required').trim(),
+  name: z.string().min(1, { error: nameRequired }).trim(),
   url: z.string().trim(),
 });
+
+const codeMarkup = { code: <code className="rounded bg-muted px-1" /> };
 
 type AddFormValues = z.infer<typeof addSchema>;
 type EditFormValues = z.infer<typeof editSchema>;
@@ -53,6 +64,7 @@ interface ChannelDialogFormProps {
 // Inner component that owns useForm — rendered with a key so it remounts (and
 // re-initialises with the correct resolver) whenever the add↔edit mode changes.
 function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialogFormProps) {
+  const { t } = useTranslation('profile');
   const createChannel = useCreateChannel();
   const updateChannel = useUpdateChannel();
   const testChannel = useTestChannel();
@@ -69,6 +81,9 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
     defaultValues: { name: channel?.name ?? '', url: '' },
   });
 
+  const nameField = register('name');
+  const urlField = register('url');
+
   // Reset form when dialog opens or the channel being edited changes
   useEffect(() => {
     if (open) {
@@ -84,17 +99,17 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
           data.url = values.url;
         }
         await updateChannel.mutateAsync({ id: channel.id, data });
-        toast.success('Channel updated');
+        toast.success(t('notifications.channelDialog.updated'));
       } else {
         await createChannel.mutateAsync({
           name: values.name,
           url: values.url as string,
         });
-        toast.success('Channel added');
+        toast.success(t('notifications.channelDialog.created'));
       }
       onOpenChange(false);
     } catch (err) {
-      toast.error(errorText(err, 'Failed to save channel'));
+      toast.error(errorText(err, t('notifications.channelDialog.saveFailed')));
     }
   };
 
@@ -109,12 +124,12 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
         await testChannel.mutateAsync(channel.id);
       } else {
         // Add mode with blank URL — nothing to test yet
-        toast.error('Enter a URL to test first');
+        toast.error(t('notifications.channelDialog.testNeedsUrl'));
         return;
       }
-      toast.success('Test notification sent');
+      toast.success(t('notifications.channelDialog.testSent'));
     } catch (err) {
-      toast.error(errorText(err, 'Test failed'));
+      toast.error(errorText(err, t('notifications.channelDialog.testFailed')));
     }
   };
 
@@ -124,35 +139,37 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2">
       <div className="space-y-2">
-        <Label htmlFor="channel-name">Name</Label>
+        <Label htmlFor="channel-name">{t('notifications.channelDialog.name')}</Label>
         <Input
           id="channel-name"
-          placeholder="e.g. My Phone"
-          {...register('name')}
+          placeholder={t('notifications.channelDialog.namePlaceholder')}
+          {...nameField}
           disabled={isPending}
         />
         {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="channel-url">Shoutrrr URL{isEdit ? ' (optional)' : ''}</Label>
+        <Label htmlFor="channel-url">
+          {isEdit
+            ? t('notifications.channelDialog.urlOptional')
+            : t('notifications.channelDialog.url')}
+        </Label>
         <Input
           id="channel-url"
           type="password"
           placeholder={
             isEdit
-              ? 'Leave blank to keep current URL'
-              : 'ntfy://ntfy.sh/topic or discord://token@id'
+              ? t('notifications.channelDialog.urlPlaceholderEdit')
+              : t('notifications.channelDialog.urlPlaceholderAdd')
           }
           autoComplete="off"
-          {...register('url')}
+          {...urlField}
           disabled={isPending}
         />
         {errors.url && <p className="text-sm text-destructive">{errors.url.message}</p>}
         <p className="text-xs text-muted-foreground">
-          Shoutrrr URL, e.g. <code className="rounded bg-muted px-1">ntfy://ntfy.sh/topic</code>,{' '}
-          <code className="rounded bg-muted px-1">discord://token@id</code>,{' '}
-          <code className="rounded bg-muted px-1">smtp://user:pass@host</code>
+          <Trans t={t} i18nKey="notifications.channelDialog.urlHelp" components={codeMarkup} />
         </p>
       </div>
 
@@ -163,14 +180,14 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
           ) : (
             <Send className="mr-2 h-4 w-4" />
           )}
-          Send test
+          {t('notifications.channelDialog.sendTest')}
         </Button>
         <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
-          Cancel
+          {t('cancel', { ns: 'common' })}
         </Button>
         <Button type="submit" disabled={isPending}>
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isEdit ? 'Save' : 'Add Channel'}
+          {isEdit ? t('notifications.channelDialog.save') : t('notifications.channelDialog.add')}
         </Button>
       </DialogFooter>
     </form>
@@ -178,17 +195,22 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
 }
 
 export function ChannelDialog({ open, onOpenChange, channel }: ChannelDialogProps) {
+  const { t } = useTranslation('profile');
   const isEdit = Boolean(channel);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Channel' : 'Add Channel'}</DialogTitle>
+          <DialogTitle>
+            {isEdit
+              ? t('notifications.channelDialog.editTitle')
+              : t('notifications.channelDialog.addTitle')}
+          </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? 'Update the channel name or URL.'
-              : 'Add a notification channel using a Shoutrrr URL.'}
+              ? t('notifications.channelDialog.editDescription')
+              : t('notifications.channelDialog.addDescription')}
           </DialogDescription>
         </DialogHeader>
 

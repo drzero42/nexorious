@@ -1,11 +1,7 @@
 export type ExpiryPreset = '30' | '90' | '365' | 'never';
 
-export const EXPIRY_PRESETS: { value: ExpiryPreset; label: string }[] = [
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: '365', label: '365 days' },
-  { value: 'never', label: 'Never' },
-];
+// The presets in display order. The dialog builds each label from the value.
+export const EXPIRY_PRESETS: ExpiryPreset[] = ['30', '90', '365', 'never'];
 
 /**
  * Convert an expiry preset into the RFC3339 string the API expects, or null for
