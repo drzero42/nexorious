@@ -198,12 +198,8 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 			if err != nil {
 				return nil, acquireError(err)
 			}
-			if _, err := tx.NewRaw(
-				`INSERT INTO changes (id, job_id, user_id, external_game_id, user_game_id, change_type, title, created_at)
-				 VALUES (?, ?, ?, NULL, ?, ?, ?, now())`,
-				uuid.NewString(), item.JobID, item.UserID, res.UserGameID, importChangeType(res), item.SourceTitle,
-			).Exec(ctx); err != nil {
-				return nil, fmt.Errorf("insert change: %w", err)
+			if err := insertImportChange(ctx, tx, item, res); err != nil {
+				return nil, err
 			}
 			return json.Marshal(map[string]any{
 				"game_id": igdbID, "user_game_id": res.UserGameID, "is_new_addition": res.Created,
@@ -227,6 +223,19 @@ func importChangeType(res usergame.Result) enum.ChangeType {
 		return enum.ChangeUpdated
 	}
 	return enum.ChangeAlreadyInLibrary
+}
+
+// insertImportChange writes the changes row an import item records for its
+// Acquire result, in the item's completion transaction.
+func insertImportChange(ctx context.Context, tx bun.Tx, item *models.JobItem, res usergame.Result) error {
+	if _, err := tx.NewRaw(
+		`INSERT INTO changes (id, job_id, user_id, external_game_id, user_game_id, change_type, title, created_at)
+		 VALUES (?, ?, ?, NULL, ?, ?, ?, now())`,
+		uuid.NewString(), item.JobID, item.UserID, res.UserGameID, importChangeType(res), item.SourceTitle,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("insert change: %w", err)
+	}
+	return nil
 }
 
 // errAcquire marks an Acquire error that will not go away by trying again.
