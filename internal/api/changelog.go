@@ -156,21 +156,12 @@ func (h *ChangelogHandler) advanceSeen(ctx context.Context, userID, lastSeen str
 	}
 }
 
-// setSeen upserts the caller's last_seen_changelog_version, preserving any
-// existing deal_region (a new row gets the deal_region default). The write does
-// not depend on the client still waiting, so it runs detached from ctx.
+// setSeen upserts the caller's last_seen_changelog_version, preserving the
+// other settings of an existing row (a new row gets the defaults). The write
+// does not depend on the client still waiting, so it runs detached from ctx.
 func (h *ChangelogHandler) setSeen(ctx context.Context, userID, version string) error {
-	now := time.Now().UTC()
-	s := models.UserSettings{
-		UserID:                   userID,
-		DealRegion:               defaultDealRegion,
-		DateFormat:               defaultDateFormat,
-		Theme:                    defaultTheme,
-		Language:                 defaultLanguage,
-		LastSeenChangelogVersion: &version,
-		CreatedAt:                now,
-		UpdatedAt:                now,
-	}
+	s := defaultUserSettings(userID, time.Now().UTC())
+	s.LastSeenChangelogVersion = &version
 	_, err := h.db.NewInsert().Model(&s).
 		On("CONFLICT (user_id) DO UPDATE").
 		Set("last_seen_changelog_version = EXCLUDED.last_seen_changelog_version").

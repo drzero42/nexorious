@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@/types';
 import * as authApi from '@/api/auth';
+import { ApiErrorException } from '@/api/client';
 import { settingsKey } from '@/hooks/use-settings';
 import { followBrowserLanguage } from '@/i18n';
 import { errorText } from '@/api/error-text';
@@ -33,9 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authApi
       .getMe()
       .then(setUser)
-      .catch(() => {
-        // No session: the signed-in user's cached language no longer applies.
-        followBrowserLanguage();
+      .catch((err: unknown) => {
+        // Only a missing session ends the signed-in user's language. A network
+        // error or a 5xx says nothing about the session, and clearing the cache
+        // then would bring back the flash of the browser's language it prevents.
+        if (err instanceof ApiErrorException && err.status === 401) followBrowserLanguage();
         setUser(null);
       })
       .finally(() => setIsLoading(false));

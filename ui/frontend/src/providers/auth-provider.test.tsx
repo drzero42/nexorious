@@ -380,6 +380,27 @@ describe('AuthProvider', () => {
       });
       expect(localStorageMock.removeItem).toHaveBeenCalledWith('language');
     });
+
+    it('keeps the cached language when the session check fails for another reason', async () => {
+      server.use(
+        http.get(`${API_URL}/auth/me`, () =>
+          HttpResponse.json({ detail: 'database error' }, { status: 500 }),
+        ),
+      );
+
+      render(
+        <AuthProvider>
+          <TestConsumer />
+        </AuthProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('loading')).toHaveTextContent('not-loading');
+      });
+      // A failed check says nothing about the session: the next load that
+      // succeeds should still paint in the cached language.
+      expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('language');
+    });
   });
 
   describe('clearError', () => {

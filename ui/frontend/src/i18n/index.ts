@@ -40,11 +40,11 @@
  *
  * `i18next/no-literal-string` runs in `jsx-only` mode on the files listed in
  * `eslint.config.mjs` (each area adds its own): it flags JSX text and the
- * text-bearing attributes (`aria-label`, `title`, `placeholder`, `alt`,
- * `label`); other attributes hold identifiers and are not checked. It does not see
- * toast messages, validation messages, label maps or template literals, so a
- * passing rule does not show those are converted. Check them by reading the
- * code.
+ * text-bearing attributes (`aria-label`, `aria-description`, `title`,
+ * `placeholder`, `alt`, `label`); other attributes hold identifiers and are not
+ * checked. It does not see toast messages, validation messages, label maps or
+ * template literals, so a passing rule does not show those are converted.
+ * Check them by reading the code.
  *
  * Tests load the real English catalog (`src/test/setup.ts`), so text queries
  * match the English strings.
@@ -52,7 +52,7 @@
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { LANGUAGES, type LanguageCode } from './languages';
-import { isCompleteLanguage, resolveLanguage } from './resolve';
+import { FALLBACK_LANGUAGE, isCompleteLanguage, resolveLanguage } from './resolve';
 import { defaultNS, resources } from './resources';
 
 const CACHE_KEY = 'language';
@@ -96,7 +96,7 @@ export const i18n = createInstance();
 void i18n.use(initReactI18next).init({
   resources,
   lng: readCachedLanguage() ?? resolveLanguage(null, browserLanguages()),
-  fallbackLng: 'en',
+  fallbackLng: FALLBACK_LANGUAGE,
   supportedLngs: LANGUAGES.map((l) => l.code),
   ns: Object.keys(resources.en),
   defaultNS,

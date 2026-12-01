@@ -51,15 +51,24 @@ type settingsResponse struct {
 	Language   string `json:"language"`
 }
 
-// toSettingsResponse maps a settings row to its API shape. An empty language
-// (a row written without one) reads as the default, so the API never returns
-// an empty language.
-func toSettingsResponse(s models.UserSettings) settingsResponse {
-	lang := s.Language
-	if lang == "" {
-		lang = defaultLanguage
+// defaultUserSettings is a new settings row for userID: every preference at its
+// default. Every writer that may create the row starts from it, so a new column
+// gets its default in one place rather than the zero value Bun would insert.
+func defaultUserSettings(userID string, now time.Time) models.UserSettings {
+	return models.UserSettings{
+		UserID:     userID,
+		DealRegion: defaultDealRegion,
+		DateFormat: defaultDateFormat,
+		Theme:      defaultTheme,
+		Language:   defaultLanguage,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
-	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: lang}
+}
+
+// toSettingsResponse maps a settings row to its API shape.
+func toSettingsResponse(s models.UserSettings) settingsResponse {
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -73,7 +82,7 @@ func (h *SettingsHandler) HandleGet(c *echo.Context) error {
 	var s models.UserSettings
 	err := h.db.NewSelect().Model(&s).Where("user_id = ?", userID).Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		return c.JSON(http.StatusOK, settingsResponse{DealRegion: defaultDealRegion, DateFormat: defaultDateFormat, Theme: defaultTheme, Language: defaultLanguage})
+		return c.JSON(http.StatusOK, toSettingsResponse(defaultUserSettings(userID, time.Time{})))
 	}
 	if err != nil {
 		logDBError(ctx, "settings: load failed", err)
@@ -103,7 +112,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	}
 
 	now := time.Now().UTC()
-	s := models.UserSettings{UserID: userID, DealRegion: defaultDealRegion, DateFormat: defaultDateFormat, Theme: defaultTheme, Language: defaultLanguage, CreatedAt: now, UpdatedAt: now}
+	s := defaultUserSettings(userID, now)
 	var existing models.UserSettings
 	err := h.db.NewSelect().Model(&existing).Where("user_id = ?", userID).Scan(ctx)
 	switch {
