@@ -1,0 +1,89 @@
+{
+  "close": "Cerrar",
+  "loading": "Cargando...",
+  "theme": {
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
+  },
+  "unknown": "Desconocido",
+  "hoursShort": "{{hours}} h",
+  "playStatus": {
+    "not_started": "Sin empezar",
+    "in_progress": "En curso",
+    "completed": "Completado",
+    "mastered": "Dominado",
+    "dominated": "Completado al 100 %",
+    "shelved": "Aparcado",
+    "dropped": "Abandonado",
+    "replay": "Rejugando"
+  },
+  "ownershipStatus": {
+    "owned": "En propiedad",
+    "borrowed": "Prestado",
+    "rented": "Alquilado",
+    "subscription": "Suscripción",
+    "no_longer_owned": "Ya no en propiedad"
+  },
+  "sort": {
+    "title": "Título",
+    "created_at": "Fecha de incorporación",
+    "howlongtobeat_main": "Tiempo para completarlo",
+    "personal_rating": "Mi valoración",
+    "release_date": "Fecha de lanzamiento",
+    "hours_played": "Horas jugadas",
+    "rating_average": "Valoración de IGDB",
+    "ascending": "Ascendente",
+    "descending": "Descendente"
+  },
+  "cancel": "Cancelar",
+  "clear": "Borrar",
+  "remove": "Quitar",
+  "edit": "Editar",
+  "delete": "Eliminar",
+  "previous": "Anterior",
+  "next": "Siguiente",
+  "page": "Página {{page}} de {{pages}}",
+  "eventTypes": {
+    "sync": {
+      "completed": "Sincronización completada",
+      "completed_with_errors": "Sincronización completada con errores",
+      "failed": "Sincronización fallida",
+      "recovered": "La sincronización vuelve a funcionar",
+      "auth_expired": "Hay que volver a conectar la tienda",
+      "needs_review": "La sincronización tiene elementos pendientes de revisión",
+      "diff": "Resumen de cambios de juegos por sincronización"
+    },
+    "import": {
+      "completed": "Importación completada",
+      "failed": "Importación fallida"
+    },
+    "export": {
+      "completed": "Exportación completada",
+      "failed": "Exportación fallida"
+    },
+    "admin": {
+      "backup": {
+        "completed": "Copia de seguridad programada completada",
+        "failed": "Copia de seguridad programada fallida"
+      },
+      "maintenance": {
+        "completed": "Tareas de mantenimiento completadas",
+        "failed": "Tareas de mantenimiento fallidas"
+      },
+      "version": {
+        "available": "Nueva versión disponible"
+      }
+    }
+  },
+  "eventCategories": {
+    "sync": "Sincronización",
+    "import_export": "Importación / Exportación",
+    "backups": "Copias de seguridad",
+    "maintenance": "Mantenimiento",
+    "updates": "Actualizaciones"
+  },
+  "relativeTime": {
+    "justNow": "Justo ahora"
+  }
+}

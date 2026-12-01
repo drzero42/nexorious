@@ -1,22 +1,5 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
-
-// Only English is complete today; a second complete language makes the
-// choices between setting, browser and fallback observable.
-vi.mock('./languages', () => ({
-  LANGUAGES: [
-    { code: 'en', name: 'English' },
-    { code: 'es', name: 'Español' },
-  ],
-}));
-
-// The test setup has already loaded the real modules; load fresh copies that
-// see the mocked list.
-let resolveLanguage: typeof import('./resolve').resolveLanguage;
-let resolveSavedLanguage: typeof import('./resolve').resolveSavedLanguage;
-beforeAll(async () => {
-  vi.resetModules();
-  ({ resolveLanguage, resolveSavedLanguage } = await import('./resolve'));
-});
+import { describe, it, expect } from 'vitest';
+import { resolveLanguage, resolveSavedLanguage } from './resolve';
 
 describe('resolveLanguage', () => {
   it('uses the saved setting over the browser', () => {

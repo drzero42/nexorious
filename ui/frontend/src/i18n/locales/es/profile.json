@@ -1,0 +1,246 @@
+{
+  "preferences": {
+    "title": "Preferencias",
+    "description": "Personaliza cómo funciona Nexorious para ti",
+    "language": {
+      "label": "Idioma",
+      "help": "El idioma de la interfaz. Predeterminado del navegador usa el idioma de tu navegador.",
+      "auto": "Predeterminado del navegador"
+    },
+    "dealRegion": {
+      "label": "Región de ofertas",
+      "help": "Se usa para los enlaces de ofertas de PSprices en tu lista de deseos."
+    },
+    "dateFormat": {
+      "label": "Formato de fecha",
+      "help": "Cómo se muestran las fechas en toda la aplicación. Automático usa la configuración regional de tu navegador.",
+      "auto": "Automático (usar la configuración regional del navegador)"
+    },
+    "theme": {
+      "label": "Tema",
+      "help": "Sistema usa el ajuste claro/oscuro de tu sistema operativo."
+    }
+  },
+  "dealRegions": {
+    "us": "Estados Unidos",
+    "gb": "Reino Unido",
+    "au": "Australia",
+    "ca": "Canadá",
+    "de": "Alemania",
+    "fr": "Francia",
+    "es": "España",
+    "it": "Italia",
+    "nl": "Países Bajos",
+    "pt": "Portugal",
+    "pl": "Polonia",
+    "se": "Suecia",
+    "no": "Noruega",
+    "dk": "Dinamarca",
+    "fi": "Finlandia",
+    "ie": "Irlanda",
+    "jp": "Japón",
+    "kr": "Corea del Sur",
+    "hk": "Hong Kong",
+    "tw": "Taiwán",
+    "sg": "Singapur",
+    "br": "Brasil",
+    "mx": "México",
+    "ar": "Argentina",
+    "za": "Sudáfrica",
+    "in": "India",
+    "nz": "Nueva Zelanda"
+  },
+  "library": {
+    "cleared_one": "Se quitó {{count}} juego de tu biblioteca",
+    "cleared_many": "Se quitaron {{count}} juegos de tu biblioteca",
+    "cleared_other": "Se quitaron {{count}} juegos de tu biblioteca"
+  },
+  "apiKeys": {
+    "nameRequired": "El nombre es obligatorio",
+    "title": "Claves de API",
+    "description": "Gestiona las claves para el acceso programático a tu cuenta.",
+    "new": "Nueva clave de API",
+    "empty": "Aún no hay claves de API.",
+    "expired": "Caducada",
+    "scope": {
+      "read": "lectura",
+      "write": "escritura"
+    },
+    "details": "{{used}} · {{created}} · {{expiry}}",
+    "lastUsed": "Último uso {{time}}",
+    "neverUsed": "Nunca usada",
+    "created": "Creada el {{date}}",
+    "expires": "Caduca el {{date}}",
+    "neverExpires": "No caduca nunca",
+    "revokeLabel": "Revocar {{name}}",
+    "revoked": "Se revocó \"{{name}}\"",
+    "revokeFailed": "No se pudo revocar la clave de API",
+    "revokeDialog": {
+      "title": "¿Revocar la clave de API?",
+      "description": "Esto revoca <strong>{{name}}</strong> de forma permanente. Cualquier cliente que la use dejará de funcionar de inmediato. Esta acción no se puede deshacer.",
+      "confirm": "Revocar"
+    },
+    "createDialog": {
+      "title": "Nueva clave de API",
+      "description": "Crea una clave para el acceso programático.",
+      "name": "Nombre",
+      "namePlaceholder": "p. ej., token de CI",
+      "scopes": "Ámbitos",
+      "scopeWrite": "Lectura y escritura",
+      "scopeRead": "Solo lectura",
+      "expiry": "Caducidad",
+      "expiryDays_one": "{{count}} día",
+      "expiryDays_many": "{{count}} días",
+      "expiryDays_other": "{{count}} días",
+      "expiryNever": "Nunca",
+      "create": "Crear",
+      "createFailed": "No se pudo crear la clave de API"
+    },
+    "createdDialog": {
+      "title": "Clave de API creada",
+      "description": "Tu nueva clave está lista para usarse.",
+      "warning": "Cópiala ahora: no se volverá a mostrar.",
+      "copy": "Copiar clave de API",
+      "copied": "Clave de API copiada al portapapeles",
+      "done": "Listo"
+    }
+  },
+  "pageTitle": "Perfil | Nexorious",
+  "header": {
+    "title": "Ajustes del perfil",
+    "description": "Gestiona la información de tu cuenta y los ajustes de seguridad"
+  },
+  "account": {
+    "title": "Información de la cuenta",
+    "description": "Actualiza tu nombre de usuario",
+    "currentUsername": "Nombre de usuario actual",
+    "newUsername": "Nuevo nombre de usuario",
+    "newUsernamePlaceholder": "Introduce el nuevo nombre de usuario",
+    "available": "El nombre de usuario está disponible",
+    "update": "Actualizar nombre de usuario",
+    "updated": "¡Nombre de usuario actualizado correctamente! Vuelve a iniciar sesión.",
+    "updateFailed": "No se pudo actualizar el nombre de usuario",
+    "errors": {
+      "tooShort": "El nombre de usuario debe tener al menos 3 caracteres",
+      "taken": "El nombre de usuario ya está en uso",
+      "checkFailed": "Error al comprobar la disponibilidad del nombre de usuario"
+    }
+  },
+  "password": {
+    "title": "Contraseña y seguridad",
+    "description": "Cambia tu contraseña",
+    "current": "Contraseña actual",
+    "currentPlaceholder": "Introduce la contraseña actual",
+    "showCurrent": "Mostrar la contraseña actual",
+    "hideCurrent": "Ocultar la contraseña actual",
+    "new": "Nueva contraseña",
+    "newPlaceholder": "Introduce la nueva contraseña",
+    "showNew": "Mostrar la nueva contraseña",
+    "hideNew": "Ocultar la nueva contraseña",
+    "confirm": "Confirmar nueva contraseña",
+    "confirmPlaceholder": "Confirma la nueva contraseña",
+    "showConfirm": "Mostrar la confirmación de contraseña",
+    "hideConfirm": "Ocultar la confirmación de contraseña",
+    "mismatch": "Las contraseñas no coinciden",
+    "change": "Cambiar contraseña",
+    "changed": "¡Contraseña cambiada correctamente! Vuelve a iniciar sesión.",
+    "changeFailed": "No se pudo cambiar la contraseña",
+    "strength": {
+      "weak": "Débil",
+      "medium": "Media",
+      "strong": "Fuerte"
+    },
+    "errors": {
+      "required": "Todos los campos de contraseña son obligatorios",
+      "mismatch": "Las nuevas contraseñas no coinciden",
+      "tooShort": "La nueva contraseña debe tener al menos 8 caracteres",
+      "unchanged": "La nueva contraseña debe ser distinta de la actual"
+    }
+  },
+  "requirements": {
+    "username": "Requisitos del nombre de usuario",
+    "usernameLength": "Entre 3 y 100 caracteres",
+    "usernameCharacters": "Solo letras, números y guion bajo",
+    "usernameNoSpaces": "Sin espacios ni caracteres especiales",
+    "usernameUnique": "Debe ser único",
+    "password": "Requisitos de la contraseña",
+    "passwordLength": "Mínimo 8 caracteres",
+    "passwordUppercase": "Al menos una letra mayúscula",
+    "passwordNumber": "Al menos un número",
+    "passwordSpecial": "Se recomienda un carácter especial"
+  },
+  "dangerZone": {
+    "title": "Zona de peligro",
+    "description": "Estas acciones son permanentes y no se pueden deshacer.",
+    "clearLibrary": "Vaciar biblioteca",
+    "clearLibraryDescription": "Quita todos los juegos de tu biblioteca."
+  },
+  "clearDialog": {
+    "title": "Vaciar biblioteca",
+    "description_one": "Esto quitará de forma permanente <strong>{{count}} juego</strong> de tu biblioteca. Esta acción no se puede deshacer.",
+    "description_many": "Esto quitará de forma permanente los <strong>{{count}} juegos</strong> de tu biblioteca. Esta acción no se puede deshacer.",
+    "description_other": "Esto quitará de forma permanente los <strong>{{count}} juegos</strong> de tu biblioteca. Esta acción no se puede deshacer.",
+    "descriptionUnknownCount": "Esto quitará de forma permanente los <strong>? juegos</strong> de tu biblioteca. Esta acción no se puede deshacer.",
+    "confirmPrompt": "Escribe <strong>{{word}}</strong> para confirmar:",
+    "confirmPlaceholder": "Escribe {{word}} para confirmar",
+    "clear": "Vaciar biblioteca",
+    "clearing": "Vaciando...",
+    "failed": "No se pudo vaciar la biblioteca"
+  },
+  "notifications": {
+    "title": "Notificaciones",
+    "channels": {
+      "sectionLabel": "Canales de notificación",
+      "title": "Canales",
+      "add": "Añadir canal",
+      "empty": "Aún no hay canales. Añade uno para empezar a recibir notificaciones.",
+      "added": "Añadido el {{date}}",
+      "editLabel": "Editar {{name}}",
+      "deleteLabel": "Eliminar {{name}}",
+      "deleted": "Canal eliminado",
+      "deleteFailed": "No se pudo eliminar el canal"
+    },
+    "events": {
+      "sectionLabel": "Suscripciones a eventos",
+      "title": "Eventos",
+      "reset": "Restablecer valores predeterminados",
+      "empty": "No hay tipos de evento disponibles.",
+      "updateFailed": "No se pudieron actualizar las suscripciones",
+      "resetDone": "Suscripciones restablecidas a los valores predeterminados",
+      "resetFailed": "No se pudieron restablecer las suscripciones"
+    },
+    "deleteDialog": {
+      "title": "Eliminar canal",
+      "description": "¿Eliminar “{{name}}”? Esta acción no se puede deshacer."
+    },
+    "resetDialog": {
+      "title": "¿Restablecer valores predeterminados?",
+      "description": "Se descartarán tus personalizaciones y se restaurarán las suscripciones a eventos predeterminadas.",
+      "confirm": "Restablecer"
+    },
+    "channelDialog": {
+      "addTitle": "Añadir canal",
+      "editTitle": "Editar canal",
+      "addDescription": "Añade un canal de notificación con una URL de Shoutrrr.",
+      "editDescription": "Actualiza el nombre o la URL del canal.",
+      "name": "Nombre",
+      "namePlaceholder": "p. ej., Mi teléfono",
+      "nameRequired": "El nombre es obligatorio",
+      "url": "URL de Shoutrrr",
+      "urlOptional": "URL de Shoutrrr (opcional)",
+      "urlRequired": "La URL es obligatoria",
+      "urlPlaceholderAdd": "ntfy://ntfy.sh/topic o discord://token@id",
+      "urlPlaceholderEdit": "Déjalo en blanco para mantener la URL actual",
+      "urlHelp": "URL de Shoutrrr, p. ej., <code>ntfy://ntfy.sh/topic</code>, <code>discord://token@id</code>, <code>smtp://user:pass@host</code>",
+      "sendTest": "Enviar prueba",
+      "testNeedsUrl": "Introduce primero una URL para probar",
+      "testSent": "Notificación de prueba enviada",
+      "testFailed": "La prueba falló",
+      "save": "Guardar",
+      "add": "Añadir canal",
+      "updated": "Canal actualizado",
+      "created": "Canal añadido",
+      "saveFailed": "No se pudo guardar el canal"
+    }
+  }
+}

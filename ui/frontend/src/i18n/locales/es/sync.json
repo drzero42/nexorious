@@ -1,0 +1,475 @@
+{
+  "jobs": {
+    "type": {
+      "sync": "Sincronización",
+      "import": "Importación",
+      "export": "Exportación",
+      "metadata_refresh": "Actualización de metadatos",
+      "store_link_refresh": "Actualización de enlaces a la tienda"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "processing": "Procesando",
+      "completed": "Completada",
+      "failed": "Fallida",
+      "cancelled": "Cancelada"
+    },
+    "itemStatus": {
+      "pending": "Pendiente",
+      "completed": "Completado",
+      "pending_review": "Pendiente de revisión",
+      "skipped": "Omitido",
+      "failed": "Fallido",
+      "cancelled": "Cancelado"
+    },
+    "source": {
+      "manual": "Manual",
+      "system": "Sistema"
+    },
+    "title": "{{type}} - {{source}}",
+    "duration": {
+      "none": "-",
+      "seconds": "{{seconds}} s",
+      "minutes": "{{minutes}} min",
+      "minutesSeconds": "{{minutes}} min {{seconds}} s",
+      "hours": "{{hours}} h",
+      "hoursMinutes": "{{hours}} h {{minutes}} min"
+    },
+    "progress": {
+      "label": "Progreso",
+      "waitingForReview_one": "{{count}} esperando tu revisión",
+      "waitingForReview_many": "{{count}} esperando tu revisión",
+      "waitingForReview_other": "{{count}} esperando tu revisión",
+      "counts": "{{done}} / {{total}} ({{percent}} %)",
+      "matched": "Emparejados",
+      "pendingReview": "Pendientes de revisión",
+      "skipped": "Omitidos",
+      "failed": "Fallidos",
+      "pending": "Pendientes",
+      "confirmTitle": "Cancelar tarea",
+      "confirmDescription": "¿Seguro que quieres cancelar esta tarea? Se detendrá el procesamiento y se eliminará la tarea.",
+      "keepRunning": "Seguir ejecutando",
+      "confirmCancel": "Cancelar tarea"
+    },
+    "card": {
+      "started": "Iniciada {{when}}",
+      "duration": "Duración:",
+      "pendingReview": "Pendientes de revisión:",
+      "viewDetails": "Ver detalles"
+    },
+    "items": {
+      "heading": "Detalles de los elementos",
+      "retryAll": "Reintentar todo",
+      "retry": "Reintentar",
+      "findMatch": "Buscar coincidencia",
+      "skip": "Omitir",
+      "matchDialogTitle": "Buscar coincidencia en IGDB",
+      "skipped": "Elemento omitido",
+      "skipFailed": "No se pudo omitir el elemento",
+      "matchApplied": "Coincidencia aplicada",
+      "matchFailed": "No se pudo aplicar la coincidencia",
+      "retryAllFailed": "No se pudieron reintentar los elementos",
+      "retryQueued": "Elemento en cola para reintentar",
+      "retryFailed": "No se pudo reintentar el elemento"
+    },
+    "recentActivity": {
+      "heading": "Actividad reciente",
+      "added": "Añadido a la biblioteca",
+      "updated": "Actualizado",
+      "removed": "Quitado de la tienda",
+      "statusChanged": "Estado cambiado",
+      "alreadyInLibrary": "Ya está en la biblioteca",
+      "skipped": "Omitido",
+      "statusChange": "{{from}} → {{to}}",
+      "games_one": "{{count}} juego",
+      "games_many": "{{count}} juegos",
+      "games_other": "{{count}} juegos",
+      "completed_one": "{{count}} completado",
+      "completed_many": "{{count}} completados",
+      "completed_other": "{{count}} completados",
+      "failed_one": "{{count}} fallido",
+      "failed_many": "{{count}} fallidos",
+      "failed_other": "{{count}} fallidos",
+      "exportReady_one": "Archivo de exportación listo ({{count}} juego). Disponible durante 24 horas.",
+      "exportReady_many": "Archivo de exportación listo ({{count}} juegos). Disponible durante 24 horas.",
+      "exportReady_other": "Archivo de exportación listo ({{count}} juegos). Disponible durante 24 horas.",
+      "emptyTitle": "No hay actividad reciente",
+      "emptyHint_one": "Aquí aparecerá la actividad completada del último día.",
+      "emptyHint_many": "Aquí aparecerá la actividad completada de los últimos {{count}} días.",
+      "emptyHint_other": "Aquí aparecerá la actividad completada de los últimos {{count}} días."
+    }
+  },
+  "redirect": {
+    "jobsMoved": "La página de tareas se ha integrado en Importación/Exportación",
+    "jobDetailsMoved": "Los detalles de las tareas ahora se muestran en Importación/Exportación",
+    "reviewMoved": "Los elementos para revisar ahora están en la página de Sincronización",
+    "toImportExport": "Redirigiendo a Importación/Exportación...",
+    "toSync": "Redirigiendo a Sincronización..."
+  },
+  "importExport": {
+    "pageTitle": "Importación y exportación | Nexorious",
+    "heading": "Importación / Exportación",
+    "intro": "Importa tu colección de juegos desde varias fuentes o exporta tus datos como copia de seguridad.",
+    "uploading": "Subiendo...",
+    "selectFile": "Seleccionar archivo",
+    "exporting": "Exportando...",
+    "exportFormat": "Exportar {{format}}",
+    "importStarted": "Importación iniciada: {{message}}",
+    "importFailed": "La importación falló",
+    "csvReadFailed": "No se pudo leer el CSV",
+    "exportStarted": "Exportación iniciada: {{message}}",
+    "exportFailed": "La exportación falló",
+    "jobCancelled": "Tarea cancelada",
+    "cancelFailed": "No se pudo cancelar la tarea",
+    "retryFailedItems": "No se pudieron reintentar los elementos",
+    "retrying": "Reintentando...",
+    "retryFailed": "Reintentar fallidos",
+    "startNew": "Empezar de nuevo",
+    "importHeading": "Importar juegos",
+    "exportHeading": "Exportar",
+    "nexoriousImport": {
+      "description": "Restaura una exportación anterior de Nexorious con todos los metadatos, valoraciones, estados de juego y notas intactos.",
+      "features": {
+        "metadata": "Restauración completa de metadatos",
+        "ratings": "Conserva valoraciones y notas",
+        "nonInteractive": "Importación no interactiva"
+      }
+    },
+    "csvImport": {
+      "description": "Importa una biblioteca desde la exportación CSV de cualquier gestor. En el siguiente paso asignarás sus columnas a campos de Nexorious. Requiere tener IGDB configurado.",
+      "features": {
+        "anyLayout": "Asigna cualquier formato CSV",
+        "igdb": "Empareja juegos con IGDB",
+        "review": "Revisión interactiva"
+      }
+    },
+    "exportFormats": {
+      "json": {
+        "title": "Formato JSON",
+        "description": "Exporta toda tu colección de juegos a un archivo JSON como copia de seguridad o para transferirla.",
+        "features": {
+          "complete": "Colección completa",
+          "metadata": "Incluye todos los metadatos",
+          "reimport": "Recomendado para volver a importar"
+        }
+      },
+      "csv": {
+        "title": "Formato CSV",
+        "description": "Exporta tu colección a un archivo CSV para usarlo en hojas de cálculo.",
+        "features": {
+          "spreadsheet": "Compatible con hojas de cálculo",
+          "readable": "Legible",
+          "analysis": "Ideal para análisis"
+        }
+      }
+    },
+    "about": {
+      "title": "Acerca de importación / exportación",
+      "json": "<strong>Nexorious JSON</strong> es el formato recomendado para importar en otras instancias de Nexorious. Conserva todos los metadatos, incluidos los ID de IGDB, las valoraciones, las notas y las plataformas asociadas.",
+      "csv": "<strong>Las exportaciones CSV</strong> son útiles para analizar en hojas de cálculo, pero no se recomiendan para volver a importar porque podrían perderse datos."
+    }
+  },
+  "csvMapping": {
+    "title": "Importar CSV",
+    "rowsDetected_one": "Se detectó {{count}} fila. Asigna las columnas del CSV a campos de Nexorious.",
+    "rowsDetected_many": "Se detectaron {{count}} filas. Asigna las columnas del CSV a campos de Nexorious.",
+    "rowsDetected_other": "Se detectaron {{count}} filas. Asigna las columnas del CSV a campos de Nexorious.",
+    "preset": "Preajuste",
+    "genericCsv": "CSV genérico",
+    "presetMapped": "El preajuste {{preset}} asigna automáticamente columnas, estados de juego, plataformas, valoraciones y fechas.",
+    "presetDetected": "Detectado automáticamente. El preajuste {{preset}} asigna automáticamente columnas, estados de juego, plataformas, valoraciones y fechas. Cambia el preajuste de arriba a CSV genérico para asignar las columnas tú mismo.",
+    "mapColumns": "1 · Asignar columnas",
+    "mapStatusValues": "2 · Asignar valores de estado",
+    "columnAria": "Columna {{field}}",
+    "none": "— ninguna —",
+    "field": {
+      "title": "Título",
+      "status": "Estado de juego",
+      "igdb_id": "ID de IGDB",
+      "platform": "Plataforma",
+      "storefront": "Tienda",
+      "rating": "Valoración",
+      "notes": "Notas",
+      "acquired_date": "Fecha de adquisición",
+      "hours_played": "Horas jugadas",
+      "tags": "Etiquetas",
+      "loved": "Favorito"
+    },
+    "ratingScale": "Escala de valoración",
+    "outOf": "sobre {{max}}",
+    "mergeByTitle": "Combinar filas con el mismo título",
+    "truncated_one": "Se muestra el primer valor ({{count}}); los demás se importan como Sin empezar.",
+    "truncated_many": "Se muestran los primeros {{count}} valores; los demás se importan como Sin empezar.",
+    "truncated_other": "Se muestran los primeros {{count}} valores; los demás se importan como Sin empezar.",
+    "quotedValue": "\"{{value}}\"",
+    "statusFor": "Estado para {{value}}",
+    "importing": "Importando...",
+    "importRows_one": "Importar {{count}} juego",
+    "importRows_many": "Importar {{count}} juegos",
+    "importRows_other": "Importar {{count}} juegos"
+  },
+  "actions": {
+    "skipFailed": "No se pudo omitir el juego",
+    "unskipFailed": "No se pudo dejar de omitir el juego",
+    "retryFailedGamesFailed": "No se pudieron reintentar los juegos fallidos",
+    "rematchFailed": "No se pudo volver a emparejar el juego"
+  },
+  "connection": {
+    "title": "Conexión con {{service}}",
+    "connectedDescription": "Tu cuenta de {{service}} está conectada",
+    "connectDescription": "Conecta tu cuenta de {{service}} para sincronizar tu biblioteca de juegos",
+    "connected": "Conectado",
+    "connectedAs": "Conectado como {{name}}",
+    "connectedToast": "{{service}} se conectó correctamente",
+    "connectedAsToast": "{{service}} conectado como {{name}}",
+    "connectedShortToast": "{{service}} conectado",
+    "disconnectedToast": "{{service}} desconectado",
+    "connectFailed": "No se pudo conectar {{service}}",
+    "disconnectFailed": "No se pudo desconectar {{service}}",
+    "credentialsInvalid": "Las credenciales de {{service}} no son válidas o no se pudieron descifrar",
+    "reauthorize": "Vuelve a autorizar con {{service}} para seguir sincronizando tu biblioteca.",
+    "noPlaytime": "<strong>Nota:</strong> {{service}} no proporciona datos de tiempo de juego.",
+    "disabled": "La sincronización con {{service}} está desactivada en este servidor. Contacta con tu administrador para activarla.",
+    "signInIfPrompted": "Inicia sesión con tu cuenta de {{service}} si se te pide",
+    "pasteAbove": "Pégalo en el campo de arriba",
+    "connect": "Conectar {{service}}",
+    "connecting": "Conectando...",
+    "reconfigure": "Reconfigurar",
+    "reconfiguring": "Reconfigurando...",
+    "reconnect": "Reconectar",
+    "reconnecting": "Reconectando...",
+    "authCode": {
+      "label": "Código de autorización",
+      "help": "¿Cómo consigo un código de autorización?",
+      "openLogin": "<anchor>Abre la página de inicio de sesión de {{service}} <icon /></anchor> en una pestaña nueva",
+      "singleUse": "<strong>Nota:</strong> El código de autorización es de un solo uso y caduca en pocos minutos. Pégalo en cuanto lo copies."
+    },
+    "disconnect": {
+      "button": "Desconectar",
+      "pending": "Desconectando...",
+      "title": "¿Desconectar {{service}}?",
+      "description": "Tus ajustes de sincronización se conservarán, pero la sincronización se detendrá hasta que vuelvas a conectar."
+    }
+  },
+  "cards": {
+    "steam": {
+      "steamIdLength": "El Steam ID debe tener 17 dígitos",
+      "steamIdFormat": "Formato de Steam ID no válido",
+      "apiKeyLength": "La clave de API debe tener 32 caracteres",
+      "apiKeyFormat": "Formato de clave de API no válido",
+      "verificationFailed": "La verificación falló",
+      "verifyError": {
+        "invalid_api_key": "Clave de API no válida. Revísala e inténtalo de nuevo.",
+        "invalid_steam_id": "No se encontró el Steam ID. Verifica el número.",
+        "private_profile": "Tu perfil de Steam o los detalles de tus juegos son privados. Hazlos públicos e inténtalo de nuevo.",
+        "rate_limited": "Se alcanzó el límite de solicitudes de la API de Steam. Inténtalo de nuevo en unos minutos.",
+        "network_error": "No se pudo conectar con Steam. Inténtalo de nuevo."
+      },
+      "reenter": "Vuelve a introducir tus credenciales de Steam para seguir sincronizando.",
+      "steamId": "Steam ID",
+      "steamIdHelp": "¿Cómo encuentro mi Steam ID?",
+      "steamIdIntro": "Tu Steam ID es un número de 17 dígitos que identifica tu cuenta de forma única.",
+      "openProfile": "Abre Steam y ve a tu <strong>Perfil</strong>",
+      "lookAtUrl": "Fíjate en la URL:",
+      "profilesUrl": "Si muestra <code>steamcommunity.com/profiles/76561198...</code>, ese número es tu Steam ID",
+      "customUrl": "Si muestra <code>steamcommunity.com/id/customname/</code>, tienes una URL personalizada",
+      "customUrlSteps": "<strong>Si tienes una URL personalizada:</strong> ve a <anchor>steamid.io <icon /></anchor>, pega la URL de tu perfil y copia el valor <strong>steamID64</strong>",
+      "publicRequired": "<strong>Importante:</strong> Tu perfil de Steam debe ser <strong>Público</strong> para que la sincronización funcione.",
+      "privacySettings": "Ve a Steam → Parámetros → Configuración de privacidad",
+      "profilePublic": "Pon \"Mi perfil\" en Público",
+      "gameDetailsPublic": "Pon \"Detalles de juegos\" en Público",
+      "apiKey": "Clave de API web de Steam",
+      "apiKeyHelp": "¿Cómo consigo una clave de API?",
+      "apiKeyIntro": "Una clave de API web de Steam permite a Nexorious leer tu biblioteca de juegos.",
+      "apiKeyRegistration": "Ve a <anchor>Registro de clave de API web de Steam <icon /></anchor>",
+      "domain": "Introduce un nombre de dominio (puedes usar <code>localhost</code> o cualquier dominio)",
+      "register": "Haz clic en <strong>Registrar</strong> y copia la clave de 32 caracteres",
+      "keepPrivate": "<strong>Nota:</strong> Mantén tu clave de API en privado. Se guarda de forma segura y solo se usa para sincronizar tu biblioteca.",
+      "verifyAndConnect": "Verificar y conectar",
+      "verifying": "Verificando..."
+    },
+    "gog": {
+      "codeRequired": "Introduce la URL de GOG o el código de autorización",
+      "noPlaytime": "<strong>Nota:</strong> GOG no proporciona datos de tiempo de juego a través de la API de su biblioteca.",
+      "codeLabel": "URL de GOG o código de autorización",
+      "codePlaceholder": "Pega la URL completa de GOG o solo el código",
+      "helpIntro": "GOG requiere que inicies sesión una vez para emitir un código de autorización de corta duración.",
+      "copyUrl": "Tras iniciar sesión, se te redirigirá a una página de GOG: copia la URL completa de la barra de direcciones del navegador (contiene <code>?code=…</code>)",
+      "pasteUrl": "Pega la URL en el campo de arriba (también puedes pegar solo el valor de <code>code</code> si lo prefieres)"
+    },
+    "epic": {
+      "codeRequired": "El código de autorización es obligatorio",
+      "codePlaceholder": "Pega el código de autorización de Epic Games",
+      "helpIntro": "Epic Games requiere que inicies sesión una vez para emitir un código de autorización de corta duración.",
+      "jsonResponse": "La página mostrará una respuesta JSON con un valor <code>authorizationCode</code>",
+      "copyCode": "Copia el código y pégalo en el campo de arriba"
+    },
+    "humble": {
+      "cookieRequired": "La cookie de sesión es obligatoria",
+      "connectionFailed": "La conexión falló",
+      "connectDescription": "Conecta tu cuenta de Humble Bundle para sincronizar tus descargas de juegos sin DRM",
+      "sessionExpired": "Tu sesión de Humble Bundle ha caducado",
+      "pasteFresh": "Pega una cookie _simpleauth_sess nueva para seguir sincronizando tu biblioteca.",
+      "cookieLabel": "Cookie de sesión (_simpleauth_sess)",
+      "cookiePlaceholder": "Pega el valor de tu cookie _simpleauth_sess",
+      "help": "¿Cómo consigo mi cookie _simpleauth_sess?",
+      "helpIntro": "La cookie _simpleauth_sess es un token de sesión que permite a Nexorious leer tu biblioteca de Humble Bundle. Solo se importan descargas de juegos sin DRM, nunca libros electrónicos, audio, vídeo ni títulos que solo incluyan una clave de Steam.",
+      "signIn": "Inicia sesión en <anchor>humblebundle.com <icon /></anchor> en tu navegador.",
+      "devTools": "Abre las herramientas para desarrolladores del navegador (F12) y ve a la pestaña <strong>Application</strong> (Chrome/Edge) o <strong>Storage</strong> (Firefox).",
+      "findCookie": "En <strong>Cookies → https://www.humblebundle.com</strong>, busca la cookie llamada <code>_simpleauth_sess</code>.",
+      "copyValue": "Copia su valor completo y pégalo en el campo de arriba.",
+      "securityNote": "<strong>Nota de seguridad:</strong> Esta cookie da acceso a tu biblioteca de Humble y caduca periódicamente. Se guarda cifrada y solo se usa para sincronizar tus juegos. Tendrás que volver a pegarla cuando caduque."
+    },
+    "amazon": {
+      "addressRequired": "Pega la dirección a la que te llevó Amazon",
+      "startFailed": "No se pudo iniciar el inicio de sesión en Amazon",
+      "connectDescription": "Conecta tu cuenta de Amazon para sincronizar tu biblioteca de Amazon Games y Prime Gaming",
+      "signInInvalid": "El inicio de sesión en Amazon ya no es válido",
+      "signInAgainDescription": "Vuelve a iniciar sesión en Amazon para seguir sincronizando tu biblioteca.",
+      "signInAgain": "Volver a iniciar sesión en Amazon",
+      "signIn": "Iniciar sesión con Amazon",
+      "openSignIn": "<anchor>Abre la página de inicio de sesión de Amazon <icon /></anchor> e inicia sesión",
+      "copyAddress": "Copia la dirección completa de la página de amazon.com a la que llegues",
+      "pasteBelow": "Pégala abajo",
+      "addressLabel": "Dirección tras iniciar sesión",
+      "help": "¿Qué dirección pego?",
+      "helpBody": "Tras iniciar sesión, Amazon te lleva a una página de amazon.com cuya dirección contiene <code>openid.oa2.authorization_code</code>. Copia esa dirección completa de la barra de direcciones del navegador. Puede que la página parezca vacía o igual que la página principal de Amazon.",
+      "expiry": "<strong>Nota:</strong> El inicio de sesión caduca a los 15 minutos. Si caduca, elige “Empezar de nuevo”.",
+      "startNew": "Empezar de nuevo"
+    },
+    "psn": {
+      "tokenLength": "El token NPSSO debe tener exactamente 64 caracteres",
+      "tokenFormat": "El token NPSSO solo puede contener caracteres alfanuméricos",
+      "configurationFailed": "La configuración falló",
+      "tokenExpired": "Tu token NPSSO ha caducado",
+      "enterNew": "Introduce un nuevo token NPSSO para seguir sincronizando tus juegos de PlayStation.",
+      "tokenLabel": "Token NPSSO",
+      "tokenPlaceholder": "Token alfanumérico de 64 caracteres",
+      "help": "¿Cómo consigo mi token NPSSO?",
+      "helpIntro": "Tu token NPSSO es una cookie de sesión que permite a Nexorious acceder a tu biblioteca de juegos de PlayStation.",
+      "ssoPage": "Ve a la <anchor>página de la cookie SSO de Sony <icon /></anchor>",
+      "copyCode": "Copia el código completo de 64 caracteres que aparece en la página (parece una larga cadena de letras y números)",
+      "securityNote": "<strong>Nota de seguridad:</strong> Tu token NPSSO caduca aproximadamente cada 2 meses. Tendrás que conseguir uno nuevo cuando caduque. El token se guarda de forma segura y solo se usa para sincronizar tu biblioteca.",
+      "ps3Note": "<strong>Nota:</strong> Los juegos de PS3 no se pueden sincronizar por limitaciones de la API de PlayStation Network. Solo se admiten juegos de PS4, PS5 y PS Vita.",
+      "configure": "Configurar PSN",
+      "configuring": "Configurando..."
+    }
+  },
+  "overview": {
+    "pageTitle": "Sincronización | Nexorious",
+    "heading": "Sincronización",
+    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle y Amazon Games con Nexorious.",
+    "syncStarted": "Sincronización de {{storefront}} iniciada correctamente",
+    "syncFailed": "No se pudo iniciar la sincronización",
+    "errorTitle": "Error",
+    "loadFailed": "No se pudieron cargar las configuraciones de sincronización. Inténtalo de nuevo más tarde.",
+    "about": {
+      "title": "Acerca de la sincronización con tiendas",
+      "connect": "Conecta tus tiendas de juegos para sincronizar tus bibliotecas automáticamente. Los juegos nuevos aparecerán en tu colección y podrás revisar los elementos pendientes antes de que se añadan.",
+      "frequency": "Configura la frecuencia de sincronización de cada tienda por separado desde su página de detalles. La sincronización manual siempre está disponible, sean cuales sean tus ajustes."
+    }
+  },
+  "serviceCard": {
+    "iconAlt": "Icono de {{name}}",
+    "lastSynced": "Última sincronización: {{time}}",
+    "never": "Nunca",
+    "gameCount_one": "{{count}} juego",
+    "gameCount_many": "{{count}} juegos",
+    "gameCount_other": "{{count}} juegos",
+    "credentialsError": "Error de credenciales",
+    "notConfigured": "Sin configurar",
+    "syncing": "Sincronizando...",
+    "syncNow": "Sincronizar ahora"
+  },
+  "storefront": {
+    "pageTitle": "Sincronización de {{name}} | Nexorious",
+    "settingsUpdated": "Ajustes actualizados",
+    "settingsUpdateFailed": "No se pudieron actualizar los ajustes",
+    "syncStarted": "Sincronización de {{name}} iniciada",
+    "syncStartFailed": "No se pudo iniciar la sincronización",
+    "resetDone": "Datos de sincronización de {{name}} restablecidos",
+    "resetFailed": "No se pudieron restablecer los datos de sincronización",
+    "cancelled": "Sincronización cancelada",
+    "cancelFailed": "No se pudo cancelar la sincronización",
+    "notFound": {
+      "title": "Tienda no encontrada",
+      "description": "La tienda de sincronización \"{{storefront}}\" no es compatible."
+    },
+    "backToSync": "Volver a Sincronización",
+    "loadFailed": "No se pudo cargar la configuración de sincronización de {{name}}. Inténtalo de nuevo más tarde.",
+    "reset": {
+      "button": "Restablecer",
+      "title": "¿Restablecer los datos de sincronización?",
+      "description": "Se eliminarán todos los juegos importados y el historial de coincidencias de {{name}}. Las entradas de tu biblioteca de juegos no se eliminarán. Esta acción no se puede deshacer.",
+      "resetting": "Restableciendo..."
+    },
+    "frequencyLabel": "Frecuencia de sincronización",
+    "frequency": {
+      "manual": "Manual",
+      "hourly": "Cada hora",
+      "daily": "Diaria",
+      "weekly": "Semanal"
+    }
+  },
+  "edition": {
+    "legend": "Ediciones",
+    "all": "Todas las ediciones",
+    "only": "Solo {{edition}}",
+    "storePage": "Página de la tienda de {{edition}}",
+    "noPlatforms": "Sin plataformas",
+    "label": "{{platforms}} · ID {{id}}"
+  },
+  "igdbMatch": {
+    "title": "Buscar coincidencia en IGDB"
+  },
+  "externalGames": {
+    "pendingReview": "Pendientes de revisión ({{count}})",
+    "failed": "Fallidos ({{count}})",
+    "unmatched": "Sin emparejar ({{count}})",
+    "unmatchedHint": "Aún no emparejados con un juego, por ejemplo tras dejar de omitirlos. Busca una coincidencia para añadirlos a tu biblioteca.",
+    "matched": "Emparejados ({{count}})",
+    "skipped": "Omitidos ({{count}})",
+    "findMatch": "Buscar coincidencia",
+    "changeMatch": "Cambiar coincidencia",
+    "skip": "Omitir",
+    "unskip": "Dejar de omitir",
+    "retry": "Reintentar",
+    "retryAll": "Reintentar todo",
+    "matchTitle": "Emparejar \"{{title}}\"",
+    "column": {
+      "storefrontTitle": "Título en la tienda",
+      "igdbTitle": "Título en IGDB",
+      "platform": "Plataforma"
+    },
+    "decision": {
+      "skip": {
+        "title": "Omitir \"{{title}}\"",
+        "description": "Este juego tiene más de una edición en la tienda. Omítelas todas o solo una.",
+        "confirm": "Omitir",
+        "unmatchedNote": "Las demás ediciones aún no tienen coincidencia: cuando una sincronización las procese, también se omitirán, a menos que decidas antes sobre ellas."
+      },
+      "unskip": {
+        "title": "Dejar de omitir \"{{title}}\"",
+        "description": "Este juego tiene más de una edición en la tienda. Deja de omitirlas todas o solo una.",
+        "confirm": "Dejar de omitir",
+        "unmatchedNote": "Esta edición no tiene coincidencia, así que la próxima sincronización la volverá a omitir mientras sus otras ediciones sigan omitidas. Búscale una coincidencia para mantenerla aparte."
+      }
+    },
+    "orphan": {
+      "title": "¿Mantener {{game}} en tu biblioteca?",
+      "titleFallback": "¿Mantener el juego en tu biblioteca?",
+      "currentFallback": "El juego de tu biblioteca",
+      "subjectWithEdition": "{{title}} ({{edition}})",
+      "description": "{{subject}} se emparejará con {{newTitle}}. Entonces {{current}} se quedará sin copias en tu biblioteca: todas sus copias venían de {{subject}}.",
+      "addedEitherWay": "{{newTitle}} se añade a tu biblioteca en cualquier caso.",
+      "keep": "Mantenerlo, sin copias",
+      "remove": "Quitarlo de la biblioteca"
+    }
+  },
+  "exportDownload": {
+    "started": "Descarga iniciada",
+    "failed": "No se pudo descargar la exportación",
+    "downloading": "Descargando...",
+    "button": "Descargar exportación"
+  }
+}
