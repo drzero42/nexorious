@@ -24,7 +24,7 @@
       # vendorHash is independent of subPackages, so the two are always identical
       # — sharing one value here makes drift impossible. When go.mod/go.sum
       # changes, run ./nix/update-go-vendor-hash.sh (Renovate runs it on Go
-      # dependency PRs); the Nix Build workflow only verifies.
+      # dependency PRs); the Nix Build CI job only verifies.
       goVendorHash = "sha256-IJLWarZSce1D/6GR5YnL2SZh/4ewlCCdUqhFBM6eUCE=";
     in
     {

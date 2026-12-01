@@ -14,7 +14,7 @@ One hash must be kept in sync with its lock file: **`goVendorHash` in `flake.nix
 
 Server (`nix/package.nix`) and client (`nix/nexctl.nix`) build from the same `go.mod`/`go.sum`, and `buildGoModule`'s `vendorHash` is independent of `subPackages`, so the two are always identical. They share **one** value — `goVendorHash` in `flake.nix`, passed to both via `callPackage`.
 
-Renovate runs the same script on Go dependency PRs ([renovate.md](renovate.md)). The `Nix Build` workflow (`nix.yaml`) builds both `.#nexorious` and `.#nexctl` and **only verifies**: a stale hash fails it, and a hand-made `go.mod`/`go.sum` change needs the script run and `flake.nix` committed.
+Renovate runs the same script on Go dependency PRs ([renovate.md](renovate.md)). The `Nix Build` job in `test.yaml` builds both `.#nexorious` and `.#nexctl` and **only verifies**: a stale hash fails it, and with it `CI Gate`, so the PR cannot merge. A hand-made `go.mod`/`go.sum` change needs the script run and `flake.nix` committed.
 
 ## Version and packages
 

@@ -21,4 +21,4 @@ Run from the PR's branch, `gh pr merge` handles the local side too: it switches 
 
 ## Required check
 
-The "Protect main" ruleset (require PR, squash-only, no bypass) requires exactly one status check, the `CI Gate` job in `.github/workflows/test.yaml`. That job aggregates the path-gated suites (Go/frontend/Helm) and passes when each either succeeded or was skipped. When editing `test.yaml`, keep `CI Gate` green and reporting — renaming or removing it, or breaking its `needs:`/`if: always()` wiring, blocks every PR from merging.
+The "Protect main" ruleset (require PR, squash-only, no bypass) requires two status checks: the `CI Gate` job in `.github/workflows/test.yaml`, and `Parse squash commit message` from `.github/workflows/pr-commit-message.yaml`, which runs on every PR with no path filter. `CI Gate` aggregates the path-gated suites (Go/frontend/Helm/Nix) and passes when each either succeeded or was skipped. When editing `test.yaml`, keep `CI Gate` green and reporting — renaming or removing it, or breaking its `needs:`/`if: always()` wiring, blocks every PR from merging.
