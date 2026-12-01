@@ -26,6 +26,7 @@ vi.mock('@/hooks/use-notifications', () => ({
       {
         type: 'sync.failed',
         scope: 'user',
+        category_id: 'sync',
         category: 'Sync',
         label: 'Sync failed',
         default_on: true,

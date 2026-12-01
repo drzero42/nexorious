@@ -9,8 +9,8 @@ describe('useEventTypeText', () => {
     i18n.addResource(
       'en',
       'common',
-      'eventCategories.importExport',
-      enCommon.eventCategories.importExport,
+      'eventCategories.import_export',
+      enCommon.eventCategories.import_export,
     );
   });
 
@@ -21,12 +21,14 @@ describe('useEventTypeText', () => {
     ).toBe('Scheduled backup failed');
   });
 
-  it('takes a known category from the catalog, not the server', () => {
+  it('takes a known category from the catalog by its ID, not the server name', () => {
     // The English catalog repeats the server's names, so give the entry
     // distinct text to see which one is shown.
-    i18n.addResource('en', 'common', 'eventCategories.importExport', 'Catalog text');
+    i18n.addResource('en', 'common', 'eventCategories.import_export', 'Catalog text');
     const { result } = renderHook(() => useEventTypeText());
-    expect(result.current.categoryName('Import / Export')).toBe('Catalog text');
+    expect(
+      result.current.categoryName({ category_id: 'import_export', category: 'Renamed on server' }),
+    ).toBe('Catalog text');
   });
 
   it('shows the server text for an event type or category the catalog does not know', () => {
@@ -34,7 +36,7 @@ describe('useEventTypeText', () => {
     expect(result.current.eventTypeLabel({ type: 'pool.created', label: 'Pool created' })).toBe(
       'Pool created',
     );
-    expect(result.current.categoryName('Pools')).toBe('Pools');
+    expect(result.current.categoryName({ category_id: 'pools', category: 'Pools' })).toBe('Pools');
   });
 
   it('shows the server text for a new type whose ID is a prefix of known ones', () => {

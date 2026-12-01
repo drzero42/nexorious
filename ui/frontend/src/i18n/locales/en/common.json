@@ -78,7 +78,7 @@
   },
   "eventCategories": {
     "sync": "Sync",
-    "importExport": "Import / Export",
+    "import_export": "Import / Export",
     "backups": "Backups",
     "maintenance": "Maintenance",
     "updates": "Updates"

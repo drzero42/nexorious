@@ -11,6 +11,7 @@ const apiResponse = {
     {
       id: 'evt-1',
       type: 'sync.completed',
+      category_id: 'sync',
       category: 'Sync',
       scope: 'user',
       occurred_at: '2026-06-02T10:00:00Z',
@@ -35,14 +36,20 @@ describe('eventsApi.list', () => {
       id: 'evt-1',
       occurredAt: '2026-06-02T10:00:00Z',
       actorUsername: 'alice',
+      categoryId: 'sync',
+      category: 'Sync',
     });
   });
 
   it('forwards filters and cursor as query params, omitting empties', async () => {
     vi.mocked(api.get).mockResolvedValue(apiResponse);
-    await eventsApi.list({ scope: 'admin', type: '', user: 'bob' }, 'CUR', 25);
+    await eventsApi.list(
+      { scope: 'admin', type: '', user: 'bob', categoryId: 'backups' },
+      'CUR',
+      25,
+    );
     expect(api.get).toHaveBeenCalledWith('/admin/events', {
-      params: { scope: 'admin', user: 'bob', before: 'CUR', limit: 25 },
+      params: { scope: 'admin', user: 'bob', category_id: 'backups', before: 'CUR', limit: 25 },
     });
   });
 });

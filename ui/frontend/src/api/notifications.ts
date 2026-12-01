@@ -9,6 +9,7 @@ export interface NotificationChannel {
 export interface EventTypeMeta {
   type: string;
   scope: 'user' | 'admin';
+  category_id: string;
   category: string;
   label: string;
   default_on: boolean;

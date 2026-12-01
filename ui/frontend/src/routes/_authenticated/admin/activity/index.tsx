@@ -27,6 +27,7 @@ import {
 import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
 import { dayRangeToUTC, isRangeInverted } from '@/lib/date-range';
 import type { AdminEventFilters } from '@/types';
+import type { EventTypeMeta } from '@/api/notifications';
 import { useDateFormat } from '@/hooks';
 import { useEventTypeText } from '@/hooks/use-event-type-text';
 import { useTranslation } from 'react-i18next';
@@ -52,7 +53,7 @@ function AdminActivityPage() {
     }
   }, [currentUser, navigate]);
 
-  const [category, setCategory] = useState<string>(ALL);
+  const [categoryId, setCategoryId] = useState<string>(ALL);
   const [scope, setScope] = useState<string>(ALL);
   const [user, setUser] = useState<string>('');
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -61,28 +62,29 @@ function AdminActivityPage() {
   const [until, setUntil] = useState<string>('');
 
   const { data: eventTypes } = useEventTypes();
+  // One entry per category ID, in registry order.
   const categories = useMemo(() => {
-    const set = new Set<string>();
-    for (const m of eventTypes ?? []) set.add(m.category);
-    return Array.from(set);
+    const byId = new Map<string, EventTypeMeta>();
+    for (const m of eventTypes ?? []) if (!byId.has(m.category_id)) byId.set(m.category_id, m);
+    return Array.from(byId.values());
   }, [eventTypes]);
 
   const typeOptions = useMemo(() => {
     const all = eventTypes ?? [];
-    return category === ALL ? all : all.filter((m) => m.category === category);
-  }, [eventTypes, category]);
+    return categoryId === ALL ? all : all.filter((m) => m.category_id === categoryId);
+  }, [eventTypes, categoryId]);
 
   const filters: AdminEventFilters = useMemo(() => {
     const range = dayRangeToUTC(since, until);
     return {
       type: typeFilter === ALL ? undefined : typeFilter,
-      category: typeFilter === ALL && category !== ALL ? category : undefined,
+      categoryId: typeFilter === ALL && categoryId !== ALL ? categoryId : undefined,
       scope: scope === ALL ? undefined : (scope as 'user' | 'admin'),
       user: user.trim() || undefined,
       since: range.since,
       until: range.until,
     };
-  }, [typeFilter, category, scope, user, since, until]);
+  }, [typeFilter, categoryId, scope, user, since, until]);
 
   const rangeInverted = isRangeInverted(since, until);
 
@@ -106,9 +108,9 @@ function AdminActivityPage() {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <Select
-              value={category}
+              value={categoryId}
               onValueChange={(v) => {
-                setCategory(v);
+                setCategoryId(v);
                 setTypeFilter(ALL);
                 setExpanded(null);
               }}
@@ -119,7 +121,7 @@ function AdminActivityPage() {
               <SelectContent>
                 <SelectItem value={ALL}>{t('activity.allCategories')}</SelectItem>
                 {categories.map((c) => (
-                  <SelectItem key={c} value={c}>
+                  <SelectItem key={c.category_id} value={c.category_id}>
                     {categoryName(c)}
                   </SelectItem>
                 ))}
@@ -259,9 +261,9 @@ function AdminActivityPage() {
                       <TableCell>
                         <div className="flex flex-col gap-1">
                           <span className="font-medium">{e.title}</span>
-                          {e.category && (
+                          {e.categoryId && (
                             <Badge variant="secondary" className="w-fit">
-                              {categoryName(e.category)}
+                              {categoryName({ category_id: e.categoryId, category: e.category })}
                             </Badge>
                           )}
                         </div>

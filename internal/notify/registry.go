@@ -27,33 +27,64 @@ const (
 	TypeAdminVersionAvailable   = "admin.version.available"
 )
 
+// Event category IDs. A category's ID is stable: clients translate and filter
+// by it, so it does not change when the category's display name does.
+const (
+	CategorySync         = "sync"
+	CategoryImportExport = "import_export"
+	CategoryBackups      = "backups"
+	CategoryMaintenance  = "maintenance"
+	CategoryUpdates      = "updates"
+)
+
+// categoryNames holds each category's English display name, by category ID.
+var categoryNames = map[string]string{
+	CategorySync:         "Sync",
+	CategoryImportExport: "Import / Export",
+	CategoryBackups:      "Backups",
+	CategoryMaintenance:  "Maintenance",
+	CategoryUpdates:      "Updates",
+}
+
 // EventTypeMeta describes one event type for the registry and the settings UI.
+// Category is the English display name of the category CategoryID names.
 type EventTypeMeta struct {
-	Type      string `json:"type"`
-	Scope     string `json:"scope"`
-	Category  string `json:"category"`
-	Label     string `json:"label"`
-	DefaultOn bool   `json:"default_on"`
+	Type       string `json:"type"`
+	Scope      string `json:"scope"`
+	CategoryID string `json:"category_id"`
+	Category   string `json:"category"`
+	Label      string `json:"label"`
+	DefaultOn  bool   `json:"default_on"`
+}
+
+// event declares a registry entry; its category name comes from categoryNames,
+// so an ID always carries the same name. An unknown ID panics at startup.
+func event(eventType, scope, categoryID, label string, defaultOn bool) EventTypeMeta {
+	name, ok := categoryNames[categoryID]
+	if !ok {
+		panic("notify: unknown event category " + categoryID)
+	}
+	return EventTypeMeta{Type: eventType, Scope: scope, CategoryID: categoryID, Category: name, Label: label, DefaultOn: defaultOn}
 }
 
 // registry preserves declaration order (used for stable UI ordering).
 var registry = []EventTypeMeta{
-	{TypeSyncCompleted, ScopeUser, "Sync", "Sync completed", false},
-	{TypeSyncCompletedWithErrors, ScopeUser, "Sync", "Sync completed with errors", true},
-	{TypeSyncFailed, ScopeUser, "Sync", "Sync failed", true},
-	{TypeSyncRecovered, ScopeUser, "Sync", "Sync working again", true},
-	{TypeSyncAuthExpired, ScopeUser, "Sync", "Storefront needs reconnect", true},
-	{TypeSyncNeedsReview, ScopeUser, "Sync", "Sync has items needing review", false},
-	{TypeSyncDiff, ScopeUser, "Sync", "Game changes digest per sync", false},
-	{TypeImportCompleted, ScopeUser, "Import / Export", "Import completed", false},
-	{TypeImportFailed, ScopeUser, "Import / Export", "Import failed", true},
-	{TypeExportCompleted, ScopeUser, "Import / Export", "Export completed", false},
-	{TypeExportFailed, ScopeUser, "Import / Export", "Export failed", true},
-	{TypeAdminBackupCompleted, ScopeAdmin, "Backups", "Scheduled backup completed", false},
-	{TypeAdminBackupFailed, ScopeAdmin, "Backups", "Scheduled backup failed", true},
-	{TypeAdminMaintCompleted, ScopeAdmin, "Maintenance", "Maintenance tasks completed", false},
-	{TypeAdminMaintFailed, ScopeAdmin, "Maintenance", "Maintenance tasks failed", true},
-	{TypeAdminVersionAvailable, ScopeAdmin, "Updates", "New version available", true},
+	event(TypeSyncCompleted, ScopeUser, CategorySync, "Sync completed", false),
+	event(TypeSyncCompletedWithErrors, ScopeUser, CategorySync, "Sync completed with errors", true),
+	event(TypeSyncFailed, ScopeUser, CategorySync, "Sync failed", true),
+	event(TypeSyncRecovered, ScopeUser, CategorySync, "Sync working again", true),
+	event(TypeSyncAuthExpired, ScopeUser, CategorySync, "Storefront needs reconnect", true),
+	event(TypeSyncNeedsReview, ScopeUser, CategorySync, "Sync has items needing review", false),
+	event(TypeSyncDiff, ScopeUser, CategorySync, "Game changes digest per sync", false),
+	event(TypeImportCompleted, ScopeUser, CategoryImportExport, "Import completed", false),
+	event(TypeImportFailed, ScopeUser, CategoryImportExport, "Import failed", true),
+	event(TypeExportCompleted, ScopeUser, CategoryImportExport, "Export completed", false),
+	event(TypeExportFailed, ScopeUser, CategoryImportExport, "Export failed", true),
+	event(TypeAdminBackupCompleted, ScopeAdmin, CategoryBackups, "Scheduled backup completed", false),
+	event(TypeAdminBackupFailed, ScopeAdmin, CategoryBackups, "Scheduled backup failed", true),
+	event(TypeAdminMaintCompleted, ScopeAdmin, CategoryMaintenance, "Maintenance tasks completed", false),
+	event(TypeAdminMaintFailed, ScopeAdmin, CategoryMaintenance, "Maintenance tasks failed", true),
+	event(TypeAdminVersionAvailable, ScopeAdmin, CategoryUpdates, "New version available", true),
 }
 
 var metaByType = func() map[string]EventTypeMeta {

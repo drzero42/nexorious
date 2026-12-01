@@ -73,6 +73,7 @@ type eventRow struct {
 type eventResponse struct {
 	ID            string          `json:"id"`
 	Type          string          `json:"type"`
+	CategoryID    string          `json:"category_id"`
 	Category      string          `json:"category"`
 	Scope         string          `json:"scope"`
 	OccurredAt    time.Time       `json:"occurred_at"`
@@ -83,13 +84,13 @@ type eventResponse struct {
 	Payload       json.RawMessage `json:"payload"`
 }
 
-// eventTypesForCategory returns the event types belonging to a registry
-// category. Returns a single empty string when unknown so the IN clause
+// eventTypesInCategory returns the event types whose registry category
+// matches. Returns a single empty string when none do, so the IN clause
 // matches nothing rather than everything.
-func eventTypesForCategory(category string) []string {
+func eventTypesInCategory(match func(notify.EventTypeMeta) bool) []string {
 	var types []string
 	for _, m := range notify.Registry() {
-		if m.Category == category {
+		if match(m) {
 			types = append(types, m.Type)
 		}
 	}
@@ -120,8 +121,13 @@ func (h *EventsHandler) HandleList(c *echo.Context) error {
 	if t := c.QueryParam("type"); t != "" {
 		q = q.Where("e.type = ?", t)
 	}
+	if id := c.QueryParam("category_id"); id != "" {
+		q = q.Where("e.type IN (?)", bun.List(eventTypesInCategory(func(m notify.EventTypeMeta) bool { return m.CategoryID == id })))
+	}
+	// category filters by the English display name; kept for API clients
+	// from before category_id.
 	if cat := c.QueryParam("category"); cat != "" {
-		q = q.Where("e.type IN (?)", bun.List(eventTypesForCategory(cat)))
+		q = q.Where("e.type IN (?)", bun.List(eventTypesInCategory(func(m notify.EventTypeMeta) bool { return m.Category == cat })))
 	}
 	if scope := c.QueryParam("scope"); scope != "" {
 		q = q.Where("e.scope = ?", scope)
@@ -176,13 +182,14 @@ func (h *EventsHandler) HandleList(c *echo.Context) error {
 		if derr != nil {
 			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", r.ID, "type", r.Type, logging.KeyErr, derr)
 		}
-		category := ""
+		var categoryID, category string
 		if m, ok := notify.Meta(r.Type); ok {
-			category = m.Category
+			categoryID, category = m.CategoryID, m.Category
 		}
 		out = append(out, eventResponse{
 			ID:            r.ID,
 			Type:          r.Type,
+			CategoryID:    categoryID,
 			Category:      category,
 			Scope:         r.Scope,
 			OccurredAt:    r.OccurredAt,
