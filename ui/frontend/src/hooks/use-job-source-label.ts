@@ -2,18 +2,24 @@ import { useTranslation } from 'react-i18next';
 import { useAllStorefronts } from '@/hooks';
 import { JobSource } from '@/types/jobs';
 
-// Non-storefront sources whose name is a proper noun, shown as-is in every language.
-const PROPER_NOUN_SOURCES: Partial<Record<JobSource, string>> = {
-  [JobSource.VGLIST]: 'vglist',
-  [JobSource.NEXORIOUS]: 'Nexorious',
-  [JobSource.CSV]: 'CSV',
+// How each non-storefront source is named: a word translated from the
+// `sync` catalog's jobs.source.<value>, or a proper noun shown as-is in every
+// language.
+const NON_STOREFRONT_SOURCES: Partial<
+  Record<JobSource, { translate: 'manual' | 'system' } | { name: string }>
+> = {
+  [JobSource.MANUAL]: { translate: 'manual' },
+  [JobSource.SYSTEM]: { translate: 'system' },
+  [JobSource.VGLIST]: { name: 'vglist' },
+  [JobSource.NEXORIOUS]: { name: 'Nexorious' },
+  [JobSource.CSV]: { name: 'CSV' },
 };
 
 /**
  * Returns a labeller for job sources. Storefront-typed sources (steam,
  * epic-games-store, gog, playstation-store, humble-bundle, amazon-games) resolve to the
- * catalog display_name — the single source of truth. Non-storefront origins
- * are either proper nouns (vglist, csv, ...) or translated words (manual, system).
+ * catalog display_name — the single source of truth. Other sources are named
+ * by NON_STOREFRONT_SOURCES; an unknown one shows as its raw value.
  */
 export function useJobSourceLabel(): (source: JobSource | string) => string {
   const { t } = useTranslation('sync');
@@ -22,9 +28,8 @@ export function useJobSourceLabel(): (source: JobSource | string) => string {
   return (source) => {
     const storefront = byName.get(source);
     if (storefront) return storefront;
-    if (source === JobSource.MANUAL || source === JobSource.SYSTEM) {
-      return t(`jobs.source.${source}`);
-    }
-    return PROPER_NOUN_SOURCES[source as JobSource] ?? source;
+    const named = NON_STOREFRONT_SOURCES[source as JobSource];
+    if (!named) return source;
+    return 'translate' in named ? t(`jobs.source.${named.translate}`) : named.name;
   };
 }

@@ -35,7 +35,7 @@ import {
 } from '@/hooks/use-sync';
 import { retryJobItem } from '@/api/jobs';
 import { isOrphanActionRequired } from '@/api/sync';
-import { editionLabel } from '@/lib/edition-label';
+import { useEditionLabel } from '@/hooks/use-edition-label';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -82,6 +82,7 @@ function hasSeveralEditions(game: ExternalGame) {
  */
 function OrphanQuestion({ req }: { req: RematchRequest }) {
   const { t } = useTranslation('sync');
+  const editionLabel = useEditionLabel();
   const current = req.game.igdb_title ?? t('externalGames.orphan.currentFallback');
   const subject = req.edition
     ? t('externalGames.orphan.subjectWithEdition', {
@@ -125,6 +126,7 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
   ) : (
     <>{game.title}</>
   );
+  const editionLabel = useEditionLabel();
   if (!sameTitle) return title;
   return (
     <div>

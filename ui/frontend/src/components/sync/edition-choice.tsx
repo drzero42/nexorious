@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { editionLabel } from '@/lib/edition-label';
+import { useEditionLabel } from '@/hooks/use-edition-label';
 import { useTranslation } from 'react-i18next';
 import type { ExternalGameEdition } from '@/types';
 
@@ -24,6 +24,7 @@ const ALL = 'all';
  */
 export function EditionChoice({ name, editions, value, onChange }: EditionChoiceProps) {
   const { t } = useTranslation('sync');
+  const editionLabel = useEditionLabel();
   return (
     <div className="space-y-2">
       <p id={`${name}-legend`} className="text-sm font-medium">
