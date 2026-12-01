@@ -13,7 +13,7 @@ vi.mock('./languages', () => ({
   ],
 }));
 
-const CACHE_KEY = 'language';
+const CACHE_KEY = 'nexorious:language:v1';
 
 // The test setup stubs localStorage with no-op spies; back them with a Map so
 // the cache round-trips.

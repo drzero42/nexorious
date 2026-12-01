@@ -55,7 +55,7 @@ import { LANGUAGES, type LanguageCode } from './languages';
 import { FALLBACK_LANGUAGE, isCompleteLanguage, resolveLanguage } from './resolve';
 import { defaultNS, resources } from './resources';
 
-const CACHE_KEY = 'language';
+const CACHE_KEY = 'nexorious:language:v1';
 
 function browserLanguages(): readonly string[] {
   if (typeof navigator === 'undefined') return [];
