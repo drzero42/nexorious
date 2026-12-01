@@ -1,14 +1,9 @@
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as settingsApi from '@/api/settings';
+import { currentSession, isCurrentSession } from '@/lib/session';
 import type { Settings } from '@/types/settings';
 
 export const settingsKey = ['settings'] as const;
-
-type SettingsQuery = ReturnType<typeof findSettingsQuery>;
-
-function findSettingsQuery(queryClient: QueryClient) {
-  return queryClient.getQueryCache().find<Settings>({ queryKey: settingsKey, exact: true });
-}
 
 export function useSettings() {
   return useQuery<Settings, Error>({
@@ -20,16 +15,12 @@ export function useSettings() {
 
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
-  return useMutation<Settings, Error, Partial<Settings>, SettingsQuery | undefined>({
+  return useMutation<Settings, Error, Partial<Settings>, number>({
     mutationFn: settingsApi.updateSettings,
-    onMutate: () => findSettingsQuery(queryClient),
-    // Write only into the settings the save started from. A save that finishes
-    // after sign-out cleared the cache would otherwise put this user's settings
-    // back, or overwrite the next user's.
-    onSuccess: (updated, _patch, savedFrom) => {
-      if (savedFrom && findSettingsQuery(queryClient) === savedFrom) {
-        queryClient.setQueryData(settingsKey, updated);
-      }
+    onMutate: currentSession,
+    onSuccess: (updated, _patch, session) => {
+      if (!isCurrentSession(session)) return;
+      queryClient.setQueryData(settingsKey, updated);
     },
   });
 }

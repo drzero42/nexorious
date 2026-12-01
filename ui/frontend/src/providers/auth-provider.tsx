@@ -4,9 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@/types';
 import * as authApi from '@/api/auth';
 import { ApiErrorException } from '@/api/client';
-import { followBrowserLanguage } from '@/i18n';
-import { clearLibraryPrefs } from '@/lib/library-prefs';
-import { clearExpandedChecks } from '@/lib/library-health-prefs';
+import { endSession } from '@/lib/session';
 import { errorText } from '@/api/error-text';
 
 interface AuthContextValue {
@@ -36,10 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getMe()
       .then(setUser)
       .catch((err: unknown) => {
-        // Only a missing session ends the signed-in user's language. A network
-        // error or a 5xx says nothing about the session, and clearing the cache
-        // then would bring back the flash of the browser's language it prevents.
-        if (err instanceof ApiErrorException && err.status === 401) followBrowserLanguage();
+        // Only a missing session ends the session: an expired one leaves its
+        // user's language and library view in the browser. A network error or
+        // a 5xx says nothing about the session, and ending it then would bring
+        // back the flash of the browser's language the cached one prevents.
+        if (err instanceof ApiErrorException && err.status === 401) endSession();
         setUser(null);
       })
       .finally(() => setIsLoading(false));
@@ -66,14 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore errors — the server clears the cookie; we clear local state regardless.
     }
-    // The next user of this browser must not inherit this user's language or
-    // anything cached for them. The cache is cleared after leaving the signed-in
-    // pages, so their queries are not refetched without a session. A poll that
-    // fires before then gets a 401 and reloads the page, which empties the
-    // cache too.
-    followBrowserLanguage();
-    clearLibraryPrefs();
-    clearExpandedChecks();
+    // The next user of this browser must not inherit anything kept or cached
+    // for this one. The cache is cleared after leaving the signed-in pages, so
+    // their queries are not refetched without a session. A poll that fires
+    // before then gets a 401 and reloads the page, which empties the cache too.
+    endSession();
     setUser(null);
     setError(null);
     try {

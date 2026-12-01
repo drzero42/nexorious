@@ -9,6 +9,13 @@ import { settingsKey, useSettings } from '@/hooks/use-settings';
 import { gameKeys, useUserGameGenres } from '@/hooks/use-games';
 import { AuthProvider, useAuth } from './auth-provider';
 
+// One navigate for the whole provider, so a test can make it fail.
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => navigate,
+}));
+
 // In test environment, NODE_ENV is 'test' so apiUrl defaults to '/api'
 // MSW intercepts relative URLs as absolute URLs with the origin
 const API_URL = '/api';
@@ -45,6 +52,13 @@ function TestConsumer() {
       <button onClick={() => auth.clearError()}>Clear Error</button>
     </div>
   );
+}
+
+// Signs out where a failed sign-out is expected, so it is not an unhandled
+// rejection.
+function LogoutIgnoringFailure() {
+  const { logout } = useAuth();
+  return <button onClick={() => logout().catch(() => {})}>Logout ignoring failure</button>;
 }
 
 // Shows the signed-in user's data only while signed in, as the authenticated
@@ -387,6 +401,7 @@ describe('AuthProvider', () => {
       expect(sessionStorageMock.removeItem).toHaveBeenCalledWith(
         'nexorious:library-health-expanded:v1',
       );
+      expect(sessionStorageMock.removeItem).toHaveBeenCalledWith('game_return');
     });
 
     it('shows the next user their own data after a sign-out without a reload', async () => {
@@ -476,6 +491,8 @@ describe('AuthProvider', () => {
         expect(screen.getByTestId('loading')).toHaveTextContent('not-loading');
       });
       expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:language:v1');
+      // An expired session leaves its user's library view behind as well.
+      expect(localStorageMock.removeItem).toHaveBeenCalledWith('nexorious:library-view:v1');
     });
 
     it('keeps the cached language when the session check fails for another reason', async () => {
@@ -497,6 +514,35 @@ describe('AuthProvider', () => {
       // A failed check says nothing about the session: the next load that
       // succeeds should still paint in the cached language.
       expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('nexorious:language:v1');
+      expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('nexorious:library-view:v1');
+    });
+
+    it('clears the cache even when leaving the signed-in pages fails', async () => {
+      const user = userEvent.setup();
+      server.use(
+        http.get(`${API_URL}/auth/me`, () => HttpResponse.json(mockApiUser)),
+        http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})),
+      );
+      navigate.mockRejectedValueOnce(new Error('navigation failed'));
+      const queryClient = new QueryClient();
+      render(
+        <AuthProvider>
+          <TestConsumer />
+          <LogoutIgnoringFailure />
+        </AuthProvider>,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('authenticated');
+      });
+      queryClient.setQueryData(gameKeys.lists(), [{ id: 'first-users-game' }]);
+
+      await user.click(screen.getByText('Logout ignoring failure'));
+
+      await waitFor(() => {
+        expect(queryClient.getQueryData(gameKeys.lists())).toBeUndefined();
+      });
+      expect(navigate).toHaveBeenCalledWith({ to: '/login' });
     });
   });
 

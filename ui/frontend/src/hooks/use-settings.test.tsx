@@ -4,12 +4,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { server } from '@/test/mocks/server';
+import { heldResponse } from '@/test/held-response';
+import { endSession } from '@/lib/session';
 import { settingsKey, useUpdateSettings } from './use-settings';
 
 const API_URL = '/api';
 
 const saved = { deal_region: 'DK', date_format: 'auto', theme: 'dark', language: 'en' };
 
+// Its own client rather than createTestQueryClient: under gcTime 0 the settings
+// the test seeds would be collected, having no observer, before it reads them.
 function setup() {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   queryClient.setQueryData(settingsKey, {
@@ -36,12 +40,11 @@ describe('useUpdateSettings', () => {
     expect(queryClient.getQueryData(settingsKey)).toMatchObject({ theme: 'dark' });
   });
 
-  it('does not put the settings back when the cache was cleared during the save', async () => {
-    let respond!: () => void;
-    const responded = new Promise<void>((resolve) => (respond = resolve));
+  it('does not write into the cache once the session ended during the save', async () => {
+    const response = heldResponse();
     server.use(
       http.patch(`${API_URL}/settings`, async () => {
-        await responded;
+        await response.released;
         return HttpResponse.json(saved);
       }),
     );
@@ -49,33 +52,14 @@ describe('useUpdateSettings', () => {
 
     result.current.mutate({ theme: 'dark' });
     await waitFor(() => expect(result.current.isPending).toBe(true));
-    // Sign-out clears the cache while the save is still in flight.
-    queryClient.clear();
-    respond();
-
-    await waitFor(() => expect(result.current.isPending).toBe(false));
-    expect(queryClient.getQueryData(settingsKey)).toBeUndefined();
-  });
-
-  it("does not overwrite the next user's settings", async () => {
-    let respond!: () => void;
-    const responded = new Promise<void>((resolve) => (respond = resolve));
-    server.use(
-      http.patch(`${API_URL}/settings`, async () => {
-        await responded;
-        return HttpResponse.json(saved);
-      }),
-    );
-    const { queryClient, result } = setup();
-
-    result.current.mutate({ theme: 'dark' });
-    await waitFor(() => expect(result.current.isPending).toBe(true));
+    // Sign-out while the save is in flight, then the next user's settings load.
+    endSession();
     queryClient.clear();
     const nextUsers = { dealRegion: 'SE', dateFormat: 'auto', theme: 'system', language: 'sv' };
     queryClient.setQueryData(settingsKey, nextUsers);
-    respond();
+    response.release();
 
-    await waitFor(() => expect(result.current.isPending).toBe(false));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryData(settingsKey)).toEqual(nextUsers);
   });
 });
