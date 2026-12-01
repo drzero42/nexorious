@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -18,12 +19,20 @@ import (
 const defaultDealRegion = "us"
 const defaultDateFormat = "auto"
 const defaultTheme = "system"
+const defaultLanguage = "auto"
 
 // validDateFormats is the closed set accepted by PATCH /api/settings.
 var validDateFormats = map[string]bool{"auto": true, "iso": true, "dmy": true, "mdy": true}
 
 // validThemes is the closed set accepted by PATCH /api/settings.
 var validThemes = map[string]bool{"system": true, "light": true, "dark": true}
+
+// validLanguage is the shape accepted for language by PATCH /api/settings:
+// "auto", or a two- or three-letter lowercase language code with an optional
+// two-letter uppercase region ("es", "es-MX"). The server checks the shape
+// only; which languages have a translation is the SPA's concern, so adding one
+// needs no server change.
+var validLanguage = regexp.MustCompile(`^(auto|[a-z]{2,3}(-[A-Z]{2})?)$`)
 
 // SettingsHandler handles /api/settings endpoints.
 type SettingsHandler struct {
@@ -39,6 +48,27 @@ type settingsResponse struct {
 	DealRegion string `json:"deal_region"`
 	DateFormat string `json:"date_format"`
 	Theme      string `json:"theme"`
+	Language   string `json:"language"`
+}
+
+// defaultUserSettings is a new settings row for userID: every preference at its
+// default. Every writer that may create the row starts from it, so a new column
+// gets its default in one place rather than the zero value Bun would insert.
+func defaultUserSettings(userID string, now time.Time) models.UserSettings {
+	return models.UserSettings{
+		UserID:     userID,
+		DealRegion: defaultDealRegion,
+		DateFormat: defaultDateFormat,
+		Theme:      defaultTheme,
+		Language:   defaultLanguage,
+		CreatedAt:  now,
+		UpdatedAt:  now,
+	}
+}
+
+// toSettingsResponse maps a settings row to its API shape.
+func toSettingsResponse(s models.UserSettings) settingsResponse {
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -52,19 +82,20 @@ func (h *SettingsHandler) HandleGet(c *echo.Context) error {
 	var s models.UserSettings
 	err := h.db.NewSelect().Model(&s).Where("user_id = ?", userID).Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		return c.JSON(http.StatusOK, settingsResponse{DealRegion: defaultDealRegion, DateFormat: defaultDateFormat, Theme: defaultTheme})
+		return c.JSON(http.StatusOK, toSettingsResponse(defaultUserSettings(userID, time.Time{})))
 	}
 	if err != nil {
 		logDBError(ctx, "settings: load failed", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
 	}
-	return c.JSON(http.StatusOK, settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme})
+	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }
 
 type updateSettingsRequest struct {
 	DealRegion *string `json:"deal_region"`
 	DateFormat *string `json:"date_format"`
 	Theme      *string `json:"theme"`
+	Language   *string `json:"language"`
 }
 
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
@@ -81,7 +112,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	}
 
 	now := time.Now().UTC()
-	s := models.UserSettings{UserID: userID, DealRegion: defaultDealRegion, DateFormat: defaultDateFormat, Theme: defaultTheme, CreatedAt: now, UpdatedAt: now}
+	s := defaultUserSettings(userID, now)
 	var existing models.UserSettings
 	err := h.db.NewSelect().Model(&existing).Where("user_id = ?", userID).Scan(ctx)
 	switch {
@@ -116,15 +147,23 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.Theme = *req.Theme
 	}
 
+	if req.Language != nil {
+		if !validLanguage.MatchString(*req.Language) {
+			return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid language")
+		}
+		s.Language = *req.Language
+	}
+
 	_, err = h.db.NewInsert().Model(&s).
 		On("CONFLICT (user_id) DO UPDATE").
 		Set("deal_region = EXCLUDED.deal_region").
 		Set("date_format = EXCLUDED.date_format").
 		Set("theme = EXCLUDED.theme").
+		Set("language = EXCLUDED.language").
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {
 		return dbWriteError(c.Request().Context(), "database error", "settings: save failed", err)
 	}
-	return c.JSON(http.StatusOK, settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme})
+	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }

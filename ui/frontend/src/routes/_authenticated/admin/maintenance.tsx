@@ -22,6 +22,7 @@ import { RefreshCw, Loader2, RotateCcw, AlertTriangle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useHealthStatus } from '@/hooks/use-health-status';
 import * as adminApi from '@/api/admin';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/admin/maintenance')({
   head: () => ({ meta: [{ title: 'Maintenance | Nexorious' }] }),
@@ -88,7 +89,7 @@ export function MaintenancePage() {
       setResetConfirmText('');
       void navigate({ to: '/dashboard' });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to reset database');
+      toast.error(errorText(err, 'Failed to reset database'));
     } finally {
       setIsResetting(false);
     }
@@ -134,7 +135,7 @@ export function MaintenancePage() {
       toast.success('Store link refresh job started');
       queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.STORE_LINK_REFRESH) });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start store link refresh';
+      const message = errorText(err, 'Failed to start store link refresh');
       toast.error(message);
     } finally {
       setIsStoreLinkLoading(false);
@@ -150,7 +151,7 @@ export function MaintenancePage() {
       toast.success('Metadata refresh job started');
       queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.METADATA_REFRESH) });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start metadata refresh';
+      const message = errorText(err, 'Failed to start metadata refresh');
       toast.error(message);
     } finally {
       setIsRefreshLoading(false);
@@ -169,7 +170,7 @@ export function MaintenancePage() {
         });
       },
       onError: (error) => {
-        toast.error(error.message || 'Failed to cancel job');
+        toast.error(errorText(error, 'Failed to cancel job'));
       },
     });
   };

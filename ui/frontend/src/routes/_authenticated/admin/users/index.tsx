@@ -27,6 +27,7 @@ import { Search, UserPlus, Users, AlertCircle, Loader2 } from 'lucide-react';
 import * as adminApi from '@/api/admin';
 import type { AdminUser } from '@/types';
 import { useDateFormat, useMediaQuery } from '@/hooks';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/admin/users/')({
   head: () => ({ meta: [{ title: 'Users | Nexorious' }] }),
@@ -112,7 +113,7 @@ function AdminUsersPage() {
         const fetchedUsers = await adminApi.getUsers();
         setUsers(fetchedUsers);
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to fetch users';
+        const errorMessage = errorText(err, 'Failed to fetch users');
         setError(errorMessage);
       } finally {
         setIsLoading(false);
@@ -156,7 +157,7 @@ function AdminUsersPage() {
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updatedUser : u)));
       toast.success(`User ${updatedUser.isActive ? 'activated' : 'deactivated'} successfully`);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to toggle user status';
+      const errorMessage = errorText(err, 'Failed to toggle user status');
       toast.error(errorMessage);
     } finally {
       setTogglingUserId(null);

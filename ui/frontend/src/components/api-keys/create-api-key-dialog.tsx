@@ -24,11 +24,18 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Copy, Loader2, AlertTriangle } from 'lucide-react';
 import { useCreateApiKey } from '@/hooks';
+import { i18n } from '@/i18n';
 import { EXPIRY_PRESETS, expiryPresetToRFC3339, type ExpiryPreset } from '@/lib/api-key-expiry';
+import { errorText } from '@/api/error-text';
 import type { CreatedApiKey } from '@/api/auth';
 
+// Messages are functions so they are translated when validation runs, not when
+// this module loads.
 const schema = z.object({
-  name: z.string().min(1, 'Name is required').trim(),
+  name: z
+    .string()
+    .min(1, { error: () => i18n.t('apiKeys.nameRequired', { ns: 'profile' }) })
+    .trim(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -72,7 +79,7 @@ export function CreateApiKeyDialog({ open, onOpenChange }: CreateApiKeyDialogPro
       });
       setCreated(result);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to create API key');
+      toast.error(errorText(err, 'Failed to create API key'));
     }
   };
 

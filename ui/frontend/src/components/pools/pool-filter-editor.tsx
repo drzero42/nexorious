@@ -24,6 +24,7 @@ import {
 import { sanitizeFilter, isValidFilter } from '@/lib/pool-filter';
 import { statusLabels } from '@/lib/play-status';
 import { PlayStatus } from '@/types';
+import { errorText } from '@/api/error-text';
 import type { FilterCard, PoolFilter } from '@/types';
 
 // PlayStatus is an enum in types/game.ts; enumerate its values (multi-select).
@@ -91,7 +92,7 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
       toast.success('Filter saved');
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save filter');
+      toast.error(errorText(err, 'Failed to save filter'));
     }
   };
 
@@ -101,7 +102,7 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
       toast.success('Filter cleared');
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to clear filter');
+      toast.error(errorText(err, 'Failed to clear filter'));
     }
   };
 

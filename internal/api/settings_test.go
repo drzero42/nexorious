@@ -2,11 +2,14 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/api"
 )
 
 func TestSettings_GetDefaultAndPatch(t *testing.T) {
@@ -174,5 +177,120 @@ func TestSettings_PatchTheme(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"theme":"dark"`) {
 		t.Fatalf("PATCH deal_region clobbered theme: %s", rec.Body.String())
+	}
+}
+
+func TestSettings_Language(t *testing.T) {
+	truncateAllTables(t)
+	userID := "u-settings-lang-user"
+	insertAuthTestUser(t, testDB, userID, "settings-lang-user", "pass123", true, false)
+
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+
+	do := func(t *testing.T, method, bodyJSON string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(bodyJSON))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		return rec
+	}
+	language := func(t *testing.T, rec *httptest.ResponseRecorder) any {
+		t.Helper()
+		var m map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+			t.Fatalf("unmarshal settings response: %v", err)
+		}
+		return m["language"]
+	}
+
+	// No settings row: language is auto.
+	rec := do(t, http.MethodGet, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET want 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := language(t, rec); got != "auto" {
+		t.Fatalf("default language want auto, got %v", got)
+	}
+
+	// A row created by saving another setting: language is auto.
+	rec = do(t, http.MethodPatch, `{"deal_region":"gb"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH deal_region want 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := language(t, do(t, http.MethodGet, "")); got != "auto" {
+		t.Fatalf("language after saving deal_region want auto, got %v", got)
+	}
+
+	// Accepted shapes round-trip, including ones with no catalog: the server
+	// checks the shape, not a list of languages.
+	for _, lang := range []string{"en", "es", "es-MX", "fil", "xx", "auto"} {
+		rec = do(t, http.MethodPatch, `{"language":"`+lang+`"}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PATCH language %q want 200, got %d: %s", lang, rec.Code, rec.Body.String())
+		}
+		if got := language(t, do(t, http.MethodGet, "")); got != lang {
+			t.Fatalf("GET after PATCH language %q, got %v", lang, got)
+		}
+	}
+
+	// Saving another setting preserves the language.
+	if rec = do(t, http.MethodPatch, `{"language":"es"}`); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH language es want 200, got %d", rec.Code)
+	}
+	if rec = do(t, http.MethodPatch, `{"theme":"dark"}`); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH theme want 200, got %d", rec.Code)
+	}
+	if got := language(t, rec); got != "es" {
+		t.Fatalf("PATCH theme clobbered language: got %v", got)
+	}
+
+	// Anything outside the shape is a 422 and leaves the saved value alone.
+	for _, bad := range []string{"", "ES", "e", "english", "es-mx", "es_MX", "zh-Hans", "es-419", "es-MX-x", " es", "Auto"} {
+		rec = do(t, http.MethodPatch, `{"language":"`+bad+`"}`)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("PATCH language %q want 422, got %d: %s", bad, rec.Code, rec.Body.String())
+		}
+	}
+	if got := language(t, do(t, http.MethodGet, "")); got != "es" {
+		t.Fatalf("rejected PATCH changed language: got %v", got)
+	}
+}
+
+// TestSettings_LanguageDefaultForChangelogRow covers a settings row created by
+// the changelog's last-seen marker rather than by saving a setting.
+func TestSettings_LanguageDefaultForChangelogRow(t *testing.T) {
+	truncateAllTables(t)
+	userID := "u-settings-lang-changelog"
+	insertAuthTestUser(t, testDB, userID, "settings-lang-changelog", "pass123", true, false)
+
+	h := api.NewChangelogHandler(testDB, "0.90.0")
+	h.Source = availableSource
+	c, _ := newChangelogCtx(http.MethodGet, "/api/changelog", userID)
+	if err := h.HandleGet(c); err != nil {
+		t.Fatalf("changelog HandleGet: %v", err)
+	}
+	if queryLastSeen(t, userID) == nil {
+		t.Fatal("changelog GET did not create the settings row")
+	}
+
+	var stored string
+	if err := testDB.NewRaw("SELECT language FROM user_settings WHERE user_id = ?", userID).Scan(context.Background(), &stored); err != nil {
+		t.Fatalf("read stored language: %v", err)
+	}
+	if stored != "auto" {
+		t.Fatalf("stored language for changelog-created row want auto, got %q", stored)
+	}
+
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+	req := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), `"language":"auto"`) {
+		t.Fatalf("GET settings want language auto, got %s", rec.Body.String())
 	}
 }

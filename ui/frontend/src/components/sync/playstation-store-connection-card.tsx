@@ -14,6 +14,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
 } from './connection';
+import { errorText } from '@/api/error-text';
 
 const playstationStoreCredentialsSchema = z.object({
   npssoToken: z
@@ -66,7 +67,7 @@ export function PlaystationStoreConnectionCard({
       toast.success('PlayStation Network connected successfully');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to connect PlayStation Network');
+      toast.error(errorText(err, 'Failed to connect PlayStation Network'));
     }
   };
 
@@ -76,7 +77,7 @@ export function PlaystationStoreConnectionCard({
       toast.success('PlayStation Network disconnected');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect PlayStation Network');
+      toast.error(errorText(err, 'Failed to disconnect PlayStation Network'));
     }
   };
 

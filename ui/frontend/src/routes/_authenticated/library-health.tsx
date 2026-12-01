@@ -11,6 +11,7 @@ import { setGameReturn } from '@/lib/game-return';
 import type { SmellSummaryItem, CheckTier } from '@/api/library-health';
 import { CheckSection } from '@/components/library-health/check-section';
 import { loadExpandedChecks, saveExpandedChecks } from '@/lib/library-health-prefs';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/library-health')({
   head: () => ({ meta: [{ title: 'Library Health | Nexorious' }] }),
@@ -145,7 +146,9 @@ export function LibraryHealthPage() {
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <p className="font-semibold">Failed to load library health</p>
-            <p className="text-sm text-muted-foreground">{error?.message}</p>
+            <p className="text-sm text-muted-foreground">
+              {errorText(error, 'Something went wrong. Please try again.')}
+            </p>
             <Button onClick={handleRefresh}>Try again</Button>
           </CardContent>
         </Card>

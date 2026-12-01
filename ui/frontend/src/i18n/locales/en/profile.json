@@ -1,0 +1,60 @@
+{
+  "preferences": {
+    "title": "Preferences",
+    "description": "Personalise how Nexorious works for you",
+    "language": {
+      "label": "Language",
+      "help": "The language of the interface. Browser default follows your browser's language.",
+      "auto": "Browser default"
+    },
+    "dealRegion": {
+      "label": "Deal region",
+      "help": "Used for PSprices deal links on your wishlist."
+    },
+    "dateFormat": {
+      "label": "Date format",
+      "help": "How dates are displayed throughout the app. Auto follows your browser locale.",
+      "auto": "Auto (use browser locale)"
+    },
+    "theme": {
+      "label": "Theme",
+      "help": "System follows your operating system's light/dark setting."
+    }
+  },
+  "dealRegions": {
+    "us": "United States",
+    "gb": "United Kingdom",
+    "au": "Australia",
+    "ca": "Canada",
+    "de": "Germany",
+    "fr": "France",
+    "es": "Spain",
+    "it": "Italy",
+    "nl": "Netherlands",
+    "pt": "Portugal",
+    "pl": "Poland",
+    "se": "Sweden",
+    "no": "Norway",
+    "dk": "Denmark",
+    "fi": "Finland",
+    "ie": "Ireland",
+    "jp": "Japan",
+    "kr": "South Korea",
+    "hk": "Hong Kong",
+    "tw": "Taiwan",
+    "sg": "Singapore",
+    "br": "Brazil",
+    "mx": "Mexico",
+    "ar": "Argentina",
+    "za": "South Africa",
+    "in": "India",
+    "nz": "New Zealand"
+  },
+  "library": {
+    "cleared_one": "Cleared {{count}} game from your library",
+    "cleared_other": "Cleared {{count}} games from your library"
+  },
+  "apiKeys": {
+    "nameRequired": "Name is required"
+  }
+}

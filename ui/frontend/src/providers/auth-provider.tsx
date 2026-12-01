@@ -1,7 +1,12 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@/types';
 import * as authApi from '@/api/auth';
+import { ApiErrorException } from '@/api/client';
+import { settingsKey } from '@/hooks/use-settings';
+import { followBrowserLanguage } from '@/i18n';
+import { errorText } from '@/api/error-text';
 
 interface AuthContextValue {
   user: User | null;
@@ -17,6 +22,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +34,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authApi
       .getMe()
       .then(setUser)
-      .catch(() => setUser(null))
+      .catch((err: unknown) => {
+        // Only a missing session ends the signed-in user's language. A network
+        // error or a 5xx says nothing about the session, and clearing the cache
+        // then would bring back the flash of the browser's language it prevents.
+        if (err instanceof ApiErrorException && err.status === 401) followBrowserLanguage();
+        setUser(null);
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -39,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const loggedInUser = await authApi.login(username, password);
       setUser(loggedInUser);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(errorText(err, 'Login failed'));
       setUser(null);
       throw err;
     } finally {
@@ -53,10 +65,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore errors — the server clears the cookie; we clear local state regardless.
     }
+    // The next user of this browser must not inherit this user's settings or
+    // language. Dropping all cached data on sign-out is #1575.
+    queryClient.removeQueries({ queryKey: settingsKey });
+    followBrowserLanguage();
     setUser(null);
     setError(null);
     await navigate({ to: '/login' });
-  }, [navigate]);
+  }, [navigate, queryClient]);
 
   const clearError = useCallback(() => setError(null), []);
 

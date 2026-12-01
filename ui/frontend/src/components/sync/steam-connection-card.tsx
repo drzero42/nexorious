@@ -16,6 +16,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
 } from './connection';
+import { errorText } from '@/api/error-text';
 
 const steamCredentialsSchema = z.object({
   steamId: z
@@ -91,7 +92,7 @@ export function SteamConnectionCard({
       toast.success('Steam connected successfully');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to connect Steam');
+      toast.error(errorText(err, 'Failed to connect Steam'));
     }
   };
 
@@ -101,7 +102,7 @@ export function SteamConnectionCard({
       toast.success('Steam disconnected');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect Steam');
+      toast.error(errorText(err, 'Failed to disconnect Steam'));
     }
   };
 

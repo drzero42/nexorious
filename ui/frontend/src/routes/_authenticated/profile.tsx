@@ -2,24 +2,9 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
-import {
-  useCollectionStats,
-  gameKeys,
-  useSettings,
-  useUpdateSettings,
-  useThemePreference,
-} from '@/hooks';
+import { useTranslation } from 'react-i18next';
+import { useCollectionStats, gameKeys } from '@/hooks';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { DEAL_REGIONS } from '@/lib/deal-regions';
-import { DATE_FORMAT_OPTIONS, type DateFormatPref } from '@/lib/format-date';
-import { THEME_OPTIONS, type ThemePref } from '@/lib/theme';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,6 +25,8 @@ import * as authApi from '@/api/auth';
 import * as gamesApi from '@/api/games';
 import { NotificationsSection } from '@/components/notifications/notifications-section';
 import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
+import { PreferencesSection } from '@/components/profile/preferences-section';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/profile')({
   head: () => ({ meta: [{ title: 'Profile | Nexorious' }] }),
@@ -67,85 +54,6 @@ function calculatePasswordStrength(password: string): PasswordStrength {
   return { score, label: 'Strong', color: 'bg-green-500' };
 }
 
-function PreferencesSection() {
-  const { data: settings } = useSettings();
-  const updateSettings = useUpdateSettings();
-  const { pref: themePref, setPref: setThemePref } = useThemePreference();
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Preferences</CardTitle>
-        <CardDescription>Personalise how Nexorious works for you</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div>
-          <Label htmlFor="dealRegion">Deal region</Label>
-          <p className="mb-2 text-sm text-muted-foreground">
-            Used for PSprices deal links on your wishlist.
-          </p>
-          <Select
-            value={settings?.dealRegion ?? 'us'}
-            onValueChange={(code) => updateSettings.mutate({ dealRegion: code })}
-          >
-            <SelectTrigger id="dealRegion" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DEAL_REGIONS.map((r) => (
-                <SelectItem key={r.code} value={r.code}>
-                  {r.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="dateFormat">Date format</Label>
-          <p className="mb-2 text-sm text-muted-foreground">
-            How dates are displayed throughout the app. Auto follows your browser locale.
-          </p>
-          <Select
-            value={settings?.dateFormat ?? 'auto'}
-            onValueChange={(value) =>
-              updateSettings.mutate({ dateFormat: value as DateFormatPref })
-            }
-          >
-            <SelectTrigger id="dateFormat" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DATE_FORMAT_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="theme">Theme</Label>
-          <p className="mb-2 text-sm text-muted-foreground">
-            System follows your operating system's light/dark setting.
-          </p>
-          <Select value={themePref} onValueChange={(value) => setThemePref(value as ThemePref)}>
-            <SelectTrigger id="theme" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {THEME_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function ProfilePageSkeleton() {
   return (
     <div className="space-y-6">
@@ -168,6 +76,7 @@ function ProfilePageSkeleton() {
 }
 
 function ProfilePage() {
+  const { t } = useTranslation('profile');
   const { user, logout } = useAuth();
 
   // Username state — initialized directly from user since the route guard
@@ -207,14 +116,12 @@ function ProfilePage() {
       const result = await gamesApi.clearLibrary();
       // Remove all user-games cache so /games renders empty immediately, not from stale data.
       queryClient.removeQueries({ queryKey: gameKeys.all });
-      toast.success(
-        `Cleared ${result.deleted} game${result.deleted === 1 ? '' : 's'} from your library`,
-      );
+      toast.success(t('library.cleared', { count: result.deleted }));
       setIsClearDialogOpen(false);
       setClearConfirmText('');
       void navigate({ to: '/games' });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to clear library');
+      toast.error(errorText(err, 'Failed to clear library'));
     } finally {
       setIsClearing(false);
     }
@@ -275,7 +182,7 @@ function ProfilePage() {
         void logout();
       }, 1500);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to update username';
+      const errorMessage = errorText(err, 'Failed to update username');
       toast.error(errorMessage);
     } finally {
       setIsSubmittingUsername(false);
@@ -314,7 +221,7 @@ function ProfilePage() {
         void logout();
       }, 1500);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to change password';
+      const errorMessage = errorText(err, 'Failed to change password');
       setPasswordError(errorMessage);
     } finally {
       setIsSubmittingPassword(false);

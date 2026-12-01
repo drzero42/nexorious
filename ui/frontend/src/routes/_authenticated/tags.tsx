@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_TAG_COLOR } from '@/components/ui/tag-selector';
 import { useAllTags, useCreateTag, useUpdateTag, useDeleteTag, useDateFormat } from '@/hooks';
+import { errorText } from '@/api/error-text';
 import type { Tag } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/tags')({
@@ -208,7 +209,7 @@ function TagsPage() {
       setShowCreateDialog(false);
       setFormData(initialFormData);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create tag';
+      const message = errorText(err, 'Failed to create tag');
       toast.error(message);
     }
   };
@@ -232,7 +233,7 @@ function TagsPage() {
       setSelectedTag(null);
       setFormData(initialFormData);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to update tag';
+      const message = errorText(err, 'Failed to update tag');
       toast.error(message);
     }
   };
@@ -246,7 +247,7 @@ function TagsPage() {
       setShowDeleteDialog(false);
       setSelectedTag(null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete tag';
+      const message = errorText(err, 'Failed to delete tag');
       toast.error(message);
     }
   };
@@ -269,7 +270,9 @@ function TagsPage() {
       <div className="flex flex-col items-center justify-center py-12">
         <XCircle className="h-12 w-12 text-destructive" />
         <h2 className="mt-4 text-lg font-semibold">Failed to load tags</h2>
-        <p className="text-muted-foreground">{error.message}</p>
+        <p className="text-muted-foreground">
+          {errorText(error, 'Something went wrong. Please try again.')}
+        </p>
         <Button onClick={() => refetch()} className="mt-4">
           Try Again
         </Button>

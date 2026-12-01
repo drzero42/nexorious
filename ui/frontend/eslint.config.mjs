@@ -4,6 +4,13 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import i18next from 'eslint-plugin-i18next';
+
+// Files converted to the i18n catalogs (see src/i18n/index.ts). Each area adds
+// its own paths as it is converted; the rule then flags literal text in their
+// JSX. It does not see toasts, validation messages, label maps or template
+// literals, so check those by reading the code.
+const i18nConvertedFiles = ['src/components/profile/preferences-section.tsx'];
 
 export default defineConfig([
   globalIgnores(['dist/**', 'coverage/**']),
@@ -38,6 +45,23 @@ export default defineConfig([
     files: ['src/test/**/*.tsx', 'src/test/**/*.ts'],
     rules: {
       'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
+    files: i18nConvertedFiles,
+    plugins: { i18next },
+    rules: {
+      // JSX text, plus only the attributes that carry interface text: other
+      // attributes (htmlFor, value, variant) hold identifiers, not text.
+      'i18next/no-literal-string': [
+        'error',
+        {
+          mode: 'jsx-only',
+          'jsx-attributes': {
+            include: ['aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'label'],
+          },
+        },
+      ],
     },
   },
   // Must be last: turns off ESLint rules that would conflict with Prettier

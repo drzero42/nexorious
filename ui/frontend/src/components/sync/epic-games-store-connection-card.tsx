@@ -20,6 +20,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
 } from './connection';
+import { errorText } from '@/api/error-text';
 
 const epicGamesStoreAuthCodeSchema = z.object({
   authCode: z.string().trim().min(1, 'Authorization code is required'),
@@ -73,7 +74,7 @@ export function EpicGamesStoreConnectionCard({
       reset();
       onConnectionChange();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to connect Epic Games Store';
+      const message = errorText(err, 'Failed to connect Epic Games Store');
       setError('authCode', { message });
       toast.error(message);
     }
@@ -85,7 +86,7 @@ export function EpicGamesStoreConnectionCard({
       toast.success('Epic Games Store disconnected');
       onConnectionChange();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect Epic Games Store');
+      toast.error(errorText(err, 'Failed to disconnect Epic Games Store'));
     }
   };
 

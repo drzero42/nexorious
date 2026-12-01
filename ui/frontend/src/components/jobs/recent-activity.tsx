@@ -30,6 +30,7 @@ import {
   Download,
   Loader2,
 } from 'lucide-react';
+import { errorText } from '@/api/error-text';
 
 interface RecentActivityProps {
   /** Sync: the storefront to filter by. */
@@ -159,7 +160,7 @@ function ExportDownloadButton({ jobId }: { jobId: string }) {
       onClick={() =>
         downloadExport(jobId, {
           onSuccess: () => toast.success('Download started'),
-          onError: (error) => toast.error(error.message || 'Failed to download export'),
+          onError: (error) => toast.error(errorText(error, 'Failed to download export')),
         })
       }
       disabled={isPending}

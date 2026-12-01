@@ -67,6 +67,7 @@ import {
 import { RefreshCw, Loader2, AlertCircle, Clock, ChevronDown } from 'lucide-react';
 import { config as envConfig } from '@/lib/env';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/sync/$storefront')({
   head: () => ({ meta: [{ title: 'Sync | Nexorious' }] }),
@@ -269,7 +270,7 @@ function SyncDetailPage() {
       await updateConfig({ storefront, data });
       toast.success('Settings updated');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to update settings';
+      const message = errorText(err, 'Failed to update settings');
       toast.error(message);
       // Reset local state on error
       if (data.frequency !== undefined) setLocalFrequency(null);
@@ -286,7 +287,7 @@ function SyncDetailPage() {
       await triggerSync(storefront);
       toast.success(`${displayName} sync started`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start sync';
+      const message = errorText(err, 'Failed to start sync');
       toast.error(message);
     }
   };
@@ -299,7 +300,7 @@ function SyncDetailPage() {
       await resetSync(storefront);
       toast.success(`${displayName} sync data reset`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to reset sync data';
+      const message = errorText(err, 'Failed to reset sync data');
       toast.error(message);
     }
   };
@@ -310,7 +311,7 @@ function SyncDetailPage() {
       await cancelJob(activeJob.id);
       toast.success('Sync cancelled');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to cancel sync';
+      const message = errorText(err, 'Failed to cancel sync');
       toast.error(message);
     }
   };

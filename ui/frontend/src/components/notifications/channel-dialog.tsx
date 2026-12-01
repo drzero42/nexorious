@@ -21,6 +21,7 @@ import {
   useTestChannel,
   useTestUrl,
 } from '@/hooks/use-notifications';
+import { errorText } from '@/api/error-text';
 import type { NotificationChannel } from '@/api/notifications';
 
 const addSchema = z.object({
@@ -93,7 +94,7 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
       }
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save channel');
+      toast.error(errorText(err, 'Failed to save channel'));
     }
   };
 
@@ -113,7 +114,7 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
       }
       toast.success('Test notification sent');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Test failed');
+      toast.error(errorText(err, 'Test failed'));
     }
   };
 

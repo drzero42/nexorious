@@ -11,6 +11,7 @@ import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import * as adminApi from '@/api/admin';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/admin/users/new')({
   head: () => ({ meta: [{ title: 'New User | Nexorious' }] }),
@@ -103,7 +104,7 @@ function CreateUserPage() {
       toast.success('User created successfully');
       navigate({ to: '/admin/users' });
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to create user';
+      const errorMessage = errorText(err, 'Failed to create user');
       setError(errorMessage);
     } finally {
       setIsLoading(false);

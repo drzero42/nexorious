@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
+import { i18n } from '@/i18n';
 import { CreateApiKeyDialog } from './create-api-key-dialog';
 
 // Mock the create mutation so no network call is made and we control the result.
@@ -58,5 +59,28 @@ describe('CreateApiKeyDialog', () => {
       expect(screen.queryByText('nxr_secret_raw_value')).not.toBeInTheDocument();
     });
     expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
+  });
+
+  it('shows the required-name message from the catalog at validation time', async () => {
+    const user = userEvent.setup();
+    render(<CreateApiKeyDialog open={true} onOpenChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /create/i }));
+    expect(await screen.findByText('Name is required')).toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('resolves the schema message when validation runs, not when the module loads', async () => {
+    // Change the catalog after the schema's module has loaded: a message
+    // resolved at load time would still read "Name is required".
+    i18n.addResource('en', 'profile', 'apiKeys.nameRequired', 'A name is needed');
+    try {
+      const user = userEvent.setup();
+      render(<CreateApiKeyDialog open={true} onOpenChange={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: /create/i }));
+      expect(await screen.findByText('A name is needed')).toBeInTheDocument();
+    } finally {
+      i18n.addResource('en', 'profile', 'apiKeys.nameRequired', 'Name is required');
+    }
   });
 });

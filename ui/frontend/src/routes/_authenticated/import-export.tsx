@@ -34,6 +34,7 @@ import {
   Loader2,
   RotateCcw,
 } from 'lucide-react';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/import-export')({
   head: () => ({ meta: [{ title: 'Import & Export | Nexorious' }] }),
@@ -309,7 +310,7 @@ export function ImportExportPage() {
       toast.success(`Import started: ${result.message}`);
       setDismissedJobId(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Import failed');
+      toast.error(errorText(error, 'Import failed'));
     } finally {
       setUploadingSlug(null);
     }
@@ -322,7 +323,7 @@ export function ImportExportPage() {
       setCsvInspect(result);
       setCsvDialogOpen(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to read CSV');
+      toast.error(errorText(error, 'Failed to read CSV'));
     }
   };
 
@@ -338,7 +339,7 @@ export function ImportExportPage() {
       setCsvDialogOpen(false);
       setDismissedJobId(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Import failed');
+      toast.error(errorText(error, 'Import failed'));
     }
   };
 
@@ -351,7 +352,7 @@ export function ImportExportPage() {
       // Reset dismissed job; the mutation optimistically marks the job active.
       setDismissedJobId(null);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Export failed';
+      const message = errorText(error, 'Export failed');
       toast.error(message);
     } finally {
       setExportingCollectionFormat(null);
@@ -368,7 +369,7 @@ export function ImportExportPage() {
         queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.EXPORT) });
       },
       onError: (error) => {
-        toast.error(error.message || 'Failed to cancel job');
+        toast.error(errorText(error, 'Failed to cancel job'));
       },
     });
   };
@@ -381,7 +382,7 @@ export function ImportExportPage() {
         toast.success('Download started');
       },
       onError: (error) => {
-        toast.error(error.message || 'Failed to download export');
+        toast.error(errorText(error, 'Failed to download export'));
       },
     });
   };
@@ -399,7 +400,7 @@ export function ImportExportPage() {
       const result = await retryFailedItems(activeJob.id);
       toast.success(result.message);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to retry items');
+      toast.error(errorText(error, 'Failed to retry items'));
     }
   };
 

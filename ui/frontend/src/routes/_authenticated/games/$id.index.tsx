@@ -62,6 +62,7 @@ import {
 import { useAllPlatforms, useSettings, useDateFormat } from '@/hooks';
 import { buildDealLinks } from '@/lib/deal-links';
 import { getGameReturn, navigateToGameReturn } from '@/lib/game-return';
+import { errorText } from '@/api/error-text';
 import type { UserGamePlatformData } from '@/api/games';
 
 export const Route = createFileRoute('/_authenticated/games/$id/')({
@@ -141,7 +142,7 @@ function MoveToLibraryDialog({
       await moveToLibrary.mutateAsync({ userGameId, platforms });
       onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to move game to library.');
+      setError(errorText(err, 'Failed to move game to library.'));
     }
   };
 

@@ -1,0 +1,78 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { render, screen, within } from '@/test/test-utils';
+import { PreferencesSection } from './preferences-section';
+
+const mockMutate = vi.fn();
+let mockSettings: Record<string, string> | undefined;
+
+vi.mock('@/hooks', () => ({
+  useSettings: () => ({ data: mockSettings }),
+  useUpdateSettings: () => ({ mutate: mockMutate }),
+  useThemePreference: () => ({ pref: 'system', setPref: vi.fn() }),
+}));
+
+function settings(language: string) {
+  return { dealRegion: 'us', dateFormat: 'auto', theme: 'system', language };
+}
+
+function languageSelect() {
+  return screen.getByRole('combobox', { name: 'Language' });
+}
+
+describe('PreferencesSection language select', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSettings = undefined;
+  });
+
+  it('shows Browser default for auto', () => {
+    mockSettings = settings('auto');
+    render(<PreferencesSection />);
+    expect(languageSelect()).toHaveTextContent('Browser default');
+  });
+
+  it('shows a saved complete language under its own name', () => {
+    mockSettings = settings('en');
+    render(<PreferencesSection />);
+    expect(languageSelect()).toHaveTextContent('English');
+  });
+
+  it('shows a regional code as its language', () => {
+    mockSettings = settings('en-GB');
+    render(<PreferencesSection />);
+    expect(languageSelect()).toHaveTextContent('English');
+  });
+
+  it('shows Browser default for a saved code with no complete catalog', () => {
+    mockSettings = settings('xx');
+    render(<PreferencesSection />);
+    expect(languageSelect()).toHaveTextContent('Browser default');
+  });
+
+  it('offers Browser default and each complete language, and saves the choice', async () => {
+    const user = userEvent.setup();
+    mockSettings = settings('auto');
+    render(<PreferencesSection />);
+
+    await user.click(languageSelect());
+    const listbox = await screen.findByRole('listbox');
+    const options = within(listbox)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(options).toEqual(['Browser default', 'English']);
+
+    await user.click(within(listbox).getByRole('option', { name: 'English' }));
+    expect(mockMutate).toHaveBeenCalledWith({ language: 'en' });
+  });
+
+  it('stores auto when Browser default is chosen', async () => {
+    const user = userEvent.setup();
+    mockSettings = settings('en');
+    render(<PreferencesSection />);
+
+    await user.click(languageSelect());
+    await user.click(await screen.findByRole('option', { name: 'Browser default' }));
+    expect(mockMutate).toHaveBeenCalledWith({ language: 'auto' });
+  });
+});

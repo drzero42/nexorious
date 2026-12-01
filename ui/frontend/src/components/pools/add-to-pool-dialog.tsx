@@ -19,6 +19,7 @@ import {
   useRemovePoolGame,
   useCreatePool,
 } from '@/hooks';
+import { errorText } from '@/api/error-text';
 import type { PoolListItem, PoolMembership } from '@/types';
 
 export interface MembershipRow {
@@ -72,7 +73,7 @@ export function AddToPoolDialog({ userGameId, open, onOpenChange }: AddToPoolDia
       toast.success(`Added to ${name}`);
       setNewName('');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to create pool');
+      toast.error(errorText(err, 'Failed to create pool'));
     }
   };
 

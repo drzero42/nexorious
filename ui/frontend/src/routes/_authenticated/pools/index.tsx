@@ -28,6 +28,7 @@ import { usePools, useCreatePool, useUpdatePool, useDeletePool, useReorderPools 
 import { PoolCard } from '@/components/pools/pool-card';
 import { PoolFormDialog, type PoolFormValues } from '@/components/pools/pool-form-dialog';
 import { reorderQueue } from '@/lib/pool-queue';
+import { errorText } from '@/api/error-text';
 import type { PoolListItem } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/pools/')({
@@ -61,7 +62,7 @@ function PoolsIndexPage() {
       setShowForm(false);
       setEditing(null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save pool');
+      toast.error(errorText(err, 'Failed to save pool'));
     }
   };
 
@@ -71,7 +72,7 @@ function PoolsIndexPage() {
       await deletePool.mutateAsync(deleting.id);
       toast.success('Pool deleted');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete pool');
+      toast.error(errorText(err, 'Failed to delete pool'));
     }
     setDeleting(null);
   };
@@ -106,7 +107,9 @@ function PoolsIndexPage() {
       <div className="flex flex-col items-center justify-center py-12">
         <XCircle className="h-12 w-12 text-destructive" />
         <h2 className="mt-4 text-lg font-semibold">Failed to load pools</h2>
-        <p className="text-muted-foreground">{error.message}</p>
+        <p className="text-muted-foreground">
+          {errorText(error, 'Something went wrong. Please try again.')}
+        </p>
         <Button onClick={() => refetch()} className="mt-4">
           Try Again
         </Button>

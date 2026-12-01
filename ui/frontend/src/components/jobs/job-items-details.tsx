@@ -25,6 +25,7 @@ import {
 } from '@/hooks';
 import { IGDBMatchDialog } from '@/components/sync/igdb-match-dialog';
 import { JobItemStatus, JobStatus, getJobItemStatusLabel, getJobItemStatusVariant } from '@/types';
+import { errorText } from '@/api/error-text';
 
 interface JobItemsDetailsProps {
   jobId: string;
@@ -92,7 +93,7 @@ function StatusSection({
       toast.success('Item skipped');
       refetch();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to skip item');
+      toast.error(errorText(error, 'Failed to skip item'));
     }
   };
 
@@ -103,7 +104,7 @@ function StatusSection({
       setMatchItem(null);
       refetch();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to apply match');
+      toast.error(errorText(error, 'Failed to apply match'));
     }
   };
 
@@ -112,7 +113,7 @@ function StatusSection({
       const result = await retryAllMutation.mutateAsync(jobId);
       toast.success(result.message);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to retry items');
+      toast.error(errorText(error, 'Failed to retry items'));
     }
   };
 
@@ -122,7 +123,7 @@ function StatusSection({
       toast.success('Item queued for retry');
       refetch();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to retry item');
+      toast.error(errorText(error, 'Failed to retry item'));
     }
   };
 

@@ -74,6 +74,7 @@ import type {
   RetentionMode,
 } from '@/types';
 import { useDateFormat } from '@/hooks';
+import { errorText } from '@/api/error-text';
 
 export const Route = createFileRoute('/_authenticated/admin/backups')({
   head: () => ({ meta: [{ title: 'Backups | Nexorious' }] }),
@@ -166,7 +167,7 @@ export function BackupPage() {
       setRetentionMode(configData.retentionMode);
       setRetentionValue(configData.retentionValue);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load backup configuration';
+      const message = errorText(err, 'Failed to load backup configuration');
       toast.error(message);
     }
   }, []);
@@ -178,7 +179,7 @@ export function BackupPage() {
       const backupsData = await backupApi.listBackups();
       setBackups(backupsData);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load backups';
+      const message = errorText(err, 'Failed to load backups');
       toast.error(message);
     } finally {
       setBackupsLoading(false);
@@ -215,7 +216,7 @@ export function BackupPage() {
       setConfig(updated);
       toast.success('Backup configuration saved');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save configuration';
+      const message = errorText(err, 'Failed to save configuration');
       toast.error(message);
     } finally {
       setIsSavingConfig(false);
@@ -230,7 +231,7 @@ export function BackupPage() {
       // Reload backups list after a short delay (config is unaffected by create)
       setTimeout(() => void loadBackups(), 2000);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create backup';
+      const message = errorText(err, 'Failed to create backup');
       toast.error(message);
     } finally {
       setIsCreatingBackup(false);
@@ -244,7 +245,7 @@ export function BackupPage() {
       triggerBlobDownload(blob, filename);
       toast.success('Backup downloaded');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to download backup';
+      const message = errorText(err, 'Failed to download backup');
       toast.error(message);
     } finally {
       setIsDownloading(null);
@@ -259,7 +260,7 @@ export function BackupPage() {
       toast.success('Backup deleted');
       setBackups(backups.filter((b) => b.id !== deleteBackupId));
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to delete backup';
+      const message = errorText(err, 'Failed to delete backup');
       toast.error(message);
     } finally {
       setIsDeleting(null);
@@ -286,7 +287,7 @@ export function BackupPage() {
     setUploadFile(null);
     setUploadConfirmed(false);
 
-    const errorMessage = error instanceof Error ? error.message : fallbackError;
+    const errorMessage = errorText(error, fallbackError);
     if (!mustWaitForRestart(result, error)) {
       setIsRestoring(false);
       if (error !== undefined || !result) {
