@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatDate, formatDateTime } from './format-date';
+import { formatDate, formatDateTime, formatRelativeTime } from './format-date';
 
 // Construct dates from LOCAL components so assertions are timezone-independent.
 const d = new Date(2026, 5, 23, 14, 30, 0); // 2026-06-23 14:30 local
@@ -40,5 +40,19 @@ describe('formatDateTime', () => {
   });
   it('returns the null label for missing input', () => {
     expect(formatDateTime(null, 'iso', 'Never')).toBe('Never');
+  });
+});
+
+describe('formatRelativeTime', () => {
+  const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+
+  it('writes the time in the language it is given', () => {
+    expect(formatRelativeTime(minutesAgo(5), '-', 'auto', 'es')).toBe('hace 5 min');
+  });
+
+  it('keeps the English short form, with "1d ago" rather than "yesterday"', () => {
+    expect(formatRelativeTime(minutesAgo(5), '-', 'auto', 'en')).toBe('5m ago');
+    expect(formatRelativeTime(minutesAgo(3 * 60), '-', 'auto', 'en')).toBe('3h ago');
+    expect(formatRelativeTime(minutesAgo(25 * 60), '-', 'auto', 'en')).toBe('1d ago');
   });
 });

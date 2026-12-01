@@ -4,9 +4,9 @@ import { useSettings } from './use-settings';
 import {
   formatDate as fmtDate,
   formatDateTime as fmtDateTime,
+  formatRelativeTime as fmtRelative,
   type DateFormatPref,
 } from '@/lib/format-date';
-import { formatRelativeTime as fmtRelative } from '@/types/jobs';
 
 type DateValue = string | number | Date | null | undefined;
 
