@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { Button } from '@/components/ui/button';
 import { ArrowUpToLine, ArrowDownFromLine, X } from 'lucide-react';
@@ -17,14 +18,13 @@ interface UpNextQueueProps {
 }
 
 export function UpNextQueue({ queue, onSetQueue, onRemove, onOpen }: UpNextQueueProps) {
+  const { t } = useTranslation('collections');
   const ids = queue.map((g) => g.id);
 
   return (
     <ZoneDroppable id={ZONE_DROPPABLE_ID.queue} className="min-h-24 p-1">
       {queue.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          Nothing queued yet — drag a candidate or suggestion here, or use the promote button.
-        </p>
+        <p className="py-8 text-center text-sm text-muted-foreground">{t('queue.empty')}</p>
       ) : (
         <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
           <div className="flex gap-3 overflow-x-auto pb-2">
@@ -42,7 +42,7 @@ export function UpNextQueue({ queue, onSetQueue, onRemove, onOpen }: UpNextQueue
                         variant="ghost"
                         size="sm"
                         onClick={() => onSetQueue(setOnDeck(ids, game.id))}
-                        aria-label="Set play next"
+                        aria-label={t('queue.setPlayNext')}
                       >
                         <ArrowUpToLine className="h-4 w-4" />
                       </Button>
@@ -51,7 +51,7 @@ export function UpNextQueue({ queue, onSetQueue, onRemove, onOpen }: UpNextQueue
                       variant="ghost"
                       size="sm"
                       onClick={() => onSetQueue(demoteFromQueue(ids, game.id))}
-                      aria-label="Demote to candidate"
+                      aria-label={t('queue.demote')}
                     >
                       <ArrowDownFromLine className="h-4 w-4" />
                     </Button>
@@ -59,7 +59,7 @@ export function UpNextQueue({ queue, onSetQueue, onRemove, onOpen }: UpNextQueue
                       variant="ghost"
                       size="sm"
                       onClick={() => onRemove(game.id)}
-                      aria-label="Remove from pool"
+                      aria-label={t('queue.remove')}
                     >
                       <X className="h-4 w-4 text-destructive" />
                     </Button>

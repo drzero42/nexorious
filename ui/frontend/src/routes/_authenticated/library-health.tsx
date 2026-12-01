@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stethoscope, RefreshCw } from 'lucide-react';
@@ -12,32 +13,28 @@ import type { SmellSummaryItem, CheckTier } from '@/api/library-health';
 import { CheckSection } from '@/components/library-health/check-section';
 import { loadExpandedChecks, saveExpandedChecks } from '@/lib/library-health-prefs';
 import { errorText } from '@/api/error-text';
+import { i18n } from '@/i18n';
 
 export const Route = createFileRoute('/_authenticated/library-health')({
-  head: () => ({ meta: [{ title: 'Library Health | Nexorious' }] }),
+  head: () => ({
+    meta: [{ title: i18n.t('libraryHealth.pageTitle', { ns: 'collections' }) }],
+  }),
   component: LibraryHealthPage,
 });
 
-const TIER_ORDER: { tier: CheckTier; label: string; blurb: string }[] = [
-  {
-    tier: 'inconsistency',
-    label: 'Inconsistencies',
-    blurb: 'Something looks wrong and probably needs fixing.',
-  },
-  { tier: 'nudge', label: 'Smells', blurb: 'You might want to update these.' },
-];
+// Tiers in the order they are shown; each tier's label and blurb are the
+// catalog's libraryHealth.tier.<tier> keys.
+const TIER_ORDER: CheckTier[] = ['inconsistency', 'nudge'];
 
 function TierBlock({
-  label,
-  blurb,
+  tier,
   checks,
   expanded,
   onExpandedChange,
   onView,
   onEdit,
 }: {
-  label: string;
-  blurb: string;
+  tier: CheckTier;
   checks: SmellSummaryItem[];
   // Global set of expanded check IDs (shared across tiers) and a setter for it.
   expanded: string[];
@@ -45,6 +42,7 @@ function TierBlock({
   onView: (id: string) => void;
   onEdit: (id: string) => void;
 }) {
+  const { t } = useTranslation('collections');
   if (checks.length === 0) return null;
   // Check IDs are globally unique, so this tier owns exactly its own IDs; merge
   // its accordion selection back into the global set without touching others'.
@@ -56,8 +54,8 @@ function TierBlock({
   return (
     <section className="space-y-2">
       <div>
-        <h2 className="text-lg font-semibold">{label}</h2>
-        <p className="text-sm text-muted-foreground">{blurb}</p>
+        <h2 className="text-lg font-semibold">{t(`libraryHealth.tier.${tier}.label`)}</h2>
+        <p className="text-sm text-muted-foreground">{t(`libraryHealth.tier.${tier}.blurb`)}</p>
       </div>
       <Accordion
         type="multiple"
@@ -80,6 +78,7 @@ function TierBlock({
 }
 
 export function LibraryHealthPage() {
+  const { t } = useTranslation('collections');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data, isLoading, isFetching, isError, error } = useSmellSummary();
@@ -124,13 +123,13 @@ export function LibraryHealthPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
             <Stethoscope className="h-6 w-6" />
-            Library Health
+            {t('libraryHealth.heading')}
           </h1>
-          <p className="text-muted-foreground">Data-quality checks across your collection.</p>
+          <p className="text-muted-foreground">{t('libraryHealth.subtitle')}</p>
         </div>
         <Button variant="outline" onClick={handleRefresh} disabled={isFetching}>
           <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-          Refresh
+          {t('libraryHealth.refresh')}
         </Button>
       </div>
 
@@ -145,11 +144,9 @@ export function LibraryHealthPage() {
       {isError && (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <p className="font-semibold">Failed to load library health</p>
-            <p className="text-sm text-muted-foreground">
-              {errorText(error, 'Something went wrong. Please try again.')}
-            </p>
-            <Button onClick={handleRefresh}>Try again</Button>
+            <p className="font-semibold">{t('libraryHealth.loadFailed')}</p>
+            <p className="text-sm text-muted-foreground">{errorText(error, t('loadFailedHint'))}</p>
+            <Button onClick={handleRefresh}>{t('libraryHealth.tryAgain')}</Button>
           </CardContent>
         </Card>
       )}
@@ -160,16 +157,15 @@ export function LibraryHealthPage() {
             <Card>
               <CardContent className="py-10 text-center">
                 <div className="mb-2 text-4xl">🎉</div>
-                <p className="font-semibold">Your library is in great shape</p>
-                <p className="text-sm text-muted-foreground">No issues found across all checks.</p>
+                <p className="font-semibold">{t('libraryHealth.allGood')}</p>
+                <p className="text-sm text-muted-foreground">{t('libraryHealth.allGoodHint')}</p>
               </CardContent>
             </Card>
           )}
-          {TIER_ORDER.map(({ tier, label, blurb }) => (
+          {TIER_ORDER.map((tier) => (
             <TierBlock
               key={tier}
-              label={label}
-              blurb={blurb}
+              tier={tier}
               checks={data.filter((c) => c.tier === tier)}
               expanded={expanded}
               onExpandedChange={handleExpandedChange}

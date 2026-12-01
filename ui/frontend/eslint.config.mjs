@@ -41,6 +41,12 @@ const i18nConvertedFiles = [
   'src/components/sync/**/*.tsx',
   'src/components/import/**/*.tsx',
   'src/components/jobs/**/*.tsx',
+  // Pools, tags and library health (#1570).
+  'src/routes/_authenticated/pools/**/*.tsx',
+  'src/routes/_authenticated/tags.tsx',
+  'src/routes/_authenticated/library-health.tsx',
+  'src/components/pools/**/*.tsx',
+  'src/components/library-health/**/*.tsx',
 ];
 
 export default defineConfig([

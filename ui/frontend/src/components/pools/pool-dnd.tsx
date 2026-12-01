@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSortable } from '@dnd-kit/sortable';
 import { useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
@@ -30,6 +31,7 @@ export function SortablePoolCard({
   playNext,
   className,
 }: SortablePoolCardProps) {
+  const { t } = useTranslation('collections');
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: game.id,
   });
@@ -43,7 +45,7 @@ export function SortablePoolCard({
     >
       {playNext && (
         <Badge className="mb-1 w-full justify-center" variant="default">
-          Play Next
+          {t('queue.playNext')}
         </Badge>
       )}
       <GameCard

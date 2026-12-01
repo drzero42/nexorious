@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ interface PoolCardProps {
 }
 
 export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
+  const { t } = useTranslation('collections');
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: pool.id,
   });
@@ -27,7 +29,7 @@ export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
       <button
         type="button"
         className="cursor-grab touch-none text-muted-foreground"
-        aria-label="Drag to reorder"
+        aria-label={t('poolCard.dragHandle')}
         {...attributes}
         {...listeners}
       >
@@ -45,17 +47,20 @@ export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
         <span className="min-w-0 flex-1 truncate font-medium">{pool.name}</span>
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           <ListChecks className="h-3 w-3" />
-          {pool.queue_count} queued · {pool.candidate_count} candidates
+          {t('poolCard.counts', {
+            queued: t('poolCard.queued', { count: pool.queue_count }),
+            candidates: t('poolCard.candidates', { count: pool.candidate_count }),
+          })}
         </span>
       </button>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" onClick={() => onEdit(pool)}>
           <Pencil className="h-4 w-4" />
-          <span className="sr-only">Edit</span>
+          <span className="sr-only">{t('edit')}</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={() => onDelete(pool)}>
           <Trash2 className="h-4 w-4 text-destructive" />
-          <span className="sr-only">Delete</span>
+          <span className="sr-only">{t('delete')}</span>
         </Button>
       </div>
     </div>

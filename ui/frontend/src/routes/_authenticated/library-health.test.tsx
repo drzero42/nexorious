@@ -27,7 +27,7 @@ const checks: SmellSummaryItem[] = [
   },
   {
     id: 'played-but-not-started',
-    title: 'Played but not started',
+    title: 'Played but "not started"',
     description: 'desc-b',
     tier: 'nudge',
     auto_fixable: true,
@@ -86,7 +86,7 @@ describe('LibraryHealthPage expansion persistence', () => {
     sessionStorageMock.getItem.mockReturnValue(null);
     const user = userEvent.setup();
     render(<LibraryHealthPage />);
-    await user.click(screen.getByRole('button', { name: /played but not started/i }));
+    await user.click(screen.getByRole('button', { name: /played but "not started"/i }));
     await waitFor(() =>
       expect(sessionStorageMock.setItem).toHaveBeenCalledWith(
         'nexorious:library-health-expanded:v1',

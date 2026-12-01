@@ -97,6 +97,8 @@ func detectImpossibleAcquiredDate(ctx context.Context, db *bun.DB, userID string
 	var items []FlaggedItem
 	err := db.NewRaw(
 		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		        -- The SPA translates these two detail strings by their exact
+		        -- text (useSmellText); change them there too.
 		        CASE
 		          WHEN EXISTS (SELECT 1 FROM user_game_platforms p
 		                       WHERE p.user_game_id = ug.id AND p.acquired_date > now()::date)

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useIgnoredItems, useRestoreSmell } from '@/hooks';
 import type { IgnoredItem } from '@/api/library-health';
@@ -8,17 +9,21 @@ export interface IgnoredItemsProps {
 }
 
 export function IgnoredItems({ checkID }: IgnoredItemsProps) {
+  const { t } = useTranslation('collections');
   const [page, setPage] = useState(1);
   const { data, isLoading, isFetching } = useIgnoredItems(checkID, page, true);
   const restore = useRestoreSmell();
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading ignored…</p>;
+  if (isLoading)
+    return (
+      <p className="text-sm text-muted-foreground">{t('libraryHealth.ignoredList.loading')}</p>
+    );
 
   const items = data?.items ?? [];
   const pages = data?.pages ?? 0;
   const total = data?.total ?? 0;
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No ignored games.</p>;
+    return <p className="text-sm text-muted-foreground">{t('libraryHealth.ignoredList.empty')}</p>;
   }
 
   const handleRestore = (userGameId: string) => {
@@ -31,7 +36,9 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
 
   return (
     <div>
-      <p className="mb-2 text-sm text-muted-foreground">{total} ignored</p>
+      <p className="mb-2 text-sm text-muted-foreground">
+        {t('libraryHealth.ignoredList.count', { count: total })}
+      </p>
       <ul className="divide-y rounded-md border">
         {items.map((it: IgnoredItem) => (
           <li key={it.user_game_id} className="flex items-center justify-between px-3 py-2">
@@ -42,7 +49,7 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
               disabled={restore.isPending}
               onClick={() => handleRestore(it.user_game_id)}
             >
-              Restore
+              {t('libraryHealth.ignoredList.restore')}
             </Button>
           </li>
         ))}
@@ -55,18 +62,16 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
             disabled={page <= 1 || isFetching}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            Previous
+            {t('previous')}
           </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {page} of {pages}
-          </span>
+          <span className="text-sm text-muted-foreground">{t('page', { page, pages })}</span>
           <Button
             size="sm"
             variant="outline"
             disabled={page >= pages || isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
+            {t('next')}
           </Button>
         </div>
       )}
