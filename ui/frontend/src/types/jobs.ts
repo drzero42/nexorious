@@ -182,8 +182,9 @@ export interface SyncChangeItem {
    * present, Recent Activity renders the title as a link to /games/$id.
    */
   userGameId?: string | null;
-  oldStatus?: OwnershipStatus | null;
-  newStatus?: OwnershipStatus | null;
+  /** Ownership status before and after; a value this frontend doesn't know passes through. */
+  oldStatus?: OwnershipStatus | string | null;
+  newStatus?: OwnershipStatus | string | null;
 }
 
 export interface RecentJobDetail {

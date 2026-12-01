@@ -1,6 +1,5 @@
 import { api } from './client';
 import type {
-  OwnershipStatus,
   Job,
   JobFilters,
   JobListResponse,
@@ -136,8 +135,8 @@ interface RetryFailedApiResponse {
 interface SyncChangeItemApiResponse {
   title: string;
   user_game_id?: string | null;
-  old_status?: OwnershipStatus | null;
-  new_status?: OwnershipStatus | null;
+  old_status?: string | null;
+  new_status?: string | null;
 }
 
 interface RecentJobDetailApiResponse {

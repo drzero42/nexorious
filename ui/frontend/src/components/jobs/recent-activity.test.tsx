@@ -121,7 +121,7 @@ describe('RecentActivity', () => {
               {
                 title: 'Half-Life',
                 oldStatus: OwnershipStatus.BORROWED,
-                newStatus: 'gifted' as OwnershipStatus,
+                newStatus: 'gifted',
               },
               { title: 'Doom', oldStatus: null, newStatus: OwnershipStatus.OWNED },
             ],
