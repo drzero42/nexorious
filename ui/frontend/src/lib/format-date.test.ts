@@ -55,4 +55,10 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(minutesAgo(3 * 60), '-', 'auto', 'en')).toBe('3h ago');
     expect(formatRelativeTime(minutesAgo(25 * 60), '-', 'auto', 'en')).toBe('1d ago');
   });
+
+  it("returns the caller's null label for a missing or invalid date", () => {
+    expect(formatRelativeTime(null, 'Never', 'auto', 'en')).toBe('Never');
+    expect(formatRelativeTime('', 'Never', 'auto', 'en')).toBe('Never');
+    expect(formatRelativeTime('not-a-date', 'Never', 'auto', 'en')).toBe('Never');
+  });
 });

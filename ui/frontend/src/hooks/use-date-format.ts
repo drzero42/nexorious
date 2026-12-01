@@ -4,7 +4,7 @@ import { useSettings } from './use-settings';
 import {
   formatDate as fmtDate,
   formatDateTime as fmtDateTime,
-  formatRelativeTime as fmtRelative,
+  formatRelativeTime as fmtRelativeTime,
   type DateFormatPref,
 } from '@/lib/format-date';
 
@@ -25,8 +25,8 @@ export function useDateFormat() {
     () => ({
       formatDate: (value: DateValue, nullLabel = '-') => fmtDate(value, pref, nullLabel),
       formatDateTime: (value: DateValue, nullLabel = '-') => fmtDateTime(value, pref, nullLabel),
-      formatRelativeTime: (value: string | null, nullLabel = '-') =>
-        fmtRelative(value, nullLabel, pref, lng),
+      formatRelativeTime: (value: DateValue, nullLabel = '-') =>
+        fmtRelativeTime(value, nullLabel, pref, lng),
     }),
     [pref, lng],
   );
