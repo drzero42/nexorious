@@ -116,7 +116,7 @@ function EditUserPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<PageError | null>(null);
-  const [successMessage, setSuccessMessage] = useState<SuccessKey | null>(null);
+  const [successKey, setSuccessKey] = useState<SuccessKey | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -211,7 +211,7 @@ function EditUserPage() {
     try {
       setIsSaving(true);
       setError(null);
-      setSuccessMessage(null);
+      setSuccessKey(null);
 
       const updatedUser = await adminApi.updateUser(user.id, {
         username: formData.username.trim(),
@@ -227,10 +227,10 @@ function EditUserPage() {
       };
       setFormData(data);
       setOriginalData(data);
-      setSuccessMessage('editUser.updated');
+      setSuccessKey('editUser.updated');
       toast.success(t('editUser.updated'));
 
-      setTimeout(() => setSuccessMessage(null), 3000);
+      setTimeout(() => setSuccessKey(null), 3000);
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.updateFailed' });
     } finally {
@@ -248,12 +248,12 @@ function EditUserPage() {
 
       await adminApi.resetUserPassword(user.id, newPassword.trim());
 
-      setSuccessMessage('editUser.passwordResetDetail');
+      setSuccessKey('editUser.passwordResetDetail');
       toast.success(t('editUser.passwordReset'));
       setNewPassword('');
       setShowPasswordReset(false);
 
-      setTimeout(() => setSuccessMessage(null), 5000);
+      setTimeout(() => setSuccessKey(null), 5000);
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.passwordResetFailed' });
     } finally {
@@ -305,7 +305,7 @@ function EditUserPage() {
   const resetForm = () => {
     setFormData({ ...originalData });
     setError(null);
-    setSuccessMessage(null);
+    setSuccessKey(null);
   };
 
   // Show loading state
@@ -357,10 +357,10 @@ function EditUserPage() {
       )}
 
       {/* Success Alert */}
-      {successMessage && (
+      {successKey && (
         <Alert className="border-green-500 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/30 dark:text-green-300">
           <Check className="h-4 w-4" />
-          <AlertDescription>{t(successMessage)}</AlertDescription>
+          <AlertDescription>{t(successKey)}</AlertDescription>
         </Alert>
       )}
 

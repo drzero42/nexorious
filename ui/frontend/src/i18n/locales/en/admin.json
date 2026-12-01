@@ -52,7 +52,8 @@
       "inactive": "Inactive Only",
       "admin": "Admins Only"
     },
-    "showing": "Showing {{shown}} of {{total}} users",
+    "showing_one": "Showing {{shown}} of {{count}} user",
+    "showing_other": "Showing {{shown}} of {{count}} users",
     "listTitle": "Users ({{count}})",
     "listDescription": "A list of all users registered in the system",
     "noMatches": "No users match your search criteria.",
@@ -305,6 +306,12 @@
       "size": "Size",
       "contents": "Contents",
       "actions": "Actions"
+    },
+    "bytes": {
+      "B": "{{value}} B",
+      "KB": "{{value}} KB",
+      "MB": "{{value}} MB",
+      "GB": "{{value}} GB"
     },
     "restoreBackup": "Restore backup",
     "restoreTitle": "Restore from Backup",

@@ -83,12 +83,21 @@ export const Route = createFileRoute('/_authenticated/admin/backups')({
   component: BackupPage,
 });
 
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'] as const;
+
+// A byte count in the largest unit that keeps it at 1 or more, to one
+// decimal. The number follows the browser locale, like all numbers (#1562);
+// the unit comes from the catalog.
+function useFormatBytes() {
+  const { t } = useTranslation('admin');
+  return (bytes: number) => {
+    const i =
+      bytes > 0 ? Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), BYTE_UNITS.length - 1) : 0;
+    const value = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(
+      bytes / Math.pow(1024, i),
+    );
+    return t(`backups.bytes.${BYTE_UNITS[i]}`, { value });
+  };
 }
 
 const BACKUP_TYPES = ['scheduled', 'manual', 'pre_restore'] as const;
@@ -144,6 +153,7 @@ function BackupPageSkeleton() {
 export function BackupPage() {
   const { t } = useTranslation('admin');
   const backupTypeLabel = useBackupTypeLabel();
+  const formatBytes = useFormatBytes();
   const { formatDateTime } = useDateFormat();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -323,6 +333,9 @@ export function BackupPage() {
 
     const body = restoreBody(result, error);
     const oldId = typeof body?.instance_id === 'string' ? body.instance_id : before?.instance_id;
+    // Unlike other errors on this page, the outcome is kept as text: it is
+    // stashed across the reload that follows the restart and shown by the
+    // root route, which knows nothing of this action's failure.
     let outcome: RestoreOutcome;
     if (result) {
       const message = result.migration_error

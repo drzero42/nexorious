@@ -1,14 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { i18n } from '@/i18n';
+import enCommon from '@/i18n/locales/en/common.json';
 import { useEventTypeText } from './use-event-type-text';
 
 describe('useEventTypeText', () => {
-  it('takes a known event type label and category from the catalog, not the server', () => {
+  afterEach(() => {
+    i18n.addResource(
+      'en',
+      'common',
+      'eventCategories.importExport',
+      enCommon.eventCategories.importExport,
+    );
+  });
+
+  it('takes a known event type label from the catalog, not the server', () => {
     const { result } = renderHook(() => useEventTypeText());
     expect(
       result.current.eventTypeLabel({ type: 'admin.backup.failed', label: 'server label' }),
     ).toBe('Scheduled backup failed');
-    expect(result.current.categoryName('Import / Export')).toBe('Import / Export');
+  });
+
+  it('takes a known category from the catalog, not the server', () => {
+    // The English catalog repeats the server's names, so give the entry
+    // distinct text to see which one is shown.
+    i18n.addResource('en', 'common', 'eventCategories.importExport', 'Catalog text');
+    const { result } = renderHook(() => useEventTypeText());
+    expect(result.current.categoryName('Import / Export')).toBe('Catalog text');
   });
 
   it('shows the server text for an event type or category the catalog does not know', () => {

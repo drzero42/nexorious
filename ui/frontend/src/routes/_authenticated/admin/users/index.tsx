@@ -249,7 +249,7 @@ function AdminUsersPage() {
               </SelectContent>
             </Select>
             <div className="flex items-center text-sm text-muted-foreground">
-              {t('users.showing', { shown: filteredUsers.length, total: users.length })}
+              {t('users.showing', { shown: filteredUsers.length, count: users.length })}
             </div>
           </div>
         </CardContent>
