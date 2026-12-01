@@ -55,8 +55,15 @@ function removeLabel(
   platform: Platform | undefined,
   storefront?: string,
 ): string {
-  const name = platform?.display_name ?? t('platformSelector.platformFallback');
   const storefrontName = storefrontLabel(platform, storefront);
+  // A row with no platform chosen yet gets its own sentence, not a noun
+  // dropped into the named one: some languages inflect it there.
+  if (!platform) {
+    return storefrontName
+      ? t('platformSelector.removeUnknownWithStorefront', { storefront: storefrontName })
+      : t('platformSelector.removeUnknown');
+  }
+  const name = platform.display_name;
   return storefrontName
     ? t('platformSelector.removeWithStorefront', { name, storefront: storefrontName })
     : t('platformSelector.remove', { name });

@@ -65,7 +65,7 @@ export function MobileNav() {
               {/* Account section */}
               <div className="mt-6 pt-4 border-t">
                 <p className="px-3 mb-2 text-xs font-semibold uppercase text-muted-foreground">
-                  {t('mobileNav.account')}
+                  {t('account.heading')}
                 </p>
                 <ul className="space-y-1">
                   <li>
@@ -88,7 +88,7 @@ export function MobileNav() {
                       className="flex w-full items-center gap-2 px-3 py-2 rounded-md hover:bg-muted transition-colors text-left"
                     >
                       <LogOut className="h-4 w-4" />
-                      <span>{t('mobileNav.signOut')}</span>
+                      <span>{t('account.signOut')}</span>
                     </button>
                   </li>
                 </ul>

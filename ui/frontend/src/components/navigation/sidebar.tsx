@@ -67,7 +67,7 @@ export function Sidebar() {
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void logout()} className="cursor-pointer">
               <LogOut className="mr-2 h-4 w-4" />
-              <span>{t('account.logOut')}</span>
+              <span>{t('account.signOut')}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

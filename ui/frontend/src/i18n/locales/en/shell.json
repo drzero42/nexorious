@@ -40,13 +40,12 @@
     "adminGuide": "Admin Guide"
   },
   "account": {
+    "heading": "Account",
     "profile": "Profile",
-    "logOut": "Log out"
+    "signOut": "Sign out"
   },
   "mobileNav": {
-    "toggleMenu": "Toggle menu",
-    "account": "Account",
-    "signOut": "Sign out"
+    "toggleMenu": "Toggle menu"
   },
   "versionFooter": {
     "version": "Version: {{version}}",
@@ -88,9 +87,10 @@
     "morePages": "More pages"
   },
   "platformSelector": {
-    "platformFallback": "platform",
     "remove": "Remove {{name}}",
     "removeWithStorefront": "Remove {{name}} / {{storefront}}",
+    "removeUnknown": "Remove platform",
+    "removeUnknownWithStorefront": "Remove platform / {{storefront}}",
     "changeStorefront": "Change storefront: {{name}}",
     "selectStorefront": "Select storefront",
     "searchStorefronts": "Search storefronts...",

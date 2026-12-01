@@ -40,7 +40,10 @@
  *     when validation runs: `z.string().min(1, { error: () =>
  *     i18n.t('apiKeys.nameRequired', { ns: 'profile' }) })`.
  * - API errors become display text through `errorText` (`@/api/error-text`),
- *   given the caller's per-action fallback.
+ *   given the caller's per-action fallback. Keep the failure, not its text,
+ *   in state, and call `errorText` when rendering (see `AuthProvider`).
+ * - `components/ui` holds shadcn components with their text converted:
+ *   re-adding one with `npx shadcn add` overwrites that, so convert it again.
  *
  * What the lint rule does not check
  *
