@@ -60,10 +60,10 @@ describe('PreferencesSection language select', () => {
     const options = within(listbox)
       .getAllByRole('option')
       .map((o) => o.textContent);
-    expect(options).toEqual(['Browser default', 'English']);
+    expect(options).toEqual(['Browser default', 'English', 'Español']);
 
-    await user.click(within(listbox).getByRole('option', { name: 'English' }));
-    expect(mockMutate).toHaveBeenCalledWith({ language: 'en' });
+    await user.click(within(listbox).getByRole('option', { name: 'Español' }));
+    expect(mockMutate).toHaveBeenCalledWith({ language: 'es' });
   });
 
   it('stores auto when Browser default is chosen', async () => {

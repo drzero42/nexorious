@@ -5,12 +5,30 @@ import games from './locales/en/games.json';
 import profile from './locales/en/profile.json';
 import shell from './locales/en/shell.json';
 import sync from './locales/en/sync.json';
+import adminEs from './locales/es/admin.json';
+import collectionsEs from './locales/es/collections.json';
+import commonEs from './locales/es/common.json';
+import gamesEs from './locales/es/games.json';
+import profileEs from './locales/es/profile.json';
+import shellEs from './locales/es/shell.json';
+import syncEs from './locales/es/sync.json';
 
 // One namespace per area, so area work does not edit the same catalog file;
 // `common` holds words more than one area uses. `collections` is pools, tags
 // and library health.
 const en = { common, shell, games, sync, collections, admin, profile };
 
+// Every other language has exactly the keys English has (`catalogs.test.ts`).
+const es = {
+  common: commonEs,
+  shell: shellEs,
+  games: gamesEs,
+  sync: syncEs,
+  collections: collectionsEs,
+  admin: adminEs,
+  profile: profileEs,
+};
+
 export const defaultNS = 'common';
 
-export const resources = { en };
+export const resources = { en, es };

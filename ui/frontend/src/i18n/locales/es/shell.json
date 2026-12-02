@@ -1,0 +1,157 @@
+{
+  "appName": "Nexorious",
+  "changeTheme": "Cambiar tema",
+  "login": {
+    "pageTitle": "Iniciar sesión | Nexorious",
+    "description": "Inicia sesión en tu cuenta para continuar",
+    "username": "Nombre de usuario",
+    "usernamePlaceholder": "Introduce tu nombre de usuario",
+    "password": "Contraseña",
+    "passwordPlaceholder": "Introduce tu contraseña",
+    "submit": "Iniciar sesión",
+    "submitting": "Iniciando sesión...",
+    "failed": "No se pudo iniciar sesión"
+  },
+  "routeGuard": {
+    "loading": "Cargando"
+  },
+  "banners": {
+    "igdbNotConfigured": "<strong>IGDB no está configurado</strong>: la búsqueda de juegos y la actualización programada de metadatos no están disponibles. Un administrador debe definir <code>IGDB_CLIENT_ID</code> e <code>IGDB_CLIENT_SECRET</code>.",
+    "igdbInvalidCredentials": "<strong>Las credenciales de IGDB no son válidas</strong>: la búsqueda de juegos y la actualización programada de metadatos no están disponibles. Un administrador debe comprobar que <code>IGDB_CLIENT_ID</code> e <code>IGDB_CLIENT_SECRET</code> son correctos.",
+    "dbRolePrivileged": "<strong>El rol de la base de datos es un superusuario</strong>: Nexorious se conecta a PostgreSQL como <code>{{role}}</code>, que puede ejecutar programas en el servidor de la base de datos, así que restaurar un archivo de copia de seguridad manipulado podría ejecutar comandos allí. <fix>Cómo solucionarlo</fix>"
+  },
+  "nav": {
+    "dashboard": "Panel",
+    "library": "Biblioteca",
+    "wishlist": "Lista de deseos",
+    "addGame": "Añadir juego",
+    "sync": "Sincronización",
+    "tags": "Etiquetas",
+    "planning": "Planificación",
+    "libraryHealth": "Salud de la biblioteca",
+    "importExport": "Importar / Exportar",
+    "help": "Ayuda",
+    "administration": "Administración",
+    "adminDashboard": "Panel de administración",
+    "userManagement": "Gestión de usuarios",
+    "activity": "Actividad",
+    "maintenance": "Mantenimiento",
+    "backupRestore": "Copias de seguridad",
+    "adminGuide": "Guía de administración"
+  },
+  "account": {
+    "heading": "Cuenta",
+    "profile": "Perfil",
+    "signOut": "Cerrar sesión"
+  },
+  "mobileNav": {
+    "toggleMenu": "Mostrar u ocultar menú"
+  },
+  "versionFooter": {
+    "version": "Versión: {{version}}",
+    "github": "GitHub",
+    "updateAvailable": "Hay una versión más reciente disponible"
+  },
+  "whatsNew": {
+    "title": "Novedades",
+    "fullTitle": "Registro de cambios completo",
+    "unseen": "entradas nuevas en el registro de cambios",
+    "unavailable": "El registro de cambios no está disponible en esta compilación.",
+    "upToDate": "Estás al día: no hay nada nuevo desde la última vez que miraste.",
+    "viewFull": "Ver el registro de cambios completo"
+  },
+  "docs": {
+    "onThisPage": "En esta página"
+  },
+  "help": {
+    "forbidden": "No tienes permiso para ver esta guía.",
+    "notFound": "No se encontró esa guía.",
+    "loadFailed": "Algo salió mal al cargar esta guía."
+  },
+  "starRating": {
+    "rated": "Valoración: {{value}} de 5 estrellas",
+    "notRated": "Sin valorar",
+    "none": "ninguna",
+    "instructions": "Valora de 1 a 5 estrellas. Valoración actual: {{current}}. Usa las flechas para moverte e Intro para seleccionar.",
+    "instructionsClearable": "Valora de 1 a 5 estrellas. Valoración actual: {{current}}. Usa las flechas para moverte, Intro para seleccionar y 0 para borrar.",
+    "star_one": "{{count}} estrella",
+    "star_many": "{{count}} estrellas",
+    "star_other": "{{count}} estrellas",
+    "short": "({{value}}/5)"
+  },
+  "pagination": {
+    "label": "paginación",
+    "previousLabel": "Ir a la página anterior",
+    "nextLabel": "Ir a la página siguiente",
+    "morePages": "Más páginas"
+  },
+  "platformSelector": {
+    "remove": "Quitar {{name}}",
+    "removeWithStorefront": "Quitar {{name}} / {{storefront}}",
+    "removeUnknown": "Quitar plataforma",
+    "removeUnknownWithStorefront": "Quitar plataforma / {{storefront}}",
+    "changeStorefront": "Cambiar tienda: {{name}}",
+    "selectStorefront": "Seleccionar tienda",
+    "searchStorefronts": "Buscar tiendas...",
+    "noStorefrontsFound": "No se encontraron tiendas",
+    "noStorefront": "Sin tienda",
+    "changePlatform": "Cambiar plataforma: {{name}}",
+    "selectPlatform": "Seleccionar plataforma...",
+    "searchPlatforms": "Buscar plataformas...",
+    "noPlatformsFound": "No se encontraron plataformas",
+    "platforms": "Plataformas",
+    "addPlatform": "Añadir plataforma",
+    "noPlatformsAvailable": "No hay plataformas disponibles",
+    "storefrontLabel": "Tienda:",
+    "addStorefront": "Añadir otra tienda"
+  },
+  "tagSelector": {
+    "removeTag": "Quitar etiqueta {{name}}",
+    "selectTags": "Seleccionar etiquetas",
+    "placeholder": "Seleccionar etiquetas...",
+    "more_one": "+{{count}} más",
+    "more_many": "+{{count}} más",
+    "more_other": "+{{count}} más",
+    "search": "Buscar etiquetas...",
+    "selectedOf_one": "{{count}} de {{total}} seleccionada",
+    "selectedOf_many": "{{count}} de {{total}} seleccionadas",
+    "selectedOf_other": "{{count}} de {{total}} seleccionadas",
+    "selectedOfMax_one": "{{count}} de {{total}} seleccionada (máx. {{max}})",
+    "selectedOfMax_many": "{{count}} de {{total}} seleccionadas (máx. {{max}})",
+    "selectedOfMax_other": "{{count}} de {{total}} seleccionadas (máx. {{max}})",
+    "all": "Todas",
+    "none": "Ninguna",
+    "createNew": "Crear nueva",
+    "create": "Crear \"{{name}}\"",
+    "noTags": "No hay etiquetas disponibles",
+    "typeToCreate": "Escribe para crear una etiqueta nueva",
+    "noMatch": "Ninguna etiqueta coincide con \"{{query}}\"",
+    "tags": "Etiquetas",
+    "createFirst": "Crea algunas etiquetas primero para usarlas aquí.",
+    "selectAll": "Seleccionar todas",
+    "selectedHeading": "Seleccionadas ({{count}})",
+    "availableHeading": "Disponibles ({{count}})",
+    "gameCount_one": "{{count}} juego",
+    "gameCount_many": "{{count}} juegos",
+    "gameCount_other": "{{count}} juegos"
+  },
+  "notesEditor": {
+    "placeholder": "Escribe algo...",
+    "bold": "Negrita (Ctrl+B)",
+    "italic": "Cursiva (Ctrl+I)",
+    "strikethrough": "Tachado",
+    "paragraph": "Párrafo",
+    "heading1": "Encabezado 1",
+    "heading2": "Encabezado 2",
+    "heading3": "Encabezado 3",
+    "bulletList": "Lista con viñetas",
+    "numberedList": "Lista numerada"
+  },
+  "multiSelectFilter": {
+    "withCount": "{{label}} ({{count}})",
+    "noOptions": "No hay opciones disponibles"
+  },
+  "colorPicker": {
+    "select": "Seleccionar color {{color}}"
+  }
+}

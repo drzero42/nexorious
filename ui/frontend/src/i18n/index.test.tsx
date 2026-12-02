@@ -4,15 +4,6 @@ import { render, waitFor } from '@/test/test-utils';
 import { server } from '@/test/mocks/server';
 import { localStorageMock } from '@/test/setup';
 
-// Only English is complete today; a second complete language makes it
-// observable which of cache, setting and browser is shown.
-vi.mock('./languages', () => ({
-  LANGUAGES: [
-    { code: 'en', name: 'English' },
-    { code: 'es', name: 'Español' },
-  ],
-}));
-
 const CACHE_KEY = 'nexorious:language:v1';
 
 // The test setup stubs localStorage with no-op spies; back them with a Map so

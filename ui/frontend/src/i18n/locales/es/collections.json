@@ -1,0 +1,269 @@
+{
+  "loadFailedHint": "Algo salió mal. Inténtalo de nuevo.",
+  "tryAgain": "Reintentar",
+  "pools": {
+    "pageTitle": "Planificación | Nexorious",
+    "heading": "Planificación",
+    "subtitle": "Agrupa juegos en grupos y organiza qué jugar a continuación.",
+    "create": "Crear grupo",
+    "listTitle": "Grupos ({{total}})",
+    "listHint": "Arrastra para reordenar. Haz clic en un grupo para planificarlo.",
+    "empty": "Aún no hay grupos",
+    "emptyHint": "Crea uno para empezar a planificar.",
+    "loadFailed": "No se pudieron cargar los grupos",
+    "created": "Grupo creado",
+    "updated": "Grupo actualizado",
+    "deleted": "Grupo eliminado",
+    "saveFailed": "No se pudo guardar el grupo",
+    "deleteFailed": "No se pudo eliminar el grupo",
+    "reorderFailed": "No se pudieron reordenar los grupos",
+    "deleteDialog": {
+      "title": "Eliminar grupo",
+      "body": "¿Eliminar \"{{name}}\"? Esto elimina el grupo y su lista de juegos; tus juegos no se eliminan."
+    }
+  },
+  "poolCard": {
+    "dragHandle": "Arrastra para reordenar",
+    "queued_one": "{{count}} en cola",
+    "queued_many": "{{count}} en cola",
+    "queued_other": "{{count}} en cola",
+    "candidates_one": "{{count}} candidato",
+    "candidates_many": "{{count}} candidatos",
+    "candidates_other": "{{count}} candidatos",
+    "counts": "{{queued}} · {{candidates}}"
+  },
+  "poolForm": {
+    "createTitle": "Crear grupo",
+    "editTitle": "Editar grupo",
+    "description": "Los grupos reúnen juegos que planeas jugar. Añade un filtro más adelante para recibir sugerencias.",
+    "name": "Nombre *",
+    "namePlaceholder": "Introduce el nombre del grupo...",
+    "useColor": "Usar un color",
+    "save": "Guardar",
+    "create": "Crear"
+  },
+  "addToPool": {
+    "title": "Añadir a un grupo",
+    "description": "Elige a qué grupos pertenece este juego.",
+    "empty": "Aún no hay grupos: crea uno abajo.",
+    "newPlaceholder": "Nombre del nuevo grupo...",
+    "create": "Crear",
+    "done": "Listo",
+    "added": "Añadido a {{name}}",
+    "membershipFailed": "No se pudieron actualizar los grupos del juego",
+    "createFailed": "No se pudo crear el grupo"
+  },
+  "poolDetail": {
+    "notFound": "Grupo no encontrado",
+    "notFoundHint": "No se encontró el grupo solicitado.",
+    "back": "Volver a los grupos",
+    "editFilter": "Editar filtro",
+    "addFilter": "Añadir filtro",
+    "queue": "Cola",
+    "candidates": "Candidatos ({{total}})",
+    "suggestions": "Sugerencias",
+    "added": "Añadido al grupo",
+    "addFailed": "No se pudo añadir al grupo",
+    "removeFailed": "No se pudo quitar del grupo",
+    "queueFailed": "No se pudo actualizar la cola"
+  },
+  "queue": {
+    "empty": "Aún no hay nada en cola: arrastra aquí un candidato o una sugerencia, o usa el botón de subir.",
+    "playNext": "Jugar a continuación",
+    "setPlayNext": "Marcar para jugar a continuación",
+    "demote": "Bajar a candidatos",
+    "remove": "Quitar del grupo"
+  },
+  "candidates": {
+    "empty": "Aún no hay candidatos: arrastra juegos aquí desde Sugerencias o la biblioteca.",
+    "promote": "Subir a la cola",
+    "remove": "Quitar del grupo"
+  },
+  "suggestions": {
+    "noFilter": "Añade un filtro para recibir sugerencias.",
+    "empty": "Ahora mismo no hay coincidencias.",
+    "add": "Añadir"
+  },
+  "poolFilter": {
+    "title": "Filtro del grupo",
+    "description": "Se sugiere un juego si coincide con CUALQUIERA de las tarjetas de abajo. Dentro de una tarjeta, deben coincidir todas las facetas.",
+    "card": "Tarjeta {{number}}",
+    "removeCard": "Quitar tarjeta",
+    "facet": {
+      "genre": "Género",
+      "theme": "Temática",
+      "platform": "Plataforma",
+      "storefront": "Tienda",
+      "gameMode": "Modo de juego",
+      "perspective": "Perspectiva",
+      "tag": "Etiqueta",
+      "playStatus": "Estado de juego"
+    },
+    "ratingMin": "Valoración mín.",
+    "ratingMax": "Valoración máx.",
+    "timeToBeatMin": "Tiempo para completarlo mín. (h)",
+    "timeToBeatMax": "Tiempo para completarlo máx. (h)",
+    "lovedOnly": "Solo favoritos",
+    "addCard": "Añadir tarjeta (O)",
+    "clear": "Borrar filtro",
+    "save": "Guardar",
+    "needsFacet": "Añade al menos una faceta a una tarjeta antes de guardar.",
+    "saved": "Filtro guardado",
+    "saveFailed": "No se pudo guardar el filtro",
+    "cleared": "Filtro borrado",
+    "clearFailed": "No se pudo borrar el filtro"
+  },
+  "tags": {
+    "pageTitle": "Etiquetas | Nexorious",
+    "heading": "Gestión de etiquetas",
+    "subtitle": "Organiza tus juegos con etiquetas personalizadas. Haz clic en una etiqueta para ver sus juegos.",
+    "create": "Crear etiqueta",
+    "loadFailed": "No se pudieron cargar las etiquetas",
+    "stats": {
+      "total": "Etiquetas totales",
+      "used": "Etiquetas usadas",
+      "unused": "Etiquetas sin usar",
+      "totalUsage": "Uso total",
+      "average": "Media por etiqueta"
+    },
+    "searchPlaceholder": "Buscar etiquetas...",
+    "sortBy": "Ordenar por:",
+    "sort": {
+      "name": "Nombre",
+      "usage": "Uso",
+      "created": "Fecha"
+    },
+    "listTitle": "Etiquetas ({{total}})",
+    "listHint": "Haz clic en una etiqueta para ver sus juegos",
+    "noResults": "No se encontraron etiquetas",
+    "noResultsHint": "Ninguna etiqueta coincide con tu búsqueda \"{{query}}\"",
+    "empty": "No hay etiquetas",
+    "emptyHint": "Empieza creando tu primera etiqueta para organizar tus juegos.",
+    "createFirst": "Crea tu primera etiqueta",
+    "gameCount_one": "{{count}} juego",
+    "gameCount_many": "{{count}} juegos",
+    "gameCount_other": "{{count}} juegos",
+    "unused": "Sin usar",
+    "createdOn": "Creada el {{date}}",
+    "name": "Nombre *",
+    "namePlaceholder": "Introduce el nombre de la etiqueta...",
+    "color": "Color",
+    "createDialog": {
+      "title": "Crear etiqueta nueva",
+      "description": "Crea una etiqueta nueva para organizar tus juegos.",
+      "submit": "Crear etiqueta"
+    },
+    "editDialog": {
+      "title": "Editar etiqueta",
+      "description": "Actualiza los datos de la etiqueta.",
+      "submit": "Actualizar etiqueta"
+    },
+    "deleteDialog": {
+      "title": "Eliminar etiqueta",
+      "body_zero": "¿Eliminar \"{{name}}\"?",
+      "body_one": "¿Eliminar \"{{name}}\"? Se quitará de {{count}} juego.",
+      "body_many": "¿Eliminar \"{{name}}\"? Se quitará de {{count}} juegos.",
+      "body_other": "¿Eliminar \"{{name}}\"? Se quitará de {{count}} juegos."
+    },
+    "nameRequired": "El nombre de la etiqueta es obligatorio",
+    "created": "Etiqueta creada correctamente",
+    "updated": "Etiqueta actualizada correctamente",
+    "deleted": "Etiqueta eliminada correctamente",
+    "createFailed": "No se pudo crear la etiqueta",
+    "updateFailed": "No se pudo actualizar la etiqueta",
+    "deleteFailed": "No se pudo eliminar la etiqueta"
+  },
+  "libraryHealth": {
+    "pageTitle": "Salud de la biblioteca | Nexorious",
+    "heading": "Salud de la biblioteca",
+    "subtitle": "Comprobaciones de calidad de datos en toda tu colección.",
+    "refresh": "Actualizar",
+    "loadFailed": "No se pudo cargar la salud de la biblioteca",
+    "allGood": "Tu biblioteca está en perfecto estado",
+    "allGoodHint": "No se encontraron problemas en ninguna comprobación.",
+    "tier": {
+      "inconsistency": {
+        "label": "Inconsistencias",
+        "blurb": "Algo parece incorrecto y probablemente haya que corregirlo."
+      },
+      "nudge": {
+        "label": "Indicios",
+        "blurb": "Quizá quieras actualizar estos."
+      }
+    },
+    "check": {
+      "allClear": "Todo en orden",
+      "autoFix": "Corrección automática",
+      "applyAll": "Aplicar a todos ({{total}})",
+      "loading": "Cargando…",
+      "showIgnored": "Mostrar ignorados",
+      "hideIgnored": "Ocultar ignorados",
+      "applied": "Aplicados: {{applied}}, omitidos: {{skipped}}",
+      "applyFailed": "No se pudo aplicar",
+      "ignored": "Ignorado",
+      "ignoreFailed": "No se pudo ignorar",
+      "applyAllFailed": "No se pudo aplicar a todos",
+      "confirmTitle": "¿Aplicar a todos los juegos señalados?",
+      "confirmBody_one": "Se aplicará la corrección sugerida a {{count}} juego señalado por \"{{title}}\".",
+      "confirmBody_many": "Se aplicará la corrección sugerida a los {{count}} juegos señalados por \"{{title}}\".",
+      "confirmBody_other": "Se aplicará la corrección sugerida a los {{count}} juegos señalados por \"{{title}}\".",
+      "confirm": "Aplicar"
+    },
+    "table": {
+      "game": "Juego",
+      "actions": "Acciones",
+      "apply": "Aplicar",
+      "ignore": "Ignorar"
+    },
+    "ignoredList": {
+      "loading": "Cargando ignorados…",
+      "empty": "No hay juegos ignorados.",
+      "count_one": "{{count}} ignorado",
+      "count_many": "{{count}} ignorados",
+      "count_other": "{{count}} ignorados",
+      "restore": "Restaurar"
+    },
+    "checks": {
+      "orphan-game": {
+        "title": "Juego huérfano",
+        "description": "Este juego está en tu biblioteca, pero no figura en ninguna plataforma."
+      },
+      "storefront-less-platform": {
+        "title": "Plataforma sin tienda",
+        "description": "Una de las plataformas de este juego no indica de qué tienda procede (Steam, GOG, Physical, …)."
+      },
+      "missing-ownership-status": {
+        "title": "Falta el estado de propiedad",
+        "description": "Una de las plataformas de este juego no indica si es tuyo, si es prestado, etc."
+      },
+      "impossible-acquired-date": {
+        "title": "Fecha de adquisición imposible",
+        "description": "La fecha en que conseguiste este juego está en el futuro o es anterior a su lanzamiento."
+      },
+      "wishlisted-yet-owned": {
+        "title": "En la lista de deseos pero en propiedad",
+        "description": "Sigue en tu lista de deseos aunque ya está en tu biblioteca."
+      },
+      "invalid-storefront-for-platform": {
+        "title": "Tienda no válida para la plataforma",
+        "description": "Este juego tiene una plataforma y una tienda que no encajan (como un juego de PlayStation en Steam)."
+      },
+      "played-but-not-started": {
+        "title": "Jugado pero \"sin empezar\"",
+        "description": "Marcado como sin empezar, pero ya tiene tiempo de juego registrado."
+      },
+      "in-progress-untouched": {
+        "title": "En curso pero sin jugar",
+        "description": "Marcado como en curso, pero no tiene tiempo de juego registrado."
+      },
+      "unrated-after-finishing": {
+        "title": "Sin valorar tras completarlo",
+        "description": "Completaste este juego, pero nunca le diste una valoración."
+      }
+    },
+    "detail": {
+      "future": "la fecha de adquisición está en el futuro",
+      "beforeRelease": "adquirido antes del lanzamiento del juego"
+    }
+  }
+}

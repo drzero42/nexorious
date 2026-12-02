@@ -55,6 +55,15 @@
  * template literals, so a passing rule does not show those are converted.
  * Check them by reading the code.
  *
+ * Adding a language
+ *
+ * Copy every namespace of `locales/en` to `locales/<code>`, translate it,
+ * register it in `resources.ts` and add it to `LANGUAGES`. `catalogs.test.ts`
+ * fails until each namespace has exactly English's keys (plural keys with the
+ * language's own plural forms) and each entry keeps English's placeholders and
+ * markup. Proper nouns (Nexorious, platform and storefront names, game titles)
+ * stay as they are, and server-produced text gets no entries.
+ *
  * Tests load the real English catalog (`src/test/setup.ts`), so text queries
  * match the English strings.
  */
