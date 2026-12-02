@@ -308,7 +308,7 @@ func (h *ImportHandler) HandleImportCSVInspect(c *echo.Context) error {
 		return apierror.New(apierror.CSVParseFailed, apierror.P("error", err.Error()))
 	}
 	if len(records) == 0 {
-		return apierror.New(apierror.CSVNoHeader)
+		return apierror.New(apierror.CSVEmpty)
 	}
 
 	cols, suggested := scanCSV(records)
@@ -363,7 +363,7 @@ func (h *ImportHandler) HandleImportCSV(c *echo.Context) error {
 			return apierror.New(apierror.CSVParseFailed, apierror.P("error", err.Error()))
 		}
 		if len(records) == 0 {
-			return apierror.New(apierror.CSVNoHeader)
+			return apierror.New(apierror.CSVEmpty)
 		}
 		res, err := resolveCSVAuto(records)
 		if err != nil {

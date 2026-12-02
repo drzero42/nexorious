@@ -79,9 +79,9 @@ func TestWriteRestoreResponse_CodedRefusalKeepsRestoreFields(t *testing.T) {
 	}
 }
 
-// An admin's damaged upload answers with the archive's own description as
-// the English message, unchanged, and as the param the catalogs put into
-// their sentence.
+// An admin's damaged upload answers with the error's text as the English
+// message, unchanged, and passes the archive's description of the damage,
+// without the sentence the catalogs already say, as the detail param.
 func TestWriteRestoreResponse_DamagedUploadIsCodedForAdmin(t *testing.T) {
 	damaged := fmt.Errorf("restore: %w: checksum verification failed", backup.ErrDamagedArchive)
 	rec := httptest.NewRecorder()
@@ -99,8 +99,8 @@ func TestWriteRestoreResponse_DamagedUploadIsCodedForAdmin(t *testing.T) {
 		t.Fatalf("decode body %q: %v", rec.Body.String(), err)
 	}
 	params, _ := body["params"].(map[string]any)
-	if body["code"] != "backup_damaged_detail" || body["error"] != damaged.Error() || params["error"] != damaged.Error() {
-		t.Errorf("body = %s, want code backup_damaged_detail with %q as error and param", rec.Body.String(), damaged.Error())
+	if body["code"] != "backup_damaged_detail" || body["error"] != damaged.Error() || params["error"] != damaged.Error() || params["detail"] != "checksum verification failed" {
+		t.Errorf("body = %s, want code backup_damaged_detail, %q as error and param, and detail %q", rec.Body.String(), damaged.Error(), "checksum verification failed")
 	}
 }
 

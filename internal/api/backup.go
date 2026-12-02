@@ -504,6 +504,18 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 	return writeRestoreResponse(c, res, err, restoreSetupDisk)
 }
 
+// damageDetail is the archive's own description of its damage: what follows
+// the damaged-archive sentinel in err, or all of err's text when nothing does.
+// The catalogs already say the archive is damaged, so they show this rather
+// than the English message.
+func damageDetail(err error) string {
+	full := err.Error()
+	if _, detail, ok := strings.Cut(full, backup.ErrDamagedArchive.Error()+": "); ok {
+		return detail
+	}
+	return full
+}
+
 // restoreSource is where the archive a restore request names comes from.
 type restoreSource int
 
@@ -564,11 +576,12 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		coded = incompat.Reason
 	// A damaged archive the caller supplied or chose is the caller's to fix.
 	case errors.Is(err, backup.ErrDamagedArchive) && source != restoreStored:
-		slog.WarnContext(ctx, "restore refused: the backup archive is damaged", logging.KeyErr, err)
+		slog.WarnContext(ctx, "restore refused: the backup archive is damaged", logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
 		if setupZone {
 			coded = apierror.New(apierror.BackupDamaged)
 		} else {
-			coded = apierror.New(apierror.BackupDamagedDetail, apierror.P("error", err.Error()))
+			coded = apierror.New(apierror.BackupDamagedDetail,
+				apierror.P("error", err.Error()), apierror.P("detail", damageDetail(err)))
 		}
 	// A stored backup that no longer verifies is the server's own data gone
 	// bad: a 500 and an error log, still named as damaged.
