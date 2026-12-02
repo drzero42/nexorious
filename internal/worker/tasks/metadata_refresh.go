@@ -16,6 +16,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -81,12 +82,12 @@ func (w *MetadataRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *riv
 		return exitOrRetry(ctx, err)
 	}
 	if !w.IGDBClient.Configured() {
-		return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", "IGDB is not configured")
+		return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", jobfailure.IGDBNotConfiguredDispatch)
 	}
 	games, err := w.selectGames(ctx)
 	if err != nil {
 		if ctx.Err() == nil && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", err.Error())
+			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", jobfailure.Raw(err.Error()))
 		}
 		return exitOrRetry(ctx, err)
 	}
@@ -103,7 +104,7 @@ func (w *MetadataRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *riv
 	})
 	if err != nil {
 		if ctx.Err() == nil && !joblifecycle.IsRefusal(err) && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", err.Error())
+			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", jobfailure.Raw(err.Error()))
 		}
 		return exitOrRetry(ctx, err)
 	}
@@ -209,12 +210,12 @@ func maintFailedNotice(riverJobID int64, action, msg string) notify.EmitParams {
 // failMaintDispatch fails a refresh Job whose dispatch cannot go on, telling
 // the admin in the same transaction, so the Job has ended at once and the
 // admin is told once.
-func failMaintDispatch(ctx context.Context, lc *joblifecycle.Module, jobID string, rj *rivertype.JobRow, action, msg string) error {
+func failMaintDispatch(ctx context.Context, lc *joblifecycle.Module, jobID string, rj *rivertype.JobRow, action string, failure jobfailure.Reason) error {
 	return exitOrRetry(ctx, lc.Fail(ctx, jobID, joblifecycle.Failure{
-		Message:          msg,
+		Reason:           failure,
 		CallerRiverJobID: rj.ID,
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-			return nil, notify.EmitTx(ctx, tx, maintFailedNotice(rj.ID, action, msg))
+			return nil, notify.EmitTx(ctx, tx, maintFailedNotice(rj.ID, action, failure.Message))
 		},
 	}))
 }
@@ -268,14 +269,14 @@ func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[Met
 	if done || err != nil {
 		return err
 	}
-	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
+	fail := func(f jobfailure.Reason) error { return failItem(ctx, w.LC, item.ID, job.ID, f) }
 
 	var sourceMeta metadataRefreshSourceMeta
 	if err := json.Unmarshal(item.SourceMetadata, &sourceMeta); err != nil {
-		return fail(fmt.Sprintf("parse source_metadata: %v", err))
+		return fail(jobfailure.Raw(fmt.Sprintf("parse source_metadata: %v", err)))
 	}
 	if !w.IGDBClient.Configured() {
-		return fail("igdb_not_configured")
+		return fail(jobfailure.IGDBNotConfiguredItem)
 	}
 
 	md, err := fetchMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, sourceMeta.GameID)
@@ -287,8 +288,8 @@ func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[Met
 		// IGDB rejected will not go away by trying again; anything else
 		// (IGDB unreachable, the database) is retried, and fails the item on
 		// the last attempt with its real message.
-		if permanentMetadataError(err) || lastAttempt(job.JobRow) {
-			return fail(err.Error())
+		if failure, permanent := metadataFailure(err); permanent || lastAttempt(job.JobRow) {
+			return fail(failure)
 		}
 		return err
 	}
@@ -307,14 +308,34 @@ func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[Met
 		},
 	})
 	if errors.Is(err, errGameGone) {
-		return fail(errGameGone.Error())
+		failure, _ := metadataFailure(errGameGone)
+		return fail(failure)
 	}
 	return exitOrRetry(ctx, err)
 }
 
-func permanentMetadataError(err error) bool {
-	return errors.Is(err, errGameGone) || errors.Is(err, igdbsvc.ErrGameNotFound) ||
-		errors.Is(err, igdbsvc.ErrIGDBNotConfigured) || errors.Is(err, igdbsvc.ErrTwitchCredentialsRejected)
+// permanentMetadataErrors are the refresh errors that will not go away by
+// trying again, each with the code its failure is shown with.
+var permanentMetadataErrors = []struct {
+	err  error
+	code jobfailure.Code
+}{
+	{errGameGone, jobfailure.GameRemoved},
+	{igdbsvc.ErrGameNotFound, jobfailure.IGDBGameNotFound},
+	{igdbsvc.ErrIGDBNotConfigured, jobfailure.IGDBNotConfigured},
+	{igdbsvc.ErrTwitchCredentialsRejected, jobfailure.IGDBCredentialsRejected},
+}
+
+// metadataFailure is the failure a refresh item fails with for err, its
+// message err's text, and whether err is permanent. A permanent error has a
+// code; any other error has none.
+func metadataFailure(err error) (jobfailure.Reason, bool) {
+	for _, p := range permanentMetadataErrors {
+		if errors.Is(err, p.err) {
+			return p.code.Of(err.Error()), true
+		}
+	}
+	return jobfailure.Raw(err.Error()), false
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

@@ -12,21 +12,12 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
 )
 
 func isNoRows(err error) bool { return errors.Is(err, sql.ErrNoRows) }
-
-// Generic messages for work recovery fails: the real error, when there was
-// one, is in the River job's errors.
-const (
-	msgItemGaveUp     = "the worker gave up after its last attempt"
-	msgItemNoResult   = "the worker stopped without a result"
-	msgDispatchGaveUp = "interrupted: the dispatch gave up after its last attempt"
-	msgDispatchNoDone = "interrupted: the dispatch stopped before it was done"
-	msgDispatchLost   = "interrupted; start it again"
-)
 
 // RecoveryResult counts what one recovery run did.
 type RecoveryResult struct {
@@ -128,14 +119,14 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 	// A dispatch that is not done first: when it decides the Job fails, its items
 	// are cancelled with it and need nothing queued.
 	if !job.DispatchComplete {
-		failMsg, err := m.recoverDispatch(ctx, tx, k, job, r)
+		failure, err := m.recoverDispatch(ctx, tx, k, job, r)
 		if err != nil {
 			return err
 		}
-		if failMsg != "" {
-			slog.WarnContext(ctx, "job recovery: failed interrupted work", logging.KeyJobType, job.JobType, "reason", failMsg)
+		if failure.Message != "" {
+			slog.WarnContext(ctx, "job recovery: failed interrupted work", logging.KeyJobType, job.JobType, "reason", failure.Message)
 			r.Failed++
-			return m.fail(ctx, tx, st, k, job, failMsg, nil, 0)
+			return m.fail(ctx, tx, st, k, job, failure, nil, 0)
 		}
 	}
 
@@ -178,13 +169,13 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 		case riverAvailable, riverScheduled, riverRetryable, riverPending, riverRunning:
 			continue
 		case riverDiscarded:
-			if err := m.recoveryFailItem(ictx, tx, st, k, job, it, msgItemGaveUp); err != nil {
+			if err := m.recoveryFailItem(ictx, tx, st, k, job, it, jobfailure.ItemGaveUp); err != nil {
 				return err
 			}
 			r.Failed++
 		case riverCompleted:
 			slog.ErrorContext(ictx, "job lifecycle: worker returned without a result", logging.KeyJobItemID, it.ID, "target_river_job_id", *it.RiverJobID, logging.Cat(logging.CategoryValidation))
-			if err := m.recoveryFailItem(ictx, tx, st, k, job, it, msgItemNoResult); err != nil {
+			if err := m.recoveryFailItem(ictx, tx, st, k, job, it, jobfailure.ItemNoResult); err != nil {
 				return err
 			}
 			r.Failed++
@@ -201,63 +192,64 @@ func (m *Module) recoverJob(ctx context.Context, tx bun.Tx, st *txState, jobID s
 // recoverDispatch applies the recovery rule to a Job whose dispatch is not
 // done: it adopts a live dispatch River job, leaves a live owner alone, or
 // inserts the dispatch again. It returns the message to fail the Job with
-// when the dispatch stopped before it was done or cannot be run again, else "".
-func (m *Module) recoverDispatch(ctx context.Context, tx bun.Tx, k *Kind, job *models.Job, r *RecoveryResult) (string, error) {
+// and its code when the dispatch stopped before it was done or cannot be run
+// again, else "".
+func (m *Module) recoverDispatch(ctx context.Context, tx bun.Tx, k *Kind, job *models.Job, r *RecoveryResult) (jobfailure.Reason, error) {
 	if job.RiverJobID == nil {
 		rid, err := findLive(ctx, tx, k.DispatchRiverKinds, "job_id", job.ID)
 		if err != nil {
-			return "", err
+			return jobfailure.Reason{}, err
 		}
 		if rid != 0 {
 			if _, err := tx.NewRaw(`UPDATE jobs SET river_job_id = ? WHERE id = ?`, rid, job.ID).Exec(ctx); err != nil {
-				return "", fmt.Errorf("adopt dispatch: %w", err)
+				return jobfailure.Reason{}, fmt.Errorf("adopt dispatch: %w", err)
 			}
-			return "", nil
+			return jobfailure.Reason{}, nil
 		}
 	}
 	state := ""
 	if job.RiverJobID != nil {
 		states, err := riverStates(ctx, tx, []int64{*job.RiverJobID})
 		if err != nil {
-			return "", err
+			return jobfailure.Reason{}, err
 		}
 		state = states[*job.RiverJobID]
 	}
 	switch state {
 	case riverAvailable, riverScheduled, riverRetryable, riverPending, riverRunning:
-		return "", nil
+		return jobfailure.Reason{}, nil
 	case riverDiscarded:
-		return msgDispatchGaveUp, nil
+		return jobfailure.DispatchGaveUp, nil
 	case riverCompleted:
 		slog.ErrorContext(ctx, "job lifecycle: dispatch returned without marking it done", "target_river_job_id", *job.RiverJobID, logging.Cat(logging.CategoryValidation))
-		return msgDispatchNoDone, nil
+		return jobfailure.DispatchNotDone, nil
 	}
 	// Cancelled, gone, or never recorded.
 	if k.DispatchArgs == nil {
-		if k.DispatchLostMessage != "" {
-			return k.DispatchLostMessage, nil
+		if k.DispatchLost.Message != "" {
+			return k.DispatchLost, nil
 		}
-		return msgDispatchLost, nil
+		return jobfailure.DispatchLost, nil
 	}
 	args, err := k.DispatchArgs(job)
 	if err != nil {
-		return "", fmt.Errorf("dispatch args: %w", err)
+		return jobfailure.Reason{}, fmt.Errorf("dispatch args: %w", err)
 	}
 	rid, err := m.insertOne(ctx, tx, args)
 	if err != nil {
-		return "", err
+		return jobfailure.Reason{}, err
 	}
 	if _, err := tx.NewRaw(`UPDATE jobs SET river_job_id = ? WHERE id = ?`, rid, job.ID).Exec(ctx); err != nil {
-		return "", fmt.Errorf("record dispatch owner: %w", err)
+		return jobfailure.Reason{}, fmt.Errorf("record dispatch owner: %w", err)
 	}
 	job.RiverJobID = &rid
 	r.Requeued++
-	return "", nil
+	return jobfailure.Reason{}, nil
 }
 
-func (m *Module) recoveryFailItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, it *models.JobItem, msg string) error {
-	slog.WarnContext(ctx, "job recovery: failed interrupted work", logging.KeyJobType, job.JobType, logging.KeyJobItemID, it.ID, "reason", msg)
-	return m.endItem(ctx, tx, st, k, job, it, models.JobItemStatusFailed, msg, nil)
+func (m *Module) recoveryFailItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, it *models.JobItem, failure jobfailure.Reason) error {
+	slog.WarnContext(ctx, "job recovery: failed interrupted work", logging.KeyJobType, job.JobType, logging.KeyJobItemID, it.ID, "reason", failure.Message)
+	return m.endItem(ctx, tx, st, k, job, it, models.JobItemStatusFailed, failure, nil)
 }
 
 // RecoveryArgs is the periodic River job that runs the recovery rule.

@@ -115,6 +115,8 @@ func toJobResponse(job *models.Job, progress map[string]any) map[string]any {
 		"file_path":        job.FilePath,
 		"total_items":      job.TotalItems,
 		"error_message":    job.ErrorMessage,
+		"error_code":       job.ErrorCode,
+		"error_params":     job.ErrorParams,
 		"created_at":       job.CreatedAt,
 		"started_at":       job.StartedAt,
 		"completed_at":     job.CompletedAt,

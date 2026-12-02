@@ -15,6 +15,7 @@ import {
 import { Loader2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFailureText } from '@/hooks/use-failure-text';
 import { useJobLabels } from '@/hooks/use-job-labels';
 import { useJobSourceLabel } from '@/hooks';
 import type { Job } from '@/types';
@@ -29,6 +30,7 @@ interface JobProgressCardProps {
 export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCardProps) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const { t } = useTranslation('sync');
+  const failureText = useFailureText();
   const jobSourceLabel = useJobSourceLabel();
   const { jobTypeLabel, jobStatusLabel } = useJobLabels();
   const showProgress = isJobInProgress(job);
@@ -109,7 +111,7 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
 
           {job.errorMessage && (
             <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-              {job.errorMessage}
+              {failureText(job)}
             </div>
           )}
 

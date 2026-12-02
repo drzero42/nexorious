@@ -34,6 +34,8 @@ const baseJob = (over: Partial<RecentJobDetail>): RecentJobDetail => ({
   createdAt: '2026-06-01T00:00:00Z',
   completedAt: '2026-06-01T00:01:00Z',
   errorMessage: null,
+  errorCode: null,
+  errorParams: null,
   totalItems: 1,
   completedCount: 1,
   skippedCount: 0,

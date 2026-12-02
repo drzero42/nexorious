@@ -96,5 +96,21 @@
   "test_send_failed": "No se pudo enviar la notificación de prueba: {{error}}",
   "invalid_schedule_time": "Introduce una hora válida para la programación de copias de seguridad.",
   "no_usable_games": "El archivo no tiene registros de juegos que se puedan importar.",
-  "backup_damaged_detail": "El archivo de copia de seguridad está dañado o incompleto ({{detail}})."
+  "backup_damaged_detail": "El archivo de copia de seguridad está dañado o incompleto ({{detail}}).",
+  "sync_config_missing": "No se encontró la configuración de sincronización de esta tienda. Vuelve a configurar la tienda e inicia la sincronización.",
+  "storefront_credentials_rejected": "La tienda no aceptó el inicio de sesión guardado. Vuelve a conectar la tienda.",
+  "steam_library_incomplete": "Steam devolvió una biblioteca incompleta. Comprueba que los detalles de los juegos de tu perfil de Steam sean públicos y vuelve a intentarlo.",
+  "empty_library_fetch_one": "La tienda devolvió una biblioteca vacía mientras se conoce {{count}} juego, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
+  "empty_library_fetch_many": "La tienda devolvió una biblioteca vacía mientras se conocen {{count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
+  "empty_library_fetch_other": "La tienda devolvió una biblioteca vacía mientras se conocen {{count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
+  "external_game_removed": "El juego se eliminó mientras la sincronización estaba en curso.",
+  "game_removed": "El juego se eliminó mientras se actualizaban sus metadatos.",
+  "job_item_gave_up": "El trabajo de este elemento falló en todos los intentos.",
+  "job_item_no_result": "El trabajo de este elemento se detuvo sin un resultado.",
+  "job_dispatch_gave_up": "La tarea se interrumpió: su trabajo falló en todos los intentos.",
+  "job_dispatch_not_done": "La tarea se interrumpió antes de terminar.",
+  "job_interrupted": "La tarea se interrumpió. Vuelve a iniciarla.",
+  "import_upload_lost": "La importación se interrumpió mientras se leía el archivo subido. Vuelve a iniciar la importación.",
+  "interrupted_by_restore": "La tarea se interrumpió por la restauración de una copia de seguridad.",
+  "igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos."
 }

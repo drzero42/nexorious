@@ -171,11 +171,15 @@ A `failed` or `cancelled` Job is never reopened. Its dispatch may not be done, s
 | `jobs.error_message` | By Fail |
 | `job_items.processed_at` | When the item ends. Cleared by Retry |
 | `job_items.error_message` | When the item fails. Cleared by Retry |
+| `jobs.error_code`, `jobs.error_params` | With `jobs.error_message`: the failure's code (`internal/jobfailure`) and its params, `NULL` for a failure without one |
+| `job_items.error_code`, `job_items.error_params` | With `job_items.error_message`. Cleared by Retry |
 | `job_items.river_job_id` | Set with every River insert for the item; cleared whenever the item leaves `pending` |
 | `job_items.resolved_igdb_id` | By Resolve, and by a worker's hand-over to the next stage |
 | `job_items.resolved_at` | By Resolve: when the user chose the game |
 
 Error messages are passed through `logging.ScrubURLQueries` before they are stored (#937).
+
+A failure with a known cause is recorded with a code from `internal/jobfailure` next to its English message, so the SPA can show it in the user's language; the message stays as it is for nexctl, MCP and bug reports. A raw error text, or a message that reports a bug, gets no code.
 
 ## Completion
 

@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useFailureText } from '@/hooks/use-failure-text';
 import { useJobLabels } from '@/hooks/use-job-labels';
 import { useJobSourceLabel, useDateFormat } from '@/hooks';
 import type { Job } from '@/types';
@@ -44,6 +45,7 @@ export function JobCard({
   isDeleting,
 }: JobCardProps) {
   const { t } = useTranslation('sync');
+  const failureText = useFailureText();
   const jobSourceLabel = useJobSourceLabel();
   const { jobTypeLabel, jobStatusLabel, durationLabel } = useJobLabels();
   const { formatRelativeTime } = useDateFormat();
@@ -145,7 +147,7 @@ export function JobCard({
         {job.errorMessage && (
           <div className="flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
             <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-            <span>{job.errorMessage}</span>
+            <span>{failureText(job)}</span>
           </div>
         )}
       </CardContent>

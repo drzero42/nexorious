@@ -11,6 +11,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 )
 
 type fakeNextArgs struct {
@@ -243,9 +244,9 @@ func TestRecoveryFailsJobWhoseDispatchCannotRunAgain(t *testing.T) {
 	ctx := context.Background()
 	m := New(testDB, testRC)
 	m.Register(&Kind{
-		JobType:             "nodispatch",
-		ItemRiverKinds:      []string{fakeItemArgs{}.Kind()},
-		DispatchLostMessage: "start it again, please",
+		JobType:        "nodispatch",
+		ItemRiverKinds: []string{fakeItemArgs{}.Kind()},
+		DispatchLost:   jobfailure.Raw("start it again, please"),
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
 			return fakeItemArgs{JobItemID: it.ID}, nil
 		},

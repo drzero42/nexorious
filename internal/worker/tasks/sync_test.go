@@ -23,11 +23,13 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/amazongames"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -1015,6 +1017,51 @@ func TestDispatchSync_RemovedGames_WritesSyncChange(t *testing.T) {
 	}
 }
 
+// Only Steam's incomplete library is shown with Steam's text: another
+// storefront's incomplete library fails the sync with its message and no code.
+func TestDispatchSync_IncompleteLibraryCodeIsSteamsOnly(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		storefront string
+		wantCode   string
+	}{
+		{"steam", jobfailure.SteamLibraryIncomplete.ID()},
+		{"gog", ""},
+	} {
+		t.Run(tc.storefront, func(t *testing.T) {
+			truncateAllTables(t)
+			userID, jobID := uuid.NewString(), uuid.NewString()
+			insertTestUser(t, testDB, userID)
+			if _, err := testDB.ExecContext(ctx,
+				`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', ?, 'pending', 'low', 0)`,
+				jobID, userID, tc.storefront,
+			); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := testDB.ExecContext(ctx,
+				`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (?, ?, ?, 'daily')`,
+				uuid.NewString(), userID, tc.storefront,
+			); err != nil {
+				t.Fatal(err)
+			}
+			incomplete := &storefrontadapter.IncompleteLibraryError{Message: "incomplete library"}
+			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(&fakeStorefrontAdapter{err: incomplete}), LC: newTestLC(t)}
+			if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: tc.storefront})); err != nil {
+				t.Fatalf("Work: %v", err)
+			}
+			var status, msg, code string
+			if err := testDB.NewRaw(
+				`SELECT status, COALESCE(error_message, ''), COALESCE(error_code, '') FROM jobs WHERE id = ?`, jobID,
+			).Scan(ctx, &status, &msg, &code); err != nil {
+				t.Fatal(err)
+			}
+			if status != "failed" || msg != "incomplete library" || code != tc.wantCode {
+				t.Errorf("job = %s %q code %q, want failed %q code %q", status, msg, code, "incomplete library", tc.wantCode)
+			}
+		})
+	}
+}
+
 // An empty fetch while games are known must not run the removal sweep (#1324):
 // the job fails, every game stays available, and no 'removed' change is written
 // (those feed the sync.diff notification).
@@ -1043,11 +1090,12 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 		t.Fatalf("Work: %v", err)
 	}
 
-	var status, errMsg string
+	var status, errMsg, errCode string
+	var countParam int
 	var dispatchComplete bool
 	if err := testDB.NewRaw(
-		`SELECT status, COALESCE(error_message, ''), dispatch_complete FROM jobs WHERE id = ?`, jobID,
-	).Scan(ctx, &status, &errMsg, &dispatchComplete); err != nil {
+		`SELECT status, COALESCE(error_message, ''), COALESCE(error_code, ''), COALESCE((error_params->>'count')::int, 0), dispatch_complete FROM jobs WHERE id = ?`, jobID,
+	).Scan(ctx, &status, &errMsg, &errCode, &countParam, &dispatchComplete); err != nil {
 		t.Fatalf("load job: %v", err)
 	}
 	if status != "failed" {
@@ -1055,6 +1103,9 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 	}
 	if !strings.Contains(errMsg, "empty library while 2 games are known") {
 		t.Errorf("error message should name the known-game count, got %q", errMsg)
+	}
+	if errCode != jobfailure.EmptyLibrary(2).Code.ID() || countParam != 2 {
+		t.Errorf("error code = %q with count %d, want %q with count 2", errCode, countParam, jobfailure.EmptyLibrary(2).Code.ID())
 	}
 
 	var stillAvailable int
@@ -1664,7 +1715,7 @@ func syncCompletionFixture(t *testing.T, storefront string, dispatchComplete boo
 
 func endSyncItem(t *testing.T, lc *joblifecycle.Module, itemID string, status models.JobItemStatus) {
 	t.Helper()
-	if err := lc.EndItem(context.Background(), itemID, itemOwner(t, itemID), joblifecycle.ItemResult{Status: status, Message: "boom"}); err != nil {
+	if err := lc.EndItem(context.Background(), itemID, itemOwner(t, itemID), joblifecycle.ItemResult{Status: status, Reason: jobfailure.Raw("boom")}); err != nil {
 		t.Fatalf("end item: %v", err)
 	}
 }

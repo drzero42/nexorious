@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	igdbsvc "github.com/drzero42/nexorious/internal/services/igdb"
@@ -159,7 +160,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 			return ctx.Err()
 		}
 		if errors.Is(err, sql.ErrNoRows) {
-			return w.fail(ctx, rj, "no sync config found", nil)
+			return w.fail(ctx, rj, jobfailure.SyncConfigMissing, nil)
 		}
 		return fmt.Errorf("dispatch_sync: load sync config: %w", err)
 	}
@@ -175,7 +176,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		return w.failCredentials(ctx, rj, cfg.CredentialsError, &CredentialsErrorFor{Credentials: cfg.StorefrontCredentials, Err: err})
 	}
 	if err != nil {
-		return w.fail(ctx, rj, err.Error(), nil)
+		return w.fail(ctx, rj, jobfailure.Raw(err.Error()), nil)
 	}
 
 	fetchedIDs := make(map[string]struct{})
@@ -262,7 +263,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		} else {
 			slog.ErrorContext(ctx, "dispatch_sync: library fetch failed", logging.KeySource, p.Storefront, logging.KeyErr, fetchErr, logging.Cat(logging.CategoryExternalAPI))
 		}
-		return w.fail(ctx, rj, fetchErr.Error(), nil)
+		return w.fail(ctx, rj, fetchFailure(p.Storefront, fetchErr), nil)
 	}
 
 	// Empty-fetch guard (#1324): a fetch that returns nothing while games are
@@ -285,9 +286,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		if known > 0 {
 			slog.ErrorContext(ctx, "dispatch_sync: empty library fetch with known games; refusing to mark them removed",
 				logging.KeySource, p.Storefront, "known_games", known, logging.Cat(logging.CategoryExternalAPI))
-			return w.fail(ctx, rj, fmt.Sprintf(
-				"the storefront returned an empty library while %d games are known; nothing was marked removed. "+
-					"If the library really is empty, reset this storefront's sync data or disconnect it.", known), nil)
+			return w.fail(ctx, rj, jobfailure.EmptyLibrary(known), nil)
 		}
 	}
 
@@ -378,12 +377,23 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 	}
 }
 
-// fail fails the sync for its dispatch owner. own, when set, is the
-// caller's own write in Fail's transaction and returns the kind data.
-func (w *DispatchSyncWorker) fail(ctx context.Context, rj *river.Job[DispatchSyncArgs], msg string, own func(ctx context.Context, tx bun.Tx) (json.RawMessage, error)) error {
+// fail fails the sync for its dispatch owner, with failure. own, when set,
+// is the caller's own write in Fail's transaction and returns the kind data.
+func (w *DispatchSyncWorker) fail(ctx context.Context, rj *river.Job[DispatchSyncArgs], failure jobfailure.Reason, own func(ctx context.Context, tx bun.Tx) (json.RawMessage, error)) error {
 	return exitOrRetry(ctx, w.LC.Fail(ctx, rj.Args.JobID, joblifecycle.Failure{
-		Message: msg, CallerRiverJobID: rj.ID, Own: own,
+		Reason: failure, CallerRiverJobID: rj.ID, Own: own,
 	}))
+}
+
+// fetchFailure is the failure a library fetch fails with, its message the
+// error's text: Steam's incomplete-library hint has a code, any other fetch
+// error has none. Another storefront's incomplete library is not shown with
+// Steam's text.
+func fetchFailure(storefront string, err error) jobfailure.Reason {
+	if storefront == models.JobSourceSteam && errors.As(err, new(*storefrontadapter.IncompleteLibraryError)) {
+		return jobfailure.SteamLibraryIncomplete.Of(err.Error())
+	}
+	return jobfailure.Raw(err.Error())
 }
 
 // failCredentials fails the sync for a credentials failure. The
@@ -394,7 +404,7 @@ func (w *DispatchSyncWorker) fail(ctx context.Context, rj *river.Job[DispatchSyn
 func (w *DispatchSyncWorker) failCredentials(ctx context.Context, rj *river.Job[DispatchSyncArgs], priorErr bool, cause error) error {
 	var bound *CredentialsErrorFor
 	errors.As(cause, &bound)
-	return w.fail(ctx, rj, credentialsErrorMessage, func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
+	return w.fail(ctx, rj, jobfailure.StorefrontCredentialsRejected, func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
 		flagged, err := flagCredentialsError(ctx, tx, rj.Args, bound)
 		if err != nil {
 			return nil, fmt.Errorf("flag credentials_error: %w", err)
@@ -405,7 +415,7 @@ func (w *DispatchSyncWorker) failCredentials(ctx context.Context, rj *river.Job[
 
 // credentialsErrorMessage is the error_message of a sync Job failed by a
 // credentials failure.
-const credentialsErrorMessage = "credentials error"
+var credentialsErrorMessage = jobfailure.StorefrontCredentialsRejected.Message
 
 // flagCredentialsError sets credentials_error for the sync's store. A failure
 // bound to the sign-in the sync loaded flags the store only while that
@@ -472,7 +482,7 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 		return err
 	}
 	if item.ExternalGameID == nil {
-		return failItem(ctx, w.LC, item.ID, rj.ID, "external_game_id not set on job_item")
+		return failItem(ctx, w.LC, item.ID, rj.ID, jobfailure.Raw("external_game_id not set on job_item"))
 	}
 
 	var eg models.ExternalGame
@@ -481,7 +491,7 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 			return ctx.Err()
 		}
 		if errors.Is(err, sql.ErrNoRows) {
-			return failItem(ctx, w.LC, item.ID, rj.ID, "external game not found")
+			return failItem(ctx, w.LC, item.ID, rj.ID, jobfailure.ExternalGameNotFound)
 		}
 		return fmt.Errorf("igdb_match: load external game: %w", err)
 	}
@@ -717,6 +727,16 @@ type UserGameWorker struct {
 	RiverClient *river.Client[pgx.Tx]
 }
 
+// writeFailure is the failure the library write fails an item with, its
+// message the error's text: a game removed while the sync ran has a code, any
+// other write error has none.
+func writeFailure(err error) jobfailure.Reason {
+	if errors.Is(err, externalgame.ErrNotFound) {
+		return jobfailure.ExternalGameRemoved.Of(err.Error())
+	}
+	return jobfailure.Raw(err.Error())
+}
+
 // cannotWrite reports whether err means the game cannot be written, which
 // fails the item, as opposed to an error that might go away by trying again.
 func cannotWrite(err error) bool {
@@ -732,7 +752,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 		return err
 	}
 	if item.ExternalGameID == nil {
-		return failItem(ctx, w.LC, item.ID, rj.ID, "external_game_id not set on job_item")
+		return failItem(ctx, w.LC, item.ID, rj.ID, jobfailure.Raw("external_game_id not set on job_item"))
 	}
 	var eg models.ExternalGame
 	if err := w.DB.NewSelect().Model(&eg).Where("id = ?", *item.ExternalGameID).Scan(ctx); err != nil {
@@ -740,7 +760,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 			return ctx.Err()
 		}
 		if errors.Is(err, sql.ErrNoRows) {
-			return failItem(ctx, w.LC, item.ID, rj.ID, "external game not found")
+			return failItem(ctx, w.LC, item.ID, rj.ID, jobfailure.ExternalGameNotFound)
 		}
 		return fmt.Errorf("user_game_write: load external game: %w", err)
 	}
@@ -776,7 +796,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 	case errors.Is(err, externalgame.ErrSkipped):
 		return w.endSkipped(ctx, rj, item, &eg)
 	case cannotWrite(err), lastAttempt(rj.JobRow):
-		return failItem(ctx, w.LC, item.ID, rj.ID, err.Error())
+		return failItem(ctx, w.LC, item.ID, rj.ID, writeFailure(err))
 	default:
 		return err
 	}

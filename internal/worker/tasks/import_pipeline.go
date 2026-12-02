@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
@@ -140,7 +141,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 	if done || err != nil {
 		return err
 	}
-	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
+	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, jobfailure.Raw(msg)) }
 
 	if item.ResolvedIGDBID == nil {
 		return fail("no resolved IGDB id")
@@ -261,7 +262,7 @@ func endImportItem(ctx context.Context, lc *joblifecycle.Module, rj *rivertype.J
 		return exitOrRetry(ctx, err)
 	}
 	if errors.Is(err, errAcquire) {
-		return failItem(ctx, lc, itemID, rj.ID, err.Error())
+		return failItem(ctx, lc, itemID, rj.ID, jobfailure.Raw(err.Error()))
 	}
 	return retryOrFail(ctx, lc, rj, itemID, "end item", err)
 }
@@ -273,7 +274,7 @@ func retryOrFail(ctx context.Context, lc *joblifecycle.Module, rj *rivertype.Job
 		return ctx.Err()
 	}
 	if lastAttempt(rj) {
-		return failItem(ctx, lc, itemID, rj.ID, fmt.Sprintf("%s: %v", what, err))
+		return failItem(ctx, lc, itemID, rj.ID, jobfailure.Raw(fmt.Sprintf("%s: %v", what, err)))
 	}
 	return fmt.Errorf("%s: %w", what, err)
 }

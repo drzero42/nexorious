@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/usergame"
@@ -355,7 +356,7 @@ func TestImportRetryGoesToTheFailedStage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range ids {
-		if err := lc.EndItem(ctx, id, itemOwner(t, id), joblifecycle.ItemResult{Status: models.JobItemStatusFailed, Message: "boom"}); err != nil {
+		if err := lc.EndItem(ctx, id, itemOwner(t, id), joblifecycle.ItemResult{Status: models.JobItemStatusFailed, Reason: jobfailure.Raw("boom")}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -418,7 +419,7 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 	}
 
 	// B fails; the Job completes with one failure.
-	if err := lc.EndItem(ctx, ids[1], itemOwner(t, ids[1]), joblifecycle.ItemResult{Status: models.JobItemStatusFailed, Message: "boom"}); err != nil {
+	if err := lc.EndItem(ctx, ids[1], itemOwner(t, ids[1]), joblifecycle.ItemResult{Status: models.JobItemStatusFailed, Reason: jobfailure.Raw("boom")}); err != nil {
 		t.Fatal(err)
 	}
 

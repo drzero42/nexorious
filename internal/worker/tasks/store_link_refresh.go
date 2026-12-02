@@ -14,6 +14,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/storelink"
@@ -133,7 +134,7 @@ func (w *StoreLinkRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *ri
 	groups, total, err := w.SelectGroups(ctx, rj.Args)
 	if err != nil {
 		if ctx.Err() == nil && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "store_link_refresh_dispatch", err.Error())
+			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "store_link_refresh_dispatch", jobfailure.Raw(err.Error()))
 		}
 		return exitOrRetry(ctx, err)
 	}
@@ -141,7 +142,7 @@ func (w *StoreLinkRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *ri
 	err = w.LC.MarkDispatched(ctx, jobID, rj.ID, joblifecycle.Dispatched{Items: storeLinkItems(groups, rj.Args.Force), TotalItems: &n})
 	if err != nil {
 		if ctx.Err() == nil && !joblifecycle.IsRefusal(err) && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "store_link_refresh_dispatch", err.Error())
+			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "store_link_refresh_dispatch", jobfailure.Raw(err.Error()))
 		}
 		return exitOrRetry(ctx, err)
 	}
@@ -235,7 +236,7 @@ func (w *StoreLinkRefreshItemWorker) Work(ctx context.Context, job *river.Job[St
 	if done || err != nil {
 		return err
 	}
-	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
+	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, jobfailure.Raw(msg)) }
 
 	var meta storeLinkItemMeta
 	if err := json.Unmarshal(item.SourceMetadata, &meta); err != nil {

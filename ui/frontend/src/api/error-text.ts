@@ -11,19 +11,40 @@ import { ApiErrorException } from './client';
  */
 export function errorText(err: unknown, fallback: string): string {
   if (err instanceof ApiErrorException && err.code) {
-    // The params go under `replace`, so a param named like an i18next option
-    // (`lng`, `context`, `ns`) only fills its placeholder; `count` is passed
-    // as the option too, so it picks the plural form.
-    const params = err.params ?? {};
-    const options = {
-      ns: 'errors',
-      replace: params,
-      ...(typeof params.count === 'number' ? { count: params.count } : {}),
-    } as const;
-    if (i18n.exists(err.code, options)) {
-      return i18n.t(err.code as never, options) as string;
-    }
+    const text = codeText(err.code, err.params);
+    if (text !== null) return text;
   }
   if (err instanceof Error && err.message) return err.message;
   return fallback;
+}
+
+// The part of a TFunction codeText uses: any namespace's `t` fits, as the
+// lookup names its namespace.
+type Translate = (
+  key: never,
+  options: { ns: 'errors'; replace: Record<string, unknown> },
+) => unknown;
+
+/**
+ * The `errors` catalog's text for a server code, filled with its params, for
+ * an API error and a job or item failure alike; null for a code the catalogs
+ * do not know. The params go under `replace`, so a param named like an
+ * i18next option (`lng`, `context`, `ns`) only fills its placeholder; `count`
+ * is passed as the option too, so it picks the plural form. A component passes
+ * the `t` of its `useTranslation`, so it shows the text again when the
+ * language changes.
+ */
+export function codeText(
+  code: string,
+  params: Record<string, unknown> | null | undefined,
+  t: Translate = i18n.t,
+): string | null {
+  const replace = params ?? {};
+  const options = {
+    ns: 'errors',
+    replace,
+    ...(typeof replace.count === 'number' ? { count: replace.count } : {}),
+  } as const;
+  if (!i18n.exists(code, options)) return null;
+  return t(code as never, options) as string;
 }

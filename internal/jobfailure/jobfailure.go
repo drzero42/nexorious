@@ -1,0 +1,129 @@
+// Package jobfailure declares the job and item failures the SPA shows in the
+// user's language. A failure is a Reason: its English message, stored as
+// error_message for nexctl, MCP and bug reports, and, when its cause is
+// known, a Code and params stored next to it (internal/joblifecycle writes
+// them). The SPA shows the text its errors catalog holds for the code
+// (ui/frontend/src/i18n/locales/<lang>/errors.json), and the message for a
+// failure without one.
+//
+// A failure gets a code only when its cause is known and the user can act on
+// it or understand it. A message that reports a bug, and the raw text of an
+// error, get none (Raw): they stay English, as they are what goes into a bug
+// report.
+//
+// A fixed message is declared here together with its code, so the two cannot
+// drift apart; a coded failure whose text is an error's is made with the
+// code's Of. A Code is declared only with define, in this package's non-test
+// code. A failure code may share its id, and so its catalog text, with an API
+// error code (internal/apierror) that means the same thing.
+//
+// This package imports nothing of the app's but internal/apierror, so
+// internal/joblifecycle, internal/restoremarker, the workers and
+// internal/notify can all import it.
+package jobfailure
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/drzero42/nexorious/internal/apierror"
+)
+
+// Code is one kind of job or item failure: the stable id the SPA looks up.
+// The zero Code means a failure without a code.
+type Code struct {
+	id string
+}
+
+// ID is the code as the jobs API returns it; "" for the zero Code.
+func (c Code) ID() string { return c.id }
+
+// IsZero reports whether c is the zero Code.
+func (c Code) IsZero() bool { return c.id == "" }
+
+// Of is a failure with this code whose English message is msg, typically an
+// error's text.
+func (c Code) Of(msg string) Reason { return Reason{Message: msg, Code: c} }
+
+var registry []string
+
+func define(id string) Code {
+	registry = append(registry, id)
+	return Code{id: id}
+}
+
+// fixed declares a fixed failure message with its code.
+func fixed(id, msg string) Reason { return define(id).Of(msg) }
+
+// Reason is a failure: its English message and, for a known cause, its code
+// and the params the code's text is filled with.
+type Reason struct {
+	Message string
+	Code    Code
+	Params  map[string]any
+}
+
+// Raw is a failure without a code: msg is shown as it is.
+func Raw(msg string) Reason { return Reason{Message: msg} }
+
+// Codes whose failure text is an error's text, made with Of.
+var (
+	// Steam's incomplete-library hint only: another storefront's incomplete
+	// library is not shown with Steam's text.
+	SteamLibraryIncomplete = define("steam_library_incomplete")
+	// externalgame.ErrNotFound in the sync's library write.
+	ExternalGameRemoved = define("external_game_removed")
+	// The game row was removed while its metadata was refreshed.
+	GameRemoved = define("game_removed")
+	// igdb.ErrGameNotFound in a metadata refresh.
+	IGDBGameNotFound = define("igdb_game_removed")
+	// igdb.ErrTwitchCredentialsRejected in a metadata refresh.
+	IGDBCredentialsRejected = define("igdb_auth_failed")
+	// igdb.ErrIGDBNotConfigured, and the fixed IGDB-not-configured failures.
+	IGDBNotConfigured = define(apierror.IGDBNotConfigured.ID())
+)
+
+// The fixed failure messages.
+var (
+	SyncConfigMissing = fixed("sync_config_missing", "no sync config found")
+	// Compared in SQL (internal/worker/tasks/sync_lifecycle.go): the text
+	// must not change.
+	StorefrontCredentialsRejected = fixed("storefront_credentials_rejected", "credentials error")
+	// The sync item's game is gone; the same text as externalgame.ErrNotFound.
+	ExternalGameNotFound = ExternalGameRemoved.Of("external game not found")
+
+	IGDBNotConfiguredItem     = IGDBNotConfigured.Of("igdb_not_configured")
+	IGDBNotConfiguredDispatch = IGDBNotConfigured.Of("IGDB is not configured")
+
+	// Recovery's generic failures (internal/joblifecycle/recovery.go): the
+	// real error, when there was one, is in the River job's errors.
+	ItemGaveUp      = fixed("job_item_gave_up", "the worker gave up after its last attempt")
+	ItemNoResult    = fixed("job_item_no_result", "the worker stopped without a result")
+	DispatchGaveUp  = fixed("job_dispatch_gave_up", "interrupted: the dispatch gave up after its last attempt")
+	DispatchNotDone = fixed("job_dispatch_not_done", "interrupted: the dispatch stopped before it was done")
+	DispatchLost    = fixed("job_interrupted", "interrupted; start it again")
+	// The import kinds' lost dispatch: its upload cannot be read again.
+	ImportUploadLost = fixed("import_upload_lost", "interrupted while the upload was being read; start the import again")
+	// Every Job that was active when a backup was restored.
+	InterruptedByRestore = fixed("interrupted_by_restore", "interrupted by a restore")
+)
+
+var emptyLibraryFetch = define("empty_library_fetch")
+
+// EmptyLibrary is the sync's refusal of an empty fetch while known games of
+// the storefront are available; the param count lets the catalogs pluralise.
+func EmptyLibrary(known int64) Reason {
+	return Reason{
+		Message: fmt.Sprintf("the storefront returned an empty library while %d games are known; nothing was marked removed. "+
+			"If the library really is empty, reset this storefront's sync data or disconnect it.", known),
+		Code:   emptyLibraryFetch,
+		Params: map[string]any{"count": known},
+	}
+}
+
+// Codes returns the distinct failure code ids, sorted.
+func Codes() []string {
+	ids := slices.Clone(registry)
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}

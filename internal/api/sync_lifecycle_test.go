@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
@@ -21,7 +22,7 @@ import (
 func failItemOf(t *testing.T, lc *joblifecycle.Module, itemID string) {
 	t.Helper()
 	if err := lc.EndItem(context.Background(), itemID, itemOwnerID(t, itemID), joblifecycle.ItemResult{
-		Status: "failed", Message: "boom",
+		Status: "failed", Reason: jobfailure.Raw("boom"),
 	}); err != nil {
 		t.Fatalf("fail item: %v", err)
 	}
@@ -59,7 +60,7 @@ func TestStorefrontRetry_OnlyJobsThatCanReopen(t *testing.T) {
 	failedJob := newSyncJob(t, lc, f.userID, rmStore)
 	itemB := failedJob.add(t, f.userID, "b")[0]
 	failItemOf(t, lc, itemB)
-	if err := lc.Fail(context.Background(), failedJob.ID, joblifecycle.Failure{Message: "fetch failed", CallerRiverJobID: failedJob.Dispatch}); err != nil {
+	if err := lc.Fail(context.Background(), failedJob.ID, joblifecycle.Failure{Reason: jobfailure.Raw("fetch failed"), CallerRiverJobID: failedJob.Dispatch}); err != nil {
 		t.Fatal(err)
 	}
 

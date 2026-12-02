@@ -49,6 +49,8 @@ interface JobApiResponse {
   progress: JobProgressApiResponse;
   total_items: number;
   error_message: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown> | null;
   file_path: string | null;
   created_at: string;
   started_at: string | null;
@@ -96,6 +98,8 @@ interface JobItemApiResponse {
   source_title: string;
   status: string;
   error_message: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown> | null;
   result_game_title: string | null;
   result_igdb_id: number | null;
   result_user_game_id: string | null;
@@ -147,6 +151,8 @@ interface RecentJobDetailApiResponse {
   created_at: string;
   completed_at: string | null;
   error_message: string | null;
+  error_code: string | null;
+  error_params: Record<string, unknown> | null;
   total_items: number;
   progress: JobProgressApiResponse;
   added_items: SyncChangeItemApiResponse[];
@@ -190,6 +196,8 @@ function transformJob(apiJob: JobApiResponse): Job {
     progress: transformProgress(apiJob.progress),
     totalItems: apiJob.total_items,
     errorMessage: apiJob.error_message,
+    errorCode: apiJob.error_code ?? null,
+    errorParams: apiJob.error_params ?? null,
     filePath: apiJob.file_path,
     createdAt: apiJob.created_at,
     startedAt: apiJob.started_at,
@@ -207,6 +215,8 @@ export function transformJobItem(apiItem: JobItemApiResponse): JobItem {
     sourceTitle: apiItem.source_title,
     status: apiItem.status as JobItemStatus,
     errorMessage: apiItem.error_message,
+    errorCode: apiItem.error_code ?? null,
+    errorParams: apiItem.error_params ?? null,
     resultGameTitle: apiItem.result_game_title,
     resultIgdbId: apiItem.result_igdb_id,
     resultUserGameId: apiItem.result_user_game_id,
@@ -257,6 +267,8 @@ function transformRecentJob(api: RecentJobDetailApiResponse): RecentJobDetail {
     createdAt: api.created_at,
     completedAt: api.completed_at,
     errorMessage: api.error_message,
+    errorCode: api.error_code ?? null,
+    errorParams: api.error_params ?? null,
     totalItems: api.total_items,
     completedCount: p.completed,
     skippedCount: p.skipped,

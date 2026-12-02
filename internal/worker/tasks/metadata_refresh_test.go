@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/ratelimit"
@@ -331,6 +332,8 @@ func TestMetadataRefreshItem_Failures(t *testing.T) {
 		setup func(t *testing.T, lc *joblifecycle.Module, adminID string) (string, int64, *igdbsvc.Client)
 		// checkJobCompleted asserts the owning job finalized to completed.
 		checkJobCompleted bool
+		// wantCode is the item's failure code; "" for none.
+		wantCode string
 	}{
 		{
 			// IGDB returns [] → no match for the looked-up game.
@@ -343,6 +346,7 @@ func TestMetadataRefreshItem_Failures(t *testing.T) {
 				return itemID, rid, newTestIGDBClient(t, srv)
 			},
 			checkJobCompleted: true,
+			wantCode:          jobfailure.IGDBGameNotFound.ID(),
 		},
 		{
 			// Per-item "igdb_not_configured" defensive guard.
@@ -353,6 +357,7 @@ func TestMetadataRefreshItem_Failures(t *testing.T) {
 				unconfigured := igdbsvc.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100))
 				return itemID, rid, unconfigured
 			},
+			wantCode: jobfailure.IGDBNotConfigured.ID(),
 		},
 		{
 			// source_metadata is not an object with game_id → parse failure.
@@ -373,6 +378,7 @@ func TestMetadataRefreshItem_Failures(t *testing.T) {
 				t.Cleanup(srv.Close)
 				return itemID, rid, newTestIGDBClient(t, srv)
 			},
+			wantCode: jobfailure.GameRemoved.ID(),
 		},
 	}
 
@@ -395,6 +401,9 @@ func TestMetadataRefreshItem_Failures(t *testing.T) {
 			_ = testDB.NewSelect().Model(&item).Where("id = ?", itemID).Scan(ctx)
 			if item.Status != models.JobItemStatusFailed {
 				t.Errorf("item status: want failed, got %s", item.Status)
+			}
+			if got := ptrOr(item.ErrorCode); got != tc.wantCode {
+				t.Errorf("item error code = %q, want %q", got, tc.wantCode)
 			}
 
 			if tc.checkJobCompleted {
@@ -782,6 +791,11 @@ func TestMetadataRefreshDispatch_IGDBNotConfiguredFailsJob(t *testing.T) {
 	if s := jobStatus(t, c.JobID); s != models.JobStatusFailed {
 		t.Fatalf("job = %s, want failed", s)
 	}
+	var code string
+	_ = testDB.NewRaw(`SELECT COALESCE(error_code, '') FROM jobs WHERE id = ?`, c.JobID).Scan(ctx, &code)
+	if code != jobfailure.IGDBNotConfigured.ID() {
+		t.Errorf("job error code = %q, want %q", code, jobfailure.IGDBNotConfigured.ID())
+	}
 	if n := countEvents(t, notify.TypeAdminMaintFailed); n != 1 {
 		t.Errorf("maint_failed events = %d, want 1", n)
 	}
@@ -886,4 +900,11 @@ func TestMetadataRefreshItem_CancelledRefreshUpdatesNoGame(t *testing.T) {
 	if s, _ := itemStatus(t, itemID); s != models.JobItemStatusCancelled {
 		t.Errorf("item = %s, want cancelled", s)
 	}
+}
+
+func ptrOr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
