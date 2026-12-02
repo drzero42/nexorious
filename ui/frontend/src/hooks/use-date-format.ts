@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useSettings } from './use-settings';
+import { useInterfaceLanguage } from './use-interface-language';
 import {
   formatDate as fmtDate,
   formatDateTime as fmtDateTime,
@@ -19,8 +19,7 @@ type DateValue = string | number | Date | null | undefined;
 export function useDateFormat() {
   const { data } = useSettings();
   const pref: DateFormatPref = data?.dateFormat ?? 'auto';
-  const { i18n } = useTranslation();
-  const lng = i18n.resolvedLanguage ?? i18n.language;
+  const lng = useInterfaceLanguage();
   return useMemo(
     () => ({
       formatDate: (value: DateValue, nullLabel = '-') => fmtDate(value, pref, nullLabel),

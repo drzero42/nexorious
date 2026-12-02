@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { eventsApi } from '@/api/events';
 import type { AdminEventFilters } from '@/types';
+import { useInterfaceLanguage } from './use-interface-language';
 
 const eventKeys = {
   all: ['admin-events'] as const,
@@ -15,8 +15,7 @@ const PAGE_SIZE = 50;
 // The server renders each event's title and body in the interface language, so
 // the list is part of the key and is fetched again when the language changes.
 export function useAdminEvents(filters: AdminEventFilters, enabled = true) {
-  const { i18n } = useTranslation();
-  const lang = i18n.resolvedLanguage ?? i18n.language;
+  const lang = useInterfaceLanguage();
   return useInfiniteQuery({
     queryKey: eventKeys.list(filters, lang),
     queryFn: ({ pageParam }) =>

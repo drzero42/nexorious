@@ -157,6 +157,8 @@ func Format(lang, eventType string, payload json.RawMessage) (title, body string
 		body = t("generic_body", map[string]any{"Type": eventType})
 	}
 	if body == "" {
+		// Never-empty safety net: reached only if even the English catalog
+		// cannot render generic_body, which the catalog tests rule out.
 		body = "An event occurred: " + eventType
 	}
 	return title, body, decodeErr

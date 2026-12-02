@@ -1,6 +1,6 @@
 {
   "generic_body": "Se produjo un evento: {{.Type}}",
-  "word_library": "biblioteca",
+  "word_library": "la biblioteca",
   "unknown_error": "error desconocido",
 
   "sync_failed_title": "Sincronización fallida",

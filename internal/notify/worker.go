@@ -53,7 +53,7 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 		title, body, derr := Format(w.recipientLanguage(ctx, userID), ev.Type, ev.Payload)
 		if derr != nil && !decodeLogged {
 			decodeLogged = true
-			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", ev.ID, "type", ev.Type, logging.KeyErr, derr)
+			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", ev.ID, "type", ev.Type, logging.KeyErr, derr, logging.Cat(logging.CategoryValidation))
 		}
 		for _, ch := range channels {
 			plain, cerr := w.Encrypter.Decrypt(ch.EncryptedURL)
@@ -118,7 +118,8 @@ func (w *NotifyWorker) resolveRecipients(ctx context.Context, ev *models.Event) 
 // is logged, so the notification is still sent.
 func (w *NotifyWorker) recipientLanguage(ctx context.Context, userID string) string {
 	var saved string
-	err := w.DB.NewRaw(`SELECT language FROM user_settings WHERE user_id = ?`, userID).Scan(ctx, &saved)
+	err := w.DB.NewSelect().Model((*models.UserSettings)(nil)).
+		Column("language").Where("user_id = ?", userID).Scan(ctx, &saved)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DefaultLanguage
 	}

@@ -183,7 +183,7 @@ func (h *EventsHandler) HandleList(c *echo.Context) error {
 		r := rows[i]
 		title, body, derr := notify.Format(lang, r.Type, r.Payload)
 		if derr != nil {
-			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", r.ID, "type", r.Type, logging.KeyErr, derr)
+			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", r.ID, "type", r.Type, logging.KeyErr, derr, logging.Cat(logging.CategoryValidation))
 		}
 		var categoryID, category string
 		if m, ok := notify.Meta(r.Type); ok {
