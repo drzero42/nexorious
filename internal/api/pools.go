@@ -124,7 +124,7 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 	).Scan(ctx, &pool)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
-			return echo.NewHTTPError(http.StatusConflict, "pool name already exists")
+			return apierror.New(apierror.PoolNameTaken)
 		}
 		return dbWriteError(c.Request().Context(), "failed to create pool", "pools: create failed", err)
 	}
@@ -196,7 +196,7 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 			return apierror.New(apierror.NotFound)
 		}
 		if db.IsUniqueViolation(err) {
-			return echo.NewHTTPError(http.StatusConflict, "pool name already exists")
+			return apierror.New(apierror.PoolNameTaken)
 		}
 		return dbWriteError(c.Request().Context(), "failed to update pool", "pools: update failed", err)
 	}
@@ -474,7 +474,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		return dbError(ctx, "add pool game: check user game", err)
 	}
 	if !ugOK {
-		return echo.NewHTTPError(http.StatusBadRequest, "user_game not found")
+		return apierror.New(apierror.UserGameRefNotFound)
 	}
 
 	// Insert as Candidate; idempotent on (pool_id, user_game_id).

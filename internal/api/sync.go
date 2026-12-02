@@ -419,7 +419,7 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create job")
 	}
 	if !created.Created {
-		return echo.NewHTTPError(http.StatusConflict, "sync already in progress")
+		return apierror.New(apierror.SyncInProgress)
 	}
 	jobID := created.JobID
 
@@ -570,9 +570,9 @@ func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 	account, err := h.connections.ConnectPlayStationStore(c.Request().Context(), userID, req.NpssoToken)
 	switch {
 	case errors.Is(err, storefront.ErrNPSSOTokenLength):
-		return echo.NewHTTPError(http.StatusBadRequest, "npsso_token must be exactly 64 characters")
+		return apierror.New(apierror.NPSSOTokenLength, apierror.P("length", storefront.NPSSOTokenLen))
 	case errors.Is(err, storefront.ErrInvalidNPSSOToken):
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid_npsso_token")
+		return apierror.New(apierror.InvalidNPSSOToken)
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "psn: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "playstation-store", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist PSN connection")
@@ -617,12 +617,12 @@ func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	err := h.connections.ConnectHumbleBundle(c.Request().Context(), userID, req.SessionCookie)
 	switch {
 	case errors.Is(err, storefront.ErrHumbleBundleCookieMissing):
-		return echo.NewHTTPError(http.StatusBadRequest, "session_cookie is required")
+		return apierror.New(apierror.SessionCookieRequired)
 	case errors.Is(err, storefront.ErrInvalidHumbleBundleCookie):
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid_session_cookie")
+		return apierror.New(apierror.InvalidSessionCookie)
 	case errors.Is(err, storefront.ErrHumbleBundleUnavailable):
 		slog.WarnContext(c.Request().Context(), "humble: verify failed", logging.KeyErr, err, logging.KeySource, "humble-bundle", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusBadGateway, "could not reach Humble Bundle")
+		return apierror.New(apierror.HumbleUnreachable)
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "humble: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "humble-bundle", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Humble Bundle connection")
@@ -646,10 +646,6 @@ func (h *SyncHandler) HandleHumbleDisconnect(c *echo.Context) error {
 	return h.disconnectStorefront(c, "humble-bundle")
 }
 
-// epicGamesStoreNotConfigured answers an Epic sign-in on a server without
-// LEGENDARY_WORK_DIR.
-const epicGamesStoreNotConfigured = "Epic sync not configured (LEGENDARY_WORK_DIR unset)"
-
 // HandleEpicGamesStoreConnect exchanges an Epic auth code via legendary and stores the
 // resulting legendary state snapshot in the DB.
 func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
@@ -660,26 +656,26 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	// Checked before the body, so an unconfigured server answers 503 to any
 	// request.
 	if !h.connections.EpicGamesStoreConfigured() {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, epicGamesStoreNotConfigured)
+		return apierror.New(apierror.EpicNotConfigured)
 	}
 
 	var body struct {
 		AuthCode string `json:"auth_code"`
 	}
 	if err := c.Bind(&body); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "auth_code is required")
+		return apierror.New(apierror.AuthCodeRequired)
 	}
 
 	account, err := h.connections.ConnectEpicGamesStore(c.Request().Context(), userID, body.AuthCode)
 	switch {
 	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
-		return echo.NewHTTPError(http.StatusServiceUnavailable, epicGamesStoreNotConfigured)
+		return apierror.New(apierror.EpicNotConfigured)
 	case errors.Is(err, storefront.ErrEpicGamesStoreAuthCodeMissing):
-		return echo.NewHTTPError(http.StatusBadRequest, "auth_code is required")
+		return apierror.New(apierror.AuthCodeRequired)
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInFailed):
 		// legendary's reason is logged, not echoed (#1528).
 		slog.WarnContext(c.Request().Context(), "epic: sign-in failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusBadRequest, "epic auth failed")
+		return apierror.New(apierror.EpicSignInFailed)
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken) && c.Request().Context().Err() != nil:
 		// The client went away mid-sign-in and legendary was stopped with it;
 		// nobody reads the answer, which is a 4xx so it never counts as a fault.
@@ -687,7 +683,7 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusRequestTimeout, "Epic sign-in was cancelled")
 	case errors.Is(err, storefront.ErrEpicGamesStoreSignInBroken):
 		slog.ErrorContext(c.Request().Context(), "epic: sign-in broken on the server", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryConfig))
-		return echo.NewHTTPError(http.StatusInternalServerError, "Epic sign-in failed on the server; see the server log")
+		return apierror.New(apierror.EpicSignInBroken)
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "epic: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Epic connection")
@@ -743,9 +739,6 @@ func (h *SyncHandler) HandleGetEpicGamesStoreConnection(c *echo.Context) error {
 		})
 }
 
-// amazonGamesNotInstalled answers an Amazon sign-in on a server without nile.
-const amazonGamesNotInstalled = "Amazon Games sync not available (nile not installed)"
-
 // HandleAmazonGamesLoginStart is POST /sync/amazon-games/connection/login: it
 // starts an Amazon sign-in and returns the URL to open and the attempt id to
 // finish it with.
@@ -757,13 +750,13 @@ func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 	signIn, err := h.connections.StartAmazonGamesSignIn(c.Request().Context(), userID)
 	switch {
 	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
-		return echo.NewHTTPError(http.StatusServiceUnavailable, amazonGamesNotInstalled)
+		return apierror.New(apierror.AmazonNotInstalled)
 	case errors.Is(err, storefront.ErrAmazonGamesStartFailed):
 		slog.ErrorContext(c.Request().Context(), "amazon: start sign-in failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusBadGateway, "could not start an Amazon sign-in")
+		return apierror.New(apierror.AmazonStartFailed)
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "amazon: seal sign-in attempt failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryAuth))
-		return echo.NewHTTPError(http.StatusInternalServerError, "could not start an Amazon sign-in")
+		return apierror.New(apierror.AmazonStartBroken)
 	}
 	return c.JSON(http.StatusOK, map[string]string{
 		"attempt_id": signIn.AttemptID,
@@ -782,7 +775,7 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	// Checked before the body, so a server without nile answers 503 to any
 	// request.
 	if !h.connections.AmazonGamesConfigured() {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, amazonGamesNotInstalled)
+		return apierror.New(apierror.AmazonNotInstalled)
 	}
 	var body struct {
 		AttemptID   string `json:"attempt_id"`
@@ -794,16 +787,16 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	username, err := h.connections.ConnectAmazonGames(c.Request().Context(), userID, body.AttemptID, body.RedirectURL)
 	switch {
 	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
-		return echo.NewHTTPError(http.StatusServiceUnavailable, amazonGamesNotInstalled)
+		return apierror.New(apierror.AmazonNotInstalled)
 	case errors.Is(err, storefront.ErrAmazonGamesAttemptIDMissing):
 		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
 	case errors.Is(err, storefront.ErrInvalidAmazonGamesRedirect):
-		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		return codedReason(err)
 	case errors.Is(err, storefront.ErrAmazonGamesAttemptUnusable):
-		return echo.NewHTTPError(http.StatusConflict, "this Amazon sign-in has expired or cannot be finished here; start again")
+		return apierror.New(apierror.AmazonAttemptUnusable)
 	case errors.Is(err, storefront.ErrAmazonGamesSignInRejected):
 		slog.WarnContext(c.Request().Context(), "amazon: device registration failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusBadRequest, "Amazon did not accept that sign-in; start again and paste the address you land on")
+		return apierror.New(apierror.AmazonSignInRejected)
 	case errors.Is(err, storefront.ErrAmazonGamesNoAccount):
 		slog.ErrorContext(c.Request().Context(), "amazon: no account after registration", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryExternalAPI))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Amazon Games connection")
@@ -935,6 +928,17 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 		}
 	}
 	return c.NoContent(http.StatusNoContent)
+}
+
+// codedReason answers a sign-in refused for a reason internal/storefront
+// worded for the user: the *apierror.Error the refusal wraps. A refusal
+// without one is a 400 with its text, as before codes.
+func codedReason(err error) error {
+	var coded *apierror.Error
+	if errors.As(err, &coded) {
+		return coded
+	}
+	return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 }
 
 // isHTTPError reports whether err, or an error it wraps, is an HTTP error a
@@ -1229,20 +1233,19 @@ func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 		AuthCode string `json:"auth_code"`
 	}
 	if err := c.Bind(&body); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "auth_code is required")
+		return apierror.New(apierror.AuthCodeRequired)
 	}
 
 	username, err := h.connections.ConnectGOG(c.Request().Context(), userID, body.AuthCode)
 	switch {
 	case errors.Is(err, storefront.ErrGOGAuthCodeMissing):
-		return echo.NewHTTPError(http.StatusBadRequest, "auth_code is required")
+		return apierror.New(apierror.AuthCodeRequired)
 	case errors.Is(err, storefront.ErrInvalidGOGAuthCode):
-		// The message is only the reason, worded for the user.
-		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		return codedReason(err)
 	case errors.Is(err, storefront.ErrGOGSignInFailed):
 		// GOG's answer is logged, not echoed (#1528).
 		slog.WarnContext(c.Request().Context(), "gog: code exchange failed", logging.KeyErr, err, logging.KeySource, "gog", logging.Cat(logging.CategoryExternalAPI))
-		return echo.NewHTTPError(http.StatusBadRequest, "gog auth failed")
+		return apierror.New(apierror.GOGSignInFailed)
 	case err != nil:
 		slog.ErrorContext(c.Request().Context(), "gog: persist credentials failed", logging.KeyErr, err, logging.KeySource, "gog", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist GOG connection")

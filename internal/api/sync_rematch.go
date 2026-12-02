@@ -33,9 +33,6 @@ func onlyThisEdition(c *echo.Context) bool {
 	return c.QueryParam("only_this_edition") == "true"
 }
 
-// errSyncStillWorking is the 409 while a sync worker may be writing the game.
-const errSyncStillWorking = "a sync is still working on this game"
-
 // lockEditions locks the user's External game id and its editions
 // (externalgame.LockEditions) and answers its refusals as HTTP errors: a
 // missing game 404, a set that kept changing 409. Each is marked so a module
@@ -47,7 +44,7 @@ func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalg
 	case errors.Is(err, externalgame.ErrNotFound):
 		return nil, joblifecycle.Abort(apierror.New(apierror.NotFound))
 	case errors.Is(err, externalgame.ErrEditionsChanged):
-		return nil, joblifecycle.Abort(echo.NewHTTPError(http.StatusConflict, "the game changed while it was being updated; try again"))
+		return nil, joblifecycle.Abort(apierror.New(apierror.GameChanged))
 	}
 	return set, err
 }
@@ -176,7 +173,7 @@ func rematchEditions(ctx context.Context, tx bun.Tx, userID, id string, req exte
 	}
 	for _, it := range items {
 		if it.ExternalGameID == id && it.Status == models.JobItemStatusPending {
-			return nil, joblifecycle.Abort(echo.NewHTTPError(http.StatusConflict, errSyncStillWorking))
+			return nil, joblifecycle.Abort(apierror.New(apierror.SyncStillWorking))
 		}
 	}
 
