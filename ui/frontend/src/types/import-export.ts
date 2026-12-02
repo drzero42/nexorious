@@ -20,7 +20,7 @@ export interface ImportJobCreatedResponse {
   source: string;
   status: string;
   message: string;
-  total_items: number | null;
+  total_items: number;
 }
 
 export interface ExportJobCreatedResponse {

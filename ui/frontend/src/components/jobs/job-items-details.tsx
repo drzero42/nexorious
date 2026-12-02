@@ -115,7 +115,7 @@ function StatusSection({
   const handleRetryAll = async () => {
     try {
       const result = await retryAllMutation.mutateAsync(jobId);
-      toast.success(result.message);
+      toast.success(t('jobs.items.retrying', { count: result.retriedCount }));
     } catch (error) {
       toast.error(errorText(error, t('jobs.items.retryAllFailed')));
     }

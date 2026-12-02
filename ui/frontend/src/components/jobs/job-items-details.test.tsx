@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { render, screen } from '@/test/test-utils';
 import { JobItemsDetails } from './job-items-details';
 import { JobStatus } from '@/types';
@@ -7,8 +9,12 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
 
-const { mutation } = vi.hoisted(() => ({
+const { mutation, retryAll } = vi.hoisted(() => ({
   mutation: () => ({ mutateAsync: () => Promise.resolve(), isPending: false }),
+  retryAll: vi.fn(),
+}));
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock('@/hooks', () => ({
   useJobItems: () => ({
@@ -20,7 +26,7 @@ vi.mock('@/hooks', () => ({
     isLoading: false,
     refetch: vi.fn(),
   }),
-  useRetryFailedItems: mutation,
+  useRetryFailedItems: () => ({ mutateAsync: retryAll, isPending: false }),
   useRetryJobItem: mutation,
   useResolveJobItem: mutation,
   useSkipJobItem: mutation,
@@ -54,6 +60,15 @@ describe('JobItemsDetails retry', () => {
       expect(screen.queryByTitle('Retry')).not.toBeInTheDocument();
     },
   );
+
+  // The server's message is English for other clients; the toast is the SPA's own.
+  it('says how many items Retry All queued, in its own words', async () => {
+    retryAll.mockResolvedValue({ success: true, message: 'server-written', retriedCount: 1 });
+    render(<JobItemsDetails jobId="j1" progress={progress} jobStatus={JobStatus.COMPLETED} />);
+    await userEvent.click(screen.getByText('Retry All'));
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('Retrying 1 failed item'));
+  });
 
   it('lists cancelled items in a section of their own', () => {
     render(<JobItemsDetails jobId="j1" progress={progress} jobStatus={JobStatus.CANCELLED} />);
