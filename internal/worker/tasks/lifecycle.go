@@ -18,11 +18,6 @@ import (
 	"github.com/drzero42/nexorious/internal/notify"
 )
 
-// msgImportUploadLost fails an import whose upload handler died before it had
-// created every item. An import's items are created with its Job, so its
-// dispatch cannot be run again.
-const msgImportUploadLost = "interrupted while the upload was being read; start the import again"
-
 // importDuplicateKey allows one active import per user and source.
 func importDuplicateKey(j *models.Job) (joblifecycle.DupKey, bool) {
 	return joblifecycle.DupKey{Source: j.Source, UserID: j.UserID}, true
@@ -113,11 +108,13 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
 			return ImportItemArgs{JobItemID: it.ID}, nil
 		},
-		DispatchLostMessage: msgImportUploadLost,
-		DispatchLostCode:    jobfailure.ImportUploadLost,
-		DuplicateKey:        importDuplicateKey,
-		HasEffects:          importHasEffects,
-		Effects:             importEffects,
+		// An import whose upload handler died before it had created every
+		// item: its items are created with its Job, so its dispatch cannot be
+		// run again.
+		DispatchLost: jobfailure.ImportUploadLost,
+		DuplicateKey: importDuplicateKey,
+		HasEffects:   importHasEffects,
+		Effects:      importEffects,
 	})
 	// The generic import: every other import source, including ones that
 	// have since been removed from the registry, so their Jobs are still
@@ -134,11 +131,13 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 			}
 			return ImportMatchArgs{JobItemID: it.ID}, nil
 		},
-		DispatchLostMessage: msgImportUploadLost,
-		DispatchLostCode:    jobfailure.ImportUploadLost,
-		DuplicateKey:        importDuplicateKey,
-		HasEffects:          importHasEffects,
-		Effects:             importEffects,
+		// An import whose upload handler died before it had created every
+		// item: its items are created with its Job, so its dispatch cannot be
+		// run again.
+		DispatchLost: jobfailure.ImportUploadLost,
+		DuplicateKey: importDuplicateKey,
+		HasEffects:   importHasEffects,
+		Effects:      importEffects,
 	})
 }
 
@@ -254,11 +253,10 @@ func loadOwnedItem(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, ite
 	return ctx, &it, false, nil
 }
 
-// failItem fails an item its worker owns, with msg and its reason (the zero
-// Reason for a failure without a code).
-func failItem(ctx context.Context, lc *joblifecycle.Module, itemID string, riverJobID int64, msg string, reason jobfailure.Reason) error {
+// failItem fails an item its worker owns, with failure.
+func failItem(ctx context.Context, lc *joblifecycle.Module, itemID string, riverJobID int64, failure jobfailure.Reason) error {
 	return exitOrRetry(ctx, lc.EndItem(ctx, itemID, riverJobID, joblifecycle.ItemResult{
-		Status: models.JobItemStatusFailed, Message: msg, Reason: reason,
+		Status: models.JobItemStatusFailed, Reason: failure,
 	}))
 }
 

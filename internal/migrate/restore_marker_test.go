@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	migrate "github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/restoremarker"
 )
@@ -226,9 +227,9 @@ func assertCleared(t *testing.T, db *bun.DB) {
 	}
 	for _, id := range []string{"j-pending", "j-processing"} {
 		status, msg, completed := jobStatus(t, db, id)
-		if status != "failed" || msg.String != restoremarker.InterruptedMessage || !completed {
+		if status != "failed" || msg.String != jobfailure.InterruptedByRestore.Message || !completed {
 			t.Errorf("job %s = (%s, %q, completed=%v), want failed with %q and completed_at set",
-				id, status, msg.String, completed, restoremarker.InterruptedMessage)
+				id, status, msg.String, completed, jobfailure.InterruptedByRestore.Message)
 		}
 	}
 	if status, _, _ := jobStatus(t, db, "j-done"); status != "completed" {

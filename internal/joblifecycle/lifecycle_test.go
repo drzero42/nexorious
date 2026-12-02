@@ -166,7 +166,7 @@ func mustCreateWithItems(t *testing.T, m *Module, user string, n int) (string, [
 
 func end(t *testing.T, m *Module, it models.JobItem, status models.JobItemStatus) {
 	t.Helper()
-	if err := m.EndItem(context.Background(), it.ID, *it.RiverJobID, ItemResult{Status: status, Message: "boom"}); err != nil {
+	if err := m.EndItem(context.Background(), it.ID, *it.RiverJobID, ItemResult{Status: status, Reason: jobfailure.Raw("boom")}); err != nil {
 		t.Fatalf("EndItem: %v", err)
 	}
 }
@@ -326,7 +326,7 @@ func TestEndItemOwnWriteAndScrub(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := m.EndItem(ctx, its[1].ID, *its[1].RiverJobID, ItemResult{
-		Status: models.JobItemStatusFailed, Message: "GET https://api.example/x?key=secret failed",
+		Status: models.JobItemStatusFailed, Reason: jobfailure.Raw("GET https://api.example/x?key=secret failed"),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestFailByDispatchOwner(t *testing.T) {
 	}
 	var ownWrote bool
 	err := m.Fail(ctx, c.JobID, Failure{
-		Message: "dispatch broke", CallerRiverJobID: owner, KindData: json.RawMessage(`{"k":1}`),
+		Reason: jobfailure.Raw("dispatch broke"), CallerRiverJobID: owner, KindData: json.RawMessage(`{"k":1}`),
 		// Own's result replaces KindData: the effects learn what the write found.
 		Own: func(context.Context, bun.Tx) (json.RawMessage, error) {
 			ownWrote = true
@@ -468,7 +468,7 @@ func TestFailByDispatchOwner(t *testing.T) {
 	if data != `{"k": 2}` {
 		t.Errorf("kind data = %q", data)
 	}
-	if err := m.Fail(ctx, c.JobID, Failure{Message: "x", CallerRiverJobID: owner}); !errors.Is(err, ErrJobNotActive) {
+	if err := m.Fail(ctx, c.JobID, Failure{Reason: jobfailure.Raw("x"), CallerRiverJobID: owner}); !errors.Is(err, ErrJobNotActive) {
 		t.Errorf("second fail: %v", err)
 	}
 }
@@ -482,15 +482,14 @@ func TestFailureReasonStoredAndClearedOnRetry(t *testing.T) {
 	jobID, its := mustCreateWithItems(t, m, user, 3)
 	end(t, m, its[0], models.JobItemStatusCompleted)
 	if err := m.EndItem(ctx, its[1].ID, *its[1].RiverJobID, ItemResult{
-		Status: models.JobItemStatusFailed, Message: "the storefront returned an empty library while 3 games are known",
-		Reason: jobfailure.Reason{Code: jobfailure.EmptyLibraryFetch, Params: map[string]any{"count": 3}},
+		Status: models.JobItemStatusFailed, Reason: jobfailure.EmptyLibrary(3),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	end(t, m, its[2], models.JobItemStatusFailed)
 
 	got := loadItems(t, jobID)
-	if c := got[1].ErrorCode; c == nil || *c != jobfailure.EmptyLibraryFetch.ID() {
+	if c := got[1].ErrorCode; c == nil || *c != jobfailure.EmptyLibrary(3).Code.ID() {
 		t.Errorf("coded item error code = %v", c)
 	}
 	if n, ok := got[1].ErrorParams["count"].(float64); !ok || n != 3 {
@@ -513,11 +512,11 @@ func TestFailureReasonStoredAndClearedOnRetry(t *testing.T) {
 	}
 	owner := *loadJob(t, c.JobID).RiverJobID
 	if err := m.Fail(ctx, c.JobID, Failure{
-		Message: "no sync config found", Reason: jobfailure.Of(jobfailure.SyncConfigMissing), CallerRiverJobID: owner,
+		Reason: jobfailure.SyncConfigMissing, CallerRiverJobID: owner,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if j := loadJob(t, c.JobID); j.ErrorCode == nil || *j.ErrorCode != jobfailure.SyncConfigMissing.ID() || j.ErrorParams != nil {
+	if j := loadJob(t, c.JobID); j.ErrorCode == nil || *j.ErrorCode != jobfailure.SyncConfigMissing.Code.ID() || j.ErrorParams != nil {
 		t.Errorf("failed job code = %v, params %v", j.ErrorCode, j.ErrorParams)
 	}
 }
@@ -701,9 +700,9 @@ func TestRecoveryItems(t *testing.T) {
 		t.Fatalf("result = %+v, want 2 failed, 2 re-queued", res)
 	}
 	got := loadItems(t, jobID)
-	for i, want := range map[int]jobfailure.Code{1: jobfailure.ItemGaveUp, 2: jobfailure.ItemNoResult} {
-		if c := got[i].ErrorCode; c == nil || *c != want.ID() {
-			t.Errorf("item %d error code = %v, want %s", i, c, want.ID())
+	for i, want := range map[int]jobfailure.Reason{1: jobfailure.ItemGaveUp, 2: jobfailure.ItemNoResult} {
+		if c := got[i].ErrorCode; c == nil || *c != want.Code.ID() {
+			t.Errorf("item %d error code = %v, want %s", i, c, want.Code.ID())
 		}
 	}
 	want := []models.JobItemStatus{models.JobItemStatusPending, models.JobItemStatusFailed, models.JobItemStatusFailed, models.JobItemStatusPending, models.JobItemStatusPending}
@@ -788,9 +787,9 @@ func TestRecoveryDispatch(t *testing.T) {
 			t.Errorf("job %s = %s, want %s", id, s, want)
 		}
 	}
-	for id, want := range map[string]jobfailure.Code{discarded: jobfailure.DispatchGaveUp, noDone: jobfailure.DispatchNotDone} {
-		if c := loadJob(t, id).ErrorCode; c == nil || *c != want.ID() {
-			t.Errorf("job %s error code = %v, want %s", id, c, want.ID())
+	for id, want := range map[string]jobfailure.Reason{discarded: jobfailure.DispatchGaveUp, noDone: jobfailure.DispatchNotDone} {
+		if c := loadJob(t, id).ErrorCode; c == nil || *c != want.Code.ID() {
+			t.Errorf("job %s error code = %v, want %s", id, c, want.Code.ID())
 		}
 	}
 	if j := loadJob(t, lost); j.RiverJobID == nil || *j.RiverJobID == d3 {

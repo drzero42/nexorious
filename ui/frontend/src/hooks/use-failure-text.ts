@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { codeOptions } from '@/api/error-text';
+import { codeText } from '@/api/error-text';
 import type { Job } from '@/types';
 
 type Failure = Pick<Job, 'errorMessage' | 'errorCode' | 'errorParams'>;
@@ -12,18 +12,13 @@ type Failure = Pick<Job, 'errorMessage' | 'errorCode' | 'errorParams'>;
  * do not know). Null when there is no failure.
  */
 export function useFailureText() {
-  const { t, i18n } = useTranslation('errors');
+  const { t } = useTranslation('errors');
   return useCallback(
     (failure: Failure): string | null => {
       if (!failure.errorMessage) return null;
-      if (failure.errorCode) {
-        const options = codeOptions(failure.errorParams);
-        if (i18n.exists(failure.errorCode, options)) {
-          return t(failure.errorCode as never, options) as string;
-        }
-      }
-      return failure.errorMessage;
+      const text = failure.errorCode ? codeText(failure.errorCode, failure.errorParams, t) : null;
+      return text ?? failure.errorMessage;
     },
-    [t, i18n],
+    [t],
   );
 }

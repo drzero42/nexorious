@@ -110,5 +110,6 @@
   "job_dispatch_not_done": "The job was interrupted before it was done.",
   "job_interrupted": "The job was interrupted. Start it again.",
   "import_upload_lost": "The import was interrupted while the upload was being read. Start the import again.",
-  "interrupted_by_restore": "The job was interrupted by a backup restore."
+  "interrupted_by_restore": "The job was interrupted by a backup restore.",
+  "igdb_game_removed": "IGDB no longer lists this game, so its metadata could not be refreshed."
 }

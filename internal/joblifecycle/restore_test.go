@@ -33,7 +33,7 @@ func TestFailAllAfterRestore(t *testing.T) {
 	effectsBefore := countRiver(t, EffectsArgs{}.Kind())
 
 	if err := testDB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		return FailAllAfterRestore(ctx, tx, "interrupted by a restore", jobfailure.InterruptedByRestore)
+		return FailAllAfterRestore(ctx, tx, jobfailure.InterruptedByRestore)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -44,8 +44,8 @@ func TestFailAllAfterRestore(t *testing.T) {
 			j.ErrorMessage == nil || *j.ErrorMessage != "interrupted by a restore" {
 			t.Errorf("job %s = %+v, want failed with the restore message and no owner", id, j)
 		}
-		if j.ErrorCode == nil || *j.ErrorCode != jobfailure.InterruptedByRestore.ID() {
-			t.Errorf("job %s error code = %v, want %s", id, j.ErrorCode, jobfailure.InterruptedByRestore.ID())
+		if j.ErrorCode == nil || *j.ErrorCode != jobfailure.InterruptedByRestore.Code.ID() {
+			t.Errorf("job %s error code = %v, want %s", id, j.ErrorCode, jobfailure.InterruptedByRestore.Code.ID())
 		}
 	}
 	want := []models.JobItemStatus{models.JobItemStatusCancelled, models.JobItemStatusCancelled, models.JobItemStatusCompleted}

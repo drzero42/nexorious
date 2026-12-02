@@ -140,12 +140,10 @@ type Kind struct {
 	// DispatchArgs returns the River args that run the Job's dispatch. Nil
 	// means the dispatch cannot be run again.
 	DispatchArgs func(job *models.Job) (river.JobArgs, error)
-	// DispatchLostMessage is the error recovery fails a Job with when its
+	// DispatchLost is the failure recovery fails a Job with when its
 	// dispatch is not done, has no live owner, and cannot be run again
-	// (DispatchArgs is nil), and DispatchLostCode its code. An empty
-	// message means a generic message and code.
-	DispatchLostMessage string
-	DispatchLostCode    jobfailure.Code
+	// (DispatchArgs is nil). The zero Reason means jobfailure.DispatchLost.
+	DispatchLost jobfailure.Reason
 	// DuplicateKey returns the Job's duplicate key; ok=false means Jobs of
 	// the kind are never duplicates.
 	DuplicateKey func(job *models.Job) (key DupKey, ok bool)

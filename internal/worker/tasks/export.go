@@ -18,6 +18,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 )
@@ -116,7 +117,7 @@ func runExport(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, storage
 		return exitOrRetry(ctx, err)
 	}
 	fail := func(msg string) error {
-		return exitOrRetry(ctx, lc.Fail(ctx, jobID, joblifecycle.Failure{Message: msg, CallerRiverJobID: rj.ID}))
+		return exitOrRetry(ctx, lc.Fail(ctx, jobID, joblifecycle.Failure{Reason: jobfailure.Raw(msg), CallerRiverJobID: rj.ID}))
 	}
 	write, err := load(ctx, j.UserID)
 	if err != nil {

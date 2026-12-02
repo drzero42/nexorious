@@ -148,7 +148,7 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 	if done || err != nil {
 		return err
 	}
-	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg, jobfailure.Reason{}) }
+	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, jobfailure.Raw(msg)) }
 
 	var wrapper struct {
 		Data importGameData `json:"data"`

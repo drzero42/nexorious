@@ -1104,8 +1104,8 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 	if !strings.Contains(errMsg, "empty library while 2 games are known") {
 		t.Errorf("error message should name the known-game count, got %q", errMsg)
 	}
-	if errCode != jobfailure.EmptyLibraryFetch.ID() || countParam != 2 {
-		t.Errorf("error code = %q with count %d, want %q with count 2", errCode, countParam, jobfailure.EmptyLibraryFetch.ID())
+	if errCode != jobfailure.EmptyLibrary(2).Code.ID() || countParam != 2 {
+		t.Errorf("error code = %q with count %d, want %q with count 2", errCode, countParam, jobfailure.EmptyLibrary(2).Code.ID())
 	}
 
 	var stillAvailable int
@@ -1715,7 +1715,7 @@ func syncCompletionFixture(t *testing.T, storefront string, dispatchComplete boo
 
 func endSyncItem(t *testing.T, lc *joblifecycle.Module, itemID string, status models.JobItemStatus) {
 	t.Helper()
-	if err := lc.EndItem(context.Background(), itemID, itemOwner(t, itemID), joblifecycle.ItemResult{Status: status, Message: "boom"}); err != nil {
+	if err := lc.EndItem(context.Background(), itemID, itemOwner(t, itemID), joblifecycle.ItemResult{Status: status, Reason: jobfailure.Raw("boom")}); err != nil {
 		t.Fatalf("end item: %v", err)
 	}
 }

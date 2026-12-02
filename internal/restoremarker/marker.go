@@ -35,10 +35,6 @@ const (
 	PhaseRestoring Phase = "restoring"
 )
 
-// InterruptedMessage is the error message Clear gives every Job that was
-// active when the restore began.
-const InterruptedMessage = "interrupted by a restore"
-
 const createSQL = `
 CREATE SCHEMA IF NOT EXISTS nexorious_restore;
 CREATE TABLE IF NOT EXISTS nexorious_restore.marker (
@@ -121,8 +117,9 @@ var ErrStillRestoring = errors.New("restore marker says restoring")
 //
 //   - river_job and river_leader are emptied (without RESTART IDENTITY, so job
 //     ids keep increasing);
-//   - every active Job (pending, processing) is failed with InterruptedMessage
-//     and its open items are cancelled, by joblifecycle.FailAllAfterRestore.
+//   - every active Job (pending, processing) is failed with
+//     jobfailure.InterruptedByRestore and its open items are cancelled, by
+//     joblifecycle.FailAllAfterRestore.
 //
 // With no marker it does nothing and reports false. It reports true when it
 // cleared. With the marker at restoring it changes nothing and returns
@@ -156,7 +153,7 @@ func Clear(ctx context.Context, db *bun.DB) (bool, error) {
 		}
 		// The Job lifecycle module is the one writer of Job and item status,
 		// also here; it queues no ending effects for a restore.
-		if err := joblifecycle.FailAllAfterRestore(ctx, tx, InterruptedMessage, jobfailure.InterruptedByRestore); err != nil {
+		if err := joblifecycle.FailAllAfterRestore(ctx, tx, jobfailure.InterruptedByRestore); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM nexorious_restore.marker`); err != nil {

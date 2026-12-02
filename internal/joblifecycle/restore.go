@@ -15,7 +15,7 @@ import (
 // backup restore has just put in place (docs/job-lifecycle.md, "Outside the
 // lifecycle"): nothing that was in flight when the backup was taken can be
 // resumed, because the River queue is emptied with it. Each active Job is
-// failed with msg and code, its open items are cancelled, and every owner
+// failed with failure, its open items are cancelled, and every owner
 // recorded on them is cleared. No ending effects are queued, so a restore
 // sends no notifications.
 //
@@ -23,8 +23,8 @@ import (
 // empties the queue) and needs no River client and no registered kinds: it
 // may run in a process that has neither, such as `nexorious migrate`. Run it
 // only before River starts.
-func FailAllAfterRestore(ctx context.Context, tx bun.Tx, msg string, code jobfailure.Code) error {
-	rc, err := columnsOf(jobfailure.Of(code))
+func FailAllAfterRestore(ctx context.Context, tx bun.Tx, failure jobfailure.Reason) error {
+	rc, err := columnsOf(failure)
 	if err != nil {
 		return err
 	}
@@ -42,7 +42,7 @@ func FailAllAfterRestore(ctx context.Context, tx bun.Tx, msg string, code jobfai
 	if _, err := tx.NewRaw(`
 		UPDATE jobs SET status = ?, error_message = ?, error_code = ?, error_params = ?, completed_at = ?, river_job_id = NULL
 		WHERE status IN (?)`,
-		models.JobStatusFailed, scrub(msg), rc.code, rc.params, now, bun.List(models.ActiveJobStatuses()),
+		models.JobStatusFailed, scrub(failure.Message), rc.code, rc.params, now, bun.List(models.ActiveJobStatuses()),
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("fail active jobs: %w", err)
 	}

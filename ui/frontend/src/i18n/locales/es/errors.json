@@ -111,5 +111,6 @@
   "job_dispatch_not_done": "La tarea se interrumpió antes de terminar.",
   "job_interrupted": "La tarea se interrumpió. Vuelve a iniciarla.",
   "import_upload_lost": "La importación se interrumpió mientras se leía el archivo subido. Vuelve a iniciar la importación.",
-  "interrupted_by_restore": "La tarea se interrumpió por la restauración de una copia de seguridad."
+  "interrupted_by_restore": "La tarea se interrumpió por la restauración de una copia de seguridad.",
+  "igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos."
 }

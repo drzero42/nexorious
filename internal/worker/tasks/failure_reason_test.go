@@ -13,8 +13,8 @@ import (
 
 // Among the library write's refusals only a game removed while the sync ran
 // has a code; the others stay raw text. The error is recognised wrapped, never
-// by its text.
-func TestWriteFailureReason(t *testing.T) {
+// by its text, and its text is the stored message either way.
+func TestWriteFailure(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
 		want jobfailure.Code
@@ -24,25 +24,31 @@ func TestWriteFailureReason(t *testing.T) {
 		{usergame.ErrConflict, jobfailure.Code{}},
 		{errors.New("external game not found"), jobfailure.Code{}},
 	} {
-		if got := writeFailureReason(tc.err).Code; got != tc.want {
-			t.Errorf("writeFailureReason(%v) = %q, want %q", tc.err, got.ID(), tc.want.ID())
+		got := writeFailure(tc.err)
+		if got.Code != tc.want || got.Message != tc.err.Error() {
+			t.Errorf("writeFailure(%v) = %q %q, want %q %q", tc.err, got.Code.ID(), got.Message, tc.want.ID(), tc.err.Error())
 		}
 	}
 }
 
-func TestMetadataFailureReason(t *testing.T) {
+// The permanent refresh errors have a code and are not retried; any other
+// error has none and is.
+func TestMetadataFailure(t *testing.T) {
 	for _, tc := range []struct {
-		err  error
-		want jobfailure.Code
+		err       error
+		want      jobfailure.Code
+		permanent bool
 	}{
-		{errGameGone, jobfailure.GameRemoved},
-		{fmt.Errorf("fetch: %w", igdbsvc.ErrGameNotFound), jobfailure.IGDBGameNotFound},
-		{fmt.Errorf("token: %w", igdbsvc.ErrTwitchCredentialsRejected), jobfailure.IGDBCredentialsRejected},
-		{igdbsvc.ErrIGDBNotConfigured, jobfailure.IGDBNotConfigured},
-		{errors.New("IGDB unreachable"), jobfailure.Code{}},
+		{errGameGone, jobfailure.GameRemoved, true},
+		{fmt.Errorf("fetch: %w", igdbsvc.ErrGameNotFound), jobfailure.IGDBGameNotFound, true},
+		{fmt.Errorf("token: %w", igdbsvc.ErrTwitchCredentialsRejected), jobfailure.IGDBCredentialsRejected, true},
+		{igdbsvc.ErrIGDBNotConfigured, jobfailure.IGDBNotConfigured, true},
+		{errors.New("IGDB unreachable"), jobfailure.Code{}, false},
 	} {
-		if got := metadataFailureReason(tc.err).Code; got != tc.want {
-			t.Errorf("metadataFailureReason(%v) = %q, want %q", tc.err, got.ID(), tc.want.ID())
+		got, permanent := metadataFailure(tc.err)
+		if got.Code != tc.want || permanent != tc.permanent || got.Message != tc.err.Error() {
+			t.Errorf("metadataFailure(%v) = %q %q %v, want %q %q %v", tc.err,
+				got.Code.ID(), got.Message, permanent, tc.want.ID(), tc.err.Error(), tc.permanent)
 		}
 	}
 }
