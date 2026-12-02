@@ -44,11 +44,11 @@ func lifecycleHTTPError(ctx context.Context, err error, what string) error {
 	case errors.Is(err, joblifecycle.ErrGone):
 		return apierror.New(apierror.NotFound)
 	case errors.Is(err, joblifecycle.ErrJobNotActive):
-		return echo.NewHTTPError(http.StatusConflict, "job is already terminal")
+		return apierror.New(apierror.JobFinished)
 	case errors.Is(err, joblifecycle.ErrNotRetryable):
-		return echo.NewHTTPError(http.StatusConflict, "only failed items of an active or completed job can be retried")
+		return apierror.New(apierror.JobNotRetryable)
 	case errors.Is(err, joblifecycle.ErrDuplicateActive):
-		return echo.NewHTTPError(http.StatusConflict, "an equivalent job is already running")
+		return apierror.New(apierror.JobAlreadyRunning)
 	case errors.Is(err, joblifecycle.ErrUnknownKind):
 		return echo.NewHTTPError(http.StatusConflict, "this kind of job cannot be changed")
 	}
@@ -756,7 +756,7 @@ func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 	}
 
 	if job.IsTerminal() {
-		return echo.NewHTTPError(http.StatusConflict, "job is already terminal")
+		return apierror.New(apierror.JobFinished)
 	}
 
 	if err := h.lc.Cancel(context.WithoutCancel(c.Request().Context()), jobID); err != nil {
@@ -785,7 +785,7 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 	}
 
 	if job.IsActive() {
-		return echo.NewHTTPError(http.StatusConflict, "cannot delete an active job")
+		return apierror.New(apierror.JobActive)
 	}
 
 	ctx := logging.WithJobID(c.Request().Context(), jobID)

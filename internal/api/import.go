@@ -24,7 +24,11 @@ import (
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
-const maxImportBodyBytes = 50 * 1024 * 1024 // 50 MB
+// The largest file an import accepts, and how its refusal names that size.
+const (
+	maxImportBodyBytes = 50 * 1024 * 1024
+	maxImportBodyLabel = "50 MB"
+)
 
 // readUploadFile parses the multipart form and reads the "file" field, enforcing
 // the 50 MB limit. Returns the bytes or an *echo.HTTPError. Shared by every
@@ -45,7 +49,7 @@ func (h *ImportHandler) readUploadFile(c *echo.Context) ([]byte, error) {
 		return nil, echo.NewHTTPError(http.StatusInternalServerError, "failed to read file")
 	}
 	if len(body) > maxImportBodyBytes {
-		return nil, echo.NewHTTPError(http.StatusRequestEntityTooLarge, "file exceeds 50 MB limit")
+		return nil, apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
 	}
 	return body, nil
 }
@@ -55,7 +59,7 @@ func (h *ImportHandler) readUploadFile(c *echo.Context) ([]byte, error) {
 // collection in the error message (e.g. "CSV", "Nexorious", "vglist").
 func (h *ImportHandler) igdbGuard(displayName string) error {
 	if h.igdbClient == nil || !h.igdbClient.Configured() {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("IGDB must be configured to import a %s collection", displayName))
+		return apierror.New(apierror.IGDBNeededForImport, apierror.P("source", displayName))
 	}
 	return nil
 }
@@ -100,19 +104,18 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 
 	var export nexoriousExport
 	if err := json.Unmarshal(body, &export); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid JSON")
+		return apierror.New(apierror.FileNotJSON)
 	}
 
 	if export.Version != "2.0" && export.Version != "2.1" {
-		msg := "Unsupported import file. Only Nexorious library format versions 2.0 and 2.1 are supported."
 		if export.ExportVersion != "" {
-			msg = fmt.Sprintf("Unsupported legacy export (version %s). Only Nexorious library format versions 2.0 and 2.1 are supported.", export.ExportVersion)
+			return apierror.New(apierror.UnsupportedLegacyFile, apierror.P("version", export.ExportVersion))
 		}
-		return echo.NewHTTPError(http.StatusBadRequest, msg)
+		return apierror.New(apierror.UnsupportedImportFile)
 	}
 
 	if len(export.Games) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "games array is missing or empty")
+		return apierror.New(apierror.NoGamesArray)
 	}
 
 	reqCtx := c.Request().Context()
@@ -155,7 +158,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		if gameFields.IgdbID != nil {
 			// The item key is igdb_<id>, unique per Job.
 			if seen[*gameFields.IgdbID] {
-				return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("the file lists igdb_id %d more than once", *gameFields.IgdbID))
+				return apierror.New(apierror.DuplicateIGDBID, apierror.P("igdb_id", *gameFields.IgdbID))
 			}
 			seen[*gameFields.IgdbID] = true
 			itemKey = fmt.Sprintf("igdb_%d", *gameFields.IgdbID)
@@ -181,7 +184,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		games++
 	}
 	if games == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "the file has no usable game records")
+		return apierror.New(apierror.NoUsableGames)
 	}
 
 	// Detached from the request: a client that disconnects must not roll back
@@ -196,7 +199,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
 	}
 	if !created.Created {
-		return echo.NewHTTPError(http.StatusConflict, "an active nexorious import is already in progress")
+		return apierror.New(apierror.NexoriousImportBusy, apierror.P("source", "Nexorious"))
 	}
 
 	return c.JSON(http.StatusOK, map[string]any{
@@ -242,7 +245,7 @@ func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source,
 		return "", 0, echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
 	}
 	if !created.Created {
-		return "", 0, echo.NewHTTPError(http.StatusConflict, fmt.Sprintf("an active %s import is already in progress", displayName))
+		return "", 0, apierror.New(apierror.ImportInProgress, apierror.P("source", displayName))
 	}
 	return created.JobID, len(games), nil
 }
@@ -269,12 +272,12 @@ func (h *ImportHandler) handleImportSource(src importsource.Source) echo.Handler
 		games, err := src.Mapper.Parse(body)
 		if err != nil {
 			if errors.Is(err, importmodel.ErrInvalidSignature) {
-				return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("not a %s export", src.DisplayName))
+				return apierror.New(apierror.NotAnExport, apierror.P("source", src.DisplayName))
 			}
-			return echo.NewHTTPError(http.StatusBadRequest, "failed to parse file: "+err.Error())
+			return apierror.New(apierror.FileParseFailed, apierror.P("error", err.Error()))
 		}
 		if len(games) == 0 {
-			return echo.NewHTTPError(http.StatusBadRequest, "no games found in file")
+			return apierror.New(apierror.NoGamesInFile)
 		}
 
 		jobID, total, err := h.enqueueImportJob(c.Request().Context(), userID, src.Slug, src.DisplayName, games)

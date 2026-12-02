@@ -791,7 +791,7 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	case errors.Is(err, storefront.ErrAmazonGamesAttemptIDMissing):
 		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
 	case errors.Is(err, storefront.ErrInvalidAmazonGamesRedirect):
-		return codedReason(err)
+		return codedOrBadRequest(err)
 	case errors.Is(err, storefront.ErrAmazonGamesAttemptUnusable):
 		return apierror.New(apierror.AmazonAttemptUnusable)
 	case errors.Is(err, storefront.ErrAmazonGamesSignInRejected):
@@ -928,16 +928,6 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 		}
 	}
 	return c.NoContent(http.StatusNoContent)
-}
-
-// codedReason answers a sign-in refused for a reason internal/storefront
-// worded for the user: the *apierror.Error the refusal wraps. A refusal
-// without one is a 400 with its text, as before codes.
-func codedReason(err error) error {
-	if coded := codedError(err); coded != nil {
-		return coded
-	}
-	return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 }
 
 // isHTTPError reports whether err, or an error it wraps, is an HTTP error a
@@ -1246,7 +1236,7 @@ func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 	case errors.Is(err, storefront.ErrGOGAuthCodeMissing):
 		return apierror.New(apierror.AuthCodeRequired)
 	case errors.Is(err, storefront.ErrInvalidGOGAuthCode):
-		return codedReason(err)
+		return codedOrBadRequest(err)
 	case errors.Is(err, storefront.ErrGOGSignInFailed):
 		// GOG's answer is logged, not echoed (#1528).
 		slog.WarnContext(c.Request().Context(), "gog: code exchange failed", logging.KeyErr, err, logging.KeySource, "gog", logging.Cat(logging.CategoryExternalAPI))

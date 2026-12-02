@@ -78,7 +78,7 @@ func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 	ctx = context.WithoutCancel(ctx)
 	if _, err := h.lc.Retry(ctx, owner.JobID, []string{itemID}); err != nil {
 		if errors.Is(err, joblifecycle.ErrNotRetryable) {
-			return echo.NewHTTPError(http.StatusConflict, "item is not failed, or its job is failed or cancelled")
+			return apierror.New(apierror.ItemNotRetryable)
 		}
 		return lifecycleHTTPError(ctx, err, "retry item")
 	}
@@ -107,7 +107,7 @@ func reviewableImport(job *models.Job, verb string) error {
 // reviewHTTPError maps a Resolve or Skip refusal to its HTTP error.
 func reviewHTTPError(ctx context.Context, err error, what string) error {
 	if errors.Is(err, joblifecycle.ErrNotInReview) {
-		return echo.NewHTTPError(http.StatusConflict, "item is not pending review")
+		return apierror.New(apierror.ItemNotInReview)
 	}
 	return lifecycleHTTPError(ctx, err, what)
 }

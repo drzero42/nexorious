@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -59,6 +60,13 @@ func parseCronToSchedule(cron string) (schedule, scheduleTime string, scheduleDa
 	return "weekly", scheduleTime, (cronDay + 6) % 7
 }
 
+// The largest backup archive a restore accepts as an upload, and how its
+// refusal names that size.
+const (
+	maxRestoreUpload      = 2 << 30
+	maxRestoreUploadLabel = "2GB"
+)
+
 // buildCronFromSchedule converts the frontend-friendly schedule/time/day into a cron expression.
 func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (string, error) {
 	if schedule == "manual" {
@@ -66,12 +74,12 @@ func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (stri
 	}
 	timeParts := strings.SplitN(scheduleTime, ":", 2)
 	if len(timeParts) != 2 {
-		return "", fmt.Errorf("invalid schedule_time format: %q", scheduleTime)
+		return "", apierror.New(apierror.ScheduleTimeMalformed, apierror.P("time", strconv.Quote(scheduleTime)))
 	}
 	hour, err1 := strconv.Atoi(timeParts[0])
 	minute, err2 := strconv.Atoi(timeParts[1])
 	if err1 != nil || err2 != nil || hour < 0 || hour > 23 || minute < 0 || minute > 59 {
-		return "", fmt.Errorf("invalid schedule_time: %q", scheduleTime)
+		return "", apierror.New(apierror.ScheduleTimeOutOfRange, apierror.P("time", strconv.Quote(scheduleTime)))
 	}
 	if schedule == "daily" {
 		return fmt.Sprintf("%d %d * * *", minute, hour), nil
@@ -123,10 +131,13 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "retention_mode must be 'days' or 'count'"})
 	}
 	if req.RetentionValue < 1 {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "retention_value must be >= 1"})
+		return apierror.New(apierror.RetentionValueTooSmall).InErrorField()
 	}
 
 	cron, err := buildCronFromSchedule(req.Schedule, req.ScheduleTime, req.ScheduleDay)
+	if coded := codedError(err); coded != nil {
+		return coded.InErrorField()
+	}
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
@@ -144,7 +155,7 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 		return err
 	})
 	if errors.Is(err, backup.ErrOperationInProgress) {
-		return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
+		return apierror.New(apierror.BackupBusy).InErrorField()
 	}
 	if err != nil {
 		logDBWriteError(c.Request().Context(), "backup: update config failed", err)
@@ -180,15 +191,13 @@ func (h *BackupHandler) HandleListBackups(c *echo.Context) error {
 // HandleCreateBackup creates a manual backup (POST /api/admin/backups).
 func (h *BackupHandler) HandleCreateBackup(c *echo.Context) error {
 	if !backup.PgDumpAvailable() {
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"error": "pg_dump is not available on this system. Install PostgreSQL client tools to enable backups.",
-		})
+		return apierror.New(apierror.PgDumpMissing).InErrorField()
 	}
 
 	id, err := h.svc.CreateBackup("manual")
 	if err != nil {
 		if errors.Is(err, backup.ErrOperationInProgress) {
-			return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is already in progress"})
+			return apierror.New(apierror.BackupAlreadyRunning).InErrorField()
 		}
 		slog.ErrorContext(c.Request().Context(), "backup creation failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "backup failed"})
@@ -217,10 +226,10 @@ func (h *BackupHandler) HandleDeleteBackup(c *echo.Context) error {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid backup id"})
 		}
 		if errors.Is(err, backup.ErrNotFound) {
-			return c.JSON(http.StatusNotFound, map[string]string{"error": "backup not found"})
+			return apierror.New(apierror.BackupNotFound).InErrorField()
 		}
 		if errors.Is(err, backup.ErrOperationInProgress) {
-			return c.JSON(http.StatusConflict, map[string]string{"error": "A backup or restore operation is in progress; try again when it has finished"})
+			return apierror.New(apierror.BackupBusy).InErrorField()
 		}
 		slog.ErrorContext(c.Request().Context(), "backup: delete failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to delete backup"})
@@ -236,7 +245,7 @@ func (h *BackupHandler) HandleDownloadBackup(c *echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid backup id"})
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "backup file not found"})
+		return apierror.New(apierror.BackupFileNotFound).InErrorField()
 	}
 	return c.Attachment(path, filepath.Base(path))
 }
@@ -244,9 +253,7 @@ func (h *BackupHandler) HandleDownloadBackup(c *echo.Context) error {
 // HandleRestore restores from an existing backup (POST /api/admin/backups/:id/restore).
 func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 	if !backup.PsqlAvailable() {
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"error": "psql is not available on this system. Install PostgreSQL client tools to enable restore.",
-		})
+		return apierror.New(apierror.PsqlMissing).InErrorField()
 	}
 
 	var req struct {
@@ -264,17 +271,15 @@ func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 // HandleRestoreUpload restores from an uploaded file (POST /api/admin/backups/restore/upload).
 func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	if !backup.PsqlAvailable() {
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"error": "psql is not available on this system. Install PostgreSQL client tools to enable restore.",
-		})
+		return apierror.New(apierror.PsqlMissing).InErrorField()
 	}
 
 	file, err := c.FormFile("file")
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file is required"})
 	}
-	if file.Size > 2<<30 { // 2 GB
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file too large (max 2GB)"})
+	if file.Size > maxRestoreUpload {
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	src, err := file.Open()
@@ -292,17 +297,16 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
 
-	const maxUpload = 2 << 30 // 2 GB
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
+	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
 	if err != nil {
 		_ = tmp.Close()
 		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
-	if n > maxUpload {
+	if n > maxRestoreUpload {
 		_ = os.Remove(tmpPath)
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file too large (max 2GB)"})
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{})
@@ -331,9 +335,7 @@ func (h *BackupHandler) requireNoUsers(c *echo.Context) (ok bool, err error) {
 // HandleSetupRestore handles restore during initial setup (POST /api/auth/setup/restore).
 func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	if !backup.PsqlAvailable() {
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"error": "psql is not available on this system. Install PostgreSQL client tools to enable restore.",
-		})
+		return apierror.New(apierror.PsqlMissing).InErrorField()
 	}
 
 	if ok, err := h.requireNoUsers(c); !ok {
@@ -344,8 +346,8 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file is required"})
 	}
-	if file.Size > 2<<30 {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file too large (max 2GB)"})
+	if file.Size > maxRestoreUpload {
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	src, err := file.Open()
@@ -363,17 +365,16 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
 
-	const maxUpload = 2 << 30 // 2 GB
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
+	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
 	if err != nil {
 		_ = tmp.Close()
 		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
-	if n > maxUpload {
+	if n > maxRestoreUpload {
 		_ = os.Remove(tmpPath)
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file too large (max 2GB)"})
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{SetupZone: true})
@@ -457,9 +458,7 @@ func (h *BackupHandler) HandleSetupListBackups(c *echo.Context) error {
 // to "is this a valid Nexorious archive", not arbitrary read.
 func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 	if !backup.PsqlAvailable() {
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"error": "psql is not available on this system. Install PostgreSQL client tools to enable restore.",
-		})
+		return apierror.New(apierror.PsqlMissing).InErrorField()
 	}
 
 	if ok, err := h.requireNoUsers(c); !ok {
@@ -492,7 +491,7 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 	fi, err := os.Lstat(fullPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return c.JSON(http.StatusNotFound, map[string]string{"error": "backup not found"})
+			return apierror.New(apierror.BackupNotFound).InErrorField()
 		}
 		slog.ErrorContext(c.Request().Context(), "setup restore-from-disk lstat failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to inspect backup file"})
@@ -503,6 +502,18 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 
 	res, err := h.svc.RestoreFromArchive(fullPath, backup.RestoreOpts{SetupZone: true})
 	return writeRestoreResponse(c, res, err, restoreSetupDisk)
+}
+
+// damageDetail is the archive's own description of its damage: what follows
+// the damaged-archive sentinel in err, or all of err's text when nothing does.
+// The catalogs already say the archive is damaged, so they show this rather
+// than the English message.
+func damageDetail(err error) string {
+	full := err.Error()
+	if _, detail, ok := strings.Cut(full, backup.ErrDamagedArchive.Error()+": "); ok {
+		return detail
+	}
+	return full
 }
 
 // restoreSource is where the archive a restore request names comes from.
@@ -549,37 +560,42 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		return c.JSON(http.StatusOK, body)
 	}
 
+	// A refusal the user can act on is coded; the rest answer a fixed English
+	// message. An admin is told the archive's own description of the damage.
 	status, msg := http.StatusInternalServerError, "restore failed"
+	var coded *apierror.Error
 	var incompat *backup.IncompatibleBackupError
 	switch {
 	case errors.Is(err, backup.ErrOperationInProgress):
-		status, msg = http.StatusConflict, "A backup or restore operation is already in progress"
+		coded = apierror.New(apierror.BackupAlreadyRunning)
 	case errors.Is(err, backup.ErrInvalidBackupID):
 		status, msg = http.StatusBadRequest, "invalid backup id"
 	case errors.Is(err, backup.ErrNotFound):
-		status, msg = http.StatusNotFound, "backup not found"
-	case errors.As(err, &incompat):
-		status, msg = http.StatusBadRequest, incompat.Error()
+		coded = apierror.New(apierror.BackupNotFound)
+	case errors.As(err, &incompat) && incompat.Reason != nil:
+		coded = incompat.Reason
 	// A damaged archive the caller supplied or chose is the caller's to fix.
 	case errors.Is(err, backup.ErrDamagedArchive) && source != restoreStored:
-		slog.WarnContext(ctx, "restore refused: the backup archive is damaged", logging.KeyErr, err)
-		status, msg = http.StatusBadRequest, "the backup archive is damaged or incomplete"
-		if !setupZone {
-			msg = err.Error()
+		slog.WarnContext(ctx, "restore refused: the backup archive is damaged", logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
+		if setupZone {
+			coded = apierror.New(apierror.BackupDamaged)
+		} else {
+			coded = apierror.New(apierror.BackupDamagedDetail,
+				apierror.P("error", err.Error()), apierror.P("detail", damageDetail(err)))
 		}
 	// A stored backup that no longer verifies is the server's own data gone
 	// bad: a 500 and an error log, still named as damaged.
 	case errors.Is(err, backup.ErrDamagedArchive):
 		slog.ErrorContext(ctx, "restore failed: the stored backup archive is damaged", "backup_id", res.BackupID, logging.KeyErr, err)
-		msg = "the backup archive is damaged or incomplete"
+		coded = apierror.New(apierror.StoredBackupDamaged)
 	case errors.Is(err, backup.ErrSetupNotPending):
 		status, msg = http.StatusForbidden, backup.ErrSetupNotPending.Error()
 	case errors.Is(err, backup.ErrSetupCheckFailed):
 		status, msg = http.StatusServiceUnavailable, "could not verify that setup is still pending; try again"
 	case errors.Is(err, backup.ErrPgDumpUnavailable):
-		status, msg = http.StatusServiceUnavailable, backup.ErrPgDumpUnavailable.Error()
+		coded = apierror.New(apierror.PgDumpMissingRestore)
 	case errors.Is(err, backup.ErrBackgroundStillRunning):
-		status, msg = http.StatusServiceUnavailable, "background work did not stop in time, so nothing was restored; the server is restarting, try again once it is back"
+		coded = apierror.New(apierror.RestoreBackgroundBusy)
 	default:
 		// The cause can name paths on disk or carry psql output: it goes to the
 		// log, never the response.
@@ -588,6 +604,10 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	if res.RolledBack {
 		body["rolled_back"] = true
 	}
-	body["error"] = msg
-	return c.JSON(status, body)
+	if coded == nil {
+		body["error"] = msg
+		return c.JSON(status, body)
+	}
+	maps.Copy(body, coded.InErrorField().Body())
+	return c.JSON(coded.StatusCode(), body)
 }

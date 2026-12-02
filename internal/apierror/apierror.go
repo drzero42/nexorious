@@ -19,10 +19,11 @@
 // this package's non-test code, so a test cannot add one to Codes.
 //
 // This package imports nothing of the app's, so the modules that own rules
-// (internal/usergame, internal/storefront) can name the codes of their own
-// errors without importing internal/api. Such an error wraps the module's
-// sentinel (Wrap), and the handler answers with it as it is, found with
-// errors.As, never by its text.
+// (internal/usergame, internal/storefront, internal/backup) can name the
+// codes of their own errors without importing internal/api. Such an error
+// wraps the module's sentinel (Wrap), or is carried by the module's error
+// type, and the handler answers with it as it is, found with errors.As, never
+// by its text.
 package apierror
 
 import (
@@ -86,6 +87,7 @@ var (
 	UsernameTaken            = define("username_taken", http.StatusBadRequest, "username already taken")
 	SessionNotFound          = define("not_found", http.StatusNotFound, "session not found")
 	APIKeyNotFound           = define("not_found", http.StatusNotFound, "api key not found")
+	SessionUserGone          = define("unauthorized", http.StatusUnauthorized, "user not found")
 )
 
 // Names of pools, tags, notification channels and API keys.
@@ -149,6 +151,78 @@ var (
 	AmazonNoCodeInAddress = define("amazon_no_code_in_address", http.StatusBadRequest, "that address has no sign-in code: copy the full address from the browser's address bar after signing in to Amazon")
 	AmazonAttemptUnusable = define("amazon_attempt_unusable", http.StatusConflict, "this Amazon sign-in has expired or cannot be finished here; start again")
 	AmazonSignInRejected  = define("amazon_sign_in_rejected", http.StatusBadRequest, "Amazon did not accept that sign-in; start again and paste the address you land on")
+)
+
+// Import, export and jobs.
+var (
+	FileTooLarge          = define("file_too_large", http.StatusRequestEntityTooLarge, "file exceeds {{size}} limit")
+	IGDBNeededForImport   = define("igdb_needed_for_import", http.StatusBadRequest, "IGDB must be configured to import a {{source}} collection")
+	FileNotJSON           = define("file_not_json", http.StatusBadRequest, "invalid JSON")
+	UnsupportedImportFile = define("unsupported_import_file", http.StatusBadRequest, "Unsupported import file. Only Nexorious library format versions 2.0 and 2.1 are supported.")
+	UnsupportedLegacyFile = define("unsupported_legacy_export", http.StatusBadRequest, "Unsupported legacy export (version {{version}}). Only Nexorious library format versions 2.0 and 2.1 are supported.")
+	NoGamesArray          = define("no_games_in_file", http.StatusBadRequest, "games array is missing or empty")
+	NoUsableGames         = define("no_usable_games", http.StatusBadRequest, "the file has no usable game records")
+	NoGamesInFile         = define("no_games_in_file", http.StatusBadRequest, "no games found in file")
+	DuplicateIGDBID       = define("duplicate_igdb_id", http.StatusBadRequest, "the file lists igdb_id {{igdb_id}} more than once")
+	ImportInProgress      = define("import_in_progress", http.StatusConflict, "an active {{source}} import is already in progress")
+	// NexoriousImportBusy keeps the lower-case source its English has always
+	// had; the handler still passes the source as a param for the catalogs.
+	NexoriousImportBusy    = define("import_in_progress", http.StatusConflict, "an active nexorious import is already in progress")
+	NotAnExport            = define("not_an_export", http.StatusBadRequest, "not a {{source}} export")
+	FileParseFailed        = define("file_parse_failed", http.StatusBadRequest, "failed to parse file: {{error}}")
+	CSVParseFailed         = define("csv_parse_failed", http.StatusBadRequest, "failed to parse CSV: {{error}}")
+	CSVEmpty               = define("csv_empty", http.StatusBadRequest, "could not read CSV header")
+	CSVTitleColumnRequired = define("csv_title_column_required", http.StatusBadRequest, "a title column is required")
+	CSVRatingScale         = define("csv_rating_scale", http.StatusBadRequest, "rating scale must be 5, 10, or 100")
+	CSVNoTitleDetected     = define("csv_no_title_detected", http.StatusBadRequest, "could not auto-detect a column mapping: no title column found. Inspect the file and choose a preset or map the columns explicitly")
+	CSVFormatMismatch      = define("csv_format_mismatch", http.StatusBadRequest, "this file does not match the selected format")
+	NoGamesToExport        = define("no_games_to_export", http.StatusBadRequest, "no games to export")
+	JobNotFound            = define("not_found", http.StatusNotFound, "job not found")
+	ExportFileGone         = define("export_file_gone", http.StatusGone, "export file no longer available")
+	ExportFileExpired      = define("export_file_expired", http.StatusGone, "export file has expired")
+	JobFinished            = define("job_finished", http.StatusConflict, "job is already terminal")
+	JobNotRetryable        = define("job_not_retryable", http.StatusConflict, "only failed items of an active or completed job can be retried")
+	JobAlreadyRunning      = define("job_already_running", http.StatusConflict, "an equivalent job is already running")
+	JobActive              = define("job_active", http.StatusConflict, "cannot delete an active job")
+	ItemNotRetryable       = define("item_not_retryable", http.StatusConflict, "item is not failed, or its job is failed or cancelled")
+	ItemNotInReview        = define("item_not_in_review", http.StatusConflict, "item is not pending review")
+)
+
+// Admin: users, backups, notifications and help.
+var (
+	UsernameRequired       = define("username_required", http.StatusBadRequest, "username is required")
+	UsernameTooShort       = define("username_too_short", http.StatusBadRequest, "username must be at least {{min}} characters")
+	PasswordRequired       = define("password_required", http.StatusBadRequest, "password is required")
+	NewPasswordRequired    = define("password_required", http.StatusBadRequest, "new password is required")
+	PasswordTooShort       = define("password_too_short", http.StatusBadRequest, "password must be at least {{min}} characters")
+	NewPasswordTooShort    = define("password_too_short", http.StatusBadRequest, "new password must be at least {{min}} characters")
+	UserNotFound           = define("not_found", http.StatusNotFound, "user not found")
+	CannotDeactivateSelf   = define("cannot_deactivate_self", http.StatusBadRequest, "Cannot deactivate your own account")
+	CannotDemoteSelf       = define("cannot_demote_self", http.StatusBadRequest, "Cannot remove your own admin privileges")
+	CannotDeleteSelf       = define("cannot_delete_self", http.StatusBadRequest, "Cannot delete your own account")
+	ScheduleTimeMalformed  = define("invalid_schedule_time", http.StatusBadRequest, "invalid schedule_time format: {{time}}")
+	ScheduleTimeOutOfRange = define("invalid_schedule_time", http.StatusBadRequest, "invalid schedule_time: {{time}}")
+	RetentionValueTooSmall = define("retention_value_too_small", http.StatusBadRequest, "retention_value must be >= 1")
+	BackupBusy             = define("backup_busy", http.StatusConflict, "A backup or restore operation is in progress; try again when it has finished")
+	BackupAlreadyRunning   = define("backup_busy", http.StatusConflict, "A backup or restore operation is already in progress")
+	PgDumpMissing          = define("pg_dump_missing", http.StatusServiceUnavailable, "pg_dump is not available on this system. Install PostgreSQL client tools to enable backups.")
+	PgDumpMissingRestore   = define("pg_dump_missing_for_restore", http.StatusServiceUnavailable, "pg_dump is not available, so no pre-restore backup can be made; install the PostgreSQL client tools to restore")
+	PsqlMissing            = define("psql_missing", http.StatusServiceUnavailable, "psql is not available on this system. Install PostgreSQL client tools to enable restore.")
+	BackupNotFound         = define("not_found", http.StatusNotFound, "backup not found")
+	BackupFileNotFound     = define("not_found", http.StatusNotFound, "backup file not found")
+	BackupTooLarge         = define("file_too_large", http.StatusBadRequest, "file too large (max {{size}})")
+	BackupDamagedDetail    = define("backup_damaged_detail", http.StatusBadRequest, "{{error}}")
+	BackupDamaged          = define("backup_damaged", http.StatusBadRequest, "the backup archive is damaged or incomplete")
+	StoredBackupDamaged    = define("backup_damaged", http.StatusInternalServerError, "the backup archive is damaged or incomplete")
+	BackupFromNewerVersion = define("backup_from_newer_version", http.StatusBadRequest, "backup was created by a newer version of Nexorious (migration {{migration}}); this binary only supports up to migration {{max}} — upgrade before restoring")
+	BackupTooOld           = define("backup_too_old", http.StatusBadRequest, "backup predates v0.17.1 (migration {{migration}}); restore requires a backup at migration {{min}} or later — upgrade the source instance to v0.17.1 first, or use export/import")
+	BackupUnknownFormat    = define("backup_unknown_format", http.StatusBadRequest, "unknown manifest version {{version}} (max supported: {{max}})")
+	RestoreBackgroundBusy  = define("restore_background_busy", http.StatusServiceUnavailable, "background work did not stop in time, so nothing was restored; the server is restarting, try again once it is back")
+	URLRequired            = define("url_required", http.StatusBadRequest, "url is required")
+	URLEmpty               = define("url_required", http.StatusBadRequest, "url cannot be empty")
+	ChannelNameTaken       = define("name_taken", http.StatusConflict, "a channel with that name already exists")
+	TestSendFailed         = define("test_send_failed", http.StatusBadGateway, "test send failed: {{error}}")
+	DocNotFound            = define("not_found", http.StatusNotFound, "doc not found")
 )
 
 // Codes returns the distinct code ids declared in this package, sorted.
@@ -253,6 +327,12 @@ func (e *Error) Message() string {
 // MarshalJSON writes the response body: the English message under "message"
 // (or "error", see InErrorField), the code, and the params when there are any.
 func (e *Error) MarshalJSON() ([]byte, error) {
+	return json.Marshal(e.Body())
+}
+
+// Body is the response body as a map, for a handler that answers with more
+// fields than the error's own: it adds them and writes the map itself.
+func (e *Error) Body() map[string]any {
 	key := "message"
 	if e.errorField {
 		key = "error"
@@ -261,5 +341,5 @@ func (e *Error) MarshalJSON() ([]byte, error) {
 	if len(e.params) > 0 {
 		body["params"] = e.params
 	}
-	return json.Marshal(body)
+	return body
 }

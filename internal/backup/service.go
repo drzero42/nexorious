@@ -22,6 +22,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -29,7 +30,7 @@ import (
 var ErrOperationInProgress = errors.New("a backup or restore operation is already in progress")
 
 // ErrNotFound is returned when a requested backup archive does not exist.
-var ErrNotFound = errors.New("backup not found")
+var ErrNotFound = errors.New(apierror.New(apierror.BackupNotFound).Message())
 
 // ErrInvalidBackupID is returned when a backup ID is empty or could escape the
 // backup directory via path traversal.
@@ -37,14 +38,20 @@ var ErrInvalidBackupID = errors.New("invalid backup id")
 
 // IncompatibleBackupError indicates a backup cannot be restored by this binary
 // because of a version/compatibility mismatch — too old to adopt (predates
-// v0.17.1), created by a newer Nexorious, or an unknown archive format. Its
-// message is user-facing: restore handlers surface it verbatim with a 400 rather
-// than a generic "restore failed", because the operator can act on it (upgrade
-// the source, use a different backup, or export/import). Distinct from genuine
-// corruption/internal errors, which stay opaque 500s.
-type IncompatibleBackupError struct{ Msg string }
+// v0.17.1), created by a newer Nexorious, or an unknown archive format. Reason
+// is the coded API error restore handlers answer with, rather than a generic
+// "restore failed", because the operator can act on it (upgrade the source,
+// use a different backup, or export/import). Distinct from genuine
+// corruption/internal errors, which stay opaque 500s. The module always sets
+// Reason; one without it is answered as an unexpected failure.
+type IncompatibleBackupError struct{ Reason *apierror.Error }
 
-func (e *IncompatibleBackupError) Error() string { return e.Msg }
+func (e *IncompatibleBackupError) Error() string {
+	if e.Reason == nil {
+		return "incompatible backup"
+	}
+	return e.Reason.Message()
+}
 
 // Service handles backup create/list/delete/validate/restore operations.
 //
@@ -324,14 +331,13 @@ func (s *Service) ValidateArchive(archivePath string, verifyChecksums bool, maxM
 	}
 
 	if manifest.Version > MaxManifestVersion {
-		return nil, &IncompatibleBackupError{Msg: fmt.Sprintf("unknown manifest version %d (max supported: %d)", manifest.Version, MaxManifestVersion)}
+		return nil, &IncompatibleBackupError{Reason: apierror.New(apierror.BackupUnknownFormat,
+			apierror.P("version", manifest.Version), apierror.P("max", MaxManifestVersion))}
 	}
 
 	if maxMigrationVersion != "" && manifest.MigrationVersion > maxMigrationVersion {
-		return nil, &IncompatibleBackupError{Msg: fmt.Sprintf(
-			"backup was created by a newer version of Nexorious (migration %s); this binary only supports up to migration %s — upgrade before restoring",
-			manifest.MigrationVersion, maxMigrationVersion,
-		)}
+		return nil, &IncompatibleBackupError{Reason: apierror.New(apierror.BackupFromNewerVersion,
+			apierror.P("migration", manifest.MigrationVersion), apierror.P("max", maxMigrationVersion))}
 	}
 
 	// Migration floor: a backup older than the v0.17.1 stepping stone cannot be
@@ -340,10 +346,8 @@ func (s *Service) ValidateArchive(archivePath string, verifyChecksums bool, maxM
 	// it here — before any database mutation. The source must first be upgraded
 	// to v0.17.1 (or use export/import).
 	if minMigrationVersion != "" && manifest.MigrationVersion < minMigrationVersion {
-		return nil, &IncompatibleBackupError{Msg: fmt.Sprintf(
-			"backup predates v0.17.1 (migration %s); restore requires a backup at migration %s or later — upgrade the source instance to v0.17.1 first, or use export/import",
-			manifest.MigrationVersion, minMigrationVersion,
-		)}
+		return nil, &IncompatibleBackupError{Reason: apierror.New(apierror.BackupTooOld,
+			apierror.P("migration", manifest.MigrationVersion), apierror.P("min", minMigrationVersion))}
 	}
 
 	// Always verify database.sql is present

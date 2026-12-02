@@ -47,7 +47,7 @@ type csvMapping struct {
 // scale; advanced engine slots are never populated.
 func buildCSVConfig(m csvMapping) (csvmap.Config, error) {
 	if strings.TrimSpace(m.Columns.Title) == "" {
-		return csvmap.Config{}, fmt.Errorf("a title column is required")
+		return csvmap.Config{}, apierror.New(apierror.CSVTitleColumnRequired)
 	}
 
 	cfg := csvmap.Config{
@@ -82,7 +82,7 @@ func buildCSVConfig(m csvMapping) (csvmap.Config, error) {
 
 	if m.Columns.Rating != "" {
 		if m.RatingScale != 5 && m.RatingScale != 10 && m.RatingScale != 100 {
-			return csvmap.Config{}, fmt.Errorf("rating scale must be 5, 10, or 100")
+			return csvmap.Config{}, apierror.New(apierror.CSVRatingScale)
 		}
 		cfg.Columns.Rating = m.Columns.Rating
 		cfg.Rating = &csvmap.RatingConfig{Scale: m.RatingScale, Truncate: false}
@@ -230,10 +230,6 @@ func scanCSV(records [][]string) (cols []csvColumnInfo, suggested csvmap.Suggest
 	return cols, suggested
 }
 
-// errCSVAutoNoTitle is returned by resolveCSVAuto when neither a preset nor the
-// header guess can identify a title column, so there is nothing to import.
-var errCSVAutoNoTitle = errors.New("could not auto-detect a column mapping: no title column found. Inspect the file and choose a preset or map the columns explicitly")
-
 // csvAutoResolution is the outcome of the import-time detect-or-guess policy:
 // either a preset matched by header signature, or a data-refined guessed
 // mapping. Config is what csvmap.Parse runs with.
@@ -245,7 +241,7 @@ type csvAutoResolution struct {
 
 // resolveCSVAuto applies the detect-or-guess policy to a parsed CSV:
 // a matching preset wins; otherwise the data-refined GuessColumns mapping is
-// used, or errCSVAutoNoTitle if that yields no title column.
+// used, or a CSVNoTitleDetected error if that yields no title column.
 func resolveCSVAuto(records [][]string) (csvAutoResolution, error) {
 	header := records[0]
 	if d := detectPreset(header); d != nil {
@@ -257,7 +253,7 @@ func resolveCSVAuto(records [][]string) (csvAutoResolution, error) {
 	}
 	_, suggested := scanCSV(records)
 	if strings.TrimSpace(suggested.Columns.Title) == "" {
-		return csvAutoResolution{}, errCSVAutoNoTitle
+		return csvAutoResolution{}, apierror.New(apierror.CSVNoTitleDetected)
 	}
 	cfg, err := buildCSVConfig(suggestedToCSVMapping(suggested))
 	if err != nil {
@@ -309,10 +305,10 @@ func (h *ImportHandler) HandleImportCSVInspect(c *echo.Context) error {
 
 	records, err := csvmap.ReadRecords(body)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "failed to parse CSV: "+err.Error())
+		return apierror.New(apierror.CSVParseFailed, apierror.P("error", err.Error()))
 	}
 	if len(records) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "could not read CSV header")
+		return apierror.New(apierror.CSVEmpty)
 	}
 
 	cols, suggested := scanCSV(records)
@@ -364,14 +360,14 @@ func (h *ImportHandler) HandleImportCSV(c *echo.Context) error {
 		// Auto path: no format and no mapping -> detect a preset, else guess.
 		records, err := csvmap.ReadRecords(body)
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, "failed to parse CSV: "+err.Error())
+			return apierror.New(apierror.CSVParseFailed, apierror.P("error", err.Error()))
 		}
 		if len(records) == 0 {
-			return echo.NewHTTPError(http.StatusBadRequest, "could not read CSV header")
+			return apierror.New(apierror.CSVEmpty)
 		}
 		res, err := resolveCSVAuto(records)
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+			return codedOrBadRequest(err)
 		}
 		cfg = res.Config
 		autoRes = &res
@@ -386,7 +382,7 @@ func (h *ImportHandler) HandleImportCSV(c *echo.Context) error {
 		}
 		built, err := buildCSVConfig(mapping)
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+			return codedOrBadRequest(err)
 		}
 		cfg = built
 	}
@@ -394,12 +390,12 @@ func (h *ImportHandler) HandleImportCSV(c *echo.Context) error {
 	games, err := csvmap.Parse(body, cfg)
 	if err != nil {
 		if errors.Is(err, importmodel.ErrInvalidSignature) {
-			return echo.NewHTTPError(http.StatusBadRequest, "this file does not match the selected format")
+			return apierror.New(apierror.CSVFormatMismatch)
 		}
-		return echo.NewHTTPError(http.StatusBadRequest, "failed to parse CSV: "+err.Error())
+		return apierror.New(apierror.CSVParseFailed, apierror.P("error", err.Error()))
 	}
 	if len(games) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "no games found in file")
+		return apierror.New(apierror.NoGamesInFile)
 	}
 
 	jobID, total, err := h.enqueueImportJob(c.Request().Context(), userID, models.JobSourceCSV, "CSV", games)

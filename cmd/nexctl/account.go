@@ -2,14 +2,22 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/cliauth"
 	"github.com/drzero42/nexorious/internal/clicfg"
 	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/cliui"
+)
+
+// nexctl refuses an empty username or password in the words the API uses.
+var (
+	errUsernameRequired = errors.New(apierror.New(apierror.UsernameRequired).Message())
+	errPasswordRequired = errors.New(apierror.New(apierror.PasswordRequired).Message())
 )
 
 func newAccountCmd() *cobra.Command {
@@ -72,7 +80,7 @@ func runLogin(cmd *cobra.Command, urlFlag, usernameFlag, scope string) error {
 		}
 	}
 	if username == "" {
-		return fmt.Errorf("username is required")
+		return errUsernameRequired
 	}
 
 	password, err := cliui.ReadPassword(in, src, out, fmt.Sprintf("Password for %s@%s: ", username, url))
@@ -80,7 +88,7 @@ func runLogin(cmd *cobra.Command, urlFlag, usernameFlag, scope string) error {
 		return err
 	}
 	if password == "" {
-		return fmt.Errorf("password is required")
+		return errPasswordRequired
 	}
 
 	return cliauth.LoginAndStoreKey(cmd.Context(), out, cliclient.New(url), cfg, name, url, username, password, scope)

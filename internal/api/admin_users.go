@@ -104,10 +104,11 @@ func (h *AdminUsersHandler) RegisterRoutes(g *echo.Group) {
 	g.DELETE("/api/auth/admin/users/:id", h.HandleDelete)
 }
 
-// errorJSON writes a plain {"error":"..."} body with the given status code.
-func errorJSON(c *echo.Context, status int, msg string) error {
-	return c.JSON(status, map[string]string{"error": msg})
-}
+// The shortest username and password an admin may give a user.
+const (
+	minAdminUsernameLen = 3
+	minAdminPasswordLen = 8
+)
 
 // HandleCreate creates a new user. Admin-only.
 func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
@@ -118,16 +119,16 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 
 	username := strings.TrimSpace(req.Username)
 	if username == "" {
-		return errorJSON(c, http.StatusBadRequest, "username is required")
+		return apierror.New(apierror.UsernameRequired).InErrorField()
 	}
-	if len(username) < 3 {
-		return errorJSON(c, http.StatusBadRequest, "username must be at least 3 characters")
+	if len(username) < minAdminUsernameLen {
+		return apierror.New(apierror.UsernameTooShort, apierror.P("min", minAdminUsernameLen)).InErrorField()
 	}
 	if req.Password == "" {
-		return errorJSON(c, http.StatusBadRequest, "password is required")
+		return apierror.New(apierror.PasswordRequired).InErrorField()
 	}
-	if len(req.Password) < 8 {
-		return errorJSON(c, http.StatusBadRequest, "password must be at least 8 characters")
+	if len(req.Password) < minAdminPasswordLen {
+		return apierror.New(apierror.PasswordTooShort, apierror.P("min", minAdminPasswordLen)).InErrorField()
 	}
 
 	ctx := c.Request().Context()
@@ -195,7 +196,7 @@ func (h *AdminUsersHandler) HandleGet(c *echo.Context) error {
 	user, err := h.loadUser(c.Request().Context(), id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return errorJSON(c, http.StatusNotFound, "user not found")
+			return apierror.New(apierror.UserNotFound).InErrorField()
 		}
 		logDBError(c.Request().Context(), "admin get user: scan", err)
 		return apierror.New(apierror.InternalError).InErrorField()
@@ -215,7 +216,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 	user, err := h.loadUser(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return errorJSON(c, http.StatusNotFound, "user not found")
+			return apierror.New(apierror.UserNotFound).InErrorField()
 		}
 		logDBError(ctx, "admin update user: load", err)
 		return apierror.New(apierror.InternalError).InErrorField()
@@ -225,20 +226,20 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 
 	// Self-protection
 	if req.IsActive != nil && !*req.IsActive && id == currentUserID {
-		return errorJSON(c, http.StatusBadRequest, "Cannot deactivate your own account")
+		return apierror.New(apierror.CannotDeactivateSelf).InErrorField()
 	}
 	if req.IsAdmin != nil && !*req.IsAdmin && id == currentUserID {
-		return errorJSON(c, http.StatusBadRequest, "Cannot remove your own admin privileges")
+		return apierror.New(apierror.CannotDemoteSelf).InErrorField()
 	}
 
 	// Apply username change with validation + uniqueness against other rows.
 	if req.Username != nil {
 		newName := strings.TrimSpace(*req.Username)
 		if newName == "" {
-			return errorJSON(c, http.StatusBadRequest, "username is required")
+			return apierror.New(apierror.UsernameRequired).InErrorField()
 		}
-		if len(newName) < 3 {
-			return errorJSON(c, http.StatusBadRequest, "username must be at least 3 characters")
+		if len(newName) < minAdminUsernameLen {
+			return apierror.New(apierror.UsernameTooShort, apierror.P("min", minAdminUsernameLen)).InErrorField()
 		}
 		if newName != user.Username {
 			var existing int
@@ -300,16 +301,16 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 	if req.NewPassword == "" {
-		return errorJSON(c, http.StatusBadRequest, "new password is required")
+		return apierror.New(apierror.NewPasswordRequired).InErrorField()
 	}
-	if len(req.NewPassword) < 8 {
-		return errorJSON(c, http.StatusBadRequest, "new password must be at least 8 characters")
+	if len(req.NewPassword) < minAdminPasswordLen {
+		return apierror.New(apierror.NewPasswordTooShort, apierror.P("min", minAdminPasswordLen)).InErrorField()
 	}
 
 	ctx := c.Request().Context()
 	if _, err := h.loadUser(ctx, id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return errorJSON(c, http.StatusNotFound, "user not found")
+			return apierror.New(apierror.UserNotFound).InErrorField()
 		}
 		logDBError(ctx, "admin reset password: load", err)
 		return apierror.New(apierror.InternalError).InErrorField()
@@ -356,14 +357,14 @@ func (h *AdminUsersHandler) HandleDeletionImpact(c *echo.Context) error {
 	user, err := h.loadUser(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return errorJSON(c, http.StatusNotFound, "user not found")
+			return apierror.New(apierror.UserNotFound).InErrorField()
 		}
 		logDBError(ctx, "admin deletion impact: load", err)
 		return apierror.New(apierror.InternalError).InErrorField()
 	}
 
 	if id == auth.UserIDFromContext(c) {
-		return errorJSON(c, http.StatusBadRequest, "Cannot delete your own account")
+		return apierror.New(apierror.CannotDeleteSelf).InErrorField()
 	}
 
 	type countQuery struct {
@@ -410,14 +411,14 @@ func (h *AdminUsersHandler) HandleDelete(c *echo.Context) error {
 
 	if _, err := h.loadUser(ctx, id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return errorJSON(c, http.StatusNotFound, "user not found")
+			return apierror.New(apierror.UserNotFound).InErrorField()
 		}
 		logDBError(ctx, "admin delete user: load", err)
 		return apierror.New(apierror.InternalError).InErrorField()
 	}
 
 	if id == auth.UserIDFromContext(c) {
-		return errorJSON(c, http.StatusBadRequest, "Cannot delete your own account")
+		return apierror.New(apierror.CannotDeleteSelf).InErrorField()
 	}
 
 	if _, err := h.db.ExecContext(context.WithoutCancel(ctx), `DELETE FROM users WHERE id = ?`, id); err != nil {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/restoremarker"
 )
@@ -28,7 +29,7 @@ import (
 // Errors that refuse a restore before anything was stopped.
 var (
 	// ErrPgDumpUnavailable: a pre-restore backup is wanted and pg_dump is missing.
-	ErrPgDumpUnavailable = errors.New("pg_dump is not available, so no pre-restore backup can be made; install the PostgreSQL client tools to restore")
+	ErrPgDumpUnavailable = errors.New(apierror.New(apierror.PgDumpMissingRestore).Message())
 	// ErrSetupNotPending: a setup-zone restore found users in the database.
 	ErrSetupNotPending = errors.New("restore during setup is only available when no users exist")
 	// ErrSetupCheckFailed: a setup-zone restore could not count the users.

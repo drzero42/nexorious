@@ -78,3 +78,13 @@ func logDBFailure(ctx context.Context, level slog.Level, msg string, err error, 
 	}
 	slog.Log(ctx, level, msg, append(args, logging.Cat(logging.CategoryDB))...)
 }
+
+// codedOrBadRequest answers a refusal worded for the user, such as a sign-in
+// internal/storefront refused or a CSV mapping that cannot be used: the
+// *apierror.Error it is or wraps, or else a 400 with its text.
+func codedOrBadRequest(err error) error {
+	if coded := codedError(err); coded != nil {
+		return coded
+	}
+	return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+}

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -165,13 +164,9 @@ func TestImportNexorious_WrongVersion(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
 	}
-	var resp map[string]string
-	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if !strings.Contains(resp["message"], "2.0") {
-		t.Fatalf("error message = %q, want it to mention version 2.0", resp["message"])
-	}
+	assertErrorBody(t, rec, "unsupported_legacy_export",
+		"Unsupported legacy export (version 1.2). Only Nexorious library format versions 2.0 and 2.1 are supported.",
+		map[string]any{"version": "1.2"})
 }
 
 func TestImportNexorious_EmptyGames(t *testing.T) {
@@ -316,13 +311,8 @@ func TestImportNexorious_RefusesWhenIGDBNotConfigured(t *testing.T) {
 		t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
 	}
 
-	var resp map[string]string
-	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if !strings.Contains(resp["message"], "IGDB") {
-		t.Fatalf("error message = %q, want it to mention IGDB", resp["message"])
-	}
+	assertErrorBody(t, rec, "igdb_needed_for_import",
+		"IGDB must be configured to import a Nexorious collection", map[string]any{"source": "Nexorious"})
 }
 
 // An unregistered source slug has no route — only registry slugs are wired in

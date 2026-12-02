@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/term"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 )
@@ -26,8 +27,8 @@ import (
 const minPasswordLength = 8
 
 var (
-	errUserNotFound     = errors.New("user not found")
-	errPasswordTooShort = fmt.Errorf("password must be at least %d characters", minPasswordLength)
+	errUserNotFound     = errors.New(apierror.New(apierror.UserNotFound).Message())
+	errPasswordTooShort = errors.New(apierror.New(apierror.PasswordTooShort, apierror.P("min", minPasswordLength)).Message())
 )
 
 // resetUserPassword looks up the user by username, validates the new password,
