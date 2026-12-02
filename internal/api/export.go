@@ -52,7 +52,7 @@ func (h *ExportHandler) handleExport(c *echo.Context, source string) error {
 		return dbError(ctx, "export: count games", err)
 	}
 	if count == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "no games to export")
+		return apierror.New(apierror.NoGamesToExport)
 	}
 
 	// The export River job is the Job's dispatch: created with it, in one
@@ -102,7 +102,7 @@ func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 		Scan(ctx)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "job not found")
+			return apierror.New(apierror.JobNotFound)
 		}
 		return dbError(ctx, "export download: load job", err)
 	}
@@ -121,13 +121,13 @@ func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 	}
 
 	if _, err := os.Stat(*job.FilePath); err != nil {
-		return echo.NewHTTPError(http.StatusGone, "export file no longer available")
+		return apierror.New(apierror.ExportFileGone)
 	}
 
 	// Check expiration: completed more than 24 hours ago.
 	if job.CompletedAt != nil && time.Now().After(job.CompletedAt.Add(24*time.Hour)) {
 		_ = os.Remove(*job.FilePath)
-		return echo.NewHTTPError(http.StatusGone, "export file has expired")
+		return apierror.New(apierror.ExportFileExpired)
 	}
 
 	ext := strings.ToLower(filepath.Ext(*job.FilePath))
@@ -144,7 +144,7 @@ func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 	c.Response().Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	f, err := os.Open(*job.FilePath)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusGone, "export file no longer available")
+		return apierror.New(apierror.ExportFileGone)
 	}
 	defer func() { _ = f.Close() }()
 	return c.Stream(http.StatusOK, contentType, f)

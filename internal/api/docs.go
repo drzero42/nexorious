@@ -36,7 +36,7 @@ func NewDocsHandler() *DocsHandler {
 func (h *DocsHandler) HandleGetDoc(c *echo.Context) error {
 	slug := c.Param("slug")
 	if !slugPattern.MatchString(slug) {
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "doc not found"})
+		return apierror.New(apierror.DocNotFound).InErrorField()
 	}
 	if slug == "admin-guide" && !auth.IsAdminFromContext(c) {
 		return apierror.New(apierror.Forbidden).InErrorField()
@@ -44,7 +44,7 @@ func (h *DocsHandler) HandleGetDoc(c *echo.Context) error {
 	data, err := fs.ReadFile(h.fsys, slug+".md")
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return c.JSON(http.StatusNotFound, map[string]string{"error": "doc not found"})
+			return apierror.New(apierror.DocNotFound).InErrorField()
 		}
 		slog.ErrorContext(c.Request().Context(), "read embedded doc", "slug", slug, logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to read doc"})

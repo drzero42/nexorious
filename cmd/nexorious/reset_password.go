@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/term"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 )
@@ -26,7 +27,7 @@ import (
 const minPasswordLength = 8
 
 var (
-	errUserNotFound     = errors.New("user not found")
+	errUserNotFound     = errors.New(apierror.New(apierror.UserNotFound).Message())
 	errPasswordTooShort = fmt.Errorf("password must be at least %d characters", minPasswordLength)
 )
 

@@ -86,7 +86,7 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 	req.Name = name
 	req.URL = strings.TrimSpace(req.URL)
 	if req.URL == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "url is required")
+		return apierror.New(apierror.URLRequired)
 	}
 	ciphertext, err := h.encrypter.Encrypt([]byte(req.URL))
 	if err != nil {
@@ -103,7 +103,7 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 	).Scan(context.WithoutCancel(c.Request().Context()), &out)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
-			return echo.NewHTTPError(http.StatusConflict, "a channel with that name already exists")
+			return apierror.New(apierror.ChannelNameTaken)
 		}
 		return dbWriteError(c.Request().Context(), "failed to create channel", "notifications: create channel failed", err)
 	}
@@ -134,7 +134,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 	if req.URL != nil {
 		url := strings.TrimSpace(*req.URL)
 		if url == "" {
-			return echo.NewHTTPError(http.StatusBadRequest, "url cannot be empty")
+			return apierror.New(apierror.URLEmpty)
 		}
 		ct, err := h.encrypter.Encrypt([]byte(url))
 		if err != nil {
@@ -157,7 +157,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 			return apierror.New(apierror.NotFound)
 		}
 		if db.IsUniqueViolation(err) {
-			return echo.NewHTTPError(http.StatusConflict, "a channel with that name already exists")
+			return apierror.New(apierror.ChannelNameTaken)
 		}
 		return dbWriteError(c.Request().Context(), "failed to update channel", "notifications: update channel failed", err)
 	}
@@ -210,7 +210,7 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	if err := h.sender.Send(c.Request().Context(), string(plain),
 		"Nexorious test notification",
 		"This is a test notification from Nexorious."); err != nil {
-		return echo.NewHTTPError(http.StatusBadGateway, "test send failed: "+err.Error())
+		return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -233,10 +233,10 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	}
 	req.URL = strings.TrimSpace(req.URL)
 	if req.URL == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "url is required")
+		return apierror.New(apierror.URLRequired)
 	}
 	if err := h.sender.Send(c.Request().Context(), req.URL, "Nexorious test notification", "This is a test notification from Nexorious."); err != nil {
-		return echo.NewHTTPError(http.StatusBadGateway, "test send failed: "+err.Error())
+		return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
 	}
 	return c.NoContent(http.StatusNoContent)
 }

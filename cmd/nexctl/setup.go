@@ -192,7 +192,7 @@ func runSetupAdmin(cmd *cobra.Command, username string, passwordStdin, login boo
 			return err
 		}
 		if username == "" {
-			return fmt.Errorf("username is required")
+			return errUsernameRequired
 		}
 	}
 
@@ -257,7 +257,7 @@ func confirmInteractivePassword(read func(label string) (string, error)) (string
 		return "", fmt.Errorf("passwords do not match")
 	}
 	if first == "" {
-		return "", fmt.Errorf("password is required")
+		return "", errPasswordRequired
 	}
 	return first, nil
 }

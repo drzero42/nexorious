@@ -10,6 +10,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/backup"
 )
 
@@ -39,6 +40,40 @@ func TestWriteRestoreResponse_UnexpectedFailureDoesNotLeakCause(t *testing.T) {
 		}
 		if strings.Contains(rec.Body.String(), "/var/lib") {
 			t.Errorf("source %d: body leaks the cause: %s", source, rec.Body.String())
+		}
+	}
+}
+
+// A refusal the admin can act on answers with its code and params, and keeps
+// the fields every restore answer carries, so a client still learns whether
+// the server restarts.
+func TestWriteRestoreResponse_CodedRefusalKeepsRestoreFields(t *testing.T) {
+	refusal := &backup.IncompatibleBackupError{Reason: apierror.New(apierror.BackupTooOld,
+		apierror.P("migration", "20260601000001"), apierror.P("min", "20260612000001"))}
+	rec := httptest.NewRecorder()
+	c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), rec)
+
+	if err := writeRestoreResponse(c, backup.RestoreResult{BackupID: "b-1"}, refusal, restoreUpload); err != nil {
+		t.Fatalf("write response: %v", err)
+	}
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body %q: %v", rec.Body.String(), err)
+	}
+	if body["code"] != "backup_too_old" || body["error"] != refusal.Error() {
+		t.Errorf("body = %s, want code backup_too_old and error %q", rec.Body.String(), refusal.Error())
+	}
+	params, _ := body["params"].(map[string]any)
+	if params["migration"] != "20260601000001" || params["min"] != "20260612000001" {
+		t.Errorf("params = %v, want the backup's and the minimum migration", body["params"])
+	}
+	for _, field := range []string{"restarting", "instance_id", "backup_id"} {
+		if _, ok := body[field]; !ok {
+			t.Errorf("body has no %q: %s", field, rec.Body.String())
 		}
 	}
 }
