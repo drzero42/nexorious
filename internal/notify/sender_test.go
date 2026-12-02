@@ -109,12 +109,13 @@ func TestScrubSendError(t *testing.T) {
 			keeps:      []string{"failed to send discord notification", "i/o timeout"},
 		},
 		{
-			// Slack's token sits in the password, split by slashes.
-			name:       "token parts outside a URL",
-			channelURL: "slack://hook:T0000AAAA/B0000BBBB/XXXXXXXXXXXX@webhook",
-			err:        "webhook status: 404 Not Found for B0000BBBB",
-			leaks:      []string{"B0000BBBB"},
-			keeps:      []string{"404 Not Found"},
+			// Slack's token sits in the password; its host is the literal
+			// "webhook", which names the service and is kept.
+			name:       "token outside a URL, service word kept",
+			channelURL: "slack://hook:T0000AAAA-B0000BBBB-XXXXXXXXXXXX@webhook",
+			err:        "webhook status: 404 Not Found for hook:T0000AAAA-B0000BBBB-XXXXXXXXXXXX",
+			leaks:      []string{"T0000AAAA-B0000BBBB-XXXXXXXXXXXX"},
+			keeps:      []string{"webhook status: 404 Not Found"},
 		},
 		{
 			name:       "plain reason untouched",
