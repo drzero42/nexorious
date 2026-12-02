@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.103.0 (2026-12-02)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: choose the interface language (i18n foundation) by @drzero42 in https://github.com/drzero42/nexorious/pull/1576
+* feat: translate the shell and sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/1582
+* feat: translate games by @drzero42 in https://github.com/drzero42/nexorious/pull/1584
+* feat: translate sync, import and jobs by @drzero42 in https://github.com/drzero42/nexorious/pull/1585
+* feat: translate pools, tags and library health by @drzero42 in https://github.com/drzero42/nexorious/pull/1588
+* feat: translate admin by @drzero42 in https://github.com/drzero42/nexorious/pull/1590
+* feat: translate profile and settings by @drzero42 in https://github.com/drzero42/nexorious/pull/1592
+* feat: translate relative times by @drzero42 in https://github.com/drzero42/nexorious/pull/1593
+* feat: give notification event categories a stable ID by @drzero42 in https://github.com/drzero42/nexorious/pull/1607
+* feat: add Spanish as an interface language by @drzero42 in https://github.com/drzero42/nexorious/pull/1616
+### Bug fixes
+* fix: clear cached data on sign-out by @drzero42 in https://github.com/drzero42/nexorious/pull/1579
+* fix: show sync status changes as ownership labels by @drzero42 in https://github.com/drzero42/nexorious/pull/1587
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.102.0...v0.103.0
+
 ## 0.102.0 (2026-11-30)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
