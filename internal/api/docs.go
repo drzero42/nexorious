@@ -10,6 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/drzero42/nexorious/docs"
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/logging"
 )
@@ -38,7 +39,7 @@ func (h *DocsHandler) HandleGetDoc(c *echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "doc not found"})
 	}
 	if slug == "admin-guide" && !auth.IsAdminFromContext(c) {
-		return c.JSON(http.StatusForbidden, map[string]string{"error": "admin access required"})
+		return apierror.New(apierror.Forbidden).InErrorField()
 	}
 	data, err := fs.ReadFile(h.fsys, slug+".md")
 	if err != nil {

@@ -41,7 +41,9 @@
  *     i18n.t('apiKeys.nameRequired', { ns: 'profile' }) })`.
  * - API errors become display text through `errorText` (`@/api/error-text`),
  *   given the caller's per-action fallback. Keep the failure, not its text,
- *   in state, and call `errorText` when rendering (see `AuthProvider`).
+ *   in state, and call `errorText` when rendering (see `AuthProvider`). An
+ *   error the server sends with a code (internal/apierror) is shown with the
+ *   `errors` namespace's text for that code, keyed by the code.
  * - `components/ui` holds shadcn components with their text converted:
  *   re-adding one with `npx shadcn add` overwrites that, so convert it again.
  *
@@ -62,7 +64,8 @@
  * fails until each namespace has exactly English's keys (plural keys with the
  * language's own plural forms) and each entry keeps English's placeholders and
  * markup. Proper nouns (Nexorious, platform and storefront names, game titles)
- * stay as they are, and server-produced text gets no entries.
+ * stay as they are. Server-produced text gets no entries, apart from the
+ * `errors` namespace: the text for the codes the server's errors carry.
  *
  * Tests load the real English catalog (`src/test/setup.ts`), so text queries
  * match the English strings.

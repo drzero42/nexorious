@@ -1,10 +1,17 @@
 import { config } from '@/lib/env';
 
+/**
+ * A failed API call. `message` is the server's English message; `code` and
+ * `params` are there when the server sent a coded error (internal/apierror),
+ * for `errorText` to look up in the `errors` catalog.
+ */
 export class ApiErrorException extends Error {
   constructor(
     public override message: string,
     public status: number,
     public details?: unknown,
+    public code?: string,
+    public params?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiErrorException';
@@ -66,6 +73,8 @@ async function maybeRedirectForAppState(response: Response): Promise<void> {
 async function handleApiError(response: Response): Promise<never> {
   let errorDetails: unknown;
   let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+  let code: string | undefined;
+  let params: Record<string, unknown> | undefined;
   try {
     errorDetails = await response.json();
     if (typeof errorDetails === 'object' && errorDetails !== null) {
@@ -73,11 +82,15 @@ async function handleApiError(response: Response): Promise<never> {
       if (typeof details.detail === 'string') errorMessage = details.detail;
       else if (typeof details.error === 'string') errorMessage = details.error;
       else if (typeof details.message === 'string') errorMessage = details.message;
+      if (typeof details.code === 'string') code = details.code;
+      if (typeof details.params === 'object' && details.params !== null) {
+        params = details.params as Record<string, unknown>;
+      }
     }
   } catch {
     // use default message
   }
-  throw new ApiErrorException(errorMessage, response.status, errorDetails);
+  throw new ApiErrorException(errorMessage, response.status, errorDetails, code, params);
 }
 
 export async function apiCall(path: string, options: ApiCallOptions = {}): Promise<Response> {

@@ -11,6 +11,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/changelog"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -51,7 +52,7 @@ type unseenResponse struct {
 func (h *ChangelogHandler) HandleGet(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := c.Request().Context()
 
@@ -63,7 +64,7 @@ func (h *ChangelogHandler) HandleGet(c *echo.Context) error {
 	lastSeen, err := h.readLastSeen(ctx, userID)
 	if err != nil {
 		logDBError(ctx, "changelog: read last seen failed", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 
 	var slice []changelog.Entry
@@ -100,7 +101,7 @@ func (h *ChangelogHandler) HandleGet(c *echo.Context) error {
 func (h *ChangelogHandler) HandleUnseen(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := c.Request().Context()
 
@@ -114,13 +115,13 @@ func (h *ChangelogHandler) HandleUnseen(c *echo.Context) error {
 	lastSeen, err := h.readLastSeen(ctx, userID)
 	if err != nil {
 		logDBError(ctx, "changelog: read last seen failed", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 	if lastSeen == "" {
 		// First authenticated encounter: capture the baseline so the user only
 		// sees the indicator on the NEXT release, never a full-history blast.
 		if err := h.setSeen(ctx, userID, h.version); err != nil {
-			return dbWriteError(c.Request().Context(), "database error", "changelog: set baseline seen failed", err)
+			return dbWriteGenericError(c.Request().Context(), "changelog: set baseline seen failed", err)
 		}
 		return c.JSON(http.StatusOK, unseenResponse{HasUnseen: false})
 	}

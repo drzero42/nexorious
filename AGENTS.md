@@ -68,6 +68,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/cliclient/` — the REST client nexctl and MCP share. Holds no business rules: an operation that combines several calls goes in `internal/clientops`.
 - `internal/cliui/`, `internal/cliauth/`, `internal/clicfg/` — nexctl's terminal helpers, the login/setup/migrate orchestration, and its local config file.
 - `internal/api/` — Echo route handlers per domain and the request gates in `router.go`. Handlers translate HTTP to the owning modules, never own rules.
+- `internal/apierror/` — the API error codes the SPA translates, each declared once with its status and English message; a handler answers with one through `apierror.New`. `guard_test.go` fails on a declared message as a string literal elsewhere, and on a code missing from the SPA's English `errors` catalog.
 - `internal/db/` — `migrations/` (SQL, see [Migrations](#essential-workflow)) and `models/` (hand-edited Bun structs).
 - `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), and the `/migrate` handlers.
 - `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration runs while it says restoring.

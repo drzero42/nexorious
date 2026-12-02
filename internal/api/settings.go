@@ -11,6 +11,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/dealregion"
@@ -75,7 +76,7 @@ func toSettingsResponse(s models.UserSettings) settingsResponse {
 func (h *SettingsHandler) HandleGet(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := c.Request().Context()
 
@@ -86,7 +87,7 @@ func (h *SettingsHandler) HandleGet(c *echo.Context) error {
 	}
 	if err != nil {
 		logDBError(ctx, "settings: load failed", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }
@@ -102,13 +103,13 @@ type updateSettingsRequest struct {
 func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := c.Request().Context()
 
 	var req updateSettingsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	now := time.Now().UTC()
@@ -123,7 +124,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		// keep defaults
 	default:
 		logDBError(ctx, "settings: load failed", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 
 	if req.DealRegion != nil {
@@ -163,7 +164,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "settings: save failed", err)
+		return dbWriteGenericError(c.Request().Context(), "settings: save failed", err)
 	}
 	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }

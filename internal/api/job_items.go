@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -28,7 +29,7 @@ func NewJobItemsHandler(db *bun.DB, lc *joblifecycle.Module) *JobItemsHandler {
 func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	itemID := c.Param("id")
@@ -38,7 +39,7 @@ func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 		Scan(c.Request().Context(), &item)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(c.Request().Context(), "get job item: query", err)
 	}
@@ -50,7 +51,7 @@ func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	itemID := c.Param("id")
@@ -71,7 +72,7 @@ func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get job item")
 	}
 	if errors.Is(err, sql.ErrNoRows) || owner.JobUserID != userID {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 	// Retrying the item does not depend on the client still waiting.
 	ctx = context.WithoutCancel(ctx)
@@ -117,7 +118,7 @@ func reviewHTTPError(ctx context.Context, err error, what string) error {
 func (h *JobItemsHandler) HandleResolveItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	itemID := c.Param("id")
 
@@ -145,7 +146,7 @@ func (h *JobItemsHandler) HandleResolveItem(c *echo.Context) error {
 func (h *JobItemsHandler) HandleSkipItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	itemID := c.Param("id")
 
@@ -169,7 +170,7 @@ func (h *JobItemsHandler) loadItemAndJob(ctx context.Context, itemID, userID str
 	if err := h.db.NewRaw(`SELECT * FROM job_items WHERE id = ? AND user_id = ?`, itemID, userID).
 		Scan(ctx, &item); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, echo.NewHTTPError(http.StatusNotFound, "not found")
+			return nil, nil, apierror.New(apierror.NotFound)
 		}
 		return nil, nil, dbError(ctx, "load job item: query item", err)
 	}

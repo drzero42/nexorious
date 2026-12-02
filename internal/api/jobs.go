@@ -16,6 +16,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
@@ -41,7 +42,7 @@ func NewJobsHandler(db *bun.DB, lc *joblifecycle.Module) *JobsHandler {
 func lifecycleHTTPError(ctx context.Context, err error, what string) error {
 	switch {
 	case errors.Is(err, joblifecycle.ErrGone):
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	case errors.Is(err, joblifecycle.ErrJobNotActive):
 		return echo.NewHTTPError(http.StatusConflict, "job is already terminal")
 	case errors.Is(err, joblifecycle.ErrNotRetryable):
@@ -139,7 +140,7 @@ func invalidValue[S ~string](param string, value S, valid []S) error {
 func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	status := models.JobStatus(c.QueryParam("status"))
@@ -227,7 +228,7 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 		progress, err := h.jobItemCounts(jctx, jobs[i].ID)
 		if err != nil {
 			logDBError(jctx, "jobs: fetch item counts failed", err)
-			return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+			return apierror.New(apierror.InternalError)
 		}
 		jobDTOs = append(jobDTOs, toJobResponse(&jobs[i], progress))
 	}
@@ -245,7 +246,7 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 func (h *JobsHandler) HandleJobsSummary(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var result struct {
@@ -272,7 +273,7 @@ func (h *JobsHandler) HandleJobsSummary(c *echo.Context) error {
 func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	type sourceCount struct {
@@ -326,7 +327,7 @@ func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	jobType := c.Param("job_type")
 	if !slices.Contains(models.JobTypes(), jobType) {
@@ -512,7 +513,7 @@ func listChanges(rows []changeRow, bySyncGame bool) changeLists {
 func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := c.Request().Context()
 
@@ -618,7 +619,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	jobID := c.Param("id")
@@ -630,7 +631,7 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 		Scan(ctx)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(ctx, "jobs: get job", err)
 	}
@@ -639,7 +640,7 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 	progress, err := h.jobItemCounts(ctx, job.ID)
 	if err != nil {
 		logDBError(ctx, "jobs: fetch item counts failed", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	return c.JSON(http.StatusOK, toJobResponse(&job, progress))
 }
@@ -648,7 +649,7 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	status := models.JobItemStatus(c.QueryParam("status"))
@@ -664,12 +665,12 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 		Scan(c.Request().Context(), &ownerID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 	if ownerID != userID {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 
 	page := pageNumber(c.QueryParam("page"))
@@ -739,7 +740,7 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	jobID := c.Param("id")
@@ -749,7 +750,7 @@ func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 		Scan(c.Request().Context(), &job)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
@@ -768,7 +769,7 @@ func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	jobID := c.Param("id")
@@ -778,7 +779,7 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 		Scan(c.Request().Context(), &job)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
@@ -800,7 +801,7 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 func (h *JobsHandler) HandleRetryFailed(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	jobID := c.Param("id")
@@ -810,7 +811,7 @@ func (h *JobsHandler) HandleRetryFailed(c *echo.Context) error {
 		Scan(c.Request().Context(), &job)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(c.Request().Context(), "jobs: get job", err)
 	}

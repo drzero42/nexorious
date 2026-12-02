@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/filter"
@@ -56,7 +57,7 @@ type poolResponse struct {
 func (h *PoolsHandler) HandleListPools(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var pools []poolListItem
@@ -92,12 +93,12 @@ type createPoolRequest struct {
 func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req createPoolRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	name, err := validateName(req.Name, 100)
 	if err != nil {
@@ -138,13 +139,13 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 
 	var raw map[string]json.RawMessage
 	if err := json.NewDecoder(c.Request().Body).Decode(&raw); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	q := h.db.NewUpdate().
@@ -192,7 +193,7 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 		Scan(context.WithoutCancel(c.Request().Context()), &pool)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "pool name already exists")
@@ -207,7 +208,7 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 
@@ -221,7 +222,7 @@ func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 		return dbWriteError(c.Request().Context(), "failed to delete pool", "pools: delete: rows affected failed", err)
 	}
 	if rows == 0 {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -236,11 +237,11 @@ type reorderRequest struct {
 func (h *PoolsHandler) HandleReorderPools(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var req reorderRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	ctx := context.WithoutCancel(c.Request().Context())
@@ -307,7 +308,7 @@ type poolMember struct {
 func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 	ctx := c.Request().Context()
@@ -320,7 +321,7 @@ func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 	).Scan(ctx, &pool)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(ctx, "get pool: query pool", err)
 	}
@@ -399,7 +400,7 @@ type poolMembershipResponse struct {
 func (h *PoolsHandler) HandleListGameMemberships(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	userGameID := c.QueryParam("user_game_id")
 	if userGameID == "" {
@@ -414,7 +415,7 @@ func (h *PoolsHandler) HandleListGameMemberships(c *echo.Context) error {
 		return dbError(ctx, "list game memberships: check user game", err)
 	}
 	if !ugOK {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 
 	memberships := []poolMembershipResponse{}
@@ -443,13 +444,13 @@ type addPoolGameRequest struct {
 func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 
 	var req addPoolGameRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if req.UserGameID == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_id is required")
@@ -463,7 +464,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		return dbError(ctx, "add pool game: check pool", err)
 	}
 	if !poolOK {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 
 	// user_game must exist and belong to the user (owned OR wishlisted).
@@ -484,7 +485,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		uuid.NewString(), poolID, req.UserGameID,
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "pools: add game failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: add game failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -502,13 +503,13 @@ type bulkAddPoolGamesRequest struct {
 func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 
 	var req bulkAddPoolGamesRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	ctx := c.Request().Context()
 
@@ -519,7 +520,7 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 		return dbError(ctx, "bulk add pool games: check pool", err)
 	}
 	if !poolOK {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 
 	// Empty set is a no-op success (idempotent semantics).
@@ -538,11 +539,11 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 		poolID, userID, bun.List(req.UserGameIDs),
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "pools: bulk add games failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: bulk add games failed", err)
 	}
 	added, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "pools: bulk add games: rows affected failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: bulk add games: rows affected failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]int64{"added": added})
 }
@@ -551,7 +552,7 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 	userGameID := c.Param("userGameId")
@@ -563,14 +564,14 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 		poolID, userGameID, userID,
 	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "pools: remove game failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: remove game failed", err)
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "database error", "pools: remove game: rows affected failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: remove game: rows affected failed", err)
 	}
 	if rows == 0 {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -582,13 +583,13 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	poolID := c.Param("id")
 
 	var req reorderRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	ctx := c.Request().Context()
 
@@ -599,7 +600,7 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 		return dbError(ctx, "set queue: check pool", err)
 	}
 	if !poolOK {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 
 	err = h.db.RunInTx(context.WithoutCancel(ctx), nil, func(ctx context.Context, tx bun.Tx) error {
@@ -637,7 +638,7 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 		if errors.Is(err, errNotAllMembers) {
 			return echo.NewHTTPError(http.StatusBadRequest, "all ids must already be pool members")
 		}
-		return dbWriteError(c.Request().Context(), "database error", "pools: set queue failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: set queue failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }

@@ -497,14 +497,14 @@ func TestTestURLReturns502OnSendError(t *testing.T) {
 func assertHTTPError(t *testing.T, err error, wantCode int) {
 	t.Helper()
 	if err == nil {
-		t.Fatalf("expected *echo.HTTPError with code %d, got nil", wantCode)
+		t.Fatalf("expected an HTTP error with status %d, got nil", wantCode)
 	}
-	he, ok := err.(*echo.HTTPError)
-	if !ok {
-		t.Fatalf("expected *echo.HTTPError, got %T: %v", err, err)
+	var he echo.HTTPStatusCoder
+	if !errors.As(err, &he) {
+		t.Fatalf("expected an HTTP error, got %T: %v", err, err)
 	}
-	if he.Code != wantCode {
-		t.Fatalf("expected code %d, got %d (%v)", wantCode, he.Code, he.Message)
+	if he.StatusCode() != wantCode {
+		t.Fatalf("expected status %d, got %d (%v)", wantCode, he.StatusCode(), err)
 	}
 }
 

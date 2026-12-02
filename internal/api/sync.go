@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame"
@@ -215,7 +216,7 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 func (h *SyncHandler) disconnectStorefront(c *echo.Context, sf string) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if err := h.connections.Disconnect(context.WithoutCancel(c.Request().Context()), userID, sf); err != nil {
 		slog.ErrorContext(c.Request().Context(), "sync: disconnect failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
@@ -245,7 +246,7 @@ func storefrontParam(c *echo.Context) (string, error) {
 func (h *SyncHandler) serveConnectionStatus(c *echo.Context, sf string, notConnected, credentialsError any, respond func(st storefront.Status) any) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	st, err := h.connections.Status(c.Request().Context(), userID, sf)
@@ -269,7 +270,7 @@ func (h *SyncHandler) serveConnectionStatus(c *echo.Context, sf string, notConne
 func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := c.Request().Context()
 
@@ -313,7 +314,7 @@ func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -346,7 +347,7 @@ func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -357,7 +358,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 		Frequency *string `json:"frequency"`
 	}
 	if err := c.Bind(&body); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 
 	ctx := c.Request().Context()
@@ -402,7 +403,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -433,7 +434,7 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -499,7 +500,7 @@ func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req struct {
@@ -507,7 +508,7 @@ func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 		WebAPIKey string `json:"web_api_key"`
 	}
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 
 	name, err := h.connections.ConnectSteam(c.Request().Context(), userID, req.SteamID, req.WebAPIKey)
@@ -556,14 +557,14 @@ func (h *SyncHandler) HandleGetSteamConnection(c *echo.Context) error {
 func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req struct {
 		NpssoToken string `json:"npsso_token"`
 	}
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 
 	account, err := h.connections.ConnectPlayStationStore(c.Request().Context(), userID, req.NpssoToken)
@@ -604,13 +605,13 @@ func (h *SyncHandler) HandlePlaystationStoreDisconnect(c *echo.Context) error {
 func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var req struct {
 		SessionCookie string `json:"session_cookie"`
 	}
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 
 	err := h.connections.ConnectHumbleBundle(c.Request().Context(), userID, req.SessionCookie)
@@ -654,7 +655,7 @@ const epicGamesStoreNotConfigured = "Epic sync not configured (LEGENDARY_WORK_DI
 func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	// Checked before the body, so an unconfigured server answers 503 to any
 	// request.
@@ -704,7 +705,7 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if err := h.connections.DisconnectEpicGamesStore(c.Request().Context(), userID); err != nil {
 		slog.ErrorContext(c.Request().Context(), "sync: epic disconnect failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryDB))
@@ -718,7 +719,7 @@ func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
 func (h *SyncHandler) HandleGetEpicGamesStoreConnection(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	if !h.connections.EpicGamesStoreConfigured() {
@@ -751,7 +752,7 @@ const amazonGamesNotInstalled = "Amazon Games sync not available (nile not insta
 func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	signIn, err := h.connections.StartAmazonGamesSignIn(c.Request().Context(), userID)
 	switch {
@@ -776,7 +777,7 @@ func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	// Checked before the body, so a server without nile answers 503 to any
 	// request.
@@ -816,7 +817,7 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 // HandleGetAmazonGamesConnection is GET /sync/amazon-games/connection.
 func (h *SyncHandler) HandleGetAmazonGamesConnection(c *echo.Context) error {
 	if auth.UserIDFromContext(c) == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if !h.connections.AmazonGamesConfigured() {
 		// Nothing can sign in or sync without nile, but a sign-in stored earlier
@@ -851,7 +852,7 @@ func (h *SyncHandler) HandleGetAmazonGamesConnection(c *echo.Context) error {
 func (h *SyncHandler) HandleAmazonGamesDisconnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if err := h.connections.DisconnectAmazonGames(c.Request().Context(), userID); err != nil {
 		slog.ErrorContext(c.Request().Context(), "sync: disconnect failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryDB))
@@ -863,7 +864,7 @@ func (h *SyncHandler) HandleAmazonGamesDisconnect(c *echo.Context) error {
 func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	// One row per set of editions, its representative, as the storefront list
@@ -890,7 +891,7 @@ func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {
 func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
@@ -936,10 +937,17 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// isHTTPError reports whether err, or an error it wraps, is an HTTP error a
+// handler answers with as it is: an *echo.HTTPError or a coded
+// *apierror.Error raised inside a transaction.
+func isHTTPError(err error) bool {
+	var he echo.HTTPStatusCoder
+	return errors.As(err, &he)
+}
+
 func skipHTTPError(c *echo.Context, err error, id string) error {
-	var he *echo.HTTPError
-	if errors.As(err, &he) {
-		return he
+	if isHTTPError(err) {
+		return err
 	}
 	slog.ErrorContext(c.Request().Context(), "sync: skip game failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
 	return echo.NewHTTPError(http.StatusInternalServerError, "failed to skip game")
@@ -983,7 +991,7 @@ func skipEditions(ctx context.Context, tx bun.Tx, userID, id, jobID string, only
 func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -1106,7 +1114,7 @@ var externalGameListQuery = syncEditionSets(`eg.user_id = ? AND eg.storefront = 
 func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -1165,7 +1173,7 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	sf, err := storefrontParam(c)
 	if err != nil {
@@ -1214,7 +1222,7 @@ func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var body struct {

@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/logging"
 )
@@ -73,7 +74,7 @@ func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 	})
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "admin reset: transaction failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return errorJSON(c, http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError).InErrorField()
 	}
 	return c.JSON(http.StatusOK, map[string]any{"deleted": deleted})
 }

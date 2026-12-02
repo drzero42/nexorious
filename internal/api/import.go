@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -83,7 +84,7 @@ type nexoriousExport struct {
 func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	// Prerequisite: IGDB must be configured. Each game is re-hydrated from its
@@ -254,7 +255,7 @@ func (h *ImportHandler) handleImportSource(src importsource.Source) echo.Handler
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
 		if userID == "" {
-			return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+			return apierror.New(apierror.Unauthorized)
 		}
 		if err := h.igdbGuard(src.DisplayName); err != nil {
 			return err

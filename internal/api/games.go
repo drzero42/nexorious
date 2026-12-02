@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -161,7 +162,7 @@ func (h *GamesHandler) HandleListGames(c *echo.Context) error {
 	total, err := query.Count(ctx)
 	if err != nil {
 		logDBError(ctx, "games: count failed", err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "database error"})
+		return apierror.New(apierror.DatabaseError).InErrorField()
 	}
 
 	// Every sort column can tie (and release_date/rating_average are nullable),
@@ -174,7 +175,7 @@ func (h *GamesHandler) HandleListGames(c *echo.Context) error {
 	err = query.OrderExpr(orderExpr).Offset(int64(offset)).Limit(int64(perPage)).Scan(ctx, &games)
 	if err != nil {
 		logDBError(ctx, "games: list failed", err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "database error"})
+		return apierror.New(apierror.DatabaseError).InErrorField()
 	}
 	if games == nil {
 		games = []models.Game{}
@@ -212,7 +213,7 @@ func (h *GamesHandler) HandleGetGame(c *echo.Context) error {
 func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 	var req IGDBSearchRequest
 	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 	if req.Query == "" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "query is required"})
@@ -230,7 +231,7 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 	var platformIDs []int
 	if req.ExternalGameID != nil && *req.ExternalGameID != "" {
 		if userID == "" {
-			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+			return apierror.New(apierror.Unauthorized).InErrorField()
 		}
 		var exists bool
 		if err := h.db.NewRaw(
@@ -382,7 +383,7 @@ func (h *GamesHandler) HandleGetIGDBGame(c *echo.Context) error {
 func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	var req IGDBImportRequest
 	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 	if req.IgdbID == 0 {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "igdb_id is required"})
@@ -471,11 +472,11 @@ func (h *GamesHandler) startMaintenanceRefresh(ctx context.Context, userID, jobT
 func (h *GamesHandler) HandleStartMetadataRefreshJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	if !auth.IsAdminFromContext(c) {
-		return echo.NewHTTPError(http.StatusForbidden, "admin access required")
+		return apierror.New(apierror.Forbidden)
 	}
 
 	ctx := c.Request().Context()
@@ -497,10 +498,10 @@ func (h *GamesHandler) HandleStartMetadataRefreshJob(c *echo.Context) error {
 func (h *GamesHandler) HandleStartStoreLinkRefreshJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if !auth.IsAdminFromContext(c) {
-		return echo.NewHTTPError(http.StatusForbidden, "admin access required")
+		return apierror.New(apierror.Forbidden)
 	}
 
 	ctx := c.Request().Context()

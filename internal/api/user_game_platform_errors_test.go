@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/uptrace/bun/driver/pgdriver"
 
 	"github.com/drzero42/nexorious/internal/api"
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/db/models"
 )
 
@@ -208,12 +208,9 @@ func TestPlatformHandlers_DBFailureIs500(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.call()
-			var he *echo.HTTPError
-			if !errors.As(err, &he) {
-				t.Fatalf("expected *echo.HTTPError, got %v", err)
-			}
-			if he.Code != http.StatusInternalServerError {
-				t.Errorf("status = %d, want 500 (%s)", he.Code, fmt.Sprint(he.Message))
+			var ae *apierror.Error
+			if !errors.As(err, &ae) || ae.Code() != apierror.DatabaseError {
+				t.Fatalf("expected the database API error, got %T: %v", err, err)
 			}
 		})
 	}

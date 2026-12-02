@@ -10,6 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/librarysmells"
 	"github.com/drzero42/nexorious/internal/usergame"
@@ -53,7 +54,7 @@ type smellIDsRequest struct {
 func smellsUserID(c *echo.Context) (string, error) {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return "", echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return "", apierror.New(apierror.Unauthorized)
 	}
 	return userID, nil
 }
@@ -154,7 +155,7 @@ func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
 	}
 	var req smellIDsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 	if len(req.UserGameIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
@@ -184,7 +185,7 @@ func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 	}
 	var req smellIDsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 	if len(req.UserGameIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
@@ -225,7 +226,7 @@ func (h *LibrarySmellsHandler) HandleRestore(c *echo.Context) error {
 	}
 	var req smellIDsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+		return apierror.New(apierror.InvalidBody)
 	}
 	if len(req.UserGameIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
