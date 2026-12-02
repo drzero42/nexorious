@@ -185,7 +185,8 @@ func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 }
 
 // HandleTestChannel handles POST /api/notifications/channels/:id/test.
-// It performs a synchronous test send via the channel's decrypted URL.
+// It performs a synchronous test send via the channel's decrypted URL, in the
+// language named by the lang query parameter (English when it is absent).
 func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
@@ -207,9 +208,8 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 		slog.ErrorContext(c.Request().Context(), "notifications: decrypt channel url failed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to decrypt channel url")
 	}
-	if err := h.sender.Send(c.Request().Context(), string(plain),
-		"Nexorious test notification",
-		"This is a test notification from Nexorious."); err != nil {
+	title, body := notify.TestNotification(c.QueryParam("lang"))
+	if err := h.sender.Send(c.Request().Context(), string(plain), title, body); err != nil {
 		return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -221,7 +221,8 @@ type testURLRequest struct {
 
 // HandleTestURL handles POST /api/notifications/test.
 // It sends a test notification to a URL provided in the request body (no save,
-// no encryption needed — it's the user's own URL being tried out).
+// no encryption needed — it's the user's own URL being tried out), in the
+// language named by the lang query parameter (English when it is absent).
 func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
@@ -235,7 +236,8 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	if req.URL == "" {
 		return apierror.New(apierror.URLRequired)
 	}
-	if err := h.sender.Send(c.Request().Context(), req.URL, "Nexorious test notification", "This is a test notification from Nexorious."); err != nil {
+	title, body := notify.TestNotification(c.QueryParam("lang"))
+	if err := h.sender.Send(c.Request().Context(), req.URL, title, body); err != nil {
 		return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
 	}
 	return c.NoContent(http.StatusNoContent)

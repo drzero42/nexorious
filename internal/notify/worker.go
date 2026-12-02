@@ -2,6 +2,8 @@ package notify
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
 
 	"github.com/riverqueue/river"
@@ -35,11 +37,7 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 		return nil
 	}
 
-	title, body, derr := Format(ev.Type, ev.Payload)
-	if derr != nil {
-		slog.WarnContext(ctx, "notify: payload decode failed", "event_id", ev.ID, "type", ev.Type, logging.KeyErr, derr)
-	}
-
+	decodeLogged := false
 	for _, userID := range recipients {
 		// Every line about this recipient's channels carries the recipient.
 		ctx := logging.WithUserID(ctx, userID)
@@ -47,6 +45,15 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 		if err != nil {
 			slog.WarnContext(ctx, "notify: load channels", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			continue
+		}
+		if len(channels) == 0 {
+			continue
+		}
+		// Each recipient reads the event in their own saved language.
+		title, body, derr := Format(w.recipientLanguage(ctx, userID), ev.Type, ev.Payload)
+		if derr != nil && !decodeLogged {
+			decodeLogged = true
+			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", ev.ID, "type", ev.Type, logging.KeyErr, derr)
 		}
 		for _, ch := range channels {
 			plain, cerr := w.Encrypter.Decrypt(ch.EncryptedURL)
@@ -103,6 +110,23 @@ func (w *NotifyWorker) resolveRecipients(ctx context.Context, ev *models.Event) 
 		ids[i] = r.UserID
 	}
 	return ids, nil
+}
+
+// recipientLanguage returns the language saved on the recipient's account,
+// resolved with ResolveLanguage. A recipient with no settings row gets
+// DefaultLanguage; so does one whose language cannot be read, after the error
+// is logged, so the notification is still sent.
+func (w *NotifyWorker) recipientLanguage(ctx context.Context, userID string) string {
+	var saved string
+	err := w.DB.NewRaw(`SELECT language FROM user_settings WHERE user_id = ?`, userID).Scan(ctx, &saved)
+	if errors.Is(err, sql.ErrNoRows) {
+		return DefaultLanguage
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "notify: load recipient language failed; sending in English", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		return DefaultLanguage
+	}
+	return ResolveLanguage(saved)
 }
 
 func (w *NotifyWorker) loadChannels(ctx context.Context, userID string) ([]models.NotificationChannel, error) {

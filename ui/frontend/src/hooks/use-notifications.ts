@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { notificationsApi } from '@/api/notifications';
@@ -55,12 +56,17 @@ export function useDeleteChannel() {
   });
 }
 
+// A test notification is sent in the interface language.
 export function useTestChannel() {
-  return useMutation({ mutationFn: (id: string) => notificationsApi.testChannel(id) });
+  const { i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language;
+  return useMutation({ mutationFn: (id: string) => notificationsApi.testChannel(id, lang) });
 }
 
 export function useTestUrl() {
-  return useMutation({ mutationFn: (url: string) => notificationsApi.testUrl(url) });
+  const { i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language;
+  return useMutation({ mutationFn: (url: string) => notificationsApi.testUrl(url, lang) });
 }
 
 export function usePutSubscriptions() {

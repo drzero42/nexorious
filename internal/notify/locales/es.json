@@ -1,0 +1,73 @@
+{
+  "generic_body": "Se produjo un evento: {{.Type}}",
+  "word_library": "biblioteca",
+  "unknown_error": "error desconocido",
+
+  "sync_failed_title": "Sincronización fallida",
+  "sync_failed_body": "La sincronización de {{.Storefront}} falló: {{.Error}}",
+  "sync_failed_body_fallback": "La sincronización falló.",
+
+  "sync_recovered_title": "La sincronización vuelve a funcionar",
+  "sync_recovered_body": "La sincronización de {{.Storefront}} vuelve a funcionar.",
+  "sync_recovered_body_fallback": "La sincronización de una tienda vuelve a funcionar.",
+
+  "sync_auth_expired_title": "Hay que volver a conectar la tienda",
+  "sync_auth_expired_body": "Tu conexión con {{.Storefront}} ha caducado. Abre los ajustes de sincronización para volver a conectarla.",
+  "sync_auth_expired_body_fallback": "La conexión con una tienda ha caducado. Abre los ajustes de sincronización para volver a conectarla.",
+
+  "sync_completed_title": "Sincronización completada",
+  "sync_completed_body": "La sincronización de {{.Storefront}} se completó correctamente.",
+  "sync_completed_body_fallback": "La sincronización se completó correctamente.",
+
+  "sync_completed_with_errors_title": "Sincronización completada con errores",
+  "sync_completed_with_errors_body": {
+    "one": "La sincronización de {{.Storefront}} terminó con {{.Count}} elemento fallido.",
+    "many": "La sincronización de {{.Storefront}} terminó con {{.Count}} de elementos fallidos.",
+    "other": "La sincronización de {{.Storefront}} terminó con {{.Count}} elementos fallidos."
+  },
+  "sync_completed_with_errors_body_fallback": "La sincronización de {{.Storefront}} terminó con algunos elementos fallidos.",
+
+  "sync_needs_review_title": "La sincronización necesita revisión",
+  "sync_needs_review_body": {
+    "one": "La sincronización de {{.Storefront}} tiene {{.Count}} elemento pendiente de revisión.",
+    "many": "La sincronización de {{.Storefront}} tiene {{.Count}} de elementos pendientes de revisión.",
+    "other": "La sincronización de {{.Storefront}} tiene {{.Count}} elementos pendientes de revisión."
+  },
+  "sync_needs_review_body_fallback": "La sincronización de {{.Storefront}} tiene elementos pendientes de revisión.",
+
+  "sync_diff_title": "Cambios en la biblioteca de juegos",
+  "sync_diff_title_storefront": "Cambios en la biblioteca de {{.Storefront}}",
+  "sync_diff_body_fallback": "Tu biblioteca de juegos ha cambiado.",
+  "sync_diff_added": "Añadidos ({{.Count}}):",
+  "sync_diff_removed": "Eliminados ({{.Count}}):",
+  "sync_diff_no_changes": "Sin cambios.",
+
+  "import_completed_title": "Importación completada",
+  "import_completed_body": "Tu importación terminó correctamente.",
+  "import_failed_title": "Importación fallida",
+  "import_failed_body": "Tu importación falló",
+
+  "export_completed_title": "Exportación completada",
+  "export_completed_body": "Tu exportación está lista.",
+  "export_failed_title": "Exportación fallida",
+  "export_failed_body": "Tu exportación falló",
+
+  "backup_completed_title": "Copia de seguridad completada",
+  "backup_completed_body": "Una copia de seguridad programada se completó correctamente.",
+  "backup_failed_title": "Copia de seguridad fallida",
+  "backup_failed_body": "Una copia de seguridad programada falló",
+
+  "maint_completed_title": "Mantenimiento completado",
+  "maint_completed_body": "Tarea de mantenimiento completada",
+  "maint_failed_title": "Mantenimiento fallido",
+  "maint_failed_body": "La tarea de mantenimiento falló",
+
+  "version_available_title": "Nueva versión disponible",
+  "version_available_body": "Nexorious {{.Available}} está disponible (tu versión: {{.Current}}): {{.URL}}",
+  "version_available_body_fallback": "Hay una versión más reciente de Nexorious disponible.",
+  "version_newer": "una versión más reciente",
+  "version_unknown": "una versión desconocida",
+
+  "test_title": "Notificación de prueba de Nexorious",
+  "test_body": "Esta es una notificación de prueba de Nexorious."
+}

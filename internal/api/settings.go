@@ -31,8 +31,10 @@ var validThemes = map[string]bool{"system": true, "light": true, "dark": true}
 // validLanguage is the shape accepted for language by PATCH /api/settings:
 // "auto", or a two- or three-letter lowercase language code with an optional
 // two-letter uppercase region ("es", "es-MX"). The server checks the shape
-// only; which languages have a translation is the SPA's concern, so adding one
-// needs no server change.
+// only, so a language without translations can be saved. Adding a language
+// means adding it to the SPA's catalogs and to internal/notify/locales, which
+// renders notifications in the saved language; a test fails when the two sets
+// of languages differ.
 var validLanguage = regexp.MustCompile(`^(auto|[a-z]{2,3}(-[A-Z]{2})?)$`)
 
 // SettingsHandler handles /api/settings endpoints.

@@ -30,7 +30,7 @@ describe('eventsApi.list', () => {
 
   it('maps snake_case response to camelCase', async () => {
     vi.mocked(api.get).mockResolvedValue(apiResponse);
-    const res = await eventsApi.list({});
+    const res = await eventsApi.list({}, 'en');
     expect(res.nextCursor).toBe('CURSOR123');
     expect(res.events[0]).toMatchObject({
       id: 'evt-1',
@@ -45,11 +45,19 @@ describe('eventsApi.list', () => {
     vi.mocked(api.get).mockResolvedValue(apiResponse);
     await eventsApi.list(
       { scope: 'admin', type: '', user: 'bob', categoryId: 'backups' },
+      'es',
       'CUR',
       25,
     );
     expect(api.get).toHaveBeenCalledWith('/admin/events', {
-      params: { scope: 'admin', user: 'bob', category_id: 'backups', before: 'CUR', limit: 25 },
+      params: {
+        lang: 'es',
+        scope: 'admin',
+        user: 'bob',
+        category_id: 'backups',
+        before: 'CUR',
+        limit: 25,
+      },
     });
   });
 });

@@ -1,0 +1,71 @@
+{
+  "generic_body": "An event occurred: {{.Type}}",
+  "word_library": "library",
+  "unknown_error": "unknown error",
+
+  "sync_failed_title": "Sync failed",
+  "sync_failed_body": "Your {{.Storefront}} sync failed: {{.Error}}",
+  "sync_failed_body_fallback": "Sync failed.",
+
+  "sync_recovered_title": "Sync working again",
+  "sync_recovered_body": "Your {{.Storefront}} sync is working again.",
+  "sync_recovered_body_fallback": "A storefront sync is working again.",
+
+  "sync_auth_expired_title": "Storefront needs reconnect",
+  "sync_auth_expired_body": "Your {{.Storefront}} connection has expired. Open Sync settings to reconnect.",
+  "sync_auth_expired_body_fallback": "A storefront connection has expired. Open Sync settings to reconnect.",
+
+  "sync_completed_title": "Sync completed",
+  "sync_completed_body": "Your {{.Storefront}} sync completed successfully.",
+  "sync_completed_body_fallback": "Your sync completed successfully.",
+
+  "sync_completed_with_errors_title": "Sync completed with errors",
+  "sync_completed_with_errors_body": {
+    "one": "Your {{.Storefront}} sync finished with {{.Count}} failed item.",
+    "other": "Your {{.Storefront}} sync finished with {{.Count}} failed items."
+  },
+  "sync_completed_with_errors_body_fallback": "Your {{.Storefront}} sync finished with some failed items.",
+
+  "sync_needs_review_title": "Sync needs review",
+  "sync_needs_review_body": {
+    "one": "Your {{.Storefront}} sync has {{.Count}} item needing review.",
+    "other": "Your {{.Storefront}} sync has {{.Count}} items needing review."
+  },
+  "sync_needs_review_body_fallback": "Your {{.Storefront}} sync has items needing review.",
+
+  "sync_diff_title": "Game library changes",
+  "sync_diff_title_storefront": "{{.Storefront}} library changes",
+  "sync_diff_body_fallback": "Your game library changed.",
+  "sync_diff_added": "Added ({{.Count}}):",
+  "sync_diff_removed": "Removed ({{.Count}}):",
+  "sync_diff_no_changes": "No changes.",
+
+  "import_completed_title": "Import completed",
+  "import_completed_body": "Your import finished successfully.",
+  "import_failed_title": "Import failed",
+  "import_failed_body": "Your import failed",
+
+  "export_completed_title": "Export completed",
+  "export_completed_body": "Your export is ready.",
+  "export_failed_title": "Export failed",
+  "export_failed_body": "Your export failed",
+
+  "backup_completed_title": "Backup completed",
+  "backup_completed_body": "A scheduled backup completed successfully.",
+  "backup_failed_title": "Backup failed",
+  "backup_failed_body": "A scheduled backup failed",
+
+  "maint_completed_title": "Maintenance completed",
+  "maint_completed_body": "Maintenance task completed",
+  "maint_failed_title": "Maintenance failed",
+  "maint_failed_body": "Maintenance task failed",
+
+  "version_available_title": "New version available",
+  "version_available_body": "Nexorious {{.Available}} is available (you are running {{.Current}}): {{.URL}}",
+  "version_available_body_fallback": "A newer version of Nexorious is available.",
+  "version_newer": "a newer version",
+  "version_unknown": "an unknown version",
+
+  "test_title": "Nexorious test notification",
+  "test_body": "This is a test notification from Nexorious."
+}
