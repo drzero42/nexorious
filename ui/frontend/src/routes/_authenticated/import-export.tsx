@@ -335,7 +335,7 @@ export function ImportExportPage() {
     try {
       const result =
         slug === 'nexorious' ? await importNexorious(file) : await importFromSource({ slug, file });
-      toast.success(t('importExport.importStarted', { message: result.message }));
+      toast.success(t('importExport.importStarted', { count: result.total_items }));
       setDismissedJobId(null);
     } catch (error) {
       toast.error(errorText(error, t('importExport.importFailed')));
@@ -363,7 +363,7 @@ export function ImportExportPage() {
         format: result.format,
         mapping: result.mapping,
       });
-      toast.success(t('importExport.importStarted', { message: created.message }));
+      toast.success(t('importExport.importStarted', { count: created.total_items }));
       setCsvDialogOpen(false);
       setDismissedJobId(null);
     } catch (error) {
@@ -376,7 +376,7 @@ export function ImportExportPage() {
 
     try {
       const result = await exportCollection(format);
-      toast.success(t('importExport.exportStarted', { message: result.message }));
+      toast.success(t('importExport.exportStarted', { count: result.estimated_items }));
       // Reset dismissed job; the mutation optimistically marks the job active.
       setDismissedJobId(null);
     } catch (error) {
@@ -426,7 +426,11 @@ export function ImportExportPage() {
 
     try {
       const result = await retryFailedItems(activeJob.id);
-      toast.success(result.message);
+      toast.success(
+        result.retriedCount === 0
+          ? t('jobs.items.nothingToRetry')
+          : t('jobs.items.retrying', { count: result.retriedCount }),
+      );
     } catch (error) {
       toast.error(errorText(error, t('importExport.retryFailedItems')));
     }

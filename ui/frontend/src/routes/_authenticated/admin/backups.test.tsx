@@ -34,6 +34,11 @@ vi.mock('@/lib/server-restart', async (importOriginal) => {
 
 const assign = vi.fn();
 
+// What the server writes is English for other clients; the SPA never shows it.
+const SERVER_TEXT = 'server-written sentence';
+const RESTORED =
+  'Restore completed from bk-1. The server is restarting; log in again once it is back.';
+
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
@@ -82,18 +87,48 @@ describe('BackupPage restore', () => {
   it('waits for the new server after a success, then loads /login with the outcome kept', async () => {
     vi.mocked(backupApi.restoreBackup).mockResolvedValue({
       success: true,
-      message: 'Restore completed from bk-1.',
+      message: SERVER_TEXT,
       restarting: true,
       instance_id: 'old',
+      backup_id: 'bk-1',
     });
     await restoreBk1();
 
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/login'));
     expect(serverRestart.waitForNewInstance).toHaveBeenCalledWith('old');
-    expect(takeRestoreOutcome()).toEqual({
-      kind: 'success',
-      message: 'Restore completed from bk-1.',
+    expect(takeRestoreOutcome()).toEqual({ kind: 'success', message: RESTORED });
+  });
+
+  it('keeps its own warning, not the server text, when the migration failed', async () => {
+    vi.mocked(backupApi.restoreBackup).mockResolvedValue({
+      success: true,
+      message: SERVER_TEXT,
+      restarting: true,
+      instance_id: 'old',
+      backup_id: 'bk-1',
+      migration_error: SERVER_TEXT,
     });
+    await restoreBk1();
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/login'));
+    const outcome = takeRestoreOutcome();
+    expect(outcome?.kind).toBe('success');
+    expect(outcome?.message).toMatch(/^Restore completed from bk-1\. .*could not be migrated/);
+    expect(outcome?.message).not.toContain(SERVER_TEXT);
+  });
+
+  it('shows its own text for a success without a restart', async () => {
+    vi.mocked(backupApi.restoreBackup).mockResolvedValue({
+      success: true,
+      message: SERVER_TEXT,
+      restarting: false,
+      instance_id: 'old',
+      backup_id: 'bk-1',
+    });
+    await restoreBk1();
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(RESTORED));
+    expect(serverRestart.waitForNewInstance).not.toHaveBeenCalled();
   });
 
   it('waits after a failure that restarts, and keeps the error', async () => {
@@ -140,7 +175,7 @@ describe('BackupPage restore', () => {
   it('offers a reload when the server does not come back', async () => {
     vi.mocked(backupApi.restoreBackup).mockResolvedValue({
       success: true,
-      message: 'Restore completed from bk-1.',
+      message: SERVER_TEXT,
       restarting: true,
       instance_id: 'old',
     });

@@ -1,10 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { JobType, JobSource, JobStatus } from '@/types';
 import { ImportExportPage } from './import-export';
 
 // Mutable holder for the active job the mocked hooks return (vi.mock is hoisted).
-const h = vi.hoisted(() => ({ job: undefined as unknown }));
+const h = vi.hoisted(() => ({
+  job: undefined as unknown,
+  // Whether an import is running; the import and export buttons are disabled then.
+  active: true,
+  importNexorious: vi.fn(),
+  exportCollection: vi.fn(),
+  retryFailedItems: vi.fn(),
+}));
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => () => ({}),
@@ -28,7 +41,7 @@ vi.mock('@/components/jobs', () => ({
 }));
 
 vi.mock('@/hooks', () => ({
-  useImportNexorious: () => ({ mutateAsync: vi.fn() }),
+  useImportNexorious: () => ({ mutateAsync: h.importNexorious }),
   useImportSource: () => ({ mutateAsync: vi.fn() }),
   useInspectCsv: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useImportCsv: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -43,18 +56,18 @@ vi.mock('@/hooks', () => ({
       },
     ],
   }),
-  useExportCollection: () => ({ mutateAsync: vi.fn() }),
+  useExportCollection: () => ({ mutateAsync: h.exportCollection }),
   useJob: (id?: string) => ({ data: id === 'job1' ? h.job : undefined }),
   useJobTypeStatus: (type: JobType) => ({
     data:
-      type === JobType.IMPORT
+      type === JobType.IMPORT && h.active
         ? { isActive: true, activeJobId: 'job1', lastCompletedJobId: null, lastCompletedAt: null }
         : undefined,
   }),
   useJobCompletionEffect: () => {},
   useCancelJob: () => ({ mutate: vi.fn(), isPending: false }),
   useDownloadExport: () => ({ mutate: vi.fn(), isPending: false }),
-  useRetryFailedItems: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRetryFailedItems: () => ({ mutateAsync: h.retryFailedItems, isPending: false }),
   jobsKeys: {
     lists: () => ['lists'],
     recents: () => ['recents'],
@@ -191,5 +204,68 @@ describe('ImportExportPage auto-dismiss on clean completion', () => {
     h.job = makeTerminalJob({ status: JobStatus.FAILED, failed: 0 });
     render(<ImportExportPage />);
     expect(screen.getByTestId('job-progress-card')).toBeInTheDocument();
+  });
+});
+
+// The server's message is English for other clients; the page says what
+// happened in its own words, with the count from the response.
+describe('ImportExportPage success toasts', () => {
+  const SERVER_TEXT = 'server-written sentence';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.job = undefined;
+    h.active = false;
+  });
+
+  it('says how many games an import started with', async () => {
+    h.importNexorious.mockResolvedValue({
+      job_id: 'job1',
+      source: 'nexorious',
+      status: 'processing',
+      message: SERVER_TEXT,
+      total_items: 7,
+    });
+    const { container } = render(<ImportExportPage />);
+    const input = container.querySelector<HTMLInputElement>(
+      'input[accept=".json,application/json"]',
+    );
+    await userEvent.upload(input!, new File(['{}'], 'export.json', { type: 'application/json' }));
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Import started with 7 games'),
+    );
+  });
+
+  it('says how many games an export started with', async () => {
+    h.exportCollection.mockResolvedValue({
+      job_id: 'job2',
+      status: 'processing',
+      message: SERVER_TEXT,
+      estimated_items: 1,
+    });
+    render(<ImportExportPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Export JSON' }));
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Export started with 1 game'),
+    );
+  });
+
+  it.each([
+    [2, 'Retrying 2 failed items'],
+    [0, 'No failed items to retry'],
+  ])('says what a retry of %i items did', async (count, text) => {
+    h.active = true;
+    h.job = makeTerminalJob({ status: JobStatus.COMPLETED, failed: 2 });
+    h.retryFailedItems.mockResolvedValue({
+      success: true,
+      message: SERVER_TEXT,
+      retriedCount: count,
+    });
+    render(<ImportExportPage />);
+    await userEvent.click(screen.getByText('Retry Failed'));
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(text));
   });
 });

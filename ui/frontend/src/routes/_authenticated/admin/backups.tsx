@@ -257,8 +257,8 @@ export function BackupPage() {
   const handleCreateBackup = async () => {
     try {
       setIsCreatingBackup(true);
-      const result = await backupApi.createBackup();
-      toast.success(result.message);
+      await backupApi.createBackup();
+      toast.success(t('backups.created'));
       // Reload backups list after a short delay (config is unaffected by create)
       setTimeout(() => void loadBackups(), 2000);
     } catch (err) {
@@ -299,6 +299,13 @@ export function BackupPage() {
     }
   };
 
+  // The server's message and migration_error are English; the field only
+  // tells that the migration failed, and the text is the SPA's own.
+  const restoredText = (result: RestoreResponse) => {
+    const message = t('backups.restored', { backupId: result.backup_id ?? '' });
+    return result.migration_error ? t('backups.restoreMigrationWarning', { message }) : message;
+  };
+
   // Runs one restore. A restore that has started ends with the server
   // restarting (#1341), on success and on failure, so the outcome is shown
   // while waiting for the new server and again after the page loads afresh.
@@ -324,7 +331,7 @@ export function BackupPage() {
       if (error !== undefined || !result) {
         toast.error(errorMessage);
       } else {
-        toast.success(result.message);
+        toast.success(restoredText(result));
         void loadConfig();
         void loadBackups();
       }
@@ -338,10 +345,7 @@ export function BackupPage() {
     // root route, which knows nothing of this action's failure.
     let outcome: RestoreOutcome;
     if (result) {
-      const message = result.migration_error
-        ? t('backups.restoreWarning', { message: result.message, error: result.migration_error })
-        : result.message;
-      outcome = { kind: 'success', message };
+      outcome = { kind: 'success', message: restoredText(result) };
     } else if (body) {
       outcome = { kind: 'error', message: errorMessage };
     } else {
