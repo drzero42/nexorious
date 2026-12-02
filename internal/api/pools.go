@@ -485,7 +485,7 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 		uuid.NewString(), poolID, req.UserGameID,
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteFailure(c.Request().Context(), "pools: add game failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: add game failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -539,11 +539,11 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 		poolID, userID, bun.List(req.UserGameIDs),
 	).Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteFailure(c.Request().Context(), "pools: bulk add games failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: bulk add games failed", err)
 	}
 	added, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteFailure(c.Request().Context(), "pools: bulk add games: rows affected failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: bulk add games: rows affected failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]int64{"added": added})
 }
@@ -564,11 +564,11 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 		poolID, userGameID, userID,
 	).Exec(context.WithoutCancel(c.Request().Context()))
 	if err != nil {
-		return dbWriteFailure(c.Request().Context(), "pools: remove game failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: remove game failed", err)
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return dbWriteFailure(c.Request().Context(), "pools: remove game: rows affected failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: remove game: rows affected failed", err)
 	}
 	if rows == 0 {
 		return apierror.New(apierror.NotFound)
@@ -638,7 +638,7 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 		if errors.Is(err, errNotAllMembers) {
 			return echo.NewHTTPError(http.StatusBadRequest, "all ids must already be pool members")
 		}
-		return dbWriteFailure(c.Request().Context(), "pools: set queue failed", err)
+		return dbWriteGenericError(c.Request().Context(), "pools: set queue failed", err)
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }

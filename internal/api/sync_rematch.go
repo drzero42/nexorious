@@ -112,9 +112,7 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 		})
 	}
 	if err != nil {
-		// An HTTP error (coded or not) raised inside the transaction is the answer.
-		var he echo.HTTPStatusCoder
-		if errors.As(err, &he) {
+		if isHTTPError(err) {
 			return err
 		}
 		slog.ErrorContext(reqCtx, "sync: rematch failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
@@ -238,9 +236,7 @@ func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 		return err
 	})
 	if err != nil {
-		// An HTTP error (coded or not) raised inside the transaction is the answer.
-		var he echo.HTTPStatusCoder
-		if errors.As(err, &he) {
+		if isHTTPError(err) {
 			return err
 		}
 		slog.ErrorContext(reqCtx, "sync: unskip failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))

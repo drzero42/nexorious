@@ -36,7 +36,7 @@ func warnDBError(ctx context.Context, msg string, err error, args ...any) {
 
 // dbWriteError logs a failed database write in a handler and returns the 500
 // the handler sends, with public as its message. A write whose failure is
-// reported as the generic database error uses dbWriteFailure instead, so it
+// reported as the generic database error uses dbWriteGenericError instead, so it
 // carries that error's code. The write ran detached from
 // the request, so a client that went away is not the cause and, unlike
 // logDBError, it always logs at Error. Pass the request's ctx, not the
@@ -47,8 +47,8 @@ func dbWriteError(ctx context.Context, public, msg string, err error, args ...an
 	return echo.NewHTTPError(http.StatusInternalServerError, public)
 }
 
-// dbWriteFailure is dbWriteError answering with the generic database error.
-func dbWriteFailure(ctx context.Context, msg string, err error, args ...any) error {
+// dbWriteGenericError is dbWriteError answering with the generic database error.
+func dbWriteGenericError(ctx context.Context, msg string, err error, args ...any) error {
 	logDBWriteError(ctx, msg, err, args...)
 	return apierror.New(apierror.DatabaseError)
 }

@@ -121,7 +121,7 @@ func (h *ChangelogHandler) HandleUnseen(c *echo.Context) error {
 		// First authenticated encounter: capture the baseline so the user only
 		// sees the indicator on the NEXT release, never a full-history blast.
 		if err := h.setSeen(ctx, userID, h.version); err != nil {
-			return dbWriteFailure(c.Request().Context(), "changelog: set baseline seen failed", err)
+			return dbWriteGenericError(c.Request().Context(), "changelog: set baseline seen failed", err)
 		}
 		return c.JSON(http.StatusOK, unseenResponse{HasUnseen: false})
 	}

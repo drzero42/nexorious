@@ -937,10 +937,16 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
-func skipHTTPError(c *echo.Context, err error, id string) error {
-	// An HTTP error (coded or not) raised inside the transaction is the answer.
+// isHTTPError reports whether err, or an error it wraps, is an HTTP error a
+// handler answers with as it is: an *echo.HTTPError or a coded
+// *apierror.Error raised inside a transaction.
+func isHTTPError(err error) bool {
 	var he echo.HTTPStatusCoder
-	if errors.As(err, &he) {
+	return errors.As(err, &he)
+}
+
+func skipHTTPError(c *echo.Context, err error, id string) error {
+	if isHTTPError(err) {
 		return err
 	}
 	slog.ErrorContext(c.Request().Context(), "sync: skip game failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))

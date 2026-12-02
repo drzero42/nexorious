@@ -14,6 +14,10 @@ describe('errorText', () => {
   beforeAll(() => {
     i18n.addResource('en', 'errors', CODE, '{{count}} games are already in {{pool}}');
     i18n.addResource('es', 'errors', CODE, '{{count}} juegos ya están en {{pool}}');
+    i18n.addResource('en', 'errors', 'test_removed_one', 'Removed {{count}} game');
+    i18n.addResource('en', 'errors', 'test_removed_other', 'Removed {{count}} games');
+    i18n.addResource('en', 'errors', 'test_in_language', 'Not available in {{lng}}');
+    i18n.addResource('es', 'errors', 'test_in_language', 'No disponible en {{lng}}');
   });
 
   afterEach(async () => {
@@ -29,6 +33,18 @@ describe('errorText', () => {
     expect(errorText(coded, 'fallback')).toBe('3 games are already in Backlog');
     await i18n.changeLanguage('es');
     expect(errorText(coded, 'fallback')).toBe('3 juegos ya están en Backlog');
+  });
+
+  it('picks the plural form from a count param', () => {
+    const err = (count: number) =>
+      new ApiErrorException('removed', 200, undefined, 'test_removed', { count });
+    expect(errorText(err(1), 'fallback')).toBe('Removed 1 game');
+    expect(errorText(err(4), 'fallback')).toBe('Removed 4 games');
+  });
+
+  it('fills a param named like an i18next option without acting on it', () => {
+    const err = new ApiErrorException('x', 400, undefined, 'test_in_language', { lng: 'es' });
+    expect(errorText(err, 'fallback')).toBe('Not available in es');
   });
 
   it('shows the catalog text of a generic code over the server message', async () => {

@@ -164,7 +164,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		return dbWriteFailure(c.Request().Context(), "settings: save failed", err)
+		return dbWriteGenericError(c.Request().Context(), "settings: save failed", err)
 	}
 	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }

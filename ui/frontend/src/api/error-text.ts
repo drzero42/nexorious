@@ -11,7 +11,15 @@ import { ApiErrorException } from './client';
  */
 export function errorText(err: unknown, fallback: string): string {
   if (err instanceof ApiErrorException && err.code) {
-    const options = { ...err.params, ns: 'errors' } as const;
+    // The params go under `replace`, so a param named like an i18next option
+    // (`lng`, `context`, `ns`) only fills its placeholder; `count` is passed
+    // as the option too, so it picks the plural form.
+    const params = err.params ?? {};
+    const options = {
+      ns: 'errors',
+      replace: params,
+      ...(typeof params.count === 'number' ? { count: params.count } : {}),
+    } as const;
     if (i18n.exists(err.code, options)) {
       return i18n.t(err.code as never, options) as string;
     }
