@@ -42,6 +42,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -141,8 +142,10 @@ type Kind struct {
 	DispatchArgs func(job *models.Job) (river.JobArgs, error)
 	// DispatchLostMessage is the error recovery fails a Job with when its
 	// dispatch is not done, has no live owner, and cannot be run again
-	// (DispatchArgs is nil). Empty means a generic message.
+	// (DispatchArgs is nil), and DispatchLostCode its code. An empty
+	// message means a generic message and code.
 	DispatchLostMessage string
+	DispatchLostCode    jobfailure.Code
 	// DuplicateKey returns the Job's duplicate key; ok=false means Jobs of
 	// the kind are never duplicates.
 	DuplicateKey func(job *models.Job) (key DupKey, ok bool)

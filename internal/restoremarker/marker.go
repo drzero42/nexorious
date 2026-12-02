@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/uptrace/bun"
 )
@@ -155,7 +156,7 @@ func Clear(ctx context.Context, db *bun.DB) (bool, error) {
 		}
 		// The Job lifecycle module is the one writer of Job and item status,
 		// also here; it queues no ending effects for a restore.
-		if err := joblifecycle.FailAllAfterRestore(ctx, tx, InterruptedMessage); err != nil {
+		if err := joblifecycle.FailAllAfterRestore(ctx, tx, InterruptedMessage, jobfailure.InterruptedByRestore); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM nexorious_restore.marker`); err != nil {

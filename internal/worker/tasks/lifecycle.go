@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -113,6 +114,7 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 			return ImportItemArgs{JobItemID: it.ID}, nil
 		},
 		DispatchLostMessage: msgImportUploadLost,
+		DispatchLostCode:    jobfailure.ImportUploadLost,
 		DuplicateKey:        importDuplicateKey,
 		HasEffects:          importHasEffects,
 		Effects:             importEffects,
@@ -133,6 +135,7 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 			return ImportMatchArgs{JobItemID: it.ID}, nil
 		},
 		DispatchLostMessage: msgImportUploadLost,
+		DispatchLostCode:    jobfailure.ImportUploadLost,
 		DuplicateKey:        importDuplicateKey,
 		HasEffects:          importHasEffects,
 		Effects:             importEffects,
@@ -251,10 +254,11 @@ func loadOwnedItem(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, ite
 	return ctx, &it, false, nil
 }
 
-// failItem fails an item its worker owns, with msg.
-func failItem(ctx context.Context, lc *joblifecycle.Module, itemID string, riverJobID int64, msg string) error {
+// failItem fails an item its worker owns, with msg and its reason (the zero
+// Reason for a failure without a code).
+func failItem(ctx context.Context, lc *joblifecycle.Module, itemID string, riverJobID int64, msg string, reason jobfailure.Reason) error {
 	return exitOrRetry(ctx, lc.EndItem(ctx, itemID, riverJobID, joblifecycle.ItemResult{
-		Status: models.JobItemStatusFailed, Message: msg,
+		Status: models.JobItemStatusFailed, Message: msg, Reason: reason,
 	}))
 }
 

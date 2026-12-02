@@ -96,5 +96,19 @@
   "test_send_failed": "The test notification could not be sent: {{error}}",
   "invalid_schedule_time": "Enter a valid time for the backup schedule.",
   "no_usable_games": "The file has no game records that can be imported.",
-  "backup_damaged_detail": "The backup archive is damaged or incomplete ({{detail}})."
+  "backup_damaged_detail": "The backup archive is damaged or incomplete ({{detail}}).",
+  "sync_config_missing": "The sync settings for this storefront were not found. Set up the storefront again, then start the sync.",
+  "storefront_credentials_rejected": "The storefront did not accept the saved sign-in. Connect the storefront again.",
+  "steam_library_incomplete": "Steam returned an incomplete library. Check that Game details on your Steam profile are set to Public, then try again.",
+  "empty_library_fetch_one": "The storefront returned an empty library while {{count}} game is known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
+  "empty_library_fetch_other": "The storefront returned an empty library while {{count}} games are known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
+  "external_game_removed": "The game was removed while the sync was running.",
+  "game_removed": "The game was removed while its metadata was being refreshed.",
+  "job_item_gave_up": "The work on this item failed on every attempt.",
+  "job_item_no_result": "The work on this item stopped without a result.",
+  "job_dispatch_gave_up": "The job was interrupted: its work failed on every attempt.",
+  "job_dispatch_not_done": "The job was interrupted before it was done.",
+  "job_interrupted": "The job was interrupted. Start it again.",
+  "import_upload_lost": "The import was interrupted while the upload was being read. Start the import again.",
+  "interrupted_by_restore": "The job was interrupted by a backup restore."
 }

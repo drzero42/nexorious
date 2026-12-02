@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { i18n } from '@/i18n';
 import userEvent from '@testing-library/user-event';
 import { JobCard } from './job-card';
 import type { Job } from '@/types';
@@ -46,6 +47,8 @@ const mockJob: Job = {
   },
   totalItems: 100,
   errorMessage: null,
+  errorCode: null,
+  errorParams: null,
   filePath: null,
   createdAt: '2025-01-01T00:00:00Z',
   startedAt: '2025-01-01T00:01:00Z',
@@ -222,5 +225,30 @@ describe('JobCard', () => {
 
       expect(screen.getByText(expected)).toBeInTheDocument();
     });
+  });
+});
+
+describe('JobCard failure text', () => {
+  it('shows a coded failure in the interface language and follows a change of it', async () => {
+    const job: Job = {
+      ...mockFailedJob,
+      errorMessage: 'interrupted by a restore',
+      errorCode: 'interrupted_by_restore',
+    };
+    render(<JobCard job={job} />);
+    expect(screen.getByText('The job was interrupted by a backup restore.')).toBeInTheDocument();
+    try {
+      await act(() => i18n.changeLanguage('es'));
+      expect(
+        screen.getByText('La tarea se interrumpió por la restauración de una copia de seguridad.'),
+      ).toBeInTheDocument();
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
+  });
+
+  it('shows a failure without a code as the server wrote it', () => {
+    render(<JobCard job={mockFailedJob} />);
+    expect(screen.getByText('Connection timed out')).toBeInTheDocument();
   });
 });

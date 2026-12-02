@@ -28,6 +28,8 @@ const processingJob: Job = {
   },
   totalItems: 100,
   errorMessage: null,
+  errorCode: null,
+  errorParams: null,
   filePath: null,
   createdAt: '2025-01-01T00:00:00Z',
   startedAt: '2025-01-01T00:01:00Z',

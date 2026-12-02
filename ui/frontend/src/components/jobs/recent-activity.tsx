@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { useFailureText } from '@/hooks/use-failure-text';
 import { useJobLabels } from '@/hooks/use-job-labels';
 import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -197,6 +198,7 @@ function JobActivityItem({
 }) {
   const showBreakdown = hasChangeRows(job);
   const { t } = useTranslation('sync');
+  const failureText = useFailureText();
   const jobSourceLabel = useJobSourceLabel();
   const { jobTypeLabel, jobStatusLabel } = useJobLabels();
   const { formatRelativeTime } = useDateFormat();
@@ -255,7 +257,7 @@ function JobActivityItem({
           <div className="border-t p-3 bg-muted/30">
             {job.errorMessage && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive mb-3">
-                {job.errorMessage}
+                {failureText(job)}
               </div>
             )}
             {isCompletedExport(job) ? (

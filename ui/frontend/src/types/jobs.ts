@@ -79,6 +79,9 @@ export interface Job {
   progress: JobProgress;
   totalItems: number;
   errorMessage: string | null;
+  /** The failure's code in the `errors` catalog; null for a failure without one. */
+  errorCode: string | null;
+  errorParams: Record<string, unknown> | null;
   filePath: string | null;
   createdAt: string;
   startedAt: string | null;
@@ -119,6 +122,9 @@ export interface JobItem {
   sourceTitle: string;
   status: JobItemStatus;
   errorMessage: string | null;
+  /** The failure's code in the `errors` catalog; null for a failure without one. */
+  errorCode: string | null;
+  errorParams: Record<string, unknown> | null;
   resultGameTitle: string | null;
   resultIgdbId: number | null;
   resultUserGameId: string | null;
@@ -194,6 +200,9 @@ export interface RecentJobDetail {
   createdAt: string;
   completedAt: string | null;
   errorMessage: string | null;
+  /** The failure's code in the `errors` catalog; null for a failure without one. */
+  errorCode: string | null;
+  errorParams: Record<string, unknown> | null;
   totalItems: number;
   completedCount: number;
   skippedCount: number;

@@ -219,6 +219,66 @@ func TestGetJob(t *testing.T) {
 	}
 }
 
+// A failure's code and params are returned next to its message, for the Job
+// and for its items; both are null for a failure without a code.
+func TestGetJob_FailureCodes(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEchoWithPool(t, testDB)
+	userID, token := setupTagUser(t, testDB, e, "jobs-codes")
+	ctx := context.Background()
+
+	insertJob(t, testDB, "job-codes", userID, "sync", "gog", "failed")
+	insertJobItem(t, testDB, "item-coded", "job-codes", userID, "k1", "Coded", "failed")
+	insertJobItem(t, testDB, "item-raw", "job-codes", userID, "k2", "Raw", "failed")
+	for _, q := range []string{
+		`UPDATE jobs SET error_message = 'the storefront returned an empty library while 3 games are known', error_code = 'empty_library_fetch', error_params = '{"count": 3}' WHERE id = 'job-codes'`,
+		`UPDATE job_items SET error_message = 'external game not found', error_code = 'external_game_removed' WHERE id = 'item-coded'`,
+		`UPDATE job_items SET error_message = 'parse payload: boom' WHERE id = 'item-raw'`,
+	} {
+		if _, err := testDB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rec := getAuth(t, e, "/api/jobs/job-codes", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get job: %d %s", rec.Code, rec.Body.String())
+	}
+	var job map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &job); err != nil {
+		t.Fatal(err)
+	}
+	params, _ := job["error_params"].(map[string]any)
+	if job["error_code"] != "empty_library_fetch" || params["count"] != float64(3) {
+		t.Errorf("job error_code = %v, error_params = %v", job["error_code"], job["error_params"])
+	}
+
+	rec = getAuth(t, e, "/api/jobs/job-codes/items", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get items: %d %s", rec.Code, rec.Body.String())
+	}
+	var list struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]map[string]any{}
+	for _, it := range list.Items {
+		got[it["id"].(string)] = it
+	}
+	if c := got["item-coded"]["error_code"]; c != "external_game_removed" {
+		t.Errorf("coded item error_code = %v", c)
+	}
+	raw := got["item-raw"]
+	if v, ok := raw["error_code"]; !ok || v != nil {
+		t.Errorf("raw item error_code = %v (present %v), want null", v, ok)
+	}
+	if v, ok := raw["error_params"]; !ok || v != nil {
+		t.Errorf("raw item error_params = %v (present %v), want null", v, ok)
+	}
+}
+
 // ─── TestGetJob_WrongOwner ────────────────────────────────────────────────────
 
 func TestGetJob_WrongOwner(t *testing.T) {

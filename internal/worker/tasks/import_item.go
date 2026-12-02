@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
@@ -147,7 +148,7 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 	if done || err != nil {
 		return err
 	}
-	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg) }
+	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, msg, jobfailure.Reason{}) }
 
 	var wrapper struct {
 		Data importGameData `json:"data"`

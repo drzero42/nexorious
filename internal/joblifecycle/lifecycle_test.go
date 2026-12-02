@@ -13,6 +13,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 )
 
 // ── A fake kind ──────────────────────────────────────────────────────────────
@@ -472,6 +473,55 @@ func TestFailByDispatchOwner(t *testing.T) {
 	}
 }
 
+// A failure's code and params are stored next to its message, a failure
+// without a code stores neither, and a retry clears them with the message.
+func TestFailureReasonStoredAndClearedOnRetry(t *testing.T) {
+	m, _ := newTestModule(t)
+	ctx := context.Background()
+	user := insertUser(t)
+	jobID, its := mustCreateWithItems(t, m, user, 3)
+	end(t, m, its[0], models.JobItemStatusCompleted)
+	if err := m.EndItem(ctx, its[1].ID, *its[1].RiverJobID, ItemResult{
+		Status: models.JobItemStatusFailed, Message: "the storefront returned an empty library while 3 games are known",
+		Reason: jobfailure.Reason{Code: jobfailure.EmptyLibraryFetch, Params: map[string]any{"count": 3}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	end(t, m, its[2], models.JobItemStatusFailed)
+
+	got := loadItems(t, jobID)
+	if c := got[1].ErrorCode; c == nil || *c != jobfailure.EmptyLibraryFetch.ID() {
+		t.Errorf("coded item error code = %v", c)
+	}
+	if n, ok := got[1].ErrorParams["count"].(float64); !ok || n != 3 {
+		t.Errorf("coded item params = %v, want count 3", got[1].ErrorParams)
+	}
+	if got[2].ErrorMessage == nil || got[2].ErrorCode != nil || got[2].ErrorParams != nil {
+		t.Errorf("uncoded item = message %v, code %v, params %v; want a message and no code", got[2].ErrorMessage, got[2].ErrorCode, got[2].ErrorParams)
+	}
+
+	if _, err := m.Retry(ctx, jobID, []string{its[1].ID}); err != nil {
+		t.Fatal(err)
+	}
+	if r := loadItems(t, jobID)[1]; r.ErrorMessage != nil || r.ErrorCode != nil || r.ErrorParams != nil {
+		t.Errorf("retried item kept its failure: message %v, code %v, params %v", r.ErrorMessage, r.ErrorCode, r.ErrorParams)
+	}
+
+	c, err := m.CreateWithDispatch(ctx, newJob(insertUser(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := *loadJob(t, c.JobID).RiverJobID
+	if err := m.Fail(ctx, c.JobID, Failure{
+		Message: "no sync config found", Reason: jobfailure.Of(jobfailure.SyncConfigMissing), CallerRiverJobID: owner,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if j := loadJob(t, c.JobID); j.ErrorCode == nil || *j.ErrorCode != jobfailure.SyncConfigMissing.ID() || j.ErrorParams != nil {
+		t.Errorf("failed job code = %v, params %v", j.ErrorCode, j.ErrorParams)
+	}
+}
+
 // ── Retry ────────────────────────────────────────────────────────────────────
 
 func TestRetryReopensCompletedJob(t *testing.T) {
@@ -651,6 +701,11 @@ func TestRecoveryItems(t *testing.T) {
 		t.Fatalf("result = %+v, want 2 failed, 2 re-queued", res)
 	}
 	got := loadItems(t, jobID)
+	for i, want := range map[int]jobfailure.Code{1: jobfailure.ItemGaveUp, 2: jobfailure.ItemNoResult} {
+		if c := got[i].ErrorCode; c == nil || *c != want.ID() {
+			t.Errorf("item %d error code = %v, want %s", i, c, want.ID())
+		}
+	}
 	want := []models.JobItemStatus{models.JobItemStatusPending, models.JobItemStatusFailed, models.JobItemStatusFailed, models.JobItemStatusPending, models.JobItemStatusPending}
 	for i, it := range got {
 		if it.Status != want[i] {
@@ -731,6 +786,11 @@ func TestRecoveryDispatch(t *testing.T) {
 	} {
 		if s := loadJob(t, id).Status; s != want {
 			t.Errorf("job %s = %s, want %s", id, s, want)
+		}
+	}
+	for id, want := range map[string]jobfailure.Code{discarded: jobfailure.DispatchGaveUp, noDone: jobfailure.DispatchNotDone} {
+		if c := loadJob(t, id).ErrorCode; c == nil || *c != want.ID() {
+			t.Errorf("job %s error code = %v, want %s", id, c, want.ID())
 		}
 	}
 	if j := loadJob(t, lost); j.RiverJobID == nil || *j.RiverJobID == d3 {

@@ -11,19 +11,27 @@ import { ApiErrorException } from './client';
  */
 export function errorText(err: unknown, fallback: string): string {
   if (err instanceof ApiErrorException && err.code) {
-    // The params go under `replace`, so a param named like an i18next option
-    // (`lng`, `context`, `ns`) only fills its placeholder; `count` is passed
-    // as the option too, so it picks the plural form.
-    const params = err.params ?? {};
-    const options = {
-      ns: 'errors',
-      replace: params,
-      ...(typeof params.count === 'number' ? { count: params.count } : {}),
-    } as const;
+    const options = codeOptions(err.params);
     if (i18n.exists(err.code, options)) {
       return i18n.t(err.code as never, options) as string;
     }
   }
   if (err instanceof Error && err.message) return err.message;
   return fallback;
+}
+
+/**
+ * The i18next options a server code's catalog text is looked up with, for an
+ * API error and a job or item failure alike. The params go under `replace`, so
+ * a param named like an i18next option (`lng`, `context`, `ns`) only fills its
+ * placeholder; `count` is passed as the option too, so it picks the plural
+ * form.
+ */
+export function codeOptions(params: Record<string, unknown> | null | undefined) {
+  const replace = params ?? {};
+  return {
+    ns: 'errors',
+    replace,
+    ...(typeof replace.count === 'number' ? { count: replace.count } : {}),
+  } as const;
 }

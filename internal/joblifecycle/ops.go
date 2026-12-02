@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -354,6 +355,9 @@ func (m *Module) Owns(ctx context.Context, itemID string, riverJobID int64) (con
 type ItemResult struct {
 	Status  models.JobItemStatus // completed, failed or skipped
 	Message string               // the error message of a failed item
+	// Reason is a failed item's code and params (internal/jobfailure); the
+	// zero Reason for a failure without a code.
+	Reason jobfailure.Reason
 	// Own is the caller's own write recording the outcome (invariant 8). A
 	// non-nil result it returns is stored as the item's result.
 	Own func(ctx context.Context, tx bun.Tx) (result json.RawMessage, err error)
@@ -412,7 +416,7 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 				return err
 			}
 		}
-		if err := m.endItem(ctx, tx, st, k, job, item, r.Status, r.Message, result); err != nil {
+		if err := m.endItem(ctx, tx, st, k, job, item, r.Status, r.Message, r.Reason, result); err != nil {
 			return err
 		}
 		return m.evaluate(ctx, tx, st, k, job, false)
@@ -420,17 +424,24 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 }
 
 // endItem writes an item's ended status and clears its owner.
-func (m *Module) endItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, item *models.JobItem, status models.JobItemStatus, msg string, result json.RawMessage) error {
+func (m *Module) endItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, item *models.JobItem, status models.JobItemStatus, msg string, reason jobfailure.Reason, result json.RawMessage) error {
 	now := time.Now().UTC()
 	var errMsg *string
+	var rc reasonColumns
 	if status == models.JobItemStatusFailed {
 		s := scrub(msg)
 		errMsg = &s
+		var err error
+		if rc, err = columnsOf(reason); err != nil {
+			return err
+		}
 	}
 	q := tx.NewUpdate().Table("job_items").
 		Set("status = ?", status).
 		Set("processed_at = ?", now).
 		Set("error_message = ?", errMsg).
+		Set("error_code = ?", rc.code).
+		Set("error_params = ?", rc.params).
 		Set("river_job_id = NULL").
 		Where("id = ? AND status = ?", item.ID, models.JobItemStatusPending)
 	if result != nil {
@@ -449,6 +460,9 @@ func (m *Module) endItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, j
 // Failure is how a Job is failed.
 type Failure struct {
 	Message string
+	// Reason is the failure's code and params (internal/jobfailure); the
+	// zero Reason for a failure without a code.
+	Reason jobfailure.Reason
 	// CallerRiverJobID is the dispatch owner failing its Job. Its own River
 	// job is not cancelled.
 	CallerRiverJobID int64
@@ -478,13 +492,13 @@ func (m *Module) Fail(ctx context.Context, jobID string, f Failure) error {
 				kindData = data
 			}
 		}
-		return m.fail(ctx, tx, st, k, job, f.Message, kindData, f.CallerRiverJobID)
+		return m.fail(ctx, tx, st, k, job, f.Message, f.Reason, kindData, f.CallerRiverJobID)
 	})
 }
 
 // fail ends an active Job as failed. The Job row is locked.
-func (m *Module) fail(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, msg string, kindData json.RawMessage, except int64) error {
-	first, err := m.endJob(ctx, tx, st, k, job, models.JobStatusFailed, scrub(msg), except)
+func (m *Module) fail(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, msg string, reason jobfailure.Reason, kindData json.RawMessage, except int64) error {
+	first, err := m.endJob(ctx, tx, st, k, job, models.JobStatusFailed, scrub(msg), reason, except)
 	if err != nil {
 		return err
 	}
@@ -512,15 +526,16 @@ func (m *Module) Cancel(ctx context.Context, jobID string) error {
 		if !job.IsActive() {
 			return ErrJobNotActive
 		}
-		_, err = m.endJob(ctx, tx, st, k, job, models.JobStatusCancelled, "", 0)
+		_, err = m.endJob(ctx, tx, st, k, job, models.JobStatusCancelled, "", jobfailure.Reason{}, 0)
 		return err
 	})
 }
 
 // endJob moves an active Job to failed or cancelled: River jobs first (so
 // the item owners are still recorded), then the items, then the Job. It
-// reports whether this is the Job's first ending.
-func (m *Module) endJob(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, status models.JobStatus, msg string, except int64) (bool, error) {
+// reports whether this is the Job's first ending. An empty msg keeps the
+// Job's error message, and its code, as they are.
+func (m *Module) endJob(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, status models.JobStatus, msg string, reason jobfailure.Reason, except int64) (bool, error) {
 	if err := m.cancelJobRiverJobs(ctx, tx, k, job.ID, except); err != nil {
 		return false, err
 	}
@@ -534,20 +549,27 @@ func (m *Module) endJob(ctx context.Context, tx bun.Tx, st *txState, k *Kind, jo
 		return false, fmt.Errorf("cancel items: %w", err)
 	}
 	first := job.CompletedAt == nil
-	var errMsg *string
+	q := tx.NewUpdate().Table("jobs").
+		Set("status = ?", status).
+		Set("completed_at = ?", now).
+		Set("river_job_id = NULL").
+		Where("id = ? AND status IN (?)", job.ID, bun.List(models.ActiveJobStatuses()))
+	var rc reasonColumns
 	if msg != "" {
-		errMsg = &msg
+		var err error
+		if rc, err = columnsOf(reason); err != nil {
+			return false, err
+		}
+		q = q.Set("error_message = ?", msg).
+			Set("error_code = ?", rc.code).
+			Set("error_params = ?", rc.params)
 	}
-	if _, err := tx.NewRaw(
-		`UPDATE jobs SET status = ?, completed_at = ?, error_message = COALESCE(?, error_message), river_job_id = NULL
-		 WHERE id = ? AND status IN (?)`,
-		status, now, errMsg, job.ID, bun.List(models.ActiveJobStatuses()),
-	).Exec(ctx); err != nil {
+	if _, err := q.Exec(ctx); err != nil {
 		return false, fmt.Errorf("end job: %w", err)
 	}
 	job.Status, job.CompletedAt, job.RiverJobID = status, &now, nil
-	if errMsg != nil {
-		job.ErrorMessage = errMsg
+	if msg != "" {
+		job.ErrorMessage, job.ErrorCode, job.ErrorParams = &msg, rc.code, reason.Params
 	}
 	if first {
 		if err := m.observeJob(ctx, tx, st, k, job, status); err != nil {
@@ -615,7 +637,7 @@ func (m *Module) Retry(ctx context.Context, jobID string, itemIDs []string) (int
 			ids[i] = items[i].ID
 		}
 		if _, err := tx.NewRaw(
-			`UPDATE job_items SET status = ?, error_message = NULL, processed_at = NULL
+			`UPDATE job_items SET status = ?, error_message = NULL, error_code = NULL, error_params = NULL, processed_at = NULL
 			 WHERE id IN (?) AND status = ?`,
 			models.JobItemStatusPending, bun.List(ids), models.JobItemStatusFailed,
 		).Exec(ctx); err != nil {
@@ -631,4 +653,27 @@ func (m *Module) Retry(ctx context.Context, jobID string, itemIDs []string) (int
 		return nil
 	})
 	return n, err
+}
+
+// reasonColumns is a failure's Reason as the error_code and error_params
+// columns store it: both nil for a failure without a code.
+type reasonColumns struct {
+	code   *string
+	params any // JSON text, or nil
+}
+
+func columnsOf(r jobfailure.Reason) (reasonColumns, error) {
+	if r.Code.IsZero() {
+		return reasonColumns{}, nil
+	}
+	id := r.Code.ID()
+	rc := reasonColumns{code: &id}
+	if len(r.Params) > 0 {
+		b, err := json.Marshal(r.Params)
+		if err != nil {
+			return reasonColumns{}, fmt.Errorf("encode failure params: %w", err)
+		}
+		rc.params = string(b)
+	}
+	return rc, nil
 }

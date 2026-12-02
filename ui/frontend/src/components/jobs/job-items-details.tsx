@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { useFailureText } from '@/hooks/use-failure-text';
 import { useJobLabels } from '@/hooks/use-job-labels';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
@@ -59,6 +60,7 @@ function StatusSection({
   canRetry,
 }: StatusSectionProps) {
   const { t } = useTranslation('sync');
+  const failureText = useFailureText();
   const { jobItemStatusLabel } = useJobLabels();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [page, setPage] = useState(1);
@@ -214,7 +216,7 @@ function StatusSection({
                     )}
                     {item.errorMessage && (
                       <div className="text-xs mt-1 text-red-600 dark:text-red-400">
-                        {item.errorMessage}
+                        {failureText(item)}
                       </div>
                     )}
                   </div>

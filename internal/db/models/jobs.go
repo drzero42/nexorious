@@ -88,16 +88,18 @@ const (
 type Job struct {
 	bun.BaseModel `bun:"table:jobs"`
 
-	ID               string    `bun:"id,pk"                    json:"id"`
-	UserID           string    `bun:"user_id,notnull"          json:"user_id"`
-	JobType          string    `bun:"job_type,notnull"         json:"job_type"`
-	Source           string    `bun:"source,notnull"           json:"source"`
-	Status           JobStatus `bun:"status,notnull"           json:"status"`
-	Priority         string    `bun:"priority,notnull"         json:"priority"`
-	FilePath         *string   `bun:"file_path"                json:"file_path"`
-	TotalItems       int       `bun:"total_items,notnull"      json:"total_items"`
-	ErrorMessage     *string   `bun:"error_message"            json:"error_message"`
-	DispatchComplete bool      `bun:"dispatch_complete,notnull" json:"-"`
+	ID               string         `bun:"id,pk"                    json:"id"`
+	UserID           string         `bun:"user_id,notnull"          json:"user_id"`
+	JobType          string         `bun:"job_type,notnull"         json:"job_type"`
+	Source           string         `bun:"source,notnull"           json:"source"`
+	Status           JobStatus      `bun:"status,notnull"           json:"status"`
+	Priority         string         `bun:"priority,notnull"         json:"priority"`
+	FilePath         *string        `bun:"file_path"                json:"file_path"`
+	TotalItems       int            `bun:"total_items,notnull"      json:"total_items"`
+	ErrorMessage     *string        `bun:"error_message"            json:"error_message"`
+	ErrorCode        *string        `bun:"error_code"               json:"error_code"`
+	ErrorParams      map[string]any `bun:"error_params,type:jsonb,nullzero" json:"error_params"`
+	DispatchComplete bool           `bun:"dispatch_complete,notnull" json:"-"`
 	// RiverJobID is the River job that owns the Job's dispatch while it is not
 	// done (internal/joblifecycle); NULL otherwise.
 	RiverJobID  *int64     `bun:"river_job_id" json:"-"`
@@ -178,6 +180,8 @@ type JobItem struct {
 	Status          JobItemStatus   `bun:"status,notnull"           json:"status"`
 	Result          json.RawMessage `bun:"result,notnull"           json:"result"`
 	ErrorMessage    *string         `bun:"error_message"            json:"error_message"`
+	ErrorCode       *string         `bun:"error_code"               json:"error_code"`
+	ErrorParams     map[string]any  `bun:"error_params,type:jsonb,nullzero" json:"error_params"`
 	IGDBCandidates  json.RawMessage `bun:"igdb_candidates,notnull"  json:"igdb_candidates"`
 	ResolvedIGDBID  *int            `bun:"resolved_igdb_id"         json:"resolved_igdb_id"`
 	MatchConfidence *float64        `bun:"match_confidence"         json:"match_confidence"`
