@@ -127,7 +127,9 @@ describe('BackupPage restore', () => {
     });
     await restoreBk1();
 
-    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(RESTORED));
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Restore completed from bk-1.'),
+    );
     expect(serverRestart.waitForNewInstance).not.toHaveBeenCalled();
   });
 

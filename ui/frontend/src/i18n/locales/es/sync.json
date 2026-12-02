@@ -69,10 +69,10 @@
       "matchApplied": "Coincidencia aplicada",
       "matchFailed": "No se pudo aplicar la coincidencia",
       "retryAllFailed": "No se pudieron reintentar los elementos",
+      "retrying_zero": "No hay elementos fallidos para reintentar",
       "retrying_one": "Reintentando {{count}} elemento fallido",
       "retrying_many": "Reintentando {{count}} elementos fallidos",
       "retrying_other": "Reintentando {{count}} elementos fallidos",
-      "nothingToRetry": "No hay elementos fallidos para reintentar",
       "retryQueued": "Elemento en cola para reintentar",
       "retryFailed": "No se pudo reintentar el elemento"
     },

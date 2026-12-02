@@ -68,9 +68,9 @@
       "matchApplied": "Match applied",
       "matchFailed": "Failed to apply match",
       "retryAllFailed": "Failed to retry items",
+      "retrying_zero": "No failed items to retry",
       "retrying_one": "Retrying {{count}} failed item",
       "retrying_other": "Retrying {{count}} failed items",
-      "nothingToRetry": "No failed items to retry",
       "retryQueued": "Item queued for retry",
       "retryFailed": "Failed to retry item"
     },

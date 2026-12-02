@@ -253,6 +253,7 @@
     "deleteFailed": "Failed to delete backup",
     "restoreFailed": "Failed to restore backup",
     "restored": "Restore completed from {{backupId}}. The server is restarting; log in again once it is back.",
+    "restoredNoRestart": "Restore completed from {{backupId}}.",
     "uploadRestoreFailed": "Failed to restore from upload",
     "restoreMigrationWarning": "{{message}} Warning: the restored database could not be migrated; the server offers the migration again when it is back.",
     "restoreNoAnswer": "The restore request got no answer, so its outcome is unknown. Check the backups list and the server logs.",

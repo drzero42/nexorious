@@ -254,6 +254,7 @@
     "deleteFailed": "No se pudo eliminar la copia de seguridad",
     "restoreFailed": "No se pudo restaurar la copia de seguridad",
     "restored": "Restauración completada desde {{backupId}}. El servidor se está reiniciando; vuelve a iniciar sesión cuando esté disponible.",
+    "restoredNoRestart": "Restauración completada desde {{backupId}}.",
     "uploadRestoreFailed": "No se pudo restaurar desde el archivo subido",
     "restoreMigrationWarning": "{{message}} Advertencia: la base de datos restaurada no se pudo migrar; el servidor ofrecerá la migración de nuevo cuando esté disponible.",
     "restoreNoAnswer": "La solicitud de restauración no obtuvo respuesta, así que se desconoce su resultado. Revisa la lista de copias de seguridad y los registros del servidor.",

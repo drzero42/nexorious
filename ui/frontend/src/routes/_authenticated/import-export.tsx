@@ -426,11 +426,7 @@ export function ImportExportPage() {
 
     try {
       const result = await retryFailedItems(activeJob.id);
-      toast.success(
-        result.retriedCount === 0
-          ? t('jobs.items.nothingToRetry')
-          : t('jobs.items.retrying', { count: result.retriedCount }),
-      );
+      toast.success(t('jobs.items.retrying', { count: result.retriedCount }));
     } catch (error) {
       toast.error(errorText(error, t('importExport.retryFailedItems')));
     }

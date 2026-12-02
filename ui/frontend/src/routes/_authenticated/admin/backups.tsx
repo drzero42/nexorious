@@ -302,7 +302,9 @@ export function BackupPage() {
   // The server's message and migration_error are English; the field only
   // tells that the migration failed, and the text is the SPA's own.
   const restoredText = (result: RestoreResponse) => {
-    const message = t('backups.restored', { backupId: result.backup_id ?? '' });
+    const message = t(result.restarting ? 'backups.restored' : 'backups.restoredNoRestart', {
+      backupId: result.backup_id ?? '',
+    });
     return result.migration_error ? t('backups.restoreMigrationWarning', { message }) : message;
   };
 
