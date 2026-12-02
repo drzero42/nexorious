@@ -393,10 +393,10 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 // the existing status codes. An error the module coded is answered as it is.
 // Unmapped errors become 500 and are logged.
 func (h *UserGamesHandler) httpError(c *echo.Context, err error) error {
-	var coded *apierror.Error
-	switch {
-	case errors.As(err, &coded):
+	if coded := codedError(err); coded != nil {
 		return coded
+	}
+	switch {
 	case errors.Is(err, usergame.ErrNotFound):
 		return apierror.New(apierror.UserGameNotFound)
 	case errors.Is(err, usergame.ErrConflict):

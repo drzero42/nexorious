@@ -529,7 +529,7 @@ func (h *GamesHandler) igdbConfigured() bool {
 func (h *GamesHandler) mapIGDBError(c *echo.Context, err error) error {
 	switch {
 	case errors.Is(err, igdb.ErrIGDBNotConfigured):
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+		return apierror.New(apierror.IGDBNotConfigured).InErrorField()
 	case errors.Is(err, igdb.ErrGameNotFound):
 		return apierror.New(apierror.IGDBGameNotFound).InErrorField()
 	case errors.Is(err, igdb.ErrTwitchAuth):

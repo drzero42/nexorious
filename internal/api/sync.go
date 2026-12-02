@@ -934,8 +934,7 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 // worded for the user: the *apierror.Error the refusal wraps. A refusal
 // without one is a 400 with its text, as before codes.
 func codedReason(err error) error {
-	var coded *apierror.Error
-	if errors.As(err, &coded) {
+	if coded := codedError(err); coded != nil {
 		return coded
 	}
 	return echo.NewHTTPError(http.StatusBadRequest, err.Error())
@@ -943,10 +942,16 @@ func codedReason(err error) error {
 
 // isHTTPError reports whether err, or an error it wraps, is an HTTP error a
 // handler answers with as it is: an *echo.HTTPError or a coded
-// *apierror.Error raised inside a transaction.
+// *apierror.Error raised inside a transaction. A module's coded error, which
+// wraps the module's sentinel (apierror Wrap), is not: a rematch or skip that
+// hits one answers with its own 500, as before codes.
 func isHTTPError(err error) bool {
-	var he echo.HTTPStatusCoder
-	return errors.As(err, &he)
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		return true
+	}
+	coded := codedError(err)
+	return coded != nil && coded.Unwrap() == nil
 }
 
 func skipHTTPError(c *echo.Context, err error, id string) error {

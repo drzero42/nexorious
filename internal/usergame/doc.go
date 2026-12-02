@@ -14,6 +14,8 @@
 // ErrUnprocessable, which the API maps to HTTP statuses (httpError). A
 // conflict or unprocessable error a user can act on is an *apierror.Error
 // that wraps the sentinel: this package picks its code, and the API answers
-// with it as it is. Nullable
-// PATCH fields use Clear* bool sentinels to tell "omitted" from "clear it".
+// with it as it is.
+//
+// Nullable PATCH fields use Clear* bool sentinels to tell "omitted" from
+// "clear it".
 package usergame

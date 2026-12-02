@@ -58,8 +58,9 @@ var (
 //
 // If the input is a URL it must be the GOG redirect URL (host embed.gog.com,
 // path /on_login_success) and carry a non-empty code query parameter;
-// otherwise ErrNotLoginURL or ErrNoCodeInURL is returned. Input that is not a URL is treated as a bare
-// code and returned trimmed, preserving the original paste-the-code flow.
+// otherwise ErrNotLoginURL or ErrNoCodeInURL is returned. Input that is not
+// a URL is treated as a bare code and returned trimmed, preserving the
+// original paste-the-code flow.
 func ParseAuthCode(input string) (string, error) {
 	trimmed := strings.TrimSpace(input)
 
