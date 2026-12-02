@@ -2,7 +2,11 @@ package notify
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
 	"sync"
 
 	"github.com/containrrr/shoutrrr"
@@ -11,6 +15,8 @@ import (
 
 // Sender delivers a single rendered notification to one channel URL.
 // Implementations must not panic on malformed URLs; return an error instead.
+// A returned error must not carry the channel URL or any credential in it:
+// the API shows it to the user and the worker logs it as is.
 type Sender interface {
 	Send(ctx context.Context, url, title, body string) error
 }
@@ -23,19 +29,121 @@ func NewShoutrrrSender() *ShoutrrrSender { return &ShoutrrrSender{} }
 
 // Send delivers body (with title param) to the given Shoutrrr URL.
 // ctx is accepted for interface compatibility; shoutrrr v0.8.0 has no context support.
+//
+// Its errors go through scrubSendError, which keeps the channel URL out.
 func (s *ShoutrrrSender) Send(_ context.Context, url, title, body string) error {
 	sender, err := shoutrrr.CreateSender(url)
 	if err != nil {
-		return fmt.Errorf("notify: create sender: %w", err)
+		return scrubSendError("notify: create sender", err, url)
 	}
 	params := types.Params{}
 	params.SetTitle(title)
 	for _, e := range sender.Send(body, &params) {
 		if e != nil {
-			return fmt.Errorf("notify: send: %w", e)
+			return scrubSendError("notify: send", e, url)
 		}
 	}
 	return nil
+}
+
+const (
+	redactedURL    = "[redacted URL]"
+	redactedSecret = "[redacted]"
+	// minSecretLen is the shortest piece of a channel URL that is masked in an
+	// error. Shorter pieces ("hook", "x") are too likely to match ordinary words.
+	// The accepted cost: a credential under this length stays visible if a
+	// service quotes it on its own, outside a URL.
+	minSecretLen = 6
+)
+
+// urlInText matches anything shaped like an absolute URL. It stops at a quote,
+// so the url.Error form `Post "https://…": dial tcp …` keeps its reason.
+var urlInText = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s"'<>]+`)
+
+// scrubSendError returns a new error, prefixed with prefix, whose text has every
+// URL replaced and every piece of channelURL masked.
+//
+// shoutrrr flattens its errors to text (Discord wraps with %v, the generic
+// webhook with %s), so the text is all there is to clean. The URL in that text
+// is often the service's own endpoint rather than channelURL (discord://token@id
+// posts to https://discord.com/api/webhooks/id/token), hence the URL pattern; and
+// some errors carry a token with no URL around it (Telegram's "invalid telegram
+// token …"), hence the masking of channelURL's pieces. The chain is dropped on
+// purpose: an unwrapped cause would still hold the raw text.
+func scrubSendError(prefix string, err error, channelURL string) error {
+	msg := urlInText.ReplaceAllString(err.Error(), redactedURL)
+	for _, secret := range channelURLSecrets(channelURL) {
+		msg = strings.ReplaceAll(msg, secret, redactedSecret)
+	}
+	return errors.New(prefix + ": " + msg)
+}
+
+// channelURLSecrets returns the pieces of a channel URL that may hold a
+// credential, longest first so a longer piece is masked before a piece of it.
+//
+// Everything after the scheme, whole and split on the separators services use
+// inside it, covers the pieces as written. The decoded user, password, path,
+// query values and fragment are added because an error may quote them decoded.
+// Fixed service words are kept: the scheme, and a host of letters only, which
+// several services fill with a literal (telegram://token@telegram,
+// slack://hook:token@webhook).
+func channelURLSecrets(channelURL string) []string {
+	scheme, rest, _ := strings.Cut(channelURL, "://")
+	keep := map[string]bool{strings.ToLower(scheme): true}
+	secrets := map[string]bool{}
+	add := func(v string) {
+		pieces := strings.FieldsFunc(v, func(r rune) bool {
+			return strings.ContainsRune("/:@?&=,;", r)
+		})
+		for _, piece := range append(pieces, v) {
+			if len(piece) >= minSecretLen && !keep[strings.ToLower(piece)] {
+				secrets[piece] = true
+			}
+		}
+	}
+	u, err := url.Parse(channelURL)
+	if err == nil && isLettersOnly(u.Hostname()) {
+		keep[strings.ToLower(u.Hostname())] = true
+	}
+	add(rest)
+	if err == nil {
+		if u.User != nil {
+			add(u.User.Username())
+			password, _ := u.User.Password()
+			add(password)
+		}
+		add(u.Path)
+		for _, vals := range u.Query() {
+			for _, v := range vals {
+				add(v)
+			}
+		}
+		add(u.Fragment)
+	}
+	out := make([]string, 0, len(secrets))
+	for v := range secrets {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if len(out[i]) != len(out[j]) {
+			return len(out[i]) > len(out[j])
+		}
+		return out[i] < out[j]
+	})
+	return out
+}
+
+// isLettersOnly reports whether s is non-empty and only ASCII letters.
+func isLettersOnly(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+			return false
+		}
+	}
+	return true
 }
 
 // SentMessage is one recorded delivery (test impl).

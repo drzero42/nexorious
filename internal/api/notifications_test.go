@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -490,6 +492,66 @@ func TestTestURLReturns502OnSendError(t *testing.T) {
 		map[string]any{"url": "noop://x"}, userID, false, "")
 	err := h.HandleTestURL(c)
 	assertHTTPError(t, err, http.StatusBadGateway)
+}
+
+// ─── TestTestChannelSendErrorHidesURL ─────────────────────────────────────────
+
+// A saved channel's URL is never returned by the API, so a failed test send must
+// not return it either: the response says why it failed, without the URL or the
+// token in it (#1630).
+func TestTestChannelSendErrorHidesURL(t *testing.T) {
+	truncateAllTables(t)
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewShoutrrrSender())
+
+	userID := "u-notif-test-leak"
+	insertAuthTestUser(t, testDB, userID, "notif-test-leak", "pass123", true, false)
+
+	// Nothing listens on the port, so the POST fails with Go's *url.Error,
+	// which quotes the request URL.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := l.Addr().String()
+	if err := l.Close(); err != nil {
+		t.Fatalf("close listener: %v", err)
+	}
+	const token = "s3cr3tWebhookToken"
+	channelURL := "generic://" + addr + "/hooks/" + token + "?disabletls=yes"
+
+	cc, ccRec := notifCtx(t, http.MethodPost, "/api/notifications/channels",
+		map[string]any{"name": "Leaky", "url": channelURL}, userID, false, "")
+	if err := h.HandleCreateChannel(cc); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	var created map[string]any
+	if err := json.Unmarshal(ccRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	channelID, _ := created["id"].(string)
+
+	cTest, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
+	err = h.HandleTestChannel(cTest)
+	assertHTTPError(t, err, http.StatusBadGateway)
+	var apiErr *apierror.Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *apierror.Error, got %T", err)
+	}
+	if apiErr.Code() != apierror.TestSendFailed {
+		t.Fatalf("expected test_send_failed, got %s", apiErr.Code().ID())
+	}
+	body, err := json.Marshal(apiErr.Body())
+	if err != nil {
+		t.Fatalf("marshal body: %v", err)
+	}
+	for _, leak := range []string{token, "/hooks/", addr} {
+		if strings.Contains(string(body), leak) {
+			t.Errorf("response leaks %q: %s", leak, body)
+		}
+	}
+	if !strings.Contains(string(body), "connection refused") {
+		t.Errorf("response lost the failure reason: %s", body)
+	}
 }
 
 // ─── shared assert helpers ────────────────────────────────────────────────────
