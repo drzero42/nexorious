@@ -115,15 +115,35 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # setup-go's own cache is saved once per go.sum, by a main job that
+      # builds no plain test binaries, so it would hold none. The test build
+      # cache is saved by race.yaml after every merge to main instead; PRs only
+      # restore it, falling back to one saved for another go.sum.
       - name: Set up Go and Postgres test dependencies
         uses: ./.github/actions/go-pg-setup
+        with:
+          go-cache: "false"
+
+      - name: Restore Go test build cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-test-build
+          key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+          restore-keys: |
+            go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-test-build-${{ runner.os }}-
 
       - name: Run Go tests
         env:
           # Tests use testcontainers to spin up their own PostgreSQL container.
           # Point testcontainers at the Docker daemon available on GitHub-hosted runners.
           DOCKER_HOST: unix:///var/run/docker.sock
-        run: go test -timeout 600s ./...
+        run: |
+          # The build cache restored above (race.yaml builds it here too).
+          export GOCACHE="$HOME/.cache/go-test-build"
+          go test -timeout 600s ./...
 
   go-lint:
     name: Go Lint
@@ -145,11 +165,18 @@ jobs:
         with:
           version: v2.15.0
 
+  # Sharded: vitest keeps no result cache, so the suite is split across
+  # parallel jobs. Each test file runs in exactly one shard, and CI Gate fails
+  # if any shard fails.
   frontend-tests:
-    name: Frontend Tests
+    name: Frontend Tests (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - name: Checkout code
@@ -166,7 +193,7 @@ jobs:
         run: cd ui/frontend && npm ci
 
       - name: Run frontend tests
-        run: cd ui/frontend && npm run test
+        run: cd ui/frontend && npm run test -- --shard=${{ matrix.shard }}/2
 
   frontend-checks:
     name: Frontend Checks

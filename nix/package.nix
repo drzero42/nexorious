@@ -3,7 +3,7 @@
 # The Go vendorHash is supplied by flake.nix (goVendorHash) and shared with
 # nix/nexctl.nix — see that definition for how to refresh it.
 { buildGoModule, makeWrapper, installShellFiles, stdenv, postgresql_18, legendary-gl, nile, lib
-, src, version, commit, nexorious-frontend, vendorHash }:
+, src, version, commit, nexorious-frontend, vendorHash, overrideModAttrs }:
 
 let
   # Amazon Games sync needs nile 1.2.0: 1.1.2 (nixos-26.05) keeps its sign-in
@@ -22,7 +22,7 @@ let
 in
 buildGoModule {
   pname = "nexorious";
-  inherit version src vendorHash;
+  inherit version src vendorHash overrideModAttrs;
 
   subPackages = [ "cmd/nexorious" ];
 
