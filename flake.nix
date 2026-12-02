@@ -30,7 +30,21 @@
     {
       packages = forEachSystem (pkgs: let
         # nixpkgs' default go trails go.mod's minimum; pin the matching minor.
-        buildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_27; };
+        go = pkgs.go_1_27;
+        buildGoModule = pkgs.buildGoModule.override { inherit go; };
+
+        # One vendor derivation for both packages. buildGoModule derives it
+        # from each package: named "<pname>-<version>-go-modules" and carrying
+        # the package's nativeBuildInputs and preBuild (the server's copies the
+        # frontend build in). So each package fetched every module itself,
+        # under a store path that changed with every commit, the server's only
+        # after the frontend was built. Resetting those gives both packages the
+        # same derivation, fetched once.
+        sharedGoModules = _final: _prev: {
+          name = "nexorious-go-modules";
+          nativeBuildInputs = [ go pkgs.gitMinimal pkgs.cacert ];
+          preBuild = "";
+        };
       in rec {
         nexorious-frontend = pkgs.callPackage ./nix/frontend.nix {
           src = self;
@@ -43,6 +57,7 @@
           inherit version;
           commit = self.shortRev or "dirty";
           vendorHash = goVendorHash;
+          overrideModAttrs = sharedGoModules;
         };
 
         # nexctl is the standalone REST client. It is exposed as its own package
@@ -54,6 +69,7 @@
           inherit version;
           commit = self.shortRev or "dirty";
           vendorHash = goVendorHash;
+          overrideModAttrs = sharedGoModules;
         };
 
         default = nexorious;

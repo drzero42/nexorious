@@ -1,0 +1,96 @@
+---
+name: Go test build cache
+description: >-
+  Restore or save the build cache of the plain (non-race) Go test binaries.
+  race.yaml saves it after every merge to main; PR Go Tests in test.yaml
+  restore it. setup-go's own cache can't serve them: it is saved once per
+  go.sum by a main job that builds no plain test binaries. Point GOCACHE at
+  the `dir` output for every go command that should use or fill this cache.
+
+inputs:
+  mode:
+    description: "`restore`, or `save` (save this run's cache and delete older ones)."
+    required: true
+  seed:
+    description: >-
+      On a restore miss, start from setup-go's build cache rather than empty.
+      Off in race.yaml, whose setup-go cache also holds -race builds.
+    default: "true"
+
+outputs:
+  dir:
+    description: The GOCACHE directory the cache holds.
+    value: ${{ steps.cache.outputs.dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve cache directory and key
+      id: cache
+      shell: bash
+      env:
+        PREFIX: go-test-build-${{ runner.os }}-
+        GO_SUM: ${{ hashFiles('go.sum') }}
+      run: |
+        {
+          echo "dir=$HOME/.cache/go-test-build"
+          echo "prefix=$PREFIX"
+          echo "gosum-prefix=$PREFIX$GO_SUM-"
+          echo "key=$PREFIX$GO_SUM-$GITHUB_RUN_ID"
+        } >> "$GITHUB_OUTPUT"
+
+    # Prefers one saved for this go.sum, then any; the newest match wins.
+    - name: Restore Go test build cache
+      id: restore
+      if: inputs.mode == 'restore'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.cache.outputs.dir }}
+        key: ${{ steps.cache.outputs.gosum-prefix }}
+        restore-keys: |
+          ${{ steps.cache.outputs.gosum-prefix }}
+          ${{ steps.cache.outputs.prefix }}
+
+    # No entry yet (or evicted): start from setup-go's build cache, which holds
+    # the compiled dependencies, rather than empty, which compiles everything
+    # and is slower than not having this cache at all. Hardlinks: no copying.
+    - name: Seed from setup-go's build cache
+      if: inputs.mode == 'restore' && inputs.seed == 'true' && steps.restore.outputs.cache-matched-key == ''
+      shell: bash
+      env:
+        DIR: ${{ steps.cache.outputs.dir }}
+      run: |
+        set -euo pipefail
+        src="$(go env GOCACHE)"
+        mkdir -p "$DIR"
+        if [ -d "$src" ]; then
+          cp -al "$src/." "$DIR/"
+        fi
+
+    - name: Save Go test build cache
+      if: inputs.mode == 'save'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.cache.outputs.dir }}
+        key: ${{ steps.cache.outputs.key }}
+
+    # PRs restore the newest entry, so the older ones only count against the
+    # 10 GB cache limit. Only entries created before this run's are deleted,
+    # so two runs finishing close together can't delete each other's. Needs
+    # `actions: write`.
+    - name: Delete older Go test build caches
+      if: inputs.mode == 'save'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PREFIX: ${{ steps.cache.outputs.prefix }}
+        KEEP: ${{ steps.cache.outputs.key }}
+      run: |
+        set -euo pipefail
+        gh cache list --key "$PREFIX" --ref "$GITHUB_REF" --limit 100 \
+          --json id,key,createdAt \
+          --jq '(map(select(.key == env.KEEP))[0].createdAt) as $saved
+                | .[] | select($saved != null and .createdAt < $saved) | .id' |
+          while read -r id; do
+            gh cache delete "$id"
+          done

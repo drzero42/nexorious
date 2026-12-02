@@ -3,11 +3,11 @@
 # nexctl is the pure REST client. It builds from the same go.mod/go.sum as the
 # nexorious server, so it shares the same vendorHash, supplied by flake.nix
 # (goVendorHash) — see that definition for how to refresh it.
-{ buildGoModule, lib, stdenv, installShellFiles, src, version, commit, vendorHash }:
+{ buildGoModule, lib, stdenv, installShellFiles, src, version, commit, vendorHash, overrideModAttrs }:
 
 buildGoModule {
   pname = "nexctl";
-  inherit version src vendorHash;
+  inherit version src vendorHash overrideModAttrs;
 
   subPackages = [ "cmd/nexctl" ];
 

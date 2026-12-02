@@ -20,14 +20,47 @@ runs:
       shell: bash
       run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
+    # ubuntu-latest already ships the PGDG postgresql-client-18, so the cache
+    # and install below only run on an image without it.
+    - name: Check for PostgreSQL 18 client
+      id: pgclient
+      shell: bash
+      run: |
+        if pg_dump --version 2>/dev/null | grep -qE ' 18\.'; then
+          pg_dump --version
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    # v2: caches saved before the cache-hit install below can hold several
+    # weeks' packages, which dpkg can't install together.
     - name: Cache PostgreSQL 18 client packages
+      id: pgclient-cache
+      if: steps.pgclient.outputs.present != 'true'
       uses: actions/cache@v6
       with:
         path: ${{ github.workspace }}/apt-archives
-        key: apt-pgclient18-${{ runner.os }}-${{ steps.week.outputs.week }}
-        restore-keys: apt-pgclient18-${{ runner.os }}-
+        key: apt-pgclient18-v2-${{ runner.os }}-${{ steps.week.outputs.week }}
+        restore-keys: apt-pgclient18-v2-${{ runner.os }}-
+
+    # This week's packages are cached: install them as they are, without
+    # reaching postgresql.org (whose key download failed CI in #1241). The
+    # runner's package lists don't know PGDG's, so dpkg installs them directly.
+    # The cache holds only what the runner image lacked when it was saved; if
+    # the image now lacks more (or the cache is empty), dpkg fails and the
+    # step below installs instead.
+    - name: Install PostgreSQL 18 client from cache
+      id: pgclient-from-cache
+      if: steps.pgclient-cache.outputs.cache-hit == 'true'
+      continue-on-error: true
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo dpkg -i "$GITHUB_WORKSPACE"/apt-archives/*.deb
 
     - name: Install PostgreSQL 18 client
+      if: >-
+        steps.pgclient.outputs.present != 'true' &&
+        (steps.pgclient-cache.outputs.cache-hit != 'true' || steps.pgclient-from-cache.outcome == 'failure')
       shell: bash
       run: |
         set -euo pipefail
@@ -52,10 +85,26 @@ runs:
         # Use a workspace-local archive dir so actions/cache can persist the
         # downloaded .deb files (and their dependencies) between runs.
         ARCHIVES="$GITHUB_WORKSPACE/apt-archives"
+        # A previous week's packages may have been restored. Keep them for apt
+        # to reuse, then drop the ones it didn't install, so this week's cache
+        # holds one version of each package for the cache-hit step above.
         mkdir -p "$ARCHIVES/partial"
-        sudo apt-get install -y \
+        # --fix-broken: after a failed install from the cache above, dpkg
+        # leaves packages half-installed; apt completes them here.
+        sudo apt-get install -y --fix-broken \
           -o Dir::Cache::archives="$ARCHIVES" \
           postgresql-client-18
+        for deb in "$ARCHIVES"/*.deb; do
+          [ -e "$deb" ] || continue
+          pkg="$(dpkg-deb -f "$deb" Package)"
+          ver="$(dpkg-deb -f "$deb" Version)"
+          arch="$(dpkg-deb -f "$deb" Architecture)"
+          if [ "$arch" != all ]; then pkg="$pkg:$arch"; fi
+          installed="$(dpkg-query -W -f '${Version}' "$pkg" 2>/dev/null || true)"
+          if [ "$installed" != "$ver" ]; then
+            sudo rm -f "$deb"
+          fi
+        done
         # Make the cached debs readable by the (non-root) runner user so the
         # cache save step can pack them.
         sudo chown -R "$(id -u):$(id -g)" "$ARCHIVES"
