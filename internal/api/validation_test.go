@@ -1,11 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
-	"github.com/labstack/echo/v5"
+	"github.com/drzero42/nexorious/internal/apierror"
 )
 
 func TestValidateName(t *testing.T) {
@@ -34,15 +35,15 @@ func TestValidateName(t *testing.T) {
 				if err == nil {
 					t.Fatalf("validateName(%q, %d) = (%q, nil), want error", c.input, c.maxLen, got)
 				}
-				he, ok := err.(*echo.HTTPError)
-				if !ok {
-					t.Fatalf("error type = %T, want *echo.HTTPError", err)
+				var ae *apierror.Error
+				if !errors.As(err, &ae) {
+					t.Fatalf("error type = %T, want *apierror.Error", err)
 				}
-				if he.Code != c.wantCode {
-					t.Errorf("code = %d, want %d", he.Code, c.wantCode)
+				if ae.StatusCode() != c.wantCode {
+					t.Errorf("status = %d, want %d", ae.StatusCode(), c.wantCode)
 				}
-				if he.Message != c.wantMsg {
-					t.Errorf("message = %q, want %q", he.Message, c.wantMsg)
+				if ae.Message() != c.wantMsg {
+					t.Errorf("message = %q, want %q", ae.Message(), c.wantMsg)
 				}
 				return
 			}

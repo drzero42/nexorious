@@ -4,5 +4,16 @@
   "not_found": "It could not be found. It may have been deleted.",
   "invalid_body": "The request was not valid. Reload the page and try again.",
   "internal_error": "Something went wrong on the server. Try again later.",
-  "database_error": "The database could not complete the request. Try again later."
+  "database_error": "The database could not complete the request. Try again later.",
+  "invalid_credentials": "Incorrect username or password.",
+  "account_disabled": "This account is disabled. Ask an administrator to enable it.",
+  "current_password_required": "Enter your current password.",
+  "current_password_incorrect": "The current password is incorrect.",
+  "password_length": "The new password must be between {{min}} and {{max}} characters.",
+  "password_unchanged": "The new password must be different from the current one.",
+  "username_length": "The username must be between {{min}} and {{max}} characters.",
+  "username_unchanged": "The new username must be different from the current one.",
+  "username_taken": "That username is already taken.",
+  "name_required": "Enter a name.",
+  "name_too_long": "The name must be {{max}} characters or fewer."
 }

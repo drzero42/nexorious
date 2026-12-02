@@ -138,7 +138,7 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		"SELECT 1 FROM users WHERE username = ? LIMIT 1", username,
 	).Scan(&existing)
 	if err == nil {
-		return errorJSON(c, http.StatusBadRequest, "username already taken")
+		return apierror.New(apierror.UsernameTaken).InErrorField()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		logDBError(ctx, "admin create user: uniqueness check", err)
@@ -247,7 +247,7 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 				newName, id,
 			).Scan(&existing)
 			if err == nil {
-				return errorJSON(c, http.StatusBadRequest, "username already taken")
+				return apierror.New(apierror.UsernameTaken).InErrorField()
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				logDBError(ctx, "admin update user: uniqueness check", err)
