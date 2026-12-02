@@ -11,6 +11,11 @@ inputs:
   mode:
     description: "`restore`, or `save` (save this run's cache and delete older ones)."
     required: true
+  seed:
+    description: >-
+      On a restore miss, start from setup-go's build cache rather than empty.
+      Off in race.yaml, whose setup-go cache also holds -race builds.
+    default: "true"
 
 outputs:
   dir:
@@ -50,7 +55,7 @@ runs:
     # the compiled dependencies, rather than empty, which compiles everything
     # and is slower than not having this cache at all. Hardlinks: no copying.
     - name: Seed from setup-go's build cache
-      if: inputs.mode == 'restore' && steps.restore.outputs.cache-matched-key == ''
+      if: inputs.mode == 'restore' && inputs.seed == 'true' && steps.restore.outputs.cache-matched-key == ''
       shell: bash
       env:
         DIR: ${{ steps.cache.outputs.dir }}

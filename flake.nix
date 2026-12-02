@@ -40,7 +40,7 @@
         # under a store path that changed with every commit, the server's only
         # after the frontend was built. Resetting those gives both packages the
         # same derivation, fetched once.
-        sharedGoModules = _: _: {
+        sharedGoModules = _final: _prev: {
           name = "nexorious-go-modules";
           nativeBuildInputs = [ go pkgs.gitMinimal pkgs.cacert ];
           preBuild = "";

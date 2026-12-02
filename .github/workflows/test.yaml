@@ -155,16 +155,16 @@ jobs:
 
   # Sharded: vitest keeps no result cache, so the suite is split across
   # parallel jobs. Each test file runs in exactly one shard, and CI Gate fails
-  # if any shard fails.
-  # The shard count (2) appears in the matrix, the job name and --shard.
+  # if any shard fails. `shard` lists 1..total.
   frontend-tests:
-    name: Frontend Tests (${{ matrix.shard }}/2)
+    name: Frontend Tests (${{ matrix.shard }}/${{ matrix.total }})
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        total: [2]
         shard: [1, 2]
 
     steps:
@@ -182,7 +182,7 @@ jobs:
         run: cd ui/frontend && npm ci
 
       - name: Run frontend tests
-        run: cd ui/frontend && npm run test -- --shard=${{ matrix.shard }}/2
+        run: cd ui/frontend && npm run test -- --shard=${{ matrix.shard }}/${{ matrix.total }}
 
   frontend-checks:
     name: Frontend Checks

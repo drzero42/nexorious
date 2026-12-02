@@ -20,10 +20,22 @@ runs:
       shell: bash
       run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
+    # ubuntu-latest already ships the PGDG postgresql-client-18, so the cache
+    # and install below only run on an image without it.
+    - name: Check for PostgreSQL 18 client
+      id: pgclient
+      shell: bash
+      run: |
+        if pg_dump --version 2>/dev/null | grep -qE ' 18\.'; then
+          pg_dump --version
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        fi
+
     # v2: caches saved before the cache-hit install below can hold several
     # weeks' packages, which dpkg can't install together.
     - name: Cache PostgreSQL 18 client packages
       id: pgclient-cache
+      if: steps.pgclient.outputs.present != 'true'
       uses: actions/cache@v6
       with:
         path: ${{ github.workspace }}/apt-archives
@@ -32,10 +44,10 @@ runs:
 
     # This week's packages are cached: install them as they are, without
     # reaching postgresql.org (whose key download failed CI in #1241). The
-    # cache holds only one week's packages (see the step below), and the
     # runner's package lists don't know PGDG's, so dpkg installs them directly.
     # The cache holds only what the runner image lacked when it was saved; if
-    # a newer image lacks more, dpkg fails and the step below installs instead.
+    # the image now lacks more (or the cache is empty), dpkg fails and the
+    # step below installs instead.
     - name: Install PostgreSQL 18 client from cache
       id: pgclient-from-cache
       if: steps.pgclient-cache.outputs.cache-hit == 'true'
@@ -46,7 +58,9 @@ runs:
         sudo dpkg -i "$GITHUB_WORKSPACE"/apt-archives/*.deb
 
     - name: Install PostgreSQL 18 client
-      if: steps.pgclient-cache.outputs.cache-hit != 'true' || steps.pgclient-from-cache.outcome == 'failure'
+      if: >-
+        steps.pgclient.outputs.present != 'true' &&
+        (steps.pgclient-cache.outputs.cache-hit != 'true' || steps.pgclient-from-cache.outcome == 'failure')
       shell: bash
       run: |
         set -euo pipefail

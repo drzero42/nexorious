@@ -66,6 +66,7 @@ jobs:
         uses: ./.github/actions/go-test-build-cache
         with:
           mode: restore
+          seed: "false"
 
       - name: Build plain test binaries
         id: test-build
