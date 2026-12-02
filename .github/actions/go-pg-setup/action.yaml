@@ -34,15 +34,19 @@ runs:
     # reaching postgresql.org (whose key download failed CI in #1241). The
     # cache holds only one week's packages (see the step below), and the
     # runner's package lists don't know PGDG's, so dpkg installs them directly.
+    # The cache holds only what the runner image lacked when it was saved; if
+    # a newer image lacks more, dpkg fails and the step below installs instead.
     - name: Install PostgreSQL 18 client from cache
+      id: pgclient-from-cache
       if: steps.pgclient-cache.outputs.cache-hit == 'true'
+      continue-on-error: true
       shell: bash
       run: |
         set -euo pipefail
         sudo dpkg -i "$GITHUB_WORKSPACE"/apt-archives/*.deb
 
     - name: Install PostgreSQL 18 client
-      if: steps.pgclient-cache.outputs.cache-hit != 'true'
+      if: steps.pgclient-cache.outputs.cache-hit != 'true' || steps.pgclient-from-cache.outcome == 'failure'
       shell: bash
       run: |
         set -euo pipefail
@@ -71,7 +75,9 @@ runs:
         # to reuse, then drop the ones it didn't install, so this week's cache
         # holds one version of each package for the cache-hit step above.
         mkdir -p "$ARCHIVES/partial"
-        sudo apt-get install -y \
+        # --fix-broken: after a failed install from the cache above, dpkg
+        # leaves packages half-installed; apt completes them here.
+        sudo apt-get install -y --fix-broken \
           -o Dir::Cache::archives="$ARCHIVES" \
           postgresql-client-18
         for deb in "$ARCHIVES"/*.deb; do

@@ -15,33 +15,42 @@ inputs:
 outputs:
   dir:
     description: The GOCACHE directory the cache holds.
-    value: ${{ steps.dir.outputs.dir }}
+    value: ${{ steps.cache.outputs.dir }}
 
 runs:
   using: composite
   steps:
-    - name: Resolve cache directory
-      id: dir
+    - name: Resolve cache directory and key
+      id: cache
       shell: bash
-      run: echo "dir=$HOME/.cache/go-test-build" >> "$GITHUB_OUTPUT"
+      env:
+        PREFIX: go-test-build-${{ runner.os }}-
+        GO_SUM: ${{ hashFiles('go.sum') }}
+      run: |
+        {
+          echo "dir=$HOME/.cache/go-test-build"
+          echo "prefix=$PREFIX"
+          echo "gosum-prefix=$PREFIX$GO_SUM-"
+          echo "key=$PREFIX$GO_SUM-$GITHUB_RUN_ID"
+        } >> "$GITHUB_OUTPUT"
 
     # Prefers one saved for this go.sum, then any; the newest match wins.
     - name: Restore Go test build cache
       if: inputs.mode == 'restore'
       uses: actions/cache/restore@v6
       with:
-        path: ~/.cache/go-test-build
-        key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+        path: ${{ steps.cache.outputs.dir }}
+        key: ${{ steps.cache.outputs.gosum-prefix }}
         restore-keys: |
-          go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
-          go-test-build-${{ runner.os }}-
+          ${{ steps.cache.outputs.gosum-prefix }}
+          ${{ steps.cache.outputs.prefix }}
 
     - name: Save Go test build cache
       if: inputs.mode == 'save'
       uses: actions/cache/save@v6
       with:
-        path: ~/.cache/go-test-build
-        key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+        path: ${{ steps.cache.outputs.dir }}
+        key: ${{ steps.cache.outputs.key }}
 
     # PRs restore the newest entry, so the older ones only count against the
     # 10 GB cache limit. Only entries created before this run's are deleted,
@@ -52,10 +61,11 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        KEEP: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+        PREFIX: ${{ steps.cache.outputs.prefix }}
+        KEEP: ${{ steps.cache.outputs.key }}
       run: |
         set -euo pipefail
-        gh cache list --key go-test-build- --ref "$GITHUB_REF" --limit 100 \
+        gh cache list --key "$PREFIX" --ref "$GITHUB_REF" --limit 100 \
           --json id,key,createdAt \
           --jq '(map(select(.key == env.KEEP))[0].createdAt) as $saved
                 | .[] | select($saved != null and .createdAt < $saved) | .id' |

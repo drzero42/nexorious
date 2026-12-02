@@ -156,6 +156,7 @@ jobs:
   # Sharded: vitest keeps no result cache, so the suite is split across
   # parallel jobs. Each test file runs in exactly one shard, and CI Gate fails
   # if any shard fails.
+  # The shard count (2) appears in the matrix, the job name and --shard.
   frontend-tests:
     name: Frontend Tests (${{ matrix.shard }}/2)
     needs: changes
