@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -75,5 +76,45 @@ func TestWriteRestoreResponse_CodedRefusalKeepsRestoreFields(t *testing.T) {
 		if _, ok := body[field]; !ok {
 			t.Errorf("body has no %q: %s", field, rec.Body.String())
 		}
+	}
+}
+
+// An admin's damaged upload answers with the archive's own description as
+// the English message, unchanged, and as the param the catalogs put into
+// their sentence.
+func TestWriteRestoreResponse_DamagedUploadIsCodedForAdmin(t *testing.T) {
+	damaged := fmt.Errorf("restore: %w: checksum verification failed", backup.ErrDamagedArchive)
+	rec := httptest.NewRecorder()
+	c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), rec)
+
+	if err := writeRestoreResponse(c, backup.RestoreResult{}, damaged, restoreUpload); err != nil {
+		t.Fatalf("write response: %v", err)
+	}
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body %q: %v", rec.Body.String(), err)
+	}
+	params, _ := body["params"].(map[string]any)
+	if body["code"] != "backup_damaged_detail" || body["error"] != damaged.Error() || params["error"] != damaged.Error() {
+		t.Errorf("body = %s, want code backup_damaged_detail with %q as error and param", rec.Body.String(), damaged.Error())
+	}
+}
+
+// An incompatible-backup error without its coded reason is a bug in the
+// module: it answers the unexpected failure rather than an empty refusal.
+func TestWriteRestoreResponse_IncompatibleWithoutReasonIsUnexpected(t *testing.T) {
+	rec := httptest.NewRecorder()
+	c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), rec)
+
+	if err := writeRestoreResponse(c, backup.RestoreResult{}, &backup.IncompatibleBackupError{}, restoreUpload); err != nil {
+		t.Fatalf("write response: %v", err)
+	}
+
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), `"error":"restore failed"`) {
+		t.Errorf("status %d body %s, want 500 restore failed", rec.Code, rec.Body.String())
 	}
 }

@@ -61,7 +61,7 @@
   "not_an_export": "This is not a {{source}} export.",
   "file_parse_failed": "The file could not be read: {{error}}",
   "csv_parse_failed": "The CSV file could not be read: {{error}}",
-  "csv_no_header": "The CSV file has no header row.",
+  "csv_no_header": "The CSV file is empty.",
   "csv_title_column_required": "Choose the column that holds the game titles.",
   "csv_rating_scale": "The rating scale must be 5, 10 or 100.",
   "csv_no_title_detected": "No title column could be found automatically. Choose a format or map the columns yourself.",
@@ -94,5 +94,7 @@
   "restore_background_busy": "Background work did not stop in time, so nothing was restored. The server is restarting; try again once it is back.",
   "url_required": "Enter a URL.",
   "test_send_failed": "The test notification could not be sent: {{error}}",
-  "invalid_schedule_time": "Enter a valid time for the backup schedule."
+  "invalid_schedule_time": "Enter a valid time for the backup schedule.",
+  "no_usable_games": "The file has no game records that can be imported.",
+  "backup_damaged_detail": "The backup archive is damaged or incomplete ({{error}})."
 }

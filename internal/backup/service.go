@@ -38,12 +38,12 @@ var ErrInvalidBackupID = errors.New("invalid backup id")
 
 // IncompatibleBackupError indicates a backup cannot be restored by this binary
 // because of a version/compatibility mismatch — too old to adopt (predates
-// v0.17.1), created by a newer Nexorious, or an unknown archive format. Its
-// message is user-facing: restore handlers surface it verbatim with a 400 rather
-// than a generic "restore failed", because the operator can act on it (upgrade
-// the source, use a different backup, or export/import). Distinct from genuine
-// corruption/internal errors, which stay opaque 500s. Reason is the coded API
-// error a handler answers with; it is always set.
+// v0.17.1), created by a newer Nexorious, or an unknown archive format. Reason
+// is the coded API error restore handlers answer with, rather than a generic
+// "restore failed", because the operator can act on it (upgrade the source,
+// use a different backup, or export/import). Distinct from genuine
+// corruption/internal errors, which stay opaque 500s. The module always sets
+// Reason; one without it is answered as an unexpected failure.
 type IncompatibleBackupError struct{ Reason *apierror.Error }
 
 func (e *IncompatibleBackupError) Error() string {

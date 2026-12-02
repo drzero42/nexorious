@@ -549,7 +549,7 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	}
 
 	// A refusal the user can act on is coded; the rest answer a fixed English
-	// message, or the archive's own description of the damage.
+	// message. An admin is told the archive's own description of the damage.
 	status, msg := http.StatusInternalServerError, "restore failed"
 	var coded *apierror.Error
 	var incompat *backup.IncompatibleBackupError
@@ -560,7 +560,7 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		status, msg = http.StatusBadRequest, "invalid backup id"
 	case errors.Is(err, backup.ErrNotFound):
 		coded = apierror.New(apierror.BackupNotFound)
-	case errors.As(err, &incompat):
+	case errors.As(err, &incompat) && incompat.Reason != nil:
 		coded = incompat.Reason
 	// A damaged archive the caller supplied or chose is the caller's to fix.
 	case errors.Is(err, backup.ErrDamagedArchive) && source != restoreStored:
@@ -568,7 +568,7 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		if setupZone {
 			coded = apierror.New(apierror.BackupDamaged)
 		} else {
-			status, msg = http.StatusBadRequest, err.Error()
+			coded = apierror.New(apierror.BackupDamagedDetail, apierror.P("error", err.Error()))
 		}
 	// A stored backup that no longer verifies is the server's own data gone
 	// bad: a 500 and an error log, still named as damaged.

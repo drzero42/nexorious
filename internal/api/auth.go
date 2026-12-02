@@ -241,7 +241,7 @@ func (h *AuthHandler) HandleGetMe(c *echo.Context) error {
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return apierror.New(apierror.UserGone)
+			return apierror.New(apierror.SessionUserGone)
 		}
 		return dbError(c.Request().Context(), "get me: query user", err)
 	}

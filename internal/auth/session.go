@@ -179,7 +179,7 @@ func authMiddleware(db *bun.DB, allowCookie bool) echo.MiddlewareFunc {
 			).Scan(&user.ID, &user.Username, &user.IsActive, &user.IsAdmin)
 			if err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
-					return apierror.New(apierror.UserGone).InErrorField()
+					return apierror.New(apierror.SessionUserGone).InErrorField()
 				}
 				return apierror.New(apierror.InternalError).InErrorField()
 			}

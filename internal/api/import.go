@@ -24,7 +24,11 @@ import (
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
-const maxImportBodyBytes = 50 * 1024 * 1024 // 50 MB
+// The largest file an import accepts, and how its refusal names that size.
+const (
+	maxImportBodyBytes = 50 * 1024 * 1024
+	maxImportBodyLabel = "50 MB"
+)
 
 // readUploadFile parses the multipart form and reads the "file" field, enforcing
 // the 50 MB limit. Returns the bytes or an *echo.HTTPError. Shared by every
@@ -45,7 +49,7 @@ func (h *ImportHandler) readUploadFile(c *echo.Context) ([]byte, error) {
 		return nil, echo.NewHTTPError(http.StatusInternalServerError, "failed to read file")
 	}
 	if len(body) > maxImportBodyBytes {
-		return nil, apierror.New(apierror.FileTooLarge, apierror.P("size", "50 MB"))
+		return nil, apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
 	}
 	return body, nil
 }

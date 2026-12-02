@@ -61,7 +61,7 @@
   "not_an_export": "No es una exportación de {{source}}.",
   "file_parse_failed": "No se pudo leer el archivo: {{error}}",
   "csv_parse_failed": "No se pudo leer el archivo CSV: {{error}}",
-  "csv_no_header": "El archivo CSV no tiene fila de encabezado.",
+  "csv_no_header": "El archivo CSV está vacío.",
   "csv_title_column_required": "Elige la columna que contiene los títulos de los juegos.",
   "csv_rating_scale": "La escala de valoración debe ser 5, 10 o 100.",
   "csv_no_title_detected": "No se encontró automáticamente ninguna columna de título. Elige un formato o asigna las columnas tú mismo.",
@@ -94,5 +94,7 @@
   "restore_background_busy": "El trabajo en segundo plano no se detuvo a tiempo, así que no se restauró nada. El servidor se está reiniciando; inténtalo de nuevo cuando vuelva.",
   "url_required": "Introduce una URL.",
   "test_send_failed": "No se pudo enviar la notificación de prueba: {{error}}",
-  "invalid_schedule_time": "Introduce una hora válida para la programación de copias de seguridad."
+  "invalid_schedule_time": "Introduce una hora válida para la programación de copias de seguridad.",
+  "no_usable_games": "El archivo no tiene registros de juegos que se puedan importar.",
+  "backup_damaged_detail": "El archivo de copia de seguridad está dañado o incompleto ({{error}})."
 }

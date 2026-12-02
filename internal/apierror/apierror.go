@@ -87,7 +87,7 @@ var (
 	UsernameTaken            = define("username_taken", http.StatusBadRequest, "username already taken")
 	SessionNotFound          = define("not_found", http.StatusNotFound, "session not found")
 	APIKeyNotFound           = define("not_found", http.StatusNotFound, "api key not found")
-	UserGone                 = define("unauthorized", http.StatusUnauthorized, "user not found")
+	SessionUserGone          = define("unauthorized", http.StatusUnauthorized, "user not found")
 )
 
 // Names of pools, tags, notification channels and API keys.
@@ -161,7 +161,7 @@ var (
 	UnsupportedImportFile  = define("unsupported_import_file", http.StatusBadRequest, "Unsupported import file. Only Nexorious library format versions 2.0 and 2.1 are supported.")
 	UnsupportedLegacyFile  = define("unsupported_legacy_export", http.StatusBadRequest, "Unsupported legacy export (version {{version}}). Only Nexorious library format versions 2.0 and 2.1 are supported.")
 	NoGamesArray           = define("no_games_in_file", http.StatusBadRequest, "games array is missing or empty")
-	NoUsableGames          = define("no_games_in_file", http.StatusBadRequest, "the file has no usable game records")
+	NoUsableGames          = define("no_usable_games", http.StatusBadRequest, "the file has no usable game records")
 	NoGamesInFile          = define("no_games_in_file", http.StatusBadRequest, "no games found in file")
 	DuplicateIGDBID        = define("duplicate_igdb_id", http.StatusBadRequest, "the file lists igdb_id {{igdb_id}} more than once")
 	ImportInProgress       = define("import_in_progress", http.StatusConflict, "an active {{source}} import is already in progress")
@@ -209,6 +209,7 @@ var (
 	BackupNotFound         = define("not_found", http.StatusNotFound, "backup not found")
 	BackupFileNotFound     = define("not_found", http.StatusNotFound, "backup file not found")
 	BackupTooLarge         = define("file_too_large", http.StatusBadRequest, "file too large (max {{size}})")
+	BackupDamagedDetail    = define("backup_damaged_detail", http.StatusBadRequest, "{{error}}")
 	BackupDamaged          = define("backup_damaged", http.StatusBadRequest, "the backup archive is damaged or incomplete")
 	StoredBackupDamaged    = define("backup_damaged", http.StatusInternalServerError, "the backup archive is damaged or incomplete")
 	BackupFromNewerVersion = define("backup_from_newer_version", http.StatusBadRequest, "backup was created by a newer version of Nexorious (migration {{migration}}); this binary only supports up to migration {{max}} — upgrade before restoring")
