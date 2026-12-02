@@ -31,6 +31,23 @@ func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
 	return &AuthHandler{db: db, cfg: cfg}
 }
 
+// The length limits for a new password and a username, in bytes.
+const (
+	minPasswordLen = 8
+	maxPasswordLen = 128
+	minUsernameLen = 3
+	maxUsernameLen = 100
+)
+
+// validateUsername answers username_length when username is outside the
+// username length limits, and nil otherwise.
+func validateUsername(username string) error {
+	if len(username) < minUsernameLen || len(username) > maxUsernameLen {
+		return apierror.New(apierror.UsernameLength, apierror.P("min", minUsernameLen), apierror.P("max", maxUsernameLen))
+	}
+	return nil
+}
+
 type loginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -170,8 +187,8 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	if req.CurrentPassword == "" {
 		return apierror.New(apierror.CurrentPasswordRequired)
 	}
-	if len(req.NewPassword) < 8 || len(req.NewPassword) > 128 {
-		return apierror.New(apierror.PasswordLength, apierror.P("min", 8), apierror.P("max", 128))
+	if len(req.NewPassword) < minPasswordLen || len(req.NewPassword) > maxPasswordLen {
+		return apierror.New(apierror.PasswordLength, apierror.P("min", minPasswordLen), apierror.P("max", maxPasswordLen))
 	}
 	if req.CurrentPassword == req.NewPassword {
 		return apierror.New(apierror.PasswordUnchanged)
@@ -239,8 +256,8 @@ type usernameAvailabilityResponse struct {
 // HandleCheckUsername handles GET /api/auth/username/check/:username.
 func (h *AuthHandler) HandleCheckUsername(c *echo.Context) error {
 	username := c.Param("username")
-	if len(username) < 3 || len(username) > 100 {
-		return apierror.New(apierror.UsernameLength, apierror.P("min", 3), apierror.P("max", 100))
+	if err := validateUsername(username); err != nil {
+		return err
 	}
 	var exists int
 	err := h.db.QueryRowContext(c.Request().Context(),
@@ -267,8 +284,8 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
-	if len(req.NewUsername) < 3 || len(req.NewUsername) > 100 {
-		return apierror.New(apierror.UsernameLength, apierror.P("min", 3), apierror.P("max", 100))
+	if err := validateUsername(req.NewUsername); err != nil {
+		return err
 	}
 	var currentUsername string
 	err := h.db.QueryRowContext(c.Request().Context(),
@@ -457,7 +474,10 @@ func (h *AuthHandler) HandleCreateAPIKey(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 
 	var req createAPIKeyRequest
-	if err := c.Bind(&req); err != nil || req.Name == "" {
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidRequestBody)
+	}
+	if req.Name == "" {
 		return apierror.New(apierror.NameRequired)
 	}
 
