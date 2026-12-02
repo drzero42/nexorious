@@ -110,3 +110,15 @@ func TestWrap(t *testing.T) {
 		t.Errorf("Unwrap() without Wrap = %v, want nil", got)
 	}
 }
+
+// A route whose sentence has always named its source in lower case keeps
+// that English, while the param gives the catalogs the proper name.
+func TestNexoriousImportBusyKeepsItsEnglish(t *testing.T) {
+	_, body := serve(t, New(NexoriousImportBusy, P("source", "Nexorious")))
+	if body["message"] != "an active nexorious import is already in progress" || body["code"] != "import_in_progress" {
+		t.Errorf("body = %v, want the old English and code import_in_progress", body)
+	}
+	if params, _ := body["params"].(map[string]any); params["source"] != "Nexorious" {
+		t.Errorf("params = %v, want source Nexorious", body["params"])
+	}
+}

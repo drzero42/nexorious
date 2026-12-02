@@ -186,3 +186,22 @@ func TestBuildCronFromSchedule(t *testing.T) {
 		})
 	}
 }
+
+// A schedule time the admin can fix answers with its code; the English
+// message keeps the quoted value it always had.
+func TestBuildCronFromSchedule_TimeErrorsAreCoded(t *testing.T) {
+	for _, tt := range []struct{ time, want string }{
+		{"", `invalid schedule_time format: ""`},
+		{"25:00", `invalid schedule_time: "25:00"`},
+	} {
+		_, err := buildCronFromSchedule("daily", tt.time, 0)
+		coded := codedError(err)
+		if coded == nil {
+			t.Fatalf("time %q: err = %v, want a coded error", tt.time, err)
+		}
+		if coded.Code().ID() != "invalid_schedule_time" || coded.Message() != tt.want {
+			t.Errorf("time %q: code %q message %q, want invalid_schedule_time and %q",
+				tt.time, coded.Code().ID(), coded.Message(), tt.want)
+		}
+	}
+}

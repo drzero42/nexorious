@@ -51,7 +51,7 @@
   "amazon_attempt_unusable": "Este inicio de sesión en Amazon ha caducado o no se puede terminar aquí. Empieza de nuevo.",
   "amazon_sign_in_rejected": "Amazon no aceptó ese inicio de sesión. Empieza de nuevo y pega la dirección a la que llegues.",
   "file_too_large": "El archivo es demasiado grande (máximo {{size}}).",
-  "igdb_needed_for_import": "IGDB debe estar configurado para importar una colección de {{source}}. Pide a un administrador que lo configure.",
+  "igdb_needed_for_import": "IGDB debe estar configurado en el servidor para poder importar una colección de {{source}}.",
   "file_not_json": "El archivo no es un JSON válido.",
   "unsupported_import_file": "Este archivo no se puede importar. Solo se admiten las versiones 2.0 y 2.1 del formato de biblioteca de Nexorious.",
   "unsupported_legacy_export": "Es una exportación antigua (versión {{version}}) y no se puede importar. Solo se admiten las versiones 2.0 y 2.1 del formato de biblioteca de Nexorious.",
@@ -70,9 +70,9 @@
   "export_file_gone": "El archivo de exportación ya no está disponible. Inicia una nueva exportación.",
   "export_file_expired": "El archivo de exportación ha caducado. Inicia una nueva exportación.",
   "job_finished": "Esta tarea ya ha terminado.",
-  "job_not_retryable": "Solo se pueden reintentar los elementos fallidos de una tarea en curso o completada.",
+  "job_not_retryable": "Solo se pueden reintentar los elementos fallidos de una tarea pendiente, en curso o completada.",
   "job_already_running": "Ya hay una tarea igual en curso.",
-  "job_active": "No se puede eliminar una tarea en curso. Cancélala primero.",
+  "job_active": "No se puede eliminar una tarea pendiente o en curso. Cancélala primero.",
   "item_not_retryable": "Este elemento no se puede reintentar: no ha fallado, o su tarea falló o se canceló.",
   "item_not_in_review": "Este elemento ya no está pendiente de revisión.",
   "username_required": "Introduce un nombre de usuario.",
@@ -93,5 +93,6 @@
   "backup_unknown_format": "Esta copia de seguridad tiene un formato desconocido (versión {{version}}; este servidor admite hasta la {{max}}).",
   "restore_background_busy": "El trabajo en segundo plano no se detuvo a tiempo, así que no se restauró nada. El servidor se está reiniciando; inténtalo de nuevo cuando vuelva.",
   "url_required": "Introduce una URL.",
-  "test_send_failed": "No se pudo enviar la notificación de prueba: {{error}}"
+  "test_send_failed": "No se pudo enviar la notificación de prueba: {{error}}",
+  "invalid_schedule_time": "Introduce una hora válida para la programación de copias de seguridad."
 }

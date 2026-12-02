@@ -51,7 +51,7 @@
   "amazon_attempt_unusable": "This Amazon sign-in has expired or cannot be finished here. Start again.",
   "amazon_sign_in_rejected": "Amazon did not accept that sign-in. Start again and paste the address you land on.",
   "file_too_large": "The file is too large (max {{size}}).",
-  "igdb_needed_for_import": "IGDB must be configured before you can import a {{source}} collection. Ask an administrator to set it up.",
+  "igdb_needed_for_import": "IGDB must be configured on the server before a {{source}} collection can be imported.",
   "file_not_json": "The file is not valid JSON.",
   "unsupported_import_file": "This file cannot be imported. Only Nexorious library format versions 2.0 and 2.1 are supported.",
   "unsupported_legacy_export": "This is an old export (version {{version}}) and cannot be imported. Only Nexorious library format versions 2.0 and 2.1 are supported.",
@@ -70,9 +70,9 @@
   "export_file_gone": "The export file is no longer available. Start a new export.",
   "export_file_expired": "The export file has expired. Start a new export.",
   "job_finished": "This job has already finished.",
-  "job_not_retryable": "Only failed items of a running or completed job can be retried.",
+  "job_not_retryable": "Only failed items of a pending, running or completed job can be retried.",
   "job_already_running": "The same job is already running.",
-  "job_active": "A running job cannot be deleted. Cancel it first.",
+  "job_active": "A job that is pending or running cannot be deleted. Cancel it first.",
   "item_not_retryable": "This item cannot be retried: it has not failed, or its job failed or was cancelled.",
   "item_not_in_review": "This item is no longer waiting for review.",
   "username_required": "Enter a username.",
@@ -93,5 +93,6 @@
   "backup_unknown_format": "This backup has an unknown format (version {{version}}; this server supports up to {{max}}).",
   "restore_background_busy": "Background work did not stop in time, so nothing was restored. The server is restarting; try again once it is back.",
   "url_required": "Enter a URL.",
-  "test_send_failed": "The test notification could not be sent: {{error}}"
+  "test_send_failed": "The test notification could not be sent: {{error}}",
+  "invalid_schedule_time": "Enter a valid time for the backup schedule."
 }

@@ -43,10 +43,15 @@ var ErrInvalidBackupID = errors.New("invalid backup id")
 // than a generic "restore failed", because the operator can act on it (upgrade
 // the source, use a different backup, or export/import). Distinct from genuine
 // corruption/internal errors, which stay opaque 500s. Reason is the coded API
-// error a handler answers with.
+// error a handler answers with; it is always set.
 type IncompatibleBackupError struct{ Reason *apierror.Error }
 
-func (e *IncompatibleBackupError) Error() string { return e.Reason.Message() }
+func (e *IncompatibleBackupError) Error() string {
+	if e.Reason == nil {
+		return "incompatible backup"
+	}
+	return e.Reason.Message()
+}
 
 // Service handles backup create/list/delete/validate/restore operations.
 //

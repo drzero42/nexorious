@@ -195,7 +195,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
 	}
 	if !created.Created {
-		return apierror.New(apierror.ImportInProgress, apierror.P("source", "nexorious"))
+		return apierror.New(apierror.NexoriousImportBusy, apierror.P("source", "Nexorious"))
 	}
 
 	return c.JSON(http.StatusOK, map[string]any{

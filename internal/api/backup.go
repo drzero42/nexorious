@@ -60,6 +60,13 @@ func parseCronToSchedule(cron string) (schedule, scheduleTime string, scheduleDa
 	return "weekly", scheduleTime, (cronDay + 6) % 7
 }
 
+// The largest backup archive a restore accepts as an upload, and how its
+// refusal names that size.
+const (
+	maxRestoreUpload      = 2 << 30
+	maxRestoreUploadLabel = "2GB"
+)
+
 // buildCronFromSchedule converts the frontend-friendly schedule/time/day into a cron expression.
 func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (string, error) {
 	if schedule == "manual" {
@@ -67,12 +74,12 @@ func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (stri
 	}
 	timeParts := strings.SplitN(scheduleTime, ":", 2)
 	if len(timeParts) != 2 {
-		return "", fmt.Errorf("invalid schedule_time format: %q", scheduleTime)
+		return "", apierror.New(apierror.ScheduleTimeMalformed, apierror.P("time", strconv.Quote(scheduleTime)))
 	}
 	hour, err1 := strconv.Atoi(timeParts[0])
 	minute, err2 := strconv.Atoi(timeParts[1])
 	if err1 != nil || err2 != nil || hour < 0 || hour > 23 || minute < 0 || minute > 59 {
-		return "", fmt.Errorf("invalid schedule_time: %q", scheduleTime)
+		return "", apierror.New(apierror.ScheduleTimeOutOfRange, apierror.P("time", strconv.Quote(scheduleTime)))
 	}
 	if schedule == "daily" {
 		return fmt.Sprintf("%d %d * * *", minute, hour), nil
@@ -128,6 +135,9 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 	}
 
 	cron, err := buildCronFromSchedule(req.Schedule, req.ScheduleTime, req.ScheduleDay)
+	if coded := codedError(err); coded != nil {
+		return coded.InErrorField()
+	}
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
@@ -268,8 +278,8 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file is required"})
 	}
-	if file.Size > 2<<30 { // 2 GB
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", "2GB")).InErrorField()
+	if file.Size > maxRestoreUpload {
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	src, err := file.Open()
@@ -287,17 +297,16 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
 
-	const maxUpload = 2 << 30 // 2 GB
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
+	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
 	if err != nil {
 		_ = tmp.Close()
 		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
-	if n > maxUpload {
+	if n > maxRestoreUpload {
 		_ = os.Remove(tmpPath)
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", "2GB")).InErrorField()
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{})
@@ -337,8 +346,8 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	if err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file is required"})
 	}
-	if file.Size > 2<<30 {
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", "2GB")).InErrorField()
+	if file.Size > maxRestoreUpload {
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	src, err := file.Open()
@@ -356,17 +365,16 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
 
-	const maxUpload = 2 << 30 // 2 GB
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxUpload+1))
+	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
 	if err != nil {
 		_ = tmp.Close()
 		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
 	}
 	_ = tmp.Close()
-	if n > maxUpload {
+	if n > maxRestoreUpload {
 		_ = os.Remove(tmpPath)
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", "2GB")).InErrorField()
+		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{SetupZone: true})

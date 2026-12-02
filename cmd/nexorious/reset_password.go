@@ -28,7 +28,7 @@ const minPasswordLength = 8
 
 var (
 	errUserNotFound     = errors.New(apierror.New(apierror.UserNotFound).Message())
-	errPasswordTooShort = fmt.Errorf("password must be at least %d characters", minPasswordLength)
+	errPasswordTooShort = errors.New(apierror.New(apierror.PasswordTooShort, apierror.P("min", minPasswordLength)).Message())
 )
 
 // resetUserPassword looks up the user by username, validates the new password,
