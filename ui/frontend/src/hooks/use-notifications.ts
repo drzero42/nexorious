@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { notificationsApi } from '@/api/notifications';
+import { useInterfaceLanguage } from './use-interface-language';
 
 const notificationKeys = {
   all: ['notifications'] as const,
@@ -55,12 +56,15 @@ export function useDeleteChannel() {
   });
 }
 
+// A test notification is sent in the interface language.
 export function useTestChannel() {
-  return useMutation({ mutationFn: (id: string) => notificationsApi.testChannel(id) });
+  const lang = useInterfaceLanguage();
+  return useMutation({ mutationFn: (id: string) => notificationsApi.testChannel(id, lang) });
 }
 
 export function useTestUrl() {
-  return useMutation({ mutationFn: (url: string) => notificationsApi.testUrl(url) });
+  const lang = useInterfaceLanguage();
+  return useMutation({ mutationFn: (url: string) => notificationsApi.testUrl(url, lang) });
 }
 
 export function usePutSubscriptions() {

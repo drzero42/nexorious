@@ -266,3 +266,35 @@ func TestAdminEvents_Filters(t *testing.T) {
 		}
 	}
 }
+
+// The list is rendered in the language the lang query parameter names, and in
+// English without it (nexctl and MCP send none). A related language without
+// translations, or a malformed value, gives English and never a 400.
+func TestAdminEvents_Language(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	adminID, adminTok := setupAdminUser(t, testDB, e, "events-lang")
+	insertEvent(t, testDB, "evt-lang", notify.TypeSyncCompleted, notify.ScopeUser, &adminID,
+		`{"storefront":"Steam"}`, time.Now().UTC())
+
+	cases := []struct{ query, title string }{
+		{"", "Sync completed"},
+		{"?lang=es-MX", "Sincronización completada"},
+		{"?lang=gl", "Sync completed"},
+		{"?lang=%3C%3E", "Sync completed"},
+	}
+	for _, tc := range cases {
+		rec := getAuth(t, e, "/api/admin/events"+tc.query, adminTok)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%q: expected 200, got %d: %s", tc.query, rec.Code, rec.Body.String())
+		}
+		var resp eventsListResp
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if len(resp.Events) != 1 || resp.Events[0].Title != tc.title {
+			t.Errorf("%q: events = %+v, want one titled %q", tc.query, resp.Events, tc.title)
+		}
+	}
+}

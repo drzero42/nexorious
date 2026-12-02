@@ -426,7 +426,7 @@ func TestTestChannelSendsViaRecorder(t *testing.T) {
 		t.Fatal("expected non-empty channel id")
 	}
 
-	cTest, testRec := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
+	cTest, testRec := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test?lang=es-MX", nil, userID, false, channelID)
 	if err := h.HandleTestChannel(cTest); err != nil {
 		t.Fatalf("test channel: %v", err)
 	}
@@ -440,6 +440,36 @@ func TestTestChannelSendsViaRecorder(t *testing.T) {
 	}
 	if sent[0].URL != plainURL {
 		t.Fatalf("recorder URL mismatch: got %q want %q", sent[0].URL, plainURL)
+	}
+	if sent[0].Title != "Notificación de prueba de Nexorious" {
+		t.Fatalf("lang=es-MX: title = %q, want the Spanish test title", sent[0].Title)
+	}
+}
+
+// The test notification is in the language the lang query parameter names;
+// without it, or with a language that has no translations or a malformed
+// value, it is English and never a 400 (nexctl sends no lang).
+func TestTestURLLanguage(t *testing.T) {
+	cases := []struct{ query, title string }{
+		{"", "Nexorious test notification"},
+		{"?lang=es", "Notificación de prueba de Nexorious"},
+		{"?lang=gl", "Nexorious test notification"},
+		{"?lang=%3C%3E", "Nexorious test notification"},
+	}
+	for _, tc := range cases {
+		rec := notify.NewRecorderSender()
+		h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), rec)
+		c, testRec := notifCtx(t, http.MethodPost, "/api/notifications/test"+tc.query,
+			map[string]any{"url": "noop://x"}, "u-notif-lang", false, "")
+		if err := h.HandleTestURL(c); err != nil {
+			t.Fatalf("%q: HandleTestURL: %v", tc.query, err)
+		}
+		if testRec.Code != http.StatusNoContent {
+			t.Fatalf("%q: expected 204, got %d", tc.query, testRec.Code)
+		}
+		if got := rec.Sent()[0].Title; got != tc.title {
+			t.Errorf("%q: title = %q, want %q", tc.query, got, tc.title)
+		}
 	}
 }
 

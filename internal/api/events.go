@@ -100,8 +100,11 @@ func eventTypesInCategory(match func(notify.EventTypeMeta) bool) []string {
 	return types
 }
 
-// HandleList serves GET /api/admin/events.
+// HandleList serves GET /api/admin/events. Every event's title and body are
+// rendered in the language named by the lang query parameter (resolved with
+// notify.ResolveLanguage), English when it is absent.
 func (h *EventsHandler) HandleList(c *echo.Context) error {
+	lang := c.QueryParam("lang")
 	limit, _ := strconv.Atoi(c.QueryParam("limit")) //nolint:errcheck // invalid/empty query param clamped below
 	if limit < 1 {
 		limit = eventsDefaultLimit
@@ -178,9 +181,9 @@ func (h *EventsHandler) HandleList(c *echo.Context) error {
 	out := make([]eventResponse, 0, len(rows))
 	for i := range rows {
 		r := rows[i]
-		title, body, derr := notify.Format(r.Type, r.Payload)
+		title, body, derr := notify.Format(lang, r.Type, r.Payload)
 		if derr != nil {
-			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", r.ID, "type", r.Type, logging.KeyErr, derr)
+			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", r.ID, "type", r.Type, logging.KeyErr, derr, logging.Cat(logging.CategoryValidation))
 		}
 		var categoryID, category string
 		if m, ok := notify.Meta(r.Type); ok {

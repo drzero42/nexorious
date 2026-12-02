@@ -158,3 +158,55 @@ func TestNotifyWorkerSendFailureSwallowed(t *testing.T) {
 		t.Fatalf("expected exactly 1 send attempt, got %d", len(rec.Sent()))
 	}
 }
+
+func setWorkerLanguage(t *testing.T, userID, lang string) {
+	t.Helper()
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_settings (user_id, language) VALUES (?, ?)`, userID, lang,
+	).Exec(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An admin event is rendered once per recipient, in each one's saved
+// language; "auto", a language without translations and a missing settings
+// row all give English.
+func TestNotifyWorkerRendersInEachRecipientsLanguage(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	enc := workerEncrypter(t)
+	rec := NewRecorderSender()
+
+	want := map[string]string{}
+	for _, tc := range []struct {
+		name, lang, title string
+	}{
+		{"es", "es-MX", "Copia de seguridad fallida"},
+		{"auto", "auto", "Backup failed"},
+		{"gl", "gl", "Backup failed"},
+		{"nosettings", "", "Backup failed"},
+	} {
+		id := insertWorkerUser(t, "admin-"+tc.name, true)
+		if tc.lang != "" {
+			setWorkerLanguage(t, id, tc.lang)
+		}
+		url := "noop://" + tc.name
+		insertWorkerChannel(t, id, "c", url, enc)
+		subscribeWorker(t, id, TypeAdminBackupFailed)
+		want[url] = tc.title
+	}
+	eventID := insertWorkerEvent(t, TypeAdminBackupFailed, ScopeAdmin, nil, `{"error":"s3 down"}`)
+
+	w := &NotifyWorker{DB: testDB, Encrypter: enc, Sender: rec}
+	if err := w.Work(ctx, &river.Job[NotifyArgs]{Args: NotifyArgs{EventID: eventID}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.Sent()) != len(want) {
+		t.Fatalf("expected %d deliveries, got %d", len(want), len(rec.Sent()))
+	}
+	for _, m := range rec.Sent() {
+		if m.Title != want[m.URL] {
+			t.Errorf("%s: title = %q, want %q", m.URL, m.Title, want[m.URL])
+		}
+	}
+}

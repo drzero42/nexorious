@@ -22,8 +22,11 @@ export const notificationsApi = {
   updateChannel: (id: string, data: { name?: string; url?: string }) =>
     api.patch<NotificationChannel>(`/notifications/channels/${id}`, data),
   deleteChannel: (id: string) => api.delete<void>(`/notifications/channels/${id}`),
-  testChannel: (id: string) => api.post<void>(`/notifications/channels/${id}/test`),
-  testUrl: (url: string) => api.post<void>('/notifications/test', { url }),
+  // lang is the interface language; the test notification is sent in it.
+  testChannel: (id: string, lang: string) =>
+    api.post<void>(`/notifications/channels/${id}/test`, undefined, { params: { lang } }),
+  testUrl: (url: string, lang: string) =>
+    api.post<void>('/notifications/test', { url }, { params: { lang } }),
   listEventTypes: () => api.get<EventTypeMeta[]>('/notifications/event-types'),
   listSubscriptions: () => api.get<{ event_types: string[] }>('/notifications/subscriptions'),
   putSubscriptions: (eventTypes: string[]) =>

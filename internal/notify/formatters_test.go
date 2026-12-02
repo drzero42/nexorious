@@ -12,7 +12,7 @@ func TestFormatSyncDiff_NamesStorefrontInTitle(t *testing.T) {
 		"added":      []map[string]any{{"title": "Bloodborne", "platforms": []string{}}},
 		"removed":    []map[string]any{},
 	})
-	title, _, _ := Format(TypeSyncDiff, payload)
+	title, _, _ := Format("en", TypeSyncDiff, payload)
 	if title != "PlayStation Store library changes" {
 		t.Errorf("title = %q, want %q", title, "PlayStation Store library changes")
 	}
@@ -24,7 +24,7 @@ func TestFormatSyncDiff_EmptyStorefrontFallsBackToGeneric(t *testing.T) {
 		"added":   []map[string]any{{"title": "Tetris", "platforms": []string{}}},
 		"removed": []map[string]any{},
 	})
-	title, _, _ := Format(TypeSyncDiff, payload)
+	title, _, _ := Format("en", TypeSyncDiff, payload)
 	if title != "Game library changes" {
 		t.Errorf("title = %q, want %q", title, "Game library changes")
 	}
@@ -36,7 +36,7 @@ func TestFormatSyncDiff_EmptyPlatformsOmitsBrackets(t *testing.T) {
 		"added":   []map[string]any{{"title": "NoPlat", "platforms": []string{}}},
 		"removed": []map[string]any{},
 	})
-	_, body, _ := Format(TypeSyncDiff, payload)
+	_, body, _ := Format("en", TypeSyncDiff, payload)
 	if !strings.Contains(body, "NoPlat") {
 		t.Errorf("expected body to contain 'NoPlat', got: %q", body)
 	}
@@ -49,7 +49,7 @@ func TestFormatSyncDiff_EmptyPlatformsOmitsBrackets(t *testing.T) {
 }
 
 func TestFormatUnknownTypeIsSafe(t *testing.T) {
-	title, body, _ := Format("totally.unknown", json.RawMessage(`{}`))
+	title, body, _ := Format("en", "totally.unknown", json.RawMessage(`{}`))
 	if title == "" || body == "" {
 		t.Errorf("unknown type should yield a safe fallback, got title=%q body=%q", title, body)
 	}
@@ -85,11 +85,11 @@ var samplePayloads = map[string]any{
 // render mismatch.
 var wantRender = map[string]struct{ title, body string }{
 	TypeSyncCompleted:           {"Sync completed", "Your Steam sync completed successfully."},
-	TypeSyncCompletedWithErrors: {"Sync completed with errors", "Your Steam sync finished with 3 failed item(s)."},
+	TypeSyncCompletedWithErrors: {"Sync completed with errors", "Your Steam sync finished with 3 failed items."},
 	TypeSyncFailed:              {"Sync failed", "Your Steam sync failed: bad token"},
 	TypeSyncRecovered:           {"Sync working again", "Your Steam sync is working again."},
 	TypeSyncAuthExpired:         {"Storefront needs reconnect", "Your Steam connection has expired. Open Sync settings to reconnect."},
-	TypeSyncNeedsReview:         {"Sync needs review", "Your Steam sync has 2 item(s) needing review."},
+	TypeSyncNeedsReview:         {"Sync needs review", "Your Steam sync has 2 items needing review."},
 	TypeSyncDiff:                {"Steam library changes", "Added (1):\n  + Hades [Steam]\nRemoved (1):\n  - Old Game [GOG]"},
 	TypeImportCompleted:         {"Import completed", "Your import finished successfully."},
 	TypeImportFailed:            {"Import failed", "Your import failed: 2 item(s) failed to import"},
@@ -117,7 +117,7 @@ func TestFormat_AllRegisteredTypesRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatalf("marshal sample: %v", err)
 			}
-			title, body, derr := Format(et.Type, raw)
+			title, body, derr := Format("en", et.Type, raw)
 			if derr != nil {
 				t.Fatalf("decode error on well-formed payload: %v", derr)
 			}
@@ -139,8 +139,8 @@ func TestFormat_DecodeFailureSafeFallback(t *testing.T) {
 		wantBody  string
 	}{
 		{"completed", TypeSyncCompleted, `{"storefront":123}`, "Your sync completed successfully."},
-		{"with_errors", TypeSyncCompletedWithErrors, `{"failed":"oops"}`, "Your library sync finished with some failed item(s)."},
-		{"needs_review", TypeSyncNeedsReview, `{"count":"oops"}`, "Your library sync has item(s) needing review."},
+		{"with_errors", TypeSyncCompletedWithErrors, `{"failed":"oops"}`, "Your library sync finished with some failed items."},
+		{"needs_review", TypeSyncNeedsReview, `{"count":"oops"}`, "Your library sync has items needing review."},
 		{"maint_completed", TypeAdminMaintCompleted, `"notobject"`, "Maintenance task completed."},
 		{"sync_failed", TypeSyncFailed, `["not","an","object"]`, "Sync failed."},
 		{"sync_recovered", TypeSyncRecovered, `["not","an","object"]`, "A storefront sync is working again."},
@@ -154,7 +154,7 @@ func TestFormat_DecodeFailureSafeFallback(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			title, body, err := Format(tc.eventType, json.RawMessage(tc.payload))
+			title, body, err := Format("en", tc.eventType, json.RawMessage(tc.payload))
 			if err == nil {
 				t.Fatalf("expected a decode error, got nil")
 			}

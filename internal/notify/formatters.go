@@ -2,181 +2,188 @@ package notify
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 )
 
-// Format renders a (title, body) pair for an event type + payload, plus any
+// Format renders a (title, body) pair for an event type + payload in the
+// language named by lang (resolved with ResolveLanguage), plus any
 // payload-decode error. Unknown types and malformed payloads fall back to a
-// generic, never-empty message; on a decode failure the body omits the
-// untrusted fields rather than rendering zero-valued data. Callers should log
-// a non-nil decodeErr (it signals schema drift or a corrupt stored payload).
-func Format(eventType string, payload json.RawMessage) (title, body string, decodeErr error) {
-	meta, ok := Meta(eventType)
-	label := eventType
-	if ok {
-		label = meta.Label
+// generic, never-empty message in that language; on a decode failure the body
+// omits the untrusted fields rather than rendering zero-valued data. Callers
+// should log a non-nil decodeErr (it signals schema drift or a corrupt stored
+// payload).
+func Format(lang, eventType string, payload json.RawMessage) (title, body string, decodeErr error) {
+	lang = ResolveLanguage(lang)
+	t := func(id string, data map[string]any) string { return tr(lang, id, data, nil) }
+	sf := func(storefront string) map[string]any {
+		return map[string]any{"Storefront": fallback(storefront, t("word_library", nil))}
 	}
 
 	switch eventType {
 	case TypeSyncFailed:
 		var p SyncFailedPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Sync failed"
+		title = t("sync_failed_title", nil)
 		if decodeErr != nil {
-			body = "Sync failed."
+			body = t("sync_failed_body_fallback", nil)
 		} else {
-			body = fmt.Sprintf("Your %s sync failed: %s", fallback(p.Storefront, "library"), fallback(p.Error, "unknown error"))
+			data := sf(p.Storefront)
+			data["Error"] = fallback(p.Error, t("unknown_error", nil))
+			body = t("sync_failed_body", data)
 		}
 
 	case TypeSyncRecovered:
 		var p SyncRecoveredPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Sync working again"
+		title = t("sync_recovered_title", nil)
 		if decodeErr != nil {
-			body = "A storefront sync is working again."
+			body = t("sync_recovered_body_fallback", nil)
 		} else {
-			body = fmt.Sprintf("Your %s sync is working again.", fallback(p.Storefront, "library"))
+			body = t("sync_recovered_body", sf(p.Storefront))
 		}
 
 	case TypeSyncAuthExpired:
 		var p SyncAuthExpiredPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Storefront needs reconnect"
-		if decodeErr != nil {
-			body = "A storefront connection has expired. Open Sync settings to reconnect."
+		title = t("sync_auth_expired_title", nil)
+		if decodeErr != nil || strings.TrimSpace(p.Storefront) == "" {
+			body = t("sync_auth_expired_body_fallback", nil)
 		} else {
-			sf := fallback(p.Storefront, "A storefront")
-			body = fmt.Sprintf("Your %s connection has expired. Open Sync settings to reconnect.", sf)
+			body = t("sync_auth_expired_body", map[string]any{"Storefront": p.Storefront})
 		}
 
 	case TypeSyncCompleted:
 		var p SyncCompletedPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Sync completed"
+		title = t("sync_completed_title", nil)
 		if decodeErr != nil {
-			body = "Your sync completed successfully."
+			body = t("sync_completed_body_fallback", nil)
 		} else {
-			body = fmt.Sprintf("Your %s sync completed successfully.", fallback(p.Storefront, "library"))
+			body = t("sync_completed_body", sf(p.Storefront))
 		}
 
 	case TypeSyncCompletedWithErrors:
 		var p SyncCompletedWithErrorsPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Sync completed with errors"
+		title = t("sync_completed_with_errors_title", nil)
 		if decodeErr != nil {
-			body = fmt.Sprintf("Your %s sync finished with some failed item(s).", fallback(p.Storefront, "library"))
+			body = t("sync_completed_with_errors_body_fallback", sf(p.Storefront))
 		} else {
-			body = fmt.Sprintf("Your %s sync finished with %d failed item(s).", fallback(p.Storefront, "library"), p.Failed)
+			data := sf(p.Storefront)
+			data["Count"] = p.Failed
+			body = tr(lang, "sync_completed_with_errors_body", data, p.Failed)
 		}
 
 	case TypeSyncNeedsReview:
 		var p SyncNeedsReviewPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Sync needs review"
+		title = t("sync_needs_review_title", nil)
 		if decodeErr != nil {
-			body = fmt.Sprintf("Your %s sync has item(s) needing review.", fallback(p.Storefront, "library"))
+			body = t("sync_needs_review_body_fallback", sf(p.Storefront))
 		} else {
-			body = fmt.Sprintf("Your %s sync has %d item(s) needing review.", fallback(p.Storefront, "library"), p.Count)
+			data := sf(p.Storefront)
+			data["Count"] = p.Count
+			body = tr(lang, "sync_needs_review_body", data, p.Count)
 		}
 
 	case TypeSyncDiff:
 		var p SyncDiffPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Game library changes"
+		title = t("sync_diff_title", nil)
 		if decodeErr != nil {
-			body = "Your game library changed."
+			body = t("sync_diff_body_fallback", nil)
 		} else {
 			if p.Storefront != "" {
-				title = p.Storefront + " library changes"
+				title = t("sync_diff_title_storefront", map[string]any{"Storefront": p.Storefront})
 			}
-			body = formatDiff(p.Added, p.Removed)
+			body = formatDiff(lang, p.Added, p.Removed)
 		}
 
 	case TypeImportCompleted:
-		title, body = "Import completed", "Your import finished successfully."
+		title, body = t("import_completed_title", nil), t("import_completed_body", nil)
 	case TypeImportFailed:
 		var p ImportFailedPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Import failed"
-		body = failBody(p.Error, "Your import failed", decodeErr)
+		title = t("import_failed_title", nil)
+		body = failBody(p.Error, t("import_failed_body", nil), decodeErr)
 	case TypeExportCompleted:
-		title, body = "Export completed", "Your export is ready."
+		title, body = t("export_completed_title", nil), t("export_completed_body", nil)
 	case TypeExportFailed:
 		var p ExportFailedPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Export failed"
-		body = failBody(p.Error, "Your export failed", decodeErr)
+		title = t("export_failed_title", nil)
+		body = failBody(p.Error, t("export_failed_body", nil), decodeErr)
 
 	case TypeAdminBackupCompleted:
-		title, body = "Backup completed", "A scheduled backup completed successfully."
+		title, body = t("backup_completed_title", nil), t("backup_completed_body", nil)
 	case TypeAdminBackupFailed:
 		var p BackupFailedPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Backup failed"
-		body = failBody(p.Error, "A scheduled backup failed", decodeErr)
+		title = t("backup_failed_title", nil)
+		body = failBody(p.Error, t("backup_failed_body", nil), decodeErr)
 	case TypeAdminMaintCompleted:
 		var p MaintPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Maintenance completed"
-		body = maintBody(p.Action, p.Error, "Maintenance task completed", decodeErr)
+		title = t("maint_completed_title", nil)
+		body = maintBody(p.Action, p.Error, t("maint_completed_body", nil), decodeErr)
 	case TypeAdminMaintFailed:
 		var p MaintPayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "Maintenance failed"
-		body = maintBody(p.Action, p.Error, "Maintenance task failed", decodeErr)
+		title = t("maint_failed_title", nil)
+		body = maintBody(p.Action, p.Error, t("maint_failed_body", nil), decodeErr)
 
 	case TypeAdminVersionAvailable:
 		var p VersionAvailablePayload
 		decodeErr = json.Unmarshal(payload, &p)
-		title = "New version available"
+		title = t("version_available_title", nil)
 		if decodeErr != nil {
-			body = "A newer version of Nexorious is available."
+			body = t("version_available_body_fallback", nil)
 		} else {
-			body = fmt.Sprintf("Nexorious %s is available (you are running %s): %s",
-				fallback(p.AvailableVersion, "a newer version"),
-				fallback(p.CurrentVersion, "an unknown version"),
-				fallback(p.ReleaseURL, "https://github.com/drzero42/nexorious/releases"))
+			body = t("version_available_body", map[string]any{
+				"Available": fallback(p.AvailableVersion, t("version_newer", nil)),
+				"Current":   fallback(p.CurrentVersion, t("version_unknown", nil)),
+				"URL":       fallback(p.ReleaseURL, "https://github.com/drzero42/nexorious/releases"),
+			})
 		}
-
-	default:
-		title = label
-		body = "An event occurred: " + eventType
 	}
 
 	if title == "" {
-		title = label
+		title = eventType
+		if meta, ok := Meta(eventType); ok {
+			title = meta.Label
+		}
 	}
 	if body == "" {
+		body = t("generic_body", map[string]any{"Type": eventType})
+	}
+	if body == "" {
+		// Never-empty safety net: reached only if even the English catalog
+		// cannot render generic_body, which the catalog tests rule out.
 		body = "An event occurred: " + eventType
 	}
 	return title, body, decodeErr
 }
 
-func formatDiff(added, removed []DiffGame) string {
+func formatDiff(lang string, added, removed []DiffGame) string {
 	var b strings.Builder
-	if len(added) > 0 {
-		fmt.Fprintf(&b, "Added (%d):\n", len(added))
-		for _, g := range added {
-			suffix := ""
+	section := func(id, sign string, games []DiffGame) {
+		if len(games) == 0 {
+			return
+		}
+		b.WriteString(tr(lang, id, map[string]any{"Count": len(games)}, nil))
+		b.WriteString("\n")
+		for _, g := range games {
+			b.WriteString("  " + sign + " " + g.Title)
 			if len(g.Platforms) > 0 {
-				suffix = " [" + strings.Join(g.Platforms, ", ") + "]"
+				b.WriteString(" [" + strings.Join(g.Platforms, ", ") + "]")
 			}
-			fmt.Fprintf(&b, "  + %s%s\n", g.Title, suffix)
+			b.WriteString("\n")
 		}
 	}
-	if len(removed) > 0 {
-		fmt.Fprintf(&b, "Removed (%d):\n", len(removed))
-		for _, g := range removed {
-			suffix := ""
-			if len(g.Platforms) > 0 {
-				suffix = " [" + strings.Join(g.Platforms, ", ") + "]"
-			}
-			fmt.Fprintf(&b, "  - %s%s\n", g.Title, suffix)
-		}
-	}
+	section("sync_diff_added", "+", added)
+	section("sync_diff_removed", "-", removed)
 	if b.Len() == 0 {
-		return "No changes."
+		return tr(lang, "sync_diff_no_changes", nil, nil)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

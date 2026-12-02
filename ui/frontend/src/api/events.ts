@@ -37,12 +37,14 @@ function transformEvent(e: AdminEventApiResponse): AdminEvent {
 }
 
 export const eventsApi = {
+  /** lang is the interface language; the server renders titles and bodies in it. */
   list: async (
     filters: AdminEventFilters,
+    lang: string,
     before?: string,
     limit = 50,
   ): Promise<AdminEventListResponse> => {
-    const params: Record<string, string | number> = {};
+    const params: Record<string, string | number> = { lang };
     if (filters.type) params.type = filters.type;
     if (filters.categoryId) params.category_id = filters.categoryId;
     if (filters.scope) params.scope = filters.scope;
