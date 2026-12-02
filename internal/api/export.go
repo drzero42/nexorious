@@ -15,6 +15,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -38,7 +39,7 @@ func NewExportHandler(db *bun.DB, lc *joblifecycle.Module, cfg *config.Config) *
 func (h *ExportHandler) handleExport(c *echo.Context, source string) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	ctx := c.Request().Context()
@@ -87,7 +88,7 @@ func (h *ExportHandler) HandleExportCSV(c *echo.Context) error {
 func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	jobID := c.Param("id")

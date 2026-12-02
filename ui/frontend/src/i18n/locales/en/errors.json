@@ -1,0 +1,8 @@
+{
+  "unauthorized": "You are not signed in. Sign in and try again.",
+  "forbidden": "Only an administrator can do this.",
+  "not_found": "It could not be found. It may have been deleted.",
+  "invalid_body": "The request was not valid. Reload the page and try again.",
+  "internal_error": "Something went wrong on the server. Try again later.",
+  "database_error": "The database could not complete the request. Try again later."
+}

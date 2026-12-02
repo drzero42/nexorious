@@ -15,6 +15,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -111,7 +112,7 @@ func AdminMiddleware() echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if !IsAdminFromContext(c) {
-				return c.JSON(http.StatusForbidden, map[string]string{"error": "admin access required"})
+				return apierror.New(apierror.Forbidden).InErrorField()
 			}
 			return next(c)
 		}
@@ -180,7 +181,7 @@ func authMiddleware(db *bun.DB, allowCookie bool) echo.MiddlewareFunc {
 				if errors.Is(err, sql.ErrNoRows) {
 					return c.JSON(http.StatusUnauthorized, map[string]string{"error": "user not found"})
 				}
-				return c.JSON(http.StatusInternalServerError, map[string]string{"error": "internal server error"})
+				return apierror.New(apierror.InternalError).InErrorField()
 			}
 			if !user.IsActive {
 				return c.JSON(http.StatusUnauthorized, map[string]string{"error": "user account is disabled"})

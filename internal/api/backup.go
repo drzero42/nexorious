@@ -17,6 +17,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/backup"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -113,7 +114,7 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 		RetentionValue int    `json:"retention_value"`
 	}
 	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 	if req.Schedule != "manual" && req.Schedule != "daily" && req.Schedule != "weekly" {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "schedule must be 'manual', 'daily', or 'weekly'"})
@@ -469,7 +470,7 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 		Filename string `json:"filename"`
 	}
 	if err := c.Bind(&body); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid JSON body"})
+		return apierror.New(apierror.InvalidJSONBody).InErrorField()
 	}
 
 	filename := body.Filename

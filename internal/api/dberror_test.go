@@ -11,6 +11,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -41,10 +42,7 @@ func TestDBError_FailedReadLogsDBError(t *testing.T) {
 	if line[logging.KeyCategory] != "db" {
 		t.Errorf("category = %v, want db", line[logging.KeyCategory])
 	}
-	var he *echo.HTTPError
-	if !errors.As(got, &he) || he.Code != http.StatusInternalServerError {
-		t.Errorf("returned %v, want a 500 HTTPError", got)
-	}
+	assertAPIError(t, got, apierror.InternalError)
 }
 
 // A read cut off because the client went away is not a database fault: it
@@ -61,10 +59,7 @@ func TestDBError_ClientGoneLogsDebug(t *testing.T) {
 	if _, ok := line[logging.KeyCategory]; ok {
 		t.Errorf("category = %v, want none", line[logging.KeyCategory])
 	}
-	var he *echo.HTTPError
-	if !errors.As(got, &he) || he.Code != http.StatusInternalServerError {
-		t.Errorf("returned %v, want a 500 HTTPError", got)
-	}
+	assertAPIError(t, got, apierror.InternalError)
 }
 
 // The extra attributes a handler passes (a job id, a storefront) must reach
@@ -159,5 +154,17 @@ func TestDBWriteError_ClientGoneStillLogsDBError(t *testing.T) {
 	var he *echo.HTTPError
 	if !errors.As(got, &he) || he.Code != http.StatusInternalServerError || he.Message != "failed to delete tag" {
 		t.Errorf("returned %v, want a 500 HTTPError with the handler's message", got)
+	}
+}
+
+// assertAPIError fails unless err is the coded API error code.
+func assertAPIError(t *testing.T, err error, code apierror.Code) {
+	t.Helper()
+	var ae *apierror.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("expected an *apierror.Error, got %T: %v", err, err)
+	}
+	if ae.Code() != code {
+		t.Fatalf("code = %s (%d), want %s (%d)", ae.Code().ID(), ae.StatusCode(), code.ID(), code.Status())
 	}
 }

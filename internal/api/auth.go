@@ -14,6 +14,7 @@ import (
 	"github.com/uptrace/bun"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -97,7 +98,7 @@ func loadMeResponse(ctx context.Context, db *bun.DB, userID string) (*meResponse
 func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 	var req loginRequest
 	if err := c.Bind(&req); err != nil || req.Username == "" || req.Password == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	var userID, passwordHash string
@@ -124,7 +125,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 		userID, c.Request().Header.Get("User-Agent"), c.RealIP())
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "login: issue session", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	auth.SetSessionCookie(c, sessionID, h.cfg.SessionExpireDays, h.cfg.SessionCookieSecure)
 
@@ -159,12 +160,12 @@ type changePasswordRequest struct {
 func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req changePasswordRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if req.CurrentPassword == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "current password is required")
@@ -182,7 +183,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	).Scan(&storedHash)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+			return apierror.New(apierror.Unauthorized)
 		}
 		return dbError(c.Request().Context(), "change password: query user", err)
 	}
@@ -193,14 +194,14 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), auth.BcryptCost)
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "change password: bcrypt", logging.KeyErr, err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?",
 		string(newHash), userID,
 	); err != nil {
 		slog.ErrorContext(c.Request().Context(), "change password: update hash", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 
 	currentHash, _ := c.Get("session_hash").(string)
@@ -218,7 +219,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 func (h *AuthHandler) HandleGetMe(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
@@ -260,11 +261,11 @@ type changeUsernameRequest struct {
 func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var req changeUsernameRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.NewUsername) < 3 || len(req.NewUsername) > 100 {
 		return echo.NewHTTPError(http.StatusBadRequest, "username must be between 3 and 100 characters")
@@ -275,7 +276,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	).Scan(&currentUsername)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+			return apierror.New(apierror.Unauthorized)
 		}
 		return dbError(c.Request().Context(), "change username: query current", err)
 	}
@@ -297,7 +298,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		req.NewUsername, userID,
 	); err != nil {
 		slog.ErrorContext(c.Request().Context(), "change username: update", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
@@ -371,7 +372,7 @@ func (h *AuthHandler) HandleRevokeSession(c *echo.Context) error {
 		sessionRowID, userID,
 	); err != nil {
 		slog.ErrorContext(c.Request().Context(), "revoke session: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 
 	currentHash, _ := c.Get("session_hash").(string)
@@ -391,7 +392,7 @@ func (h *AuthHandler) HandleRevokeAllOtherSessions(c *echo.Context) error {
 		userID, currentHash,
 	); err != nil {
 		slog.ErrorContext(c.Request().Context(), "revoke other sessions: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -480,7 +481,7 @@ func (h *AuthHandler) HandleCreateAPIKey(c *echo.Context) error {
 	rawKey, err := auth.GenerateAPIKey()
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "create api key: generate", logging.KeyErr, err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 
 	keyID := uuid.NewString()
@@ -491,7 +492,7 @@ func (h *AuthHandler) HandleCreateAPIKey(c *echo.Context) error {
 		keyID, userID, req.Name, auth.HashToken(rawKey), scopes, now, expiresAt,
 	); err != nil {
 		slog.ErrorContext(c.Request().Context(), "create api key: insert", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 
 	return c.JSON(http.StatusOK, createAPIKeyResponse{
@@ -515,12 +516,12 @@ func (h *AuthHandler) HandleRevokeAPIKey(c *echo.Context) error {
 	)
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "revoke api key: update", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	affected, err := result.RowsAffected()
 	if err != nil {
 		slog.ErrorContext(c.Request().Context(), "revoke api key: rows affected", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 	if affected == 0 {
 		return echo.NewHTTPError(http.StatusNotFound, "api key not found")

@@ -21,6 +21,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/drzero42/nexorious/internal/api"
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/migrate"
@@ -370,12 +371,9 @@ func TestGetMe_Unauthorized_NoUserID(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	var he *echo.HTTPError
-	if !errors.As(err, &he) {
-		t.Fatalf("expected *echo.HTTPError, got %T: %v", err, err)
-	}
-	if he.Code != http.StatusUnauthorized {
-		t.Errorf("expected 401, got %d", he.Code)
+	var ae *apierror.Error
+	if !errors.As(err, &ae) || ae.Code() != apierror.Unauthorized {
+		t.Fatalf("expected the unauthorized API error, got %T: %v", err, err)
 	}
 }
 

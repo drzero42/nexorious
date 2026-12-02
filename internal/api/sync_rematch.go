@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame"
@@ -44,7 +45,7 @@ func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalg
 	set, err := externalgame.LockEditions(ctx, tx, userID, id)
 	switch {
 	case errors.Is(err, externalgame.ErrNotFound):
-		return nil, joblifecycle.Abort(echo.NewHTTPError(http.StatusNotFound, "not found"))
+		return nil, joblifecycle.Abort(apierror.New(apierror.NotFound))
 	case errors.Is(err, externalgame.ErrEditionsChanged):
 		return nil, joblifecycle.Abort(echo.NewHTTPError(http.StatusConflict, "the game changed while it was being updated; try again"))
 	}
@@ -58,7 +59,7 @@ func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalg
 func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
@@ -111,9 +112,10 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 		})
 	}
 	if err != nil {
-		var he *echo.HTTPError
+		// An HTTP error (coded or not) raised inside the transaction is the answer.
+		var he echo.HTTPStatusCoder
 		if errors.As(err, &he) {
-			return he
+			return err
 		}
 		slog.ErrorContext(reqCtx, "sync: rematch failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to rematch external game")
@@ -219,7 +221,7 @@ func rematchEditions(ctx context.Context, tx bun.Tx, userID, id string, req exte
 func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
@@ -236,9 +238,10 @@ func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 		return err
 	})
 	if err != nil {
-		var he *echo.HTTPError
+		// An HTTP error (coded or not) raised inside the transaction is the answer.
+		var he echo.HTTPStatusCoder
 		if errors.As(err, &he) {
-			return he
+			return err
 		}
 		slog.ErrorContext(reqCtx, "sync: unskip failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to unskip game")

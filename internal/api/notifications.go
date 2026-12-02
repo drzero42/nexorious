@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/db"
@@ -54,7 +55,7 @@ type updateChannelRequest struct {
 func (h *NotificationsHandler) HandleListChannels(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var rows []channelResponse
 	if err := h.db.NewRaw(
@@ -72,11 +73,11 @@ func (h *NotificationsHandler) HandleListChannels(c *echo.Context) error {
 func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var req createChannelRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	name, err := validateName(req.Name, 0)
 	if err != nil {
@@ -113,12 +114,12 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 	var req updateChannelRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	setClauses := []string{}
 	args := []any{}
@@ -153,7 +154,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 	err := h.db.NewRaw(query, args...).Scan(context.WithoutCancel(c.Request().Context()), &out)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "a channel with that name already exists")
@@ -167,7 +168,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 	res, err := h.db.NewRaw(
@@ -178,7 +179,7 @@ func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 	}
 	rows, err := res.RowsAffected()
 	if err != nil || rows == 0 {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -188,7 +189,7 @@ func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 	var encURL string
@@ -197,7 +198,7 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	).Scan(c.Request().Context(), &encURL)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		return dbError(c.Request().Context(), "notifications: load channel", err)
 	}
@@ -224,11 +225,11 @@ type testURLRequest struct {
 func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var req testURLRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	req.URL = strings.TrimSpace(req.URL)
 	if req.URL == "" {
@@ -244,7 +245,7 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 // Admin-scoped event types are only returned to admins.
 func (h *NotificationsHandler) HandleListEventTypes(c *echo.Context) error {
 	if auth.UserIDFromContext(c) == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	isAdmin := auth.IsAdminFromContext(c)
 	out := []notify.EventTypeMeta{}
@@ -261,7 +262,7 @@ func (h *NotificationsHandler) HandleListEventTypes(c *echo.Context) error {
 func (h *NotificationsHandler) HandleListSubscriptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	var types []string
 	if err := h.db.NewRaw(
@@ -285,12 +286,12 @@ type putSubscriptionsRequest struct {
 func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	isAdmin := auth.IsAdminFromContext(c)
 	var req putSubscriptionsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	seen := map[string]bool{}
 	clean := []string{}
@@ -332,7 +333,7 @@ func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 func (h *NotificationsHandler) HandleResetSubscriptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	ctx := context.WithoutCancel(c.Request().Context())
 	isAdmin := auth.IsAdminFromContext(c)

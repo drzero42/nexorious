@@ -12,6 +12,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -65,7 +66,7 @@ func toTagResponse(t models.Tag) tagResponse {
 func (h *TagsHandler) HandleListTags(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var tags []tagListItem
@@ -100,12 +101,12 @@ type createTagRequest struct {
 func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req createTagRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	name, err := validateName(req.Name, 100)
@@ -138,7 +139,7 @@ func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	tagID := c.Param("id")
@@ -147,7 +148,7 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 	// unchanged) from an explicit null (clear), matching HandleUpdatePool.
 	var raw map[string]json.RawMessage
 	if err := json.NewDecoder(c.Request().Body).Decode(&raw); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	// Build dynamic SET clause.
@@ -188,7 +189,7 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 		Scan(context.WithoutCancel(c.Request().Context()), &tag)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		if db.IsUniqueViolation(err) {
 			return echo.NewHTTPError(http.StatusConflict, "tag name already exists")
@@ -203,7 +204,7 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	tagID := c.Param("id")
@@ -221,7 +222,7 @@ func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete: rows affected failed", err)
 	}
 	if rows == 0 {
-		return echo.NewHTTPError(http.StatusNotFound, "not found")
+		return apierror.New(apierror.NotFound)
 	}
 
 	return c.NoContent(http.StatusNoContent)

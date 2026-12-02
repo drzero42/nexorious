@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/backup"
 	"github.com/drzero42/nexorious/internal/config"
@@ -588,7 +589,7 @@ func spaHandler() echo.HandlerFunc {
 		// "/api/jobs/" vs the registered "/api/jobs") silently returns
 		// index.html with a 200, which clients then fail to parse as JSON.
 		if strings.HasPrefix(path, "/api/") {
-			return echo.NewHTTPError(http.StatusNotFound, "not found")
+			return apierror.New(apierror.NotFound)
 		}
 		if _, err := fs.Stat(fsys, strings.TrimPrefix(path, "/")); err != nil {
 			// File not found → serve index.html for SPA routing

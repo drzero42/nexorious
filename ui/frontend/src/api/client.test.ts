@@ -206,6 +206,34 @@ describe('client.ts', () => {
         });
       });
 
+      it('keeps the code and params of a coded error, in either body shape', async () => {
+        server.use(
+          http.get(`${API_URL}/coded`, () =>
+            HttpResponse.json(
+              { message: '3 games are already in Backlog', code: 'in_pool', params: { count: 3 } },
+              { status: 409 },
+            ),
+          ),
+          http.get(`${API_URL}/coded-error-field`, () =>
+            HttpResponse.json(
+              { error: 'admin access required', code: 'forbidden' },
+              { status: 403 },
+            ),
+          ),
+        );
+
+        await expect(apiCall('/coded')).rejects.toMatchObject({
+          message: '3 games are already in Backlog',
+          code: 'in_pool',
+          params: { count: 3 },
+        });
+        await expect(apiCall('/coded-error-field')).rejects.toMatchObject({
+          message: 'admin access required',
+          code: 'forbidden',
+          params: undefined,
+        });
+      });
+
       it('uses default error message when response is not JSON', async () => {
         server.use(
           http.get(`${API_URL}/error`, () => {

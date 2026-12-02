@@ -14,6 +14,7 @@ import (
 	"github.com/uptrace/bun/driver/pgdriver"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -45,7 +46,7 @@ type setupAdminRequest struct {
 func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	var req setupAdminRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if req.Username == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "username and password are required")
@@ -69,7 +70,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), auth.BcryptCost)
 	if err != nil {
 		slog.ErrorContext(ctx, "setup admin: bcrypt", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 
 	for attempt := range 2 {
@@ -84,7 +85,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 			return echo.NewHTTPError(http.StatusForbidden, "setup already complete")
 		}
 		slog.ErrorContext(ctx, "setup admin: create user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "internal server error")
+		return apierror.New(apierror.InternalError)
 	}
 
 	// Always clear needsSetup — the user row has committed.

@@ -17,6 +17,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -186,7 +187,7 @@ var sortFieldsNullsLast = map[string]bool{
 func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	// Parse pagination.
@@ -402,7 +403,7 @@ func (h *UserGamesHandler) httpError(c *echo.Context, err error) error {
 		return echo.NewHTTPError(http.StatusUnprocessableEntity, strings.TrimSuffix(err.Error(), ": unprocessable"))
 	default:
 		slog.ErrorContext(c.Request().Context(), "user_games: operation failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 }
 
@@ -421,12 +422,12 @@ func validateOwnershipStatus(s *enum.OwnershipStatus) error {
 func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req createUserGameRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	if req.GameID == 0 {
@@ -503,7 +504,7 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 func (h *UserGamesHandler) HandleGetUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	id := c.Param("id")
@@ -538,7 +539,7 @@ var immutableUpdateFields = map[string]bool{
 func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	id := c.Param("id")
@@ -546,7 +547,7 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 	// Decode into map to support partial updates (absent vs null distinction).
 	var body map[string]any
 	if err := json.NewDecoder(c.Request().Body).Decode(&body); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	// Reject immutable fields and unknown fields.
@@ -632,7 +633,7 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 func (h *UserGamesHandler) HandleDeleteUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	id := c.Param("id")
@@ -659,13 +660,13 @@ type replaceTagsRequest struct {
 func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	id := c.Param("id")
 
 	var req replaceTagsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	names := make([]string, 0, len(req.Tags))
@@ -712,13 +713,13 @@ type updateProgressRequest struct {
 func (h *UserGamesHandler) HandleUpdateProgress(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	id := c.Param("id")
 	var req updateProgressRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	if req.PlayStatus == nil {
@@ -756,7 +757,7 @@ func (h *UserGamesHandler) HandleBulkUpdate(c *echo.Context) error {
 
 	var req bulkUpdateRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.IDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "ids must not be empty")
@@ -796,7 +797,7 @@ func (h *UserGamesHandler) HandleBulkDelete(c *echo.Context) error {
 
 	var req bulkDeleteRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.IDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "ids must not be empty")
@@ -820,12 +821,12 @@ type bulkAddPlatformsRequest struct {
 func (h *UserGamesHandler) HandleBulkAddPlatforms(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req bulkAddPlatformsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.UserGameIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids is required")
@@ -856,12 +857,12 @@ type bulkRemovePlatformsRequest struct {
 func (h *UserGamesHandler) HandleBulkRemovePlatforms(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	var req bulkRemovePlatformsRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.UserGameIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids is required")
@@ -903,7 +904,7 @@ func (h *UserGamesHandler) ownershipError(c *echo.Context, err error) error {
 		return echo.NewHTTPError(http.StatusNotFound, "user game not found")
 	}
 	slog.ErrorContext(c.Request().Context(), "user_games: verify ownership failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-	return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+	return apierror.New(apierror.DatabaseError)
 }
 
 // validatePlatformRefs checks that a non-empty platform and storefront in req
@@ -928,7 +929,7 @@ func (h *UserGamesHandler) checkNameExists(ctx context.Context, model any, kind,
 	exists, err := h.db.NewSelect().Model(model).Where("name = ?", name).Exists(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "user_games: "+kind+" lookup failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 	if !exists {
 		return echo.NewHTTPError(http.StatusNotFound, kind+" not found: "+name)
@@ -976,7 +977,7 @@ func (h *UserGamesHandler) HandleListPlatforms(c *echo.Context) error {
 		Scan(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "user_games: list platforms failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 	dtos := make([]userGamePlatformResponse, len(platforms))
 	for i, p := range platforms {
@@ -993,7 +994,7 @@ func (h *UserGamesHandler) HandleCreatePlatform(c *echo.Context) error {
 
 	var req platformRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	if err := validateOwnershipStatus(req.OwnershipStatus); err != nil {
@@ -1064,12 +1065,12 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "user_games: load platform failed", logging.KeyErr, err, "platform_id", platformID, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 
 	var req platformRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	if err := validateOwnershipStatus(req.OwnershipStatus); err != nil {
@@ -1166,14 +1167,14 @@ type moveToLibraryRequest struct {
 func (h *UserGamesHandler) HandleMoveToLibrary(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	userGameID := c.Param("id")
 	ctx := c.Request().Context()
 
 	var req moveToLibraryRequest
 	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.Platforms) == 0 {
 		return echo.NewHTTPError(http.StatusUnprocessableEntity, "at least one platform is required")
@@ -1217,7 +1218,7 @@ func (h *UserGamesHandler) HandleMoveToLibrary(c *echo.Context) error {
 	ug, err := LoadUserGameDetail(ctx, h.db, userGameID, userID)
 	if err != nil {
 		slog.ErrorContext(ctx, "user_games: reload after move-to-library", logging.KeyErr, err, "user_game_id", userGameID, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "database error")
+		return apierror.New(apierror.DatabaseError)
 	}
 	return c.JSON(http.StatusOK, toUserGameWithPlatformsResponse(*ug))
 }
@@ -1263,7 +1264,7 @@ type CollectionStatsResponse struct {
 func (h *UserGamesHandler) HandleClearLibrary(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	ctx := context.WithoutCancel(c.Request().Context())
@@ -1418,7 +1419,7 @@ func (h *UserGamesHandler) applyPoolFilter(ctx context.Context, fb *filter.Filte
 func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	ctx := c.Request().Context()
@@ -1463,7 +1464,7 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 func (h *UserGamesHandler) HandleListGenres(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	ctx := c.Request().Context()
@@ -1492,7 +1493,7 @@ func (h *UserGamesHandler) HandleListGenres(c *echo.Context) error {
 func (h *UserGamesHandler) HandleFilterOptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	ctx := c.Request().Context()
@@ -1539,7 +1540,7 @@ func (h *UserGamesHandler) HandleFilterOptions(c *echo.Context) error {
 func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 
 	ctx := c.Request().Context()

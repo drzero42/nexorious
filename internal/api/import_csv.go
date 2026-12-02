@@ -10,6 +10,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
@@ -296,7 +297,7 @@ func suggestedToCSVMapping(s csvmap.SuggestedMapping) csvMapping {
 func (h *ImportHandler) HandleImportCSVInspect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if err := h.igdbGuard("CSV"); err != nil {
 		return err
@@ -337,7 +338,7 @@ func (h *ImportHandler) HandleImportCSVInspect(c *echo.Context) error {
 func (h *ImportHandler) HandleImportCSV(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
-		return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+		return apierror.New(apierror.Unauthorized)
 	}
 	if err := h.igdbGuard("CSV"); err != nil {
 		return err
