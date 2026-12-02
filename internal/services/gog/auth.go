@@ -41,6 +41,15 @@ type userDataResponse struct {
 	Username string `json:"username"`
 }
 
+// The ways ParseAuthCode rejects a URL. internal/storefront words them for
+// the user.
+var (
+	// ErrNotLoginURL: the input is a URL, but not GOG's login redirect.
+	ErrNotLoginURL = errors.New("gog: not the login redirect URL")
+	// ErrNoCodeInURL: the login redirect URL carries no code.
+	ErrNoCodeInURL = errors.New("gog: login redirect URL has no code")
+)
+
 // ParseAuthCode extracts a GOG authorization code from user input. The input
 // may be either a bare code or the full redirect URL the user lands on after
 // logging in, e.g.:
@@ -49,8 +58,9 @@ type userDataResponse struct {
 //
 // If the input is a URL it must be the GOG redirect URL (host embed.gog.com,
 // path /on_login_success) and carry a non-empty code query parameter;
-// otherwise an error is returned. Input that is not a URL is treated as a bare
-// code and returned trimmed, preserving the original paste-the-code flow.
+// otherwise ErrNotLoginURL or ErrNoCodeInURL is returned. Input that is not
+// a URL is treated as a bare code and returned trimmed, preserving the
+// original paste-the-code flow.
 func ParseAuthCode(input string) (string, error) {
 	trimmed := strings.TrimSpace(input)
 
@@ -61,12 +71,12 @@ func ParseAuthCode(input string) (string, error) {
 	}
 
 	if !strings.EqualFold(u.Host, "embed.gog.com") || u.Path != "/on_login_success" {
-		return "", errors.New("that doesn't look like a GOG login URL — paste the URL you were redirected to, or just the code")
+		return "", ErrNotLoginURL
 	}
 
 	code := u.Query().Get("code")
 	if code == "" {
-		return "", errors.New("couldn't find an authorization code in that URL — make sure you copied the full URL after logging in")
+		return "", ErrNoCodeInURL
 	}
 
 	return code, nil

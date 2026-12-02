@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/enum"
 )
@@ -122,7 +123,7 @@ func upsertUserGame(ctx context.Context, tx bun.IDB, p AcquireParams) (string, b
 	).Exec(ctx)
 	if err != nil {
 		if nexdb.IsUniqueViolation(err) {
-			return "", false, fmt.Errorf("game already in collection: %w", ErrConflict)
+			return "", false, apierror.New(apierror.GameInCollection).Wrap(ErrConflict)
 		}
 		return "", false, fmt.Errorf("insert user_game: %w", err)
 	}
@@ -382,7 +383,7 @@ func insertPlatformStrict(ctx context.Context, tx bun.IDB, ugID string, in Platf
 	).Exec(ctx)
 	if err != nil {
 		if nexdb.IsUniqueViolation(err) {
-			return "", fmt.Errorf("platform already exists: %w", ErrConflict)
+			return "", apierror.New(apierror.PlatformExists).Wrap(ErrConflict)
 		}
 		return "", fmt.Errorf("insert platform: %w", err)
 	}

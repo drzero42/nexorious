@@ -203,7 +203,7 @@ func (h *GamesHandler) HandleGetGame(c *echo.Context) error {
 	var game models.Game
 	err = h.db.NewSelect().Model(&game).Where("id = ?", id).Scan(c.Request().Context())
 	if err != nil {
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "Game not found"})
+		return apierror.New(apierror.CatalogGameNotFound).InErrorField()
 	}
 
 	return c.JSON(http.StatusOK, game)
@@ -529,13 +529,13 @@ func (h *GamesHandler) igdbConfigured() bool {
 func (h *GamesHandler) mapIGDBError(c *echo.Context, err error) error {
 	switch {
 	case errors.Is(err, igdb.ErrIGDBNotConfigured):
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+		return apierror.New(apierror.IGDBNotConfigured).InErrorField()
 	case errors.Is(err, igdb.ErrGameNotFound):
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "Game not found in IGDB"})
+		return apierror.New(apierror.IGDBGameNotFound).InErrorField()
 	case errors.Is(err, igdb.ErrTwitchAuth):
-		return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "IGDB authentication failed"})
+		return apierror.New(apierror.IGDBAuthFailed).InErrorField()
 	default:
-		return c.JSON(http.StatusBadGateway, map[string]string{"error": "IGDB API error: " + err.Error()})
+		return apierror.New(apierror.IGDBError, apierror.P("error", err.Error())).InErrorField()
 	}
 }
 

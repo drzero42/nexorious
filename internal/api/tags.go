@@ -127,7 +127,7 @@ func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 	).Scan(context.WithoutCancel(c.Request().Context()), &tag)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
-			return echo.NewHTTPError(http.StatusConflict, "tag name already exists")
+			return apierror.New(apierror.TagNameTaken)
 		}
 		return dbWriteError(c.Request().Context(), "failed to create tag", "tags: create failed", err)
 	}
@@ -192,7 +192,7 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 			return apierror.New(apierror.NotFound)
 		}
 		if db.IsUniqueViolation(err) {
-			return echo.NewHTTPError(http.StatusConflict, "tag name already exists")
+			return apierror.New(apierror.TagNameTaken)
 		}
 		return dbWriteError(c.Request().Context(), "failed to update tag", "tags: update failed", err)
 	}

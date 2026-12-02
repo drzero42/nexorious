@@ -22,7 +22,8 @@ var (
 	ErrInvalidNPSSOToken = errors.New("playstation store: invalid npsso token")
 )
 
-const npssoTokenLength = 64
+// NPSSOTokenLen is the length of a PlayStation NPSSO token.
+const NPSSOTokenLen = 64
 
 // PlayStationStoreAccount is the PSN account a connected token belongs to.
 type PlayStationStoreAccount struct {
@@ -33,7 +34,7 @@ type PlayStationStoreAccount struct {
 // ConnectPlayStationStore verifies an NPSSO token against PSN and stores it as
 // the user's PlayStation Store Connection.
 func (c *Connections) ConnectPlayStationStore(ctx context.Context, userID, npssoToken string) (PlayStationStoreAccount, error) {
-	if len(npssoToken) != npssoTokenLength {
+	if len(npssoToken) != NPSSOTokenLen {
 		return PlayStationStoreAccount{}, ErrNPSSOTokenLength
 	}
 	info, err := c.clients.PlayStationStore.GetAccountInfo(ctx, npssoToken)

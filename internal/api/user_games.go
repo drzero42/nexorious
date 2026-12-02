@@ -233,7 +233,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		isManual, err := h.applyPoolFilter(c.Request().Context(), fb, poolID, userID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				return echo.NewHTTPError(http.StatusNotFound, "pool not found")
+				return apierror.New(apierror.PoolNotFound)
 			}
 			return dbError(c.Request().Context(), "list user games: apply pool filter", err)
 		}
@@ -389,12 +389,16 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	})
 }
 
-// httpError maps a usergame operation error to an echo HTTP error, preserving
-// the existing status codes. Unmapped errors become 500 and are logged.
+// httpError maps a usergame operation error to an HTTP error, preserving
+// the existing status codes. An error the module coded is answered as it is.
+// Unmapped errors become 500 and are logged.
 func (h *UserGamesHandler) httpError(c *echo.Context, err error) error {
+	if coded := codedError(err); coded != nil {
+		return coded
+	}
 	switch {
 	case errors.Is(err, usergame.ErrNotFound):
-		return echo.NewHTTPError(http.StatusNotFound, "user game not found")
+		return apierror.New(apierror.UserGameNotFound)
 	case errors.Is(err, usergame.ErrConflict):
 		return echo.NewHTTPError(http.StatusConflict, strings.TrimSuffix(err.Error(), ": conflict"))
 	case errors.Is(err, usergame.ErrValidation):
@@ -447,7 +451,7 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 		return dbError(ctx, "create user game: check game", err)
 	}
 	if !gameExists {
-		return echo.NewHTTPError(http.StatusBadRequest, "game not found")
+		return apierror.New(apierror.GameNotFound)
 	}
 
 	// Validate play_status if provided.
@@ -513,7 +517,7 @@ func (h *UserGamesHandler) HandleGetUserGame(c *echo.Context) error {
 	ug, err := LoadUserGameDetail(ctx, h.db, id, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "user game not found")
+			return apierror.New(apierror.UserGameNotFound)
 		}
 		return dbError(ctx, "get user game: load", err)
 	}
@@ -652,6 +656,9 @@ type replaceTagsRequest struct {
 	Tags []string `json:"tags"`
 }
 
+// maxTagNameLen is the longest tag name, in bytes.
+const maxTagNameLen = 100
+
 // HandleReplaceTags handles PUT /api/user-games/:id/tags. It validates the
 // supplied tag names, then within one transaction verifies ownership of the
 // user game and reconciles its tag set via usergame.ReplaceTags (resolving or
@@ -673,10 +680,10 @@ func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 	for _, raw := range req.Tags {
 		name := strings.TrimSpace(raw)
 		if name == "" {
-			return echo.NewHTTPError(http.StatusBadRequest, "tag name cannot be empty")
+			return apierror.New(apierror.TagNameRequired)
 		}
-		if len(name) > 100 {
-			return echo.NewHTTPError(http.StatusBadRequest, "tag name must be 100 characters or less")
+		if len(name) > maxTagNameLen {
+			return apierror.New(apierror.TagNameTooLong, apierror.P("max", maxTagNameLen))
 		}
 		names = append(names, name)
 	}
@@ -901,7 +908,7 @@ func (h *UserGamesHandler) verifyUserGameOwnership(ctx context.Context, userGame
 // the user game is missing or not the user's, 500 when the lookup failed.
 func (h *UserGamesHandler) ownershipError(c *echo.Context, err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
-		return echo.NewHTTPError(http.StatusNotFound, "user game not found")
+		return apierror.New(apierror.UserGameNotFound)
 	}
 	slog.ErrorContext(c.Request().Context(), "user_games: verify ownership failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	return apierror.New(apierror.DatabaseError)
@@ -1061,7 +1068,7 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 		Where("user_game_id = ?", userGameID).
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		return echo.NewHTTPError(http.StatusNotFound, "platform not found")
+		return apierror.New(apierror.PlatformNotFound)
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "user_games: load platform failed", logging.KeyErr, err, "platform_id", platformID, logging.Cat(logging.CategoryDB))
@@ -1177,7 +1184,7 @@ func (h *UserGamesHandler) HandleMoveToLibrary(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if len(req.Platforms) == 0 {
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, "at least one platform is required")
+		return apierror.New(apierror.AtLeastOnePlatform)
 	}
 
 	platIns := make([]usergame.PlatformInput, 0, len(req.Platforms))
@@ -1210,7 +1217,7 @@ func (h *UserGamesHandler) HandleMoveToLibrary(c *echo.Context) error {
 	}); err != nil {
 		// ErrValidation (not wishlisted) → 422 Unprocessable Entity
 		if errors.Is(err, usergame.ErrValidation) {
-			return echo.NewHTTPError(http.StatusUnprocessableEntity, "user game is not on the wishlist")
+			return apierror.New(apierror.NotOnWishlist)
 		}
 		return h.httpError(c, err)
 	}
@@ -1431,7 +1438,7 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 		isManual, err := h.applyPoolFilter(ctx, fb, poolID, userID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				return echo.NewHTTPError(http.StatusNotFound, "pool not found")
+				return apierror.New(apierror.PoolNotFound)
 			}
 			return dbError(ctx, "list user game ids: apply pool filter", err)
 		}

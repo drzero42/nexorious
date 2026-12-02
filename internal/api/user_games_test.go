@@ -97,11 +97,8 @@ func TestCreateUserGame(t *testing.T) {
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409 for duplicate, got %d: %s", rec.Code, rec.Body.String())
 		}
-		var errResp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &errResp)
-		if msg, _ := errResp["message"].(string); msg != "game already in collection" {
-			t.Fatalf("want message %q, got %q", "game already in collection", msg)
-		}
+		// usergame's coded error is answered as it is.
+		assertErrorBody(t, rec, "game_in_collection", "game already in collection", nil)
 	})
 
 	t.Run("invalid game_id", func(t *testing.T) {
@@ -135,15 +132,9 @@ func TestCreateUserGame(t *testing.T) {
 		if rec.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("expected 422, got %d: %s", rec.Code, rec.Body.String())
 		}
-		var errResp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &errResp)
-		msg, _ := errResp["message"].(string)
-		if !strings.Contains(msg, "PS5") {
-			t.Fatalf("expected message to name the bad slug, got %q", msg)
-		}
-		if strings.Contains(msg, "unprocessable") {
-			t.Fatalf("internal sentinel leaked into message: %q", msg)
-		}
+		// The message names the bad slug, without the internal sentinel.
+		assertErrorBody(t, rec, "unknown_platform", `invalid platform "PS5": not a known platform slug`,
+			map[string]any{"platform": `"PS5"`})
 	})
 
 	t.Run("platforms are persisted on create", func(t *testing.T) {

@@ -1950,9 +1950,7 @@ func TestHandleEpicGamesStoreConnect_400OnAuthError(t *testing.T) {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 	// legendary's reason and the code are logged, not echoed (#1528).
-	if want := `{"message":"epic auth failed"}`; !strings.Contains(rec.Body.String(), want) {
-		t.Errorf("body %s, want %s", rec.Body.String(), want)
-	}
+	assertErrorBody(t, rec, "epic_sign_in_failed", "epic auth failed", nil)
 }
 
 // A sign-in that breaks on the server's side answers 500, not the 400 that
@@ -2389,10 +2387,17 @@ func TestAmazonGamesConnect_400WithoutCode(t *testing.T) {
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
 	_, token := setupTagUser(t, testDB, e, "amz-nocode")
 	attempt := startAmazonLogin(t, e, token)
-	for _, landing := range []string{"https://www.amazon.com/?openid.mode=cancel", ""} {
+	for landing, code := range map[string]string{
+		"https://www.amazon.com/?openid.mode=cancel": "amazon_no_code_in_address",
+		"": "amazon_address_missing",
+	} {
 		rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": landing}, token)
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("landing %q: expected 400, got %d: %s", landing, rec.Code, rec.Body.String())
+		}
+		// The reason storefront words for the user carries its code.
+		if want := `"code":"` + code + `"`; !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("landing %q: body %s, want %s", landing, rec.Body.String(), want)
 		}
 	}
 	if stub.gotCode != "" {
@@ -3036,11 +3041,13 @@ func TestGOGConnect_RejectionMessages(t *testing.T) {
 		body           map[string]any
 		status         int // what GOG's token endpoint answers
 		wantBody       string
+		wantCode       string
 		mustNotContain string
 	}{
-		{"no code", map[string]any{}, http.StatusOK, "auth_code is required", ""},
-		{"not gog's login url", map[string]any{"auth_code": "https://example.com/?code=x"}, http.StatusOK, "that doesn't look like a GOG login URL", ""},
-		{"gog rejects the code", map[string]any{"auth_code": "bad"}, http.StatusBadRequest, "gog auth failed", "token HTTP"},
+		{"no code", map[string]any{}, http.StatusOK, "auth_code is required", "auth_code_required", ""},
+		{"not gog's login url", map[string]any{"auth_code": "https://example.com/?code=x"}, http.StatusOK, "that doesn't look like a GOG login URL", "gog_not_a_login_url", ""},
+		{"login url without a code", map[string]any{"auth_code": "https://embed.gog.com/on_login_success?origin=client"}, http.StatusOK, "couldn't find an authorization code", "gog_no_code_in_url", ""},
+		{"gog rejects the code", map[string]any{"auth_code": "bad"}, http.StatusBadRequest, "gog auth failed", "gog_sign_in_failed", "token HTTP"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -3051,6 +3058,10 @@ func TestGOGConnect_RejectionMessages(t *testing.T) {
 			rec := putJSONAuth(t, app, "/api/sync/gog/connection", tc.body, token)
 			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantBody) {
 				t.Errorf("got %d %s, want 400 %q", rec.Code, rec.Body.String(), tc.wantBody)
+			}
+			// The reason storefront words for the user carries its code.
+			if want := `"code":"` + tc.wantCode + `"`; !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("body %s, want %s", rec.Body.String(), want)
 			}
 			if tc.mustNotContain != "" && strings.Contains(rec.Body.String(), tc.mustNotContain) {
 				t.Errorf("body %s echoes GOG's answer %q", rec.Body.String(), tc.mustNotContain)

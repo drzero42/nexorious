@@ -1,9 +1,15 @@
 package igdb
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/drzero42/nexorious/internal/apierror"
+)
 
 var (
-	ErrIGDBNotConfigured = errors.New("IGDB credentials not configured")
+	// ErrIGDBNotConfigured: no IGDB credentials are set. Its text is the
+	// message of apierror.IGDBNotConfigured, the code the API answers it with.
+	ErrIGDBNotConfigured = errors.New(apierror.New(apierror.IGDBNotConfigured).Message())
 	ErrGameNotFound      = errors.New("game not found in IGDB")
 	// ErrTwitchAuth wraps every non-200 answer from Twitch's token endpoint.
 	ErrTwitchAuth = errors.New("twitch authentication failed")

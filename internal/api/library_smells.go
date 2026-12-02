@@ -161,7 +161,7 @@ func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
 	}
 	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
-		return echo.NewHTTPError(http.StatusBadRequest, "too many user_game_ids (max 200)")
+		return apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))
 	}
 	applied, skipped, err := check.Apply(context.WithoutCancel(c.Request().Context()), h.db, userID, req.UserGameIDs)
 	if err != nil {
@@ -191,7 +191,7 @@ func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
 	}
 	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
-		return echo.NewHTTPError(http.StatusBadRequest, "too many user_game_ids (max 200)")
+		return apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))
 	}
 	ctx := context.WithoutCancel(c.Request().Context())
 	var ignored int
@@ -232,7 +232,7 @@ func (h *LibrarySmellsHandler) HandleRestore(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
 	}
 	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
-		return echo.NewHTTPError(http.StatusBadRequest, "too many user_game_ids (max 200)")
+		return apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))
 	}
 	res, err := h.db.NewRaw(
 		`DELETE FROM smell_ignores

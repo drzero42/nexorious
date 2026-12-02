@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/db/models"
 )
 
@@ -144,7 +145,7 @@ func (h *PlatformsHandler) HandleGetPlatform(c *echo.Context) error {
 		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "platform not found")
+			return apierror.New(apierror.PlatformNotFound)
 		}
 		return dbError(c.Request().Context(), "platforms: get platform", err)
 	}
@@ -165,7 +166,7 @@ func (h *PlatformsHandler) HandlePlatformStorefronts(c *echo.Context) error {
 		return dbError(c.Request().Context(), "platforms: check platform", err)
 	}
 	if !exists {
-		return echo.NewHTTPError(http.StatusNotFound, "platform not found")
+		return apierror.New(apierror.PlatformNotFound)
 	}
 
 	var storefronts []models.Storefront
@@ -203,7 +204,7 @@ func (h *PlatformsHandler) HandleDefaultStorefront(c *echo.Context) error {
 		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "platform not found")
+			return apierror.New(apierror.PlatformNotFound)
 		}
 		return dbError(c.Request().Context(), "platforms: get platform", err)
 	}
@@ -282,7 +283,7 @@ func (h *PlatformsHandler) HandleGetStorefront(c *echo.Context) error {
 		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "storefront not found")
+			return apierror.New(apierror.StorefrontNotFound)
 		}
 		return dbError(c.Request().Context(), "platforms: get storefront", err)
 	}

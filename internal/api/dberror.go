@@ -12,6 +12,16 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
+// codedError is the *apierror.Error err is or wraps, made by the module
+// that owns the rule, or nil. A handler answers with it as it is.
+func codedError(err error) *apierror.Error {
+	var coded *apierror.Error
+	if errors.As(err, &coded) {
+		return coded
+	}
+	return nil
+}
+
 // dbError logs a failed database read in a handler and returns the 500 the
 // handler sends. ctx is the request's ctx the read ran on; see logDBError.
 func dbError(ctx context.Context, msg string, err error) error {

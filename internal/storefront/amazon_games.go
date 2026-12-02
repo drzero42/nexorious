@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/logging"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 )
@@ -40,8 +41,8 @@ var (
 	// ErrAmazonGamesAttemptIDMissing: no attempt id was given.
 	ErrAmazonGamesAttemptIDMissing = errors.New("amazon games: attempt id is required")
 	// ErrInvalidAmazonGamesRedirect: the landing address carries no
-	// authorization code. The error's message is only the reason, worded for
-	// the user.
+	// authorization code. The error that wraps it is the reason, an
+	// *apierror.Error worded for the user.
 	ErrInvalidAmazonGamesRedirect = errors.New("amazon games: invalid redirect url")
 	// ErrAmazonGamesAttemptUnusable: the attempt id does not decrypt with this
 	// server's key, is not an Amazon sign-in attempt, was started by another
@@ -131,7 +132,7 @@ func (c *Connections) ConnectAmazonGames(ctx context.Context, userID, attemptID,
 	}
 	code, err := amazongamessvc.ParseAuthCode(redirectURL)
 	if err != nil {
-		return "", reasonError{sentinel: ErrInvalidAmazonGamesRedirect, reason: err}
+		return "", reasonError{sentinel: ErrInvalidAmazonGamesRedirect, reason: amazonRedirectReason(err)}
 	}
 	login, ok := c.openAmazonLogin(userID, attemptID)
 	if !ok {
@@ -254,4 +255,16 @@ func (c *Connections) SetAmazonSignOutTimeoutForTest(d time.Duration) {
 // started.
 func (c *Connections) WaitForAmazonSignOutsForTest() {
 	c.amazonSignOuts.Wait()
+}
+
+// amazonRedirectReason words why amazongamessvc.ParseAuthCode refused the
+// pasted address.
+func amazonRedirectReason(err error) error {
+	switch {
+	case errors.Is(err, amazongamessvc.ErrNoAddress):
+		return apierror.New(apierror.AmazonAddressMissing)
+	case errors.Is(err, amazongamessvc.ErrNoCodeInAddress):
+		return apierror.New(apierror.AmazonNoCodeInAddress)
+	}
+	return err
 }

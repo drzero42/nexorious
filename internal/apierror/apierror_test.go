@@ -2,6 +2,8 @@ package apierror
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -57,6 +59,16 @@ func TestResponseBody(t *testing.T) {
 			},
 		},
 		{
+			name:   "a wrapped module error answers with its message alone",
+			err:    fmt.Errorf("add game: %w", New(testCode, P("count", 1), P("pool", "Backlog")).Wrap(errConflict)),
+			status: http.StatusConflict,
+			want: map[string]any{
+				"message": "1 games are already in Backlog",
+				"code":    "test_too_many",
+				"params":  map[string]any{"count": float64(1), "pool": "Backlog"},
+			},
+		},
+		{
 			name:   "a placeholder without a param is left as it is",
 			err:    New(testCode, P("count", 3)),
 			status: http.StatusConflict,
@@ -79,5 +91,22 @@ func TestResponseBody(t *testing.T) {
 				t.Errorf("body = %s, want %s", got, want)
 			}
 		})
+	}
+}
+
+var errConflict = errors.New("conflict")
+
+// A module's coded error still matches its sentinel and reads as the
+// fmt.Errorf it replaces, so callers that log it or test it see no change.
+func TestWrap(t *testing.T) {
+	err := fmt.Errorf("add game: %w", New(testCode, P("count", 2), P("pool", "Backlog")).Wrap(errConflict))
+	if !errors.Is(err, errConflict) {
+		t.Error("errors.Is(err, errConflict) = false, want true")
+	}
+	if got, want := err.Error(), "add game: 2 games are already in Backlog: conflict"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+	if got := New(testCode).Unwrap(); got != nil {
+		t.Errorf("Unwrap() without Wrap = %v, want nil", got)
 	}
 }

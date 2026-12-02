@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 )
 
@@ -12,8 +13,8 @@ var (
 	// ErrGOGAuthCodeMissing: no code or login URL was given.
 	ErrGOGAuthCodeMissing = errors.New("gog: auth code is required")
 	// ErrInvalidGOGAuthCode: the input is a URL that is not GOG's login
-	// redirect, or carries no code. The error's message is only the reason,
-	// worded for the user.
+	// redirect, or carries no code. The error that wraps it is the reason, an
+	// *apierror.Error worded for the user.
 	ErrInvalidGOGAuthCode = errors.New("gog: invalid auth code")
 	// ErrGOGSignInFailed: GOG did not exchange the code for tokens. The
 	// error's message is only GOG's answer, for the log rather than the user.
@@ -38,7 +39,7 @@ func (c *Connections) ConnectGOG(ctx context.Context, userID, authCode string) (
 	}
 	code, err := gogsvc.ParseAuthCode(authCode)
 	if err != nil {
-		return "", reasonError{sentinel: ErrInvalidGOGAuthCode, reason: err}
+		return "", reasonError{sentinel: ErrInvalidGOGAuthCode, reason: gogAuthCodeReason(err)}
 	}
 	tok, err := c.clients.GOG.ExchangeCode(ctx, code)
 	if err != nil {
@@ -51,4 +52,15 @@ func (c *Connections) ConnectGOG(ctx context.Context, userID, authCode string) (
 		return "", err
 	}
 	return tok.Username, nil
+}
+
+// gogAuthCodeReason words why gogsvc.ParseAuthCode refused the input.
+func gogAuthCodeReason(err error) error {
+	switch {
+	case errors.Is(err, gogsvc.ErrNotLoginURL):
+		return apierror.New(apierror.GOGNotALoginURL)
+	case errors.Is(err, gogsvc.ErrNoCodeInURL):
+		return apierror.New(apierror.GOGNoCodeInURL)
+	}
+	return err
 }

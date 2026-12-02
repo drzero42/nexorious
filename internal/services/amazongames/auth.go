@@ -6,13 +6,22 @@ import (
 	"strings"
 )
 
+// The ways ParseAuthCode rejects what the user pasted. internal/storefront
+// words them for the user.
+var (
+	// ErrNoAddress: nothing was pasted.
+	ErrNoAddress = errors.New("amazon games: no landing address")
+	// ErrNoCodeInAddress: the address carries no sign-in code.
+	ErrNoCodeInAddress = errors.New("amazon games: landing address has no sign-in code")
+)
+
 // ParseAuthCode extracts the authorization code from what the user pasted
 // after signing in: the full address Amazon landed on (its
 // openid.oa2.authorization_code parameter), or the bare code.
 func ParseAuthCode(input string) (string, error) {
 	trimmed := strings.TrimSpace(input)
 	if trimmed == "" {
-		return "", errors.New("paste the address Amazon took you to after signing in")
+		return "", ErrNoAddress
 	}
 	u, err := url.Parse(trimmed)
 	if err != nil || u.Host == "" {
@@ -21,7 +30,7 @@ func ParseAuthCode(input string) (string, error) {
 	}
 	code := u.Query().Get("openid.oa2.authorization_code")
 	if code == "" {
-		return "", errors.New("that address has no sign-in code: copy the full address from the browser's address bar after signing in to Amazon")
+		return "", ErrNoCodeInAddress
 	}
 	return code, nil
 }

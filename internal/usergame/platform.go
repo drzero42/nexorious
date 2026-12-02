@@ -3,9 +3,11 @@ package usergame
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	nexdb "github.com/drzero42/nexorious/internal/db"
 )
 
@@ -87,7 +89,7 @@ func UpdatePlatform(ctx context.Context, db *bun.DB, p UpdatePlatformParams) err
 		result, err := q.Exec(ctx)
 		if err != nil {
 			if nexdb.IsUniqueViolation(err) {
-				return fmt.Errorf("platform/storefront combination already exists: %w", ErrConflict)
+				return apierror.New(apierror.PlatformStorefrontExists).Wrap(ErrConflict)
 			}
 			return fmt.Errorf("update platform: %w", err)
 		}
@@ -153,7 +155,7 @@ func prepareNewPlatforms(ctx context.Context, tx bun.IDB, ins []PlatformInput) (
 func prepareNewPlatform(ctx context.Context, tx bun.IDB, in PlatformInput) (PlatformInput, error) {
 	in.Storefront = emptyToNil(in.Storefront)
 	if emptyToNil(in.Platform) == nil {
-		return in, fmt.Errorf("platform is required: %w", ErrUnprocessable)
+		return in, apierror.New(apierror.PlatformRequired).Wrap(ErrUnprocessable)
 	}
 	if err := validatePlatformRef(ctx, tx, in.Platform, in.Storefront); err != nil {
 		return in, err
@@ -174,7 +176,7 @@ func validatePlatformRef(ctx context.Context, tx bun.IDB, platform, storefront *
 			return fmt.Errorf("check platform slug: %w", err)
 		}
 		if !ok {
-			return fmt.Errorf("invalid platform %q: not a known platform slug: %w", *platform, ErrUnprocessable)
+			return apierror.New(apierror.UnknownPlatform, apierror.P("platform", strconv.Quote(*platform))).Wrap(ErrUnprocessable)
 		}
 	}
 	if storefront != nil && *storefront != "" {
@@ -183,7 +185,7 @@ func validatePlatformRef(ctx context.Context, tx bun.IDB, platform, storefront *
 			return fmt.Errorf("check storefront slug: %w", err)
 		}
 		if !ok {
-			return fmt.Errorf("invalid storefront %q: not a known storefront slug: %w", *storefront, ErrUnprocessable)
+			return apierror.New(apierror.UnknownStorefront, apierror.P("storefront", strconv.Quote(*storefront))).Wrap(ErrUnprocessable)
 		}
 	}
 	return nil

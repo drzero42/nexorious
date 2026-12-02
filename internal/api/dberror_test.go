@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"testing"
@@ -166,5 +167,28 @@ func assertAPIError(t *testing.T, err error, code apierror.Code) {
 	}
 	if ae.Code() != code {
 		t.Fatalf("code = %s (%d), want %s (%d)", ae.Code().ID(), ae.StatusCode(), code.ID(), code.Status())
+	}
+}
+
+// A rematch or skip answers as it is only with an error a handler raised in
+// its transaction. A module's coded error (one that wraps the module's
+// sentinel) still ends in the handler's own 500, as it did before codes.
+func TestIsHTTPError(t *testing.T) {
+	sentinel := errors.New("conflict")
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"echo error", fmt.Errorf("tx: %w", echo.NewHTTPError(http.StatusConflict, "x")), true},
+		{"handler's coded error", fmt.Errorf("tx: %w", apierror.New(apierror.GameChanged)), true},
+		{"module's coded error", fmt.Errorf("tx: %w", apierror.New(apierror.GameInCollection).Wrap(sentinel)), false},
+		{"plain error", fmt.Errorf("tx: %w", sentinel), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isHTTPError(tc.err); got != tc.want {
+				t.Errorf("isHTTPError = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
