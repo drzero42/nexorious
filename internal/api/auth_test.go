@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -211,6 +212,7 @@ func TestHandleLogin_WrongPassword(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", rec.Code)
 	}
+	assertErrorBody(t, rec, "invalid_credentials", "incorrect username or password", nil)
 }
 
 func TestHandleLogin_NonExistentUser(t *testing.T) {
@@ -224,6 +226,9 @@ func TestHandleLogin_NonExistentUser(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", rec.Code)
 	}
+	// The same code as a wrong password, so the answer does not tell whether
+	// the username exists.
+	assertErrorBody(t, rec, "invalid_credentials", "incorrect username or password", nil)
 }
 
 func TestHandleLogin_DisabledUser(t *testing.T) {
@@ -445,6 +450,30 @@ func TestHandleChangePassword_TooShort(t *testing.T) {
 	}, sessionID)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
+	}
+	// The limits travel as params, and the English message is the one the
+	// API has always answered with.
+	assertErrorBody(t, rec, "password_length", "new password must be between 8 and 128 characters",
+		map[string]any{"min": float64(8), "max": float64(128)})
+}
+
+// assertErrorBody fails unless the response body is a coded error with the
+// given code, English message and params.
+func assertErrorBody(t *testing.T, rec *httptest.ResponseRecorder, code, message string, params map[string]any) {
+	t.Helper()
+	var body struct {
+		Message string         `json:"message"`
+		Code    string         `json:"code"`
+		Params  map[string]any `json:"params"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body %q: %v", rec.Body.String(), err)
+	}
+	if body.Code != code || body.Message != message {
+		t.Errorf("body = %s, want code %q and message %q", rec.Body.String(), code, message)
+	}
+	if !maps.Equal(body.Params, params) {
+		t.Errorf("params = %v, want %v", body.Params, params)
 	}
 }
 
@@ -771,6 +800,34 @@ func TestHandleRevokeAllOtherSessions(t *testing.T) {
 }
 
 // ─── API key tests ────────────────────────────────────────────────────────────
+
+// A body that cannot be read is answered as one, not as a missing name: the
+// SPA would otherwise show "Enter a name." for a request it built wrongly.
+func TestHandleCreateAPIKey_BodyErrors(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-key-bad", "keybad", "pw", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-key-bad")
+
+	tests := []struct {
+		name    string
+		body    map[string]any
+		code    string
+		message string
+	}{
+		{"unreadable body", map[string]any{"name": 42}, "invalid_body", "invalid request body"},
+		{"missing name", map[string]any{"scopes": "read"}, "name_required", "name is required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := postJSONSession(t, e, "/api/auth/api-keys", tt.body, sessionID)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
+			}
+			assertErrorBody(t, rec, tt.code, tt.message, nil)
+		})
+	}
+}
 
 func TestHandleCreateAPIKey_ReturnsRawKey(t *testing.T) {
 	truncateAllTables(t)

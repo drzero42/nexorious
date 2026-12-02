@@ -13,6 +13,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/drzero42/nexorious/internal/api"
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/notify"
 )
@@ -600,8 +601,9 @@ func TestUpdateChannelRejectsBlankName(t *testing.T) {
 		map[string]any{"name": "   "}, userID, false, channelID)
 	err := h.HandleUpdateChannel(cUpd)
 	assertHTTPError(t, err, http.StatusBadRequest)
-	if he, ok := err.(*echo.HTTPError); ok && he.Message != "name is required" {
-		t.Fatalf("message = %q, want %q", he.Message, "name is required")
+	var ae *apierror.Error
+	if !errors.As(err, &ae) || ae.Code() != apierror.NameRequired {
+		t.Fatalf("error = %v, want the name_required error", err)
 	}
 }
 

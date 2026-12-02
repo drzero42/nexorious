@@ -4,5 +4,16 @@
   "not_found": "No se ha encontrado. Puede que se haya eliminado.",
   "invalid_body": "La solicitud no era válida. Recarga la página y vuelve a intentarlo.",
   "internal_error": "Algo ha fallado en el servidor. Inténtalo más tarde.",
-  "database_error": "La base de datos no pudo completar la solicitud. Inténtalo más tarde."
+  "database_error": "La base de datos no pudo completar la solicitud. Inténtalo más tarde.",
+  "invalid_credentials": "Nombre de usuario o contraseña incorrectos.",
+  "account_disabled": "Esta cuenta está desactivada. Pide a un administrador que la active.",
+  "current_password_required": "Introduce tu contraseña actual.",
+  "current_password_incorrect": "La contraseña actual no es correcta.",
+  "password_length": "La nueva contraseña debe tener entre {{min}} y {{max}} caracteres.",
+  "password_unchanged": "La nueva contraseña debe ser distinta de la actual.",
+  "username_length": "El nombre de usuario debe tener entre {{min}} y {{max}} caracteres.",
+  "username_unchanged": "El nuevo nombre de usuario debe ser distinto del actual.",
+  "username_taken": "Ese nombre de usuario ya está en uso.",
+  "name_required": "Introduce un nombre.",
+  "name_too_long": "El nombre debe tener {{max}} caracteres como máximo."
 }

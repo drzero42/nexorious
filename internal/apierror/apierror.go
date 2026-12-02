@@ -71,6 +71,27 @@ var (
 	DatabaseError      = define("database_error", http.StatusInternalServerError, "database error")
 )
 
+// Sign-in, profile and API keys.
+var (
+	InvalidCredentials       = define("invalid_credentials", http.StatusUnauthorized, "incorrect username or password")
+	AccountDisabled          = define("account_disabled", http.StatusUnauthorized, "user account is disabled")
+	CurrentPasswordRequired  = define("current_password_required", http.StatusBadRequest, "current password is required")
+	CurrentPasswordIncorrect = define("current_password_incorrect", http.StatusBadRequest, "current password is incorrect")
+	PasswordLength           = define("password_length", http.StatusBadRequest, "new password must be between {{min}} and {{max}} characters")
+	PasswordUnchanged        = define("password_unchanged", http.StatusBadRequest, "new password must be different from current password")
+	UsernameLength           = define("username_length", http.StatusBadRequest, "username must be between {{min}} and {{max}} characters")
+	UsernameUnchanged        = define("username_unchanged", http.StatusBadRequest, "new username must be different from current username")
+	UsernameTaken            = define("username_taken", http.StatusBadRequest, "username already taken")
+	SessionNotFound          = define("not_found", http.StatusNotFound, "session not found")
+	APIKeyNotFound           = define("not_found", http.StatusNotFound, "api key not found")
+)
+
+// Names of pools, tags, notification channels and API keys.
+var (
+	NameRequired = define("name_required", http.StatusBadRequest, "name is required")
+	NameTooLong  = define("name_too_long", http.StatusBadRequest, "name must be {{max}} characters or less")
+)
+
 // Codes returns the distinct code ids declared in this package, sorted.
 func Codes() []string {
 	ids := make([]string, 0, len(registry))

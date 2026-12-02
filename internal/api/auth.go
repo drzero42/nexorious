@@ -31,6 +31,23 @@ func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
 	return &AuthHandler{db: db, cfg: cfg}
 }
 
+// The length limits for a new password and a username, in bytes.
+const (
+	minPasswordLen = 8
+	maxPasswordLen = 128
+	minUsernameLen = 3
+	maxUsernameLen = 100
+)
+
+// validateUsername answers username_length when username is outside the
+// username length limits, and nil otherwise.
+func validateUsername(username string) error {
+	if len(username) < minUsernameLen || len(username) > maxUsernameLen {
+		return apierror.New(apierror.UsernameLength, apierror.P("min", minUsernameLen), apierror.P("max", maxUsernameLen))
+	}
+	return nil
+}
+
 type loginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -109,16 +126,16 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 	).Scan(&userID, &passwordHash, &isActive)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusUnauthorized, "incorrect username or password")
+			return apierror.New(apierror.InvalidCredentials)
 		}
 		return dbError(c.Request().Context(), "login: query user", err)
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "incorrect username or password")
+		return apierror.New(apierror.InvalidCredentials)
 	}
 	if !isActive {
-		return echo.NewHTTPError(http.StatusUnauthorized, "user account is disabled")
+		return apierror.New(apierror.AccountDisabled)
 	}
 
 	sessionID, err := issueSession(c.Request().Context(), h.db, h.cfg.SessionExpireDays,
@@ -168,13 +185,13 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 	if req.CurrentPassword == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "current password is required")
+		return apierror.New(apierror.CurrentPasswordRequired)
 	}
-	if len(req.NewPassword) < 8 || len(req.NewPassword) > 128 {
-		return echo.NewHTTPError(http.StatusBadRequest, "new password must be between 8 and 128 characters")
+	if len(req.NewPassword) < minPasswordLen || len(req.NewPassword) > maxPasswordLen {
+		return apierror.New(apierror.PasswordLength, apierror.P("min", minPasswordLen), apierror.P("max", maxPasswordLen))
 	}
 	if req.CurrentPassword == req.NewPassword {
-		return echo.NewHTTPError(http.StatusBadRequest, "new password must be different from current password")
+		return apierror.New(apierror.PasswordUnchanged)
 	}
 
 	var storedHash string
@@ -188,7 +205,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		return dbError(c.Request().Context(), "change password: query user", err)
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(req.CurrentPassword)); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "current password is incorrect")
+		return apierror.New(apierror.CurrentPasswordIncorrect)
 	}
 
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), auth.BcryptCost)
@@ -239,8 +256,8 @@ type usernameAvailabilityResponse struct {
 // HandleCheckUsername handles GET /api/auth/username/check/:username.
 func (h *AuthHandler) HandleCheckUsername(c *echo.Context) error {
 	username := c.Param("username")
-	if len(username) < 3 || len(username) > 100 {
-		return echo.NewHTTPError(http.StatusBadRequest, "username must be between 3 and 100 characters")
+	if err := validateUsername(username); err != nil {
+		return err
 	}
 	var exists int
 	err := h.db.QueryRowContext(c.Request().Context(),
@@ -267,8 +284,8 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
-	if len(req.NewUsername) < 3 || len(req.NewUsername) > 100 {
-		return echo.NewHTTPError(http.StatusBadRequest, "username must be between 3 and 100 characters")
+	if err := validateUsername(req.NewUsername); err != nil {
+		return err
 	}
 	var currentUsername string
 	err := h.db.QueryRowContext(c.Request().Context(),
@@ -281,7 +298,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		return dbError(c.Request().Context(), "change username: query current", err)
 	}
 	if req.NewUsername == currentUsername {
-		return echo.NewHTTPError(http.StatusBadRequest, "new username must be different from current username")
+		return apierror.New(apierror.UsernameUnchanged)
 	}
 	var usernameExists int
 	err = h.db.QueryRowContext(c.Request().Context(),
@@ -291,7 +308,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		return dbError(c.Request().Context(), "change username: check availability", err)
 	}
 	if err == nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "username already taken")
+		return apierror.New(apierror.UsernameTaken)
 	}
 	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"UPDATE users SET username = ?, updated_at = NOW() WHERE id = ?",
@@ -362,7 +379,7 @@ func (h *AuthHandler) HandleRevokeSession(c *echo.Context) error {
 	).Scan(&sessionHash)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "session not found")
+			return apierror.New(apierror.SessionNotFound)
 		}
 		return dbError(c.Request().Context(), "revoke session: query", err)
 	}
@@ -457,8 +474,11 @@ func (h *AuthHandler) HandleCreateAPIKey(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 
 	var req createAPIKeyRequest
-	if err := c.Bind(&req); err != nil || req.Name == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "name is required")
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidRequestBody)
+	}
+	if req.Name == "" {
+		return apierror.New(apierror.NameRequired)
 	}
 
 	scopes := req.Scopes
@@ -524,7 +544,7 @@ func (h *AuthHandler) HandleRevokeAPIKey(c *echo.Context) error {
 		return apierror.New(apierror.InternalError)
 	}
 	if affected == 0 {
-		return echo.NewHTTPError(http.StatusNotFound, "api key not found")
+		return apierror.New(apierror.APIKeyNotFound)
 	}
 	return c.NoContent(http.StatusNoContent)
 }

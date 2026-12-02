@@ -184,7 +184,7 @@ func authMiddleware(db *bun.DB, allowCookie bool) echo.MiddlewareFunc {
 				return apierror.New(apierror.InternalError).InErrorField()
 			}
 			if !user.IsActive {
-				return c.JSON(http.StatusUnauthorized, map[string]string{"error": "user account is disabled"})
+				return apierror.New(apierror.AccountDisabled).InErrorField()
 			}
 
 			c.Set("user_id", user.ID)
