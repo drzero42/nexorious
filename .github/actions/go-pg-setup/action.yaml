@@ -5,14 +5,6 @@ description: >-
   postgres:18-alpine image the testcontainers-based Go tests use. Shared by
   test.yaml (Go Tests) and race.yaml (Go Tests -race).
 
-inputs:
-  go-cache:
-    description: >-
-      Whether setup-go restores and saves its own cache (module cache and
-      build cache). Go Tests turn it off and restore the test build cache
-      instead (see test.yaml).
-    default: "true"
-
 runs:
   using: composite
   steps:
@@ -20,7 +12,6 @@ runs:
       uses: actions/setup-go@v7
       with:
         go-version-file: go.mod
-        cache: ${{ inputs.go-cache }}
 
     # Rolls weekly so the cached .debs and image pick up new 18.x patch
     # releases instead of pinning whatever was first cached.

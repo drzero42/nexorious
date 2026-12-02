@@ -10,6 +10,9 @@ name: Race Detector
 # Triggered on every push to main (attributes a race to the single squash
 # commit, caught within minutes) and on demand before a risky merge. It is also
 # the only post-merge Go test run: test.yaml runs the plain suite on PRs only.
+#
+# It also builds (without running) the plain test binaries and saves them as
+# the build cache PR Go Tests restore, since nothing else on main builds them.
 on:
   push:
     branches: [main]
@@ -18,7 +21,7 @@ on:
 permissions:
   contents: read
   issues: write
-  # Delete the test build caches this run's one replaces.
+  # The Go test build cache step deletes the entries its new one replaces.
   actions: write
 
 jobs:
@@ -48,60 +51,36 @@ jobs:
           # `go test` exit non-zero, but only a race prints "DATA RACE".
           go test -race -timeout 600s ./... 2>&1 | tee race-output.log
 
-      # The test build cache for PR Go Tests (test.yaml): the plain suite
-      # doesn't run on main, and -race builds can't serve a plain build. So
-      # compile the plain test binaries without running them (-exec /bin/true,
-      # which also keeps go test from caching results), with the env PR Go
-      # Tests use. A failing race run doesn't stop this: the build still holds.
-      # Only on main, which PRs read caches from. continue-on-error: these
-      # steps feed a cache, and a failure here must not open a race-lane issue.
+      # PR Go Tests' build cache (.github/actions/go-test-build-cache): the
+      # plain suite doesn't run on main, and -race builds can't serve a plain
+      # build. So compile the plain test binaries without running them
+      # (-exec /bin/true, which also keeps go test from caching results), with
+      # the env PR Go Tests use. A failing race run doesn't stop this: the build
+      # still holds. Only on main, which PRs read caches from.
+      # continue-on-error: these steps feed a cache, and a failure here must
+      # not open a race-lane issue.
       - name: Restore Go test build cache
-        id: test-build-restore
+        id: test-build-cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.race.outcome != 'skipped' }}
         continue-on-error: true
-        uses: actions/cache/restore@v6
+        uses: ./.github/actions/go-test-build-cache
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-test-build
-          key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
-          restore-keys: |
-            go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
-            go-test-build-${{ runner.os }}-
+          mode: restore
 
       - name: Build plain test binaries
         id: test-build
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.race.outcome != 'skipped' }}
+        if: ${{ !cancelled() && steps.test-build-cache.outcome == 'success' }}
         continue-on-error: true
-        run: |
-          export GOCACHE="$HOME/.cache/go-test-build"
-          go test -exec /bin/true ./...
+        env:
+          GOCACHE: ${{ steps.test-build-cache.outputs.dir }}
+        run: go test -exec /bin/true ./...
 
       - name: Save Go test build cache
         if: ${{ !cancelled() && steps.test-build.outcome == 'success' }}
         continue-on-error: true
-        uses: actions/cache/save@v6
+        uses: ./.github/actions/go-test-build-cache
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-test-build
-          key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
-
-      # One entry is enough: PRs restore the newest. Deleting the rest keeps
-      # one per merge from piling up against the 10 GB cache limit.
-      - name: Delete older Go test build caches
-        if: ${{ !cancelled() && steps.test-build.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KEEP: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          gh cache list --key go-test-build- --ref "$GITHUB_REF" --limit 100 \
-            --json id,key --jq ".[] | select(.key != \"$KEEP\") | .id" |
-            while read -r id; do
-              gh cache delete "$id"
-            done
+          mode: save
 
       - name: Classify failure (data race vs. test failure vs. setup failure)
         id: classify
