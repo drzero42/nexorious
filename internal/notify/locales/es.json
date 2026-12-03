@@ -88,7 +88,7 @@
   "failure_igdb_not_configured": "IGDB no está configurado en este servidor. Añade las credenciales de IGDB a la configuración del servidor.",
   "failure_job_item_gave_up": "el trabajo de este elemento falló en todos los intentos.",
   "failure_job_item_no_result": "el trabajo de este elemento se detuvo sin un resultado.",
-  "failure_job_dispatch_gave_up": "se interrumpió: su trabajo falló en todos los intentos.",
+  "failure_job_dispatch_gave_up": "se interrumpió porque su trabajo falló en todos los intentos.",
   "failure_job_dispatch_not_done": "se interrumpió antes de terminar.",
   "failure_job_interrupted": "se interrumpió. Vuelve a iniciarla.",
   "failure_import_upload_lost": "se interrumpió mientras se leía el archivo subido. Vuelve a iniciar la importación.",

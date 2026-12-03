@@ -84,7 +84,7 @@
   "failure_igdb_not_configured": "IGDB is not set up on this server. Add the IGDB credentials to the server's configuration.",
   "failure_job_item_gave_up": "the work on this item failed on every attempt.",
   "failure_job_item_no_result": "the work on this item stopped without a result.",
-  "failure_job_dispatch_gave_up": "it was interrupted: its work failed on every attempt.",
+  "failure_job_dispatch_gave_up": "it was interrupted because its work failed on every attempt.",
   "failure_job_dispatch_not_done": "it was interrupted before it was done.",
   "failure_job_interrupted": "it was interrupted. Start it again.",
   "failure_import_upload_lost": "it was interrupted while the upload was being read. Start the import again.",

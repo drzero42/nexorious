@@ -175,7 +175,7 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		}
 		// Not subscribed to the actionable event: sync.failed, so nobody is
 		// left silent.
-		return emitAll(ctx, db, syncFailedEvent(job, storedFailure{Message: credentialsErrorMessage, Code: jobfailure.StorefrontCredentialsRejected.Code.ID()}))
+		return emitAll(ctx, db, syncFailedEvent(job, storedFailureOf(jobfailure.StorefrontCredentialsRejected)))
 	}
 	repeated, err := previousSyncFailure(ctx, db, job.ID)
 	if err != nil {

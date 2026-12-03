@@ -214,6 +214,11 @@ type storedFailure struct {
 	Params  map[string]any
 }
 
+// storedFailureOf is r as a Job stores it.
+func storedFailureOf(r jobfailure.Reason) storedFailure {
+	return storedFailure{Message: r.Message, Code: r.Code.ID(), Params: r.Params}
+}
+
 // jobFailure is the failure the failed job stored.
 func jobFailure(job *models.Job) storedFailure {
 	var f storedFailure
