@@ -57,7 +57,7 @@ func TestRunStartupMigrations_AppliesPendingMigrations(t *testing.T) {
 	ctx := context.Background()
 	db := freshDB(t, "serve_migrate_pending")
 
-	migrator := migrate.NewMigrator(db)
+	migrator := migrate.NewMigrator(db, "")
 	if err := runStartupMigrations(ctx, db, migrator, 10*time.Second); err != nil {
 		t.Fatalf("runStartupMigrations: %v", err)
 	}
@@ -90,11 +90,11 @@ func TestRunStartupMigrations_NoopWhenUpToDate(t *testing.T) {
 	ctx := context.Background()
 	db := freshDB(t, "serve_migrate_uptodate")
 
-	if err := runStartupMigrations(ctx, db, migrate.NewMigrator(db), 10*time.Second); err != nil {
+	if err := runStartupMigrations(ctx, db, migrate.NewMigrator(db, ""), 10*time.Second); err != nil {
 		t.Fatalf("first runStartupMigrations: %v", err)
 	}
 
-	migrator := migrate.NewMigrator(db)
+	migrator := migrate.NewMigrator(db, "")
 	if err := runStartupMigrations(ctx, db, migrator, 10*time.Second); err != nil {
 		t.Fatalf("second runStartupMigrations on up-to-date DB: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestRunStartupMigrations_DBUnreachable(t *testing.T) {
 	db := openBunDB("postgres://nobody:nope@127.0.0.1:1/none?sslmode=disable")
 	defer func() { _ = db.Close() }()
 
-	err := runStartupMigrations(context.Background(), db, migrate.NewMigrator(db), 100*time.Millisecond)
+	err := runStartupMigrations(context.Background(), db, migrate.NewMigrator(db, ""), 100*time.Millisecond)
 	if err == nil {
 		t.Fatal("expected an error when the database is unreachable")
 	}

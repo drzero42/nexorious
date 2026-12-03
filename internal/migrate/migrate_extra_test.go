@@ -43,7 +43,7 @@ func TestAppState_String(t *testing.T) {
 
 func TestRunMigrations_SetLogWriter(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -67,7 +67,7 @@ func TestRunMigrations_SetLogWriter(t *testing.T) {
 
 func TestRunMigrations_AlreadyMigrating(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestRunMigrations_AlreadyMigrating(t *testing.T) {
 
 func TestStatus_FreshDB(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 
 	ctx := context.Background()
 	pending, current, err := m.Status(ctx)
@@ -102,7 +102,7 @@ func TestStatus_FreshDB(t *testing.T) {
 
 func TestStatus_AfterMigration(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestHandleMigrateUI(t *testing.T) {
 
 func TestHandleRun_WithDB_202(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestHandleRun_WithDB_202(t *testing.T) {
 func TestStartDBProbe_RecoveryFromUnavailable(t *testing.T) {
 	// Set up a good DB and run migrations so the state is Ready.
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}

@@ -43,7 +43,7 @@ func setupTestDB(t *testing.T) *bun.DB {
 func TestNewMigrator_FreshDatabase(t *testing.T) {
 	db := setupTestDB(t)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestNewMigrator_FreshDatabase(t *testing.T) {
 
 func TestRunMigrations_TransitionsToReady(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestNewMigrator_AlreadyMigrated(t *testing.T) {
 	ctx := context.Background()
 
 	// First run — apply migrations.
-	m1 := migrate.NewMigrator(db)
+	m1 := migrate.NewMigrator(db, "")
 	if err := m1.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestNewMigrator_AlreadyMigrated(t *testing.T) {
 	}
 
 	// Second migrator on same DB — schema is current; should start Ready.
-	m2 := migrate.NewMigrator(db)
+	m2 := migrate.NewMigrator(db, "")
 	if err := m2.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestDetermineState_RiverDriftAlone(t *testing.T) {
 	ctx := context.Background()
 
 	// Apply everything (bun + River) so the DB starts fully migrated.
-	m1 := migrate.NewMigrator(db)
+	m1 := migrate.NewMigrator(db, "")
 	if err := m1.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestDetermineState_RiverDriftAlone(t *testing.T) {
 	}
 
 	// bun is current, but River drift must drive the decision to NeedsMigration.
-	m2 := migrate.NewMigrator(db)
+	m2 := migrate.NewMigrator(db, "")
 	if err := m2.DetermineState(); err != nil {
 		t.Fatalf("DetermineState after River drift: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestRunMigrations_AllTablesExist(t *testing.T) {
 	connStr := setupTestContainer(t)
 	db := makeBunDB(t, connStr)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -237,7 +237,7 @@ func TestNewMigrator_SucceedsWhenDBUnreachable(t *testing.T) {
 	db := bun.NewDB(sqldb, pgdialect.New())
 	defer func() { _ = db.Close() }()
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if m.State() != migrate.AppStateDBUnavailable {
 		t.Errorf("expected DBUnavailable, got %v", m.State())
 	}
@@ -246,7 +246,7 @@ func TestNewMigrator_SucceedsWhenDBUnreachable(t *testing.T) {
 func TestInitNeedsSetup_NoUsers(t *testing.T) {
 	db := setupTestDB(t)
 	ctx := context.Background()
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("determineState: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestInitNeedsSetup_NoUsers(t *testing.T) {
 func TestInitNeedsSetup_UsersExist(t *testing.T) {
 	db := setupTestDB(t)
 	ctx := context.Background()
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("determineState: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestInitNeedsSetup_UsersExist(t *testing.T) {
 
 func TestStartDBProbe_SetsUnavailableOnPingFail(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -320,7 +320,7 @@ func TestStartDBProbe_RespectsContext(t *testing.T) {
 	db2 := bun.NewDB(sqldb2, pgdialect.New())
 	defer func() { _ = db2.Close() }()
 
-	m := migrate.NewMigrator(db2)
+	m := migrate.NewMigrator(db2, "")
 	m.SetProbeIntervalForTest(50 * time.Millisecond)
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -359,7 +359,7 @@ func TestTransitionToFailed_OverwritesPreviousError(t *testing.T) {
 
 func TestRunMigrations_FailureTransitionsToFailedWithError(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -395,7 +395,7 @@ func TestRunMigrations_FailureTransitionsToFailedWithError(t *testing.T) {
 
 func TestRunMigrations_ClearsLastErrorOnStart(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}

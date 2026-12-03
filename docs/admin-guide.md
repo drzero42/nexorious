@@ -603,6 +603,60 @@ Schema changes ship as migrations, applied as a step separate from the running s
 
 With the `.deb`/`.rpm` packages, a normal `apt upgrade` / `dnf upgrade` replaces the binary and preserves your `/etc/nexorious/nexorious.env` — the env file is a conffile (`%config(noreplace)` on rpm), so your settings and the generated `DB_ENCRYPTION_KEY` survive the upgrade, and the service is restarted only if it was already running. Removal differs by family: `apt purge` deletes `/var/lib/nexorious` **including backups** and removes the `nexorious` user (a true clean uninstall), while a plain `apt remove` and any `dnf` uninstall leave config, key, and data in place for a later reinstall (rpm keeps a modified env file as `nexorious.env.rpmsave`).
 
+### When a migration fails
+
+A migration that fails leaves nothing behind: its changes and its entry in the `bun_migrations` table are committed together or not at all. Fix the cause the error names, then run the migrations again (**Retry** on the `/migrate` page, `nexorious migrate`, or a restart with `serve --migrate`); the run starts again at the migration that failed. The same goes for a run that was stopped: `nexorious migrate` and `serve --migrate` stop the migration in flight on Ctrl-C or SIGTERM, report that the run was interrupted, and exit with an error. If the database does not answer within 5 seconds, they exit anyway. A migration may take longer than ordinary queries are allowed to, so a slow one is not cut off.
+
+A run whose process was killed leaves a row in `bun_migration_locks` that stops the next run with "migrations table is already locked". Make sure no other run is going, then delete the row:
+
+```sql
+DELETE FROM bun_migration_locks;
+```
+
+#### A database left with false migration entries
+
+Earlier releases recorded a migration that failed in `bun_migrations` as applied anyway; the next run skipped it and carried on with the next one. A database that went through such a run can carry entries for migrations whose changes are missing. Nexorious cannot tell those entries from real ones. Signs are a migration that failed and was then skipped, or a later error about a table or column that does not exist.
+
+- **Load the backup taken before the upgrade.** This is the repair to start with, and the only safe one after more than one run: every further run recorded one more migration, and on Helm the `migrate` init container runs again on its own, so several entries can be false while a later migration that does not depend on them was really applied. See [Loading a backup after a failed migration](#loading-a-backup-after-a-failed-migration).
+- **Exactly one run failed and nothing ran since, with an SQL error naming the migration** (`20261201000001: up: ERROR: ...`): the migration was rolled back as a whole, so its entry is false. Delete it and run again:
+
+  ```sql
+  DELETE FROM bun_migrations WHERE name = '20261201000001';
+  ```
+
+- **That one run failed with `i/o timeout`, `context canceled` or a connection error:** the entry is probably true. PostgreSQL finishes a migration and commits it after the client gives up. Deleting the entry would run a committed migration again. Check whether the migration's changes are in the database before touching the entry (the migration files are in `internal/db/migrations/` in the source), or load the backup.
+- **The first migration (the baseline) failed on an empty database:** drop and recreate the database, then run again.
+- **More than one run and no backup:** there is no general repair. Which entries are false can only be found by checking each recorded migration's changes against the schema.
+
+#### Loading a backup after a failed migration
+
+The server only serves the migration page in this state, so a backup cannot be restored from the app. Load it by hand. Take the backup from `$BACKUP_PATH/<id>.tar.gz` (the automatic and pre-upgrade backups live there) or any copy you kept. The archive holds a directory named after the backup, with `database.sql` and `cover_art/` in it:
+
+```sh
+mkdir /tmp/recover && tar -xzf "$BACKUP_PATH/<id>.tar.gz" -C /tmp/recover
+psql "$DATABASE_URL" -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f /tmp/recover/<id>/database.sql
+```
+
+Then copy `/tmp/recover/<id>/cover_art/` over `$STORAGE_PATH/cover_art/` and start the server, which offers the migration page. Unlike [a restore that did not finish](#when-a-restore-did-not-finish), there is no restore marker to set.
+
+Background work that was queued or running when the backup was taken is picked up again: on start, every Job that was pending or running is put back to work and starts over from the beginning. An import whose uploaded file is gone fails with that reason. (A restore from the app cancels such work instead.)
+
+**On Helm** the failing `migrate` init container keeps the pod from starting, so there is no container to run the commands in. Turn the init container off for the repair:
+
+```sh
+helm upgrade <release> <chart> --reuse-values --set controllers.nexorious.initContainers.migrate.enabled=false
+kubectl exec -it deploy/<release>-nexorious -- sh
+```
+
+The main container then starts and serves the migration page; it has `psql`, `tar`, the storage volume and `BACKUP_PATH`. While the load runs:
+
+- don't start a run from the migration page until the load is done;
+- if the chart is configured with the `nexorious.db*From` values, `DATABASE_URL` is not set in the container; connect with the separate settings instead: `PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME"`;
+- `/tmp` is limited to `nexorious.tmpDir.sizeLimit` (2Gi by default); raise it if the unpacked backup does not fit.
+
+Afterwards turn the init container back on (`--set controllers.nexorious.initContainers.migrate.enabled=true`), which runs the migrations on the next rollout.
+
 ### Upgrading to v0.90.0+ (the migration squash)
 
 v0.90.0 collapses the early migration history into a single baseline. To upgrade

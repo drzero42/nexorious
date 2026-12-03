@@ -24,6 +24,13 @@
 // TestRunMigrations_RefusesWhenMarkerAppears).
 //
 // A migration run applies the Bun migrations (internal/db/migrations) and
-// River's own under Bun's migration lock. A backup can only be restored within
-// the migration versions this binary can bring up to date.
+// River's own under Bun's migration lock. Each Bun migration commits together
+// with its record or not at all, so a failed or interrupted run leaves the
+// migration pending and the next run starts again at it. The run executes its
+// statements on a handle of its own with no client read timeout (a migration
+// may take longer than the application's queries may), and stops its
+// statement in flight itself when its context is cancelled, returning
+// ErrInterrupted; state, status and the /migrate page's polling keep the
+// application's handle. A backup can only be restored within the migration
+// versions this binary can bring up to date.
 package migrate

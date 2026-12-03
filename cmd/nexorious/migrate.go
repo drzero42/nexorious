@@ -129,7 +129,7 @@ func runMigrate(cmd *cobra.Command, _ []string) error {
 	db := openBunDB(cfg.DatabaseURL)
 	defer func() { _ = db.Close() }()
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := migrationSignalContext(context.Background(), migrationStopGrace, os.Exit)
 	defer stop()
 
 	// Retry the initial connection — useful when running as a Kubernetes
@@ -138,7 +138,7 @@ func runMigrate(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	migrator := migrate.NewMigrator(db)
+	migrator := migrate.NewMigrator(db, cfg.DatabaseURL)
 	if err := migrator.DetermineState(); err != nil {
 		return fmt.Errorf("determine state: %w", err)
 	}
@@ -159,6 +159,9 @@ func runMigrate(cmd *cobra.Command, _ []string) error {
 
 	migrator.SetLogWriter(slog.NewLogLogger(slog.Default().Handler(), slog.LevelInfo).Writer())
 	if err := migrator.RunMigrations(ctx); err != nil {
+		if errors.Is(err, migrate.ErrInterrupted) {
+			return fmt.Errorf("migrate: %w", migrate.ErrInterrupted)
+		}
 		return fmt.Errorf("run migrations: %w", err)
 	}
 	slog.Info("migrate: migrations complete")
@@ -185,7 +188,7 @@ func runMigrateStatus(cmd *cobra.Command, _ []string) error {
 	}
 	cancel()
 
-	migrator := migrate.NewMigrator(db)
+	migrator := migrate.NewMigrator(db, cfg.DatabaseURL)
 	if err := migrator.DetermineState(); err != nil {
 		return fmt.Errorf("determine state: %w", err)
 	}

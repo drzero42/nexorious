@@ -11,7 +11,7 @@ import (
 )
 
 // baselineTimestamp is the bun_migrations.name (14-digit timestamp) of the
-// squashed baseline migration file 20260620000001_baseline.up.sql. Bun stores
+// squashed baseline migration file 20260620000001_baseline.tx.up.sql. Bun stores
 // only the timestamp in the name column — the "_baseline" suffix is the
 // (unpersisted) comment. See issue #1117.
 const baselineTimestamp = "20260620000001"
@@ -77,12 +77,12 @@ const (
 // to the single baseline row, in one transaction. Callers MUST hold the Bun
 // advisory lock and MUST have just re-confirmed classify()==decisionAdopt under
 // that lock. The baseline row uses GroupID 1 to match a fresh-install Migrate().
-func (mg *Migrator) adopt(ctx context.Context) error {
+func adopt(ctx context.Context, db *bun.DB) error {
 	names := make([]string, 0, len(v0171Manifest))
 	for n := range v0171Manifest {
 		names = append(names, n)
 	}
-	return mg.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.NewDelete().
 			Model((*bunmigrate.Migration)(nil)).
 			ModelTableExpr("bun_migrations").

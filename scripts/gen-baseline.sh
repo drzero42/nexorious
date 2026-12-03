@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate and verify internal/db/migrations/20260620000001_baseline.up.sql
+# Regenerate and verify internal/db/migrations/20260620000001_baseline.tx.up.sql
 # from the frozen v0.17.1 migration set. Idempotent; safe to re-run.
 #
 # Requires: docker (postgres:18-alpine; pg_dump runs INSIDE the container so its
@@ -8,7 +8,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 FIX="$REPO/internal/migrate/testdata/v0_17_1"
-OUT="$REPO/internal/db/migrations/20260620000001_baseline.up.sql"
+OUT="$REPO/internal/db/migrations/20260620000001_baseline.tx.up.sql"
 SEED_TABLES=(platforms storefronts platform_storefronts backup_config)
 
 start_pg() {  # $1 = db name → echoes container id

@@ -18,7 +18,7 @@ func TestStartDBProbe_RecoveryFromMigrating(t *testing.T) {
 	db := setupTestDB(t)
 
 	// Apply migrations so the DB is in a known good state.
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -63,14 +63,14 @@ func TestPendingCount_WithoutPriorDetermineState(t *testing.T) {
 	db := setupTestDB(t)
 
 	// Lazy path: PendingCount before DetermineState (bunMig == nil).
-	lazy := migrate.NewMigrator(db)
+	lazy := migrate.NewMigrator(db, "")
 	lazyCount, err := lazy.PendingCount()
 	if err != nil {
 		t.Fatalf("PendingCount (lazy): %v", err)
 	}
 
 	// Eager path: same query after DetermineState (bunMig initialised).
-	eager := migrate.NewMigrator(db)
+	eager := migrate.NewMigrator(db, "")
 	if err := eager.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestStartDBProbe_RecoveryFromFailed_ClearsLastError(t *testing.T) {
 	db := setupTestDB(t)
 
 	// Bring the DB to a known-good, fully-migrated state.
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}

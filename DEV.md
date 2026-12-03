@@ -126,11 +126,11 @@ devenv up
 
 ## Database Migrations
 
-Migrations live in `internal/db/migrations/` as paired SQL files named `YYYYMMDD<nnnnnn>_name.up.sql` / `.down.sql`, where `<nnnnnn>` is a zero-padded running number (e.g. `20260503000001_initial.up.sql`). They're discovered automatically (via `//go:embed`), but not applied silently — `serve` detects a pending schema and serves the `/migrate` page; apply them there or with `./nexorious migrate`. To add one:
+Migrations live in `internal/db/migrations/` as paired SQL files named `YYYYMMDD<nnnnnn>_name.tx.up.sql` / `.tx.down.sql`, where `<nnnnnn>` is a zero-padded running number (e.g. `20260503000001_initial.tx.up.sql`). The `.tx` is required: each file runs in one transaction together with its record in `bun_migrations`, so it must not contain `BEGIN`/`COMMIT` or a statement that cannot run in a transaction (the rule is in `go doc ./internal/db/migrations`, and a test enforces it). They're discovered automatically (via `//go:embed`), but not applied silently — `serve` detects a pending schema and serves the `/migrate` page; apply them there or with `./nexorious migrate`. To add one:
 
 ```bash
-touch internal/db/migrations/20260101000001_my_change.up.sql
-touch internal/db/migrations/20260101000001_my_change.down.sql
+touch internal/db/migrations/20260101000001_my_change.tx.up.sql
+touch internal/db/migrations/20260101000001_my_change.tx.down.sql
 ```
 
 Check status without applying:

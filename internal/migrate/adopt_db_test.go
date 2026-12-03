@@ -49,23 +49,23 @@ func seedV0171(t *testing.T, db *bun.DB) {
 	t.Helper()
 	ctx := context.Background()
 
-	upSQL, err := migrations.FS.ReadFile("20260620000001_baseline.up.sql")
+	upSQL, err := migrations.FS.ReadFile("20260620000001_baseline.tx.up.sql")
 	if err != nil {
 		t.Fatalf("read baseline up: %v", err)
 	}
-	downSQL, err := migrations.FS.ReadFile("20260620000001_baseline.down.sql")
+	downSQL, err := migrations.FS.ReadFile("20260620000001_baseline.tx.down.sql")
 	if err != nil {
 		t.Fatalf("read baseline down: %v", err)
 	}
 	baselineOnly := fstest.MapFS{
-		"20260620000001_baseline.up.sql":   &fstest.MapFile{Data: upSQL},
-		"20260620000001_baseline.down.sql": &fstest.MapFile{Data: downSQL},
+		"20260620000001_baseline.tx.up.sql":   &fstest.MapFile{Data: upSQL},
+		"20260620000001_baseline.tx.down.sql": &fstest.MapFile{Data: downSQL},
 	}
 	set := bunmigrate.NewMigrations()
 	if err := set.Discover(baselineOnly); err != nil {
 		t.Fatalf("discover baseline-only: %v", err)
 	}
-	m := bunmigrate.NewMigrator(db, set)
+	m := migrations.NewMigrator(db, set)
 	if err := m.Init(ctx); err != nil {
 		t.Fatalf("init: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestDetermineState_AdoptPending(t *testing.T) {
 	db := makeAdoptBunDB(t)
 	seedV0171(t, db)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestRunMigrations_AdoptRewritesHistory(t *testing.T) {
 	db := makeAdoptBunDB(t)
 	seedV0171(t, db)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestRunMigrations_AdoptRewritesHistory(t *testing.T) {
 	// set, so this proves the 23 v0.17.1 rows were replaced by the baseline +
 	// post-baseline manifest. (That exact-match invariant is verified directly
 	// by TestDetermineState_PartialIsRefused / TestRunMigrations_RefusedReturnsError.)
-	m2 := migrate.NewMigrator(db)
+	m2 := migrate.NewMigrator(db, "")
 	if err := m2.DetermineState(); err != nil {
 		t.Fatalf("DetermineState after adopt: %v", err)
 	}
@@ -128,14 +128,14 @@ func TestDetermineState_BaselinePresentIsReady(t *testing.T) {
 	resetPublicSchema(t)
 	db := makeAdoptBunDB(t)
 	// Fresh baseline install (baseline row present, no post-baseline migration).
-	m0 := migrate.NewMigrator(db)
+	m0 := migrate.NewMigrator(db, "")
 	if err := m0.DetermineState(); err != nil {
 		t.Fatalf("DetermineState(fresh): %v", err)
 	}
 	if err := m0.RunMigrations(context.Background()); err != nil {
 		t.Fatalf("RunMigrations(fresh): %v", err)
 	}
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestDetermineState_PartialIsRefused(t *testing.T) {
 		"DELETE FROM bun_migrations WHERE name = ?", "20260612000001"); err != nil {
 		t.Fatalf("delete row: %v", err)
 	}
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestRunMigrations_RefusedReturnsError(t *testing.T) {
 		"INSERT INTO bun_migrations (name, group_id, migrated_at) VALUES (?, 1, now())", "29990101000001"); err != nil {
 		t.Fatalf("insert stranger: %v", err)
 	}
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -193,10 +193,10 @@ func TestRunMigrations_AdoptThenCatchUp(t *testing.T) {
 		t.Fatalf("discover baseline: %v", err)
 	}
 	synth := fstest.MapFS{
-		"20260622000003_test_addcol.up.sql": &fstest.MapFile{
+		"20260622000003_test_addcol.tx.up.sql": &fstest.MapFile{
 			Data: []byte("ALTER TABLE platforms ADD COLUMN test_adopt_marker text;"),
 		},
-		"20260622000003_test_addcol.down.sql": &fstest.MapFile{
+		"20260622000003_test_addcol.tx.down.sql": &fstest.MapFile{
 			Data: []byte("ALTER TABLE platforms DROP COLUMN test_adopt_marker;"),
 		},
 	}
@@ -204,7 +204,7 @@ func TestRunMigrations_AdoptThenCatchUp(t *testing.T) {
 		t.Fatalf("discover synth: %v", err)
 	}
 
-	m := migrate.NewMigratorWithMigrations(db, set)
+	m := migrate.NewMigratorWithMigrations(db, "", set)
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestRunMigrations_AdoptThenCatchUp(t *testing.T) {
 	// A fresh migrator over the same set sees the catch-up as complete: the
 	// synthetic post-baseline migration was applied and recorded, so the
 	// manifest matches the set and the state settles on Ready.
-	m2 := migrate.NewMigratorWithMigrations(db, set)
+	m2 := migrate.NewMigratorWithMigrations(db, "", set)
 	if err := m2.DetermineState(); err != nil {
 		t.Fatalf("DetermineState after catch-up: %v", err)
 	}
@@ -241,7 +241,7 @@ func TestRunMigrations_AdoptThenCatchUp(t *testing.T) {
 func TestBaseline_SeedDataPresent(t *testing.T) {
 	resetPublicSchema(t)
 	db := makeAdoptBunDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestReinitAfterRestore_AdoptsV0171(t *testing.T) {
 	db := makeAdoptBunDB(t)
 	seedV0171(t, db) // simulates the just-restored v0.17.1 dump: 23 rows, no baseline
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.ReinitAfterRestore(context.Background(), db); err != nil {
 		t.Fatalf("ReinitAfterRestore: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestReinitAfterRestore_BaselineNoOp(t *testing.T) {
 	resetPublicSchema(t)
 	db := makeAdoptBunDB(t)
 	// Fresh baseline install (baseline row present).
-	m0 := migrate.NewMigrator(db)
+	m0 := migrate.NewMigrator(db, "")
 	if err := m0.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -292,7 +292,7 @@ func TestReinitAfterRestore_BaselineNoOp(t *testing.T) {
 		t.Fatalf("RunMigrations: %v", err)
 	}
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.ReinitAfterRestore(context.Background(), db); err != nil {
 		t.Fatalf("ReinitAfterRestore: %v", err)
 	}

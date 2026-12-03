@@ -19,7 +19,7 @@ import (
 func newTestHandler(t *testing.T) *migrate.Handler {
 	t.Helper()
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -28,7 +28,7 @@ func newTestHandler(t *testing.T) *migrate.Handler {
 
 func TestHandleStatus_NeedsMigration(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestHandleRun_202_ThenReady(t *testing.T) {
 
 func TestHandleRun_409_WhenMigrating(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestHandleRun_409_WhenMigrating(t *testing.T) {
 
 func TestHandleRun_400_WhenReady(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestHandleProgress_SSE_CompletionEvent(t *testing.T) {
 
 func TestHandleRun_MigrationFailure_StateAndStatus(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -264,7 +264,7 @@ func TestHandleRun_MigrationFailure_StateAndStatus(t *testing.T) {
 
 func TestHandleStatus_MigrationFailedIncludesError(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -371,7 +371,7 @@ func TestHandleStatus_NeedsAdopt_PendingCountOne(t *testing.T) {
 	db := makeAdoptBunDB(t)
 	seedV0171(t, db)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}

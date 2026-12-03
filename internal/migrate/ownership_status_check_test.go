@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/uptrace/bun"
-	bunmigrate "github.com/uptrace/bun/migrate"
 
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/enum"
@@ -52,7 +51,7 @@ func TestOwnershipStatusCheckMigration(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrationsBefore(ownershipStatusCheckMigration))
+	mg := migrations.NewMigrator(db, migrationsBefore(ownershipStatusCheckMigration))
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +85,7 @@ func TestOwnershipStatusCheckMigration(t *testing.T) {
 		}
 	}
 
-	if _, err := bunmigrate.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
@@ -119,7 +118,7 @@ func TestOwnershipStatusCheckMatchesEnum(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrations.Migrations)
+	mg := migrations.NewMigrator(db, migrations.Migrations)
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +150,7 @@ func TestOwnershipStatusCheckMatchesEnum(t *testing.T) {
 	}
 
 	// The down step removes both constraints.
-	down, err := migrations.FS.ReadFile(ownershipStatusCheckMigration + "_ownership_status_check.down.sql")
+	down, err := migrations.FS.ReadFile(ownershipStatusCheckMigration + "_ownership_status_check.tx.down.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

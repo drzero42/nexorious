@@ -47,7 +47,7 @@ func GoList(t *testing.T, args ...string) string {
 	return string(out)
 }
 
-// SourceFile is one non-test Go file of a package in the module.
+// SourceFile is one Go file of a package in the module.
 type SourceFile struct {
 	ImportPath string // the package's import path
 	Path       string // the file's absolute path
@@ -59,9 +59,21 @@ type SourceFile struct {
 // .worktrees/ are not listed.
 func SourceFiles(t *testing.T) []SourceFile {
 	t.Helper()
-	out := GoList(t, "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
+	return goFiles(t, `{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`, false)
+}
+
+// SourceAndTestFiles is SourceFiles with every package's test files as well,
+// for a rule that test set-ups must follow too.
+func SourceAndTestFiles(t *testing.T) []SourceFile {
+	t.Helper()
+	return goFiles(t, `{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}{{range .TestGoFiles}}{{"\t"}}{{.}}{{end}}{{range .XTestGoFiles}}{{"\t"}}{{.}}{{end}}`, true)
+}
+
+// goFiles lists, for every package in the module, the files the go list
+// template fileList names.
+func goFiles(t *testing.T, fileList string, withTests bool) []SourceFile {
+	t.Helper()
+	out := GoList(t, "-f", `{{.ImportPath}}{{"\t"}}{{.Dir}}`+fileList, "./...")
 	var files []SourceFile
 	for line := range strings.Lines(out) {
 		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
@@ -69,7 +81,7 @@ func SourceFiles(t *testing.T) []SourceFile {
 			continue
 		}
 		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
+			if !withTests && strings.HasSuffix(name, "_test.go") {
 				continue
 			}
 			files = append(files, SourceFile{ImportPath: fields[0], Path: filepath.Join(fields[1], name)})
