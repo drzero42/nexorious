@@ -405,7 +405,7 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 		return wrapped
 	}
 
-	runDB, closeRunDB, appName := mg.openRunDB()
+	runDB, closeRunDB, appName := mg.openRunDB(ctx)
 	defer closeRunDB()
 	stopWatcher := func() {}
 	if appName != "" {

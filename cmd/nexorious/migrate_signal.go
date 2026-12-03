@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -26,7 +27,8 @@ const migrationStopGrace = 5 * time.Second
 // server rolls back a transaction that was not committed. It does leave Bun's
 // lock row (#1641), as the kill that would follow does.
 //
-// stop releases the signals and must be called once the run has returned.
+// stop releases the signals and must be called once the run has returned;
+// calling it again does nothing.
 func migrationSignalContext(parent context.Context, grace time.Duration, exit func(int)) (ctx context.Context, stop func()) {
 	ctx, cancel := context.WithCancel(parent)
 	sigCh := make(chan os.Signal, 1)
@@ -58,9 +60,12 @@ func migrationSignalContext(parent context.Context, grace time.Duration, exit fu
 			}
 		}
 	}()
+	var once sync.Once
 	return ctx, func() {
-		signal.Stop(sigCh)
-		close(stopCh)
+		once.Do(func() {
+			signal.Stop(sigCh)
+			close(stopCh)
+		})
 		<-done
 		cancel()
 	}

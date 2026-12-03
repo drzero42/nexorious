@@ -34,7 +34,7 @@ const cancelTimeout = 3 * time.Second
 // Its connections are opened for the run and closed after it, so none of them
 // outlives a restore (#1284). With no run DSN (tests only) the run uses the
 // application's handle, and the application_name is empty.
-func (mg *Migrator) openRunDB() (db *bun.DB, closeDB func(), appName string) {
+func (mg *Migrator) openRunDB(ctx context.Context) (db *bun.DB, closeDB func(), appName string) {
 	if mg.runDSN == "" {
 		return mg.db, func() {}, ""
 	}
@@ -47,7 +47,7 @@ func (mg *Migrator) openRunDB() (db *bun.DB, closeDB func(), appName string) {
 	db = bun.NewDB(sqldb, pgdialect.New())
 	return db, func() {
 		if err := db.Close(); err != nil {
-			slog.Warn("migrate: close run connections", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			slog.WarnContext(ctx, "migrate: close run connections", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		}
 	}, appName
 }

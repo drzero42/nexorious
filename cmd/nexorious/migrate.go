@@ -138,7 +138,12 @@ func runMigrate(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	migrator := migrate.NewMigrator(db, cfg.DatabaseURL)
+	return migrateDatabase(ctx, migrate.NewMigrator(db, cfg.DatabaseURL))
+}
+
+// migrateDatabase is the migrate command once the database answers: it
+// computes the state and, when migrations are pending, runs them on ctx.
+func migrateDatabase(ctx context.Context, migrator *migrate.Migrator) error {
 	if err := migrator.DetermineState(); err != nil {
 		return fmt.Errorf("determine state: %w", err)
 	}
