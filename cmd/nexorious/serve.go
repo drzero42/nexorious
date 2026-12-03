@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -135,7 +136,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// -------------------------------------------------------------------------
 	// Migrator
 	// -------------------------------------------------------------------------
-	migrator := migrate.NewMigrator(db)
+	migrator := migrate.NewMigrator(db, resolvedDatabaseURL)
 
 	// initAppState runs determineState + InitNeedsSetup.
 	// Called once at startup (if DB is reachable) and as StartDBProbe's onRecovery.
@@ -166,7 +167,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	migrateOnStart, _ := cmd.Flags().GetBool("migrate") //nolint:errcheck // "migrate" flag is always registered; cannot error
 	if migrateOnStart {
 		// SIGINT/SIGTERM must be able to cancel the wait/migration phase.
-		migCtx, migStop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+		migCtx, migStop := migrationSignalContext(ctx, migrationStopGrace, os.Exit)
 		err := runStartupMigrations(migCtx, db, migrator, 30*time.Second)
 		migStop()
 		if err != nil {
@@ -580,6 +581,9 @@ func runStartupMigrations(ctx context.Context, db *bun.DB, migrator *migrate.Mig
 	// AppStateNeedsMigration and AppStateNeedsAdopt proceed.
 	migrator.SetLogWriter(slog.NewLogLogger(slog.Default().Handler(), slog.LevelInfo).Writer())
 	if err := migrator.RunMigrations(ctx); err != nil {
+		if errors.Is(err, migrate.ErrInterrupted) {
+			return fmt.Errorf("serve --migrate: %w", migrate.ErrInterrupted)
+		}
 		return fmt.Errorf("serve --migrate: run migrations: %w", err)
 	}
 	slog.Info("serve --migrate: migrations complete")

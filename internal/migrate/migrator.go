@@ -68,6 +68,7 @@ type Migrator struct {
 	migrateMu         sync.Mutex
 	probeInterval     time.Duration
 	db                *bun.DB
+	runDSN            string
 	migrationSet      *bunmigrate.Migrations
 	bunMig            *bunmigrate.Migrator
 	logCh             chan string
@@ -77,15 +78,22 @@ type Migrator struct {
 	restoreMarker     atomic.Pointer[restoremarker.Marker]
 }
 
-func NewMigrator(db *bun.DB) *Migrator {
-	return NewMigratorWithMigrations(db, migrations.Migrations)
+// NewMigrator builds the Migrator for the application's database db. db
+// serves everything but a run: computing the state, the status and the
+// migration page's polling keep its read timeout, which bounds them when a
+// connection is dead. A run opens a handle of its own on runDSN, with no read
+// timeout (see RunMigrations). An empty runDSN runs on db itself, keeping its
+// read timeout and with no way to stop a statement in flight; only tests pass
+// it.
+func NewMigrator(db *bun.DB, runDSN string) *Migrator {
+	return NewMigratorWithMigrations(db, runDSN, migrations.Migrations)
 }
 
 // NewMigratorWithMigrations is NewMigrator with an injectable migration set,
-// so tests can register a synthetic post-baseline migration and exercise the
-// adopt-then-catch-up path (which has no real second migration yet).
-func NewMigratorWithMigrations(db *bun.DB, set *bunmigrate.Migrations) *Migrator {
-	return &Migrator{db: db, migrationSet: set}
+// so tests can register a synthetic migration (a post-baseline one for the
+// adopt-then-catch-up path, a failing or a slow one).
+func NewMigratorWithMigrations(db *bun.DB, runDSN string, set *bunmigrate.Migrations) *Migrator {
+	return &Migrator{db: db, runDSN: runDSN, migrationSet: set}
 }
 
 // determineState computes the app state from the database and stores it. It is
@@ -114,7 +122,7 @@ func (mg *Migrator) determineState() error {
 	}
 
 	if mg.bunMig == nil {
-		mg.bunMig = bunmigrate.NewMigrator(mg.db, mg.migrationSet)
+		mg.bunMig = migrations.NewMigrator(mg.db, mg.migrationSet)
 		if err := mg.bunMig.Init(context.Background()); err != nil {
 			return fmt.Errorf("determine state: init: %w", err)
 		}
@@ -286,7 +294,7 @@ func (mg *Migrator) Status(ctx context.Context) (pending int, current string, er
 		return 0, "unknown (restore did not finish)", nil
 	}
 	if mg.bunMig == nil {
-		mg.bunMig = bunmigrate.NewMigrator(mg.db, mg.migrationSet)
+		mg.bunMig = migrations.NewMigrator(mg.db, mg.migrationSet)
 		if err := mg.bunMig.Init(ctx); err != nil {
 			return 0, "", fmt.Errorf("status: init: %w", err)
 		}
@@ -325,6 +333,30 @@ func (mg *Migrator) SetLogWriter(w io.Writer) {
 	mg.logWriter = w
 }
 
+// ErrInterrupted is returned by RunMigrations when its context was cancelled
+// during the run. Every migration is committed together with its record or
+// not at all, so the next run carries on where this one stopped; which step
+// was in flight is not known (a migration, Bun's recording after a commit,
+// the adopt step or River's migrations).
+var ErrInterrupted = errors.New("the migration run was interrupted; the next run carries on where this one stopped")
+
+// unlockTimeout bounds releasing Bun's migration lock at the end of a run. The
+// release runs on a connection without a read timeout, which pgdriver bounds
+// only by a deadline.
+const unlockTimeout = 10 * time.Second
+
+// RunMigrations applies the pending migrations: the adopt step when the
+// database is an un-adopted v0.17.1 install, Bun's migrations, then River's.
+//
+// The run executes its statements on a handle of its own (openRunDB), with no
+// client read timeout, so a migration may take longer than the application's
+// queries are allowed to. When ctx is cancelled, the run stops the statement in
+// flight itself (cancelOnDone): pgdriver does not act on a cancelled context.
+// The run then returns an error wrapping ErrInterrupted.
+//
+// Bun's lock is released whatever happened, on a context that is not
+// cancelled but has a deadline. A process that exits during the run leaves the
+// lock row behind (#1641).
 func (mg *Migrator) RunMigrations(ctx context.Context) error {
 	mg.migrateMu.Lock()
 	defer mg.migrateMu.Unlock()
@@ -338,51 +370,77 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 
 	ch := make(chan string, 256)
 	mg.logCh = ch
+	defer close(ch)
 	mg.lastError.Store("") // clear any previous failure before starting
 	mg.state.Store(int32(AppStateMigrating))
 
-	// A restore that did not finish forbids any migration step (#1341). The
-	// state gates already keep callers out; this covers a marker written since
-	// the state was computed. It runs before bunMig.Lock, which writes.
-	marker, err := restoremarker.Read(ctx, mg.db)
-	if err != nil {
-		wrapped := fmt.Errorf("migrate: %w", err)
-		slog.ErrorContext(ctx, "migrate: read restore marker failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
+	// fail records a failed step and returns its error. A step that failed
+	// after ctx was cancelled was interrupted: the cancelled statement comes
+	// back as an SQL error, not as context.Canceled.
+	fail := func(step string, err error) error {
+		wrapped := fmt.Errorf("migrate: %s: %w", step, err)
+		if ctx.Err() != nil {
+			wrapped = fmt.Errorf("migrate: %w (%s: %w)", ErrInterrupted, step, err)
+			slog.WarnContext(ctx, "migrate: run interrupted", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
+		} else {
+			slog.ErrorContext(ctx, "migrate: "+step+" failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
+		}
 		mg.sendLog(ch, fmt.Sprintf("migration failed: %v\n", wrapped))
 		mg.TransitionToFailed(wrapped)
-		close(ch)
 		return wrapped
+	}
+
+	// A restore that did not finish forbids any migration step (#1341). The
+	// state gates already keep callers out; this covers a marker written since
+	// the state was computed. It runs before Init and the lock, which write.
+	marker, err := restoremarker.Read(ctx, mg.db)
+	if err != nil {
+		return fail("read restore marker", err)
 	}
 	if marker != nil && marker.Restoring() {
 		wrapped := fmt.Errorf("migrate: a backup restore did not finish; refusing to migrate")
 		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
 		mg.restoreMarker.Store(marker)
 		mg.state.Store(int32(AppStateRestoreFailed))
-		close(ch)
 		return wrapped
 	}
 
-	if err := mg.bunMig.Lock(ctx); err != nil {
-		wrapped := fmt.Errorf("migrate: acquire lock: %w", err)
-		slog.ErrorContext(ctx, "migrate: acquire lock failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
-		mg.sendLog(ch, fmt.Sprintf("migration failed: %v\n", wrapped))
-		mg.TransitionToFailed(wrapped)
-		close(ch)
-		return wrapped
+	runDB, closeRunDB, appName := mg.openRunDB(ctx)
+	defer closeRunDB()
+	stopWatcher := func() {}
+	if appName != "" {
+		stopWatcher = mg.cancelOnDone(ctx, appName)
 	}
-	defer mg.bunMig.Unlock(ctx) //nolint:errcheck
+	defer stopWatcher()
+	runMig := migrations.NewMigrator(runDB, mg.migrationSet)
+
+	// Every run makes sure of the unique index on bun_migrations: the table
+	// may have been replaced under a running server by a copy without it (a
+	// backup made by an earlier release, restored or loaded by hand).
+	if err := runMig.Init(ctx); err != nil {
+		return fail("init", err)
+	}
+
+	if err := runMig.Lock(ctx); err != nil {
+		return fail("acquire lock", err)
+	}
+	defer func() {
+		// The watcher stops first: the release runs on the run's connections,
+		// whose statements it cancels.
+		stopWatcher()
+		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
+		defer cancel()
+		if err := runMig.Unlock(unlockCtx); err != nil {
+			slog.ErrorContext(ctx, "migrate: release lock failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
+	}()
 
 	// Re-classify UNDER the lock: a concurrently-booting instance may have
 	// already adopted. Never trust the pre-lock determineState for the
 	// destructive adopt.
-	applied, err := mg.bunMig.AppliedMigrations(ctx)
+	applied, err := runMig.AppliedMigrations(ctx)
 	if err != nil {
-		wrapped := fmt.Errorf("migrate: read applied: %w", err)
-		slog.ErrorContext(ctx, "migrate: read applied failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
-		mg.sendLog(ch, fmt.Sprintf("migration failed: %v\n", wrapped))
-		mg.TransitionToFailed(wrapped)
-		close(ch)
-		return wrapped
+		return fail("read applied", err)
 	}
 	switch classify(applied) {
 	case decisionRefuse:
@@ -390,31 +448,20 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
 		mg.state.Store(int32(AppStateMigrationRefused))
 		mg.lastError.Store(wrapped.Error())
-		close(ch)
 		return wrapped
 	case decisionAdopt:
 		mg.sendLog(ch, "Adopting existing v0.17.1 schema (rewriting migration history)…\n")
-		if err := mg.adopt(ctx); err != nil {
-			wrapped := fmt.Errorf("migrate: adopt: %w", err)
-			slog.ErrorContext(ctx, "migrate: adopt failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
-			mg.sendLog(ch, fmt.Sprintf("migration failed: %v\n", wrapped))
-			mg.TransitionToFailed(wrapped)
-			close(ch)
-			return wrapped
+		if err := adopt(ctx, runDB); err != nil {
+			return fail("adopt", err)
 		}
 		mg.sendLog(ch, "Adopt complete; checking for newer migrations…\n")
 	}
 	// decisionNormal and post-adopt both fall through to Migrate(), which now
 	// sees the baseline row applied and runs only post-baseline migrations.
 
-	group, err := mg.bunMig.Migrate(ctx)
+	group, err := runMig.Migrate(ctx)
 	if err != nil {
-		wrapped := fmt.Errorf("migrate: bun: %w", err)
-		slog.ErrorContext(ctx, "migrate: bun migration failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
-		mg.sendLog(ch, fmt.Sprintf("migration failed: %v\n", err))
-		mg.TransitionToFailed(wrapped)
-		close(ch)
-		return wrapped
+		return fail("bun", err)
 	}
 	if group.IsZero() {
 		mg.sendLog(ch, "No new migrations to run\n")
@@ -422,23 +469,13 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 		mg.sendLog(ch, fmt.Sprintf("Migrated to group %s\n", group))
 	}
 
-	riverMig, err := rivermigrate.New(riverdatabasesql.New(mg.db.DB), nil)
+	riverMig, err := rivermigrate.New(riverdatabasesql.New(runDB.DB), nil)
 	if err != nil {
-		wrapped := fmt.Errorf("migrate: River migrator: %w", err)
-		slog.ErrorContext(ctx, "migrate: River migrator setup failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
-		mg.sendLog(ch, fmt.Sprintf("River migration setup failed: %v\n", err))
-		mg.TransitionToFailed(wrapped)
-		close(ch)
-		return wrapped
+		return fail("River migrator", err)
 	}
 	riverRes, err := riverMig.Migrate(ctx, rivermigrate.DirectionUp, nil)
 	if err != nil {
-		wrapped := fmt.Errorf("migrate: River: %w", err)
-		slog.ErrorContext(ctx, "migrate: River migration failed", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
-		mg.sendLog(ch, fmt.Sprintf("River migration failed: %v\n", err))
-		mg.TransitionToFailed(wrapped)
-		close(ch)
-		return wrapped
+		return fail("River", err)
 	}
 	if len(riverRes.Versions) == 0 {
 		mg.sendLog(ch, "No new River migrations to run\n")
@@ -447,7 +484,6 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 			mg.sendLog(ch, fmt.Sprintf("River migrated version %d\n", v.Version))
 		}
 	}
-	close(ch)
 	return nil
 }
 

@@ -17,7 +17,6 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
-	bunmigrate "github.com/uptrace/bun/migrate"
 
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -59,7 +58,7 @@ func TestMain(m *testing.M) {
 	testDB = bun.NewDB(sqldb, pgdialect.New())
 	defer func() { _ = testDB.Close() }()
 
-	migrator := bunmigrate.NewMigrator(testDB, migrations.Migrations)
+	migrator := migrations.NewMigrator(testDB, migrations.Migrations)
 	if err := migrator.Init(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "migrator init: %v\n", err)
 		os.Exit(1)

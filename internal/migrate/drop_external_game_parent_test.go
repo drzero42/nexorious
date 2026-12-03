@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	bunmigrate "github.com/uptrace/bun/migrate"
-
 	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
@@ -19,7 +17,7 @@ func TestDropExternalGameParentMigration(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrationsBefore(dropParentMigration))
+	mg := migrations.NewMigrator(db, migrationsBefore(dropParentMigration))
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +79,7 @@ func TestDropExternalGameParentMigration(t *testing.T) {
 	}
 	before := read()
 
-	if _, err := bunmigrate.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	after := read()

@@ -18,7 +18,6 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
-	bunmigrate "github.com/uptrace/bun/migrate"
 
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/dbrole"
@@ -78,7 +77,7 @@ func open(t *testing.T, connStr string) *bun.DB {
 func migrate(t *testing.T, db *bun.DB) {
 	t.Helper()
 	ctx := context.Background()
-	m := bunmigrate.NewMigrator(db, migrations.Migrations)
+	m := migrations.NewMigrator(db, migrations.Migrations)
 	if err := m.Init(ctx); err != nil {
 		t.Fatalf("migrator init: %v", err)
 	}

@@ -22,7 +22,7 @@ import (
 func migratedDB(t *testing.T) *bun.DB {
 	t.Helper()
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestDetermineState_RestoringMarkerTouchesNothing(t *testing.T) {
 	db := setupTestDB(t)
 	setMarker(t, db, restoremarker.PhaseRestoring)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestDetermineState_RestoringMarkerTouchesNothing(t *testing.T) {
 // before anything is migrated.
 func TestRunMigrations_RefusesWhenMarkerAppears(t *testing.T) {
 	db := setupTestDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestDetermineState_UnknownPhaseIsRestoreFailed(t *testing.T) {
 	db := migratedDB(t)
 	setMarker(t, db, "some_future_phase")
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestStartDBProbe_RecoversToRestoreFailed(t *testing.T) {
 	setMarker(t, db, restoremarker.PhaseRestoring)
 
 	for _, prev := range []migrate.AppState{migrate.AppStateRestoreFailed, migrate.AppStateReady} {
-		m := migrate.NewMigrator(db)
+		m := migrate.NewMigrator(db, "")
 		m.SetPrevStateForTest(prev)
 		m.SetStateForTest(migrate.AppStateDBUnavailable)
 		m.SetProbeIntervalForTest(20 * time.Millisecond)
@@ -262,7 +262,7 @@ func TestDetermineState_CleanupClearsBeforeReady(t *testing.T) {
 	maxID := count(t, db, `SELECT max(id) FROM river_job`)
 	setMarker(t, db, restoremarker.PhaseCleanup)
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -295,7 +295,7 @@ func TestHandleRun_ClearsAfterMigratingBeforeReady(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -349,7 +349,7 @@ func TestDetermineState_FailingClearIsUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err == nil {
 		t.Fatal("DetermineState: want an error from the failing clear")
 	}
@@ -381,7 +381,7 @@ func TestDetermineState_FailingClearIsUnavailable(t *testing.T) {
 // A marker that cannot be read is "database unavailable", never "no marker".
 func TestDetermineState_UnreadableMarkerIsUnavailable(t *testing.T) {
 	db := migratedDB(t)
-	m := migrate.NewMigrator(db)
+	m := migrate.NewMigrator(db, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}

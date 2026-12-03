@@ -17,6 +17,9 @@
 // Ready, setup is no longer pending and the Job lifecycle's recovery has run; a backup restore switches the
 // gate and the database probe off for good and ends by restarting the process
 // (restart.go). On SIGTERM or SIGINT, shutdown lets running River jobs finish,
-// up to a drain timeout, then cancels them. pprof (pprof.go) is off by default
+// up to a drain timeout, then cancels them. While migrate or serve --migrate
+// runs migrations, the first signal stops the run instead
+// (migrationSignalContext): it is reported as interrupted, and the process
+// exits on its own if the run has not returned within a few seconds. pprof (pprof.go) is off by default
 // and should bind loopback only.
 package main

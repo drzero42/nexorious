@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	bunmigrate "github.com/uptrace/bun/migrate"
+	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
 const stage2Migration = "20261123000003"
@@ -17,7 +17,7 @@ func TestJobLifecycleStage2Migration(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrationsBefore(stage2Migration))
+	mg := migrations.NewMigrator(db, migrationsBefore(stage2Migration))
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestJobLifecycleStage2Migration(t *testing.T) {
 	item("sync-item", "sync", "k", "processing", nil)
 
 	// Stop before stage 3, so that only stage 2 acts on these rows: a later migration (#1516) moves the sync item's processing status.
-	if _, err := bunmigrate.NewMigrator(db, migrationsBefore(stage3Migration)).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrationsBefore(stage3Migration)).Migrate(ctx); err != nil {
 		t.Fatalf("migrate stage 2: %v", err)
 	}
 

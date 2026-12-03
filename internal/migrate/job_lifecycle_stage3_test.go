@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	bunmigrate "github.com/uptrace/bun/migrate"
-
 	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
@@ -18,7 +16,7 @@ func TestJobLifecycleStage3Migration(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrationsBefore(stage3Migration))
+	mg := migrations.NewMigrator(db, migrationsBefore(stage3Migration))
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +70,7 @@ func TestJobLifecycleStage3Migration(t *testing.T) {
 	// Another kind: untouched.
 	job("import", "import", "pending", "2 days", true, false)
 
-	if _, err := bunmigrate.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
 		t.Fatalf("migrate stage 3: %v", err)
 	}
 

@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	bunmigrate "github.com/uptrace/bun/migrate"
-
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/db/models"
 )
@@ -22,7 +20,7 @@ func TestJobStatusCheckMigration(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrationsBefore(jobStatusCheckMigration))
+	mg := migrations.NewMigrator(db, migrationsBefore(jobStatusCheckMigration))
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +61,7 @@ func TestJobStatusCheckMigration(t *testing.T) {
 	job("active", "processing")
 	item("active-pending", "active", "pending", nil)
 
-	if _, err := bunmigrate.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrations.Migrations).Migrate(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
@@ -139,7 +137,7 @@ func TestJobStatusCheckMatchesModels(t *testing.T) {
 	ctx := context.Background()
 	db := makeBunDB(t, testDSN)
 
-	mg := bunmigrate.NewMigrator(db, migrations.Migrations)
+	mg := migrations.NewMigrator(db, migrations.Migrations)
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +182,7 @@ func TestJobStatusCheckMatchesModels(t *testing.T) {
 	}
 
 	// The down step removes both constraints.
-	down, err := migrations.FS.ReadFile(jobStatusCheckMigration + "_job_status_check.down.sql")
+	down, err := migrations.FS.ReadFile(jobStatusCheckMigration + "_job_status_check.tx.down.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

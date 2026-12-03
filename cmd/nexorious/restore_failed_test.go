@@ -47,7 +47,7 @@ func TestRunStartupMigrations_RestoreFailedDoesNotMigrate(t *testing.T) {
 		t.Skip("skipping container-backed test in -short mode")
 	}
 	db, _ := restoringDB(t, "serve_migrate_restore_failed")
-	migrator := migrate.NewMigrator(db)
+	migrator := migrate.NewMigrator(db, "")
 	if err := runStartupMigrations(context.Background(), db, migrator, 10*time.Second); err != nil {
 		t.Fatalf("runStartupMigrations: %v, want nil (serve the restore-failed page)", err)
 	}

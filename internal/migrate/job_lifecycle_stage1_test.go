@@ -32,7 +32,7 @@ func TestJobLifecycleStage1Migration(t *testing.T) {
 	db := makeBunDB(t, testDSN)
 
 	// Everything before the stage 1 migration.
-	mg := bunmigrate.NewMigrator(db, migrationsBefore(stage1Migration))
+	mg := migrations.NewMigrator(db, migrationsBefore(stage1Migration))
 	if err := mg.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestJobLifecycleStage1Migration(t *testing.T) {
 	item("import-item", "import-failed", "pending")
 
 	// Up to stage 1 only: stage 2 (#1267) moves the import kinds.
-	if _, err := bunmigrate.NewMigrator(db, migrationsBefore(stage2Migration)).Migrate(ctx); err != nil {
+	if _, err := migrations.NewMigrator(db, migrationsBefore(stage2Migration)).Migrate(ctx); err != nil {
 		t.Fatalf("migrate stage 1: %v", err)
 	}
 

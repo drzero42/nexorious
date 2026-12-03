@@ -166,7 +166,7 @@ func TestMigrator_Status_ReadOnly(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
-	m := migrate.NewMigrator(testDB)
+	m := migrate.NewMigrator(testDB, "")
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}

@@ -16,7 +16,6 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
-	bunmigrate "github.com/uptrace/bun/migrate"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/drzero42/nexorious/internal/crypto"
@@ -62,7 +61,7 @@ func TestMain(m *testing.M) {
 	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr)))
 	testDB = bun.NewDB(sqldb, pgdialect.New())
 
-	migrator := bunmigrate.NewMigrator(testDB, migrations.Migrations)
+	migrator := migrations.NewMigrator(testDB, migrations.Migrations)
 	if err := migrator.Init(ctx); err != nil {
 		_ = testDB.Close()
 		_ = ctr.Terminate(ctx)
