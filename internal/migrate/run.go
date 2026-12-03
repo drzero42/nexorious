@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -58,8 +59,9 @@ func (mg *Migrator) openRunDB() (db *bun.DB, closeDB func(), appName string) {
 // superuser on its own backends. The cancelled statement fails and its
 // transaction rolls back, so nothing half done is committed.
 //
-// stop must be called when the run returns; it waits for the watcher to end,
-// so it cannot cancel a later run's statement.
+// stop must be called before the run's last statement (the lock release) and
+// at the latest when the run returns; it waits for the watcher to end, so it
+// cannot cancel a later statement. Calling it again does nothing.
 func (mg *Migrator) cancelOnDone(ctx context.Context, appName string) (stop func()) {
 	stopCh := make(chan struct{})
 	done := make(chan struct{})
@@ -77,7 +79,7 @@ func (mg *Migrator) cancelOnDone(ctx context.Context, appName string) (stop func
 				appName)
 			cancel()
 			if err != nil {
-				slog.Warn("migrate: stop the run's statement", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+				slog.WarnContext(ctx, "migrate: stop the run's statement", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			}
 			select {
 			case <-stopCh:
@@ -86,8 +88,9 @@ func (mg *Migrator) cancelOnDone(ctx context.Context, appName string) (stop func
 			}
 		}
 	}()
+	var once sync.Once
 	return func() {
-		close(stopCh)
+		once.Do(func() { close(stopCh) })
 		<-done
 	}
 }

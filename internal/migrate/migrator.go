@@ -407,35 +407,38 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 
 	runDB, closeRunDB, appName := mg.openRunDB()
 	defer closeRunDB()
+	stopWatcher := func() {}
 	if appName != "" {
-		stop := mg.cancelOnDone(ctx, appName)
-		defer stop()
+		stopWatcher = mg.cancelOnDone(ctx, appName)
 	}
-	bunMig := migrations.NewMigrator(runDB, mg.migrationSet)
+	defer stopWatcher()
+	runMig := migrations.NewMigrator(runDB, mg.migrationSet)
 
 	// Every run makes sure of the unique index on bun_migrations: the table
 	// may have been replaced under a running server by a copy without it (a
 	// backup made by an earlier release, restored or loaded by hand).
-	if err := bunMig.Init(ctx); err != nil {
+	if err := runMig.Init(ctx); err != nil {
 		return fail("init", err)
 	}
 
-	if err := bunMig.Lock(ctx); err != nil {
+	if err := runMig.Lock(ctx); err != nil {
 		return fail("acquire lock", err)
 	}
 	defer func() {
+		// The watcher stops first: the release runs on the run's connections,
+		// whose statements it cancels.
+		stopWatcher()
 		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
 		defer cancel()
-		if err := bunMig.Unlock(unlockCtx); err != nil {
-			slog.ErrorContext(ctx, "migrate: release lock failed; remove the row from bun_migration_locks before the next run",
-				logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		if err := runMig.Unlock(unlockCtx); err != nil {
+			slog.ErrorContext(ctx, "migrate: release lock failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		}
 	}()
 
 	// Re-classify UNDER the lock: a concurrently-booting instance may have
 	// already adopted. Never trust the pre-lock determineState for the
 	// destructive adopt.
-	applied, err := bunMig.AppliedMigrations(ctx)
+	applied, err := runMig.AppliedMigrations(ctx)
 	if err != nil {
 		return fail("read applied", err)
 	}
@@ -456,7 +459,7 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 	// decisionNormal and post-adopt both fall through to Migrate(), which now
 	// sees the baseline row applied and runs only post-baseline migrations.
 
-	group, err := bunMig.Migrate(ctx)
+	group, err := runMig.Migrate(ctx)
 	if err != nil {
 		return fail("bun", err)
 	}

@@ -607,12 +607,6 @@ With the `.deb`/`.rpm` packages, a normal `apt upgrade` / `dnf upgrade` replaces
 
 A migration that fails leaves nothing behind: its changes and its entry in the `bun_migrations` table are committed together or not at all. Fix the cause the error names, then run the migrations again (**Retry** on the `/migrate` page, `nexorious migrate`, or a restart with `serve --migrate`); the run starts again at the migration that failed. The same goes for a run that was stopped: `nexorious migrate` and `serve --migrate` stop the migration in flight on Ctrl-C or SIGTERM, report that the run was interrupted, and exit with an error. If the database does not answer within 5 seconds, they exit anyway. A migration may take longer than ordinary queries are allowed to, so a slow one is not cut off.
 
-A run whose process was killed leaves a row in `bun_migration_locks` that stops the next run with "migrations table is already locked". Make sure no other run is going, then delete the row:
-
-```sql
-DELETE FROM bun_migration_locks;
-```
-
 #### A database left with false migration entries
 
 Earlier releases recorded a migration that failed in `bun_migrations` as applied anyway; the next run skipped it and carried on with the next one. A database that went through such a run can carry entries for migrations whose changes are missing. Nexorious cannot tell those entries from real ones. Signs are a migration that failed and was then skipped, or a later error about a table or column that does not exist.
