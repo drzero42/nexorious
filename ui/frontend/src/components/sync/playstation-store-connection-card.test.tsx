@@ -173,12 +173,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
     it('accepts valid NPSSO token format (64 alphanumeric characters)', async () => {
       const user = userEvent.setup({ delay: null });
-      mockConfigureMutateAsync.mockResolvedValue({
-        valid: true,
-        accountId: 'test-account-id',
-        onlineId: 'TestPSNUser',
-        error: null,
-      });
+      mockConfigureMutateAsync.mockResolvedValue(undefined);
 
       render(
         <PlaystationStoreConnectionCard
@@ -204,12 +199,7 @@ describe('PlaystationStoreConnectionCard', () => {
   describe('form submission', () => {
     it('calls configurePlaystationStore on successful form submission', async () => {
       const user = userEvent.setup({ delay: null });
-      mockConfigureMutateAsync.mockResolvedValue({
-        valid: true,
-        accountId: 'test-account-id',
-        onlineId: 'TestPSNUser',
-        error: null,
-      });
+      mockConfigureMutateAsync.mockResolvedValue(undefined);
 
       render(
         <PlaystationStoreConnectionCard
@@ -234,12 +224,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
     it('shows error for invalid token from API', async () => {
       const user = userEvent.setup({ delay: null });
-      mockConfigureMutateAsync.mockResolvedValue({
-        valid: false,
-        accountId: null,
-        onlineId: null,
-        error: 'Invalid NPSSO token',
-      });
+      mockConfigureMutateAsync.mockRejectedValue(new Error('Invalid NPSSO token'));
 
       render(
         <PlaystationStoreConnectionCard

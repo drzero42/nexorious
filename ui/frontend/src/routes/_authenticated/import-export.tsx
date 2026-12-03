@@ -216,6 +216,18 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
 
 export function ImportExportPage() {
   const { t } = useTranslation('sync');
+
+  // The registry (internal/services/importsource) sends each source's text in
+  // English; it is translated by slug, and a source with no catalog entry
+  // shows the server's text.
+  const importSourceText = (src: ImportSourceInfo) => {
+    const sources = t('importExport.sources', { returnObjects: true }) as Partial<
+      Record<string, { description: string; features: Record<string, string> }>
+    >;
+    const text = sources[src.slug];
+    if (!text) return { description: src.description, features: src.features };
+    return { description: text.description, features: Object.values(text.features) };
+  };
   const [uploadingSlug, setUploadingSlug] = useState<string | null>(null);
   const [exportingCollectionFormat, setExportingCollectionFormat] = useState<ExportFormat | null>(
     null,
@@ -556,8 +568,7 @@ export function ImportExportPage() {
               <ImportCard
                 key={src.slug}
                 title={src.display_name}
-                description={src.description}
-                features={src.features}
+                {...importSourceText(src)}
                 accept={src.accept.join(',')}
                 isUploading={uploadingSlug === src.slug}
                 disabled={hasActiveJob}

@@ -151,6 +151,16 @@
         "review": "Revisión interactiva"
       }
     },
+    "sources": {
+      "vglist": {
+        "description": "Migra una exportación de biblioteca de vglist (Settings → Export Library, JSON). Los juegos se emparejan con IGDB por título; las coincidencias dudosas pasan a revisión. Requiere tener IGDB configurado.",
+        "features": {
+          "provenance": "Conserva valoración, estado, tiempo de juego y procedencia de la tienda",
+          "igdb": "Empareja juegos con IGDB",
+          "review": "Revisión interactiva"
+        }
+      }
+    },
     "exportFormats": {
       "json": {
         "title": "Formato JSON",
@@ -314,7 +324,6 @@
     },
     "humble": {
       "cookieRequired": "La cookie de sesión es obligatoria",
-      "connectionFailed": "La conexión falló",
       "connectDescription": "Conecta tu cuenta de Humble Bundle para sincronizar tus descargas de juegos sin DRM",
       "sessionExpired": "Tu sesión de Humble Bundle ha caducado",
       "pasteFresh": "Pega una cookie _simpleauth_sess nueva para seguir sincronizando tu biblioteca.",
@@ -348,7 +357,6 @@
     "psn": {
       "tokenLength": "El token NPSSO debe tener exactamente 64 caracteres",
       "tokenFormat": "El token NPSSO solo puede contener caracteres alfanuméricos",
-      "configurationFailed": "La configuración falló",
       "tokenExpired": "Tu token NPSSO ha caducado",
       "enterNew": "Introduce un nuevo token NPSSO para seguir sincronizando tus juegos de PlayStation.",
       "tokenLabel": "Token NPSSO",

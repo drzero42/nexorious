@@ -26,7 +26,7 @@ const createWrapper = () => {
   return Wrapper;
 };
 
-function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue({ valid: true, error: null })) {
+function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   vi.spyOn(hooks, 'useConnectHumble').mockReturnValue({
     mutateAsync,
     isPending: false,

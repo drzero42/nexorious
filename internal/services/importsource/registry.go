@@ -1,7 +1,9 @@
 // Package importsource is the registry of mapper-based migration import sources.
 // Each entry maps a job-source slug to its file mapper plus the display metadata
 // the upload handler and the frontend source picker are driven by. Adding a
-// source means adding one entry here.
+// source means adding one entry here, and its description and features to the
+// SPA's catalogs under importExport.sources.<slug>, which the picker shows in
+// place of the English text here (TestEnglishCatalogHasEverySource).
 package importsource
 
 import (

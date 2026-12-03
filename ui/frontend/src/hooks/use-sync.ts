@@ -18,9 +18,7 @@ import type {
   EpicGamesStoreConnectionResponse,
   GOGConnectResponse,
   GOGConnectionResponse,
-  PlaystationStoreConfigureResponse,
   PlaystationStoreStatusResponse,
-  HumbleConnectResponse,
   HumbleStatusResponse,
   AmazonGamesLoginResponse,
   AmazonGamesConnectResponse,
@@ -392,7 +390,7 @@ export function useDisconnectGOG() {
 export function useConfigurePlaystationStore() {
   const queryClient = useQueryClient();
 
-  return useMutation<PlaystationStoreConfigureResponse, Error, string>({
+  return useMutation<void, Error, string>({
     mutationFn: (npssoToken: string) => syncApi.configurePlaystationStore(npssoToken),
     onSuccess: () => {
       // Invalidate sync configs to refresh connection status
@@ -451,7 +449,7 @@ export function useDisconnectPlaystationStore() {
 export function useConnectHumble() {
   const queryClient = useQueryClient();
 
-  return useMutation<HumbleConnectResponse, Error, string>({
+  return useMutation<void, Error, string>({
     mutationFn: (sessionCookie: string) => syncApi.connectHumble(sessionCookie),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: syncKeys.configs() });

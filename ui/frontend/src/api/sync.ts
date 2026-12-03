@@ -12,9 +12,7 @@ import type {
   EpicGamesStoreConnectionResponse,
   GOGConnectResponse,
   GOGConnectionResponse,
-  PlaystationStoreConfigureResponse,
   PlaystationStoreStatusResponse,
-  HumbleConnectResponse,
   HumbleStatusResponse,
   AmazonGamesLoginResponse,
   AmazonGamesConnectResponse,
@@ -331,13 +329,6 @@ interface PlaystationStoreConfigureApiRequest {
   npsso_token: string;
 }
 
-interface PlaystationStoreConfigureApiResponse {
-  success: boolean;
-  online_id: string | null;
-  account_id: string | null;
-  message: string;
-}
-
 interface PlaystationStoreStatusApiResponse {
   is_configured: boolean;
   credentials_error?: boolean;
@@ -351,22 +342,10 @@ interface PlaystationStoreStatusApiResponse {
 /**
  * Configure PSN with NPSSO token.
  */
-export async function configurePlaystationStore(
-  npssoToken: string,
-): Promise<PlaystationStoreConfigureResponse> {
-  const response = await api.put<PlaystationStoreConfigureApiResponse>(
-    '/sync/playstation-store/connection',
-    {
-      npsso_token: npssoToken,
-    } as PlaystationStoreConfigureApiRequest,
-  );
-
-  return {
-    valid: response.success,
-    accountId: response.account_id,
-    onlineId: response.online_id,
-    error: response.success ? null : response.message,
-  };
+export async function configurePlaystationStore(npssoToken: string): Promise<void> {
+  await api.put('/sync/playstation-store/connection', {
+    npsso_token: npssoToken,
+  } as PlaystationStoreConfigureApiRequest);
 }
 
 /**
@@ -392,11 +371,6 @@ interface HumbleConnectApiRequest {
   session_cookie: string;
 }
 
-interface HumbleConnectApiResponse {
-  success: boolean;
-  message: string;
-}
-
 interface HumbleStatusApiResponse {
   is_configured: boolean;
   credentials_error?: boolean;
@@ -409,15 +383,10 @@ interface HumbleStatusApiResponse {
 /**
  * Connect Humble Bundle by submitting and verifying a session cookie.
  */
-export async function connectHumble(sessionCookie: string): Promise<HumbleConnectResponse> {
-  const response = await api.put<HumbleConnectApiResponse>('/sync/humble-bundle/connection', {
+export async function connectHumble(sessionCookie: string): Promise<void> {
+  await api.put('/sync/humble-bundle/connection', {
     session_cookie: sessionCookie,
   } as HumbleConnectApiRequest);
-
-  return {
-    valid: response.success,
-    error: response.success ? null : response.message,
-  };
 }
 
 /**

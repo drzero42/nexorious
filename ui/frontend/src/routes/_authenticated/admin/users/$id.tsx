@@ -625,7 +625,7 @@ function EditUserPage() {
                         </div>
                         <Alert>
                           <AlertTriangle className="h-4 w-4" />
-                          <AlertDescription>{deletionImpact.warning}</AlertDescription>
+                          <AlertDescription>{t('editUser.impact.warning')}</AlertDescription>
                         </Alert>
                       </>
                     ) : null}

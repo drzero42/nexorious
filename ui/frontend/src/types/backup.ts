@@ -64,7 +64,7 @@ export interface BackupListResponse {
 
 // Operations
 export interface BackupCreateResponse {
-  job_id: string;
+  backup_id: string;
   message: string;
 }
 

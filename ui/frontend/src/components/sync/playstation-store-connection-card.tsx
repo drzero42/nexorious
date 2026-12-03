@@ -48,7 +48,6 @@ export function PlaystationStoreConnectionCard({
     register,
     handleSubmit,
     formState: { errors },
-    setError,
   } = useForm<PlaystationStoreCredentialsForm>({
     resolver: zodResolver(playstationStoreCredentialsSchema),
   });
@@ -61,15 +60,7 @@ export function PlaystationStoreConnectionCard({
 
   const onSubmit = async (data: PlaystationStoreCredentialsForm) => {
     try {
-      const result = await configureMutation.mutateAsync(data.npssoToken);
-
-      if (!result.valid) {
-        const errorMessage = result.error || t('cards.psn.configurationFailed');
-        setError('npssoToken', { message: errorMessage });
-        toast.error(errorMessage);
-        return;
-      }
-
+      await configureMutation.mutateAsync(data.npssoToken);
       toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {

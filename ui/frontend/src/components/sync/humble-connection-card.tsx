@@ -46,7 +46,6 @@ export function HumbleConnectionCard({
     register,
     handleSubmit,
     formState: { errors },
-    setError,
   } = useForm<HumbleCredentialsForm>({
     resolver: zodResolver(humbleCredentialsSchema),
   });
@@ -59,13 +58,7 @@ export function HumbleConnectionCard({
 
   const onSubmit = async (data: HumbleCredentialsForm) => {
     try {
-      const result = await connectMutation.mutateAsync(data.sessionCookie);
-      if (!result.valid) {
-        const errorMessage = result.error || t('cards.humble.connectionFailed');
-        setError('sessionCookie', { message: errorMessage });
-        toast.error(errorMessage);
-        return;
-      }
+      await connectMutation.mutateAsync(data.sessionCookie);
       toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
