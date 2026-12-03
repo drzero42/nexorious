@@ -47,6 +47,9 @@
         };
       in rec {
         nexorious-frontend = pkgs.callPackage ./nix/frontend.nix {
+          # nixpkgs' default Node trails the Node 26 every other build uses
+          # (devenv, CI, the Dockerfile); pin the same major here.
+          buildNpmPackage = pkgs.buildNpmPackage.override { nodejs = pkgs.nodejs_26; };
           src = self;
           inherit version;
         };
