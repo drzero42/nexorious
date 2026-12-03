@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
+import { ApiErrorException } from '@/api/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HumbleConnectionCard } from './humble-connection-card';
 import * as hooks from '@/hooks';
@@ -26,7 +28,7 @@ const createWrapper = () => {
   return Wrapper;
 };
 
-function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue({ valid: true, error: null })) {
+function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   vi.spyOn(hooks, 'useConnectHumble').mockReturnValue({
     mutateAsync,
     isPending: false,
@@ -112,6 +114,43 @@ describe('HumbleConnectionCard', () => {
       expect(mutateAsync).toHaveBeenCalledWith('sess-cookie-value');
       expect(mockOnConnectionChange).toHaveBeenCalled();
     });
+  });
+
+  it("shows the server's coded refusal of a cookie in the interface's words", async () => {
+    stubConnectHumble(
+      vi
+        .fn()
+        .mockRejectedValue(
+          new ApiErrorException(
+            'server-written sentence',
+            400,
+            undefined,
+            'invalid_session_cookie',
+          ),
+        ),
+    );
+
+    render(
+      <HumbleConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    await userEvent.type(
+      screen.getByLabelText('Session cookie (_simpleauth_sess)'),
+      'stale-cookie{Enter}',
+    );
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'Humble Bundle did not accept that session cookie. Copy it again and try again.',
+      );
+    });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(mockOnConnectionChange).not.toHaveBeenCalled();
   });
 
   it('renders connected state with disconnect option', () => {

@@ -16,12 +16,7 @@ describe('PSN Hooks', () => {
   describe('useConfigurePlaystationStore', () => {
     it('configures PSN with NPSSO token successfully', async () => {
       const mockConfigurePlaystationStore = vi.spyOn(syncApi, 'configurePlaystationStore');
-      mockConfigurePlaystationStore.mockResolvedValue({
-        valid: true,
-        accountId: 'test-account-id',
-        onlineId: 'TestUser',
-        error: null,
-      });
+      mockConfigurePlaystationStore.mockResolvedValue(undefined);
 
       const { result } = renderHook(() => useConfigurePlaystationStore(), {
         wrapper: QueryWrapper,
@@ -36,12 +31,6 @@ describe('PSN Hooks', () => {
       });
 
       expect(mockConfigurePlaystationStore).toHaveBeenCalledWith('test-npsso-token');
-      expect(result.current.data).toEqual({
-        valid: true,
-        accountId: 'test-account-id',
-        onlineId: 'TestUser',
-        error: null,
-      });
 
       mockConfigurePlaystationStore.mockRestore();
     });

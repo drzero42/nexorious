@@ -22,45 +22,12 @@ describe('PSN API', () => {
 
   describe('configurePlaystationStore', () => {
     it('should configure PSN with valid NPSSO token', async () => {
-      const mockResponse = {
-        success: true,
-        online_id: 'TestPSNUser',
-        account_id: 'psn-account-123',
-        message: 'PSN configured successfully',
-      };
+      vi.mocked(api.put).mockResolvedValueOnce({ success: true });
 
-      vi.mocked(api.put).mockResolvedValueOnce(mockResponse);
-
-      const result = await configurePlaystationStore('valid-npsso-token');
+      await configurePlaystationStore('valid-npsso-token');
 
       expect(api.put).toHaveBeenCalledWith('/sync/playstation-store/connection', {
         npsso_token: 'valid-npsso-token',
-      });
-      expect(result).toEqual({
-        valid: true,
-        accountId: 'psn-account-123',
-        onlineId: 'TestPSNUser',
-        error: null,
-      });
-    });
-
-    it('should handle invalid NPSSO token', async () => {
-      const mockResponse = {
-        success: false,
-        online_id: null,
-        account_id: null,
-        message: 'Invalid NPSSO token',
-      };
-
-      vi.mocked(api.put).mockResolvedValueOnce(mockResponse);
-
-      const result = await configurePlaystationStore('invalid-token');
-
-      expect(result).toEqual({
-        valid: false,
-        accountId: null,
-        onlineId: null,
-        error: 'Invalid NPSSO token',
       });
     });
   });

@@ -161,7 +161,8 @@
       "exportJobs": "Export jobs:",
       "syncJobs": "Sync jobs:",
       "syncConfigs": "Sync configs:",
-      "sessions": "Active sessions:"
+      "sessions": "Active sessions:",
+      "warning": "This action cannot be undone. All data listed above will be permanently deleted."
     },
     "continue": "Continue",
     "finalTitle": "Final Confirmation",

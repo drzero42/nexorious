@@ -162,7 +162,8 @@
       "exportJobs": "Tareas de exportación:",
       "syncJobs": "Tareas de sincronización:",
       "syncConfigs": "Configuraciones de sincronización:",
-      "sessions": "Sesiones activas:"
+      "sessions": "Sesiones activas:",
+      "warning": "Esta acción no se puede deshacer. Todos los datos indicados arriba se eliminarán de forma permanente."
     },
     "continue": "Continuar",
     "finalTitle": "Confirmación final",

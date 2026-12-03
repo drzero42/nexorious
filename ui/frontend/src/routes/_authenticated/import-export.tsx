@@ -21,6 +21,7 @@ import {
 } from '@/hooks';
 import { ExportFormat, JobType, JobStatus } from '@/types';
 import type { ImportSourceInfo, CsvInspectResponse, CsvMapping } from '@/types';
+import { useImportSourceText } from '@/hooks/use-import-source-text';
 import { CsvMappingDialog } from '@/components/import/csv-mapping-dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -216,6 +217,7 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
 
 export function ImportExportPage() {
   const { t } = useTranslation('sync');
+  const importSourceText = useImportSourceText();
   const [uploadingSlug, setUploadingSlug] = useState<string | null>(null);
   const [exportingCollectionFormat, setExportingCollectionFormat] = useState<ExportFormat | null>(
     null,
@@ -556,8 +558,7 @@ export function ImportExportPage() {
               <ImportCard
                 key={src.slug}
                 title={src.display_name}
-                description={src.description}
-                features={src.features}
+                {...importSourceText(src)}
                 accept={src.accept.join(',')}
                 isUploading={uploadingSlug === src.slug}
                 disabled={hasActiveJob}

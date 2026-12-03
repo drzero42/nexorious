@@ -4,11 +4,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os/exec"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/repotest"
 )
 
 const loggingImportPath = "github.com/drzero42/nexorious/internal/logging"
@@ -69,42 +68,20 @@ func correlationKeyUses(t *testing.T, fset *token.FileSet, name string, src any)
 // lives in this package. The files come from go list, not a directory walk,
 // so other branches' sources under .worktrees/ are not scanned.
 func TestNoCodeAddsCorrelationIDsByHand(t *testing.T) {
-	gobin, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go toolchain not on PATH")
-	}
-	root, err := exec.Command(gobin, "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
-	}
-	cmd := exec.Command(gobin, "list", "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
-	cmd.Dir = strings.TrimSpace(string(root))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list: %v\n%s", err, out)
-	}
 	fset := token.NewFileSet()
 	scanned := 0
-	for line := range strings.Lines(string(out)) {
-		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
-		if len(fields) < 2 || fields[0] == loggingImportPath {
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == loggingImportPath {
 			continue
 		}
-		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-			scanned++
-			for _, use := range correlationKeyUses(t, fset, filepath.Join(fields[1], name), nil) {
-				t.Errorf("%s: names logging.%s; the id comes from ctx via %s, and another entity's id needs a distinct key (docs/logging-conventions.md)",
-					use[0], use[1], correlationKeys[use[1]])
-			}
+		scanned++
+		for _, use := range correlationKeyUses(t, fset, file.Path, nil) {
+			t.Errorf("%s: names logging.%s; the id comes from ctx via %s, and another entity's id needs a distinct key (docs/logging-conventions.md)",
+				use[0], use[1], correlationKeys[use[1]])
 		}
 	}
 	if scanned < 100 {
-		t.Fatalf("scanned only %d files; go list output looks wrong:\n%s", scanned, out)
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
 	}
 }
 

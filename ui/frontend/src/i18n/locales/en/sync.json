@@ -142,6 +142,16 @@
         "review": "Interactive review"
       }
     },
+    "sources": {
+      "vglist": {
+        "description": "Migrate a vglist library export (Settings → Export Library, JSON). Games are matched to IGDB by title; ambiguous matches go to review. Requires IGDB to be configured.",
+        "features": {
+          "provenance": "Preserves rating, status, playtime & store provenance",
+          "igdb": "Matches games to IGDB",
+          "review": "Interactive review"
+        }
+      }
+    },
     "exportFormats": {
       "json": {
         "title": "JSON Format",
@@ -302,7 +312,6 @@
     },
     "humble": {
       "cookieRequired": "Session cookie is required",
-      "connectionFailed": "Connection failed",
       "connectDescription": "Connect your Humble Bundle account to sync your DRM-free game downloads",
       "sessionExpired": "Your Humble Bundle session has expired",
       "pasteFresh": "Please paste a fresh _simpleauth_sess cookie to continue syncing your library.",
@@ -336,7 +345,6 @@
     "psn": {
       "tokenLength": "NPSSO token must be exactly 64 characters",
       "tokenFormat": "NPSSO token must contain only alphanumeric characters",
-      "configurationFailed": "Configuration failed",
       "tokenExpired": "Your NPSSO token has expired",
       "enterNew": "Please enter a new NPSSO token to continue syncing your PlayStation games.",
       "tokenLabel": "NPSSO Token",

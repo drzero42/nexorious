@@ -4,12 +4,12 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/repotest"
 )
 
 // The guards of ADR 0009: this package is the only non-test Go code that
@@ -174,55 +174,26 @@ func oneLine(s string) string {
 	return s
 }
 
-func goTool(t *testing.T) string {
-	t.Helper()
-	gobin, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go toolchain not on PATH")
-	}
-	return gobin
-}
-
 // TestOnlyThisPackageWritesExternalGames is the write guard: no non-test Go
 // file outside this package writes external_games or external_game_platforms.
 // The files come from go list, not a directory walk, so other branches'
 // sources under .worktrees/ are not scanned. Files excluded by build
 // constraints are scanned too.
 func TestOnlyThisPackageWritesExternalGames(t *testing.T) {
-	gobin := goTool(t)
-	root, err := exec.Command(gobin, "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
-	}
-	cmd := exec.Command(gobin, "list", "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
-	cmd.Dir = strings.TrimSpace(string(root))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list ./...: %v\n%s", err, out)
-	}
-
 	self := modulePath + "/internal/externalgame"
 	fixtures := self + "/egtest"
 	fset := token.NewFileSet()
 	scanned := 0
 	var violations []string
-	for line := range strings.Lines(string(out)) {
-		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
-		if len(fields) < 2 || fields[0] == self || fields[0] == fixtures {
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self || file.ImportPath == fixtures {
 			continue
 		}
-		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-			scanned++
-			violations = append(violations, writesInFile(t, fset, filepath.Join(fields[1], name), nil)...)
-		}
+		scanned++
+		violations = append(violations, writesInFile(t, fset, file.Path, nil)...)
 	}
 	if scanned < 100 {
-		t.Fatalf("scanned only %d files; go list output looks wrong:\n%s", scanned, out)
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
 	}
 	for _, v := range violations {
 		t.Errorf("%s\n\twrites to external_games and external_game_platforms belong in internal/externalgame (ADR 0009)", v)
@@ -232,20 +203,10 @@ func TestOnlyThisPackageWritesExternalGames(t *testing.T) {
 // TestOnlyTestsLinkFixtures keeps the write guard's exemption for egtest from
 // becoming a way around it: no package imports egtest outside its tests.
 func TestOnlyTestsLinkFixtures(t *testing.T) {
-	gobin := goTool(t)
-	root, err := exec.Command(gobin, "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
-	}
-	cmd := exec.Command(gobin, "list", "-f", `{{.ImportPath}}{{range .Imports}}{{"\t"}}{{.}}{{end}}`, "./...")
-	cmd.Dir = strings.TrimSpace(string(root))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list ./...: %v\n%s", err, out)
-	}
+	out := repotest.GoList(t, "-f", `{{.ImportPath}}{{range .Imports}}{{"\t"}}{{.}}{{end}}`, "./...")
 	fixtures := modulePath + "/internal/externalgame/egtest"
 	listed := 0
-	for line := range strings.Lines(string(out)) {
+	for line := range strings.Lines(out) {
 		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
 		listed++
 		for _, imp := range fields[1:] {
@@ -336,16 +297,13 @@ func TestWriteGuardSourceScan(t *testing.T) {
 // TestDoesNotLinkTheJobProcess is the import guard: this package sits below
 // the Job process and the HTTP layer, so it links neither.
 func TestDoesNotLinkTheJobProcess(t *testing.T) {
-	out, err := exec.Command(goTool(t), "list", "-deps", ".").CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list -deps: %v\n%s", err, out)
-	}
+	out := repotest.GoList(t, "-deps", modulePath+"/internal/externalgame")
 	forbidden := []string{
 		modulePath + "/internal/joblifecycle",
 		modulePath + "/internal/worker/tasks",
 		modulePath + "/internal/api",
 	}
-	for line := range strings.Lines(string(out)) {
+	for line := range strings.Lines(out) {
 		dep := strings.TrimSpace(line)
 		for _, f := range forbidden {
 			if dep == f || strings.HasPrefix(dep, f+"/") {

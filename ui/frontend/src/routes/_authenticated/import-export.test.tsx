@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
+import { i18n } from '@/i18n';
 import { JobType, JobSource, JobStatus } from '@/types';
 import { ImportExportPage } from './import-export';
 
@@ -53,6 +54,13 @@ vi.mock('@/hooks', () => ({
         description: 'desc',
         features: [],
         accept: ['.json'],
+      },
+      {
+        slug: 'newsource',
+        display_name: 'New Source',
+        description: 'Server blurb',
+        features: ['Server feature'],
+        accept: ['.zip'],
       },
     ],
   }),
@@ -204,6 +212,36 @@ describe('ImportExportPage auto-dismiss on clean completion', () => {
     h.job = makeTerminalJob({ status: JobStatus.FAILED, failed: 0 });
     render(<ImportExportPage />);
     expect(screen.getByTestId('job-progress-card')).toBeInTheDocument();
+  });
+});
+
+// The registry sends each source's text in English for other clients; the
+// page translates it by slug and falls back to the server's text.
+describe('ImportExportPage registry source cards', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.job = undefined;
+    h.active = false;
+  });
+
+  it("shows a known source's text in the interface language", async () => {
+    try {
+      await act(() => i18n.changeLanguage('es'));
+      render(<ImportExportPage />);
+      expect(
+        screen.getByText(/^Migra una exportación de biblioteca de vglist/),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/^Conserva valoración, estado/)).toBeInTheDocument();
+      expect(screen.queryByText('desc')).not.toBeInTheDocument();
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
+  });
+
+  it("shows the server's text for a source with no translation", () => {
+    render(<ImportExportPage />);
+    expect(screen.getByText('Server blurb')).toBeInTheDocument();
+    expect(screen.getByText('Server feature')).toBeInTheDocument();
   });
 });
 

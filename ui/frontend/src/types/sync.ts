@@ -105,13 +105,6 @@ export interface GOGConnectionResponse {
 }
 
 // PSN Auth Types
-export interface PlaystationStoreConfigureResponse {
-  valid: boolean;
-  accountId: string | null;
-  onlineId: string | null;
-  error: string | null;
-}
-
 export interface PlaystationStoreStatusResponse {
   configured: boolean;
   onlineId: string | null;
@@ -119,11 +112,6 @@ export interface PlaystationStoreStatusResponse {
 }
 
 // Humble Bundle Auth Types
-export interface HumbleConnectResponse {
-  valid: boolean;
-  error: string | null;
-}
-
 export interface HumbleStatusResponse {
   configured: boolean;
   credentialsError: boolean;

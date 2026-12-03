@@ -4,13 +4,13 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/repotest"
 )
 
 // The guards of ADR 0010: this package is the only non-test Go code that
@@ -77,31 +77,6 @@ type columnUse struct {
 	fn  string
 }
 
-func goTool(t *testing.T) string {
-	t.Helper()
-	gobin, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go toolchain not on PATH")
-	}
-	return gobin
-}
-
-func goList(t *testing.T, args ...string) string {
-	t.Helper()
-	gobin := goTool(t)
-	root, err := exec.Command(gobin, "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
-	}
-	cmd := exec.Command(gobin, append([]string{"list"}, args...)...)
-	cmd.Dir = strings.TrimSpace(string(root))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list %v: %v\n%s", args, err, out)
-	}
-	return string(out)
-}
-
 // TestOnlyThisPackageNamesTheCredentialsColumn is the ownership guard: no
 // non-test Go file outside this package has a string literal naming
 // user_sync_configs.storefront_credentials, apart from the functions in
@@ -110,35 +85,26 @@ func goList(t *testing.T, args ...string) string {
 // user_sync_configs rows. The files come from go list, not a directory walk,
 // so other branches' sources under .worktrees/ are not scanned.
 func TestOnlyThisPackageNamesTheCredentialsColumn(t *testing.T) {
-	out := goList(t, "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
 	self := modulePath + "/internal/storefront"
 	fset := token.NewFileSet()
 	scanned := 0
 	usedExceptions := map[[2]string]bool{}
-	for line := range strings.Lines(out) {
-		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
-		if len(fields) < 2 || fields[0] == self {
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self {
 			continue
 		}
-		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
+		scanned++
+		for _, use := range columnLiterals(t, fset, file.Path, nil) {
+			key := [2]string{file.ImportPath, use.fn}
+			if columnExceptions[key] {
+				usedExceptions[key] = true
 				continue
 			}
-			scanned++
-			for _, use := range columnLiterals(t, fset, filepath.Join(fields[1], name), nil) {
-				key := [2]string{fields[0], use.fn}
-				if columnExceptions[key] {
-					usedExceptions[key] = true
-					continue
-				}
-				t.Errorf("%s: names storefront_credentials; read and write the stored sign-in through internal/storefront (ADR 0010)", use.pos)
-			}
+			t.Errorf("%s: names storefront_credentials; read and write the stored sign-in through internal/storefront (ADR 0010)", use.pos)
 		}
 	}
 	if scanned < 100 {
-		t.Fatalf("scanned only %d files; go list output looks wrong:\n%s", scanned, out)
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
 	}
 	for key := range columnExceptions {
 		if !usedExceptions[key] {
@@ -179,7 +145,7 @@ func TestColumnScan(t *testing.T) {
 // it: it links neither internal/api, internal/worker/tasks nor
 // internal/joblifecycle.
 func TestImportsNeitherHTTPNorJobs(t *testing.T) {
-	out := goList(t, "-deps", "-f", "{{.ImportPath}}", modulePath+"/internal/storefront")
+	out := repotest.GoList(t, "-deps", "-f", "{{.ImportPath}}", modulePath+"/internal/storefront")
 	deps := strings.Fields(out)
 	if !slices.Contains(deps, modulePath+"/internal/crypto") {
 		t.Fatalf("deps lack internal/crypto; go list output looks wrong:\n%s", out)
