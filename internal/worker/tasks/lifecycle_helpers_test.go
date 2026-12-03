@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"context"
+	"encoding/json"
 	"sync/atomic"
 	"testing"
 
@@ -74,6 +75,29 @@ func itemStatus(t *testing.T, itemID string) (status models.JobItemStatus, msg *
 		t.Fatalf("item status: %v", err)
 	}
 	return status, msg
+}
+
+// storedPayload decodes the payload of the event stored under dedupKey into v,
+// as notify.Format reads it back.
+func storedPayload(t *testing.T, dedupKey string, v any) {
+	t.Helper()
+	var raw string
+	if err := testDB.NewRaw(`SELECT payload::text FROM events WHERE dedup_key = ?`, dedupKey).Scan(context.Background(), &raw); err != nil {
+		t.Fatalf("event %q: %v", dedupKey, err)
+	}
+	if err := json.Unmarshal([]byte(raw), v); err != nil {
+		t.Fatalf("decode event %q: %v", dedupKey, err)
+	}
+}
+
+// jobErrorCode is the failure code a Job stored; "" when it has none.
+func jobErrorCode(t *testing.T, jobID string) string {
+	t.Helper()
+	var code string
+	if err := testDB.NewRaw(`SELECT COALESCE(error_code, '') FROM jobs WHERE id = ?`, jobID).Scan(context.Background(), &code); err != nil {
+		t.Fatalf("job error code: %v", err)
+	}
+	return code
 }
 
 func countEvents(t *testing.T, typ string) int {

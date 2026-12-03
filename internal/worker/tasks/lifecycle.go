@@ -162,12 +162,9 @@ func importEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error
 			p.Payload = notify.ImportCompletedPayload{JobID: e.Job.ID}
 		}
 	case joblifecycle.OutcomeFailed:
-		var msg string
-		if e.Job.ErrorMessage != nil {
-			msg = *e.Job.ErrorMessage
-		}
+		f := jobFailure(e.Job)
 		p.Type = notify.TypeImportFailed
-		p.Payload = notify.ImportFailedPayload{JobID: e.Job.ID, Error: msg}
+		p.Payload = notify.ImportFailedPayload{JobID: e.Job.ID, Error: f.Message, Code: f.Code, Params: f.Params}
 	default:
 		return nil
 	}
@@ -197,12 +194,9 @@ func exportEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error
 		p.Type = notify.TypeExportCompleted
 		p.Payload = notify.ExportCompletedPayload{JobID: e.Job.ID, FilePath: path}
 	case joblifecycle.OutcomeFailed:
-		var msg string
-		if e.Job.ErrorMessage != nil {
-			msg = *e.Job.ErrorMessage
-		}
+		f := jobFailure(e.Job)
 		p.Type = notify.TypeExportFailed
-		p.Payload = notify.ExportFailedPayload{JobID: e.Job.ID, Error: msg}
+		p.Payload = notify.ExportFailedPayload{JobID: e.Job.ID, Error: f.Message, Code: f.Code, Params: f.Params}
 	default:
 		return nil
 	}
@@ -210,6 +204,32 @@ func exportEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error
 	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		return notify.EmitTx(ctx, tx, p)
 	})
+}
+
+// storedFailure is a failure as a failed Job stores it: its English
+// message, and for a known cause its failure code id and params.
+type storedFailure struct {
+	Message string
+	Code    string
+	Params  map[string]any
+}
+
+// storedFailureOf is r as a Job stores it.
+func storedFailureOf(r jobfailure.Reason) storedFailure {
+	return storedFailure{Message: r.Message, Code: r.Code.ID(), Params: r.Params}
+}
+
+// jobFailure is the failure the failed job stored.
+func jobFailure(job *models.Job) storedFailure {
+	var f storedFailure
+	if job.ErrorMessage != nil {
+		f.Message = *job.ErrorMessage
+	}
+	if job.ErrorCode != nil {
+		f.Code = *job.ErrorCode
+		f.Params = job.ErrorParams
+	}
+	return f
 }
 
 // exitOrRetry turns the error of a lifecycle call into what a worker

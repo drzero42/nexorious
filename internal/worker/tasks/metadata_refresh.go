@@ -199,10 +199,13 @@ func maintCompletedNotice(jobID, action string, count int) notify.EmitParams {
 	}
 }
 
-func maintFailedNotice(riverJobID int64, action, msg string) notify.EmitParams {
+func maintFailedNotice(riverJobID int64, action string, failure storedFailure) notify.EmitParams {
 	return notify.EmitParams{
 		Type: notify.TypeAdminMaintFailed, Scope: notify.ScopeAdmin,
-		Payload:  notify.MaintPayload{Action: action, Error: logging.ScrubURLQueries(msg)},
+		Payload: notify.MaintPayload{
+			Action: action, Error: logging.ScrubURLQueries(failure.Message),
+			Code: failure.Code, Params: failure.Params,
+		},
 		DedupKey: maintDedupKey(riverJobID, notify.TypeAdminMaintFailed),
 	}
 }
@@ -215,7 +218,7 @@ func failMaintDispatch(ctx context.Context, lc *joblifecycle.Module, jobID strin
 		Reason:           failure,
 		CallerRiverJobID: rj.ID,
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-			return nil, notify.EmitTx(ctx, tx, maintFailedNotice(rj.ID, action, failure.Message))
+			return nil, notify.EmitTx(ctx, tx, maintFailedNotice(rj.ID, action, storedFailureOf(failure)))
 		},
 	}))
 }
@@ -228,7 +231,7 @@ func maintDispatchError(ctx context.Context, db *bun.DB, rj *rivertype.JobRow, a
 	}
 	if lastAttempt(rj) {
 		slog.ErrorContext(ctx, action+": giving up", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		notify.Emit(ctx, db, maintFailedNotice(rj.ID, action, err.Error()))
+		notify.Emit(ctx, db, maintFailedNotice(rj.ID, action, storedFailure{Message: err.Error()}))
 	}
 	return err
 }

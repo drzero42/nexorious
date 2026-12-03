@@ -92,7 +92,7 @@ var wantRender = map[string]struct{ title, body string }{
 	TypeSyncNeedsReview:         {"Sync needs review", "Your Steam sync has 2 items needing review."},
 	TypeSyncDiff:                {"Steam library changes", "Added (1):\n  + Hades [Steam]\nRemoved (1):\n  - Old Game [GOG]"},
 	TypeImportCompleted:         {"Import completed", "Your import finished successfully."},
-	TypeImportFailed:            {"Import failed", "Your import failed: 2 item(s) failed to import"},
+	TypeImportFailed:            {"Import failed", "Your import failed: 2 items failed to import"},
 	TypeExportCompleted:         {"Export completed", "Your export is ready."},
 	TypeExportFailed:            {"Export failed", "Your export failed: disk full"},
 	TypeAdminBackupCompleted:    {"Backup completed", "A scheduled backup completed successfully."},

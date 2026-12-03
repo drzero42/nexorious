@@ -630,7 +630,12 @@ func TestImportHalfCreatedFailedByRecovery(t *testing.T) {
 	}
 	runEffects(t, lc)
 	if countEventKey(t, jobID, notify.TypeImportFailed) != 1 {
-		t.Error("import.failed not sent")
+		t.Fatal("import.failed not sent")
+	}
+	var p notify.ImportFailedPayload
+	storedPayload(t, jobID+":"+notify.TypeImportFailed, &p)
+	if want := jobfailure.ImportUploadLost; p.Code != want.Code.ID() || p.Error != want.Message {
+		t.Errorf("payload code %q error %q, want %q %q", p.Code, p.Error, want.Code.ID(), want.Message)
 	}
 }
 

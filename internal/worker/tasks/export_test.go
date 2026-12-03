@@ -405,6 +405,31 @@ func TestExportJSON_EmitsExportFailed(t *testing.T) {
 	}
 }
 
+// An export failed by recovery has a coded failure: export.failed carries the
+// code, so the notification gives the reason in the reader's language.
+func TestExportRecovery_DiscardedDispatch_SendsCode(t *testing.T) {
+	truncateAllTables(t)
+	notify.SetRiverClient(nil)
+	ctx := context.Background()
+	userID := uuid.NewString()
+	insertTestUser(t, testDB, userID)
+	lc := newTestLC(t)
+	jobID, rid := createExportJob(t, lc, userID, "nexorious")
+	if _, err := testDB.ExecContext(ctx, `UPDATE river_job SET state = 'discarded', finalized_at = now() WHERE id = ?`, rid); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := lc.Recover(ctx); err != nil {
+		t.Fatalf("recover: %v", err)
+	}
+	runEffects(t, lc)
+	var p notify.ExportFailedPayload
+	storedPayload(t, jobID+":"+notify.TypeExportFailed, &p)
+	if code := jobErrorCode(t, jobID); code == "" || p.Code != code || p.Error == "" {
+		t.Errorf("payload code %q error %q, want the Job's code %q and its message", p.Code, p.Error, code)
+	}
+}
+
 func TestBuildJSONDoc_ScalarFieldsAndVersion(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()

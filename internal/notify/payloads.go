@@ -22,10 +22,16 @@ type SyncCompletedWithErrorsPayload struct {
 	JobID      string `json:"job_id"`
 }
 
+// SyncFailedPayload carries the failure the sync Job stored: its English
+// Error, and for a known cause its failure code (internal/jobfailure) and the
+// params the code's text is filled with. Format renders the reason from the
+// code; an event without one, or with a code the catalogs lack, renders Error.
 type SyncFailedPayload struct {
-	Storefront string `json:"storefront"`
-	Error      string `json:"error"`
-	JobID      string `json:"job_id"`
+	Storefront string         `json:"storefront"`
+	Error      string         `json:"error"`
+	Code       string         `json:"code,omitempty"`
+	Params     map[string]any `json:"params,omitempty"`
+	JobID      string         `json:"job_id"`
 }
 
 // SyncRecoveredPayload carries the storefront whose sync works again after an
@@ -64,10 +70,15 @@ type ImportCompletedPayload struct {
 	JobID string `json:"job_id"`
 }
 
+// ImportFailedPayload is a failed import (Error, and Code and Params as in
+// SyncFailedPayload), or a completed one with Failed items that failed. Error
+// stays English in both: the Activity page shows the raw payload.
 type ImportFailedPayload struct {
-	JobID  string `json:"job_id"`
-	Failed int    `json:"failed"`
-	Error  string `json:"error"`
+	JobID  string         `json:"job_id"`
+	Failed int            `json:"failed"`
+	Error  string         `json:"error"`
+	Code   string         `json:"code,omitempty"`
+	Params map[string]any `json:"params,omitempty"`
 }
 
 type ExportCompletedPayload struct {
@@ -75,9 +86,12 @@ type ExportCompletedPayload struct {
 	FilePath string `json:"file_path"`
 }
 
+// ExportFailedPayload carries the failure as SyncFailedPayload does.
 type ExportFailedPayload struct {
-	JobID string `json:"job_id"`
-	Error string `json:"error"`
+	JobID  string         `json:"job_id"`
+	Error  string         `json:"error"`
+	Code   string         `json:"code,omitempty"`
+	Params map[string]any `json:"params,omitempty"`
 }
 
 type BackupCompletedPayload struct {
@@ -92,13 +106,15 @@ type BackupFailedPayload struct {
 // admin.maintenance.failed. The numeric fields are a union over what the
 // maintenance jobs report (prune/metadata → count; orphaned-items →
 // rescued+failed; stale-jobs → count); all optional. Format renders only
-// Action and Error.
+// Action and the failure: Error, or Code and Params as in SyncFailedPayload.
 type MaintPayload struct {
-	Action  string `json:"action"`
-	Error   string `json:"error,omitempty"`
-	Count   int    `json:"count,omitempty"`
-	Rescued int    `json:"rescued,omitempty"`
-	Failed  int    `json:"failed,omitempty"`
+	Action  string         `json:"action"`
+	Error   string         `json:"error,omitempty"`
+	Code    string         `json:"code,omitempty"`
+	Params  map[string]any `json:"params,omitempty"`
+	Count   int            `json:"count,omitempty"`
+	Rescued int            `json:"rescued,omitempty"`
+	Failed  int            `json:"failed,omitempty"`
 }
 
 // VersionAvailablePayload announces that a newer release than the running

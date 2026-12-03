@@ -15,6 +15,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -174,7 +175,7 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		}
 		// Not subscribed to the actionable event: sync.failed, so nobody is
 		// left silent.
-		return emitAll(ctx, db, syncFailedEvent(job, credentialsErrorMessage))
+		return emitAll(ctx, db, syncFailedEvent(job, storedFailureOf(jobfailure.StorefrontCredentialsRejected)))
 	}
 	repeated, err := previousSyncFailure(ctx, db, job.ID)
 	if err != nil {
@@ -184,17 +185,13 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		slog.InfoContext(ctx, "sync: store is still failing; sync.failed already sent for this outage", logging.KeySource, job.Source)
 		return nil
 	}
-	var msg string
-	if job.ErrorMessage != nil {
-		msg = *job.ErrorMessage
-	}
-	return emitAll(ctx, db, syncFailedEvent(job, msg))
+	return emitAll(ctx, db, syncFailedEvent(job, jobFailure(job)))
 }
 
-func syncFailedEvent(job *models.Job, msg string) notify.EmitParams {
+func syncFailedEvent(job *models.Job, f storedFailure) notify.EmitParams {
 	return notify.EmitParams{
 		Type: notify.TypeSyncFailed, Scope: notify.ScopeUser, ActorUserID: job.UserID,
-		Payload:  notify.SyncFailedPayload{Storefront: job.Source, Error: msg, JobID: job.ID},
+		Payload:  notify.SyncFailedPayload{Storefront: job.Source, Error: f.Message, Code: f.Code, Params: f.Params, JobID: job.ID},
 		DedupKey: job.ID + ":" + notify.TypeSyncFailed,
 	}
 }
