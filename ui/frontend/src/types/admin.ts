@@ -26,7 +26,6 @@ export interface UserDeletionImpact {
   total_sync_jobs: number;
   total_sync_configs: number;
   total_sessions: number;
-  warning: string;
 }
 
 export interface CreateUserRequest {

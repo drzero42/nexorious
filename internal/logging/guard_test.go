@@ -4,11 +4,12 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/repotest"
 )
 
 const loggingImportPath = "github.com/drzero42/nexorious/internal/logging"
@@ -69,25 +70,12 @@ func correlationKeyUses(t *testing.T, fset *token.FileSet, name string, src any)
 // lives in this package. The files come from go list, not a directory walk,
 // so other branches' sources under .worktrees/ are not scanned.
 func TestNoCodeAddsCorrelationIDsByHand(t *testing.T) {
-	gobin, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go toolchain not on PATH")
-	}
-	root, err := exec.Command(gobin, "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
-	}
-	cmd := exec.Command(gobin, "list", "-f",
+	out := repotest.GoList(t, "-f",
 		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
 		"./...")
-	cmd.Dir = strings.TrimSpace(string(root))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("go list: %v\n%s", err, out)
-	}
 	fset := token.NewFileSet()
 	scanned := 0
-	for line := range strings.Lines(string(out)) {
+	for line := range strings.Lines(out) {
 		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
 		if len(fields) < 2 || fields[0] == loggingImportPath {
 			continue

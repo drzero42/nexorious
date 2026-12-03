@@ -90,6 +90,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/logging/` — the slog handler, `Key*` constants and error categories ([docs/logging-conventions.md](docs/logging-conventions.md)). Correlation ids come from `ctx`, never by hand (`TestNoCodeAddsCorrelationIDsByHand`).
 - `internal/observability/` — the OpenTelemetry metrics and tracing setup.
 - `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/crypto/`, `internal/dbutil/` — env config, shared enums, maintenance-mode middleware, at-rest encryption of secrets, and SQL `LIKE` escaping.
+- `internal/repotest/` — the helpers a guard test uses to check a rule across the repository: the module root, `go list` from it, and the SPA's English catalogs. Only tests import it.
 - `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
 - `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).

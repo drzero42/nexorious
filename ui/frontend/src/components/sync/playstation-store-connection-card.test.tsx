@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
+import { ApiErrorException } from '@/api/client';
 import { PlaystationStoreConnectionCard } from './playstation-store-connection-card';
 
 // Mock hooks
@@ -222,9 +224,11 @@ describe('PlaystationStoreConnectionCard', () => {
       });
     });
 
-    it('shows error for invalid token from API', async () => {
+    it("shows the server's coded refusal of a token in the interface's words", async () => {
       const user = userEvent.setup({ delay: null });
-      mockConfigureMutateAsync.mockRejectedValue(new Error('Invalid NPSSO token'));
+      mockConfigureMutateAsync.mockRejectedValue(
+        new ApiErrorException('server-written sentence', 400, undefined, 'invalid_npsso_token'),
+      );
 
       render(
         <PlaystationStoreConnectionCard
@@ -241,8 +245,12 @@ describe('PlaystationStoreConnectionCard', () => {
       await user.click(submitButton);
 
       await waitFor(() => {
-        expect(mockOnConnectionChange).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'PlayStation did not accept that NPSSO token. Get a new one and try again.',
+        );
       });
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(mockOnConnectionChange).not.toHaveBeenCalled();
     });
   });
 
