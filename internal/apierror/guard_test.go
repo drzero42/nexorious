@@ -4,10 +4,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/repotest"
@@ -46,31 +44,21 @@ func messageLiterals(f *ast.File, messages []string) []*ast.BasicLit {
 // checked. The files come from go list, not a directory walk, so other
 // branches' sources under .worktrees/ are not scanned.
 func TestGenericMessagesAreWrittenOnlyHere(t *testing.T) {
-	out := repotest.GoList(t, "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
 	messages := Messages()
 	fset := token.NewFileSet()
 	scanned := 0
-	for line := range strings.Lines(out) {
-		fields := strings.Split(strings.TrimSpace(line), "\t")
-		if len(fields) < 2 || fields[0] == self {
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self {
 			continue
 		}
-		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-			path := filepath.Join(fields[1], name)
-			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
-			if err != nil {
-				t.Fatalf("parse %s: %v", path, err)
-			}
-			scanned++
-			for _, lit := range messageLiterals(f, messages) {
-				t.Errorf("%s: %s is an API error's message; return apierror.New with its Code instead",
-					fset.Position(lit.Pos()), lit.Value)
-			}
+		f, err := parser.ParseFile(fset, file.Path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", file.Path, err)
+		}
+		scanned++
+		for _, lit := range messageLiterals(f, messages) {
+			t.Errorf("%s: %s is an API error's message; return apierror.New with its Code instead",
+				fset.Position(lit.Pos()), lit.Value)
 		}
 	}
 	if scanned == 0 {

@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -86,35 +85,26 @@ type columnUse struct {
 // user_sync_configs rows. The files come from go list, not a directory walk,
 // so other branches' sources under .worktrees/ are not scanned.
 func TestOnlyThisPackageNamesTheCredentialsColumn(t *testing.T) {
-	out := repotest.GoList(t, "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
 	self := modulePath + "/internal/storefront"
 	fset := token.NewFileSet()
 	scanned := 0
 	usedExceptions := map[[2]string]bool{}
-	for line := range strings.Lines(out) {
-		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
-		if len(fields) < 2 || fields[0] == self {
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self {
 			continue
 		}
-		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
+		scanned++
+		for _, use := range columnLiterals(t, fset, file.Path, nil) {
+			key := [2]string{file.ImportPath, use.fn}
+			if columnExceptions[key] {
+				usedExceptions[key] = true
 				continue
 			}
-			scanned++
-			for _, use := range columnLiterals(t, fset, filepath.Join(fields[1], name), nil) {
-				key := [2]string{fields[0], use.fn}
-				if columnExceptions[key] {
-					usedExceptions[key] = true
-					continue
-				}
-				t.Errorf("%s: names storefront_credentials; read and write the stored sign-in through internal/storefront (ADR 0010)", use.pos)
-			}
+			t.Errorf("%s: names storefront_credentials; read and write the stored sign-in through internal/storefront (ADR 0010)", use.pos)
 		}
 	}
 	if scanned < 100 {
-		t.Fatalf("scanned only %d files; go list output looks wrong:\n%s", scanned, out)
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
 	}
 	for key := range columnExceptions {
 		if !usedExceptions[key] {

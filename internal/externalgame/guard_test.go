@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -181,30 +180,20 @@ func oneLine(s string) string {
 // sources under .worktrees/ are not scanned. Files excluded by build
 // constraints are scanned too.
 func TestOnlyThisPackageWritesExternalGames(t *testing.T) {
-	out := repotest.GoList(t, "-f",
-		`{{.ImportPath}}{{"\t"}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{range .CgoFiles}}{{"\t"}}{{.}}{{end}}{{range .IgnoredGoFiles}}{{"\t"}}{{.}}{{end}}`,
-		"./...")
-
 	self := modulePath + "/internal/externalgame"
 	fixtures := self + "/egtest"
 	fset := token.NewFileSet()
 	scanned := 0
 	var violations []string
-	for line := range strings.Lines(out) {
-		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
-		if len(fields) < 2 || fields[0] == self || fields[0] == fixtures {
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self || file.ImportPath == fixtures {
 			continue
 		}
-		for _, name := range fields[2:] {
-			if strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-			scanned++
-			violations = append(violations, writesInFile(t, fset, filepath.Join(fields[1], name), nil)...)
-		}
+		scanned++
+		violations = append(violations, writesInFile(t, fset, file.Path, nil)...)
 	}
 	if scanned < 100 {
-		t.Fatalf("scanned only %d files; go list output looks wrong:\n%s", scanned, out)
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
 	}
 	for _, v := range violations {
 		t.Errorf("%s\n\twrites to external_games and external_game_platforms belong in internal/externalgame (ADR 0009)", v)
