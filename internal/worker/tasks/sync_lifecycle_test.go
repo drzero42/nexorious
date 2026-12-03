@@ -153,6 +153,11 @@ func TestSyncRecovery_DiscardedDispatch_FailsAndNotifies(t *testing.T) {
 	if !strings.Contains(payload, "gave up") {
 		t.Errorf("payload = %s, want the Job's error message", payload)
 	}
+	var p notify.SyncFailedPayload
+	storedPayload(t, c.JobID+":"+notify.TypeSyncFailed, &p)
+	if code := jobErrorCode(t, c.JobID); code == "" || p.Code != code {
+		t.Errorf("payload code = %q, want the Job's code %q", p.Code, code)
+	}
 }
 
 // A sync cancelled after it started waiting on the user sends no

@@ -44,6 +44,10 @@
   "import_completed_body": "Your import finished successfully.",
   "import_failed_title": "Import failed",
   "import_failed_body": "Your import failed",
+  "import_failed_items": {
+    "one": "{{.Count}} item failed to import",
+    "other": "{{.Count}} items failed to import"
+  },
 
   "export_completed_title": "Export completed",
   "export_completed_body": "Your export is ready.",
@@ -65,6 +69,26 @@
   "version_available_body_fallback": "A newer version of Nexorious is available.",
   "version_newer": "a newer version",
   "version_unknown": "an unknown version",
+
+  "failure_sync_config_missing": "the sync settings for this storefront were not found. Set up the storefront again, then start the sync.",
+  "failure_storefront_credentials_rejected": "the storefront did not accept the saved sign-in. Connect the storefront again.",
+  "failure_steam_library_incomplete": "Steam returned an incomplete library. Check that Game details on your Steam profile are set to Public, then try again.",
+  "failure_empty_library_fetch": {
+    "one": "the storefront returned an empty library while {{.count}} game is known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
+    "other": "the storefront returned an empty library while {{.count}} games are known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it."
+  },
+  "failure_external_game_removed": "the game was removed while the sync was running.",
+  "failure_game_removed": "the game was removed while its metadata was being refreshed.",
+  "failure_igdb_game_removed": "IGDB no longer lists this game, so its metadata could not be refreshed.",
+  "failure_igdb_auth_failed": "the server could not sign in to IGDB. Check the IGDB credentials.",
+  "failure_igdb_not_configured": "IGDB is not set up on this server. Add the IGDB credentials to the server's configuration.",
+  "failure_job_item_gave_up": "the work on this item failed on every attempt.",
+  "failure_job_item_no_result": "the work on this item stopped without a result.",
+  "failure_job_dispatch_gave_up": "it was interrupted: its work failed on every attempt.",
+  "failure_job_dispatch_not_done": "it was interrupted before it was done.",
+  "failure_job_interrupted": "it was interrupted. Start it again.",
+  "failure_import_upload_lost": "it was interrupted while the upload was being read. Start the import again.",
+  "failure_interrupted_by_restore": "it was interrupted by a backup restore.",
 
   "test_title": "Nexorious test notification",
   "test_body": "This is a test notification from Nexorious."

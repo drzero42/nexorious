@@ -46,6 +46,11 @@
   "import_completed_body": "Tu importación terminó correctamente.",
   "import_failed_title": "Importación fallida",
   "import_failed_body": "Tu importación falló",
+  "import_failed_items": {
+    "one": "{{.Count}} elemento no se pudo importar",
+    "many": "{{.Count}} de elementos no se pudieron importar",
+    "other": "{{.Count}} elementos no se pudieron importar"
+  },
 
   "export_completed_title": "Exportación completada",
   "export_completed_body": "Tu exportación está lista.",
@@ -67,6 +72,27 @@
   "version_available_body_fallback": "Hay una versión más reciente de Nexorious disponible.",
   "version_newer": "una versión más reciente",
   "version_unknown": "una versión desconocida",
+
+  "failure_sync_config_missing": "no se encontró la configuración de sincronización de esta tienda. Vuelve a configurar la tienda e inicia la sincronización.",
+  "failure_storefront_credentials_rejected": "la tienda no aceptó el inicio de sesión guardado. Vuelve a conectar la tienda.",
+  "failure_steam_library_incomplete": "Steam devolvió una biblioteca incompleta. Comprueba que los detalles de los juegos de tu perfil de Steam sean públicos y vuelve a intentarlo.",
+  "failure_empty_library_fetch": {
+    "one": "la tienda devolvió una biblioteca vacía mientras se conoce {{.count}} juego, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
+    "many": "la tienda devolvió una biblioteca vacía mientras se conocen {{.count}} de juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
+    "other": "la tienda devolvió una biblioteca vacía mientras se conocen {{.count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala."
+  },
+  "failure_external_game_removed": "el juego se eliminó mientras la sincronización estaba en curso.",
+  "failure_game_removed": "el juego se eliminó mientras se actualizaban sus metadatos.",
+  "failure_igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos.",
+  "failure_igdb_auth_failed": "el servidor no pudo iniciar sesión en IGDB. Revisa las credenciales de IGDB.",
+  "failure_igdb_not_configured": "IGDB no está configurado en este servidor. Añade las credenciales de IGDB a la configuración del servidor.",
+  "failure_job_item_gave_up": "el trabajo de este elemento falló en todos los intentos.",
+  "failure_job_item_no_result": "el trabajo de este elemento se detuvo sin un resultado.",
+  "failure_job_dispatch_gave_up": "se interrumpió: su trabajo falló en todos los intentos.",
+  "failure_job_dispatch_not_done": "se interrumpió antes de terminar.",
+  "failure_job_interrupted": "se interrumpió. Vuelve a iniciarla.",
+  "failure_import_upload_lost": "se interrumpió mientras se leía el archivo subido. Vuelve a iniciar la importación.",
+  "failure_interrupted_by_restore": "se interrumpió por la restauración de una copia de seguridad.",
 
   "test_title": "Notificación de prueba de Nexorious",
   "test_body": "Esta es una notificación de prueba de Nexorious."

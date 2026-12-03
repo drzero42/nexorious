@@ -799,6 +799,17 @@ func TestMetadataRefreshDispatch_IGDBNotConfiguredFailsJob(t *testing.T) {
 	if n := countEvents(t, notify.TypeAdminMaintFailed); n != 1 {
 		t.Errorf("maint_failed events = %d, want 1", n)
 	}
+	var raw string
+	if err := testDB.NewRaw(`SELECT payload::text FROM events WHERE type = ?`, notify.TypeAdminMaintFailed).Scan(ctx, &raw); err != nil {
+		t.Fatalf("maint_failed payload: %v", err)
+	}
+	var p notify.MaintPayload
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		t.Fatalf("decode maint_failed payload: %v", err)
+	}
+	if want := jobfailure.IGDBNotConfiguredDispatch; p.Code != want.Code.ID() || p.Error != want.Message {
+		t.Errorf("payload code %q error %q, want %q %q", p.Code, p.Error, want.Code.ID(), want.Message)
+	}
 	var items int
 	_ = testDB.NewRaw(`SELECT count(*) FROM job_items WHERE job_id = ?`, c.JobID).Scan(ctx, &items)
 	if items != 0 {

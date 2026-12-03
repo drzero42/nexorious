@@ -1089,6 +1089,14 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "gog"})); err != nil {
 		t.Fatalf("Work: %v", err)
 	}
+	runSyncEffects(t, w.LC)
+	// The notification carries the code and its count, so it can name the
+	// known games in the reader's language.
+	var p notify.SyncFailedPayload
+	storedPayload(t, jobID+":"+notify.TypeSyncFailed, &p)
+	if p.Code != jobfailure.EmptyLibrary(2).Code.ID() || p.Params["count"] != float64(2) {
+		t.Errorf("sync.failed payload code %q params %v, want %q with count 2", p.Code, p.Params, jobfailure.EmptyLibrary(2).Code.ID())
+	}
 
 	var status, errMsg, errCode string
 	var countParam int
@@ -2834,7 +2842,12 @@ func TestDispatchSync_CredentialsError_Transition_Unsubscribed_EmitsSyncFailed(t
 	runSyncEffects(t, w.LC)
 
 	if got := eventCount(t, jobID+":sync.failed"); got != 1 {
-		t.Errorf("expected 1 fallback sync.failed event, got %d", got)
+		t.Fatalf("expected 1 fallback sync.failed event, got %d", got)
+	}
+	var p notify.SyncFailedPayload
+	storedPayload(t, jobID+":sync.failed", &p)
+	if want := jobfailure.StorefrontCredentialsRejected; p.Code != want.Code.ID() || p.Error != want.Message {
+		t.Errorf("payload code %q error %q, want %q %q", p.Code, p.Error, want.Code.ID(), want.Message)
 	}
 	if got := eventCount(t, jobID+":sync.auth_expired"); got != 0 {
 		t.Errorf("expected 0 sync.auth_expired events for unsubscribed user, got %d", got)

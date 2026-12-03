@@ -2,6 +2,7 @@ package notify
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 )
 
@@ -28,7 +29,7 @@ func Format(lang, eventType string, payload json.RawMessage) (title, body string
 			body = t("sync_failed_body_fallback", nil)
 		} else {
 			data := sf(p.Storefront)
-			data["Error"] = fallback(p.Error, t("unknown_error", nil))
+			data["Error"] = fallback(failureReason(lang, p.Code, p.Params, p.Error), t("unknown_error", nil))
 			body = t("sync_failed_body", data)
 		}
 
@@ -105,14 +106,20 @@ func Format(lang, eventType string, payload json.RawMessage) (title, body string
 		var p ImportFailedPayload
 		decodeErr = json.Unmarshal(payload, &p)
 		title = t("import_failed_title", nil)
-		body = failBody(p.Error, t("import_failed_body", nil), decodeErr)
+		msg := failureReason(lang, p.Code, p.Params, p.Error)
+		if p.Code == "" && p.Failed > 0 {
+			// A completed import with failed items: its Error is English text
+			// the emit site composed, not a failure code.
+			msg = fallback(tr(lang, "import_failed_items", map[string]any{"Count": p.Failed}, p.Failed), p.Error)
+		}
+		body = failBody(msg, t("import_failed_body", nil), decodeErr)
 	case TypeExportCompleted:
 		title, body = t("export_completed_title", nil), t("export_completed_body", nil)
 	case TypeExportFailed:
 		var p ExportFailedPayload
 		decodeErr = json.Unmarshal(payload, &p)
 		title = t("export_failed_title", nil)
-		body = failBody(p.Error, t("export_failed_body", nil), decodeErr)
+		body = failBody(failureReason(lang, p.Code, p.Params, p.Error), t("export_failed_body", nil), decodeErr)
 
 	case TypeAdminBackupCompleted:
 		title, body = t("backup_completed_title", nil), t("backup_completed_body", nil)
@@ -130,7 +137,7 @@ func Format(lang, eventType string, payload json.RawMessage) (title, body string
 		var p MaintPayload
 		decodeErr = json.Unmarshal(payload, &p)
 		title = t("maint_failed_title", nil)
-		body = maintBody(p.Action, p.Error, t("maint_failed_body", nil), decodeErr)
+		body = maintBody(p.Action, failureReason(lang, p.Code, p.Params, p.Error), t("maint_failed_body", nil), decodeErr)
 
 	case TypeAdminVersionAvailable:
 		var p VersionAvailablePayload
@@ -198,7 +205,8 @@ func failBody(errMsg, prefix string, decodeErr error) string {
 }
 
 // maintBody renders "<prefix> (action) - error.", omitting any part that is
-// absent or that could not be decoded.
+// absent or that could not be decoded. An error that ends in its own period
+// (a failure code's text is a full sentence) gets no second one.
 func maintBody(action, errMsg, prefix string, decodeErr error) string {
 	parts := []string{prefix}
 	if decodeErr == nil {
@@ -209,7 +217,46 @@ func maintBody(action, errMsg, prefix string, decodeErr error) string {
 			parts = append(parts, "- "+errMsg)
 		}
 	}
-	return strings.Join(parts, " ") + "."
+	s := strings.Join(parts, " ")
+	if strings.HasSuffix(s, ".") {
+		return s
+	}
+	return s + "."
+}
+
+// failureReason renders a failure's reason in lang: the catalogs' text for
+// its failure code (message failure_<code>), filled with params, or errMsg,
+// its English text, when there is no code, the catalogs lack the code, or
+// the text needs a param the payload does not have.
+func failureReason(lang, code string, params map[string]any, errMsg string) string {
+	if code == "" {
+		return errMsg
+	}
+	data := make(map[string]any, len(params))
+	for k, v := range params {
+		data[k] = wholeNumberAsInt(v)
+	}
+	s := tr(lang, failureMessageID(code), data, data["count"])
+	// text/template prints a missing map key as "<no value>" and go-i18n
+	// reports no error for it.
+	if s == "" || strings.Contains(s, "<no value>") {
+		return errMsg
+	}
+	return s
+}
+
+// failureMessageID is the catalog message of a failure code.
+func failureMessageID(code string) string { return "failure_" + code }
+
+// wholeNumberAsInt turns a whole JSON number, decoded from a stored payload
+// as a float64, into an int64: go-i18n returns no text for a float plural
+// count, and a float prints a large count as 1e+06.
+func wholeNumberAsInt(v any) any {
+	f, ok := v.(float64)
+	if !ok || f != math.Trunc(f) || math.Abs(f) > 1<<53 {
+		return v
+	}
+	return int64(f)
 }
 
 func fallback(s, def string) string {

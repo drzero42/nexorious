@@ -4,7 +4,10 @@
 // known, a Code and params stored next to it (internal/joblifecycle writes
 // them). The SPA shows the text its errors catalog holds for the code
 // (ui/frontend/src/i18n/locales/<lang>/errors.json), and the message for a
-// failure without one.
+// failure without one. A failure notification carries the code and params
+// too, and internal/notify renders the reason from its own catalogs, whose
+// text for a code is written for the notification sentence and need not match
+// the SPA's. Every code has a text in both.
 //
 // A failure gets a code only when its cause is known and the user can act on
 // it or understand it. A message that reports a bug, and the raw text of an
