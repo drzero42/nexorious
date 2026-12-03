@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.104.0 (2026-12-03)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Security
+* fix: keep the channel URL and its token out of notification send errors by @drzero42 in https://github.com/drzero42/nexorious/pull/1631
+### Features
+* feat: API errors carry a translatable code by @drzero42 in https://github.com/drzero42/nexorious/pull/1626
+* feat: translate the sign-in, profile and name errors by @drzero42 in https://github.com/drzero42/nexorious/pull/1627
+* feat: translate the games, library and sync errors by @drzero42 in https://github.com/drzero42/nexorious/pull/1628
+* feat: translate the import, export, job and admin errors by @drzero42 in https://github.com/drzero42/nexorious/pull/1629
+* feat: success toasts use the SPA's own text by @drzero42 in https://github.com/drzero42/nexorious/pull/1635
+* feat: job and item failures in the user's language by @drzero42 in https://github.com/drzero42/nexorious/pull/1636
+* feat: notifications in the user's language by @drzero42 in https://github.com/drzero42/nexorious/pull/1637
+* feat: failure notifications give their reason in the user's language by @drzero42 in https://github.com/drzero42/nexorious/pull/1638
+* feat: delete-user warning and import source text in the user's language by @drzero42 in https://github.com/drzero42/nexorious/pull/1639
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.103.0...v0.104.0
+
 ## 0.103.0 (2026-12-02)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
