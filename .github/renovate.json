@@ -55,6 +55,12 @@
         "fileFilters": ["ui/frontend/src/routeTree.gen.ts"],
         "executionMode": "branch"
       }
+    },
+    {
+      "description": "Hold the bundled PostgreSQL server image (Compose and Helm) below 19. PostgreSQL 19 cannot open an 18 data directory, and Nexorious cannot back up a 19 server until its image ships the 19 client (#1645). Remove this rule in the change that moves the bundled server to 19 with a documented upgrade path (#1326).",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres", "docker.io/postgres"],
+      "allowedVersions": "<19"
     }
   ]
 }
