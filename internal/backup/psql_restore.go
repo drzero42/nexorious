@@ -18,7 +18,7 @@ import (
 // meta-command, so a dump cannot be loaded without letting it run backslash
 // commands. Discovery already refuses such a psql (ClientVersion.SupportsRestrict);
 // this catches one whose --version misreports it.
-var ErrPsqlTooOld = errors.New("psql is too old to restore safely: it lacks \\restrict (PostgreSQL 18, or 17.6 / 16.10 / 15.14 / 14.19 / 13.22 or later, is required)")
+var ErrPsqlTooOld = errors.New("psql is too old to restore safely: it lacks \\restrict (PostgreSQL 18, or 17.6 / 16.10 / 15.14 or later, is required)")
 
 // RunPsqlRestore loads a plain-format pg_dump file into the database with the
 // client's psql.

@@ -71,13 +71,13 @@ func TestAdminHealthWarnings_ReportsMissingClient(t *testing.T) {
 	}
 	server := testServerVersion(t)
 	for _, w := range resp.Warnings {
-		if w.Code != "pg_client_missing" {
+		if w.Code != "pg_client_unavailable" {
 			continue
 		}
 		if w.ServerVersion != server.String() || w.Needed != fmt.Sprint(server.Major()) || !strings.Contains(w.Found, "/opt/pg") {
-			t.Errorf("pg_client_missing = %+v, want server %s, needed %d and the client found", w, server, server.Major())
+			t.Errorf("pg_client_unavailable = %+v, want server %s, needed %d and the client found", w, server, server.Major())
 		}
 		return
 	}
-	t.Fatalf("warnings = %+v, want pg_client_missing", resp.Warnings)
+	t.Fatalf("warnings = %+v, want pg_client_unavailable", resp.Warnings)
 }

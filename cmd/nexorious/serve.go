@@ -622,10 +622,10 @@ func parseSlogLevel(s string) slog.Level {
 // run, logs them, and warns when none matches the database server. The server
 // may not be reachable yet; then its version is left out.
 func logBackupClients(ctx context.Context, db *bun.DB) {
-	clients := backup.DiscoverClients()
+	clients := backup.DiscoverClients(ctx)
 	if len(clients) == 0 {
 		slog.Warn("no PostgreSQL client tools (pg_dump and psql) found; backup and restore are unavailable",
-			"search_env", backup.ClientPathEnv)
+			"search_env", backup.ClientPathEnv, logging.Cat(logging.CategoryConfig))
 	}
 	for _, c := range clients {
 		slog.Info("PostgreSQL client tools found", "version", c.Version.String(), "dir", c.Dir)
@@ -637,9 +637,9 @@ func logBackupClients(ctx context.Context, db *bun.DB) {
 		slog.Info("database server version not readable yet; the client tools are matched to it at each backup and restore", logging.KeyErr, err)
 		return
 	}
-	c, err := backup.ResolveClient(server)
+	c, err := backup.ResolveClient(ctx, server)
 	if err != nil {
-		slog.Warn("backup and restore will fail until a matching client is installed", logging.KeyErr, err)
+		slog.Warn("backup and restore will fail until a matching client is installed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
 		return
 	}
 	slog.Info("backup and restore use the client tools matching the database server",

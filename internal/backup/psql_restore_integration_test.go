@@ -28,7 +28,7 @@ const restoreTestSchema = "psqlrestore_t"
 // skips the test when none is installed.
 func requireClient(t *testing.T) backup.Client {
 	t.Helper()
-	discoverOnce.Do(func() { backup.DiscoverClients() })
+	discoverOnce.Do(func() { backup.DiscoverClients(context.Background()) })
 	c, err := backup.ClientFor(context.Background(), testDB)
 	if err != nil {
 		t.Skipf("no PostgreSQL client for the test server: %v", err)
@@ -360,7 +360,7 @@ func TestRestoreBackup_BackslashCommandRollsBackToPreRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := backup.NewService(testDB, dsn, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}

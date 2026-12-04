@@ -39,7 +39,7 @@ func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[Chec
 	if cfg.LastBackupAt != nil && now.Before(sched.Next(*cfg.LastBackupAt)) {
 		return nil
 	}
-	id, err := w.BackupSvc.CreateBackup("scheduled")
+	id, err := w.BackupSvc.CreateBackup(ctx, "scheduled")
 	if err != nil {
 		slog.ErrorContext(ctx, "scheduled backup failed", logging.KeyErr, err)
 		// The poll runs every minute and a failure leaves last_backup_at as it

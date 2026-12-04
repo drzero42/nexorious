@@ -115,7 +115,7 @@ func newRestoreFixture(t *testing.T) restoreFixture {
 		t.Fatal(err)
 	}
 	insertUser(t, "in-backup")
-	id, err := backup.NewService(testDB, testDSN, f.backupDir, f.storageDir, "0.1.0").CreateBackup("manual")
+	id, err := backup.NewService(testDB, testDSN, f.backupDir, f.storageDir, "0.1.0").CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -136,7 +136,7 @@ func assertUntouched(t *testing.T) {
 // deletion, retention run or schedule change can start.
 func assertLockHeld(t *testing.T, svc *backup.Service, someID string) {
 	t.Helper()
-	if _, err := svc.CreateBackup("manual"); !errors.Is(err, backup.ErrOperationInProgress) {
+	if _, err := svc.CreateBackup(context.Background(), "manual"); !errors.Is(err, backup.ErrOperationInProgress) {
 		t.Errorf("CreateBackup during a restore: %v, want ErrOperationInProgress", err)
 	}
 	if err := svc.DeleteBackup(someID); !errors.Is(err, backup.ErrOperationInProgress) {

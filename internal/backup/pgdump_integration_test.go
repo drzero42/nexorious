@@ -130,7 +130,7 @@ func TestCreateBackup_DumpTimeoutScalesWithDatabaseSize(t *testing.T) {
 		return errors.New("stop here")
 	})
 	svc := backup.NewService(testDB, testDSN, t.TempDir(), t.TempDir(), "0.1.0")
-	if _, err := svc.CreateBackup("manual"); err == nil {
+	if _, err := svc.CreateBackup(context.Background(), "manual"); err == nil {
 		t.Fatal("CreateBackup succeeded with a failing pg_dump")
 	}
 	if got <= 5*time.Minute {

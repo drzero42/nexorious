@@ -190,18 +190,13 @@ func (h *BackupHandler) HandleListBackups(c *echo.Context) error {
 
 // HandleCreateBackup creates a manual backup (POST /api/admin/backups).
 func (h *BackupHandler) HandleCreateBackup(c *echo.Context) error {
-	if ok, err := h.requireClient(c, false); !ok {
-		return err
-	}
-
-	id, err := h.svc.CreateBackup("manual")
+	id, err := h.svc.CreateBackup(c.Request().Context(), "manual")
 	if err != nil {
 		if errors.Is(err, backup.ErrOperationInProgress) {
 			return apierror.New(apierror.BackupAlreadyRunning).InErrorField()
 		}
-		var noClient *backup.NoClientError
-		if errors.As(err, &noClient) {
-			return noClient.Coded().InErrorField()
+		if coded := noClientRefusal(err, false); coded != nil {
+			return coded.InErrorField()
 		}
 		slog.ErrorContext(c.Request().Context(), "backup creation failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "backup failed"})
@@ -256,7 +251,7 @@ func (h *BackupHandler) HandleDownloadBackup(c *echo.Context) error {
 
 // HandleRestore restores from an existing backup (POST /api/admin/backups/:id/restore).
 func (h *BackupHandler) HandleRestore(c *echo.Context) error {
-	if ok, err := h.requireClient(c, false); !ok {
+	if ok, err := h.requireClient(c, restoreStored); !ok {
 		return err
 	}
 
@@ -274,7 +269,7 @@ func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 
 // HandleRestoreUpload restores from an uploaded file (POST /api/admin/backups/restore/upload).
 func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
-	if ok, err := h.requireClient(c, false); !ok {
+	if ok, err := h.requireClient(c, restoreUpload); !ok {
 		return err
 	}
 
@@ -336,26 +331,36 @@ func (h *BackupHandler) requireNoUsers(c *echo.Context) (ok bool, err error) {
 	return true, nil
 }
 
-// requireClient answers before a backup or restore reads anything when there
-// is no usable client for the database server, so an admin does not upload a
-// whole archive to hear it. It reports whether the handler may continue, the
-// way requireNoUsers does. The setup zone is unauthenticated: there the
-// refusal names neither the server's version nor client directories.
-func (h *BackupHandler) requireClient(c *echo.Context, setupZone bool) (ok bool, err error) {
+// requireClient answers a restore before it reads anything when there is no
+// usable client for the database server, so an admin does not upload a whole
+// archive to hear it. It reports whether the handler may continue, the way
+// requireNoUsers does.
+func (h *BackupHandler) requireClient(c *echo.Context, source restoreSource) (ok bool, err error) {
 	ctx := c.Request().Context()
 	_, err = h.svc.Client(ctx)
 	if err == nil {
 		return true, nil
 	}
+	if coded := noClientRefusal(err, source.setupZone()); coded != nil {
+		return false, coded.InErrorField()
+	}
+	logDBError(ctx, "backup: read the database server's version", err)
+	return false, c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "could not read the database server's version; try again"})
+}
+
+// noClientRefusal is the coded refusal for err when it says there is no usable
+// client for the database server, and nil otherwise. The setup zone is
+// unauthenticated: there the refusal names neither the server's version nor
+// client directories.
+func noClientRefusal(err error, setupZone bool) *apierror.Error {
 	var noClient *backup.NoClientError
 	switch {
-	case errors.As(err, &noClient) && setupZone:
-		return false, apierror.New(apierror.PgClientUnavailableSetup).InErrorField()
-	case errors.As(err, &noClient):
-		return false, noClient.Coded().InErrorField()
+	case !errors.As(err, &noClient):
+		return nil
+	case setupZone:
+		return apierror.New(apierror.PgClientUnavailableSetup)
 	default:
-		logDBError(ctx, "backup: read the database server's version", err)
-		return false, c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "could not read the database server's version; try again"})
+		return noClient.Coded()
 	}
 }
 
@@ -364,7 +369,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	if ok, err := h.requireNoUsers(c); !ok {
 		return err
 	}
-	if ok, err := h.requireClient(c, true); !ok {
+	if ok, err := h.requireClient(c, restoreSetupUpload); !ok {
 		return err
 	}
 
@@ -486,7 +491,7 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 	if ok, err := h.requireNoUsers(c); !ok {
 		return err
 	}
-	if ok, err := h.requireClient(c, true); !ok {
+	if ok, err := h.requireClient(c, restoreSetupDisk); !ok {
 		return err
 	}
 
@@ -551,6 +556,12 @@ const (
 	restoreSetupDisk                        // an operator-placed file named in the setup zone
 )
 
+// setupZone reports whether the request came through the unauthenticated
+// setup zone.
+func (s restoreSource) setupZone() bool {
+	return s == restoreSetupUpload || s == restoreSetupDisk
+}
+
 // writeRestoreResponse answers a restore request. Every answer carries
 // restarting and the id of this process: once restarting is true the server
 // restarts after the response, on success and on failure, and a client waits
@@ -559,7 +570,7 @@ const (
 // is described to an admin, but not in the unauthenticated setup zone.
 func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, source restoreSource) error {
 	ctx := c.Request().Context()
-	setupZone := source == restoreSetupUpload || source == restoreSetupDisk
+	setupZone := source.setupZone()
 	body := map[string]any{
 		"restarting":  res.Restarting,
 		"instance_id": instanceID,
@@ -590,8 +601,8 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	status, msg := http.StatusInternalServerError, "restore failed"
 	var coded *apierror.Error
 	var incompat *backup.IncompatibleBackupError
-	var noClient *backup.NoClientError
 	var newerDump *backup.NewerDumpError
+	noClient := noClientRefusal(err, setupZone)
 	switch {
 	case errors.Is(err, backup.ErrOperationInProgress):
 		coded = apierror.New(apierror.BackupAlreadyRunning)
@@ -619,14 +630,11 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		status, msg = http.StatusForbidden, backup.ErrSetupNotPending.Error()
 	case errors.Is(err, backup.ErrSetupCheckFailed):
 		status, msg = http.StatusServiceUnavailable, "could not verify that setup is still pending; try again"
-	case errors.As(err, &noClient) && setupZone:
-		coded = apierror.New(apierror.PgClientUnavailableSetup)
-	case errors.As(err, &noClient):
-		coded = noClient.Coded()
+	case noClient != nil:
+		coded = noClient
 	// Two major version numbers reveal nothing worth hiding, so the setup zone
-	// is told too.
+	// is told too. The restore has already logged the failed load.
 	case errors.As(err, &newerDump):
-		slog.ErrorContext(ctx, "restore failed: the backup was made by a newer pg_dump than the server", "backup_id", res.BackupID, logging.KeyErr, err)
 		coded = newerDump.Coded()
 	case errors.Is(err, backup.ErrBackgroundStillRunning):
 		coded = apierror.New(apierror.RestoreBackgroundBusy)

@@ -100,7 +100,7 @@ describe('AuthenticatedLayout database role banner', () => {
     mockUseAdminHealthWarnings.mockReturnValue({
       data: [
         {
-          code: 'pg_client_missing',
+          code: 'pg_client_unavailable',
           server_version: '16.13',
           needed: '16',
           found: '18.7 (/usr/libexec/postgresql18)',

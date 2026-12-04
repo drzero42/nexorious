@@ -111,12 +111,12 @@ func (s *Service) Exclusive(fn func() error) error {
 // CreateBackup creates a backup archive and returns the backup ID.
 // backupType is "manual" or "scheduled". Without a usable client for the
 // database server it returns a *NoClientError.
-func (s *Service) CreateBackup(backupType string) (string, error) {
+func (s *Service) CreateBackup(ctx context.Context, backupType string) (string, error) {
 	if !s.mu.TryLock() {
 		return "", ErrOperationInProgress
 	}
 	defer s.mu.Unlock()
-	client, err := s.Client(context.Background())
+	client, err := s.Client(ctx)
 	if err != nil {
 		return "", fmt.Errorf("create backup: %w", err)
 	}
@@ -126,11 +126,7 @@ func (s *Service) CreateBackup(backupType string) (string, error) {
 // Client returns the usable client for the database server, reading the
 // server's version first, or a *NoClientError.
 func (s *Service) Client(ctx context.Context) (Client, error) {
-	server, err := s.serverVersion(ctx)
-	if err != nil {
-		return Client{}, err
-	}
-	return ResolveClient(server)
+	return ClientFor(ctx, s.db)
 }
 
 // runPgDump is RunPgDump; tests replace it to make a backup fail.

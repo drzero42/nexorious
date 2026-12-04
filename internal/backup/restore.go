@@ -231,15 +231,15 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	// 2. Resolve the client of the server's major version now, before the
 	// marker: the pre-restore backup (not made from the setup zone) and the load
 	// use it, and a missing one must refuse the restore while nothing changed.
-	server, err := s.serverVersion(ctx)
+	server, err := readServerVersion(ctx, s.db)
 	if err != nil {
 		return res, fmt.Errorf("restore: %w", err)
 	}
-	client, err := ResolveClient(server)
+	client, err := ResolveClient(ctx, server)
 	if err != nil {
 		return res, fmt.Errorf("restore refused: %w", err)
 	}
-	dumpVersion, dumpVersionKnown := readDumpVersion(filepath.Join(extracted, "database.sql"))
+	dump := readDumpVersion(filepath.Join(extracted, "database.sql"))
 
 	if upload {
 		if backupID, err = newBackupID(); err != nil {
@@ -332,11 +332,6 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	// 7d, 7e. Load the dump and mark the database whole.
 	if loadErr == nil {
 		loadErr = s.loadAndSettle(ctx, client, conn, extracted, marker)
-		// A dump from a newer pg_dump than the server is not promised to load:
-		// say so, rather than a bare "restore failed" (#1402).
-		if errors.Is(loadErr, errPsqlLoad) && dumpVersionKnown && dumpVersion.Major > server.Major() {
-			loadErr = &NewerDumpError{Dump: dumpVersion, Server: server, Err: loadErr}
-		}
 	}
 	if loadErr == nil {
 		// 8. Migrate. A failure does not undo the restore.
@@ -359,14 +354,14 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 			return res, fmt.Errorf("restore failed: %w; rolling back to pre-restore backup %s failed too: %v", loadErr, res.PreRestoreBackupID, err)
 		}
 		res.RolledBack = true
-		return res, fmt.Errorf("restore failed: %w (rolled back to pre-restore backup %s)", loadErr, res.PreRestoreBackupID)
+		return res, fmt.Errorf("restore failed: %w (rolled back to pre-restore backup %s)", explainLoadFailure(loadErr, dump, server), res.PreRestoreBackupID)
 	case opts.SetupZone:
 		if err := s.resetToEmpty(ctx, client, conn, marker, &res); err != nil {
 			slog.ErrorContext(ctx, "restore: emptying the database after a failed setup restore failed; the restore marker stays at restoring",
 				logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			return res, fmt.Errorf("restore failed: %w; emptying the database failed too: %v", loadErr, err)
 		}
-		return res, fmt.Errorf("restore failed: %w (the database was left empty)", loadErr)
+		return res, fmt.Errorf("restore failed: %w (the database was left empty)", explainLoadFailure(loadErr, dump, server))
 	default:
 		return res, fmt.Errorf("restore failed with nothing to roll back to: %w", loadErr)
 	}
@@ -463,13 +458,22 @@ func (s *Service) setMarkerRetrying(ctx context.Context, m restoremarker.Marker)
 	return err
 }
 
-// serverVersion reads the database server's version. It is read for each
-// operation: the server can move to another major version while Nexorious
-// runs.
-func (s *Service) serverVersion(ctx context.Context) (nexdb.ServerVersion, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	return nexdb.ReadServerVersion(ctx, s.db)
+// explainLoadFailure turns the failed load of a dump written by a newer
+// pg_dump than the server into a *NewerDumpError, which tells the admin how to
+// get it restored; PostgreSQL does not promise that such a dump loads into an
+// older server (#1402). Any other failure is returned as it is: one of the
+// steps around the load, a psql too old for \restrict, or a dump whose
+// pg_dump version is unknown, the server's or older. The caller asks only once
+// the database is back where it was: after a failed recovery the version
+// advice would hide that the database was left mid-restore.
+func explainLoadFailure(loadErr error, dump dumpVersion, server nexdb.ServerVersion) error {
+	if !errors.Is(loadErr, errPsqlLoad) || errors.Is(loadErr, ErrPsqlTooOld) {
+		return loadErr
+	}
+	if !dump.known || dump.version.Major <= server.Major() {
+		return loadErr
+	}
+	return &NewerDumpError{Dump: dump.version, Server: server, Err: loadErr}
 }
 
 // publicIntact reports whether the public schema still holds the app's tables

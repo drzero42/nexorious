@@ -19,7 +19,7 @@
     "igdbNotConfigured": "<strong>IGDB is not configured</strong> — game search and scheduled metadata refresh are unavailable. An administrator needs to set <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code>.",
     "igdbInvalidCredentials": "<strong>IGDB credentials are invalid</strong> — game search and scheduled metadata refresh are unavailable. An administrator needs to verify <code>IGDB_CLIENT_ID</code> and <code>IGDB_CLIENT_SECRET</code> are correct.",
     "dbRolePrivileged": "<strong>The database role is a superuser</strong> — Nexorious connects to PostgreSQL as <code>{{role}}</code>, which can run programs on the database host, so restoring a crafted backup file could run commands there. <fix>How to fix this</fix>",
-    "pgClientMissing": "<strong>Backups will fail</strong> — the database server runs PostgreSQL {{server}}, and there are no usable client tools for it: backup and restore need pg_dump and psql {{needed}}. Found: {{found}}. <fix>How to fix this</fix>"
+    "pgClientUnavailable": "<strong>Backups will fail</strong> — the database server runs PostgreSQL {{server}}, and there are no usable client tools for it: backup and restore need pg_dump and psql {{needed}}. Found: {{found}}. <fix>How to fix this</fix>"
   },
   "nav": {
     "dashboard": "Dashboard",

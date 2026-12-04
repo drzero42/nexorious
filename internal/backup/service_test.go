@@ -154,7 +154,7 @@ func TestCreateBackup(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestListBackups(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	_, err := svc.CreateBackup("manual")
+	_, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestDeleteBackup(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -278,7 +278,7 @@ func TestRestoreBackup(t *testing.T) {
 
 	insertUser(t, "in-backup")
 	svc := backup.NewService(testDB, testDSN, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -321,7 +321,7 @@ func TestRestoreFromUpload_WithPreRestoreBackup(t *testing.T) {
 
 	insertUser(t, "from-upload")
 	svc := backup.NewService(testDB, testDSN, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -614,7 +614,7 @@ func TestApplyRetention_CountZero(t *testing.T) {
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
 	// Create a backup.
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -649,7 +649,7 @@ func TestCreateBackup_NoCoverArtDir(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup without cover_art: %v", err)
 	}
@@ -890,7 +890,7 @@ func TestValidateArchive_WithRealArchive(t *testing.T) {
 	}
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}

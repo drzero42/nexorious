@@ -2,6 +2,7 @@ package backup
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,7 +57,7 @@ func TestDiscover_FirstDirectoryWinsAndHalfPairsDoNotCount(t *testing.T) {
 	dirs := []string{missing, ok19, first18, only17Dump, mixed, later18, first18}
 	now := time.Now()
 	r := testRegistry(&dirs, &now)
-	got := r.discover()
+	got := r.discover(t.Context())
 
 	if m := majors(got); len(m) != 2 || m[0] != 18 || m[1] != 19 {
 		t.Fatalf("majors = %v, want [18 19] (a lone pg_dump and a mixed pair do not count)", m)
@@ -85,14 +86,14 @@ func TestResolve_MatchesTheServerMajorOnly(t *testing.T) {
 	dirs := []string{fakeClientDir(t, "17.12", "17.12"), fakeClientDir(t, "19.0", "19.0")}
 	now := time.Now()
 	r := testRegistry(&dirs, &now)
-	r.discover()
+	r.discover(t.Context())
 
-	c, err := r.resolve(170004)
+	c, err := r.resolve(t.Context(), 170004)
 	if err != nil || c.Version.Major != 17 {
 		t.Errorf("resolve(17.4) = %v, %v; want the 17 client", c, err)
 	}
 	// 18 has a client on either side, but neither is used.
-	_, err = r.resolve(180003)
+	_, err = r.resolve(t.Context(), 180003)
 	var noClient *NoClientError
 	if !errors.As(err, &noClient) {
 		t.Fatalf("resolve(18.3) error = %v, want a NoClientError", err)
@@ -111,9 +112,9 @@ func TestResolve_ClientBelowRestrictMinimumIsUnusable(t *testing.T) {
 	dirs := []string{fakeClientDir(t, "16.9", "16.9")}
 	now := time.Now()
 	r := testRegistry(&dirs, &now)
-	r.discover()
+	r.discover(t.Context())
 
-	_, err := r.resolve(160013)
+	_, err := r.resolve(t.Context(), 160013)
 	var noClient *NoClientError
 	if !errors.As(err, &noClient) || noClient.TooOld == nil {
 		t.Fatalf("resolve(16.13) with a 16.9 client = %v, want a NoClientError naming it too old", err)
@@ -127,22 +128,22 @@ func TestResolve_RediscoversAtMostOnceAMinute(t *testing.T) {
 	var dirs []string
 	now := time.Now()
 	r := testRegistry(&dirs, &now)
-	r.discover()
+	r.discover(t.Context())
 
 	// A client is installed while Nexorious runs.
 	dirs = []string{fakeClientDir(t, "18.7", "18.7")}
-	if _, err := r.resolve(180001); err == nil {
+	if _, err := r.resolve(t.Context(), 180001); err == nil {
 		t.Fatal("found a client before the rediscovery interval passed")
 	}
 	now = now.Add(rediscoverInterval)
-	if c, err := r.resolve(180001); err != nil || c.Version.Major != 18 {
+	if c, err := r.resolve(t.Context(), 180001); err != nil || c.Version.Major != 18 {
 		t.Fatalf("after the interval resolve = %v, %v; want the new 18 client", c, err)
 	}
 
 	// A found client is used without searching again, even after the interval.
 	dirs = nil
 	now = now.Add(time.Hour)
-	if _, err := r.resolve(180001); err != nil {
+	if _, err := r.resolve(t.Context(), 180001); err != nil {
 		t.Errorf("resolve with a known client = %v, want no new search", err)
 	}
 }
@@ -212,5 +213,37 @@ func TestNewerDumpError_Coded(t *testing.T) {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message %q does not contain %q", msg, want)
 		}
+	}
+}
+
+// Only a failed load of a dump from a newer pg_dump major than the server is
+// explained as such; everything else keeps its own error.
+func TestExplainLoadFailure(t *testing.T) {
+	server := nexdb.ServerVersion(170004)
+	loadFailed := fmt.Errorf("%w: %w", errPsqlLoad, errors.New(`unrecognized configuration parameter "transaction_timeout"`))
+	cases := []struct {
+		name  string
+		err   error
+		dump  dumpVersion
+		newer bool
+	}{
+		{"newer dump", loadFailed, dumpVersion{ClientVersion{18, 7}, true}, true},
+		{"same major", loadFailed, dumpVersion{ClientVersion{17, 2}, true}, false},
+		{"older dump", loadFailed, dumpVersion{ClientVersion{16, 9}, true}, false},
+		{"unknown version", loadFailed, dumpVersion{}, false},
+		{"not the load", errors.New("mark the restored database whole: boom"), dumpVersion{ClientVersion{18, 7}, true}, false},
+		{"psql too old", fmt.Errorf("%w: %w", errPsqlLoad, ErrPsqlTooOld), dumpVersion{ClientVersion{18, 7}, true}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := explainLoadFailure(tc.err, tc.dump, server)
+			var newer *NewerDumpError
+			if isNewer := errors.As(got, &newer); isNewer != tc.newer {
+				t.Fatalf("explainLoadFailure = %v; NewerDumpError %v, want %v", got, isNewer, tc.newer)
+			}
+			if !errors.Is(got, tc.err) {
+				t.Errorf("explainLoadFailure = %v, does not wrap the load error", got)
+			}
+		})
 	}
 }

@@ -54,14 +54,19 @@ func (v ClientVersion) String() string {
 }
 
 // SupportsRestrict reports whether a psql of this version knows \restrict,
-// which a restore needs to load a dump safely: PostgreSQL 18, or 17.6, 16.10
-// and 15.14 or later in their majors.
+// which a restore needs to load a dump safely (see restrictMinMinor).
 func (v ClientVersion) SupportsRestrict() bool {
 	return v.Minor >= restrictMinMinor(v.Major)
 }
 
+// noRestrictRelease is a minor version no release reaches: the minimum of a
+// major whose psql never got \restrict.
+const noRestrictRelease = 1 << 30
+
 // restrictMinMinor is the first minor version of major whose psql knows
-// \restrict. A major with no such release gets a minimum no release reaches.
+// \restrict: PostgreSQL 18 and newer, 17.6, 16.10 and 15.14. Older majors
+// (14.19 and 13.22 have it too) are below the oldest server Nexorious runs on,
+// so they count as never having it.
 func restrictMinMinor(major int) int {
 	switch {
 	case major >= 18:
@@ -73,7 +78,7 @@ func restrictMinMinor(major int) int {
 	case major == 15:
 		return 14
 	default:
-		return 1 << 30
+		return noRestrictRelease
 	}
 }
 
@@ -218,7 +223,7 @@ func isExecutable(path string) bool {
 }
 
 // discover searches every candidate directory and replaces the clients.
-func (r *clientRegistry) discover() []Client {
+func (r *clientRegistry) discover(ctx context.Context) []Client {
 	byMajor := map[int]Client{}
 	seen := map[string]bool{}
 	for _, dir := range r.dirs() {
@@ -230,7 +235,7 @@ func (r *clientRegistry) discover() []Client {
 			continue
 		}
 		seen[dir] = true
-		c, ok := r.probeDir(dir)
+		c, ok := r.probeDir(ctx, dir)
 		if !ok {
 			continue
 		}
@@ -249,23 +254,23 @@ func (r *clientRegistry) discover() []Client {
 }
 
 // probeDir returns the pair in dir: both tools present and of one major.
-func (r *clientRegistry) probeDir(dir string) (Client, bool) {
+func (r *clientRegistry) probeDir(ctx context.Context, dir string) (Client, bool) {
 	c := Client{Dir: dir}
 	if !isExecutable(c.PgDump()) || !isExecutable(c.Psql()) {
 		return Client{}, false
 	}
 	dumpV, err := r.probeVer(c.PgDump())
 	if err != nil {
-		slog.Debug("backup: skipping pg_dump", "path", c.PgDump(), logging.KeyErr, err)
+		slog.DebugContext(ctx, "backup: skipping pg_dump", "path", c.PgDump(), logging.KeyErr, err)
 		return Client{}, false
 	}
 	psqlV, err := r.probeVer(c.Psql())
 	if err != nil {
-		slog.Debug("backup: skipping psql", "path", c.Psql(), logging.KeyErr, err)
+		slog.DebugContext(ctx, "backup: skipping psql", "path", c.Psql(), logging.KeyErr, err)
 		return Client{}, false
 	}
 	if dumpV.Major != psqlV.Major {
-		slog.Debug("backup: skipping a pg_dump and psql of different major versions", "dir", dir,
+		slog.DebugContext(ctx, "backup: skipping a pg_dump and psql of different major versions", "dir", dir,
 			"pg_dump", dumpV.String(), "psql", psqlV.String())
 		return Client{}, false
 	}
@@ -275,12 +280,12 @@ func (r *clientRegistry) probeDir(dir string) (Client, bool) {
 
 // resolve returns the usable client for server, searching again first when
 // there is none and the last search is old enough.
-func (r *clientRegistry) resolve(server nexdb.ServerVersion) (Client, error) {
+func (r *clientRegistry) resolve(ctx context.Context, server nexdb.ServerVersion) (Client, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, err := r.match(server)
 	if err != nil && !r.fixed && r.now().Sub(r.scanned) >= rediscoverInterval {
-		r.discover()
+		r.discover(ctx)
 		c, err = r.match(server)
 	}
 	return c, err
@@ -301,43 +306,50 @@ func (r *clientRegistry) match(server nexdb.ServerVersion) (Client, error) {
 
 // DiscoverClients searches for clients now, replacing those found before, and
 // returns them ordered by major version. The server calls it at startup.
-func DiscoverClients() []Client {
+func DiscoverClients(ctx context.Context) []Client {
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	if registry.fixed {
 		return slices.Clone(registry.clients)
 	}
-	return registry.discover()
-}
-
-// FoundClients returns the clients the last search found.
-func FoundClients() []Client {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	return slices.Clone(registry.clients)
+	return registry.discover(ctx)
 }
 
 // ClientAvailable reports whether any client was found. It does not ask the
 // database which one it needs.
 func ClientAvailable() bool {
-	return len(FoundClients()) > 0
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	return len(registry.clients) > 0
 }
 
 // ResolveClient returns the usable client for a server of version server, or
 // a *NoClientError. A client of another major version is never returned.
-func ResolveClient(server nexdb.ServerVersion) (Client, error) {
-	return registry.resolve(server)
+func ResolveClient(ctx context.Context, server nexdb.ServerVersion) (Client, error) {
+	return registry.resolve(ctx, server)
+}
+
+// serverVersionTimeout bounds reading the server's version before a backup,
+// a restore or a health check.
+const serverVersionTimeout = 10 * time.Second
+
+// readServerVersion reads the version of the server at the other end of q,
+// giving up after serverVersionTimeout.
+func readServerVersion(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error) {
+	ctx, cancel := context.WithTimeout(ctx, serverVersionTimeout)
+	defer cancel()
+	return nexdb.ReadServerVersion(ctx, q)
 }
 
 // ClientFor reads the version of the server at the other end of q and returns
 // its usable client. The version is read every time: the server can move to
 // another major version while Nexorious runs.
 func ClientFor(ctx context.Context, q bun.IDB) (Client, error) {
-	server, err := nexdb.ReadServerVersion(ctx, q)
+	server, err := readServerVersion(ctx, q)
 	if err != nil {
 		return Client{}, err
 	}
-	return ResolveClient(server)
+	return ResolveClient(ctx, server)
 }
 
 // OverrideClients replaces the discovered clients with clients and stops
@@ -363,15 +375,24 @@ const dumpHeaderPrefix = "-- Dumped by pg_dump version "
 // dumpHeaderLines bounds how far into a dump its header is looked for.
 const dumpHeaderLines = 64
 
-// readDumpVersion returns the version of the pg_dump that wrote the dump at
-// path, from its header. ok is false when the header names none.
-func readDumpVersion(path string) (v ClientVersion, ok bool) {
+// dumpVersion is the version of the pg_dump that wrote a dump, as its header
+// names it. known is false for a dump whose header names none (or none
+// readable).
+type dumpVersion struct {
+	version ClientVersion
+	known   bool
+}
+
+// readDumpVersion reads the pg_dump version from the header of the dump at
+// path.
+func readDumpVersion(path string) dumpVersion {
 	f, err := os.Open(path) //nolint:gosec // path is database.sql inside our own extraction temp dir
 	if err != nil {
-		return ClientVersion{}, false
+		return dumpVersion{}
 	}
 	defer func() { _ = f.Close() }()
-	return scanDumpVersion(f)
+	v, ok := scanDumpVersion(f)
+	return dumpVersion{version: v, known: ok}
 }
 
 func scanDumpVersion(r io.Reader) (ClientVersion, bool) {
