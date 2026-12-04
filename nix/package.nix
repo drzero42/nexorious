@@ -6,17 +6,10 @@
 , src, version, commit, nexorious-frontend, vendorHash, overrideModAttrs }:
 
 let
-  # Amazon Games sync needs nile 1.2.0: 1.1.2 (nixos-26.05) keeps its sign-in
-  # in a format the connector does not read. Drop the version/src override once
-  # the pinned channel ships 1.2.0. The patch is the same one the container
-  # image applies (deploy/docker/nile/): unpatched, nile accepts a failed last
-  # library page as complete. Keep it until nile fixes that upstream.
-  nile_1_2_0 = nile.overridePythonAttrs (old: {
-    version = "1.2.0";
-    src = old.src.override {
-      tag = "v1.2.0";
-      hash = "sha256-tzf3sqD7P32AXzZu/WDauOSsEe/xhCh6x4KGQ1YnJqw=";
-    };
+  # The patch is the same one the container image applies (deploy/docker/nile/):
+  # unpatched, nile accepts a failed last library page as complete. Keep it
+  # until nile fixes that upstream. It applies to nile 1.2.0 (nixos-26.11).
+  nilePatched = nile.overridePythonAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ../deploy/docker/nile/1.2.0-library-status.patch ];
   });
 in
@@ -49,7 +42,7 @@ buildGoModule {
 
   postInstall = ''
     wrapProgram $out/bin/nexorious \
-      --prefix PATH : ${lib.makeBinPath [ postgresql_18 legendary-gl nile_1_2_0 ]}
+      --prefix PATH : ${lib.makeBinPath [ postgresql_18 legendary-gl nilePatched ]}
   '' + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     installShellCompletion --cmd nexorious \
       --bash <($out/bin/nexorious completion bash) \

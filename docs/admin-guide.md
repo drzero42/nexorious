@@ -138,7 +138,7 @@ A minimal configuration:
 
 ```nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   inputs.nexorious.url = "github:drzero42/nexorious/release";
 
   outputs = { nixpkgs, nexorious, ... }: {
@@ -358,7 +358,7 @@ Amazon Games sync works through the `nile` command-line tool ([imLinguin/nile](h
     && /opt/nile/bin/pip install ./nile-1.2.0 \
     && ln -sf /opt/nile/bin/nile /usr/local/bin/nile
   ```
-- **Nix**: the package puts nile 1.2.0 on the server's `PATH`, with the same patch, so Amazon sync works out of the box. (The nixos-26.05 channel ships nile 1.1.2, which keeps its sign-in in a format Nexorious does not read, so the package builds 1.2.0 itself.)
+- **Nix**: the package puts nile 1.2.0 on the server's `PATH`, with the same patch, so Amazon sync works out of the box.
 
 ## MCP endpoint for AI agents
 
