@@ -307,12 +307,12 @@ The route handlers in `internal/api/` are the source of truth for available API 
 
 - **Backend**: Go 1.27, Echo v5, Bun ORM, River job queue, pgx/v5
 - **Frontend**: React 19, Vite 8, TypeScript, TanStack Router + Query, Tailwind CSS v4, shadcn/ui
-- **Database**: PostgreSQL 16–18 (15 runs but is not officially supported; 14 and older are refused, see `nexdb.MinServerVersion`)
+- **Database**: PostgreSQL 15 or newer (14 and older are refused, see `nexdb.MinServerVersion`)
 - **Testing**: stdlib `testing` + testcontainers-go (Go); Vitest + @testing-library/react (frontend)
 
 ## Container Image (Docker)
 
-The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal `alpine:3.23` runtime image containing the `nexorious` binary, `ca-certificates`, `postgresql18-client` (for backup/restore), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
+The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, the PostgreSQL client tools (for backup/restore), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
 
 **Build** (full source build — the default `runtime` target):
 
