@@ -31,11 +31,11 @@ func NewDBErrorHandler(resolvedDatabaseURL string, migrator *migrate.Migrator) *
 }
 
 // HandleDBError serves the error page in a state that stops at /db-error
-// (stopsAtDBError), or redirects to the `from` query param (sanitised to local
+// (AppState.StopsAtDBError), or redirects to the `from` query param (sanitised to local
 // paths only) when the DB has recovered.
 func (h *DBErrorHandler) HandleDBError(c *echo.Context) error {
 	state := h.migrator.State()
-	if !stopsAtDBError(state) {
+	if !state.StopsAtDBError() {
 		from := c.QueryParam("from")
 		if from == "" || !strings.HasPrefix(from, "/") {
 			from = "/"

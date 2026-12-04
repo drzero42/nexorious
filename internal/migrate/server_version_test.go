@@ -139,3 +139,36 @@ func TestDetermineState_UnreadableVersionIsUnavailable(t *testing.T) {
 		t.Error("bun_migrations was created although the version could not be read")
 	}
 }
+
+// When the probe sees the connection drop while the server is too old (an
+// in-place upgrade restarts it), it recovers through onRecovery, as on first
+// start, so the setup check runs.
+func TestStartDBProbe_RecoversFromUnsupportedThroughOnRecovery(t *testing.T) {
+	db := setupTestDB(t)
+	m := migrate.NewMigrator(db, "")
+	var v atomic.Int64
+	v.Store(150020)
+	fakeVersion(m, &v)
+	m.SetPrevStateForTest(migrate.AppStateDBVersionUnsupported)
+	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetProbeIntervalForTest(20 * time.Millisecond)
+
+	var recovered atomic.Bool
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	m.StartDBProbe(ctx, db, func(context.Context) error {
+		recovered.Store(true)
+		return m.DetermineState()
+	})
+
+	deadline := time.Now().Add(2 * time.Second)
+	for m.State() == migrate.AppStateDBUnavailable && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !recovered.Load() {
+		t.Error("recovery did not go through onRecovery")
+	}
+	if m.State() != migrate.AppStateNeedsMigration {
+		t.Errorf("state after recovery = %v, want needs_migration", m.State())
+	}
+}

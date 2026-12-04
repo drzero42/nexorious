@@ -69,6 +69,13 @@ func (s AppState) String() string {
 	}
 }
 
+// StopsAtDBError reports whether s holds every route but /db-error and the
+// probes (request gate 1 in internal/api): the database is unavailable, a
+// restore did not finish, or the database server is too old to run on.
+func (s AppState) StopsAtDBError() bool {
+	return s == AppStateDBUnavailable || s == AppStateRestoreFailed || s == AppStateDBVersionUnsupported
+}
+
 type Migrator struct {
 	state             atomic.Int32
 	prevState         atomic.Int32
@@ -768,7 +775,11 @@ func (mg *Migrator) readServerVersionFresh(ctx context.Context) (nexdb.ServerVer
 
 func (mg *Migrator) recoverFromUnavailable(ctx context.Context, db *bun.DB, prev AppState, onRecovery func(context.Context) error) error {
 	switch prev {
-	case AppStateDBUnavailable:
+	case AppStateDBUnavailable, AppStateDBVersionUnsupported:
+		// Recover as on first start: the setup check runs, and a server that
+		// is still too old is refused in the log again. A run refused on a
+		// swapped server leaves bunMig set up for that server: start over.
+		mg.bunMig = nil
 		if err := onRecovery(ctx); err != nil {
 			return err
 		}
