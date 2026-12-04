@@ -104,8 +104,8 @@ func TestRunMigrations_FailedMigrationIsRetried(t *testing.T) {
 		t.Error("the migrations before the failed one were not applied")
 	}
 	assertPending(t, m, 2)
-	if n := count(t, db, `SELECT count(*) FROM bun_migration_locks`); n != 0 {
-		t.Errorf("%d lock rows left after the failed run", n)
+	if lockHeld(t, db) {
+		t.Error("the migration lock is still held after the failed run")
 	}
 
 	if _, err := db.ExecContext(context.Background(), `CREATE TABLE retry_gate (id int)`); err != nil {
@@ -238,8 +238,8 @@ func TestRunMigrations_CancelStopsStatementInFlight(t *testing.T) {
 	if recorded(t, db, synthA) || tableExists(t, db, "public.cancelled_marker") {
 		t.Error("the interrupted migration was committed or recorded")
 	}
-	if n := count(t, db, `SELECT count(*) FROM bun_migration_locks`); n != 0 {
-		t.Errorf("%d lock rows left after the interrupted run", n)
+	if lockHeld(t, db) {
+		t.Error("the migration lock is still held after the interrupted run")
 	}
 	if n := count(t, db, `SELECT count(*) FROM pg_stat_activity WHERE application_name LIKE 'nexorious-migrate-%'`); n != 0 {
 		t.Errorf("%d run connections left open", n)

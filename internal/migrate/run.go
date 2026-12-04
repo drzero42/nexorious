@@ -32,7 +32,9 @@ const cancelTimeout = 3 * time.Second
 // deadline in the past in pgdriver.
 //
 // Its connections are opened for the run and closed after it, so none of them
-// outlives a restore (#1284). With no run DSN (tests only) the run uses the
+// outlives a restore (#1284). They set sessionParams, so a session whose
+// client vanished in the middle of a migration ends, with its table locks,
+// within about a minute (#1641). With no run DSN (tests only) the run uses the
 // application's handle, and the application_name is empty.
 func (mg *Migrator) openRunDB(ctx context.Context) (db *bun.DB, closeDB func(), appName string) {
 	if mg.runDSN == "" {
@@ -41,6 +43,7 @@ func (mg *Migrator) openRunDB(ctx context.Context) (db *bun.DB, closeDB func(), 
 	appName = "nexorious-migrate-" + rand.Text()
 	sqldb := sql.OpenDB(pgdriver.NewConnector(
 		pgdriver.WithDSN(mg.runDSN),
+		pgdriver.WithConnParams(runConnParams(mg.runDSN)),
 		pgdriver.WithReadTimeout(0),
 		pgdriver.WithApplicationName(appName),
 	))

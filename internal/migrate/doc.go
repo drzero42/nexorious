@@ -28,9 +28,13 @@
 // TestRunMigrations_RefusesWhenMarkerAppears).
 //
 // A migration run applies the Bun migrations (internal/db/migrations) and
-// River's own under Bun's migration lock. Each Bun migration commits together
-// with its record or not at all, so a failed or interrupted run leaves the
-// migration pending and the next run starts again at it. The run executes its
+// River's own under the migration lock: a session-level advisory lock on a
+// connection the run holds, which PostgreSQL releases when the session ends,
+// so a killed process leaves no lock behind (runlock.go). A second run fails
+// with ErrRunInProgress; a run whose lock session ends stops with ErrLostLock.
+// Each Bun migration commits together with its record or not at all, so a
+// failed or interrupted run leaves the migration pending and the next run
+// starts again at it. The run executes its
 // statements on a handle of its own with no client read timeout (a migration
 // may take longer than the application's queries may), and stops its
 // statement in flight itself when its context is cancelled, returning

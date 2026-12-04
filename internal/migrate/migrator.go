@@ -86,6 +86,7 @@ type Migrator struct {
 	probeInterval     time.Duration
 	db                *bun.DB
 	runDSN            string
+	lockCheckInterval time.Duration // 0 means defaultLockCheckInterval
 	migrationSet      *bunmigrate.Migrations
 	bunMig            *bunmigrate.Migrator
 	logCh             chan string
@@ -408,11 +409,6 @@ func (mg *Migrator) SetLogWriter(w io.Writer) {
 // the adopt step or River's migrations).
 var ErrInterrupted = errors.New("the migration run was interrupted; the next run carries on where this one stopped")
 
-// unlockTimeout bounds releasing Bun's migration lock at the end of a run. The
-// release runs on a connection without a read timeout, which pgdriver bounds
-// only by a deadline.
-const unlockTimeout = 10 * time.Second
-
 // RunMigrations applies the pending migrations: the adopt step when the
 // database is an un-adopted v0.17.1 install, Bun's migrations, then River's.
 //
@@ -422,10 +418,13 @@ const unlockTimeout = 10 * time.Second
 // flight itself (cancelOnDone): pgdriver does not act on a cancelled context.
 // The run then returns an error wrapping ErrInterrupted.
 //
-// Bun's lock is released whatever happened, on a context that is not
-// cancelled but has a deadline. A process that exits during the run leaves the
-// lock row behind (#1641).
-func (mg *Migrator) RunMigrations(ctx context.Context) error {
+// A run holds the migration lock, a session-level advisory lock, from before
+// Init to its end (acquireRunLock). A run that finds it taken returns
+// ErrRunInProgress. The lock ends with its session, so a process that exits
+// during a run leaves nothing behind (#1641). The run checks that the session
+// is still there (runLock.watch); when it is gone, the run stops as an
+// interrupted run does and returns an error wrapping ErrLostLock.
+func (mg *Migrator) RunMigrations(parent context.Context) error {
 	mg.migrateMu.Lock()
 	defer mg.migrateMu.Unlock()
 
@@ -435,6 +434,11 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 	if mg.bunMig == nil {
 		return fmt.Errorf("migrate: state not determined (%s)", mg.State())
 	}
+
+	// ctx is cancelled with ErrLostLock as its cause when the lock's session
+	// is gone, which stops the run as an interrupted run stops.
+	ctx, cancelRun := context.WithCancelCause(parent)
+	defer cancelRun(nil)
 
 	ch := make(chan string, 256)
 	mg.logCh = ch
@@ -447,7 +451,10 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 	// back as an SQL error, not as context.Canceled.
 	fail := func(step string, err error) error {
 		wrapped := fmt.Errorf("migrate: %s: %w", step, err)
-		if ctx.Err() != nil {
+		if cause := context.Cause(ctx); errors.Is(cause, ErrLostLock) {
+			wrapped = fmt.Errorf("migrate: %w (%s: %w)", cause, step, err)
+			slog.ErrorContext(ctx, "migrate: run lost the migration lock", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
+		} else if ctx.Err() != nil {
 			wrapped = fmt.Errorf("migrate: %w (%s: %w)", ErrInterrupted, step, err)
 			slog.WarnContext(ctx, "migrate: run interrupted", logging.KeyErr, wrapped, logging.Cat(logging.CategoryDB))
 		} else {
@@ -494,26 +501,35 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 	defer stopWatcher()
 	runMig := migrations.NewMigrator(runDB, mg.migrationSet)
 
+	lock, err := mg.acquireRunLock(ctx, appName)
+	if err != nil {
+		return fail("acquire lock", err)
+	}
+	interval := mg.lockCheckInterval
+	if interval == 0 {
+		interval = defaultLockCheckInterval
+	}
+	stopLockWatch := lock.watch(ctx, interval, func(err error) {
+		cancelRun(fmt.Errorf("%w (%w)", ErrLostLock, err))
+	})
+	defer func() {
+		// Both watchers stop before the lock's session ends: from then on
+		// another run may start, and no statement of this one may still be
+		// running or be cancelled under it.
+		stopLockWatch()
+		stopWatcher()
+		lock.release(context.WithoutCancel(ctx))
+	}()
+
 	// Every run makes sure of the unique index on bun_migrations: the table
 	// may have been replaced under a running server by a copy without it (a
 	// backup made by an earlier release, restored or loaded by hand).
 	if err := runMig.Init(ctx); err != nil {
 		return fail("init", err)
 	}
-
-	if err := runMig.Lock(ctx); err != nil {
-		return fail("acquire lock", err)
+	if err := removeLegacyLock(ctx, runDB); err != nil {
+		return fail("remove the earlier release's lock row", err)
 	}
-	defer func() {
-		// The watcher stops first: the release runs on the run's connections,
-		// whose statements it cancels.
-		stopWatcher()
-		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
-		defer cancel()
-		if err := runMig.Unlock(unlockCtx); err != nil {
-			slog.ErrorContext(ctx, "migrate: release lock failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		}
-	}()
 
 	// Re-classify UNDER the lock: a concurrently-booting instance may have
 	// already adopted. Never trust the pre-lock determineState for the
