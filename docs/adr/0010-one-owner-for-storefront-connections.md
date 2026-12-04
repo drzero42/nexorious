@@ -19,7 +19,7 @@ The module imports the storefront service packages, `storefrontadapter`, `intern
 ## Consequences
 
 - **Moved in stages.** This first slice moves the stored shape, persistence and adapter building. The connect, status and disconnect handlers stay in `internal/api` and only call the module (#1485). The store-link resolver factory stays in `serve.go` but decodes PlayStation credentials through the module's type (#1487; since moved, see the second update). The Amazon disconnect still decrypts the sign-in `Take` returns, in its background device sign-out, until the disconnect handlers move in (since moved; see the update below). No guard test checks the ownership yet; #1487 adds one (since added, see the second update).
-- **Outside by design:** `credentials_error` is storefront health (#1410). `Store` still clears it, as connecting did before, and the worker's `flagCredentialsError` still compares `storefront_credentials` in its `UPDATE`; whichever of #1410 and the later slices lands second replaces those direct column writes with a call.
+- **Outside by design (since moved in, see the third update):** `credentials_error` was storefront health, left to a later change. `Store` still cleared it, as connecting did before, and the worker's `flagCredentialsError` still compared `storefront_credentials` in its `UPDATE`.
 - **Compatible with stored data:** the JSON field names are unchanged and decoding ignores unknown fields (older PlayStation rows carry four nobody reads), so existing Connections keep working without reconnecting.
 
 ## Update: connecting moved in (#1485)
@@ -32,6 +32,14 @@ Store links are now an optional part of a storefront's definition: how to build 
 
 The ownership is now a test (`internal/storefront/guard_test.go`):
 
-- No non-test Go file outside the module has a string literal naming `storefront_credentials`. Struct tags are skipped. The one exception is `flagCredentialsError` in `internal/worker/tasks`, the health write above; #1410 replaces it with a call and removes the exception, and the test fails if the exception stops being needed.
+- No non-test Go file outside the module has a string literal naming `storefront_credentials`. Struct tags are skipped. The one exception was `flagCredentialsError` in `internal/worker/tasks`, the health write above; it is gone (see the third update).
 - The module links neither `internal/api`, `internal/worker/tasks` nor `internal/joblifecycle`.
 - Not covered: reads of the model field `StorefrontCredentials` (the config handlers use it for `is_configured`, the sync dispatch passes the row to the adapter factory), test fixtures, migrations, and deletes of whole `user_sync_configs` rows (admin reset, user removal).
+
+## Update: health moved in (#1410)
+
+This amends "outside by design" above: the module now owns a Connection's health too. Health is whether a sync flagged the stored sign-in (`credentials_error`), whether the store is in an outage, and whether its scheduled syncs back off. It stays derived from the store's failed sync Jobs since its last successful fetch (`last_fetched_at`); there is no stored outage or back-off state.
+
+- The sync worker records a successful fetch (`RecordFetch`, which also reports whether the fetch ended an outage, so `sync.recovered` is sent in the same transaction) and a credentials failure (`RecordCredentialsFailure`, which compares the stored sign-in in its `UPDATE`, #1347). It asks whether a failure's outage was already notified (`OutageAlreadyNotified`). The scheduler asks whether a store backs off (`Backoff`). Sending notifications stays in the worker, and Job status with `internal/joblifecycle`.
+- The outage rule recognises a credentials failure by its Job's `error_code`, not its message. A migration gave the code to sync Jobs that failed for their credentials before the codes existed.
+- The guard has no exceptions left, and it now also fails on a string literal naming `last_fetched_at`, or naming `credentials_error` unless the literal is exactly that word (a JSON key), outside the module.

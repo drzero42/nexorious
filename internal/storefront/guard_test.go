@@ -24,19 +24,34 @@ const modulePath = "github.com/drzero42/nexorious"
 var credentialsColumn = regexp.MustCompile(`\bstorefront_credentials\b`)
 
 // columnExceptions are the functions outside this package allowed to name
-// the column, keyed by package import path and function name.
-//
-// flagCredentialsError sets credentials_error only while the stored sign-in
-// is still the one the sync loaded, comparing the column in its UPDATE. It is
-// a health write and belongs with storefront health (#1410).
-var columnExceptions = map[[2]string]bool{
-	{modulePath + "/internal/worker/tasks", "flagCredentialsError"}: true,
+// the column, keyed by package import path and function name. There are none;
+// a new one needs a reason the write cannot be the module's.
+var columnExceptions = map[[2]string]bool{}
+
+// healthColumn matches the health columns this package owns (health.go):
+// last_fetched_at anywhere, and credentials_error. A literal that is exactly
+// "credentials_error" is a JSON key (the connection routes), not the column,
+// and healthLiteral lets it through.
+var healthColumn = regexp.MustCompile(`\b(last_fetched_at|credentials_error)\b`)
+
+// healthLiteral reports whether the string s names a health column.
+func healthLiteral(s string) bool {
+	return s != "credentials_error" && healthColumn.MatchString(s)
 }
 
 // columnLiterals returns each string literal in the Go source src that names
-// the column, with the function it is in ("" at package level). Struct tags
-// are skipped: they name the model field, which is not guarded.
+// the stored sign-in's column, with the function it is in ("" at package
+// level). Struct tags are skipped: they name the model field, which is not
+// guarded.
 func columnLiterals(t *testing.T, fset *token.FileSet, name string, src any) []columnUse {
+	t.Helper()
+	return matchingLiterals(t, fset, name, src, credentialsColumn.MatchString)
+}
+
+// matchingLiterals returns each string literal in the Go source src for which
+// match is true, with the function it is in ("" at package level), skipping
+// struct tags.
+func matchingLiterals(t *testing.T, fset *token.FileSet, name string, src any, match func(string) bool) []columnUse {
 	t.Helper()
 	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
 	if err != nil {
@@ -56,7 +71,7 @@ func columnLiterals(t *testing.T, fset *token.FileSet, name string, src any) []c
 			if !ok || lit.Kind != token.STRING || tags[lit] {
 				return true
 			}
-			if s, err := strconv.Unquote(lit.Value); err == nil && credentialsColumn.MatchString(s) {
+			if s, err := strconv.Unquote(lit.Value); err == nil && match(s) {
 				found = append(found, columnUse{pos: fset.Position(lit.Pos()).String(), fn: fn})
 			}
 			return true
@@ -110,6 +125,55 @@ func TestOnlyThisPackageNamesTheCredentialsColumn(t *testing.T) {
 		if !usedExceptions[key] {
 			t.Errorf("exception %s.%s no longer names the column; remove it from columnExceptions", key[0], key[1])
 		}
+	}
+}
+
+// TestOnlyThisPackageWritesHealth is the health guard: no non-test Go file
+// outside this package has a string literal naming last_fetched_at, or naming
+// credentials_error other than as the bare JSON key. Reads of the model fields
+// (LastFetchedAt, CredentialsError) are not covered.
+func TestOnlyThisPackageWritesHealth(t *testing.T) {
+	self := modulePath + "/internal/storefront"
+	fset := token.NewFileSet()
+	scanned := 0
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self {
+			continue
+		}
+		scanned++
+		for _, use := range matchingLiterals(t, fset, file.Path, nil, healthLiteral) {
+			t.Errorf("%s: names a Connection health column; record health through internal/storefront (health.go)", use.pos)
+		}
+	}
+	if scanned < 100 {
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
+	}
+}
+
+// TestHealthScan pins what the health guard catches.
+func TestHealthScan(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"flag write", `func f() { q.Exec("UPDATE user_sync_configs SET credentials_error = true") }`, []string{"f"}},
+		{"fetch boundary", `func g() { q.Where("completed_at > cfg.last_fetched_at") }`, []string{"g"}},
+		{"bare fetch column", `func g() { q.Column("last_fetched_at") }`, []string{"g"}},
+		{"json key", `func h() { m := map[string]any{"credentials_error": true}; _ = m }`, nil},
+		{"struct tag", "type M struct { C bool `bun:\"credentials_error\"` }", nil},
+		{"comment", "// last_fetched_at\nfunc f() {}", nil},
+		{"longer name", `func f() { q.Where("last_fetched_at_x") }`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			for _, use := range matchingLiterals(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n", healthLiteral) {
+				got = append(got, use.fn)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("uses in %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

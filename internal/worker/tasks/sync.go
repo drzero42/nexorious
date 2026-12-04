@@ -24,6 +24,7 @@ import (
 	"github.com/drzero42/nexorious/internal/services/matching"
 	"github.com/drzero42/nexorious/internal/services/platformresolution"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
+	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
 
@@ -298,21 +299,17 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		return ctx.Err()
 	}
 
-	// Mark the dispatch done, with last_synced_at, last_fetched_at and the
-	// cleared credentials flag as this sync's own writes, after sync.recovered when
-	// this fetch ends an outage. The module then evaluates completion (an empty
-	// library completes here).
+	// Mark the dispatch done, recording the fetch (last_synced_at,
+	// last_fetched_at and the cleared credentials flag) as this sync's own
+	// write, with sync.recovered when this fetch ends an outage. The module
+	// then evaluates completion (an empty library completes here).
 	return exitOrRetry(ctx, w.LC.MarkDispatched(ctx, p.JobID, rj.ID, joblifecycle.Dispatched{
 		Own: func(ctx context.Context, tx bun.Tx) error {
-			if err := emitSyncRecovered(ctx, tx, p); err != nil {
+			endedOutage, err := storefront.RecordFetch(ctx, tx, p.UserID, p.Storefront, p.JobID, time.Now().UTC())
+			if err != nil || !endedOutage {
 				return err
 			}
-			now := time.Now().UTC()
-			_, err := tx.NewRaw(
-				`UPDATE user_sync_configs SET last_synced_at = ?, last_fetched_at = ?, credentials_error = false, updated_at = now() WHERE user_id = ? AND storefront = ?`,
-				now, now, p.UserID, p.Storefront,
-			).Exec(ctx)
-			return err
+			return emitSyncRecovered(ctx, tx, p)
 		},
 	}))
 }
@@ -397,7 +394,7 @@ func fetchFailure(storefront string, err error) jobfailure.Reason {
 }
 
 // failCredentials fails the sync for a credentials failure. The
-// credentials_error flag is set in Fail's transaction, so a refused Fail
+// credentials flag is set in Fail's transaction, so a refused Fail
 // leaves it alone. A failure bound to one stored sign-in (#1347) sets it only
 // while that sign-in is still stored; the effect notifies only when this
 // failure set the flag on a store that was healthy (priorErr false).
@@ -405,43 +402,12 @@ func (w *DispatchSyncWorker) failCredentials(ctx context.Context, rj *river.Job[
 	var bound *CredentialsErrorFor
 	errors.As(cause, &bound)
 	return w.fail(ctx, rj, jobfailure.StorefrontCredentialsRejected, func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-		flagged, err := flagCredentialsError(ctx, tx, rj.Args, bound)
+		flagged, err := storefront.RecordCredentialsFailure(ctx, tx, rj.Args.UserID, rj.Args.Storefront, bound)
 		if err != nil {
-			return nil, fmt.Errorf("flag credentials_error: %w", err)
+			return nil, err
 		}
 		return json.Marshal(syncFailure{Credentials: true, Notify: flagged && !priorErr})
 	})
-}
-
-// credentialsErrorMessage is the error_message of a sync Job failed by a
-// credentials failure.
-var credentialsErrorMessage = jobfailure.StorefrontCredentialsRejected.Message
-
-// flagCredentialsError sets credentials_error for the sync's store. A failure
-// bound to the sign-in the sync loaded flags the store only while that
-// sign-in is still stored, checked in the same UPDATE; flagged is false when
-// it is not (the user reconnected during the sync).
-func flagCredentialsError(ctx context.Context, db bun.IDB, p DispatchSyncArgs, bound *CredentialsErrorFor) (flagged bool, err error) {
-	query := `UPDATE user_sync_configs SET credentials_error = true, updated_at = now() WHERE user_id = ? AND storefront = ?`
-	args := []any{p.UserID, p.Storefront}
-	if bound != nil {
-		if bound.Credentials == nil {
-			query += ` AND storefront_credentials IS NULL`
-		} else {
-			query += ` AND storefront_credentials = ?`
-			args = append(args, *bound.Credentials)
-		}
-	}
-	res, err := db.NewRaw(query, args...).Exec(ctx)
-	if err != nil {
-		return false, err
-	}
-	if bound != nil {
-		if n, _ := res.RowsAffected(); n == 0 { //nolint:errcheck // RowsAffected never errors for this driver; 0 also reads as "replaced"
-			return false, nil
-		}
-	}
-	return true, nil
 }
 
 // ── IGDBMatchWorker — Stage 2 ─────────────────────────────────────────────────
