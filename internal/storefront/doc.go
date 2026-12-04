@@ -4,8 +4,7 @@
 // The stored value is the interface between "connect" and "sync". This
 // package defines it once per storefront and is the one place it is
 // encrypted and decrypted. guard_test.go fails on a string literal naming the
-// column in non-test code outside this package; the one exception is the
-// sync worker's flagCredentialsError, a storefront health write (#1410).
+// column in non-test code outside this package.
 //
 // The stored shapes:
 //
@@ -42,6 +41,20 @@
 // Below that, Connections stores and loads the stored sign-in. Store also
 // clears credentials_error, so a reconnect heals a sign-in a sync found
 // expired. Load hands back the sign-in decrypted.
+//
+// The package also owns a Connection's health (health.go): whether a sync
+// flagged its stored sign-in (credentials_error), whether the store is in an
+// outage, and whether its scheduled syncs back off. Health is derived from
+// the store's failed sync Jobs since its last successful fetch
+// (last_fetched_at), with no state of its own. The sync worker records a
+// fetch (RecordFetch) or a credentials failure (RecordCredentialsFailure)
+// inside its own transaction, and asks whether an outage was already notified
+// (OutageAlreadyNotified); the scheduler asks whether to back off (Backoff).
+// The two rules differ on purpose: back-off counts credentials failures, the
+// outage rule does not, since those send their own notice. A credentials
+// failure is recognised by its Job's error code. guard_test.go fails on a
+// string literal naming last_fetched_at, or credentials_error other than as
+// the bare JSON key, in non-test code outside this package.
 //
 // A registry holds one definition per storefront, in the order the sync API
 // lists them (Slugs). Through it, Connections.AdapterFactory builds a

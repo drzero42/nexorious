@@ -88,9 +88,7 @@ var (
 
 // The fixed failure messages.
 var (
-	SyncConfigMissing = fixed("sync_config_missing", "no sync config found")
-	// Compared in SQL (internal/worker/tasks/sync_lifecycle.go): the text
-	// must not change.
+	SyncConfigMissing             = fixed("sync_config_missing", "no sync config found")
 	StorefrontCredentialsRejected = fixed("storefront_credentials_rejected", "credentials error")
 	// The sync item's game is gone; the same text as externalgame.ErrNotFound.
 	ExternalGameNotFound = ExternalGameRemoved.Of("external game not found")

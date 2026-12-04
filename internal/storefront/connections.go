@@ -60,8 +60,7 @@ func (c *Connections) Store(ctx context.Context, userID, storefront string, cred
 		CreatedAt:             now,
 		UpdatedAt:             now,
 	}
-	// credentials_error belongs to storefront health (#1410); until that has
-	// an owner, connecting clears it here.
+	// A reconnect heals a sign-in a sync flagged (health.go).
 	_, err = c.db.NewInsert().Model(row).
 		On("CONFLICT (user_id, storefront) DO UPDATE SET storefront_credentials = EXCLUDED.storefront_credentials, credentials_error = false, updated_at = EXCLUDED.updated_at").
 		Exec(ctx)
