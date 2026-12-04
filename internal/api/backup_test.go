@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -21,8 +22,70 @@ import (
 
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/backup"
+	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/migrate"
 )
+
+// testServerVersion is the shared test server's version.
+func testServerVersion(t *testing.T) nexdb.ServerVersion {
+	t.Helper()
+	v, err := nexdb.ReadServerVersion(context.Background(), testDB)
+	if err != nil {
+		t.Fatalf("read server version: %v", err)
+	}
+	return v
+}
+
+// useMatchingClient makes the test server's major version have a usable
+// client, so a handler gets past its client check whatever is installed. The
+// client is never run: a test that loads a dump uses the backup package's.
+func useMatchingClient(t *testing.T) {
+	t.Helper()
+	major := testServerVersion(t).Major()
+	t.Cleanup(backup.OverrideClients(backup.Client{Dir: "/nonexistent/pg" + fmt.Sprint(major),
+		Version: backup.ClientVersion{Major: major, Minor: 99}}))
+}
+
+// useNoMatchingClient leaves only a client of a newer major version than the
+// test server, which is never used for it.
+func useNoMatchingClient(t *testing.T) {
+	t.Helper()
+	major := testServerVersion(t).Major() + 1
+	t.Cleanup(backup.OverrideClients(backup.Client{Dir: "/opt/pg" + fmt.Sprint(major) + "/bin",
+		Version: backup.ClientVersion{Major: major, Minor: 0}}))
+}
+
+// assertNoClientRefusal checks an answer refusing for want of a client: the
+// admin's names the server's version and the clients found, the setup zone's
+// names neither.
+func assertNoClientRefusal(t *testing.T, rec *httptest.ResponseRecorder, setupZone bool) {
+	t.Helper()
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503: %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %q: %v", rec.Body.String(), err)
+	}
+	server := testServerVersion(t).String()
+	if setupZone {
+		if body.Code != "pg_client_unavailable_setup" {
+			t.Errorf("code = %q, want pg_client_unavailable_setup", body.Code)
+		}
+		if strings.Contains(rec.Body.String(), server) || strings.Contains(rec.Body.String(), "/opt/pg") {
+			t.Errorf("setup-zone refusal names the server version or a client directory: %s", rec.Body.String())
+		}
+		return
+	}
+	if body.Code != "pg_client_unavailable" {
+		t.Errorf("code = %q, want pg_client_unavailable", body.Code)
+	}
+	if !strings.Contains(rec.Body.String(), server) || !strings.Contains(rec.Body.String(), "/opt/pg") {
+		t.Errorf("refusal does not name the server version %s and the clients found: %s", server, rec.Body.String())
+	}
+}
 
 // newTestEchoBackup creates an Echo instance with a real backup service.
 func newTestEchoBackup(t *testing.T, db *bun.DB, svc *backup.Service) interface {
@@ -68,10 +131,7 @@ func writeManifestArchive(t *testing.T, dir, filename, migrationVersion string) 
 // actionable 400 (not a generic "restore failed"), and the database must be left
 // untouched so setup can be retried.
 func TestHandleSetupRestoreFromDisk_PreV0171ShowsMessage(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available — setup restore-from-disk handler returns 503 before validation")
-	}
+	useMatchingClient(t)
 	truncateAllTables(t) // no users → requireNoUsers gate open
 
 	backupDir := t.TempDir()
@@ -222,7 +282,7 @@ func TestHandleUpdateConfig_InvalidCronTime(t *testing.T) {
 
 func TestHandleUpdateConfig_Success(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoBackup(t, testDB, backup.NewService(nil, "", t.TempDir(), t.TempDir(), "0.1.0"))
+	e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-ok")
 
 	body, _ := json.Marshal(map[string]any{
@@ -251,7 +311,7 @@ func TestHandleListBackups_EmptyList(t *testing.T) {
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-list-empty")
 
@@ -280,7 +340,7 @@ func TestHandleDeleteBackup_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-del-notfound")
 
@@ -304,7 +364,7 @@ func TestHandleDeleteBackup_FailureDoesNotLeakCause(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(backupDir, "stuck.tar.gz", "inner"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	svc := backup.NewService(nil, "", backupDir, t.TempDir(), "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, t.TempDir(), "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-del-fail")
 
@@ -333,7 +393,7 @@ func TestHandleDownloadBackup_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-dl-notfound")
 
@@ -352,15 +412,12 @@ func TestHandleDownloadBackup_NotFound(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestHandleRestore_MissingConfirm(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available — handler returns 503 before checking confirm")
-	}
+	useMatchingClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-restore-noconfirm")
 
@@ -376,16 +433,13 @@ func TestHandleRestore_MissingConfirm(t *testing.T) {
 	}
 }
 
-func TestHandleRestore_PsqlUnavailable(t *testing.T) {
-	backup.CheckTools()
-	if backup.PsqlAvailable() {
-		t.Skip("psql is available — cannot test unavailable branch")
-	}
+func TestHandleRestore_NoMatchingClient(t *testing.T) {
+	useNoMatchingClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-restore-nopsql")
 
@@ -396,8 +450,26 @@ func TestHandleRestore_PsqlUnavailable(t *testing.T) {
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("expected 503, got %d", rec.Code)
+	assertNoClientRefusal(t, rec, false)
+}
+
+// The setup-zone restore endpoints refuse without a client too, after their
+// no-users gate and without naming the server version or client directories.
+func TestSetupRestore_NoMatchingClient(t *testing.T) {
+	useNoMatchingClient(t)
+	truncateAllTables(t)
+	svc := backup.NewService(testDB, "", t.TempDir(), "", "0.1.0")
+	e := newTestEchoBackup(t, testDB, svc)
+
+	diskBody, _ := json.Marshal(map[string]string{"filename": "anything.tar.gz"})
+	diskReq := httptest.NewRequest(http.MethodPost, "/api/auth/setup/restore/disk", bytes.NewReader(diskBody))
+	diskReq.Header.Set("Content-Type", "application/json")
+	for name, req := range map[string]*http.Request{"disk": diskReq, "upload": setupUploadRequest(t)} {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+			assertNoClientRefusal(t, rec, true)
+		})
 	}
 }
 
@@ -406,15 +478,12 @@ func TestHandleRestore_PsqlUnavailable(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestHandleRestoreUpload_MissingFile(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available")
-	}
+	useMatchingClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-upload-nofile")
 
@@ -432,16 +501,13 @@ func TestHandleRestoreUpload_MissingFile(t *testing.T) {
 // HandleCreateBackup
 // ---------------------------------------------------------------------------
 
-func TestHandleCreateBackup_PgDumpUnavailable(t *testing.T) {
-	backup.CheckTools()
-	if backup.PgDumpAvailable() {
-		t.Skip("pg_dump is available — cannot test unavailable branch")
-	}
+func TestHandleCreateBackup_NoMatchingClient(t *testing.T) {
+	useNoMatchingClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
+	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-create-nopgdump")
 
@@ -450,9 +516,7 @@ func TestHandleCreateBackup_PgDumpUnavailable(t *testing.T) {
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("expected 503, got %d", rec.Code)
-	}
+	assertNoClientRefusal(t, rec, false)
 }
 
 // ---------------------------------------------------------------------------
@@ -460,10 +524,7 @@ func TestHandleCreateBackup_PgDumpUnavailable(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestHandleSetupRestoreFromDisk_FilenameValidation(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available — handler returns 503 before filename validation")
-	}
+	useMatchingClient(t)
 
 	truncateAllTables(t)
 
@@ -541,13 +602,9 @@ func TestHandleSetupListBackups_RejectsWhenUsersExist(t *testing.T) {
 }
 
 // TestHandleSetupRestoreFromDisk_RejectsWhenUsersExist asserts the disk-restore
-// endpoint's shared requireNoUsers gate. Skipped without psql because the
-// handler runs PsqlAvailable() before requireNoUsers and would 503 first.
+// endpoint's shared requireNoUsers gate.
 func TestHandleSetupRestoreFromDisk_RejectsWhenUsersExist(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available — disk-restore handler returns 503 before requireNoUsers")
-	}
+	useMatchingClient(t)
 
 	truncateAllTables(t)
 
@@ -573,10 +630,7 @@ func TestHandleSetupRestoreFromDisk_RejectsWhenUsersExist(t *testing.T) {
 // endpoint's requireNoUsers gate stops the handler: an unauthenticated caller
 // must not reach the restore once a user exists.
 func TestHandleSetupRestore_RejectsWhenUsersExist(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available — upload-restore handler returns 503 before requireNoUsers")
-	}
+	useMatchingClient(t)
 
 	truncateAllTables(t)
 
@@ -597,7 +651,6 @@ func TestHandleSetupRestore_RejectsWhenUsersExist(t *testing.T) {
 // instead of treating the instance as not yet set up. The table is empty, so
 // only the failed query (cancelled request context) can cause the refusal.
 func TestSetupRestoreGate_FailsClosedWhenUserCountFails(t *testing.T) {
-	backup.CheckTools()
 	truncateAllTables(t)
 
 	svc := backup.NewService(testDB, "", t.TempDir(), "", "0.1.0")
@@ -608,19 +661,15 @@ func TestSetupRestoreGate_FailsClosedWhenUserCountFails(t *testing.T) {
 	diskReq.Header.Set("Content-Type", "application/json")
 
 	cases := []struct {
-		name      string
-		req       *http.Request
-		needsPsql bool
+		name string
+		req  *http.Request
 	}{
-		{"list", httptest.NewRequest(http.MethodGet, "/api/auth/setup/backups", nil), false},
-		{"disk", diskReq, true},
-		{"upload", setupUploadRequest(t), true},
+		{"list", httptest.NewRequest(http.MethodGet, "/api/auth/setup/backups", nil)},
+		{"disk", diskReq},
+		{"upload", setupUploadRequest(t)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.needsPsql && !backup.PsqlAvailable() {
-				t.Skip("psql not available — handler returns 503 before requireNoUsers")
-			}
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
 			rec := httptest.NewRecorder()
@@ -678,7 +727,7 @@ func assertOnlyRefusal(t *testing.T, rec *httptest.ResponseRecorder, want string
 // service lock is held, as it is for the whole of a restore (#1341).
 func TestBackupChangesRefusedWhileLocked(t *testing.T) {
 	truncateAllTables(t)
-	svc := backup.NewService(nil, "", t.TempDir(), t.TempDir(), "0.1.0")
+	svc := backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
 	_, tok := setupAdminUser(t, testDB, e, "backup-locked")
 
@@ -715,10 +764,7 @@ func TestBackupChangesRefusedWhileLocked(t *testing.T) {
 // a stored backup that no longer verifies is the server's (500). Either way
 // the restore was refused before it started, so the server does not restart.
 func TestRestore_DamagedArchiveStatus(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PsqlAvailable() {
-		t.Skip("psql not available — restore handlers return 503 before validation")
-	}
+	useMatchingClient(t)
 	const storedID = "nexorious-backup-20260101-000000-abcdef"
 	junk := []byte("not an archive")
 

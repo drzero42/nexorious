@@ -46,7 +46,7 @@
   # https://devenv.sh/services/
   services.postgres = {
     enable = true;
-    package = pkgs.postgresql_18;
+    package = pkgs.postgresql_19;
     initialDatabases = [{ name = "nexorious"; }];
   };
 

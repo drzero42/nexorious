@@ -40,11 +40,20 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # after it has read the page and decided whether another follows, so a failed
 # last page is accepted and a partial library written as complete. The patch
 # moves that check ahead of reading the page (deploy/docker/nile/).
+#
+# Backup and restore run the pg_dump/psql of the database server's major
+# version (#1402), so the image ships every client this Alpine release
+# packages (17 is in community, 18 and 19 in main) and names their
+# directories in PG_CLIENT_PATH. When Alpine is bumped, update this list, the
+# table in "PostgreSQL versions" (docs/admin-guide.md) and CI's PostgreSQL
+# version (the newest client) together; a dropped client goes in the release
+# notes, as servers of that version lose backups.
 FROM docker.io/library/alpine:3.25 AS runtime-base
 COPY deploy/docker/nile/1.2.0-library-status.patch /tmp/nile-library-status.patch
+ENV PG_CLIENT_PATH=/usr/libexec/postgresql17:/usr/libexec/postgresql18:/usr/libexec/postgresql19
 RUN apk add --no-cache \
       ca-certificates \
-      postgresql18-client \
+      postgresql17-client postgresql18-client postgresql19-client \
       python3 py3-requests py3-filelock \
       py3-protobuf py3-pycryptodome py3-zstandard py3-json5 py3-platformdirs \
  && apk add --no-cache --virtual .pip-tmp py3-pip py3-setuptools patch \

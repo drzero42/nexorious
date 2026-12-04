@@ -190,14 +190,18 @@ func (h *BackupHandler) HandleListBackups(c *echo.Context) error {
 
 // HandleCreateBackup creates a manual backup (POST /api/admin/backups).
 func (h *BackupHandler) HandleCreateBackup(c *echo.Context) error {
-	if !backup.PgDumpAvailable() {
-		return apierror.New(apierror.PgDumpMissing).InErrorField()
+	if ok, err := h.requireClient(c, false); !ok {
+		return err
 	}
 
 	id, err := h.svc.CreateBackup("manual")
 	if err != nil {
 		if errors.Is(err, backup.ErrOperationInProgress) {
 			return apierror.New(apierror.BackupAlreadyRunning).InErrorField()
+		}
+		var noClient *backup.NoClientError
+		if errors.As(err, &noClient) {
+			return noClient.Coded().InErrorField()
 		}
 		slog.ErrorContext(c.Request().Context(), "backup creation failed", logging.KeyErr, err)
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "backup failed"})
@@ -252,8 +256,8 @@ func (h *BackupHandler) HandleDownloadBackup(c *echo.Context) error {
 
 // HandleRestore restores from an existing backup (POST /api/admin/backups/:id/restore).
 func (h *BackupHandler) HandleRestore(c *echo.Context) error {
-	if !backup.PsqlAvailable() {
-		return apierror.New(apierror.PsqlMissing).InErrorField()
+	if ok, err := h.requireClient(c, false); !ok {
+		return err
 	}
 
 	var req struct {
@@ -270,8 +274,8 @@ func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 
 // HandleRestoreUpload restores from an uploaded file (POST /api/admin/backups/restore/upload).
 func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
-	if !backup.PsqlAvailable() {
-		return apierror.New(apierror.PsqlMissing).InErrorField()
+	if ok, err := h.requireClient(c, false); !ok {
+		return err
 	}
 
 	file, err := c.FormFile("file")
@@ -332,13 +336,35 @@ func (h *BackupHandler) requireNoUsers(c *echo.Context) (ok bool, err error) {
 	return true, nil
 }
 
+// requireClient answers before a backup or restore reads anything when there
+// is no usable client for the database server, so an admin does not upload a
+// whole archive to hear it. It reports whether the handler may continue, the
+// way requireNoUsers does. The setup zone is unauthenticated: there the
+// refusal names neither the server's version nor client directories.
+func (h *BackupHandler) requireClient(c *echo.Context, setupZone bool) (ok bool, err error) {
+	ctx := c.Request().Context()
+	_, err = h.svc.Client(ctx)
+	if err == nil {
+		return true, nil
+	}
+	var noClient *backup.NoClientError
+	switch {
+	case errors.As(err, &noClient) && setupZone:
+		return false, apierror.New(apierror.PgClientUnavailableSetup).InErrorField()
+	case errors.As(err, &noClient):
+		return false, noClient.Coded().InErrorField()
+	default:
+		logDBError(ctx, "backup: read the database server's version", err)
+		return false, c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "could not read the database server's version; try again"})
+	}
+}
+
 // HandleSetupRestore handles restore during initial setup (POST /api/auth/setup/restore).
 func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
-	if !backup.PsqlAvailable() {
-		return apierror.New(apierror.PsqlMissing).InErrorField()
-	}
-
 	if ok, err := h.requireNoUsers(c); !ok {
+		return err
+	}
+	if ok, err := h.requireClient(c, true); !ok {
 		return err
 	}
 
@@ -457,11 +483,10 @@ func (h *BackupHandler) HandleSetupListBackups(c *echo.Context) error {
 // like a regular file; the manifest validation that follows bounds disclosure
 // to "is this a valid Nexorious archive", not arbitrary read.
 func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
-	if !backup.PsqlAvailable() {
-		return apierror.New(apierror.PsqlMissing).InErrorField()
-	}
-
 	if ok, err := h.requireNoUsers(c); !ok {
+		return err
+	}
+	if ok, err := h.requireClient(c, true); !ok {
 		return err
 	}
 
@@ -565,6 +590,8 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	status, msg := http.StatusInternalServerError, "restore failed"
 	var coded *apierror.Error
 	var incompat *backup.IncompatibleBackupError
+	var noClient *backup.NoClientError
+	var newerDump *backup.NewerDumpError
 	switch {
 	case errors.Is(err, backup.ErrOperationInProgress):
 		coded = apierror.New(apierror.BackupAlreadyRunning)
@@ -592,8 +619,15 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		status, msg = http.StatusForbidden, backup.ErrSetupNotPending.Error()
 	case errors.Is(err, backup.ErrSetupCheckFailed):
 		status, msg = http.StatusServiceUnavailable, "could not verify that setup is still pending; try again"
-	case errors.Is(err, backup.ErrPgDumpUnavailable):
-		coded = apierror.New(apierror.PgDumpMissingRestore)
+	case errors.As(err, &noClient) && setupZone:
+		coded = apierror.New(apierror.PgClientUnavailableSetup)
+	case errors.As(err, &noClient):
+		coded = noClient.Coded()
+	// Two major version numbers reveal nothing worth hiding, so the setup zone
+	// is told too.
+	case errors.As(err, &newerDump):
+		slog.ErrorContext(ctx, "restore failed: the backup was made by a newer pg_dump than the server", "backup_id", res.BackupID, logging.KeyErr, err)
+		coded = newerDump.Coded()
 	case errors.Is(err, backup.ErrBackgroundStillRunning):
 		coded = apierror.New(apierror.RestoreBackgroundBusy)
 	default:

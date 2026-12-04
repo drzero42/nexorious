@@ -32,7 +32,7 @@ var dbSeq atomic.Int32
 func TestMain(m *testing.M) {
 	ctx := context.Background()
 	ctr, err := tcpostgres.Run(ctx,
-		"postgres:18-alpine",
+		"postgres:19-alpine",
 		tcpostgres.WithDatabase("postgres_admin"),
 		tcpostgres.WithUsername("nexorious"),
 		tcpostgres.WithPassword("admin-pw"),

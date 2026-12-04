@@ -167,10 +167,9 @@ cnpg:
   enabled: false
   # -- Number of PostgreSQL instances (1 primary + N-1 replicas).
   instances: 1
-  # -- PostgreSQL image. Pinned to the major version the nexorious image's
-  # -- pg_dump client supports: backups fail if the server is newer than the
-  # -- client. Don't move to a newer major until the nexorious image ships
-  # -- that client.
+  # -- PostgreSQL image, pinned rather than left to the operator's default.
+  # -- Backup and restore work only on a server major version the nexorious
+  # -- image ships a client for; see "PostgreSQL versions" in docs/admin-guide.md.
   imageName: ghcr.io/cloudnative-pg/postgresql:18
   storage:
     # -- Size of each instance's data volume.

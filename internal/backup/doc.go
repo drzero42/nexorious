@@ -1,9 +1,18 @@
 // Package backup creates, lists, deletes and restores backups. A backup is a
 // tar.gz archive with a plain-SQL pg_dump of the database, the cover art and a
-// manifest.json recording the migration version and checksums. pg_dump and
-// psql are external tools (CheckTools at startup); without them backup or
-// restore is unavailable. The dump leaves out River's queue rows and the
-// restore marker: they describe the running instance, not its data.
+// manifest.json recording the migration version and checksums. The dump leaves
+// out River's queue rows and the restore marker: they describe the running
+// instance, not its data.
+//
+// pg_dump and psql are external tools, and only those of the database server's
+// major version are used, never another (#1402). DiscoverClients finds pairs
+// in PG_CLIENT_PATH, the distro locations and PATH, in that order, the first
+// of each major winning; ClientFor reads the server's version on every call
+// and returns its Client or a *NoClientError, searching again at most once a
+// minute while there is none. A psql below the \restrict minimum counts as
+// none. A restore resolves its client before writing the marker, and a load
+// of a dump from a newer pg_dump than the server that fails is a
+// *NewerDumpError.
 //
 // Service runs every backup, deletion, retention run and restore under one
 // lock, and a second operation started meanwhile gets ErrOperationInProgress;

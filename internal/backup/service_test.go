@@ -136,10 +136,7 @@ func createDirTarGz(t *testing.T, dir string) string {
 }
 
 func TestCreateBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -175,10 +172,7 @@ func TestCreateBackup(t *testing.T) {
 }
 
 func TestListBackups(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -209,10 +203,7 @@ func TestListBackups(t *testing.T) {
 }
 
 func TestDeleteBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -276,10 +267,7 @@ func insertUser(t *testing.T, id string) {
 }
 
 func TestRestoreBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() || !backup.PsqlAvailable() {
-		t.Skip("pg_dump or psql not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
@@ -322,10 +310,7 @@ func TestRestoreBackup(t *testing.T) {
 // second) and overwrite it, so the restore loaded the live database instead
 // of the upload and reported success.
 func TestRestoreFromUpload_WithPreRestoreBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() || !backup.PsqlAvailable() {
-		t.Skip("pg_dump or psql not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
@@ -615,10 +600,7 @@ func TestListBackups_EmptyDir(t *testing.T) {
 // TestApplyRetention_CountMode exercises the count-based retention path
 // when count threshold is zero (delete everything).
 func TestApplyRetention_CountZero(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -656,10 +638,7 @@ func TestApplyRetention_CountZero(t *testing.T) {
 // TestCreateBackup_NoCoverArtDir exercises the copyDir path where the cover_art
 // source directory does not exist (returns 0, 0, nil without error).
 func TestCreateBackup_NoCoverArtDir(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -899,10 +878,7 @@ func TestValidateArchive_CoverArtChecksumMismatch(t *testing.T) {
 
 // TestValidateArchive_WithRealArchive exercises the checksum verification path.
 func TestValidateArchive_WithRealArchive(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB

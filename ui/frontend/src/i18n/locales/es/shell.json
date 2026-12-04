@@ -18,7 +18,8 @@
   "banners": {
     "igdbNotConfigured": "<strong>IGDB no está configurado</strong>: la búsqueda de juegos y la actualización programada de metadatos no están disponibles. Un administrador debe definir <code>IGDB_CLIENT_ID</code> e <code>IGDB_CLIENT_SECRET</code>.",
     "igdbInvalidCredentials": "<strong>Las credenciales de IGDB no son válidas</strong>: la búsqueda de juegos y la actualización programada de metadatos no están disponibles. Un administrador debe comprobar que <code>IGDB_CLIENT_ID</code> e <code>IGDB_CLIENT_SECRET</code> son correctos.",
-    "dbRolePrivileged": "<strong>El rol de la base de datos es un superusuario</strong>: Nexorious se conecta a PostgreSQL como <code>{{role}}</code>, que puede ejecutar programas en el servidor de la base de datos, así que restaurar un archivo de copia de seguridad manipulado podría ejecutar comandos allí. <fix>Cómo solucionarlo</fix>"
+    "dbRolePrivileged": "<strong>El rol de la base de datos es un superusuario</strong>: Nexorious se conecta a PostgreSQL como <code>{{role}}</code>, que puede ejecutar programas en el servidor de la base de datos, así que restaurar un archivo de copia de seguridad manipulado podría ejecutar comandos allí. <fix>Cómo solucionarlo</fix>",
+    "pgClientMissing": "<strong>Las copias de seguridad fallarán</strong>: el servidor de la base de datos usa PostgreSQL {{server}} y no hay herramientas cliente utilizables para él; las copias de seguridad y la restauración necesitan pg_dump y psql {{needed}}. Encontradas: {{found}}. <fix>Cómo solucionarlo</fix>"
   },
   "nav": {
     "dashboard": "Panel",

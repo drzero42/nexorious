@@ -3,7 +3,7 @@
 # that the env conffile edits and the generated key are preserved.
 #
 # Usage: smoke-test.sh <deb|rpm> <path-to-package>
-# Intended to run as root inside a clean debian:13 or rockylinux:9 container.
+# Intended to run as root inside a clean debian:13 or rockylinux:10 container.
 set -euo pipefail
 
 PKG_TYPE="$1"

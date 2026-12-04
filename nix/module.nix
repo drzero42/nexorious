@@ -52,6 +52,28 @@ in
         default = "nexorious";
         description = "PostgreSQL database name. Used when `database.createLocally` is `true`.";
       };
+
+      clientPackage = mkOption {
+        type = types.package;
+        default =
+          if cfg.database.createLocally
+          then config.services.postgresql.package
+          else pkgs.postgresql_18;
+        defaultText = literalExpression ''
+          if config.services.nexorious.database.createLocally
+          then config.services.postgresql.package
+          else pkgs.postgresql_18
+        '';
+        description = ''
+          PostgreSQL package whose `pg_dump` and `psql` back up and restore
+          the database. They must be of the database server's major version.
+          With `database.createLocally` it follows the local server
+          (`services.postgresql.package`, PostgreSQL 18 unless you set it);
+          with an external database, set it to the server's version, e.g.
+          `pkgs.postgresql_17`.
+        '';
+        example = literalExpression "pkgs.postgresql_17";
+      };
     };
 
     storagePath = mkOption {
@@ -154,7 +176,9 @@ in
 
     services.postgresql = mkIf cfg.database.createLocally {
       enable = true;
-      package = pkgs.postgresql_18;
+      # 18 unless the admin sets services.postgresql.package. Not mkDefault:
+      # nixpkgs sets that from stateVersion itself, and the two would clash.
+      package = lib.mkOverride 900 pkgs.postgresql_18;
       ensureUsers = [
         {
           name = "nexorious";
@@ -185,6 +209,8 @@ in
         WORKER_COUNT       = toString cfg.workerCount;
         MCP_ENABLED        = lib.boolToString cfg.mcp.enable;
         LEGENDARY_WORK_DIR = "/var/lib/nexorious/legendary";
+        # Searched before the package's own client on PATH (#1402).
+        PG_CLIENT_PATH     = "${cfg.database.clientPackage}/bin";
       }
       // optionalAttrs cfg.database.createLocally {
         # bun's pgdriver uses the `host` value verbatim as the socket address (it

@@ -118,3 +118,32 @@ func TestWriteRestoreResponse_IncompatibleWithoutReasonIsUnexpected(t *testing.T
 		t.Errorf("status %d body %s, want 500 restore failed", rec.Code, rec.Body.String())
 	}
 }
+
+// A load that failed because the backup came from a newer pg_dump than the
+// server is explained with both versions, in the setup zone too, and keeps
+// the restore fields.
+func TestWriteRestoreResponse_NewerDump(t *testing.T) {
+	cause := fmt.Errorf("restore failed: %w (rolled back to pre-restore backup p-1)",
+		&backup.NewerDumpError{Dump: backup.ClientVersion{Major: 18, Minor: 7}, Server: 160013, Err: errors.New("psql: unrecognized configuration parameter")})
+	for _, source := range []restoreSource{restoreStored, restoreSetupUpload} {
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), rec)
+		res := backup.RestoreResult{BackupID: "b-1", Restarting: true, RolledBack: source == restoreStored}
+		if err := writeRestoreResponse(c, res, cause, source); err != nil {
+			t.Fatalf("write response: %v", err)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode %q: %v", rec.Body.String(), err)
+		}
+		if body["code"] != "backup_from_newer_postgres" || body["restarting"] != true {
+			t.Errorf("source %d: body = %v, want code backup_from_newer_postgres and restarting", source, body)
+		}
+		if msg, _ := body["error"].(string); !strings.Contains(msg, "18.7") || !strings.Contains(msg, "16.13") {
+			t.Errorf("source %d: error = %q, want both versions", source, msg)
+		}
+		if strings.Contains(rec.Body.String(), "unrecognized") {
+			t.Errorf("source %d: body leaks psql output: %s", source, rec.Body.String())
+		}
+	}
+}
