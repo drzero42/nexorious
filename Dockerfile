@@ -40,7 +40,7 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # after it has read the page and decided whether another follows, so a failed
 # last page is accepted and a partial library written as complete. The patch
 # moves that check ahead of reading the page (deploy/docker/nile/).
-FROM docker.io/library/alpine:3.24 AS runtime-base
+FROM docker.io/library/alpine:3.25 AS runtime-base
 COPY deploy/docker/nile/1.2.0-library-status.patch /tmp/nile-library-status.patch
 RUN apk add --no-cache \
       ca-certificates \
