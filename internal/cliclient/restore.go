@@ -143,6 +143,9 @@ type HealthInfo struct {
 	// RestoreInProgress is true from the start of a restore until the process
 	// is replaced.
 	RestoreInProgress bool `json:"restore_in_progress"`
+	// PostgresVersion is the database server's PostgreSQL version, reported
+	// only when Status is db_version_unsupported.
+	PostgresVersion string `json:"postgres_version"`
 }
 
 // HealthInfo reads GET /health.

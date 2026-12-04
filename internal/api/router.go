@@ -150,13 +150,15 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 
 	registerObservabilityMiddleware(e)
 
-	// Gate 1: DB unavailable or a restore that did not finish — redirect
-	// everything except /db-error, /health, /metrics, and /static/app.css.
-	// Restore-failed must be here, not in Gate 2, which lets /migrate through.
+	// Gate 1: DB unavailable, a restore that did not finish or a database
+	// server too old to run on — redirect everything except /db-error,
+	// /health, /metrics, and /static/app.css. Restore-failed and
+	// version-unsupported must be here, not in Gate 2, which lets /migrate
+	// through.
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			state := migrator.State()
-			if state == migrate.AppStateDBUnavailable || state == migrate.AppStateRestoreFailed {
+			if state.StopsAtDBError() {
 				path := c.Request().URL.Path
 				if path == "/db-error" || path == "/health" || path == "/metrics" || path == "/static/app.css" {
 					return next(c)
@@ -175,7 +177,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			state := migrator.State()
-			if state != migrate.AppStateReady && state != migrate.AppStateDBUnavailable && state != migrate.AppStateRestoreFailed {
+			if state != migrate.AppStateReady && !state.StopsAtDBError() {
 				path := c.Request().URL.Path
 				if strings.HasPrefix(path, "/migrate") || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/health" || path == "/metrics" || path == "/static/app.css" ||
@@ -251,14 +253,19 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		if state != migrate.AppStateReady {
 			status = state.String()
 		}
-		return c.JSON(http.StatusOK, map[string]any{
+		body := map[string]any{
 			"status":           status,
 			"igdb_status":      igdbStatus,
 			"backup_available": backup.PgDumpAvailable() && backup.PsqlAvailable(),
 			"instance_id":      instanceID,
 			// Maintenance mode is switched on by a restore and only by a restore.
 			"restore_in_progress": maint.IsMaintenanceMode(),
-		})
+		}
+		if state == migrate.AppStateDBVersionUnsupported {
+			// nexctl names it: every /api route answers 503 in this state.
+			body["postgres_version"] = migrator.ServerVersion().String()
+		}
+		return c.JSON(http.StatusOK, body)
 	})
 
 	// Prometheus metrics — unauthenticated and always-on when enabled. Mounted

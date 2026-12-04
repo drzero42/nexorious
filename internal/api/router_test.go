@@ -731,3 +731,50 @@ func TestRestoreFailed_Gate(t *testing.T) {
 		t.Errorf("/health: got %d status=%v, want 200 restore_failed", health.Code, body["status"])
 	}
 }
+
+// A database server older than PostgreSQL 15 is held in the first gate like a
+// restore that did not finish (#1625). The page names the server's version and
+// does not reload itself, and /health reports the version for nexctl.
+func TestDBVersionUnsupported_Gate(t *testing.T) {
+	m := migrate.NewMigratorForTest(migrate.AppStateDBVersionUnsupported)
+	m.SetServerVersionForTest(140025)
+	e := api.New(testEncrypter, testCfg(), m, nil, "", nil, nil, "dev", "unknown", nil)
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+
+	for _, path := range []string{"/api/games", "/api/migrate/status"} {
+		rec := get(path)
+		var body map[string]string
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != http.StatusServiceUnavailable || body["app_state"] != "db_version_unsupported" {
+			t.Errorf("%s: got %d %v, want 503 app_state=db_version_unsupported", path, rec.Code, body)
+		}
+	}
+	for _, path := range []string{"/migrate", "/", "/setup"} {
+		rec := get(path)
+		if loc := rec.Header().Get("Location"); rec.Code != http.StatusFound || !strings.HasPrefix(loc, "/db-error") {
+			t.Errorf("%s: got %d to %q, want a redirect to /db-error", path, rec.Code, loc)
+		}
+	}
+
+	page := get("/db-error")
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "PostgreSQL 14.25") ||
+		!strings.Contains(page.Body.String(), "PostgreSQL 14 or older") {
+		t.Errorf("/db-error: got %d, want the page naming PostgreSQL 14.25:\n%s", page.Code, page.Body.String())
+	}
+	if strings.Contains(page.Body.String(), "location.reload") {
+		t.Error("/db-error reloads itself in db_version_unsupported")
+	}
+
+	health := get("/health")
+	var body map[string]any
+	if err := json.Unmarshal(health.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if health.Code != http.StatusOK || body["status"] != "db_version_unsupported" || body["postgres_version"] != "14.25" {
+		t.Errorf("/health: got %d %v, want 200 db_version_unsupported with postgres_version 14.25", health.Code, body)
+	}
+}

@@ -165,3 +165,19 @@ func TestRunMigrateAndWaitCancelledDuringPoll(t *testing.T) {
 		t.Fatalf("returned after %s, want before the %s poll interval elapsed", d, migratePollInterval)
 	}
 }
+
+// A server whose database runs a PostgreSQL version Nexorious does not run on
+// fails the preflight naming that version (#1625).
+func TestPreflightNamesUnsupportedPostgresVersion(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "db_version_unsupported", "postgres_version": "14.25"})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	err := Preflight(t.Context(), &bytes.Buffer{}, cliclient.New(srv.URL), srv.URL)
+	if err == nil || !strings.Contains(err.Error(), "PostgreSQL 14.25") {
+		t.Fatalf("Preflight: err = %v, want one naming PostgreSQL 14.25", err)
+	}
+}

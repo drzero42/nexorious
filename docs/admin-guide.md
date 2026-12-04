@@ -10,6 +10,12 @@ Administration in Nexorious comes in two parts: an **admin section** in the web 
 
 Nexorious is a single binary with the web interface built in, run alongside a PostgreSQL database. Whichever way you deploy it, the server needs a database it can reach and the [configuration](#configuration) below, and it serves HTTP on port 8000 by default. The schema is brought up to date by a migration step that's separate from the running server — some deployments run it for you (the Helm chart does, by default), and otherwise you run it once yourself; see [First run](#first-run).
 
+**PostgreSQL version.** Nexorious does not start on PostgreSQL 14 or older. PostgreSQL 16, 17 and 18 are the officially supported versions; PostgreSQL 15 runs but is not officially supported. The databases the Docker Compose file and the Helm chart bring along run PostgreSQL 18.
+
+On an older server Nexorious creates nothing in the database, with or without `serve --migrate`. The server shows a **PostgreSQL Version Not Supported** page naming the server's version, and `/health` reports the status `db_version_unsupported`. `nexorious migrate` exits with an error naming the version, which on Helm keeps the pod in its init phase (see [When a restore did not finish](#when-a-restore-did-not-finish) for where to look). `nexorious migrate status` prints `state=db_version_unsupported` and the version, and changes nothing. Upgrade the database server to PostgreSQL 15 or newer; a running server notices within seconds, without a restart, and then offers the migration page. A server started with `serve --migrate` does not migrate at that point: run the migrations from the page, or restart it.
+
+A database that an earlier Nexorious release tried to migrate on PostgreSQL 14 or older may be left with its first migration recorded as applied although none of its tables exist. Upgrade the server first, then drop and recreate the database; see [A database left with false migration entries](#a-database-left-with-false-migration-entries).
+
 Pick the option that fits your environment.
 
 ### Docker Compose
@@ -448,7 +454,9 @@ A restore records its progress in the database, in a table of its own, `nexoriou
 
 - The server shows a **Restore Did Not Finish** page naming the backup that was being restored and the pre-restore backup, if one was taken. `/health` reports the status `restore_failed`. Every other page and API route is refused, the migration page included.
 - The server does not migrate the database and does not start background work, with or without `serve --migrate`.
-- `nexorious migrate` exits with an error naming the marker. On Helm, which runs it in an init container, the pod therefore stays in its init phase and the page is never served: look at the init container's log. `nexorious migrate status` prints `state=restore_failed` and changes nothing.
+- `nexorious migrate` exits with an error naming the marker. `nexorious migrate status` prints `state=restore_failed` and changes nothing.
+
+> **On Helm, the reason is in the init container's log.** The chart runs `nexorious migrate` in its `migrate` init container. When it refuses, after a restore that did not finish or on a [PostgreSQL version Nexorious does not run on](#deploying-nexorious), the pod stays in its init phase and the server's error page is never served: look at the init container's log (`kubectl logs <pod> -c migrate`).
 
 To recover, connect to the database with `psql` as the role in `DATABASE_URL` and look at the row:
 

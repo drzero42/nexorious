@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -13,8 +14,11 @@ import (
 	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/rivermigrate"
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
+	"github.com/uptrace/bun/driver/pgdriver"
 	bunmigrate "github.com/uptrace/bun/migrate"
 
+	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/restoremarker"
@@ -34,6 +38,10 @@ const (
 	// finish (#1341). The public schema may be half-loaded, so nothing
 	// migrates it or starts River on it. Recovery is manual (admin guide).
 	AppStateRestoreFailed
+	// AppStateDBVersionUnsupported: the database server is older than
+	// nexdb.MinServerVersion (#1625). Nothing is created in the database; the
+	// probe leaves the state once the server reports a supported version.
+	AppStateDBVersionUnsupported
 )
 
 func (s AppState) String() string {
@@ -54,9 +62,18 @@ func (s AppState) String() string {
 		return "migration_refused"
 	case AppStateRestoreFailed:
 		return "restore_failed"
+	case AppStateDBVersionUnsupported:
+		return "db_version_unsupported"
 	default:
 		return "unknown"
 	}
+}
+
+// StopsAtDBError reports whether s holds every route but /db-error and the
+// probes (request gate 1 in internal/api): the database is unavailable, a
+// restore did not finish, or the database server is too old to run on.
+func (s AppState) StopsAtDBError() bool {
+	return s == AppStateDBUnavailable || s == AppStateRestoreFailed || s == AppStateDBVersionUnsupported
 }
 
 type Migrator struct {
@@ -76,6 +93,8 @@ type Migrator struct {
 	lastError         atomic.Value // string; "" or absent means no failure recorded
 	unavailableReason atomic.Value // string; why determineState stored DBUnavailable itself
 	restoreMarker     atomic.Pointer[restoremarker.Marker]
+	serverVersion     atomic.Int64 // nexdb.ServerVersion as last read; 0 before the first read
+	readVersion       func(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error)
 }
 
 // NewMigrator builds the Migrator for the application's database db. db
@@ -93,13 +112,49 @@ func NewMigrator(db *bun.DB, runDSN string) *Migrator {
 // so tests can register a synthetic migration (a post-baseline one for the
 // adopt-then-catch-up path, a failing or a slow one).
 func NewMigratorWithMigrations(db *bun.DB, runDSN string, set *bunmigrate.Migrations) *Migrator {
-	return &Migrator{db: db, runDSN: runDSN, migrationSet: set}
+	return &Migrator{db: db, runDSN: runDSN, migrationSet: set, readVersion: nexdb.ReadServerVersion}
+}
+
+// SetServerVersionReaderForTest replaces how the server version is read, so a
+// test can pose as a server it does not have.
+func (mg *Migrator) SetServerVersionReaderForTest(read func(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error)) {
+	mg.readVersion = read
+}
+
+// SetServerVersionForTest records v as the server version last read.
+func (mg *Migrator) SetServerVersionForTest(v nexdb.ServerVersion) {
+	mg.serverVersion.Store(int64(v))
+}
+
+// ServerVersion is the database server's version as last read by
+// determineState or the probe, or 0 before the first read.
+func (mg *Migrator) ServerVersion() nexdb.ServerVersion {
+	return nexdb.ServerVersion(mg.serverVersion.Load())
+}
+
+// UnsupportedVersionError is the refusal for a server older than
+// nexdb.MinServerVersion, naming its version.
+func (mg *Migrator) UnsupportedVersionError() error {
+	return errors.New(nexdb.UnsupportedServerMessage(mg.ServerVersion()))
+}
+
+// readServerVersion reads the server version on q and records it.
+func (mg *Migrator) readServerVersion(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error) {
+	v, err := mg.readVersion(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	mg.serverVersion.Store(int64(v))
+	return v, nil
 }
 
 // determineState computes the app state from the database and stores it. It is
-// the one place the state is computed, so the restore marker (#1341) is read
-// here and every caller gets it:
+// the one place the state is computed, so the server version (#1625) and the
+// restore marker (#1341) are read here and every caller gets them:
 //
+//   - a server older than nexdb.MinServerVersion stores
+//     AppStateDBVersionUnsupported before anything else touches the database;
+//     a version that cannot be read stores DBUnavailable;
 //   - a marker at restoring stores AppStateRestoreFailed, before bunMig.Init
 //     (which creates tables) or any migration step can touch the database;
 //   - a marker at cleanup is cleared (restoremarker.Clear) when the state would
@@ -111,6 +166,14 @@ func NewMigratorWithMigrations(db *bun.DB, runDSN string, set *bunmigrate.Migrat
 func (mg *Migrator) determineState() error {
 	ctx := context.Background()
 	mg.unavailableReason.Store("")
+	v, err := mg.readServerVersion(ctx, mg.db)
+	if err != nil {
+		return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
+	}
+	if !v.Supported() {
+		mg.state.Store(int32(AppStateDBVersionUnsupported))
+		return nil
+	}
 	marker, err := restoremarker.Read(ctx, mg.db)
 	if err != nil {
 		return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
@@ -254,7 +317,8 @@ func (mg *Migrator) PendingCount() (int, error) {
 			return 0, fmt.Errorf("pending count: init: %w", err)
 		}
 		if mg.bunMig == nil {
-			// A restore marker stopped determineState before bunMig.Init.
+			// The server version or a restore marker stopped determineState
+			// before bunMig.Init.
 			return 0, fmt.Errorf("pending count: %s", mg.State())
 		}
 	}
@@ -289,9 +353,13 @@ func (mg *Migrator) PendingCount() (int, error) {
 // intended for read-only CLI use such as `nexorious migrate status` and does
 // not mutate Migrator state.
 func (mg *Migrator) Status(ctx context.Context) (pending int, current string, err error) {
-	if mg.State() == AppStateRestoreFailed {
+	switch mg.State() {
+	case AppStateRestoreFailed:
 		// Touch nothing: bunMig.Init would create tables in a half-loaded schema.
 		return 0, "unknown (restore did not finish)", nil
+	case AppStateDBVersionUnsupported:
+		// Touch nothing: the schema cannot be created on this server.
+		return 0, "unknown (server version not supported)", nil
 	}
 	if mg.bunMig == nil {
 		mg.bunMig = migrations.NewMigrator(mg.db, mg.migrationSet)
@@ -407,6 +475,18 @@ func (mg *Migrator) RunMigrations(ctx context.Context) error {
 
 	runDB, closeRunDB, appName := mg.openRunDB(ctx)
 	defer closeRunDB()
+	// The run's handle may reach another server than the one the state was
+	// computed on (a cutover in between): check it before anything writes.
+	v, err := mg.readServerVersion(ctx, runDB)
+	if err != nil {
+		return fail("read server version", err)
+	}
+	if !v.Supported() {
+		wrapped := fmt.Errorf("migrate: %w", mg.UnsupportedVersionError())
+		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
+		mg.state.Store(int32(AppStateDBVersionUnsupported))
+		return wrapped
+	}
 	stopWatcher := func() {}
 	if appName != "" {
 		stopWatcher = mg.cancelOnDone(ctx, appName)
@@ -617,10 +697,15 @@ func (mg *Migrator) StartDBProbe(ctx context.Context, db *bun.DB, onRecovery fun
 					slog.WarnContext(ctx, "database unavailable", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 				}
 			} else {
-				if AppState(mg.state.Load()) == AppStateDBUnavailable {
+				switch AppState(mg.state.Load()) {
+				case AppStateDBUnavailable:
 					prev := AppState(mg.prevState.Load())
 					if err := mg.recoverFromUnavailable(ctx, db, prev, onRecovery); err != nil {
 						slog.ErrorContext(ctx, "db probe: recovery failed, remaining in DBUnavailable", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+					}
+				case AppStateDBVersionUnsupported:
+					if err := mg.recheckServerVersion(ctx, db, onRecovery); err != nil {
+						slog.WarnContext(ctx, "db probe: server version check failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 					}
 				}
 			}
@@ -637,9 +722,64 @@ func (mg *Migrator) StartDBProbe(ctx context.Context, db *bun.DB, onRecovery fun
 	}
 }
 
+// recheckServerVersion reads the server version on a connection of its own and,
+// when the server now runs a supported version, leaves
+// AppStateDBVersionUnsupported through onRecovery. The connection is new so it
+// reaches the server DATABASE_URL names now: a cutover or a restart behind a
+// pooler never shows the probe the database as unavailable, and the pool's
+// idle connections may still lead to the old server. Those are dropped before
+// the state is computed again.
+func (mg *Migrator) recheckServerVersion(ctx context.Context, db *bun.DB, onRecovery func(context.Context) error) error {
+	v, err := mg.readServerVersionFresh(ctx)
+	if err != nil {
+		return err
+	}
+	if !v.Supported() {
+		return nil
+	}
+	nexdb.DropIdleConns(db)
+	mg.bunMig = nil
+	if err := onRecovery(ctx); err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "db probe: the database server now runs a supported PostgreSQL version",
+		"server_version", v.String(), "state", mg.State())
+	return nil
+}
+
+// versionReadTimeout bounds the probe's server version read on a connection of
+// its own, connecting included.
+const versionReadTimeout = 5 * time.Second
+
+// readServerVersionFresh reads the server version on a connection opened for
+// the read and closed after it. With no run DSN (tests only) it reads on the
+// application's handle.
+func (mg *Migrator) readServerVersionFresh(ctx context.Context) (nexdb.ServerVersion, error) {
+	if mg.runDSN == "" {
+		return mg.readServerVersion(ctx, mg.db)
+	}
+	sqldb := sql.OpenDB(pgdriver.NewConnector(
+		pgdriver.WithDSN(mg.runDSN),
+		pgdriver.WithTimeout(versionReadTimeout),
+	))
+	db := bun.NewDB(sqldb, pgdialect.New())
+	defer func() {
+		if err := db.Close(); err != nil {
+			slog.WarnContext(ctx, "db probe: close version check connection", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
+	}()
+	readCtx, cancel := context.WithTimeout(ctx, versionReadTimeout)
+	defer cancel()
+	return mg.readServerVersion(readCtx, db)
+}
+
 func (mg *Migrator) recoverFromUnavailable(ctx context.Context, db *bun.DB, prev AppState, onRecovery func(context.Context) error) error {
 	switch prev {
-	case AppStateDBUnavailable:
+	case AppStateDBUnavailable, AppStateDBVersionUnsupported:
+		// Recover as on first start: the setup check runs, and a server that
+		// is still too old is refused in the log again. A run refused on a
+		// swapped server leaves bunMig set up for that server: start over.
+		mg.bunMig = nil
 		if err := onRecovery(ctx); err != nil {
 			return err
 		}
@@ -666,6 +806,12 @@ func (mg *Migrator) recoverFromUnavailable(ctx context.Context, db *bun.DB, prev
 			}
 		}
 		slog.InfoContext(ctx, "db probe: recovery complete (re-determined state)", "state", mg.State())
+	}
+	if prev != AppStateDBUnavailable && prev != AppStateDBVersionUnsupported && mg.State() == AppStateDBVersionUnsupported {
+		// The server came back older than it was (swapped or downgraded while
+		// running). On the first branch onRecovery logs the refusal itself.
+		slog.ErrorContext(ctx, "db probe: "+mg.UnsupportedVersionError().Error(),
+			"server_version", mg.ServerVersion().String(), logging.Cat(logging.CategoryDB))
 	}
 	return nil
 }

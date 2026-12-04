@@ -307,24 +307,6 @@ func TestCreateAPIKeyWithBearerSendsExpiry(t *testing.T) {
 	}
 }
 
-func TestHealthReturnsStatus(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": "needs_migration"})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	status, err := New(srv.URL).Health(t.Context())
-	if err != nil {
-		t.Fatalf("Health: %v", err)
-	}
-	if status != "needs_migration" {
-		t.Fatalf("status = %q; want needs_migration", status)
-	}
-}
-
 func TestSetupAdminCreated(t *testing.T) {
 	var gotUser, gotPass string
 	mux := http.NewServeMux()

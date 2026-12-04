@@ -9,11 +9,13 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/ui"
 )
 
-// DBErrorHandler serves the database-unavailable and restore-failed error page.
+// DBErrorHandler serves the error page for the states request gate 1 holds:
+// database unavailable, restore failed and database server too old.
 type DBErrorHandler struct {
 	migrator    *migrate.Migrator
 	redactedDSN string
@@ -28,12 +30,12 @@ func NewDBErrorHandler(resolvedDatabaseURL string, migrator *migrate.Migrator) *
 	return &DBErrorHandler{migrator: migrator, redactedDSN: redacted, tmpl: tmpl}
 }
 
-// HandleDBError serves the error page when state is DBUnavailable or
-// RestoreFailed, or redirects to the `from` query param (sanitised to local
+// HandleDBError serves the error page in a state that stops at /db-error
+// (AppState.StopsAtDBError), or redirects to the `from` query param (sanitised to local
 // paths only) when the DB has recovered.
 func (h *DBErrorHandler) HandleDBError(c *echo.Context) error {
 	state := h.migrator.State()
-	if state != migrate.AppStateDBUnavailable && state != migrate.AppStateRestoreFailed {
+	if !state.StopsAtDBError() {
 		from := c.QueryParam("from")
 		if from == "" || !strings.HasPrefix(from, "/") {
 			from = "/"
@@ -47,18 +49,26 @@ func (h *DBErrorHandler) HandleDBError(c *echo.Context) error {
 	}
 
 	data := struct {
-		RedactedDSN       string
-		LastUnavailableAt string
-		Reason            string
-		RestoreFailed     bool
-		BackupID          string
-		PreRestoreBackup  string
-		MarkerUpdatedAt   string
+		RedactedDSN        string
+		LastUnavailableAt  string
+		Reason             string
+		RestoreFailed      bool
+		VersionUnsupported bool
+		ServerVersion      string
+		MinMajor           int
+		RefusedMajor       int
+		BackupID           string
+		PreRestoreBackup   string
+		MarkerUpdatedAt    string
 	}{
-		RedactedDSN:       h.redactedDSN,
-		LastUnavailableAt: lastStr,
-		Reason:            h.migrator.UnavailableReason(),
-		RestoreFailed:     state == migrate.AppStateRestoreFailed,
+		RedactedDSN:        h.redactedDSN,
+		LastUnavailableAt:  lastStr,
+		Reason:             h.migrator.UnavailableReason(),
+		RestoreFailed:      state == migrate.AppStateRestoreFailed,
+		VersionUnsupported: state == migrate.AppStateDBVersionUnsupported,
+		ServerVersion:      h.migrator.ServerVersion().String(),
+		MinMajor:           nexdb.MinServerVersion.Major(),
+		RefusedMajor:       nexdb.LastRefusedMajor(),
 	}
 	if m := h.migrator.RestoreMarker(); m != nil && data.RestoreFailed {
 		data.BackupID = m.BackupID
