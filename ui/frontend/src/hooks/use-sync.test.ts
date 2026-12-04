@@ -14,7 +14,7 @@ import {
   useUpdateSyncConfig,
   useTriggerSync,
   useConnectEpicGamesStore,
-  useSyncStatusWithConnections,
+  useSyncStatusRefreshingOnEnd,
   useGOGConnection,
   useRematchExternalGame,
   syncKeys,
@@ -55,7 +55,7 @@ const mockSyncStatusApi = {
   active_job_id: null,
 };
 
-describe('useSyncStatusWithConnections', () => {
+describe('useSyncStatusRefreshingOnEnd', () => {
   // The stores this hook refreshes today, named one by one so a store added
   // later is added here, with its connection key in the hook, on purpose.
   const connectionKeys: Partial<Record<SyncStorefront, readonly unknown[]>> = {
@@ -84,7 +84,7 @@ describe('useSyncStatusWithConnections', () => {
     const spy = vi.spyOn(queryClient, 'invalidateQueries');
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client: queryClient }, children);
-    const { result } = renderHook(() => useSyncStatusWithConnections(platform), { wrapper });
+    const { result } = renderHook(() => useSyncStatusRefreshingOnEnd(platform), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const invalidated = () => {
       const counts: Partial<Record<SyncStorefront, number>> = {};
@@ -96,6 +96,11 @@ describe('useSyncStatusWithConnections', () => {
       }
       return counts;
     };
+    // The configs carry the credentials error, so they are refetched with it.
+    const configsInvalidated = () =>
+      spy.mock.calls.filter(
+        ([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(syncKeys.configs()),
+      ).length;
     // One poll: the next status arrives and the render it causes has run its effects.
     const poll = async (next: object) => {
       current = { ...next, storefront: platform };
@@ -107,26 +112,29 @@ describe('useSyncStatusWithConnections', () => {
       await waitFor(() => expect(result.current.isFetching).toBe(false));
       await act(async () => {});
     };
-    return { invalidated, poll };
+    return { invalidated, configsInvalidated, poll };
   }
 
-  it('refetches no connection status on the first poll or on steady polls', async () => {
-    const { invalidated, poll } = await setup(SyncStorefront.STEAM, idle);
+  it('refetches no connection state on the first poll or on steady polls', async () => {
+    const { invalidated, configsInvalidated, poll } = await setup(SyncStorefront.STEAM, idle);
     await poll(idle);
     await poll({ ...idle, external_game_count: 11 });
     expect(invalidated()).toEqual({});
+    expect(configsInvalidated()).toBe(0);
   });
 
   it.each(Object.keys(connectionKeys) as SyncStorefront[])(
-    'refetches only %s connection status once when its sync ends',
+    'refetches the configs and only %s connection status once when its sync ends',
     async (platform) => {
-      const { invalidated, poll } = await setup(platform, running);
+      const { invalidated, configsInvalidated, poll } = await setup(platform, running);
       await poll(running);
       expect(invalidated()).toEqual({});
       await poll(idle);
       expect(invalidated()).toEqual({ [platform]: 1 });
+      expect(configsInvalidated()).toBe(1);
       await poll(idle);
       expect(invalidated()).toEqual({ [platform]: 1 });
+      expect(configsInvalidated()).toBe(1);
     },
   );
 
@@ -154,7 +162,7 @@ describe('useSyncStatusWithConnections', () => {
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client: queryClient }, children);
     const { result, rerender } = renderHook(
-      ({ platform }: { platform: SyncStorefront }) => useSyncStatusWithConnections(platform),
+      ({ platform }: { platform: SyncStorefront }) => useSyncStatusRefreshingOnEnd(platform),
       { wrapper, initialProps: { platform: SyncStorefront.STEAM } },
     );
     await waitFor(() => expect(result.current.data?.isSyncing).toBe(true));
@@ -186,7 +194,7 @@ describe('useSyncStatusWithConnections', () => {
       createElement(QueryClientProvider, { client: queryClient }, children);
     const { result } = renderHook(
       () => ({
-        status: useSyncStatusWithConnections(SyncStorefront.GOG),
+        status: useSyncStatusRefreshingOnEnd(SyncStorefront.GOG),
         connection: useGOGConnection(),
       }),
       { wrapper },

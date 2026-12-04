@@ -374,11 +374,11 @@ func newSyncConfigCmd() *cobra.Command {
 			if cfg.IsConfigured {
 				configured = "yes"
 			}
-			fmt.Fprintf(out, "storefront:   %s\n", cfg.Storefront)
-			fmt.Fprintf(out, "frequency:    %s\n", cfg.Frequency)
-			fmt.Fprintf(out, "configured:   %s\n", configured)
-			fmt.Fprintf(out, "last synced:  %s\n", lastSynced)
-			fmt.Fprintf(out, "credentials error: %s\n", yesNo(cfg.CredentialsError))
+			fmt.Fprintf(out, "storefront:         %s\n", cfg.Storefront)
+			fmt.Fprintf(out, "frequency:          %s\n", cfg.Frequency)
+			fmt.Fprintf(out, "configured:         %s\n", configured)
+			fmt.Fprintf(out, "last synced:        %s\n", lastSynced)
+			fmt.Fprintf(out, "credentials error:  %s\n", yesNo(cfg.CredentialsError))
 			return nil
 		},
 	}

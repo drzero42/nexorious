@@ -3,7 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   useSyncConfigs,
   useTriggerSync,
-  useSyncStatusWithConnections,
+  useSyncStatusRefreshingOnEnd,
   usePendingReviewCount,
 } from '@/hooks';
 import { SyncServiceCard } from '@/components/sync';
@@ -52,7 +52,7 @@ function SyncServiceCardWithStatus({
 }) {
   // Refetches the configs when this tile's sync ends, so a sign-in the sync
   // just flagged (or healed) shows on the tile without a reload.
-  const { data: status } = useSyncStatusWithConnections(config.storefront);
+  const { data: status } = useSyncStatusRefreshingOnEnd(config.storefront);
   const { data: reviewData } = usePendingReviewCount();
   // This tile's own start request, so its button says it is starting while
   // the request is in flight; the server's status takes over once it answers.

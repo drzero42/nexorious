@@ -1053,17 +1053,9 @@ func TestPlaystationStoreStatus_WithCredentials(t *testing.T) {
 
 // insertCorruptedSyncConfig inserts a user_sync_configs row with
 // deliberately corrupted storefront_credentials to test error handling.
-func insertCorruptedSyncConfig(t *testing.T, db *bun.DB, userID, storefront string) {
+func insertCorruptedSyncConfig(t *testing.T, userID, storefront string) {
 	t.Helper()
-	_, err := db.ExecContext(context.Background(),
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, created_at, updated_at)
-		 VALUES (gen_random_uuid()::text, ?, ?, 'manual', 'THIS IS NOT JSON', now(), now())
-		 ON CONFLICT (user_id, storefront) DO UPDATE SET storefront_credentials = 'THIS IS NOT JSON', updated_at = now()`,
-		userID, storefront,
-	)
-	if err != nil {
-		t.Fatalf("insertCorruptedSyncConfig: %v", err)
-	}
+	seedSyncConfig(t, userID, storefront, "THIS IS NOT JSON", false)
 }
 
 // TestStatus_CorruptedCredentials verifies, for every storefront, that an
@@ -1136,7 +1128,7 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			truncateAllTables(t)
 			e := tt.newApp(t)
 			userID, token := setupTagUser(t, testDB, e, tt.suffix)
-			insertCorruptedSyncConfig(t, testDB, userID, tt.storefront)
+			insertCorruptedSyncConfig(t, userID, tt.storefront)
 
 			// Decrypt failure must surface credentials_error=true without clearing the row.
 			rec := getAuth(t, e, tt.path, token)
@@ -2728,13 +2720,7 @@ func seedAmazonConnection(t *testing.T, userID string, credentialsError bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, credentials_error, created_at, updated_at)
-		 VALUES (?, ?, 'amazon-games', 'manual', ?, ?, now(), now())`,
-		uuid.NewString(), userID, ct, credentialsError,
-	).Exec(context.Background()); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
+	seedSyncConfig(t, userID, "amazon-games", ct, credentialsError)
 }
 
 func TestGetAmazonGamesConnection(t *testing.T) {

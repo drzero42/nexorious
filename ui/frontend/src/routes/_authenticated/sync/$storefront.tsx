@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   syncKeys,
   useSyncConfig,
-  useSyncStatusWithConnections,
+  useSyncStatusRefreshingOnEnd,
+  useRefreshConnectionState,
   useUpdateSyncConfig,
   useTriggerSync,
   useResetSyncData,
@@ -174,7 +175,10 @@ function SyncDetailPage() {
 
   // Fetch sync config and status
   const { data: config, isLoading: configLoading, error: configError } = useSyncConfig(storefront);
-  const { data: status, isLoading: statusLoading } = useSyncStatusWithConnections(storefront);
+  const { data: status, isLoading: statusLoading } = useSyncStatusRefreshingOnEnd(storefront);
+  // Every connection card refreshes the same state, so the overview list and
+  // this page agree once a card connects, reconnects or disconnects.
+  const refreshConnection = useRefreshConnectionState(storefront);
 
   // The account names this page shows for Steam and PSN. The credentials error
   // comes from the config; the Epic, GOG and Amazon cards fetch their own
@@ -479,12 +483,7 @@ function SyncDetailPage() {
               isConfigured={config.isConfigured}
               credentialsError={credentialsError}
               steamUsername={steamConnection?.username}
-              onConnectionChange={() => {
-                // The configs prefix covers the list too, so the overview tile
-                // drops a healed credentials error.
-                queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-                queryClient.invalidateQueries({ queryKey: syncKeys.steamConnection() });
-              }}
+              onConnectionChange={refreshConnection}
             />
           )}
 
@@ -493,9 +492,7 @@ function SyncDetailPage() {
             <EpicGamesStoreConnectionCard
               isConfigured={config.isConfigured}
               credentialsError={credentialsError}
-              onConnectionChange={() => {
-                queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
-              }}
+              onConnectionChange={refreshConnection}
             />
           )}
 
@@ -504,9 +501,7 @@ function SyncDetailPage() {
             <GOGConnectionCard
               isConfigured={!!config?.isConfigured}
               credentialsError={credentialsError}
-              onConnectionChange={() => {
-                queryClient.invalidateQueries({ queryKey: syncKeys.gogConnection() });
-              }}
+              onConnectionChange={refreshConnection}
             />
           )}
 
@@ -516,10 +511,7 @@ function SyncDetailPage() {
               isConfigured={config.isConfigured}
               credentialsError={credentialsError}
               onlineId={playstationStoreStatus?.onlineId ?? undefined}
-              onConnectionChange={() => {
-                queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
-                queryClient.invalidateQueries({ queryKey: syncKeys.playstationStoreStatus() });
-              }}
+              onConnectionChange={refreshConnection}
             />
           )}
 
@@ -528,10 +520,7 @@ function SyncDetailPage() {
             <HumbleConnectionCard
               isConfigured={config.isConfigured}
               credentialsError={credentialsError}
-              onConnectionChange={() => {
-                queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
-                queryClient.invalidateQueries({ queryKey: syncKeys.humbleStatus() });
-              }}
+              onConnectionChange={refreshConnection}
             />
           )}
 
@@ -540,9 +529,7 @@ function SyncDetailPage() {
             <AmazonGamesConnectionCard
               isConfigured={config.isConfigured}
               credentialsError={credentialsError}
-              onConnectionChange={() => {
-                queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
-              }}
+              onConnectionChange={refreshConnection}
             />
           )}
         </CollapsibleContent>

@@ -112,6 +112,22 @@ type Loaded struct {
 	Connected        bool   // a sign-in is stored
 	CredentialsError bool   // the sign-in does not decrypt, or a sync flagged it
 	Plaintext        []byte // the decrypted sign-in; nil unless Connected and it decrypts
+
+	decryptErr error // why the sign-in does not decrypt, for Load to log
+}
+
+// open decrypts the stored sign-in of a sync config row. It is the one place
+// the credentials error is derived: set when the sign-in does not decrypt,
+// otherwise the row's flag. It neither reads nor logs.
+func (c *Connections) open(row models.UserSyncConfig) Loaded {
+	if row.StorefrontCredentials == nil {
+		return Loaded{}
+	}
+	plain, err := c.encrypter.Decrypt(*row.StorefrontCredentials)
+	if err != nil {
+		return Loaded{Connected: true, CredentialsError: true, decryptErr: err}
+	}
+	return Loaded{Connected: true, CredentialsError: row.CredentialsError, Plaintext: plain}
 }
 
 // Load reads and decrypts the user's stored sign-in for the storefront. A
@@ -128,15 +144,11 @@ func (c *Connections) Load(ctx context.Context, userID, storefront string) (Load
 	if err != nil {
 		return Loaded{}, fmt.Errorf("load %s connection: %w", storefront, err)
 	}
-	if row.StorefrontCredentials == nil {
-		return Loaded{}, nil
+	loaded := c.open(row)
+	if loaded.decryptErr != nil {
+		slog.WarnContext(logging.WithUserID(ctx, userID), "storefront: stored sign-in does not decrypt", logging.KeySource, storefront, logging.KeyErr, loaded.decryptErr, logging.Cat(logging.CategoryAuth))
 	}
-	plain, err := c.encrypter.Decrypt(*row.StorefrontCredentials)
-	if err != nil {
-		slog.WarnContext(logging.WithUserID(ctx, userID), "storefront: stored sign-in does not decrypt", logging.KeySource, storefront, logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
-		return Loaded{Connected: true, CredentialsError: true}, nil
-	}
-	return Loaded{Connected: true, CredentialsError: row.CredentialsError, Plaintext: plain}, nil
+	return loaded, nil
 }
 
 // Status is a Connection as its status route reports it.
@@ -185,26 +197,14 @@ func (c *Connections) Status(ctx context.Context, userID, storefront string) (St
 // CredentialsFlagged reports, for a sync config row the caller already read,
 // whether the storefront's credentials error shows: a stored sign-in a sync
 // flagged, or one that does not decrypt. It is false with no sign-in stored,
-// and for Epic Games Store and Amazon Games while the server cannot reach
-// them, as their status routes report then. It reads nothing, never decodes
-// the sign-in (an undecodable one gives the row's flag), and does not log, so
-// the sync config list can call it for every row.
+// and for a storefront this server cannot reach (Epic Games Store without
+// legendary, Amazon Games without nile), as its status route reports then.
+// It reads nothing, never decodes the sign-in (an undecodable one gives the
+// row's flag), and does not log, so the sync config list can call it for
+// every row.
 func (c *Connections) CredentialsFlagged(row models.UserSyncConfig) bool {
-	if row.StorefrontCredentials == nil {
+	if def, ok := lookup(row.Storefront); ok && def.reachable != nil && !def.reachable(c) {
 		return false
 	}
-	switch row.Storefront {
-	case "epic-games-store":
-		if !c.EpicGamesStoreConfigured() {
-			return false
-		}
-	case "amazon-games":
-		if !c.AmazonGamesConfigured() {
-			return false
-		}
-	}
-	if _, err := c.encrypter.Decrypt(*row.StorefrontCredentials); err != nil {
-		return true
-	}
-	return row.CredentialsError
+	return c.open(row).CredentialsError
 }
