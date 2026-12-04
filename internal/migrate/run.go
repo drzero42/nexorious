@@ -41,12 +41,7 @@ func (mg *Migrator) openRunDB(ctx context.Context) (db *bun.DB, closeDB func(), 
 		return mg.db, func() {}, ""
 	}
 	appName = "nexorious-migrate-" + rand.Text()
-	sqldb := sql.OpenDB(pgdriver.NewConnector(
-		pgdriver.WithDSN(mg.runDSN),
-		pgdriver.WithConnParams(runConnParams(mg.runDSN)),
-		pgdriver.WithReadTimeout(0),
-		pgdriver.WithApplicationName(appName),
-	))
+	sqldb := sql.OpenDB(mg.runConnector(appName, pgdriver.WithReadTimeout(0)))
 	db = bun.NewDB(sqldb, pgdialect.New())
 	return db, func() {
 		if err := db.Close(); err != nil {

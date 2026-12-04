@@ -629,7 +629,7 @@ FROM pg_locks l JOIN pg_stat_activity a USING (pid)
 WHERE l.locktype = 'advisory' AND l.classid = 1357 AND l.objid = 1641 AND l.objsubid = 2;
 ```
 
-Its `application_name` starts with `nexorious-migrate-`. If the run it belongs to is really gone, end it with `SELECT pg_terminate_backend(<pid>);`, which frees the lock.
+(`classid` and `objid` are the lock's two keys; `objsubid = 2` marks an advisory lock taken with two keys.) Its `application_name` starts with `nexorious-migrate-`. If the run it belongs to is really gone, end it with `SELECT pg_terminate_backend(<pid>);`, which frees the lock.
 
 Earlier releases kept the lock as a row in the `bun_migration_locks` table, which a killed run left behind. A run removes such a row and logs a warning that an earlier run did not finish cleanly; with an earlier release, a migration recorded as applied may then be missing (see below).
 

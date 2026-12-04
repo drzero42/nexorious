@@ -19,7 +19,9 @@ import (
 
 // The migration lock is the session-level advisory lock on this two-key pair
 // (#1641). The two-key form is a key space of its own, apart from the
-// single-key locks internal/dbrole and internal/joblifecycle take.
+// single-key locks internal/dbrole and internal/joblifecycle take. pg_locks
+// shows it with classid and objid set to the two keys and objsubid 2, which
+// marks the two-key form.
 const (
 	runLockClassID = 1357
 	runLockObjID   = 1641
@@ -61,24 +63,29 @@ var sessionParams = map[string]any{
 	"client_connection_check_interval": "5000",
 }
 
-// runConnParams returns the parameters every connection a run opens sets: the
-// DSN's own, plus sessionParams. pgdriver's WithConnParams replaces the map
-// the DSN filled, so the two are merged here.
-func runConnParams(dsn string) map[string]any {
-	params := maps.Clone(pgdriver.NewConnector(pgdriver.WithDSN(dsn)).Config().ConnParams)
+// runConnector builds the connector for every connection a run opens, its
+// statements' and its lock's: on the run DSN, named appName, setting the DSN's
+// own parameters plus sessionParams (pgdriver's WithConnParams replaces the
+// map the DSN filled, so the two are merged here). opts apply after those.
+func (mg *Migrator) runConnector(appName string, opts ...pgdriver.Option) *pgdriver.Connector {
+	params := maps.Clone(pgdriver.NewConnector(pgdriver.WithDSN(mg.runDSN)).Config().ConnParams)
 	if params == nil {
 		params = make(map[string]any, len(sessionParams))
 	}
 	maps.Copy(params, sessionParams)
-	return params
+	return pgdriver.NewConnector(append([]pgdriver.Option{
+		pgdriver.WithDSN(mg.runDSN),
+		pgdriver.WithConnParams(params),
+		pgdriver.WithApplicationName(appName),
+	}, opts...)...)
 }
 
 // runLock is a held migration lock: the session-level advisory lock on a
 // connection held for the whole run. PostgreSQL releases it when the session
 // ends, so it cannot outlive the process that took it.
 type runLock struct {
-	conn  *sql.Conn
-	owned *sql.DB // the handle conn came from when it was opened for the lock; nil on the application's
+	conn  *sql.Conn // nil until the connection is open
+	owned *sql.DB   // the handle conn came from when it was opened for the lock; nil on the application's
 }
 
 // acquireRunLock takes the migration lock on a connection of its own. With a
@@ -96,29 +103,17 @@ func (mg *Migrator) acquireRunLock(ctx context.Context, appName string) (*runLoc
 	src := mg.db.DB
 	var owned *sql.DB
 	if mg.runDSN != "" {
-		owned = sql.OpenDB(pgdriver.NewConnector(
-			pgdriver.WithDSN(mg.runDSN),
-			pgdriver.WithConnParams(runConnParams(mg.runDSN)),
-			pgdriver.WithApplicationName(appName+"-lock"),
-			pgdriver.WithTimeout(lockQueryTimeout),
-		))
+		owned = sql.OpenDB(mg.runConnector(appName+"-lock", pgdriver.WithTimeout(lockQueryTimeout)))
 		src = owned
 	}
-	closeOwned := func() {
-		if owned == nil {
-			return
-		}
-		if err := owned.Close(); err != nil {
-			slog.WarnContext(ctx, "migrate: close the lock's handle", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		}
-	}
+	l := &runLock{owned: owned}
 
 	conn, err := src.Conn(ctx)
 	if err != nil {
-		closeOwned()
+		l.release(ctx)
 		return nil, fmt.Errorf("ask for the migration lock: %w", err)
 	}
-	l := &runLock{conn: conn, owned: owned}
+	l.conn = conn
 	var taken bool
 	if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1, $2)", runLockClassID, runLockObjID).Scan(&taken); err != nil {
 		l.release(ctx)
@@ -137,8 +132,10 @@ func (mg *Migrator) acquireRunLock(ctx context.Context, appName string) (*runLoc
 func (l *runLock) release(ctx context.Context) {
 	// An error from Raw's function makes database/sql close the connection
 	// instead of returning it to the pool; ErrBadConn is the one it expects.
-	if err := l.conn.Raw(func(any) error { return driver.ErrBadConn }); err != nil && !errors.Is(err, driver.ErrBadConn) {
-		slog.WarnContext(ctx, "migrate: close the lock's connection", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	if l.conn != nil {
+		if err := l.conn.Raw(func(any) error { return driver.ErrBadConn }); err != nil && !errors.Is(err, driver.ErrBadConn) {
+			slog.WarnContext(ctx, "migrate: close the lock's connection", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
 	}
 	if l.owned != nil {
 		if err := l.owned.Close(); err != nil {
@@ -193,11 +190,11 @@ func (l *runLock) watch(ctx context.Context, interval time.Duration, lost func(e
 func removeLegacyLock(ctx context.Context, db *bun.DB) error {
 	res, err := db.ExecContext(ctx, "DELETE FROM "+legacyLocksTable)
 	if err != nil {
-		return err
+		return fmt.Errorf("delete from %s: %w", legacyLocksTable, err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return err
+		return fmt.Errorf("delete from %s: rows affected: %w", legacyLocksTable, err)
 	}
 	if n > 0 {
 		slog.WarnContext(ctx, "migrate: removed the migration lock row an earlier release left; a migration run by an earlier release did not finish cleanly",

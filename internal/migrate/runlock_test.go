@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"log/slog"
@@ -15,7 +16,8 @@ import (
 	migrate "github.com/drzero42/nexorious/internal/migrate"
 )
 
-// lockHeld reports whether some session holds the migration lock.
+// lockHeld reports whether some session holds the migration lock. objsubid 2
+// marks the two-key form of an advisory lock in pg_locks.
 func lockHeld(t *testing.T, db *bun.DB) bool {
 	t.Helper()
 	return count(t, db, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = ? AND objid = ? AND objsubid = 2 AND granted`,
@@ -177,11 +179,14 @@ func TestRunConnections_SetSessionParams(t *testing.T) {
 	for k, v := range migrate.SessionParamsForTest {
 		want[k] = v.(string)
 	}
-	check := func(who string, q bun.IConn) {
+	// Both handles are database/sql's, so the query uses $1 placeholders.
+	check := func(who string, q interface {
+		QueryRowContext(context.Context, string, ...any) *sql.Row
+	}) {
 		t.Helper()
 		for name, v := range want {
 			var got string
-			if err := q.QueryRowContext(ctx, `SELECT setting FROM pg_settings WHERE name = ?`, name).Scan(&got); err != nil {
+			if err := q.QueryRowContext(ctx, `SELECT setting FROM pg_settings WHERE name = $1`, name).Scan(&got); err != nil {
 				t.Fatalf("%s: read %s: %v", who, name, err)
 			}
 			if got != v {
@@ -192,22 +197,14 @@ func TestRunConnections_SetSessionParams(t *testing.T) {
 
 	runDB, closeRunDB := m.OpenRunDBForTest(ctx)
 	defer closeRunDB()
-	check("run connection", runDB)
+	check("run connection", runDB.DB)
 
 	conn, release, err := m.AcquireRunLockForTest(ctx)
 	if err != nil {
 		t.Fatalf("take the lock: %v", err)
 	}
 	defer release()
-	var got string
-	for name, v := range want {
-		if err := conn.QueryRowContext(ctx, `SELECT setting FROM pg_settings WHERE name = $1`, name).Scan(&got); err != nil {
-			t.Fatalf("lock connection: read %s: %v", name, err)
-		}
-		if got != v {
-			t.Errorf("lock connection: %s = %s, want %s", name, got, v)
-		}
-	}
+	check("lock connection", conn)
 }
 
 // A run whose lock session is ended stops, as an interrupted run does, and
