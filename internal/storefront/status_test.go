@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/db/models"
+	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
 
 // Each storefront's status names the account from its stored sign-in.
@@ -119,5 +122,52 @@ func TestDisconnect(t *testing.T) {
 	}
 	if err := conns.Disconnect(ctx, userID, "nope"); err == nil {
 		t.Error("disconnecting an unknown storefront succeeded")
+	}
+}
+
+func TestCredentialsFlagged(t *testing.T) {
+	enc := testEncrypter(t)
+	encrypt := func(plain string) *string {
+		ct, err := enc.Encrypt([]byte(plain))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &ct
+	}
+	garbage := "enc:v1:not-ciphertext"
+	reachable := NewConnections(nil, enc, Clients{
+		Epic:   epicgamesstoresvc.NewClient(t.TempDir()),
+		Amazon: &fakeAmazonGames{},
+	})
+	disabled := NewConnections(nil, enc, Clients{
+		Epic:   epicgamesstoresvc.NewClient(""),
+		Amazon: &fakeAmazonGames{notInstalled: true},
+	})
+
+	for _, tc := range []struct {
+		name  string
+		conns *Connections
+		row   models.UserSyncConfig
+		want  bool
+	}{
+		{"not connected", reachable, models.UserSyncConfig{Storefront: "steam"}, false},
+		{"not connected, flag left set", reachable, models.UserSyncConfig{Storefront: "steam", CredentialsError: true}, false},
+		{"connected, not flagged", reachable, models.UserSyncConfig{Storefront: "gog", StorefrontCredentials: encrypt(`{}`)}, false},
+		{"flagged by a sync", reachable, models.UserSyncConfig{Storefront: "gog", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
+		{"does not decrypt", reachable, models.UserSyncConfig{Storefront: "steam", StorefrontCredentials: &garbage}, true},
+		{"does not decode: the row's flag", reachable, models.UserSyncConfig{Storefront: "steam", StorefrontCredentials: encrypt(`"not an object"`)}, false},
+		{"does not decode, flagged", reachable, models.UserSyncConfig{Storefront: "steam", StorefrontCredentials: encrypt(`"not an object"`), CredentialsError: true}, true},
+		{"epic reachable, flagged", reachable, models.UserSyncConfig{Storefront: "epic-games-store", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
+		{"epic disabled, flagged", disabled, models.UserSyncConfig{Storefront: "epic-games-store", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, false},
+		{"epic disabled, does not decrypt", disabled, models.UserSyncConfig{Storefront: "epic-games-store", StorefrontCredentials: &garbage}, false},
+		{"amazon reachable, flagged", reachable, models.UserSyncConfig{Storefront: "amazon-games", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
+		{"amazon disabled, flagged", disabled, models.UserSyncConfig{Storefront: "amazon-games", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, false},
+		{"other storefronts ignore the epic and amazon clients", disabled, models.UserSyncConfig{Storefront: "humble-bundle", StorefrontCredentials: encrypt(`{}`), CredentialsError: true}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.conns.CredentialsFlagged(tc.row); got != tc.want {
+				t.Errorf("CredentialsFlagged = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

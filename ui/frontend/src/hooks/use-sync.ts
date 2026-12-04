@@ -45,10 +45,13 @@ export const syncKeys = {
 
 // Query Hooks
 
+// The configs carry each store's credentials error, so they refetch on window
+// focus (once stale), as the connection-status queries do.
 export function useSyncConfigs() {
   return useQuery({
     queryKey: syncKeys.configs(),
     queryFn: () => syncApi.getSyncConfigs(),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -56,6 +59,7 @@ export function useSyncConfig(platform: SyncStorefront) {
   return useQuery({
     queryKey: syncKeys.config(platform),
     queryFn: () => syncApi.getSyncConfig(platform),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -94,10 +98,11 @@ function syncChangedBetween(prev: SyncStatus, next: SyncStatus): boolean {
 }
 
 /**
- * useSyncStatus, plus one refetch of this store's connection status whenever a
- * poll shows a sync ended: the job finished, was replaced by another, or the
- * last sync time moved. A sync that ends can have flagged its store's sign-in
- * as rejected, and a page already showing "Connected" must learn that.
+ * useSyncStatus, plus one refetch of the sync configs (the list and every
+ * store's own) and this store's connection status whenever a poll shows a sync
+ * ended: the job finished, was replaced by another, or the last sync time
+ * moved. A sync that ends can have flagged its store's sign-in as rejected, or
+ * cleared the flag, and a page already showing the old state must learn that.
  *
  * Steady polls refetch nothing. Limit: a sync that starts and fails entirely
  * between two polls (30 s apart while idle) changes no field the status
@@ -113,8 +118,11 @@ export function useSyncStatusWithConnections(platform: SyncStorefront) {
     const prev = prevRef.current;
     prevRef.current = { platform, status: data };
     if (!prev || prev.platform !== platform) return;
+    if (!syncChangedBetween(prev.status, data)) return;
+    // The configs prefix covers each store's own config too.
+    queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
     const queryKey = connectionStatusKeys[platform];
-    if (queryKey && syncChangedBetween(prev.status, data)) {
+    if (queryKey) {
       queryClient.invalidateQueries({ queryKey });
     }
   }, [data, platform, queryClient]);

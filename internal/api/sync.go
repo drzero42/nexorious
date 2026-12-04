@@ -35,8 +35,11 @@ type syncConfigItem struct {
 	Frequency    string     `json:"frequency"`
 	LastSyncedAt *time.Time `json:"last_synced_at"`
 	IsConfigured bool       `json:"is_configured"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	// CredentialsError: a sync flagged the stored sign-in, or it does not
+	// decrypt (storefront.Connections.CredentialsFlagged).
+	CredentialsError bool      `json:"credentials_error"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type syncConfigResponse struct {
@@ -46,8 +49,11 @@ type syncConfigResponse struct {
 	Frequency    string     `json:"frequency"`
 	LastSyncedAt *time.Time `json:"last_synced_at"`
 	IsConfigured bool       `json:"is_configured"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	// CredentialsError: a sync flagged the stored sign-in, or it does not
+	// decrypt (storefront.Connections.CredentialsFlagged).
+	CredentialsError bool      `json:"credentials_error"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type manualSyncTriggerResponse struct {
@@ -288,13 +294,14 @@ func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 	for _, sf := range storefront.Slugs() {
 		if row, ok := byStorefront[sf]; ok {
 			configs = append(configs, syncConfigItem{
-				ID:           row.ID,
-				Storefront:   row.Storefront,
-				Frequency:    row.Frequency,
-				LastSyncedAt: row.LastSyncedAt,
-				IsConfigured: row.StorefrontCredentials != nil,
-				CreatedAt:    row.CreatedAt,
-				UpdatedAt:    row.UpdatedAt,
+				ID:               row.ID,
+				Storefront:       row.Storefront,
+				Frequency:        row.Frequency,
+				LastSyncedAt:     row.LastSyncedAt,
+				IsConfigured:     row.StorefrontCredentials != nil,
+				CredentialsError: h.connections.CredentialsFlagged(*row),
+				CreatedAt:        row.CreatedAt,
+				UpdatedAt:        row.UpdatedAt,
 			})
 		} else {
 			configs = append(configs, syncConfigItem{
@@ -337,10 +344,11 @@ func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, syncConfigResponse{
 		ID: row.ID, UserID: row.UserID, Storefront: row.Storefront,
-		Frequency:    row.Frequency,
-		LastSyncedAt: row.LastSyncedAt,
-		IsConfigured: row.StorefrontCredentials != nil,
-		CreatedAt:    row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		Frequency:        row.Frequency,
+		LastSyncedAt:     row.LastSyncedAt,
+		IsConfigured:     row.StorefrontCredentials != nil,
+		CredentialsError: h.connections.CredentialsFlagged(row),
+		CreatedAt:        row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	})
 }
 
@@ -393,10 +401,11 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 
 	return c.JSON(http.StatusOK, syncConfigResponse{
 		ID: row.ID, UserID: row.UserID, Storefront: row.Storefront,
-		Frequency:    row.Frequency,
-		LastSyncedAt: row.LastSyncedAt,
-		IsConfigured: row.StorefrontCredentials != nil,
-		CreatedAt:    row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		Frequency:        row.Frequency,
+		LastSyncedAt:     row.LastSyncedAt,
+		IsConfigured:     row.StorefrontCredentials != nil,
+		CredentialsError: h.connections.CredentialsFlagged(row),
+		CreatedAt:        row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	})
 }
 

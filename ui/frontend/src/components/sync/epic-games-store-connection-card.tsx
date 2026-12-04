@@ -41,13 +41,14 @@ type EpicGamesStoreAuthCodeForm = z.infer<typeof epicGamesStoreAuthCodeSchema>;
 
 interface EpicGamesStoreConnectionCardProps {
   isConfigured: boolean;
-  credentialsError?: boolean;
+  /** From the sync config, the one source of the flag on the page. */
+  credentialsError: boolean;
   onConnectionChange: () => void;
 }
 
 export function EpicGamesStoreConnectionCard({
   isConfigured,
-  credentialsError = false,
+  credentialsError,
   onConnectionChange,
 }: EpicGamesStoreConnectionCardProps) {
   const { t } = useTranslation('sync');
@@ -69,7 +70,6 @@ export function EpicGamesStoreConnectionCard({
   const isDisconnecting = disconnectMutation.isPending;
   const isDisabled = connection?.disabled === true;
   const displayName = connection?.displayName;
-  const resolvedCredentialsError = connection?.credentialsError ?? credentialsError;
 
   const onSubmit = async (data: EpicGamesStoreAuthCodeForm) => {
     try {
@@ -131,7 +131,7 @@ export function EpicGamesStoreConnectionCard({
             <Info className="h-4 w-4" />
             <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
           </Alert>
-        ) : isConfigured && !resolvedCredentialsError ? (
+        ) : isConfigured && !credentialsError ? (
           <div className="space-y-4">
             <ConnectedSummary name={displayName} />
             {playtimeNote}
@@ -143,7 +143,7 @@ export function EpicGamesStoreConnectionCard({
           </div>
         ) : (
           <div className="space-y-4">
-            {resolvedCredentialsError && (
+            {credentialsError && (
               <CredentialsErrorBanner
                 title={t('connection.credentialsInvalid', { service: SERVICE_SHORT })}
                 description={t('connection.reauthorize', { service: SERVICE_SHORT })}
@@ -192,14 +192,12 @@ export function EpicGamesStoreConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  resolvedCredentialsError
+                  credentialsError
                     ? t('connection.reconfigure')
                     : t('connection.connect', { service: SERVICE })
                 }
                 pendingLabel={
-                  resolvedCredentialsError
-                    ? t('connection.reconfiguring')
-                    : t('connection.connecting')
+                  credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
                 }
               />
             </form>

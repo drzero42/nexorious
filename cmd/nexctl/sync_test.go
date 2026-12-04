@@ -18,14 +18,16 @@ func syncConfigsHandler(t *testing.T) http.HandlerFunc {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"configs": []map[string]any{
 				{
-					"id":             "cfg-1",
-					"storefront":     "steam",
-					"frequency":      "daily",
-					"last_synced_at": lastSynced,
-					"is_configured":  true,
-					"created_at":     "2026-01-01T00:00:00Z",
-					"updated_at":     "2026-06-01T00:00:00Z",
+					"id":                "cfg-1",
+					"storefront":        "steam",
+					"frequency":         "daily",
+					"last_synced_at":    lastSynced,
+					"is_configured":     true,
+					"credentials_error": true,
+					"created_at":        "2026-01-01T00:00:00Z",
+					"updated_at":        "2026-06-01T00:00:00Z",
 				},
+				// gog: no credentials_error, as from a server older than the field.
 				{
 					"id":             "cfg-2",
 					"storefront":     "gog",
@@ -70,6 +72,24 @@ func TestSyncStatusTable(t *testing.T) {
 	// gog row: configured no, weekly, never (nil last_synced_at)
 	if !strings.Contains(got, "gog") || !strings.Contains(got, "no") || !strings.Contains(got, "never") {
 		t.Errorf("gog row missing 'never': %s", got)
+	}
+	// The credentials error is the last column, so the others keep their
+	// position; a server that does not send it reads as not flagged.
+	wantRows := map[string][]string{
+		"STOREFRONT": {"STOREFRONT", "CONFIGURED", "FREQUENCY", "LAST-SYNCED", "CREDENTIALS-ERROR"},
+		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes"},
+		"gog":        {"gog", "no", "weekly", "never", "no"},
+	}
+	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
+		fields := strings.Fields(line)
+		want, ok := wantRows[fields[0]]
+		if !ok {
+			t.Errorf("unexpected row %q", line)
+			continue
+		}
+		if strings.Join(fields, " ") != strings.Join(want, " ") {
+			t.Errorf("row = %q, want fields %v", line, want)
+		}
 	}
 }
 

@@ -40,6 +40,7 @@ const createMockConfig = (overrides: Partial<SyncConfig> = {}): SyncConfig => ({
   createdAt: '2024-01-01T00:00:00Z',
   updatedAt: '2024-01-01T00:00:00Z',
   isConfigured: true,
+  credentialsError: false,
   ...overrides,
 });
 

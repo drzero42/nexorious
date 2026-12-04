@@ -63,9 +63,16 @@ describe('GOGConnectionCard', () => {
   });
 
   it('renders not-configured state with auth code form', () => {
-    render(<GOGConnectionCard isConfigured={false} onConnectionChange={mockOnConnectionChange} />, {
-      wrapper: createWrapper(),
-    });
+    render(
+      <GOGConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      {
+        wrapper: createWrapper(),
+      },
+    );
 
     expect(screen.getByText('GOG Connection')).toBeInTheDocument();
     expect(screen.getByLabelText('GOG URL or Authorization Code')).toBeInTheDocument();
@@ -73,9 +80,16 @@ describe('GOGConnectionCard', () => {
   });
 
   it('tells the user they can paste the full URL or just the code', () => {
-    render(<GOGConnectionCard isConfigured={false} onConnectionChange={mockOnConnectionChange} />, {
-      wrapper: createWrapper(),
-    });
+    render(
+      <GOGConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      {
+        wrapper: createWrapper(),
+      },
+    );
 
     expect(
       screen.getByPlaceholderText('Paste the full GOG URL or just the code'),
@@ -85,9 +99,16 @@ describe('GOGConnectionCard', () => {
   it('renders connected state with username', () => {
     stubGOGConnection({ connected: true, username: 'goguser' });
 
-    render(<GOGConnectionCard isConfigured={true} onConnectionChange={mockOnConnectionChange} />, {
-      wrapper: createWrapper(),
-    });
+    render(
+      <GOGConnectionCard
+        isConfigured={true}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      {
+        wrapper: createWrapper(),
+      },
+    );
 
     expect(screen.getByText(/Connected as goguser/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
@@ -96,9 +117,16 @@ describe('GOGConnectionCard', () => {
   it('submits auth code and calls onConnectionChange on success', async () => {
     const mutateAsync = stubConnectGOG();
 
-    render(<GOGConnectionCard isConfigured={false} onConnectionChange={mockOnConnectionChange} />, {
-      wrapper: createWrapper(),
-    });
+    render(
+      <GOGConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      {
+        wrapper: createWrapper(),
+      },
+    );
 
     await userEvent.type(screen.getByLabelText('GOG URL or Authorization Code'), 'my-gog-code');
     await userEvent.click(screen.getByRole('button', { name: 'Connect GOG' }));
@@ -110,9 +138,16 @@ describe('GOGConnectionCard', () => {
   });
 
   it('shows error when auth code is empty', async () => {
-    render(<GOGConnectionCard isConfigured={false} onConnectionChange={mockOnConnectionChange} />, {
-      wrapper: createWrapper(),
-    });
+    render(
+      <GOGConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      {
+        wrapper: createWrapper(),
+      },
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect GOG' }));
 
@@ -123,9 +158,16 @@ describe('GOGConnectionCard', () => {
     stubGOGConnection({ connected: true, username: 'goguser' });
     const mutateAsync = stubDisconnectGOG();
 
-    render(<GOGConnectionCard isConfigured={true} onConnectionChange={mockOnConnectionChange} />, {
-      wrapper: createWrapper(),
-    });
+    render(
+      <GOGConnectionCard
+        isConfigured={true}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      {
+        wrapper: createWrapper(),
+      },
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect', hidden: false }));

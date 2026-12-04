@@ -13,10 +13,6 @@ import {
   useCancelJob,
   usePlaystationStoreStatus,
   useSteamConnection,
-  useEpicGamesStoreConnection,
-  useGOGConnection,
-  useHumbleStatus,
-  useAmazonGamesConnection,
   jobsKeys,
   useJobCompletionEffect,
   useStorefront,
@@ -180,21 +176,15 @@ function SyncDetailPage() {
   const { data: config, isLoading: configLoading, error: configError } = useSyncConfig(storefront);
   const { data: status, isLoading: statusLoading } = useSyncStatusWithConnections(storefront);
 
-  // Fetch PSN-specific status
-  const { data: playstationStoreStatus } = usePlaystationStoreStatus();
-
-  // Fetch Steam connection status
-  const { data: steamConnection } = useSteamConnection();
-
-  // Fetch Epic and GOG connection status
-  const { data: epicGamesStoreConnection } = useEpicGamesStoreConnection();
-  const { data: gogConnection } = useGOGConnection();
-
-  // Fetch Humble Bundle status
-  const { data: humbleStatus } = useHumbleStatus();
-
-  // Fetch Amazon Games connection status
-  const { data: amazonGamesConnection } = useAmazonGamesConnection();
+  // The account names this page shows for Steam and PSN. The credentials error
+  // comes from the config; the Epic, GOG and Amazon cards fetch their own
+  // connection for the rest.
+  const { data: playstationStoreStatus } = usePlaystationStoreStatus({
+    enabled: storefront === SyncStorefront.PLAYSTATION_STORE,
+  });
+  const { data: steamConnection } = useSteamConnection({
+    enabled: storefront === SyncStorefront.STEAM,
+  });
 
   // Fetch job details if there's an active job
   const { data: activeJob } = useJob(status?.activeJobId ?? undefined, {
@@ -236,17 +226,9 @@ function SyncDetailPage() {
   // Use local state if set, otherwise use config values
   const effectiveFrequency = localFrequency ?? config?.frequency ?? SyncFrequency.DAILY;
 
-  // Derive credentials error state from storefront-specific connection data
-  const credentialsError =
-    (storefront === SyncStorefront.STEAM && (steamConnection?.credentialsError ?? false)) ||
-    (storefront === SyncStorefront.PLAYSTATION_STORE &&
-      (playstationStoreStatus?.credentialsError ?? false)) ||
-    (storefront === SyncStorefront.EPIC_GAMES_STORE &&
-      (epicGamesStoreConnection?.credentialsError ?? false)) ||
-    (storefront === SyncStorefront.GOG && (gogConnection?.credentialsError ?? false)) ||
-    (storefront === SyncStorefront.HUMBLE && (humbleStatus?.credentialsError ?? false)) ||
-    (storefront === SyncStorefront.AMAZON_GAMES &&
-      (amazonGamesConnection?.credentialsError ?? false));
+  // The one source of the credentials error on this page, so the header, the
+  // connection section and the cards cannot disagree.
+  const credentialsError = config?.credentialsError ?? false;
 
   const [connectionSectionOpen, setConnectionSectionOpen] = useState(false);
   const connectionOpenInitialized = useRef(false);
@@ -495,11 +477,12 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.STEAM && (
             <SteamConnectionCard
               isConfigured={config.isConfigured}
-              credentialsError={steamConnection?.credentialsError ?? false}
+              credentialsError={credentialsError}
               steamUsername={steamConnection?.username}
               onConnectionChange={() => {
-                // Invalidate queries to refresh data
-                queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
+                // The configs prefix covers the list too, so the overview tile
+                // drops a healed credentials error.
+                queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
                 queryClient.invalidateQueries({ queryKey: syncKeys.steamConnection() });
               }}
             />
@@ -509,6 +492,7 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.EPIC_GAMES_STORE && (
             <EpicGamesStoreConnectionCard
               isConfigured={config.isConfigured}
+              credentialsError={credentialsError}
               onConnectionChange={() => {
                 queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
               }}
@@ -519,6 +503,7 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.GOG && (
             <GOGConnectionCard
               isConfigured={!!config?.isConfigured}
+              credentialsError={credentialsError}
               onConnectionChange={() => {
                 queryClient.invalidateQueries({ queryKey: syncKeys.gogConnection() });
               }}
@@ -529,7 +514,7 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.PLAYSTATION_STORE && (
             <PlaystationStoreConnectionCard
               isConfigured={config.isConfigured}
-              credentialsError={playstationStoreStatus?.credentialsError ?? false}
+              credentialsError={credentialsError}
               onlineId={playstationStoreStatus?.onlineId ?? undefined}
               onConnectionChange={() => {
                 queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
@@ -542,7 +527,7 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.HUMBLE && (
             <HumbleConnectionCard
               isConfigured={config.isConfigured}
-              credentialsError={humbleStatus?.credentialsError ?? false}
+              credentialsError={credentialsError}
               onConnectionChange={() => {
                 queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
                 queryClient.invalidateQueries({ queryKey: syncKeys.humbleStatus() });
@@ -554,6 +539,7 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.AMAZON_GAMES && (
             <AmazonGamesConnectionCard
               isConfigured={config.isConfigured}
+              credentialsError={credentialsError}
               onConnectionChange={() => {
                 queryClient.invalidateQueries({ queryKey: syncKeys.config(storefront) });
               }}

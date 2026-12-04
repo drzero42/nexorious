@@ -47,13 +47,14 @@ const REDIRECT_URL_EXAMPLE = 'amazon.com/?…authorization_code=…';
 
 interface AmazonGamesConnectionCardProps {
   isConfigured: boolean;
-  credentialsError?: boolean;
+  /** From the sync config, the one source of the flag on the page. */
+  credentialsError: boolean;
   onConnectionChange: () => void;
 }
 
 export function AmazonGamesConnectionCard({
   isConfigured,
-  credentialsError = false,
+  credentialsError,
   onConnectionChange,
 }: AmazonGamesConnectionCardProps) {
   const { t } = useTranslation('sync');
@@ -75,7 +76,6 @@ export function AmazonGamesConnectionCard({
 
   const isConnecting = connectMutation.isPending;
   const isDisabled = connection?.disabled === true;
-  const resolvedCredentialsError = connection?.credentialsError ?? credentialsError;
 
   const handleStart = async () => {
     try {
@@ -166,7 +166,7 @@ export function AmazonGamesConnectionCard({
             </Alert>
             {connection?.connected && disconnect}
           </div>
-        ) : isConfigured && !resolvedCredentialsError ? (
+        ) : isConfigured && !credentialsError ? (
           <div className="space-y-4">
             <ConnectedSummary name={connection?.username} />
             {playtimeNote}
@@ -174,7 +174,7 @@ export function AmazonGamesConnectionCard({
           </div>
         ) : (
           <div className="space-y-4">
-            {resolvedCredentialsError && (
+            {credentialsError && (
               <CredentialsErrorBanner
                 title={t('cards.amazon.signInInvalid')}
                 description={t('cards.amazon.signInAgainDescription')}
@@ -190,9 +190,7 @@ export function AmazonGamesConnectionCard({
                 disabled={startMutation.isPending}
               >
                 {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {resolvedCredentialsError
-                  ? t('cards.amazon.signInAgain')
-                  : t('cards.amazon.signIn')}
+                {credentialsError ? t('cards.amazon.signInAgain') : t('cards.amazon.signIn')}
               </Button>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -240,14 +238,12 @@ export function AmazonGamesConnectionCard({
                 <ConnectSubmitButton
                   isPending={isConnecting}
                   idleLabel={
-                    resolvedCredentialsError
+                    credentialsError
                       ? t('connection.reconfigure')
                       : t('connection.connect', { service: SERVICE })
                   }
                   pendingLabel={
-                    resolvedCredentialsError
-                      ? t('connection.reconfiguring')
-                      : t('connection.connecting')
+                    credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
                   }
                 />
                 <Button
@@ -261,7 +257,7 @@ export function AmazonGamesConnectionCard({
                 </Button>
               </form>
             )}
-            {resolvedCredentialsError && connection?.connected && disconnect}
+            {credentialsError && connection?.connected && disconnect}
           </div>
         )}
       </CardContent>

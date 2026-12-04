@@ -5,12 +5,6 @@ import {
   useTriggerSync,
   useSyncStatusWithConnections,
   usePendingReviewCount,
-  useSteamConnection,
-  usePlaystationStoreStatus,
-  useEpicGamesStoreConnection,
-  useGOGConnection,
-  useHumbleStatus,
-  useAmazonGamesConnection,
 } from '@/hooks';
 import { SyncServiceCard } from '@/components/sync';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -56,47 +50,15 @@ function SyncServiceCardWithStatus({
   config: SyncConfig;
   onTriggerSync: (storefront: SyncStorefront) => Promise<void>;
 }) {
-  // Refreshes this tile's connection when its sync ends, so a sign-in the sync
-  // just flagged shows on the tile without a reload.
+  // Refetches the configs when this tile's sync ends, so a sign-in the sync
+  // just flagged (or healed) shows on the tile without a reload.
   const { data: status } = useSyncStatusWithConnections(config.storefront);
   const { data: reviewData } = usePendingReviewCount();
   // This tile's own start request, so its button says it is starting while
   // the request is in flight; the server's status takes over once it answers.
   const [isStarting, setIsStarting] = useState(false);
 
-  // Fetch only this card's storefront connection for its credentials-error state,
-  // so each card fires a single connection request instead of all four.
-  const { data: steamConnection } = useSteamConnection({
-    enabled: config.storefront === SyncStorefront.STEAM,
-  });
-  const { data: playstationStoreStatus } = usePlaystationStoreStatus({
-    enabled: config.storefront === SyncStorefront.PLAYSTATION_STORE,
-  });
-  const { data: epicGamesStoreConnection } = useEpicGamesStoreConnection({
-    enabled: config.storefront === SyncStorefront.EPIC_GAMES_STORE,
-  });
-  const { data: gogConnection } = useGOGConnection({
-    enabled: config.storefront === SyncStorefront.GOG,
-  });
-  const { data: humbleStatus } = useHumbleStatus({
-    enabled: config.storefront === SyncStorefront.HUMBLE,
-  });
-  const { data: amazonGamesConnection } = useAmazonGamesConnection({
-    enabled: config.storefront === SyncStorefront.AMAZON_GAMES,
-  });
-
   const pendingReviewCount = reviewData?.countsBySource?.[config.storefront] ?? 0;
-
-  const credentialsError =
-    (config.storefront === SyncStorefront.STEAM && (steamConnection?.credentialsError ?? false)) ||
-    (config.storefront === SyncStorefront.PLAYSTATION_STORE &&
-      (playstationStoreStatus?.credentialsError ?? false)) ||
-    (config.storefront === SyncStorefront.EPIC_GAMES_STORE &&
-      (epicGamesStoreConnection?.credentialsError ?? false)) ||
-    (config.storefront === SyncStorefront.GOG && (gogConnection?.credentialsError ?? false)) ||
-    (config.storefront === SyncStorefront.HUMBLE && (humbleStatus?.credentialsError ?? false)) ||
-    (config.storefront === SyncStorefront.AMAZON_GAMES &&
-      (amazonGamesConnection?.credentialsError ?? false));
 
   const handleTriggerSync = async () => {
     setIsStarting(true);
@@ -114,7 +76,7 @@ function SyncServiceCardWithStatus({
       config={config}
       status={status}
       pendingReviewCount={pendingReviewCount}
-      credentialsError={credentialsError}
+      credentialsError={config.credentialsError}
       onTriggerSync={handleTriggerSync}
       isSyncing={isStarting}
       externalGameCount={status?.externalGameCount}
@@ -145,6 +107,7 @@ export function SyncPage() {
         createdAt: '',
         updatedAt: '',
         isConfigured: false,
+        credentialsError: false,
       }
     );
   });
@@ -189,9 +152,11 @@ export function SyncPage() {
         <>
           {/* All Storefront Services Grid */}
           <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {/* Keyed by storefront: the server mints a new id on every response
+                for a storefront with no row, which would remount the tile. */}
             {allStorefrontConfigs.map((config: SyncConfig) => (
               <SyncServiceCardWithStatus
-                key={config.id}
+                key={config.storefront}
                 config={config}
                 onTriggerSync={handleTriggerSync}
               />

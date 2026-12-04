@@ -181,3 +181,30 @@ func (c *Connections) Status(ctx context.Context, userID, storefront string) (St
 	}
 	return st, nil
 }
+
+// CredentialsFlagged reports, for a sync config row the caller already read,
+// whether the storefront's credentials error shows: a stored sign-in a sync
+// flagged, or one that does not decrypt. It is false with no sign-in stored,
+// and for Epic Games Store and Amazon Games while the server cannot reach
+// them, as their status routes report then. It reads nothing, never decodes
+// the sign-in (an undecodable one gives the row's flag), and does not log, so
+// the sync config list can call it for every row.
+func (c *Connections) CredentialsFlagged(row models.UserSyncConfig) bool {
+	if row.StorefrontCredentials == nil {
+		return false
+	}
+	switch row.Storefront {
+	case "epic-games-store":
+		if !c.EpicGamesStoreConfigured() {
+			return false
+		}
+	case "amazon-games":
+		if !c.AmazonGamesConfigured() {
+			return false
+		}
+	}
+	if _, err := c.encrypter.Decrypt(*row.StorefrontCredentials); err != nil {
+		return true
+	}
+	return row.CredentialsError
+}

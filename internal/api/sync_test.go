@@ -904,6 +904,104 @@ func TestSyncGetConfig_AfterPut(t *testing.T) {
 	}
 }
 
+// seedSyncConfig stores a sign-in (the ciphertext as given) for the storefront.
+func seedSyncConfig(t *testing.T, userID, sf, ciphertext string, credentialsError bool) {
+	t.Helper()
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, credentials_error, created_at, updated_at)
+		 VALUES (?, ?, ?, 'manual', ?, ?, now(), now())`,
+		uuid.NewString(), userID, sf, ciphertext, credentialsError,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+}
+
+// The config routes carry each storefront's credentials error, so the sync
+// pages need not ask every connection route for it. A sign-in that does not
+// decode must not fail them: nexctl and MCP list configs before every sync
+// command.
+func TestSyncConfig_CredentialsError(t *testing.T) {
+	truncateAllTables(t)
+	// No Epic or Amazon client: both are disabled on this server.
+	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := setupTagUser(t, testDB, e, "cfg-credserr")
+
+	encrypt := func(plain string) string {
+		ct, err := testEncrypter.Encrypt([]byte(plain))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ct
+	}
+	seedSyncConfig(t, userID, "steam", encrypt(`"not an object"`), false) // does not decode
+	seedSyncConfig(t, userID, "playstation-store", "enc:v1:not-ciphertext", false)
+	seedSyncConfig(t, userID, "gog", encrypt(`{"refresh_token":"r"}`), false)
+	seedSyncConfig(t, userID, "humble-bundle", encrypt(`{"session_cookie":"c"}`), true)
+	seedSyncConfig(t, userID, "epic-games-store", encrypt(`{}`), true)
+
+	want := map[string]bool{
+		"steam":             false, // the row's flag
+		"playstation-store": true,  // does not decrypt
+		"gog":               false,
+		"humble-bundle":     true,  // flagged by a sync
+		"epic-games-store":  false, // disabled on the server
+		"amazon-games":      false, // not connected
+	}
+
+	rec := getAuth(t, e, "/api/sync/config", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var list struct {
+		Configs []map[string]any `json:"configs"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(list.Configs) != len(want) {
+		t.Fatalf("got %d configs, want %d", len(list.Configs), len(want))
+	}
+	for _, cfg := range list.Configs {
+		sf := cfg["storefront"].(string)
+		got, ok := cfg["credentials_error"].(bool)
+		if !ok {
+			t.Errorf("list %s: credentials_error missing or not a bool: %v", sf, cfg["credentials_error"])
+			continue
+		}
+		if got != want[sf] {
+			t.Errorf("list %s: credentials_error = %v, want %v", sf, got, want[sf])
+		}
+	}
+
+	for sf, w := range want {
+		rec := getAuth(t, e, "/api/sync/config/"+sf, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("get %s: expected 200, got %d: %s", sf, rec.Code, rec.Body.String())
+		}
+		var one map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if got, ok := one["credentials_error"].(bool); !ok || got != w {
+			t.Errorf("get %s: credentials_error = %v, want %v", sf, one["credentials_error"], w)
+		}
+	}
+
+	for _, sf := range []string{"humble-bundle", "gog", "amazon-games"} {
+		rec := putJSONAuth(t, e, "/api/sync/config/"+sf, map[string]any{"frequency": "daily"}, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("put %s: expected 200, got %d: %s", sf, rec.Code, rec.Body.String())
+		}
+		var one map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if got, ok := one["credentials_error"].(bool); !ok || got != want[sf] {
+			t.Errorf("put %s: credentials_error = %v, want %v", sf, one["credentials_error"], want[sf])
+		}
+	}
+}
+
 func TestSyncGetConfig_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})

@@ -70,6 +70,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={false}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       { wrapper: createWrapper() },
@@ -89,6 +90,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={false}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       { wrapper: createWrapper() },
@@ -111,6 +113,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={true}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       {
@@ -129,6 +132,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={false}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       { wrapper: createWrapper() },
@@ -150,6 +154,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={false}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       { wrapper: createWrapper() },
@@ -170,6 +175,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={true}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       {
@@ -192,6 +198,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     render(
       <EpicGamesStoreConnectionCard
         isConfigured={true}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       {
@@ -218,6 +225,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     const { rerender } = render(
       <EpicGamesStoreConnectionCard
         isConfigured={false}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
       { wrapper: createWrapper() },
@@ -230,6 +238,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     rerender(
       <EpicGamesStoreConnectionCard
         isConfigured={true}
+        credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
     );
