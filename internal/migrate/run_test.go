@@ -104,9 +104,8 @@ func TestRunMigrations_FailedMigrationIsRetried(t *testing.T) {
 		t.Error("the migrations before the failed one were not applied")
 	}
 	assertPending(t, m, 2)
-	if lockHeld(t, db) {
-		t.Error("the migration lock is still held after the failed run")
-	}
+	// The server ends the lock's session a moment after the run closes it.
+	waitFor(t, "the failed run's lock is free", func() bool { return !lockHeld(t, db) })
 
 	if _, err := db.ExecContext(context.Background(), `CREATE TABLE retry_gate (id int)`); err != nil {
 		t.Fatalf("fix the cause: %v", err)
@@ -238,12 +237,12 @@ func TestRunMigrations_CancelStopsStatementInFlight(t *testing.T) {
 	if recorded(t, db, synthA) || tableExists(t, db, "public.cancelled_marker") {
 		t.Error("the interrupted migration was committed or recorded")
 	}
-	if lockHeld(t, db) {
-		t.Error("the migration lock is still held after the interrupted run")
-	}
-	if n := count(t, db, `SELECT count(*) FROM pg_stat_activity WHERE application_name LIKE 'nexorious-migrate-%'`); n != 0 {
-		t.Errorf("%d run connections left open", n)
-	}
+	// The server ends the run's sessions a moment after the run closes them,
+	// and only then frees the lock, so both are waited for.
+	waitFor(t, "the interrupted run's lock is free", func() bool { return !lockHeld(t, db) })
+	waitFor(t, "the interrupted run's connections are closed", func() bool {
+		return count(t, db, `SELECT count(*) FROM pg_stat_activity WHERE application_name LIKE 'nexorious-migrate-%'`) == 0
+	})
 
 	if _, err := db.ExecContext(ctx, `DROP TABLE sleep_gate`); err != nil {
 		t.Fatalf("drop sleep_gate: %v", err)
