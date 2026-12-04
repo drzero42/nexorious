@@ -74,8 +74,8 @@ const (
 )
 
 // adopt rewrites a fully-migrated v0.17.1 bun_migrations (the 23 manifest rows)
-// to the single baseline row, in one transaction. Callers MUST hold the Bun
-// advisory lock and MUST have just re-confirmed classify()==decisionAdopt under
+// to the single baseline row, in one transaction. Callers MUST hold the
+// migration lock and MUST have just re-confirmed classify()==decisionAdopt under
 // that lock. The baseline row uses GroupID 1 to match a fresh-install Migrate().
 func adopt(ctx context.Context, db *bun.DB) error {
 	names := make([]string, 0, len(v0171Manifest))

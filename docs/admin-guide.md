@@ -201,7 +201,7 @@ Nexorious is configured entirely through environment variables. Two things are g
 
 ### The essentials
 
-- **Database connection.** Either set `DATABASE_URL` to a full `postgres://…` URL, or set the individual `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` parts. If `DATABASE_URL` is present it wins; otherwise the parts are assembled into one.
+- **Database connection.** Either set `DATABASE_URL` to a full `postgres://…` URL, or set the individual `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` parts. If `DATABASE_URL` is present it wins; otherwise the parts are assembled into one. Connect directly to PostgreSQL, or through a connection pooler in session mode: a migration run holds a lock that lives as long as its database session, which a pooler in transaction or statement mode does not keep.
 - **`DB_ENCRYPTION_KEY`** (required) — a random secret used to encrypt sensitive data at rest, above all users' stored sync credentials. Generate one with `openssl rand -base64 32`. **Keep it safe and unchanged:** if you lose it or change it, the data encrypted under it (sync tokens) can no longer be decrypted, and affected users have to reconnect their sync accounts.
 - **`IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET`** — credentials for IGDB, which powers search, cover art, and all metadata enrichment. The server runs without them, but search, adding games by search, and importing a library from any source won't work until they're set. See [Setting up IGDB credentials](#setting-up-igdb-credentials).
 - **`SESSION_COOKIE_SECURE`** — `true` by default, which tells browsers to send the login cookie only over HTTPS. With it on, logging in over plain HTTP on anything other than `localhost` silently fails; set it to `false` only when you deliberately serve over plain HTTP (a trusted LAN, say), and keep it `true` behind HTTPS.
@@ -614,6 +614,24 @@ With the `.deb`/`.rpm` packages, a normal `apt upgrade` / `dnf upgrade` replaces
 ### When a migration fails
 
 A migration that fails leaves nothing behind: its changes and its entry in the `bun_migrations` table are committed together or not at all. Fix the cause the error names, then run the migrations again (**Retry** on the `/migrate` page, `nexorious migrate`, or a restart with `serve --migrate`); the run starts again at the migration that failed. The same goes for a run that was stopped: `nexorious migrate` and `serve --migrate` stop the migration in flight on Ctrl-C or SIGTERM, report that the run was interrupted, and exit with an error. If the database does not answer within 5 seconds, they exit anyway. A migration may take longer than ordinary queries are allowed to, so a slow one is not cut off.
+
+#### Another migration run is in progress
+
+Only one migration run works on a database at a time. A run holds a PostgreSQL advisory lock for as long as it lasts, and a second run that starts meanwhile fails with `another migration run is in progress` (on the `/migrate` page it stays failed until you click **Retry**). The lock belongs to the run's database session, so it goes away with the process: a run that was killed, or whose machine died, leaves nothing to clean up. A session whose client vanished without closing the connection (a lost node, a cut network) is ended by PostgreSQL within about a minute.
+
+A run that loses its session while it works (a firewall dropping an idle connection, PostgreSQL's `idle_session_timeout`, an administrator ending it) stops, like an interrupted run, and reports that it lost the migration lock. Run the migrations again.
+
+If a run reports that another is in progress and you don't know of one, find the session that holds the lock:
+
+```sql
+SELECT a.pid, a.application_name, a.client_addr, a.backend_start, a.state
+FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+WHERE l.locktype = 'advisory' AND l.classid = 1357 AND l.objid = 1641 AND l.objsubid = 2;
+```
+
+(`classid` and `objid` are the lock's two keys; `objsubid = 2` marks an advisory lock taken with two keys.) Its `application_name` starts with `nexorious-migrate-`. If the run it belongs to is really gone, end it with `SELECT pg_terminate_backend(<pid>);`, which frees the lock.
+
+Earlier releases kept the lock as a row in the `bun_migration_locks` table, which a killed run left behind. A run removes such a row and logs a warning that an earlier run did not finish cleanly; with an earlier release, a migration recorded as applied may then be missing (see below).
 
 #### A database left with false migration entries
 

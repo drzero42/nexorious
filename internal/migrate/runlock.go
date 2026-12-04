@@ -1,0 +1,204 @@
+package migrate
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"sync"
+	"time"
+
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/driver/pgdriver"
+
+	"github.com/drzero42/nexorious/internal/logging"
+)
+
+// The migration lock is the session-level advisory lock on this two-key pair
+// (#1641). The two-key form is a key space of its own, apart from the
+// single-key locks internal/dbrole and internal/joblifecycle take. pg_locks
+// shows it with classid and objid set to the two keys and objsubid 2, which
+// marks the two-key form.
+const (
+	runLockClassID = 1357
+	runLockObjID   = 1641
+)
+
+// legacyLocksTable is where releases before #1641 kept the migration lock:
+// Bun's lock row. A run removes a row it finds there.
+const legacyLocksTable = "bun_migration_locks"
+
+// lockQueryTimeout bounds every query on the lock's connection, connecting
+// included: a query on a connection that died silently would otherwise block.
+const lockQueryTimeout = 5 * time.Second
+
+// defaultLockCheckInterval is how often a run checks that the lock's session
+// is still there.
+const defaultLockCheckInterval = 10 * time.Second
+
+// ErrRunInProgress is returned by RunMigrations when another run holds the
+// migration lock.
+var ErrRunInProgress = errors.New("another migration run is in progress")
+
+// ErrLostLock is returned by RunMigrations when the session holding the
+// migration lock ended during the run, so another run may have taken it. The
+// run stops as an interrupted run does: the next run carries on where it
+// stopped.
+var ErrLostLock = errors.New("the migration run lost the migration lock and stopped; the next run carries on where it stopped")
+
+// sessionParams makes PostgreSQL end a session whose client disappeared
+// without closing it (a lost node, a cut network) within about a minute, with
+// its locks, instead of after the operating system's TCP keepalive (about two
+// hours on Linux). client_connection_check_interval covers a session in the
+// middle of a statement, which none of the others do. Any role may set them
+// for its own session; over a Unix socket the keepalive settings do nothing.
+var sessionParams = map[string]any{
+	"tcp_keepalives_idle":              "10",
+	"tcp_keepalives_interval":          "5",
+	"tcp_keepalives_count":             "3",
+	"tcp_user_timeout":                 "30000",
+	"client_connection_check_interval": "5000",
+}
+
+// runConnector builds the connector for every connection a run opens, its
+// statements' and its lock's: on the run DSN, named appName, setting the DSN's
+// own parameters plus sessionParams (pgdriver's WithConnParams replaces the
+// map the DSN filled, so the two are merged here). opts apply after those.
+func (mg *Migrator) runConnector(appName string, opts ...pgdriver.Option) *pgdriver.Connector {
+	params := maps.Clone(pgdriver.NewConnector(pgdriver.WithDSN(mg.runDSN)).Config().ConnParams)
+	if params == nil {
+		params = make(map[string]any, len(sessionParams))
+	}
+	maps.Copy(params, sessionParams)
+	return pgdriver.NewConnector(append([]pgdriver.Option{
+		pgdriver.WithDSN(mg.runDSN),
+		pgdriver.WithConnParams(params),
+		pgdriver.WithApplicationName(appName),
+	}, opts...)...)
+}
+
+// runLock is a held migration lock: the session-level advisory lock on a
+// connection held for the whole run. PostgreSQL releases it when the session
+// ends, so it cannot outlive the process that took it.
+type runLock struct {
+	conn  *sql.Conn // nil until the connection is open
+	owned *sql.DB   // the handle conn came from when it was opened for the lock; nil on the application's
+}
+
+// acquireRunLock takes the migration lock on a connection of its own. With a
+// run DSN the connection is opened for the lock (application_name
+// appName+"-lock", which the run's statement canceller does not match) and
+// sets sessionParams; without one (tests only) it is taken from the
+// application's handle.
+//
+// It returns ErrRunInProgress when another session holds the lock, and the
+// error otherwise when it could not ask.
+func (mg *Migrator) acquireRunLock(ctx context.Context, appName string) (*runLock, error) {
+	ctx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
+	defer cancel()
+
+	src := mg.db.DB
+	var owned *sql.DB
+	if mg.runDSN != "" {
+		owned = sql.OpenDB(mg.runConnector(appName+"-lock", pgdriver.WithTimeout(lockQueryTimeout)))
+		src = owned
+	}
+	l := &runLock{owned: owned}
+
+	conn, err := src.Conn(ctx)
+	if err != nil {
+		l.release(ctx)
+		return nil, fmt.Errorf("ask for the migration lock: %w", err)
+	}
+	l.conn = conn
+	var taken bool
+	if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1, $2)", runLockClassID, runLockObjID).Scan(&taken); err != nil {
+		l.release(ctx)
+		return nil, fmt.Errorf("ask for the migration lock: %w", err)
+	}
+	if !taken {
+		l.release(ctx)
+		return nil, ErrRunInProgress
+	}
+	return l, nil
+}
+
+// release ends the lock's session, which releases the lock. The connection is
+// closed, never handed back to a pool: an explicit unlock that fails (a
+// cancelled context) would hand back a connection still holding the lock.
+func (l *runLock) release(ctx context.Context) {
+	// An error from Raw's function makes database/sql close the connection
+	// instead of returning it to the pool; ErrBadConn is the one it expects.
+	if l.conn != nil {
+		if err := l.conn.Raw(func(any) error { return driver.ErrBadConn }); err != nil && !errors.Is(err, driver.ErrBadConn) {
+			slog.WarnContext(ctx, "migrate: close the lock's connection", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
+	}
+	if l.owned != nil {
+		if err := l.owned.Close(); err != nil {
+			slog.WarnContext(ctx, "migrate: close the lock's handle", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
+	}
+}
+
+// watch checks at intervals that the lock's session is still there, and calls
+// lost when a check fails: the session may have been ended (a firewall's idle
+// timeout, idle_session_timeout, an administrator) while the run carried on,
+// and another run may then have taken the lock. Each check has a deadline.
+//
+// stop ends the watcher and waits for it, so no check runs on the connection
+// after it returns. Calling it again does nothing.
+func (l *runLock) watch(ctx context.Context, interval time.Duration, lost func(error)) (stop func()) {
+	stopCh := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-ctx.Done():
+				return
+			case <-time.After(interval):
+			}
+			checkCtx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
+			_, err := l.conn.ExecContext(checkCtx, "SELECT 1")
+			cancel()
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				lost(err)
+				return
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() { close(stopCh) })
+		<-done
+	}
+}
+
+// removeLegacyLock deletes Bun's lock row, which a run of a release before
+// #1641 that did not end cleanly leaves behind, so the row cannot block such a
+// release after a downgrade. The caller holds the migration lock, and Init
+// has created the table.
+func removeLegacyLock(ctx context.Context, db *bun.DB) error {
+	res, err := db.ExecContext(ctx, "DELETE FROM "+legacyLocksTable)
+	if err != nil {
+		return fmt.Errorf("delete from %s: %w", legacyLocksTable, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("delete from %s: rows affected: %w", legacyLocksTable, err)
+	}
+	if n > 0 {
+		slog.WarnContext(ctx, "migrate: removed the migration lock row an earlier release left; a migration run by an earlier release did not finish cleanly",
+			logging.Cat(logging.CategoryDB))
+	}
+	return nil
+}
