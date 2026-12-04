@@ -14,12 +14,8 @@ import (
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
-// The health of a Connection: whether a sync flagged its stored sign-in
-// (credentials_error), whether the store is in an outage, and whether its
-// scheduled syncs back off. Health is derived from the store's failed sync
-// Jobs since its last successful fetch (last_fetched_at), not stored: there is
-// no outage or back-off state of its own. Each operation takes a bun.IDB, so
-// it runs inside the caller's transaction.
+// The health of a Connection (see the package doc). Each operation takes a
+// bun.IDB, so it runs inside the caller's transaction.
 
 // outageFailure is the outage rule that the sync.failed and sync.recovered
 // notifications share (#1344, #1385): a sync of the store, previous_job, that
@@ -113,7 +109,7 @@ func OutageAlreadyNotified(ctx context.Context, db bun.IDB, jobID string) (bool,
 				AND previous_job.completed_at < current_job.completed_at
 				AND `+outageFailure+`
 		)`, jobID).Scan(ctx, &repeated); err != nil {
-		return false, fmt.Errorf("check previous sync failure: %w", err)
+		return false, fmt.Errorf("check sync outage notified: %w", err)
 	}
 	return repeated, nil
 }

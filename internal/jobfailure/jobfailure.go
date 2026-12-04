@@ -88,7 +88,9 @@ var (
 
 // The fixed failure messages.
 var (
-	SyncConfigMissing             = fixed("sync_config_missing", "no sync config found")
+	SyncConfigMissing = fixed("sync_config_missing", "no sync config found")
+	// Its code is compared in SQL (internal/storefront's outage rule), and
+	// migration 20261204000001 gave it to older Jobs: the id must not change.
 	StorefrontCredentialsRejected = fixed("storefront_credentials_rejected", "credentials error")
 	// The sync item's game is gone; the same text as externalgame.ErrNotFound.
 	ExternalGameNotFound = ExternalGameRemoved.Of("external game not found")

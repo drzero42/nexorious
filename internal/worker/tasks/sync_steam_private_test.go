@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"golang.org/x/time/rate"
@@ -285,5 +286,80 @@ func resetSyncData(t *testing.T, userID string) {
 		`UPDATE user_sync_configs SET last_synced_at = NULL WHERE user_id = ? AND storefront = 'steam'`, userID,
 	); err != nil {
 		t.Fatalf("reset sync data: %v", err)
+	}
+}
+
+// TestDispatchSync_RecoveredNotSentWhenFetchRollsBack checks that sync.recovered
+// is sent in the transaction that records the fetch (#1410): when that
+// transaction rolls back after the worker's own write, here because completing
+// the Job fails, no sync.recovered is left behind and last_fetched_at has not
+// moved past the outage.
+func TestDispatchSync_RecoveredNotSentWhenFetchRollsBack(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := uuid.NewString()
+	insertTestUser(t, testDB, userID)
+	if _, err := testDB.ExecContext(ctx,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (?, ?, 'steam', 'daily')`,
+		uuid.NewString(), userID,
+	); err != nil {
+		t.Fatalf("insert sync config: %v", err)
+	}
+	// The outage: a sync that failed for something other than its credentials.
+	if _, err := testDB.ExecContext(ctx,
+		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, error_message, created_at, completed_at)
+		 VALUES (?, ?, 'sync', 'steam', 'failed', 'low', 'storefront unavailable', now() - interval '1 hour', now() - interval '1 hour')`,
+		uuid.NewString(), userID,
+	); err != nil {
+		t.Fatalf("insert failed sync: %v", err)
+	}
+	jobID := uuid.NewString()
+	if _, err := testDB.ExecContext(ctx,
+		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'pending', 'low', 0)`,
+		jobID, userID,
+	); err != nil {
+		t.Fatalf("insert job: %v", err)
+	}
+
+	// Completing this Job fails, which rolls back the transaction that marks
+	// the dispatch done, the worker's own write included.
+	if _, err := testDB.ExecContext(ctx, `
+		CREATE FUNCTION test_refuse_completion() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'completion refused by test'; END $$;
+		CREATE TRIGGER test_refuse_completion BEFORE UPDATE ON jobs FOR EACH ROW
+		WHEN (NEW.status = 'completed' AND NEW.id = '`+jobID+`')
+		EXECUTE FUNCTION test_refuse_completion();`); err != nil {
+		t.Fatalf("create trigger: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := testDB.ExecContext(context.Background(),
+			`DROP TRIGGER IF EXISTS test_refuse_completion ON jobs; DROP FUNCTION IF EXISTS test_refuse_completion();`); err != nil {
+			t.Errorf("drop trigger: %v", err)
+		}
+	})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"response":{"game_count":0}}`))
+	}))
+	defer srv.Close()
+	client := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
+		return steam.NewAdapter(client, "key", "76561198000000001"), nil
+	}, LC: newTestLC(t)}
+	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err == nil {
+		t.Fatal("work: no error, want the refused completion")
+	}
+
+	if got := eventCount(t, jobID+":sync.recovered"); got != 0 {
+		t.Errorf("sync.recovered events = %d after the rollback, want 0", got)
+	}
+	var lastFetched *time.Time
+	if err := testDB.NewRaw(`SELECT last_fetched_at FROM user_sync_configs WHERE user_id = ? AND storefront = 'steam'`, userID).
+		Scan(ctx, &lastFetched); err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if lastFetched != nil {
+		t.Errorf("last_fetched_at = %v after the rollback, want unset", lastFetched)
 	}
 }

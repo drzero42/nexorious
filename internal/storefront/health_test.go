@@ -2,15 +2,13 @@ package storefront
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/migrations"
-	"github.com/drzero42/nexorious/internal/notify"
+	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -52,9 +50,9 @@ func seedSyncConfig(t *testing.T, userID, storefront string, fetchedAgo time.Dur
 	}
 }
 
-const (
-	credentialsCode    = "storefront_credentials_rejected"
-	credentialsMessage = "credentials error"
+var (
+	credentialsCode    = jobfailure.StorefrontCredentialsRejected.Code.ID()
+	credentialsMessage = jobfailure.StorefrontCredentialsRejected.Message
 )
 
 // A sync failed for its credentials counts toward back-off, but not toward
@@ -236,50 +234,5 @@ func TestHealth_RecordFetchClearsFlag(t *testing.T) {
 	}
 	if cfg.LastFetchedAt == nil || !cfg.LastFetchedAt.Equal(at) || cfg.LastSyncedAt == nil || !cfg.LastSyncedAt.Equal(at) {
 		t.Errorf("last_fetched_at = %v, last_synced_at = %v; want both %v", cfg.LastFetchedAt, cfg.LastSyncedAt, at)
-	}
-}
-
-// sync.recovered is decided in the transaction that records the fetch: when
-// that transaction rolls back, no sync.recovered is left behind and the
-// outage is still there for the next successful fetch to end.
-func TestHealth_RecoveredNotSentWhenFetchRollsBack(t *testing.T) {
-	ctx := context.Background()
-	truncateAllTables(t)
-	userID := seedUser(t)
-	seedSyncConfig(t, userID, "steam", 48*time.Hour)
-	seedFailedSync(t, userID, "steam", "storefront unavailable", "", 10*time.Minute)
-	jobID := uuid.NewString()
-	errRollback := errors.New("roll back")
-
-	err := testDB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		ended, err := RecordFetch(ctx, tx, userID, "steam", jobID, time.Now().UTC())
-		if err != nil {
-			return err
-		}
-		if !ended {
-			t.Error("RecordFetch inside the transaction: no outage ended, want one")
-		}
-		if err := notify.EmitTx(ctx, tx, notify.EmitParams{
-			Type: notify.TypeSyncRecovered, Scope: notify.ScopeUser, ActorUserID: userID,
-			Payload:  notify.SyncRecoveredPayload{Storefront: "steam", JobID: jobID},
-			DedupKey: jobID + ":" + notify.TypeSyncRecovered,
-		}); err != nil {
-			return err
-		}
-		return errRollback
-	})
-	if !errors.Is(err, errRollback) {
-		t.Fatalf("transaction: %v", err)
-	}
-
-	var events int
-	if err := testDB.NewRaw(`SELECT COUNT(*) FROM events WHERE dedup_key = ?`, jobID+":"+notify.TypeSyncRecovered).Scan(ctx, &events); err != nil {
-		t.Fatal(err)
-	}
-	if events != 0 {
-		t.Errorf("sync.recovered events = %d after rollback, want 0", events)
-	}
-	if ended, err := RecordFetch(ctx, testDB, userID, "steam", uuid.NewString(), time.Now().UTC()); err != nil || !ended {
-		t.Errorf("RecordFetch after rollback ended outage = %v, %v; want true", ended, err)
 	}
 }
