@@ -1,12 +1,21 @@
 import { describe, it, expect, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/test-utils';
-import { ConnectionToggle } from './$storefront';
+import { server } from '@/test/mocks/server';
+import { ConnectionToggle, Route } from './$storefront';
+import { syncKeys } from '@/hooks';
+
+const routeParams = vi.hoisted(() => ({ storefront: 'steam' }));
 
 vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => () => ({}),
+  createFileRoute: () => (options: object) => ({ ...options, useParams: () => routeParams }),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  useRouterState: ({ select }: { select: (s: { location: { hash: string } }) => unknown }) =>
+    select({ location: { hash: '' } }),
 }));
+
+const API_URL = '/api';
 
 describe('ConnectionToggle', () => {
   // The label is the only way to reach a store's connection card (and its
@@ -29,5 +38,98 @@ describe('ConnectionToggle', () => {
 
     rerender(<ConnectionToggle {...props} open onToggle={onToggle} />);
     expect(screen.getByRole('button', { name: label })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+type PageServer = {
+  credentialsError: boolean;
+  status: { is_syncing: boolean; active_job_id: string | null };
+  configRequests: number;
+  connectionRequests: string[];
+};
+
+// Serves the storefront page from the state in the returned object, which a
+// test changes to change what the server answers next. The connection routes
+// always say "not flagged", so a page showing the error took it from the config.
+function servePage(): PageServer {
+  const state: PageServer = {
+    credentialsError: true,
+    status: { is_syncing: false, active_job_id: null },
+    configRequests: 0,
+    connectionRequests: [],
+  };
+  server.use(
+    http.get(`${API_URL}/sync/config/:storefront`, ({ params }) => {
+      state.configRequests += 1;
+      return HttpResponse.json({
+        id: `c${state.configRequests}`,
+        user_id: 'u1',
+        storefront: params.storefront,
+        frequency: 'manual',
+        last_synced_at: null,
+        created_at: '2025-01-01T00:00:00Z',
+        updated_at: '2025-01-01T00:00:00Z',
+        is_configured: true,
+        credentials_error: state.credentialsError,
+      });
+    }),
+    http.get(`${API_URL}/sync/:storefront/status`, ({ params }) =>
+      HttpResponse.json({
+        storefront: params.storefront,
+        last_synced_at: null,
+        external_game_count: 0,
+        ...state.status,
+      }),
+    ),
+    http.get(`${API_URL}/sync/:storefront/connection`, ({ params }) => {
+      state.connectionRequests.push(String(params.storefront));
+      return HttpResponse.json({ connected: true, credentials_error: false, username: 'ana' });
+    }),
+    http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) =>
+      HttpResponse.json({ name: params.name, display_name: String(params.name), icon_url: null }),
+    ),
+    http.get(`${API_URL}/settings`, () => HttpResponse.json({})),
+  );
+  return state;
+}
+
+const Page = (Route as unknown as { component: React.ComponentType }).component;
+
+// The page reads the credentials error from the config alone, so its header,
+// connection section and card cannot disagree when a connection query is stale
+// (here it says the opposite), and it asks only its own store's connection.
+describe('SyncDetailPage credentials error', () => {
+  it.each([
+    ['steam', 'Steam credentials are invalid or could not be decrypted'],
+    ['gog', 'GOG credentials are invalid or could not be decrypted'],
+  ])('shows %s flagged from its config', async (storefront, banner) => {
+    routeParams.storefront = storefront;
+    const state = servePage();
+    render(<Page />);
+
+    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(await screen.findByText(banner)).toBeInTheDocument();
+    expect(new Set(state.connectionRequests)).toEqual(new Set([storefront]));
+  });
+
+  // The page's config is refetched when its sync ends, so a sign-in the sync
+  // just flagged shows without a reload.
+  it('shows a sign-in flagged by a sync that just ended', async () => {
+    routeParams.storefront = 'steam';
+    const state = servePage();
+    state.credentialsError = false;
+    state.status = { is_syncing: true, active_job_id: 'job-1' };
+    const { queryClient } = render(<Page />);
+    expect(await screen.findByRole('button', { name: 'Connected' })).toBeInTheDocument();
+    const served = state.configRequests;
+
+    state.credentialsError = true;
+    state.status = { is_syncing: false, active_job_id: null };
+    await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
+    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toBeInTheDocument();
+    expect(state.configRequests).toBe(served + 1);
   });
 });

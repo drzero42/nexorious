@@ -36,6 +36,8 @@ export interface SyncConfig {
   createdAt: string;
   updatedAt: string;
   isConfigured: boolean;
+  /** A sync flagged the stored sign-in, or it does not decrypt. */
+  credentialsError: boolean;
 }
 
 export interface SyncConfigUpdateData {

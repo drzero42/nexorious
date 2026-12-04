@@ -85,7 +85,11 @@ describe('AmazonGamesConnectionCard', () => {
     const start = stubStart();
     const connect = stubConnect();
     render(
-      <AmazonGamesConnectionCard isConfigured={false} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },
@@ -113,7 +117,11 @@ describe('AmazonGamesConnectionCard', () => {
     const user = userEvent.setup();
     const connect = stubConnect();
     render(
-      <AmazonGamesConnectionCard isConfigured={false} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },
@@ -136,7 +144,11 @@ describe('AmazonGamesConnectionCard', () => {
     const user = userEvent.setup();
     stubConnect(vi.fn().mockRejectedValue(new Error('this Amazon sign-in has expired')));
     render(
-      <AmazonGamesConnectionCard isConfigured={false} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },
@@ -162,7 +174,11 @@ describe('AmazonGamesConnectionCard', () => {
     );
     const connect = stubConnect();
     render(
-      <AmazonGamesConnectionCard isConfigured={false} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       { wrapper: createWrapper() },
     );
     await user.click(screen.getByRole('button', { name: 'Sign in with Amazon' }));
@@ -185,7 +201,11 @@ describe('AmazonGamesConnectionCard', () => {
   it('shows the account and a disconnect button when connected', () => {
     stubConnection({ connected: true, username: 'Ama' });
     render(
-      <AmazonGamesConnectionCard isConfigured={true} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={true}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },
@@ -195,10 +215,15 @@ describe('AmazonGamesConnectionCard', () => {
     expect(screen.queryByRole('button', { name: 'Sign in with Amazon' })).not.toBeInTheDocument();
   });
 
+  // The flag comes from the sync config (the prop), not the connection query.
   it('asks to sign in again when the stored sign-in was rejected', () => {
-    stubConnection({ connected: true, credentialsError: true, username: 'Ama' });
+    stubConnection({ connected: true, username: 'Ama' });
     render(
-      <AmazonGamesConnectionCard isConfigured={true} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={true}
+        credentialsError={true}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },
@@ -214,7 +239,11 @@ describe('AmazonGamesConnectionCard', () => {
   it('keeps Disconnect for a stored sign-in when the server has no nile', () => {
     stubConnection({ connected: true, disabled: true, reason: 'nile_not_installed' });
     render(
-      <AmazonGamesConnectionCard isConfigured={true} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={true}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },
@@ -226,7 +255,11 @@ describe('AmazonGamesConnectionCard', () => {
   it('explains when the server has no nile', () => {
     stubConnection({ disabled: true, reason: 'nile_not_installed' });
     render(
-      <AmazonGamesConnectionCard isConfigured={false} onConnectionChange={onConnectionChange} />,
+      <AmazonGamesConnectionCard
+        isConfigured={false}
+        credentialsError={false}
+        onConnectionChange={onConnectionChange}
+      />,
       {
         wrapper: createWrapper(),
       },

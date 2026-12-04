@@ -969,8 +969,11 @@ type SyncConfig struct {
 	Frequency    string  `json:"frequency"`
 	LastSyncedAt *string `json:"last_synced_at"`
 	IsConfigured bool    `json:"is_configured"`
-	CreatedAt    string  `json:"created_at"`
-	UpdatedAt    string  `json:"updated_at"`
+	// CredentialsError: a sync flagged the stored sign-in, or it does not
+	// decrypt. False from a server that does not send it.
+	CredentialsError bool   `json:"credentials_error"`
+	CreatedAt        string `json:"created_at"`
+	UpdatedAt        string `json:"updated_at"`
 }
 
 // SyncStatus is the real-time sync state for a single storefront, returned by

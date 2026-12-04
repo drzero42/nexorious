@@ -27,7 +27,10 @@
 // ConnectEpicGamesStore, and Amazon's StartAmazonGamesSignIn then
 // ConnectAmazonGames). What is the same for every storefront is shared:
 // Status reports a Connection with its account's display name, decoded from
-// the stored sign-in, and Disconnect removes it. Two storefronts tear down
+// the stored sign-in, and Disconnect removes it. CredentialsFlagged gives the
+// credentials error from a sync config row already read, without a query, a
+// decode or a log line, so the sync config routes report it for every
+// storefront at the cost of their one query. Two storefronts tear down
 // more on disconnect, best effort: DisconnectEpicGamesStore removes the
 // legendary files older versions left on disk, and DisconnectAmazonGames
 // signs the removed sign-in's device out of Amazon in the background.

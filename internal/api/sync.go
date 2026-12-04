@@ -35,19 +35,18 @@ type syncConfigItem struct {
 	Frequency    string     `json:"frequency"`
 	LastSyncedAt *time.Time `json:"last_synced_at"`
 	IsConfigured bool       `json:"is_configured"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	// CredentialsError: a sync flagged the stored sign-in, or it does not
+	// decrypt (storefront.Connections.CredentialsFlagged).
+	CredentialsError bool      `json:"credentials_error"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
+// syncConfigResponse is a config as the single-config routes return it: the
+// list's item plus the owner.
 type syncConfigResponse struct {
-	ID           string     `json:"id"`
-	UserID       string     `json:"user_id"`
-	Storefront   string     `json:"storefront"`
-	Frequency    string     `json:"frequency"`
-	LastSyncedAt *time.Time `json:"last_synced_at"`
-	IsConfigured bool       `json:"is_configured"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	syncConfigItem
+	UserID string `json:"user_id"`
 }
 
 type manualSyncTriggerResponse struct {
@@ -284,29 +283,13 @@ func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 	}
 
 	now := time.Now().UTC()
-	configs := make([]syncConfigItem, 0, 3)
+	configs := make([]syncConfigItem, 0, len(storefront.Slugs()))
 	for _, sf := range storefront.Slugs() {
-		if row, ok := byStorefront[sf]; ok {
-			configs = append(configs, syncConfigItem{
-				ID:           row.ID,
-				Storefront:   row.Storefront,
-				Frequency:    row.Frequency,
-				LastSyncedAt: row.LastSyncedAt,
-				IsConfigured: row.StorefrontCredentials != nil,
-				CreatedAt:    row.CreatedAt,
-				UpdatedAt:    row.UpdatedAt,
-			})
-		} else {
-			configs = append(configs, syncConfigItem{
-				ID:           uuid.NewString(),
-				Storefront:   sf,
-				Frequency:    "manual",
-				LastSyncedAt: nil,
-				IsConfigured: false,
-				CreatedAt:    now,
-				UpdatedAt:    now,
-			})
+		row, ok := byStorefront[sf]
+		if !ok {
+			row = defaultSyncConfig(userID, sf, now)
 		}
+		configs = append(configs, h.syncConfigItem(*row))
 	}
 	return c.JSON(http.StatusOK, map[string]any{"configs": configs, "total": len(configs)})
 }
@@ -325,23 +308,12 @@ func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 	var row models.UserSyncConfig
 	err = h.db.NewSelect().Model(&row).Where("user_id = ? AND storefront = ?", userID, sf).Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		now := time.Now().UTC()
-		return c.JSON(http.StatusOK, syncConfigResponse{
-			ID: uuid.NewString(), UserID: userID, Storefront: sf,
-			Frequency: "manual", IsConfigured: false,
-			CreatedAt: now, UpdatedAt: now,
-		})
+		return c.JSON(http.StatusOK, h.syncConfigResponse(*defaultSyncConfig(userID, sf, time.Now().UTC())))
 	}
 	if err != nil {
 		return dbError(ctx, "sync: get config", err)
 	}
-	return c.JSON(http.StatusOK, syncConfigResponse{
-		ID: row.ID, UserID: row.UserID, Storefront: row.Storefront,
-		Frequency:    row.Frequency,
-		LastSyncedAt: row.LastSyncedAt,
-		IsConfigured: row.StorefrontCredentials != nil,
-		CreatedAt:    row.CreatedAt, UpdatedAt: row.UpdatedAt,
-	})
+	return c.JSON(http.StatusOK, h.syncConfigResponse(row))
 }
 
 func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
@@ -367,14 +339,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 	var row models.UserSyncConfig
 	err = h.db.NewSelect().Model(&row).Where("user_id = ? AND storefront = ?", userID, sf).Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		row = models.UserSyncConfig{
-			ID:         uuid.NewString(),
-			UserID:     userID,
-			Storefront: sf,
-			Frequency:  "manual",
-			CreatedAt:  now,
-			UpdatedAt:  now,
-		}
+		row = *defaultSyncConfig(userID, sf, now)
 	} else if err != nil {
 		return dbError(ctx, "sync: update config: load", err)
 	}
@@ -391,13 +356,33 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 		return dbWriteError(c.Request().Context(), "failed to save config", "sync: save config failed", err)
 	}
 
-	return c.JSON(http.StatusOK, syncConfigResponse{
-		ID: row.ID, UserID: row.UserID, Storefront: row.Storefront,
-		Frequency:    row.Frequency,
-		LastSyncedAt: row.LastSyncedAt,
-		IsConfigured: row.StorefrontCredentials != nil,
-		CreatedAt:    row.CreatedAt, UpdatedAt: row.UpdatedAt,
-	})
+	return c.JSON(http.StatusOK, h.syncConfigResponse(row))
+}
+
+// defaultSyncConfig is the config a storefront has before the user saves one:
+// manual, not connected, under a fresh id.
+func defaultSyncConfig(userID, sf string, now time.Time) *models.UserSyncConfig {
+	return &models.UserSyncConfig{
+		ID: uuid.NewString(), UserID: userID, Storefront: sf,
+		Frequency: "manual", CreatedAt: now, UpdatedAt: now,
+	}
+}
+
+func (h *SyncHandler) syncConfigItem(row models.UserSyncConfig) syncConfigItem {
+	return syncConfigItem{
+		ID:               row.ID,
+		Storefront:       row.Storefront,
+		Frequency:        row.Frequency,
+		LastSyncedAt:     row.LastSyncedAt,
+		IsConfigured:     row.StorefrontCredentials != nil,
+		CredentialsError: h.connections.CredentialsFlagged(row),
+		CreatedAt:        row.CreatedAt,
+		UpdatedAt:        row.UpdatedAt,
+	}
+}
+
+func (h *SyncHandler) syncConfigResponse(row models.UserSyncConfig) syncConfigResponse {
+	return syncConfigResponse{syncConfigItem: h.syncConfigItem(row), UserID: row.UserID}
 }
 
 func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {

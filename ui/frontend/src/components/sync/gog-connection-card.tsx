@@ -35,13 +35,14 @@ type GOGAuthCodeForm = z.infer<typeof gogAuthCodeSchema>;
 
 interface GOGConnectionCardProps {
   isConfigured: boolean;
-  credentialsError?: boolean;
+  /** From the sync config, the one source of the flag on the page. */
+  credentialsError: boolean;
   onConnectionChange: () => void;
 }
 
 export function GOGConnectionCard({
   isConfigured,
-  credentialsError = false,
+  credentialsError,
   onConnectionChange,
 }: GOGConnectionCardProps) {
   const { t } = useTranslation('sync');
@@ -62,7 +63,6 @@ export function GOGConnectionCard({
   const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
   const username = connection?.username;
-  const resolvedCredentialsError = connection?.credentialsError ?? credentialsError;
 
   const onSubmit = async (data: GOGAuthCodeForm) => {
     try {
@@ -112,7 +112,7 @@ export function GOGConnectionCard({
         </div>
       </CardHeader>
       <CardContent>
-        {isConfigured && !resolvedCredentialsError ? (
+        {isConfigured && !credentialsError ? (
           <div className="space-y-4">
             <ConnectedSummary name={username} />
             {playtimeNote}
@@ -124,7 +124,7 @@ export function GOGConnectionCard({
           </div>
         ) : (
           <div className="space-y-4">
-            {resolvedCredentialsError && (
+            {credentialsError && (
               <CredentialsErrorBanner
                 title={t('connection.credentialsInvalid', { service: SERVICE })}
                 description={t('connection.reauthorize', { service: SERVICE })}
@@ -175,14 +175,12 @@ export function GOGConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  resolvedCredentialsError
+                  credentialsError
                     ? t('connection.reconfigure')
                     : t('connection.connect', { service: SERVICE })
                 }
                 pendingLabel={
-                  resolvedCredentialsError
-                    ? t('connection.reconfiguring')
-                    : t('connection.connecting')
+                  credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
                 }
               />
             </form>

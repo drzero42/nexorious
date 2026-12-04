@@ -57,14 +57,15 @@ function isSteamVerifyError(code: string): code is (typeof STEAM_VERIFY_ERRORS)[
 
 interface SteamConnectionCardProps {
   isConfigured: boolean;
-  credentialsError?: boolean;
+  /** From the sync config, the one source of the flag on the page. */
+  credentialsError: boolean;
   steamUsername?: string;
   onConnectionChange: () => void;
 }
 
 export function SteamConnectionCard({
   isConfigured,
-  credentialsError = false,
+  credentialsError,
   steamUsername,
   onConnectionChange,
 }: SteamConnectionCardProps) {

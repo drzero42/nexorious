@@ -904,6 +904,104 @@ func TestSyncGetConfig_AfterPut(t *testing.T) {
 	}
 }
 
+// seedSyncConfig stores a sign-in (the ciphertext as given) for the storefront.
+func seedSyncConfig(t *testing.T, userID, sf, ciphertext string, credentialsError bool) {
+	t.Helper()
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, credentials_error, created_at, updated_at)
+		 VALUES (?, ?, ?, 'manual', ?, ?, now(), now())`,
+		uuid.NewString(), userID, sf, ciphertext, credentialsError,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+}
+
+// The config routes carry each storefront's credentials error, so the sync
+// pages need not ask every connection route for it. A sign-in that does not
+// decode must not fail them: nexctl and MCP list configs before every sync
+// command.
+func TestSyncConfig_CredentialsError(t *testing.T) {
+	truncateAllTables(t)
+	// No Epic or Amazon client: both are disabled on this server.
+	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := setupTagUser(t, testDB, e, "cfg-credserr")
+
+	encrypt := func(plain string) string {
+		ct, err := testEncrypter.Encrypt([]byte(plain))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ct
+	}
+	seedSyncConfig(t, userID, "steam", encrypt(`"not an object"`), false) // does not decode
+	seedSyncConfig(t, userID, "playstation-store", "enc:v1:not-ciphertext", false)
+	seedSyncConfig(t, userID, "gog", encrypt(`{"refresh_token":"r"}`), false)
+	seedSyncConfig(t, userID, "humble-bundle", encrypt(`{"session_cookie":"c"}`), true)
+	seedSyncConfig(t, userID, "epic-games-store", encrypt(`{}`), true)
+
+	want := map[string]bool{
+		"steam":             false, // the row's flag
+		"playstation-store": true,  // does not decrypt
+		"gog":               false,
+		"humble-bundle":     true,  // flagged by a sync
+		"epic-games-store":  false, // disabled on the server
+		"amazon-games":      false, // not connected
+	}
+
+	rec := getAuth(t, e, "/api/sync/config", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var list struct {
+		Configs []map[string]any `json:"configs"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(list.Configs) != len(want) {
+		t.Fatalf("got %d configs, want %d", len(list.Configs), len(want))
+	}
+	for _, cfg := range list.Configs {
+		sf := cfg["storefront"].(string)
+		got, ok := cfg["credentials_error"].(bool)
+		if !ok {
+			t.Errorf("list %s: credentials_error missing or not a bool: %v", sf, cfg["credentials_error"])
+			continue
+		}
+		if got != want[sf] {
+			t.Errorf("list %s: credentials_error = %v, want %v", sf, got, want[sf])
+		}
+	}
+
+	for sf, w := range want {
+		rec := getAuth(t, e, "/api/sync/config/"+sf, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("get %s: expected 200, got %d: %s", sf, rec.Code, rec.Body.String())
+		}
+		var one map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if got, ok := one["credentials_error"].(bool); !ok || got != w {
+			t.Errorf("get %s: credentials_error = %v, want %v", sf, one["credentials_error"], w)
+		}
+	}
+
+	for _, sf := range []string{"humble-bundle", "gog", "amazon-games"} {
+		rec := putJSONAuth(t, e, "/api/sync/config/"+sf, map[string]any{"frequency": "daily"}, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("put %s: expected 200, got %d: %s", sf, rec.Code, rec.Body.String())
+		}
+		var one map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if got, ok := one["credentials_error"].(bool); !ok || got != want[sf] {
+			t.Errorf("put %s: credentials_error = %v, want %v", sf, one["credentials_error"], want[sf])
+		}
+	}
+}
+
 func TestSyncGetConfig_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
@@ -955,17 +1053,9 @@ func TestPlaystationStoreStatus_WithCredentials(t *testing.T) {
 
 // insertCorruptedSyncConfig inserts a user_sync_configs row with
 // deliberately corrupted storefront_credentials to test error handling.
-func insertCorruptedSyncConfig(t *testing.T, db *bun.DB, userID, storefront string) {
+func insertCorruptedSyncConfig(t *testing.T, userID, storefront string) {
 	t.Helper()
-	_, err := db.ExecContext(context.Background(),
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, created_at, updated_at)
-		 VALUES (gen_random_uuid()::text, ?, ?, 'manual', 'THIS IS NOT JSON', now(), now())
-		 ON CONFLICT (user_id, storefront) DO UPDATE SET storefront_credentials = 'THIS IS NOT JSON', updated_at = now()`,
-		userID, storefront,
-	)
-	if err != nil {
-		t.Fatalf("insertCorruptedSyncConfig: %v", err)
-	}
+	seedSyncConfig(t, userID, storefront, "THIS IS NOT JSON", false)
 }
 
 // TestStatus_CorruptedCredentials verifies, for every storefront, that an
@@ -1038,7 +1128,7 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			truncateAllTables(t)
 			e := tt.newApp(t)
 			userID, token := setupTagUser(t, testDB, e, tt.suffix)
-			insertCorruptedSyncConfig(t, testDB, userID, tt.storefront)
+			insertCorruptedSyncConfig(t, userID, tt.storefront)
 
 			// Decrypt failure must surface credentials_error=true without clearing the row.
 			rec := getAuth(t, e, tt.path, token)
@@ -2630,13 +2720,7 @@ func seedAmazonConnection(t *testing.T, userID string, credentialsError bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, credentials_error, created_at, updated_at)
-		 VALUES (?, ?, 'amazon-games', 'manual', ?, ?, now(), now())`,
-		uuid.NewString(), userID, ct, credentialsError,
-	).Exec(context.Background()); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
+	seedSyncConfig(t, userID, "amazon-games", ct, credentialsError)
 }
 
 func TestGetAmazonGamesConnection(t *testing.T) {

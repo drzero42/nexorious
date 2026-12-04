@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import * as syncApi from '@/api/sync';
@@ -45,10 +45,13 @@ export const syncKeys = {
 
 // Query Hooks
 
+// The configs carry each store's credentials error, so they refetch on window
+// focus (once stale), as the connection-status queries do.
 export function useSyncConfigs() {
   return useQuery({
     queryKey: syncKeys.configs(),
     queryFn: () => syncApi.getSyncConfigs(),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -56,6 +59,7 @@ export function useSyncConfig(platform: SyncStorefront) {
   return useQuery({
     queryKey: syncKeys.config(platform),
     queryFn: () => syncApi.getSyncConfig(platform),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -73,7 +77,7 @@ export function useSyncStatus(platform: SyncStorefront) {
 }
 
 /**
- * Each store page's own connection-status query, refetched when its sync ends.
+ * Each store page's own connection-status query, refetched with the configs.
  */
 const connectionStatusKeys: Partial<Record<SyncStorefront, readonly unknown[]>> = {
   [SyncStorefront.STEAM]: syncKeys.steamConnection(),
@@ -85,6 +89,28 @@ const connectionStatusKeys: Partial<Record<SyncStorefront, readonly unknown[]>> 
 };
 
 /**
+ * Refetches what shows a store's connection: the sync configs (the list and
+ * every store's own, which carry the credentials error) and the store's
+ * connection status.
+ */
+function refreshConnectionState(queryClient: QueryClient, platform: SyncStorefront) {
+  queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
+  const queryKey = connectionStatusKeys[platform];
+  if (queryKey) {
+    queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/**
+ * A callback that refetches a store's connection state, for a page whose
+ * connection card connected, reconnected or disconnected the store.
+ */
+export function useRefreshConnectionState(platform: SyncStorefront) {
+  const queryClient = useQueryClient();
+  return useCallback(() => refreshConnectionState(queryClient, platform), [queryClient, platform]);
+}
+
+/**
  * Whether a newer poll of one store's sync status shows a sync ended, began or
  * was replaced. isSyncing is not compared: the server derives it from
  * activeJobId, so it cannot change without activeJobId changing too.
@@ -94,16 +120,16 @@ function syncChangedBetween(prev: SyncStatus, next: SyncStatus): boolean {
 }
 
 /**
- * useSyncStatus, plus one refetch of this store's connection status whenever a
- * poll shows a sync ended: the job finished, was replaced by another, or the
- * last sync time moved. A sync that ends can have flagged its store's sign-in
- * as rejected, and a page already showing "Connected" must learn that.
+ * useSyncStatus, plus one refetch of this store's connection state (see
+ * refreshConnectionState) whenever a poll shows a sync ended: the job finished, was replaced by another, or the last sync time
+ * moved. A sync that ends can have flagged its store's sign-in as rejected, or
+ * cleared the flag, and a page already showing the old state must learn that.
  *
  * Steady polls refetch nothing. Limit: a sync that starts and fails entirely
  * between two polls (30 s apart while idle) changes no field the status
  * endpoint reports, so it is not seen here; the page shows it on next load.
  */
-export function useSyncStatusWithConnections(platform: SyncStorefront) {
+export function useSyncStatusRefreshingOnEnd(platform: SyncStorefront) {
   const queryClient = useQueryClient();
   const query = useSyncStatus(platform);
   const { data } = query;
@@ -113,9 +139,8 @@ export function useSyncStatusWithConnections(platform: SyncStorefront) {
     const prev = prevRef.current;
     prevRef.current = { platform, status: data };
     if (!prev || prev.platform !== platform) return;
-    const queryKey = connectionStatusKeys[platform];
-    if (queryKey && syncChangedBetween(prev.status, data)) {
-      queryClient.invalidateQueries({ queryKey });
+    if (syncChangedBetween(prev.status, data)) {
+      refreshConnectionState(queryClient, platform);
     }
   }, [data, platform, queryClient]);
   return query;

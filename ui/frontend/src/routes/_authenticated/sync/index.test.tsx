@@ -80,8 +80,10 @@ describe('SyncPage', () => {
     await waitFor(() => expect(enabledSyncNow()).toHaveLength(1));
   });
 
-  // A tile refreshes its own connection when its sync ends, so a sign-in the
-  // sync flagged shows on the overview without a reload.
+  // The tile reads the credentials error from the config list, which is
+  // refetched when its sync ends, so a sign-in the sync flagged (or a
+  // reconnect healed) shows on the overview without a reload. The overview
+  // asks no connection route.
   it('shows a sign-in flagged by a sync that just ended', async () => {
     let steamStatus: Record<string, unknown> = {
       storefront: 'steam',
@@ -91,30 +93,53 @@ describe('SyncPage', () => {
       external_game_count: 0,
     };
     let credentialsError = false;
-    let steamConnectionRequests = 0;
+    let configRequests = 0;
+    let connectionRequests = 0;
     // The specific handlers come first: msw answers with the first match.
     server.use(
       http.get(`${API_URL}/sync/steam/status`, () => HttpResponse.json(steamStatus)),
-      http.get(`${API_URL}/sync/steam/connection`, () => {
-        steamConnectionRequests += 1;
+      http.get(`${API_URL}/sync/config`, () => {
+        configRequests += 1;
         return HttpResponse.json({
-          connected: true,
-          credentials_error: credentialsError,
-          username: 'u',
+          configs: [
+            {
+              id: `c${configRequests}`, // a fresh id each time, as for a storefront with no row
+              user_id: 'u1',
+              storefront: 'steam',
+              frequency: 'manual',
+              last_synced_at: null,
+              created_at: '2025-01-01T00:00:00Z',
+              updated_at: '2025-01-01T00:00:00Z',
+              is_configured: true,
+              credentials_error: credentialsError,
+            },
+          ],
+          total: 1,
         });
+      }),
+      http.get(`${API_URL}/sync/:storefront/connection`, () => {
+        connectionRequests += 1;
+        return HttpResponse.json({ connected: true });
       }),
       ...overviewHandlers(),
     );
     const { queryClient } = render(<SyncPage />);
     await screen.findAllByRole('button', { name: /syncing/i });
-    await waitFor(() => expect(steamConnectionRequests).toBe(1));
+    expect(configRequests).toBe(1);
     expect(screen.queryByText('Credentials Error')).not.toBeInTheDocument();
 
     credentialsError = true;
     steamStatus = { ...steamStatus, is_syncing: false, active_job_id: null };
     await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
     expect(await screen.findByText('Credentials Error')).toBeInTheDocument();
-    expect(steamConnectionRequests).toBe(2);
+    expect(configRequests).toBe(2);
+
+    credentialsError = false;
+    steamStatus = { ...steamStatus, is_syncing: true, active_job_id: 'job-2' };
+    await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
+    await waitFor(() => expect(screen.queryByText('Credentials Error')).not.toBeInTheDocument());
+    expect(configRequests).toBe(3);
+    expect(connectionRequests).toBe(0);
   });
 
   // A tile's Sync Now must say the sync is starting while the request is in

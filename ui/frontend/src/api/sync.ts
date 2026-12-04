@@ -33,6 +33,7 @@ interface SyncConfigApiResponse {
   created_at: string;
   updated_at: string;
   is_configured: boolean;
+  credentials_error?: boolean;
 }
 
 interface SyncConfigListApiResponse {
@@ -78,6 +79,7 @@ function transformSyncConfig(apiConfig: SyncConfigApiResponse): SyncConfig {
     createdAt: apiConfig.created_at,
     updatedAt: apiConfig.updated_at,
     isConfigured: apiConfig.is_configured,
+    credentialsError: apiConfig.credentials_error ?? false,
   };
 }
 
