@@ -104,6 +104,8 @@ func (h *Handler) HandleRun(c *echo.Context) error {
 		return c.JSON(http.StatusConflict, map[string]string{
 			"error": "a backup restore did not finish; see the admin guide before migrating",
 		})
+	case AppStateDBVersionUnsupported:
+		return c.JSON(http.StatusConflict, map[string]string{"error": h.migrator.UnsupportedVersionError().Error()})
 	}
 	// Allowed: AppStateNeedsMigration, AppStateMigrationFailed, and AppStateNeedsAdopt.
 	// (Gate 1 redirects callers away before AppStateDBUnavailable can reach here.)

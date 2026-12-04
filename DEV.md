@@ -307,7 +307,7 @@ The route handlers in `internal/api/` are the source of truth for available API 
 
 - **Backend**: Go 1.27, Echo v5, Bun ORM, River job queue, pgx/v5
 - **Frontend**: React 19, Vite 8, TypeScript, TanStack Router + Query, Tailwind CSS v4, shadcn/ui
-- **Database**: PostgreSQL 16+
+- **Database**: PostgreSQL 16–18 (15 runs but is not officially supported; 14 and older are refused, see `nexdb.MinServerVersion`)
 - **Testing**: stdlib `testing` + testcontainers-go (Go); Vitest + @testing-library/react (frontend)
 
 ## Container Image (Docker)

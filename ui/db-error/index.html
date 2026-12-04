@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   {{if .RestoreFailed}}
   <title>Nexorious — Restore Did Not Finish</title>
+  {{else if .VersionUnsupported}}
+  <title>Nexorious — PostgreSQL Version Not Supported</title>
   {{else}}
   <title>Nexorious — Database Unavailable</title>
   {{end}}
@@ -28,6 +30,20 @@
     <label class="label">Last recorded</label>
     <pre class="code">{{.MarkerUpdatedAt}}</pre>
     {{end}}
+    {{else if .VersionUnsupported}}
+    <h1 class="card-title">PostgreSQL Version Not Supported</h1>
+    <p class="card-description">
+      The database server runs PostgreSQL {{.ServerVersion}}. Nexorious does not
+      run on PostgreSQL {{.RefusedMajor}} or older, so the server has not created
+      or changed anything in the database. Upgrade the database server to
+      PostgreSQL {{.MinMajor}} or newer; see "Deploying Nexorious" in the admin
+      guide. Nexorious notices the upgrade on its own, without a restart: reload
+      this page once the database server has been upgraded.
+    </p>
+    <label class="label">Connection</label>
+    <pre class="code">{{.RedactedDSN}}</pre>
+    <label class="label">Server version</label>
+    <pre class="code">PostgreSQL {{.ServerVersion}}</pre>
     {{else}}
     <h1 class="card-title">Database Unavailable</h1>
     <p class="card-description">
@@ -43,7 +59,7 @@
     {{end}}
     {{end}}
   </div>
-  {{if not .RestoreFailed}}
+  {{if not (or .RestoreFailed .VersionUnsupported)}}
   <script>setTimeout(() => location.reload(), 5000)</script>
   {{end}}
 </body>

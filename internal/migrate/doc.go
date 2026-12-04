@@ -4,15 +4,19 @@
 //	DBUnavailable ↔ NeedsMigration → Migrating → Ready
 //
 // plus MigrationFailed (a run failed; it can be retried), NeedsAdopt and
-// MigrationRefused, which stop at the /migrate page, and RestoreFailed, which
-// like DBUnavailable stops at /db-error. The request gates in internal/api let
+// MigrationRefused, which stop at the /migrate page, and RestoreFailed and
+// DBVersionUnsupported, which like DBUnavailable stop at /db-error. The request gates in internal/api let
 // the rest of the API through only in Ready, and River workers and the
 // scheduler start only once it is reached (cmd/nexorious).
 //
 // DetermineState is the one place the state is worked out from the database;
 // a migration run, a failure and the database probe only move it along. It
-// reads the restore marker (internal/restoremarker) first: a restore that did
-// not finish is RestoreFailed, and no migration step may touch the database.
+// reads the server version first: a server older than internal/db's
+// MinServerVersion is DBVersionUnsupported, nothing is created in the
+// database, and the probe reads the version again on a connection of its own
+// until the server reports a supported one. It then reads the restore marker
+// (internal/restoremarker): a restore that did not finish is RestoreFailed,
+// and no migration step may touch the database.
 // It then classifies bun_migrations: a database from the incremental chain
 // that ended at v0.17.1 is NeedsAdopt (the next run rewrites its history to
 // the squashed baseline, then migrates); any other unknown history is

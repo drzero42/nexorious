@@ -30,16 +30,21 @@ func runNexctlMigrate(cmd *cobra.Command, _ []string) error {
 	url := resolveServerURL(cmd)
 	client := cliclient.New(url)
 
+	health, err := client.HealthInfo(cmd.Context())
+	if err != nil {
+		return fmt.Errorf("could not reach server at %s — is it running? (%w)", url, err)
+	}
+	// In these states every /api route answers 503, the status one included.
+	if err := cliauth.HaltedErr(health); err != nil {
+		return err
+	}
 	state, _, err := client.MigrationStatus(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("could not reach server at %s — is it running? (%w)", url, err)
 	}
-	switch state {
-	case "ready":
+	if state == "ready" {
 		fmt.Fprintln(out, "No pending migrations.")
 		return nil
-	case "db_unavailable":
-		return fmt.Errorf("database is unavailable")
 	}
 	return cliauth.RunMigrateAndWait(cmd.Context(), out, client)
 }

@@ -291,33 +291,6 @@ func (c *Client) RevokeAPIKeyWithBearer(ctx context.Context, key, keyID string) 
 	})
 }
 
-type healthResp struct {
-	Status string `json:"status"`
-}
-
-// Health performs the GET /health preflight and returns the reported status
-// ("ok" when the server is ready, otherwise the app-state name such as
-// "needs_migration" or "db_unavailable").
-func (c *Client) Health(ctx context.Context) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/health", nil)
-	if err != nil {
-		return "", fmt.Errorf("build health request: %w", err)
-	}
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("health request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return "", httpError(resp)
-	}
-	var out healthResp
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", fmt.Errorf("decode health response: %w", err)
-	}
-	return out.Status, nil
-}
-
 // ServerVersionInfo is the GET /api/version response: the server's own build
 // version/commit plus its update-check verdict.
 type ServerVersionInfo struct {

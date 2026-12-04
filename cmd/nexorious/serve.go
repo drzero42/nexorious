@@ -152,6 +152,8 @@ func runServe(cmd *cobra.Command, _ []string) error {
 			}
 		case migrate.AppStateRestoreFailed:
 			logRestoreFailed(migrator)
+		case migrate.AppStateDBVersionUnsupported:
+			logDBVersionUnsupported(migrator)
 		}
 		return nil
 	}
@@ -577,6 +579,11 @@ func runStartupMigrations(ctx context.Context, db *bun.DB, migrator *migrate.Mig
 		// start: the server serves the restore-failed page (#1341).
 		slog.Error("serve --migrate: a backup restore did not finish — not migrating", logging.Cat(logging.CategoryDB))
 		return nil
+	case migrate.AppStateDBVersionUnsupported:
+		// Start anyway and serve the page that says why (#1625): a container
+		// that exits would restart in a loop with the reason only in its log.
+		// initAppState logs the reason.
+		return nil
 	}
 	// AppStateNeedsMigration and AppStateNeedsAdopt proceed.
 	migrator.SetLogWriter(slog.NewLogLogger(slog.Default().Handler(), slog.LevelInfo).Writer())
@@ -599,6 +606,13 @@ func logRestoreFailed(migrator *migrate.Migrator) {
 	slog.Error("a backup restore did not finish — not migrating and not starting background work; "+
 		"see \"Backups and restore\" in the admin guide",
 		"backup_id", backupID, "pre_restore_backup_id", preRestore, logging.Cat(logging.CategoryDB))
+}
+
+// logDBVersionUnsupported logs why the server is not migrating or starting
+// background work on a database server that is too old.
+func logDBVersionUnsupported(migrator *migrate.Migrator) {
+	slog.Error(migrator.UnsupportedVersionError().Error()+" — not migrating and not starting background work",
+		"server_version", migrator.ServerVersion().String(), logging.Cat(logging.CategoryDB))
 }
 
 // parseSlogLevel maps a LOG_LEVEL string to a slog.Level.

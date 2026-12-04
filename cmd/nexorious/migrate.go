@@ -159,6 +159,8 @@ func migrateDatabase(ctx context.Context, migrator *migrate.Migrator) error {
 		return fmt.Errorf("migrate: refused — a backup restore did not finish (the restore marker in " +
 			"nexorious_restore.marker says restoring), so the database may be only partly loaded; " +
 			"see \"Backups and restore\" in the admin guide")
+	case migrate.AppStateDBVersionUnsupported:
+		return fmt.Errorf("migrate: refused — %w", migrator.UnsupportedVersionError())
 	}
 	// AppStateNeedsMigration and AppStateNeedsAdopt both proceed to RunMigrations.
 
@@ -204,6 +206,11 @@ func runMigrateStatus(cmd *cobra.Command, _ []string) error {
 	out := cmd.OutOrStdout()
 	if _, err := fmt.Fprintf(out, "current_version=%s\npending=%d\nstate=%s\n", current, pending, migrator.State()); err != nil {
 		return fmt.Errorf("write status: %w", err)
+	}
+	if migrator.State() == migrate.AppStateDBVersionUnsupported {
+		if _, err := fmt.Fprintf(out, "server_version=%s\n%s\n", migrator.ServerVersion(), migrator.UnsupportedVersionError()); err != nil {
+			return fmt.Errorf("write status: %w", err)
+		}
 	}
 	return nil
 }

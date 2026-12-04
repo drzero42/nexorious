@@ -23,18 +23,16 @@ const (
 // migration that previously *failed* aborts with the failure detail rather than
 // blindly retrying a broken migration.
 func Preflight(ctx context.Context, out io.Writer, client *cliclient.Client, url string) error {
-	status, err := client.Health(ctx)
+	health, err := client.HealthInfo(ctx)
 	if err != nil {
 		return fmt.Errorf("could not reach server at %s — is it running? (%w)", url, err)
 	}
-	switch status {
+	if err := HaltedErr(health); err != nil {
+		return err
+	}
+	switch status := health.Status; status {
 	case "ok":
 		return nil
-	case "db_unavailable":
-		return fmt.Errorf("database is unavailable")
-	case "restore_failed":
-		return fmt.Errorf("a backup restore did not finish and the server needs an administrator — " +
-			"see \"Backups and restore\" in the admin guide")
 	case "needs_migration", "migrating", "needs_adopt":
 		// needs_adopt (a v0.17.1 schema present, pending adoption) is resolved by
 		// the same migrate run, which performs adopt + catch-up server-side.
@@ -44,6 +42,22 @@ func Preflight(ctx context.Context, out io.Writer, client *cliclient.Client, url
 	default:
 		return fmt.Errorf("server is not ready (status: %s)", status)
 	}
+}
+
+// HaltedErr is the error for a server held at its database error page, which
+// no migration run can resolve, or nil for any other status.
+func HaltedErr(health cliclient.HealthInfo) error {
+	switch health.Status {
+	case "db_unavailable":
+		return fmt.Errorf("database is unavailable")
+	case "restore_failed":
+		return fmt.Errorf("a backup restore did not finish and the server needs an administrator — " +
+			"see \"Backups and restore\" in the admin guide")
+	case "db_version_unsupported":
+		return fmt.Errorf("the server's database runs PostgreSQL %s, which Nexorious does not run on — "+
+			"upgrade the database server; see \"Deploying Nexorious\" in the admin guide", health.PostgresVersion)
+	}
+	return nil
 }
 
 // MigrationFailedErr builds the abort error for a server stuck in

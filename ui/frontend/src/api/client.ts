@@ -45,6 +45,7 @@ function buildUrl(
 const APP_STATE_REDIRECTS: Record<string, string> = {
   db_unavailable: '/db-error',
   restore_failed: '/db-error',
+  db_version_unsupported: '/db-error',
   needs_migration: '/migrate',
   migrating: '/migrate',
   migration_failed: '/migrate',

@@ -36,7 +36,7 @@ func assertNothingMigrated(t *testing.T, db *bun.DB) {
 		t.Fatal(err)
 	}
 	if reg.Valid {
-		t.Error("bun_migrations was created in a database marked restoring")
+		t.Error("bun_migrations was created")
 	}
 }
 
