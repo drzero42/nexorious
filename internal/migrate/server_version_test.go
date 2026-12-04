@@ -1,9 +1,12 @@
 package migrate_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -170,5 +173,56 @@ func TestStartDBProbe_RecoversFromUnsupportedThroughOnRecovery(t *testing.T) {
 	}
 	if m.State() != migrate.AppStateNeedsMigration {
 		t.Errorf("state after recovery = %v, want needs_migration", m.State())
+	}
+}
+
+// syncBuffer is a bytes.Buffer safe for the probe goroutine to write while the
+// test reads it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// A server that comes back older than it was while running (swapped or
+// downgraded) is refused in the log, naming its version, as at startup.
+func TestStartDBProbe_LogsRefusalWhenServerComesBackTooOld(t *testing.T) {
+	db := setupTestDB(t)
+	var logs syncBuffer
+	prevLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prevLogger) })
+
+	m := migrate.NewMigrator(db, "")
+	var v atomic.Int64
+	v.Store(140025)
+	fakeVersion(m, &v)
+	m.SetPrevStateForTest(migrate.AppStateNeedsMigration)
+	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetProbeIntervalForTest(20 * time.Millisecond)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	m.StartDBProbe(ctx, db, func(context.Context) error { return m.DetermineState() })
+
+	deadline := time.Now().Add(2 * time.Second)
+	for m.State() == migrate.AppStateDBUnavailable && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if m.State() != migrate.AppStateDBVersionUnsupported {
+		t.Fatalf("state after recovery = %v, want db_version_unsupported", m.State())
+	}
+	if out := logs.String(); !strings.Contains(out, "level=ERROR") || !strings.Contains(out, "PostgreSQL 14.25") {
+		t.Errorf("log = %q, want an error naming PostgreSQL 14.25", out)
 	}
 }

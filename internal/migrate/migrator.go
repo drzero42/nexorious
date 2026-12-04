@@ -705,7 +705,7 @@ func (mg *Migrator) StartDBProbe(ctx context.Context, db *bun.DB, onRecovery fun
 					}
 				case AppStateDBVersionUnsupported:
 					if err := mg.recheckServerVersion(ctx, db, onRecovery); err != nil {
-						slog.ErrorContext(ctx, "db probe: server version check failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+						slog.WarnContext(ctx, "db probe: server version check failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 					}
 				}
 			}
@@ -806,6 +806,12 @@ func (mg *Migrator) recoverFromUnavailable(ctx context.Context, db *bun.DB, prev
 			}
 		}
 		slog.InfoContext(ctx, "db probe: recovery complete (re-determined state)", "state", mg.State())
+	}
+	if prev != AppStateDBUnavailable && prev != AppStateDBVersionUnsupported && mg.State() == AppStateDBVersionUnsupported {
+		// The server came back older than it was (swapped or downgraded while
+		// running). On the first branch onRecovery logs the refusal itself.
+		slog.ErrorContext(ctx, "db probe: "+mg.UnsupportedVersionError().Error(),
+			"server_version", mg.ServerVersion().String(), logging.Cat(logging.CategoryDB))
 	}
 	return nil
 }

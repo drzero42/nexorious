@@ -45,11 +45,17 @@ func (v ServerVersion) Major() int {
 	return int(v) / 10000
 }
 
+// LastRefusedMajor is the newest PostgreSQL major version Nexorious refuses:
+// the one before MinServerVersion's.
+func LastRefusedMajor() int {
+	return MinServerVersion.Major() - 1
+}
+
 // UnsupportedServerMessage is the refusal for a server older than
 // MinServerVersion, naming its version. The startup log, the migrate commands
 // and the migration run all give it.
 func UnsupportedServerMessage(v ServerVersion) string {
 	return fmt.Sprintf("the database server runs PostgreSQL %s, and Nexorious does not run on PostgreSQL %d or older; "+
 		"upgrade the server to PostgreSQL %d or newer (see \"Deploying Nexorious\" in the admin guide)",
-		v, MinServerVersion.Major()-1, MinServerVersion.Major())
+		v, LastRefusedMajor(), MinServerVersion.Major())
 }

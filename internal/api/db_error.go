@@ -68,7 +68,7 @@ func (h *DBErrorHandler) HandleDBError(c *echo.Context) error {
 		VersionUnsupported: state == migrate.AppStateDBVersionUnsupported,
 		ServerVersion:      h.migrator.ServerVersion().String(),
 		MinMajor:           nexdb.MinServerVersion.Major(),
-		RefusedMajor:       nexdb.MinServerVersion.Major() - 1,
+		RefusedMajor:       nexdb.LastRefusedMajor(),
 	}
 	if m := h.migrator.RestoreMarker(); m != nil && data.RestoreFailed {
 		data.BackupID = m.BackupID
