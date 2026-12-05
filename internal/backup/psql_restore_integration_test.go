@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/backup"
@@ -23,12 +24,23 @@ import (
 
 const restoreTestSchema = "psqlrestore_t"
 
+// requireClient returns the client of the test server's major version, or
+// skips the test when none is installed.
+func requireClient(t *testing.T) backup.Client {
+	t.Helper()
+	discoverOnce.Do(func() { backup.DiscoverClients(context.Background()) })
+	c, err := backup.ClientFor(context.Background(), testDB)
+	if err != nil {
+		t.Skipf("no PostgreSQL client for the test server: %v", err)
+	}
+	return c
+}
+
+var discoverOnce sync.Once
+
 func requirePsqlTools(t *testing.T) backup.DBConnParams {
 	t.Helper()
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() || !backup.PsqlAvailable() {
-		t.Skip("pg_dump or psql not available")
-	}
+	requireClient(t)
 	conn, err := backup.ParseDatabaseURL(testDSN)
 	if err != nil {
 		t.Fatalf("ParseDatabaseURL: %v", err)
@@ -51,7 +63,7 @@ func restoreSQL(t *testing.T, conn backup.DBConnParams, dump string) error {
 	if err := os.WriteFile(path, []byte(dump), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return backup.RunPsqlRestore(conn, path)
+	return backup.RunPsqlRestore(requireClient(t), conn, path)
 }
 
 func schemaExists(t *testing.T) bool {
@@ -175,7 +187,7 @@ func TestRunPsqlRestore_CurrentPgDumpRoundTrip(t *testing.T) {
 	}
 
 	dumpPath := filepath.Join(t.TempDir(), "database.sql")
-	cmd := exec.Command("pg_dump", "--format=plain", "--no-owner", "--no-acl",
+	cmd := exec.Command(requireClient(t).PgDump(), "--format=plain", "--no-owner", "--no-acl",
 		"--schema="+restoreTestSchema,
 		"--host="+conn.Host, "--port="+conn.Port,
 		"--username="+conn.User, "--dbname="+conn.DBName,
@@ -199,7 +211,7 @@ func TestRunPsqlRestore_CurrentPgDumpRoundTrip(t *testing.T) {
 	}
 
 	dropRestoreTestSchema(t)
-	if err := backup.RunPsqlRestore(conn, dumpPath); err != nil {
+	if err := backup.RunPsqlRestore(requireClient(t), conn, dumpPath); err != nil {
 		t.Fatalf("RunPsqlRestore: %v", err)
 	}
 	assertCopyTestRows(t)
@@ -348,7 +360,7 @@ func TestRestoreBackup_BackslashCommandRollsBackToPreRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := backup.NewService(testDB, dsn, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}

@@ -14,12 +14,14 @@ import (
 	"strings"
 )
 
-// ErrPsqlTooOld is returned when the installed psql does not know the
-// \restrict meta-command, so a dump cannot be loaded without letting it run
-// backslash commands.
-var ErrPsqlTooOld = errors.New("psql is too old to restore safely: it lacks \\restrict (PostgreSQL 18, or 17.6 / 16.10 / 15.14 / 14.19 / 13.22 or later, is required)")
+// ErrPsqlTooOld is returned when psql does not know the \restrict
+// meta-command, so a dump cannot be loaded without letting it run backslash
+// commands. Discovery already refuses such a psql (ClientVersion.SupportsRestrict);
+// this catches one whose --version misreports it.
+var ErrPsqlTooOld = errors.New("psql is too old to restore safely: it lacks \\restrict (PostgreSQL 18, or 17.6 / 16.10 / 15.14 or later, is required)")
 
-// RunPsqlRestore loads a plain-format pg_dump file into the database.
+// RunPsqlRestore loads a plain-format pg_dump file into the database with the
+// client's psql.
 //
 // The dump comes from a backup archive, whose contents nothing vouches for, so
 // psql runs in restricted mode: the input starts with a \restrict line carrying
@@ -30,7 +32,7 @@ var ErrPsqlTooOld = errors.New("psql is too old to restore safely: it lacks \\re
 //
 // The load runs in a single transaction with ON_ERROR_STOP, so any error —
 // including a refused backslash command — aborts it and leaves nothing behind.
-var RunPsqlRestore = func(conn DBConnParams, sqlFilePath string) error {
+var RunPsqlRestore = func(client Client, conn DBConnParams, sqlFilePath string) error {
 	f, err := os.Open(sqlFilePath) //nolint:gosec // path is database.sql inside our own extraction temp dir
 	if err != nil {
 		return fmt.Errorf("open dump: %w", err)
@@ -55,7 +57,7 @@ var RunPsqlRestore = func(conn DBConnParams, sqlFilePath string) error {
 		_ = pw.CloseWithError(err)
 	}()
 
-	cmd := exec.CommandContext(ctx, "psql", //nolint:gosec // fixed binary; only validated DB-connection flag values are interpolated, not the command
+	cmd := exec.CommandContext(ctx, client.Psql(), //nolint:gosec // a discovered psql; only validated DB-connection flag values are interpolated, not the command
 		"--no-psqlrc", "--quiet",
 		"--set=ON_ERROR_STOP=1",
 		"--single-transaction",

@@ -38,6 +38,7 @@ export function AuthenticatedLayout() {
   const { user } = useAuth();
   const { data: adminWarnings } = useAdminHealthWarnings(!!user?.isAdmin);
   const privilegedDbRole = adminWarnings?.find((w) => w.code === 'db_role_privileged');
+  const pgClientUnavailable = adminWarnings?.find((w) => w.code === 'pg_client_unavailable');
 
   return (
     <RouteGuard>
@@ -79,6 +80,33 @@ export function AuthenticatedLayout() {
                       to="/help/$slug"
                       params={{ slug: 'admin-guide' }}
                       hash="fixing-the-database-role-warning"
+                      className="underline"
+                    />
+                  ),
+                }}
+              />
+            </div>
+          )}
+          {pgClientUnavailable && (
+            <div
+              role="alert"
+              className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
+            >
+              <Trans
+                t={t}
+                i18nKey="banners.pgClientUnavailable"
+                values={{
+                  server: pgClientUnavailable.server_version,
+                  needed: pgClientUnavailable.needed,
+                  found: pgClientUnavailable.found,
+                }}
+                components={{
+                  ...bannerMarkup,
+                  fix: (
+                    <Link
+                      to="/help/$slug"
+                      params={{ slug: 'admin-guide' }}
+                      hash="postgresql-versions"
                       className="underline"
                     />
                   ),

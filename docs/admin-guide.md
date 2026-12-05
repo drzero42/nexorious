@@ -10,13 +10,44 @@ Administration in Nexorious comes in two parts: an **admin section** in the web 
 
 Nexorious is a single binary with the web interface built in, run alongside a PostgreSQL database. Whichever way you deploy it, the server needs a database it can reach and the [configuration](#configuration) below, and it serves HTTP on port 8000 by default. The schema is brought up to date by a migration step that's separate from the running server — some deployments run it for you (the Helm chart does, by default), and otherwise you run it once yourself; see [First run](#first-run).
 
-**PostgreSQL version.** Nexorious runs on PostgreSQL 15 or newer, and does not start on PostgreSQL 14 or older. The databases the Docker Compose file and the Helm chart bring along run PostgreSQL 18.
+Check [PostgreSQL versions](#postgresql-versions) first, then pick the option that fits your environment.
+
+### PostgreSQL versions
+
+Two separate things decide whether a PostgreSQL server works with Nexorious: whether Nexorious runs on it, and whether your deployment can back it up and restore it.
+
+**Which servers Nexorious runs on.** PostgreSQL 15 or newer, on every deployment. Nexorious does not start on PostgreSQL 14 or older.
 
 On an older server Nexorious creates nothing in the database, with or without `serve --migrate`. The server shows a **PostgreSQL Version Not Supported** page naming the server's version, and `/health` reports the status `db_version_unsupported`. `nexorious migrate` exits with an error naming the version, which on Helm keeps the pod in its init phase (see [When a restore did not finish](#when-a-restore-did-not-finish) for where to look). `nexorious migrate status` prints `state=db_version_unsupported` and the version, and changes nothing. Upgrade the database server to PostgreSQL 15 or newer; a running server notices within seconds, without a restart, and then offers the migration page. A server started with `serve --migrate` does not migrate at that point: run the migrations from the page, or restart it.
 
 A database that an earlier Nexorious release tried to migrate on PostgreSQL 14 or older may be left with its first migration recorded as applied although none of its tables exist. Upgrade the server first, then drop and recreate the database; see [A database left with false migration entries](#a-database-left-with-false-migration-entries).
 
-Pick the option that fits your environment.
+**Which servers each deployment can back up and restore.** [Backup and restore](#backups-and-restore) run `pg_dump` and `psql`, and Nexorious only ever uses the ones of the database server's own major version: a newer `pg_dump` may write a backup the server can't load, and an older one refuses to dump a newer server. Nexorious reads the server's version before every backup and restore, so a server upgraded while Nexorious runs is matched again. Which client versions are available depends on the deployment:
+
+| Deployment | Runs on | Backup and restore work on |
+|---|---|---|
+| Container image (Docker Compose, Helm with the bundled database or CloudNativePG, or any container runtime against an external database) | 15 and newer | 17, 18 and 19: the clients the image's Alpine release packages. The list changes when the image moves to a new Alpine release. On 15 or 16 Nexorious runs, but backup and restore fail. |
+| NixOS module / Nix package | 15 and newer | The version the package is built with: 18 by default, or the one you choose (see [NixOS](#nixos)). The module matches it to its own server. |
+| Native packages (`.deb`/`.rpm`) | 15 and newer | Any server whose matching client you install. |
+| Single binary | 15 and newer | Any server whose matching client you install. |
+
+The databases the Docker Compose file, the Helm chart (bundled or CloudNativePG) and the NixOS module bring along run PostgreSQL 18.
+
+Without a client of the server's major version, backup and restore fail, and with them the safety backup a restore takes first. A manual backup or restore answers with an error naming the server's version, the client it needs and the clients found; a scheduled backup fails with a notification, once for each missed scheduled time; and admins see a warning banner in the app until it's fixed. To get back to a working state, install the matching client, or move the server to a version your deployment ships a client for. A database upgraded to a newer major version can't be moved back to an older one.
+
+**Client tools on native-package and single-binary installs.** Install the PostgreSQL client package of your server's major version: `postgresql-client-NN` on Debian/Ubuntu (from the distribution or the [PostgreSQL apt repository](https://wiki.postgresql.org/wiki/Apt)), `postgresqlNN` on RHEL/Fedora/Rocky. Nexorious looks for `pg_dump` and `psql` in these places, in order, and uses the first pair of each major version it finds:
+
+1. the directories in `PG_CLIENT_PATH`, separated by `:` like `PATH`; optional, for clients installed somewhere else,
+2. the usual install locations: `/usr/libexec/postgresqlNN` (Alpine), `/usr/lib/postgresql/NN/bin` (Debian/Ubuntu), `/usr/pgsql-NN/bin` (the PostgreSQL project's rpms),
+3. `PATH`.
+
+A directory counts only when it holds both `pg_dump` and `psql` of the same major version. The startup log lists the clients found and whether one matches the server. When none matches, Nexorious looks again (at most once a minute), so a client installed while it runs is picked up without a restart.
+
+A restore also needs a `psql` with the `\restrict` command, which keeps commands hidden in a backup file from running (see [Backups and restore](#backups-and-restore)): PostgreSQL 18 or newer, or 17.6, 16.10 or 15.14 or later in their major versions. A matching client older than that counts as missing.
+
+**Backups made by a newer `pg_dump`.** A backup records the `pg_dump` that wrote it. PostgreSQL does not promise that a backup made by a newer major version than the server loads into it, but it often does, so Nexorious tries. If the load fails, nothing is lost: a restore runs as one transaction, and Nexorious then rolls back to the pre-restore backup, or leaves the database empty for a restore during setup. The error names both versions: restore that backup into a server of the backup's major version or newer. Backups an earlier Nexorious container image took from a PostgreSQL 16 or 17 server were written by `pg_dump` 18: restoring one into the server it came from may fail, while restoring it into a PostgreSQL 18 or newer server works. On a 17 server, take a fresh backup after upgrading Nexorious. The container image can no longer back up a 16 server, so upgrade it to PostgreSQL 17 or newer.
+
+**What CI tests.** The test suite runs against one PostgreSQL version: the newest client the container image ships, PostgreSQL 19 today.
 
 ### Docker Compose
 
@@ -46,7 +77,9 @@ sudo apt install ./nexorious_X.Y.Z_amd64.deb
 sudo dnf install ./nexorious-X.Y.Z.x86_64.rpm
 ```
 
-The package depends on the PostgreSQL client tools (`postgresql-client` on Debian/Ubuntu, `postgresql` on RHEL-family), which your package manager pulls in automatically. It installs config to `/etc/nexorious/nexorious.env`, presets `STORAGE_PATH`/`BACKUP_PATH` to `/var/lib/nexorious`, and **auto-generates `DB_ENCRYPTION_KEY` on first install**.
+Each release's packages are built and install-checked on Debian 13 and Rocky Linux 10. That is what is tested, not a list of supported distributions.
+
+The package depends on some PostgreSQL client tools (`postgresql-client` on Debian/Ubuntu, any `postgresqlNN` on RHEL-family), which your package manager pulls in automatically. Backup and restore need the client of your database server's major version, so install that one if it isn't the one pulled in; see [PostgreSQL versions](#postgresql-versions). It installs config to `/etc/nexorious/nexorious.env`, presets `STORAGE_PATH`/`BACKUP_PATH` to `/var/lib/nexorious`, and **auto-generates `DB_ENCRYPTION_KEY` on first install**.
 
 After installing, set your database connection and start the service:
 
@@ -178,8 +211,11 @@ The main module options:
 | `services.nexorious.database.name` | `"nexorious"` | Database name (when `createLocally = true`). |
 | `services.nexorious.storagePath` | `/var/lib/nexorious` | Path for uploads and backups. |
 | `services.nexorious.environmentFile` | — | Path to the environment file with secrets. |
+| `services.nexorious.database.clientPackage` | the local server's package, or `pkgs.postgresql_18` | PostgreSQL package whose `pg_dump`/`psql` back up and restore; it must match the server's major version. |
 
 With `database.createLocally = true` (the default) PostgreSQL is set up for you and you don't need `DATABASE_URL`. To use an external database, set `database.createLocally = false` and put `DATABASE_URL=postgresql://…` in the environment file.
+
+The local server runs PostgreSQL 18 unless you set `services.postgresql.package` (an existing install keeps its cluster's version), and backup and restore use the client of that same package. With an external database, set `database.clientPackage` to its version, e.g. `pkgs.postgresql_17`. The package on its own ships the 18 client; `nexorious.override { postgresqlClient = pkgs.postgresql_19; }` builds it with another.
 
 ### Single binary
 
@@ -193,7 +229,7 @@ export DB_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 
 On the first start it detects the pending schema and serves the migration page instead of the app; apply the migrations from there, run `./nexorious migrate` first, or start with `./nexorious serve --migrate` to do both in one go (see [First run](#first-run)). After that it serves on `PORT` (default 8000). Building from source is covered in the [Development Guide](../DEV.md).
 
-Note that the in-app backup and restore feature shells out to `pg_dump` and `psql`, so install the PostgreSQL client tools on the host if you want it; see [Backups and restore](#backups-and-restore).
+Note that the in-app backup and restore feature shells out to `pg_dump` and `psql`, so install the PostgreSQL client tools of your database server's major version on the host if you want it; see [PostgreSQL versions](#postgresql-versions).
 
 ## Configuration
 
@@ -255,6 +291,7 @@ All variables, grouped by area. Anything without a default is unset unless you p
 |---|---|---|
 | `STORAGE_PATH` | `./storage` | Where uploads and other persistent files live. Put this on a persistent volume in containers. |
 | `BACKUP_PATH` | `./storage/backups` | Where backups are written. Also needs to persist. |
+| `PG_CLIENT_PATH` | — | Optional. Directories, separated by `:`, searched first for `pg_dump`/`psql` before the usual install locations and `PATH`. The container image sets it; set it yourself only for clients installed somewhere else. See [PostgreSQL versions](#postgresql-versions). |
 | `TEMP_STORAGE_DIR` | `/tmp/nexorious_uploads` | Scratch space for in-progress uploads. Can be ephemeral. |
 
 **Application**
@@ -404,18 +441,13 @@ Under **Backup / Restore** you manage the instance's data backups.
 - **The backups list** — each backup shows its type (scheduled, manual, or the automatic pre-restore one), when it was made, and its size. You can **download** any backup to keep off-server, **delete** ones you don't need, and **upload** a backup file from elsewhere.
 - **Restore** — restoring replaces the instance's current data with the backup's, so it's guarded by a confirmation and automatically takes a fresh "pre-restore" backup first, giving you a way back if a restore wasn't what you wanted. See [What a restore does](#what-a-restore-does).
 
-Backups and restores are produced by the standard PostgreSQL client tools — `pg_dump` writes each backup and `psql` applies a restore — so both have to be available to the server. As with `legendary`, this depends on how you deploy:
-
-- **Official container image / Helm** — the postgres client tools are already bundled in the image, so there's nothing to install.
-- **Single binary / from source** — install the PostgreSQL client package (`postgresql-client`, ideally matching your server's major version) on the host yourself, so `pg_dump` and `psql` are on the server's `PATH`.
-
-If they're missing, Nexorious starts normally but disables this whole section — backup creation and restore both return an error, and the startup log notes `pg_dump not found` / `psql not found`.
+Backups and restores are produced by the standard PostgreSQL client tools — `pg_dump` writes each backup and `psql` applies a restore — and Nexorious uses the ones of your database server's major version. The container image ships several versions, the Nix package one, and on native-package and single-binary installs you install the one matching your server. Which server versions each deployment can back up, where Nexorious looks for the tools, and what happens without them: [PostgreSQL versions](#postgresql-versions).
 
 A backup holds your data, not the background work that was queued when it was taken: queued and running background jobs are left out. Notifications that were still waiting to be sent at that moment are therefore not sent after the backup is restored.
 
 Neither tool may run forever, but the limit grows with your data: `pg_dump` gets 5 minutes plus 2 seconds for every MiB the database takes up, and a restore's `psql` gets 5 minutes plus 2 seconds for every MiB of the backup's `database.sql`. A run that goes over is stopped, and the backup or restore fails with "timed out". A restore on a running instance starts with a pre-restore backup, so a dump that times out there stops the restore before anything has changed.
 
-A restore loads the backup's `database.sql` with `psql` in restricted mode, so psql commands in a backup file (such as `\!`, which runs a shell command) are refused and abort the restore; a backup can only change the database. This needs a `psql` with the `\restrict` command: PostgreSQL 18, or 17.6, 16.10, 15.14, 14.19, 13.22 or later in an older major version. With an older `psql`, restore fails with "psql is too old to restore safely". Backup files made by earlier Nexorious versions still restore. A restore runs as one transaction: if any statement in the backup fails, nothing from it is kept, and Nexorious then rolls back to the pre-restore backup when one was taken.
+A restore loads the backup's `database.sql` with `psql` in restricted mode, so psql commands in a backup file (such as `\!`, which runs a shell command) are refused and abort the restore; a backup can only change the database. This needs a `psql` with the `\restrict` command (the minimum versions are in [PostgreSQL versions](#postgresql-versions)); without one the restore is refused before anything changes. Backup files made by earlier Nexorious versions still restore. A restore runs as one transaction: if any statement in the backup fails, nothing from it is kept, and Nexorious then rolls back to the pre-restore backup when one was taken.
 
 The SQL in a backup still runs as Nexorious's database role, so **the role in `DATABASE_URL` must not be a PostgreSQL superuser**. See [Database role](#database-role).
 
@@ -423,7 +455,7 @@ Keeping backups somewhere off the server, especially before upgrades, is the saf
 
 #### What a restore does
 
-A restore first checks what it can without changing anything: that the backup file is intact (its checksums match), that it was made by a version this server can restore, that `pg_dump` is there for the pre-restore backup, and that the database role may create the schema `nexorious_restore`, where the restore records its progress. If any of that fails, the restore is refused and nothing changes.
+A restore first checks what it can without changing anything: that the backup file is intact (its checksums match), that it was made by a version this server can restore, that the PostgreSQL client tools of the server's major version are there (see [PostgreSQL versions](#postgresql-versions)), and that the database role may create the schema `nexorious_restore`, where the restore records its progress. If any of that fails, the restore is refused and nothing changes.
 
 Otherwise it goes on, in this order:
 

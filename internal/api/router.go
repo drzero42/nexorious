@@ -256,7 +256,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		body := map[string]any{
 			"status":           status,
 			"igdb_status":      igdbStatus,
-			"backup_available": backup.PgDumpAvailable() && backup.PsqlAvailable(),
+			"backup_available": backup.ClientAvailable(),
 			"instance_id":      instanceID,
 			// Maintenance mode is switched on by a restore and only by a restore.
 			"restore_in_progress": maint.IsMaintenanceMode(),

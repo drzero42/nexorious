@@ -37,7 +37,7 @@ func TestMain(m *testing.M) {
 	ctx := context.Background()
 
 	ctr, err := tcpostgres.Run(ctx,
-		"postgres:18-alpine",
+		"postgres:19-alpine",
 		tcpostgres.WithDatabase("nexorious_test"),
 		tcpostgres.WithUsername("test"),
 		tcpostgres.WithPassword("test"),

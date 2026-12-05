@@ -109,13 +109,24 @@ func (s *Service) Exclusive(fn func() error) error {
 }
 
 // CreateBackup creates a backup archive and returns the backup ID.
-// backupType is "manual" or "scheduled".
-func (s *Service) CreateBackup(backupType string) (string, error) {
+// backupType is "manual" or "scheduled". Without a usable client for the
+// database server it returns a *NoClientError.
+func (s *Service) CreateBackup(ctx context.Context, backupType string) (string, error) {
 	if !s.mu.TryLock() {
 		return "", ErrOperationInProgress
 	}
 	defer s.mu.Unlock()
-	return s.createBackupLocked(backupType)
+	client, err := s.Client(ctx)
+	if err != nil {
+		return "", fmt.Errorf("create backup: %w", err)
+	}
+	return s.createBackupLocked(backupType, client)
+}
+
+// Client returns the usable client for the database server, reading the
+// server's version first, or a *NoClientError.
+func (s *Service) Client(ctx context.Context) (Client, error) {
+	return ClientFor(ctx, s.db)
 }
 
 // runPgDump is RunPgDump; tests replace it to make a backup fail.
@@ -137,9 +148,9 @@ func (s *Service) dumpTimeout() time.Duration {
 	return toolTimeout(size)
 }
 
-// createBackupLocked is CreateBackup for a caller that holds the lock: the
-// restore makes its pre-restore backup with it.
-func (s *Service) createBackupLocked(backupType string) (string, error) {
+// createBackupLocked is CreateBackup for a caller that holds the lock and has
+// resolved the client: the restore makes its pre-restore backup with it.
+func (s *Service) createBackupLocked(backupType string, client Client) (string, error) {
 	conn, err := ParseDatabaseURL(s.databaseURL)
 	if err != nil {
 		return "", fmt.Errorf("create backup: %w", err)
@@ -162,7 +173,7 @@ func (s *Service) createBackupLocked(backupType string) (string, error) {
 	}
 
 	dbSQLPath := filepath.Join(backupDir, "database.sql")
-	if err := runPgDump(conn, dbSQLPath, s.dumpTimeout()); err != nil {
+	if err := runPgDump(client, conn, dbSQLPath, s.dumpTimeout()); err != nil {
 		return "", fmt.Errorf("pg_dump: %w", err)
 	}
 

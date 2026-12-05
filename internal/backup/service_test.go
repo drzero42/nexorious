@@ -136,10 +136,7 @@ func createDirTarGz(t *testing.T, dir string) string {
 }
 
 func TestCreateBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -157,7 +154,7 @@ func TestCreateBackup(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -175,10 +172,7 @@ func TestCreateBackup(t *testing.T) {
 }
 
 func TestListBackups(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -191,7 +185,7 @@ func TestListBackups(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	_, err := svc.CreateBackup("manual")
+	_, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -209,10 +203,7 @@ func TestListBackups(t *testing.T) {
 }
 
 func TestDeleteBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -225,7 +216,7 @@ func TestDeleteBackup(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -276,10 +267,7 @@ func insertUser(t *testing.T, id string) {
 }
 
 func TestRestoreBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() || !backup.PsqlAvailable() {
-		t.Skip("pg_dump or psql not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
@@ -290,7 +278,7 @@ func TestRestoreBackup(t *testing.T) {
 
 	insertUser(t, "in-backup")
 	svc := backup.NewService(testDB, testDSN, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -322,10 +310,7 @@ func TestRestoreBackup(t *testing.T) {
 // second) and overwrite it, so the restore loaded the live database instead
 // of the upload and reported success.
 func TestRestoreFromUpload_WithPreRestoreBackup(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() || !backup.PsqlAvailable() {
-		t.Skip("pg_dump or psql not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	backupDir := t.TempDir()
@@ -336,7 +321,7 @@ func TestRestoreFromUpload_WithPreRestoreBackup(t *testing.T) {
 
 	insertUser(t, "from-upload")
 	svc := backup.NewService(testDB, testDSN, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -615,10 +600,7 @@ func TestListBackups_EmptyDir(t *testing.T) {
 // TestApplyRetention_CountMode exercises the count-based retention path
 // when count threshold is zero (delete everything).
 func TestApplyRetention_CountZero(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -632,7 +614,7 @@ func TestApplyRetention_CountZero(t *testing.T) {
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
 	// Create a backup.
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -656,10 +638,7 @@ func TestApplyRetention_CountZero(t *testing.T) {
 // TestCreateBackup_NoCoverArtDir exercises the copyDir path where the cover_art
 // source directory does not exist (returns 0, 0, nil without error).
 func TestCreateBackup_NoCoverArtDir(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -670,7 +649,7 @@ func TestCreateBackup_NoCoverArtDir(t *testing.T) {
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
 
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup without cover_art: %v", err)
 	}
@@ -899,10 +878,7 @@ func TestValidateArchive_CoverArtChecksumMismatch(t *testing.T) {
 
 // TestValidateArchive_WithRealArchive exercises the checksum verification path.
 func TestValidateArchive_WithRealArchive(t *testing.T) {
-	backup.CheckTools()
-	if !backup.PgDumpAvailable() {
-		t.Skip("pg_dump not available")
-	}
+	requireClient(t)
 
 	truncateAllTables(t)
 	db := testDB
@@ -914,7 +890,7 @@ func TestValidateArchive_WithRealArchive(t *testing.T) {
 	}
 
 	svc := backup.NewService(db, dsn, backupDir, storageDir, "0.1.0")
-	id, err := svc.CreateBackup("manual")
+	id, err := svc.CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}

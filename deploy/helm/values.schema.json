@@ -201,7 +201,7 @@
         "imageName": {
           "type": "string",
           "minLength": 1,
-          "description": "PostgreSQL image. Keep the major version at or below the nexorious image's pg_dump client."
+          "description": "PostgreSQL image. Backup and restore work only on a server major version the nexorious image ships a client for; see \"PostgreSQL versions\" in docs/admin-guide.md."
         },
         "storage": {
           "type": "object",

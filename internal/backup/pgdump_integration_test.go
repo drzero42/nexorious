@@ -53,7 +53,7 @@ func TestRunPgDump_ExcludesQueueAndRestoreMarker(t *testing.T) {
 	})
 
 	dumpPath := filepath.Join(t.TempDir(), "database.sql")
-	if err := backup.RunPgDump(conn, dumpPath, 5*time.Minute); err != nil {
+	if err := backup.RunPgDump(requireClient(t), conn, dumpPath, 5*time.Minute); err != nil {
 		t.Fatalf("RunPgDump: %v", err)
 	}
 
@@ -70,7 +70,7 @@ func TestRunPgDump_ExcludesQueueAndRestoreMarker(t *testing.T) {
 
 	targetConn := conn
 	targetConn.DBName = target
-	if err := backup.RunPsqlRestore(targetConn, dumpPath); err != nil {
+	if err := backup.RunPsqlRestore(requireClient(t), targetConn, dumpPath); err != nil {
 		t.Fatalf("load dump into empty database: %v", err)
 	}
 
@@ -114,7 +114,7 @@ func TestRunPgDump_ExcludesQueueAndRestoreMarker(t *testing.T) {
 // the killed process leaves behind (#1359).
 func TestRunPgDump_ReportsTimeout(t *testing.T) {
 	conn := requirePsqlTools(t)
-	err := backup.RunPgDump(conn, filepath.Join(t.TempDir(), "database.sql"), time.Millisecond)
+	err := backup.RunPgDump(requireClient(t), conn, filepath.Join(t.TempDir(), "database.sql"), time.Millisecond)
 	if err == nil || !strings.Contains(err.Error(), "pg_dump timed out after 1ms") {
 		t.Fatalf("err = %v, want a pg_dump timeout", err)
 	}
@@ -125,12 +125,12 @@ func TestRunPgDump_ReportsTimeout(t *testing.T) {
 // (#1359). The test database holds a few MiB, which must add to the base.
 func TestCreateBackup_DumpTimeoutScalesWithDatabaseSize(t *testing.T) {
 	var got time.Duration
-	backup.SetRunPgDumpForTest(t, func(_ backup.DBConnParams, _ string, timeout time.Duration) error {
+	backup.SetRunPgDumpForTest(t, func(_ backup.Client, _ backup.DBConnParams, _ string, timeout time.Duration) error {
 		got = timeout
 		return errors.New("stop here")
 	})
 	svc := backup.NewService(testDB, testDSN, t.TempDir(), t.TempDir(), "0.1.0")
-	if _, err := svc.CreateBackup("manual"); err == nil {
+	if _, err := svc.CreateBackup(context.Background(), "manual"); err == nil {
 		t.Fatal("CreateBackup succeeded with a failing pg_dump")
 	}
 	if got <= 5*time.Minute {

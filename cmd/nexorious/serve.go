@@ -117,18 +117,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	db.SetMaxIdleConns(nexdb.MaxIdleConns)
 	defer func() { _ = db.Close() }()
 
-	// Tool detection for backup/restore
-	backup.CheckTools()
-	if backup.PgDumpAvailable() {
-		slog.Info("pg_dump available — backups enabled")
-	} else {
-		slog.Warn("pg_dump not found — backup creation disabled")
-	}
-	if backup.PsqlAvailable() {
-		slog.Info("psql available — restore enabled")
-	} else {
-		slog.Warn("psql not found — restore disabled")
-	}
+	logBackupClients(ctx, db)
 
 	// Backup service
 	backupSvc := backup.NewService(db, resolvedDatabaseURL, cfg.BackupPath, cfg.StoragePath, version)
@@ -627,4 +616,32 @@ func parseSlogLevel(s string) slog.Level {
 	default:
 		return slog.LevelInfo
 	}
+}
+
+// logBackupClients discovers the PostgreSQL client tools backup and restore
+// run, logs them, and warns when none matches the database server. The server
+// may not be reachable yet; then its version is left out.
+func logBackupClients(ctx context.Context, db *bun.DB) {
+	clients := backup.DiscoverClients(ctx)
+	if len(clients) == 0 {
+		slog.Warn("no PostgreSQL client tools (pg_dump and psql) found; backup and restore are unavailable",
+			"search_env", backup.ClientPathEnv, logging.Cat(logging.CategoryConfig))
+	}
+	for _, c := range clients {
+		slog.Info("PostgreSQL client tools found", "version", c.Version.String(), "dir", c.Dir)
+	}
+	vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	server, err := nexdb.ReadServerVersion(vctx, db)
+	if err != nil {
+		slog.Info("database server version not readable yet; the client tools are matched to it at each backup and restore", logging.KeyErr, err)
+		return
+	}
+	c, err := backup.ResolveClient(ctx, server)
+	if err != nil {
+		slog.Warn("backup and restore will fail until a matching client is installed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
+		return
+	}
+	slog.Info("backup and restore use the client tools matching the database server",
+		"server_version", server.String(), "client_version", c.Version.String(), "dir", c.Dir)
 }

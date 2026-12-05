@@ -115,7 +115,7 @@ func newRestoreFixture(t *testing.T) restoreFixture {
 		t.Fatal(err)
 	}
 	insertUser(t, "in-backup")
-	id, err := backup.NewService(testDB, testDSN, f.backupDir, f.storageDir, "0.1.0").CreateBackup("manual")
+	id, err := backup.NewService(testDB, testDSN, f.backupDir, f.storageDir, "0.1.0").CreateBackup(context.Background(), "manual")
 	if err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
@@ -136,7 +136,7 @@ func assertUntouched(t *testing.T) {
 // deletion, retention run or schedule change can start.
 func assertLockHeld(t *testing.T, svc *backup.Service, someID string) {
 	t.Helper()
-	if _, err := svc.CreateBackup("manual"); !errors.Is(err, backup.ErrOperationInProgress) {
+	if _, err := svc.CreateBackup(context.Background(), "manual"); !errors.Is(err, backup.ErrOperationInProgress) {
 		t.Errorf("CreateBackup during a restore: %v, want ErrOperationInProgress", err)
 	}
 	if err := svc.DeleteBackup(someID); !errors.Is(err, backup.ErrOperationInProgress) {
@@ -161,11 +161,11 @@ func TestRestore_Success(t *testing.T) {
 	var phaseDuringLoad restoremarker.Phase
 	orig := backup.RunPsqlRestore
 	t.Cleanup(func() { backup.RunPsqlRestore = orig })
-	backup.RunPsqlRestore = func(conn backup.DBConnParams, path string) error {
+	backup.RunPsqlRestore = func(c backup.Client, conn backup.DBConnParams, path string) error {
 		if m := readMarker(t); m != nil {
 			phaseDuringLoad = m.Phase
 		}
-		return orig(conn, path)
+		return orig(c, conn, path)
 	}
 	// Requests made while background work is stopped are refused.
 	rec.onStop = func() { assertLockHeld(t, svc, f.backupID) }
@@ -265,14 +265,17 @@ func TestRestore_RefusedBeforeMarker(t *testing.T) {
 		}
 	})
 
-	t.Run("pg_dump missing", func(t *testing.T) {
+	t.Run("no client of the server's major version", func(t *testing.T) {
 		f := newRestoreFixture(t)
 		svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
-		backup.SetPgDumpAvailableForTest(t, false)
+		other := requireClient(t)
+		other.Version.Major++
+		t.Cleanup(backup.OverrideClients(other))
 		res, err := svc.RestoreBackup(f.backupID, backup.RestoreOpts{})
 		assertRefused(t, svc, rec, res, err)
-		if !errors.Is(err, backup.ErrPgDumpUnavailable) {
-			t.Errorf("error = %v, want ErrPgDumpUnavailable", err)
+		var noClient *backup.NoClientError
+		if !errors.As(err, &noClient) {
+			t.Errorf("error = %v, want a NoClientError", err)
 		}
 		assertUntouched(t)
 	})
@@ -345,7 +348,9 @@ func TestRestore_FailsBeforeDrop(t *testing.T) {
 	t.Run("pre-restore backup fails", func(t *testing.T) {
 		f := newRestoreFixture(t)
 		svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
-		backup.SetRunPgDumpForTest(t, func(backup.DBConnParams, string, time.Duration) error { return errors.New("pg_dump: timed out") })
+		backup.SetRunPgDumpForTest(t, func(backup.Client, backup.DBConnParams, string, time.Duration) error {
+			return errors.New("pg_dump: timed out")
+		})
 		res, err := svc.RestoreBackup(f.backupID, backup.RestoreOpts{})
 		assertCleanRestart(t, svc, rec, f, res, err)
 	})
@@ -355,11 +360,11 @@ func TestRestore_FailsBeforeDrop(t *testing.T) {
 		svc, rec := newRestoreService(t, f.backupDir, f.storageDir)
 		orig := backup.RunPsqlCommand
 		t.Cleanup(func() { backup.RunPsqlCommand = orig })
-		backup.RunPsqlCommand = func(conn backup.DBConnParams, cmd string) error {
+		backup.RunPsqlCommand = func(c backup.Client, conn backup.DBConnParams, cmd string) error {
 			if strings.Contains(cmd, "DROP SCHEMA") {
 				return errors.New("must be owner of schema public")
 			}
-			return orig(conn, cmd)
+			return orig(c, conn, cmd)
 		}
 		res, err := svc.RestoreBackup(f.backupID, backup.RestoreOpts{})
 		if res.RolledBack {
@@ -377,9 +382,9 @@ func fakeDrops(t *testing.T, failAt ...int) *int {
 	orig := backup.RunPsqlCommand
 	t.Cleanup(func() { backup.RunPsqlCommand = orig })
 	drops := new(int)
-	backup.RunPsqlCommand = func(conn backup.DBConnParams, cmd string) error {
+	backup.RunPsqlCommand = func(c backup.Client, conn backup.DBConnParams, cmd string) error {
 		if !strings.Contains(cmd, "DROP SCHEMA") {
-			return orig(conn, cmd)
+			return orig(c, conn, cmd)
 		}
 		*drops++
 		for _, n := range failAt {
@@ -396,7 +401,7 @@ func failLoads(t *testing.T) {
 	t.Helper()
 	orig := backup.RunPsqlRestore
 	t.Cleanup(func() { backup.RunPsqlRestore = orig })
-	backup.RunPsqlRestore = func(backup.DBConnParams, string) error { return errors.New("simulated load failure") }
+	backup.RunPsqlRestore = func(backup.Client, backup.DBConnParams, string) error { return errors.New("simulated load failure") }
 }
 
 // A rollback that fails leaves the marker at restoring.
@@ -492,7 +497,7 @@ func TestDropPublic_LockWaitTimesOutAndNeverCommits(t *testing.T) {
 	}
 
 	start := time.Now()
-	err = backup.RunPsqlCommand(conn, backup.DropPublicSQL)
+	err = backup.RunPsqlCommand(requireClient(t), conn, backup.DropPublicSQL)
 	elapsed := time.Since(start)
 	if err == nil {
 		t.Fatal("drop succeeded while a lock was held")

@@ -77,6 +77,10 @@ devenv up        # foreground — logs stream to the terminal
 devenv up -d     # background — returns to the prompt immediately
 ```
 
+The development database runs PostgreSQL 19, the version CI tests.
+
+> **Coming from PostgreSQL 18?** A data directory from an older major version won't start under 19. Wipe the cluster and let devenv recreate it (this deletes the dev data): `devenv processes down`, then `devenv tasks run db:wipe`, then `devenv up`. See [Option 2](#option-2-wipe-the-entire-postgresql-cluster-full-reset) below.
+
 PostgreSQL listens on a Unix socket only (no TCP). devenv automatically exports `PGHOST` pointing at the socket directory, so `psql`, `go run`, and `DATABASE_URL` all work without any additional configuration once the service is running.
 
 To verify the database is up:
@@ -307,12 +311,12 @@ The route handlers in `internal/api/` are the source of truth for available API 
 
 - **Backend**: Go 1.27, Echo v5, Bun ORM, River job queue, pgx/v5
 - **Frontend**: React 19, Vite 8, TypeScript, TanStack Router + Query, Tailwind CSS v4, shadcn/ui
-- **Database**: PostgreSQL 15 or newer (14 and older are refused, see `nexdb.MinServerVersion`)
+- **Database**: PostgreSQL; which versions Nexorious runs on, and which each deployment can back up and restore, are in [PostgreSQL versions](docs/admin-guide.md#postgresql-versions). CI and the dev database run 19.
 - **Testing**: stdlib `testing` + testcontainers-go (Go); Vitest + @testing-library/react (frontend)
 
 ## Container Image (Docker)
 
-The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, the PostgreSQL client tools (for backup/restore), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
+The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, the PostgreSQL client tools of every version its Alpine release packages (for backup/restore, see [PostgreSQL versions](docs/admin-guide.md#postgresql-versions)), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
 
 **Build** (full source build — the default `runtime` target):
 

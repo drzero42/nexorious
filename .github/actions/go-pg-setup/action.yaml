@@ -1,9 +1,12 @@
 ---
 name: Go + Postgres test setup
 description: >-
-  Set up Go from go.mod, install the PostgreSQL 18 client and load the
-  postgres:18-alpine image the testcontainers-based Go tests use. Shared by
-  test.yaml (Go Tests) and race.yaml (Go Tests -race).
+  Set up Go from go.mod, install the PostgreSQL 19 client and load the
+  postgres:19-alpine image the testcontainers-based Go tests use. Shared by
+  test.yaml (Go Tests) and race.yaml (Go Tests -race). CI tests one
+  PostgreSQL version: the newest client the container image ships (Dockerfile,
+  runtime-base). Backup tests run the client of the server's major version,
+  which discovery finds in /usr/lib/postgresql/19/bin.
 
 runs:
   using: composite
@@ -13,34 +16,34 @@ runs:
       with:
         go-version-file: go.mod
 
-    # Rolls weekly so the cached .debs and image pick up new 18.x patch
+    # Rolls weekly so the cached .debs and image pick up new 19.x patch
     # releases instead of pinning whatever was first cached.
     - name: Compute cache week
       id: week
       shell: bash
       run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
-    # ubuntu-latest already ships the PGDG postgresql-client-18, so the cache
-    # and install below only run on an image without it.
-    - name: Check for PostgreSQL 18 client
+    # The cache and install below only run on a runner image without the
+    # PGDG postgresql-client-19. pg_dump on PATH is Debian's pg_wrapper, which
+    # may pick another installed version, so look in 19's own directory.
+    - name: Check for PostgreSQL 19 client
       id: pgclient
       shell: bash
       run: |
-        if pg_dump --version 2>/dev/null | grep -qE ' 18\.'; then
-          pg_dump --version
+        if /usr/lib/postgresql/19/bin/pg_dump --version 2>/dev/null; then
           echo "present=true" >> "$GITHUB_OUTPUT"
         fi
 
     # v2: caches saved before the cache-hit install below can hold several
     # weeks' packages, which dpkg can't install together.
-    - name: Cache PostgreSQL 18 client packages
+    - name: Cache PostgreSQL 19 client packages
       id: pgclient-cache
       if: steps.pgclient.outputs.present != 'true'
       uses: actions/cache@v6
       with:
         path: ${{ github.workspace }}/apt-archives
-        key: apt-pgclient18-v2-${{ runner.os }}-${{ steps.week.outputs.week }}
-        restore-keys: apt-pgclient18-v2-${{ runner.os }}-
+        key: apt-pgclient19-v2-${{ runner.os }}-${{ steps.week.outputs.week }}
+        restore-keys: apt-pgclient19-v2-${{ runner.os }}-
 
     # This week's packages are cached: install them as they are, without
     # reaching postgresql.org (whose key download failed CI in #1241). The
@@ -48,7 +51,7 @@ runs:
     # The cache holds only what the runner image lacked when it was saved; if
     # the image now lacks more (or the cache is empty), dpkg fails and the
     # step below installs instead.
-    - name: Install PostgreSQL 18 client from cache
+    - name: Install PostgreSQL 19 client from cache
       id: pgclient-from-cache
       if: steps.pgclient-cache.outputs.cache-hit == 'true'
       continue-on-error: true
@@ -57,7 +60,7 @@ runs:
         set -euo pipefail
         sudo dpkg -i "$GITHUB_WORKSPACE"/apt-archives/*.deb
 
-    - name: Install PostgreSQL 18 client
+    - name: Install PostgreSQL 19 client
       if: >-
         steps.pgclient.outputs.present != 'true' &&
         (steps.pgclient-cache.outputs.cache-hit != 'true' || steps.pgclient-from-cache.outcome == 'failure')
@@ -93,7 +96,7 @@ runs:
         # leaves packages half-installed; apt completes them here.
         sudo apt-get install -y --fix-broken \
           -o Dir::Cache::archives="$ARCHIVES" \
-          postgresql-client-18
+          postgresql-client-19
         for deb in "$ARCHIVES"/*.deb; do
           [ -e "$deb" ] || continue
           pkg="$(dpkg-deb -f "$deb" Package)"
@@ -114,18 +117,18 @@ runs:
     - name: Cache Postgres test image
       uses: actions/cache@v6
       with:
-        path: ${{ github.workspace }}/.docker-cache/postgres-18-alpine.tar
-        key: docker-postgres-18-alpine-${{ steps.week.outputs.week }}
+        path: ${{ github.workspace }}/.docker-cache/postgres-19-alpine.tar
+        key: docker-postgres-19-alpine-${{ steps.week.outputs.week }}
 
     - name: Load or pull Postgres test image
       shell: bash
       run: |
         set -euo pipefail
-        TAR="$GITHUB_WORKSPACE/.docker-cache/postgres-18-alpine.tar"
+        TAR="$GITHUB_WORKSPACE/.docker-cache/postgres-19-alpine.tar"
         if [ -f "$TAR" ]; then
           docker load -i "$TAR"
         else
-          docker pull postgres:18-alpine
+          docker pull postgres:19-alpine
           mkdir -p "$(dirname "$TAR")"
-          docker save postgres:18-alpine -o "$TAR"
+          docker save postgres:19-alpine -o "$TAR"
         fi

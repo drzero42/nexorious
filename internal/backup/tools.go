@@ -8,21 +8,6 @@ import (
 	"time"
 )
 
-var (
-	pgDumpAvailable bool
-	psqlAvailable   bool
-)
-
-func CheckTools() {
-	_, err := exec.LookPath("pg_dump")
-	pgDumpAvailable = err == nil
-	_, err = exec.LookPath("psql")
-	psqlAvailable = err == nil
-}
-
-func PgDumpAvailable() bool { return pgDumpAvailable }
-func PsqlAvailable() bool   { return psqlAvailable }
-
 type DBConnParams struct {
 	Host     string
 	Port     string
@@ -80,9 +65,9 @@ func toolTimeout(sizeBytes int64) time.Duration {
 	return toolTimeoutBase + time.Duration(sizeBytes/(1<<20))*toolTimeoutPerMiB
 }
 
-// RunPgDump dumps the database into outputPath as plain SQL, giving up after
-// timeout.
-func RunPgDump(conn DBConnParams, outputPath string, timeout time.Duration) error {
+// RunPgDump dumps the database into outputPath as plain SQL with the client's
+// pg_dump, giving up after timeout.
+func RunPgDump(client Client, conn DBConnParams, outputPath string, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	args := append([]string{
@@ -91,7 +76,7 @@ func RunPgDump(conn DBConnParams, outputPath string, timeout time.Duration) erro
 		"--username=" + conn.User, "--dbname=" + conn.DBName,
 		"--file=" + outputPath,
 	}, pgDumpExclusions...)
-	cmd := exec.CommandContext(ctx, "pg_dump", args...) //nolint:gosec // fixed binary; only validated DB-connection flag values are interpolated, not the command
+	cmd := exec.CommandContext(ctx, client.PgDump(), args...) //nolint:gosec // a discovered pg_dump; only validated DB-connection flag values are interpolated, not the command
 	cmd.Env = append(cmd.Environ(), "PGPASSWORD="+conn.Password)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -103,10 +88,11 @@ func RunPgDump(conn DBConnParams, outputPath string, timeout time.Duration) erro
 	return nil
 }
 
-var RunPsqlCommand = func(conn DBConnParams, command string) error {
+// RunPsqlCommand runs one SQL command with the client's psql.
+var RunPsqlCommand = func(client Client, conn DBConnParams, command string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "psql", //nolint:gosec // fixed binary; only validated DB-connection flag values are interpolated, not the command
+	cmd := exec.CommandContext(ctx, client.Psql(), //nolint:gosec // a discovered psql; only validated DB-connection flag values are interpolated, not the command
 		"--host="+conn.Host, "--port="+conn.Port,
 		"--username="+conn.User, "--dbname="+conn.DBName,
 		"--command="+command,
