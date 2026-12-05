@@ -70,9 +70,10 @@ func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[Chec
 	return nil
 }
 
-// slotLookback bounds how far back scheduleSlot looks for a schedule time. It
-// starts at a day and doubles up to about two years, enough for any schedule
-// the UI writes (daily, weekly) and for monthly or yearly ones written by hand.
+// slotLookbackStart and slotLookbackMax bound how far back scheduleSlot looks
+// for a schedule time: it starts at a day and doubles up to about two years,
+// enough for any schedule the UI writes (daily, weekly) and for monthly or
+// yearly ones written by hand.
 const (
 	slotLookbackStart = 24 * time.Hour
 	slotLookbackMax   = 800 * 24 * time.Hour

@@ -344,7 +344,8 @@ func (h *BackupHandler) requireClient(c *echo.Context, source restoreSource) (ok
 	if coded := noClientRefusal(err, source.setupZone()); coded != nil {
 		return false, coded.InErrorField()
 	}
-	logDBError(ctx, "backup: read the database server's version", err)
+	// A 503 the client can retry, not a server fault: warn, not error.
+	warnDBError(ctx, "backup: read the database server's version", err)
 	return false, c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "could not read the database server's version; try again"})
 }
 
