@@ -82,7 +82,9 @@ jobs:
 
           # Labels this workflow owns. `dependencies` is only ever added: Renovate
           # also sets it on its own PRs, and `internal` already hides chore(deps).
-          managed=(breaking enhancement bug internal)
+          # `breaking` is only ever added too: before 1.0 a breaking change can't
+          # use `!` (it cuts 1.0.0), so the label is set by hand.
+          managed=(enhancement bug internal)
           have=$(gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name')
 
           for l in "${managed[@]}"; do
