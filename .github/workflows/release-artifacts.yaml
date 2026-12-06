@@ -284,6 +284,15 @@ jobs:
         if: github.event_name != 'release'
         run: docker run --rm nexorious:pr-test version
 
+      # The storefront CLIs are Python installed with --no-deps, so a dependency
+      # a new legendary or nile release adds is missing until the image's apk
+      # list names it. Starting each one fails the PR instead of the first sync.
+      - name: Verify the storefront CLIs start in the image (PR)
+        if: github.event_name != 'release'
+        run: |
+          docker run --rm --entrypoint legendary nexorious:pr-test --version
+          docker run --rm --entrypoint nile nexorious:pr-test --version
+
       - name: Build and push image (release — multi-arch)
         id: build
         if: github.event_name == 'release'
