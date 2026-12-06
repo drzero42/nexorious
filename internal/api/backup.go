@@ -86,7 +86,7 @@ func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (stri
 	}
 	if schedule == "weekly" {
 		if scheduleDay < 0 || scheduleDay > 6 {
-			return "", fmt.Errorf("schedule_day must be 0–6")
+			return "", apierror.New(apierror.ScheduleDayOutOfRange)
 		}
 		return fmt.Sprintf("%d %d * * %d", minute, hour, (scheduleDay+1)%7), nil
 	}
@@ -125,10 +125,10 @@ func (h *BackupHandler) HandleUpdateConfig(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 	if req.Schedule != "manual" && req.Schedule != "daily" && req.Schedule != "weekly" {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "schedule must be 'manual', 'daily', or 'weekly'"})
+		return apierror.New(apierror.InvalidSchedule).InErrorField()
 	}
 	if req.RetentionMode != "days" && req.RetentionMode != "count" {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "retention_mode must be 'days' or 'count'"})
+		return apierror.New(apierror.InvalidRetentionMode).InErrorField()
 	}
 	if req.RetentionValue < 1 {
 		return apierror.New(apierror.RetentionValueTooSmall).InErrorField()
@@ -222,7 +222,7 @@ func (h *BackupHandler) HandleDeleteBackup(c *echo.Context) error {
 	err := h.svc.DeleteBackup(id)
 	if err != nil {
 		if errors.Is(err, backup.ErrInvalidBackupID) {
-			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid backup id"})
+			return apierror.New(apierror.InvalidBackupID).InErrorField()
 		}
 		if errors.Is(err, backup.ErrNotFound) {
 			return apierror.New(apierror.BackupNotFound).InErrorField()
@@ -241,7 +241,7 @@ func (h *BackupHandler) HandleDownloadBackup(c *echo.Context) error {
 	id := c.Param("id")
 	path, err := h.svc.GetBackupPath(id)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid backup id"})
+		return apierror.New(apierror.InvalidBackupID).InErrorField()
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return apierror.New(apierror.BackupFileNotFound).InErrorField()
@@ -259,7 +259,7 @@ func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 		Confirm bool `json:"confirm"`
 	}
 	if err := c.Bind(&req); err != nil || !req.Confirm {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "confirm must be true"})
+		return apierror.New(apierror.RestoreConfirmRequired).InErrorField()
 	}
 
 	id := c.Param("id")
@@ -275,7 +275,7 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 
 	file, err := c.FormFile("file")
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file is required"})
+		return apierror.New(apierror.FileRequired).InErrorField()
 	}
 	if file.Size > maxRestoreUpload {
 		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
@@ -323,10 +323,10 @@ func (h *BackupHandler) requireNoUsers(c *echo.Context) (ok bool, err error) {
 	count, err := h.db.NewSelect().TableExpr("users").Count(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "setup restore gate: count users", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return false, c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "could not verify that setup is still pending; try again"})
+		return false, apierror.New(apierror.SetupCheckFailed).InErrorField()
 	}
 	if count > 0 {
-		return false, c.JSON(http.StatusForbidden, map[string]string{"error": "restore during setup is only available when no users exist"})
+		return false, apierror.New(apierror.SetupNotPending).InErrorField()
 	}
 	return true, nil
 }
@@ -346,7 +346,7 @@ func (h *BackupHandler) requireClient(c *echo.Context, source restoreSource) (ok
 	}
 	// A 503 the client can retry, not a server fault: warn, not error.
 	warnDBError(ctx, "backup: read the database server's version", err)
-	return false, c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "could not read the database server's version; try again"})
+	return false, apierror.New(apierror.PgVersionCheckFailed).InErrorField()
 }
 
 // noClientRefusal is the coded refusal for err when it says there is no usable
@@ -376,7 +376,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 
 	file, err := c.FormFile("file")
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "file is required"})
+		return apierror.New(apierror.FileRequired).InErrorField()
 	}
 	if file.Size > maxRestoreUpload {
 		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
@@ -505,18 +505,18 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 
 	filename := body.Filename
 	if filename == "" {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "filename is required"})
+		return apierror.New(apierror.FilenameRequired).InErrorField()
 	}
 
 	// Layered path-traversal defense. None of these checks alone is enough.
 	if strings.ContainsAny(filename, `/\`) || strings.Contains(filename, "..") || strings.ContainsRune(filename, 0) || strings.TrimSpace(filename) != filename || filepath.Base(filename) != filename {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid filename"})
+		return apierror.New(apierror.InvalidFilename).InErrorField()
 	}
 
 	backupDir := h.svc.BackupPath()
 	fullPath := filepath.Join(backupDir, filename)
 	if filepath.Dir(fullPath) != filepath.Clean(backupDir) {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid filename"})
+		return apierror.New(apierror.InvalidFilename).InErrorField()
 	}
 
 	fi, err := os.Lstat(fullPath)
@@ -528,7 +528,7 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to inspect backup file"})
 	}
 	if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid filename"})
+		return apierror.New(apierror.InvalidFilename).InErrorField()
 	}
 
 	res, err := h.svc.RestoreFromArchive(fullPath, backup.RestoreOpts{SetupZone: true})
@@ -599,7 +599,6 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 
 	// A refusal the user can act on is coded; the rest answer a fixed English
 	// message. An admin is told the archive's own description of the damage.
-	status, msg := http.StatusInternalServerError, "restore failed"
 	var coded *apierror.Error
 	var incompat *backup.IncompatibleBackupError
 	var newerDump *backup.NewerDumpError
@@ -608,7 +607,7 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	case errors.Is(err, backup.ErrOperationInProgress):
 		coded = apierror.New(apierror.BackupAlreadyRunning)
 	case errors.Is(err, backup.ErrInvalidBackupID):
-		status, msg = http.StatusBadRequest, "invalid backup id"
+		coded = apierror.New(apierror.InvalidBackupID)
 	case errors.Is(err, backup.ErrNotFound):
 		coded = apierror.New(apierror.BackupNotFound)
 	case errors.As(err, &incompat) && incompat.Reason != nil:
@@ -628,9 +627,9 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		slog.ErrorContext(ctx, "restore failed: the stored backup archive is damaged", "backup_id", res.BackupID, logging.KeyErr, err)
 		coded = apierror.New(apierror.StoredBackupDamaged)
 	case errors.Is(err, backup.ErrSetupNotPending):
-		status, msg = http.StatusForbidden, backup.ErrSetupNotPending.Error()
+		coded = apierror.New(apierror.SetupNotPending)
 	case errors.Is(err, backup.ErrSetupCheckFailed):
-		status, msg = http.StatusServiceUnavailable, "could not verify that setup is still pending; try again"
+		coded = apierror.New(apierror.SetupCheckFailed)
 	case noClient != nil:
 		coded = noClient
 	// Two major version numbers reveal nothing worth hiding, so the setup zone
@@ -648,8 +647,8 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 		body["rolled_back"] = true
 	}
 	if coded == nil {
-		body["error"] = msg
-		return c.JSON(status, body)
+		body["error"] = "restore failed"
+		return c.JSON(http.StatusInternalServerError, body)
 	}
 	maps.Copy(body, coded.InErrorField().Body())
 	return c.JSON(coded.StatusCode(), body)

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/restoremarker"
@@ -29,7 +30,7 @@ import (
 // Errors that refuse a restore before anything was stopped.
 var (
 	// ErrSetupNotPending: a setup-zone restore found users in the database.
-	ErrSetupNotPending = errors.New("restore during setup is only available when no users exist")
+	ErrSetupNotPending = errors.New(apierror.New(apierror.SetupNotPending).Message())
 	// ErrSetupCheckFailed: a setup-zone restore could not count the users.
 	ErrSetupCheckFailed = errors.New("could not verify that setup is still pending")
 	// ErrDamagedArchive: the archive cannot be read as a backup (not gzip or

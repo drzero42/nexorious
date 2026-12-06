@@ -34,7 +34,7 @@ var ErrNotFound = errors.New(apierror.New(apierror.BackupNotFound).Message())
 
 // ErrInvalidBackupID is returned when a backup ID is empty or could escape the
 // backup directory via path traversal.
-var ErrInvalidBackupID = errors.New("invalid backup id")
+var ErrInvalidBackupID = errors.New(apierror.New(apierror.InvalidBackupID).Message())
 
 // IncompatibleBackupError indicates a backup cannot be restored by this binary
 // because of a version/compatibility mismatch — too old to adopt (predates
