@@ -2,7 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    "customManagers:githubActionsVersions"
+    "customManagers:githubActionsVersions",
+    "customManagers:dockerfileVersions"
   ],
   "labels": [
     "dependencies"
@@ -53,6 +54,15 @@
       "postUpgradeTasks": {
         "commands": ["./ui/frontend/scripts/regen-route-tree.sh"],
         "fileFilters": ["ui/frontend/src/routeTree.gen.ts"],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "description": "Re-pin the nile source tarball on a nile update: rewrite NILE_SHA256 in the Dockerfile and the install block in docs/admin-guide.md, so the PR arrives with a buildable image in Renovate's own commit. Whether the release still takes deploy/docker/nile/library-status.patch shows in the image build. Requires the self-hosted allowedCommands to permit this script and curl in the Renovate runner.",
+      "matchPackageNames": ["imLinguin/nile"],
+      "postUpgradeTasks": {
+        "commands": ["./deploy/docker/nile/update-sha256.sh"],
+        "fileFilters": ["Dockerfile", "docs/admin-guide.md"],
         "executionMode": "branch"
       }
     },

@@ -16,7 +16,7 @@ let
   # unpatched, nile accepts a failed last library page as complete. Keep it
   # until nile fixes that upstream. It applies to nile 1.2.0 (nixos-26.11).
   nilePatched = nile.overridePythonAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ../deploy/docker/nile/1.2.0-library-status.patch ];
+    patches = (old.patches or [ ]) ++ [ ../deploy/docker/nile/library-status.patch ];
   });
 in
 buildGoModule {

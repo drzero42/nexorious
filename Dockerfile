@@ -41,6 +41,11 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # last page is accepted and a partial library written as complete. The patch
 # moves that check ahead of reading the page (deploy/docker/nile/).
 #
+# Renovate bumps LEGENDARY_VERSION and NILE_VERSION. A nile bump also runs
+# deploy/docker/nile/update-sha256.sh, which rewrites NILE_SHA256 and the
+# install block in docs/admin-guide.md; a nile release the patch no longer
+# applies to fails the build, so check whether upstream fixed the bug.
+#
 # Backup and restore run the pg_dump/psql of the database server's major
 # version (#1402), so the image ships every client this Alpine release
 # packages (17 is in community, 18 and 19 in main) and names their
@@ -49,23 +54,28 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # version (the newest client) together; a dropped client goes in the release
 # notes, as servers of that version lose backups.
 FROM docker.io/library/alpine:3.25 AS runtime-base
-COPY deploy/docker/nile/1.2.0-library-status.patch /tmp/nile-library-status.patch
+# renovate: datasource=pypi depName=legendary-gl
+ARG LEGENDARY_VERSION=0.21.1
+# renovate: datasource=github-releases depName=imLinguin/nile extractVersion=^v(?<version>.*)$
+ARG NILE_VERSION=1.2.0
+ARG NILE_SHA256=a06dd595248f0b4bf8fccf2b14a534391c94b810f725b6bbeaca92bc3ac2673d
+COPY deploy/docker/nile/library-status.patch /tmp/nile-library-status.patch
 ENV PG_CLIENT_PATH=/usr/libexec/postgresql17:/usr/libexec/postgresql18:/usr/libexec/postgresql19
 RUN apk add --no-cache \
       ca-certificates \
       postgresql17-client postgresql18-client postgresql19-client \
       python3 py3-requests py3-filelock \
-      py3-protobuf py3-pycryptodome py3-zstandard py3-json5 py3-platformdirs \
+      py3-protobuf py3-pycryptodome py3-pycryptodomex py3-zstandard py3-json5 py3-platformdirs \
  && apk add --no-cache --virtual .pip-tmp py3-pip py3-setuptools patch \
- && pip install --no-cache-dir --break-system-packages --no-deps legendary-gl==0.20.34 \
- && wget -qO /tmp/nile.tar.gz https://github.com/imLinguin/nile/archive/refs/tags/v1.2.0.tar.gz \
- && echo "a06dd595248f0b4bf8fccf2b14a534391c94b810f725b6bbeaca92bc3ac2673d  /tmp/nile.tar.gz" | sha256sum -c - \
+ && pip install --no-cache-dir --break-system-packages --no-deps "legendary-gl==${LEGENDARY_VERSION}" \
+ && wget -qO /tmp/nile.tar.gz "https://github.com/imLinguin/nile/archive/refs/tags/v${NILE_VERSION}.tar.gz" \
+ && echo "${NILE_SHA256}  /tmp/nile.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/nile.tar.gz -C /tmp \
- && rm -rf /tmp/nile-1.2.0/assets \
- && patch -d /tmp/nile-1.2.0 -p1 < /tmp/nile-library-status.patch \
+ && rm -rf "/tmp/nile-${NILE_VERSION}"/assets \
+ && patch -d "/tmp/nile-${NILE_VERSION}" -p1 < /tmp/nile-library-status.patch \
  && rm /tmp/nile-library-status.patch \
- && pip install --no-cache-dir --break-system-packages --no-deps --no-build-isolation /tmp/nile-1.2.0 \
- && rm -rf /tmp/nile.tar.gz /tmp/nile-1.2.0 \
+ && pip install --no-cache-dir --break-system-packages --no-deps --no-build-isolation "/tmp/nile-${NILE_VERSION}" \
+ && rm -rf /tmp/nile.tar.gz "/tmp/nile-${NILE_VERSION}" \
  && apk del .pip-tmp \
  && addgroup -g 10001 -S nexorious \
  && adduser -u 10001 -S -G nexorious -h /app -s /sbin/nologin nexorious
