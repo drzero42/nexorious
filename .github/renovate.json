@@ -38,7 +38,7 @@
       "groupName": "go non-major"
     },
     {
-      "description": "Recompute goVendorHash in flake.nix on every Go module update (majors included), so the PR arrives with a buildable flake in Renovate's own commit. Requires the self-hosted allowedCommands to permit this script and nix in the Renovate runner (drzero42/cloudzero#895).",
+      "description": "Recompute goVendorHash in flake.nix on every Go module update (majors included), so the PR arrives with a buildable flake in Renovate's own commit. Requires the self-hosted allowedCommands to permit this script and nix in the Renovate runner.",
       "matchManagers": ["gomod"],
       "postUpgradeTasks": {
         "commands": ["./nix/update-go-vendor-hash.sh"],

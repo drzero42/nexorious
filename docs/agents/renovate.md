@@ -1,6 +1,6 @@
 # Renovate PRs
 
-Renovate is self-hosted (`cloudzero-renovate-operator`, a few runs a day), not the Mend app, so `@renovatebot` comments do nothing.
+Renovate is self-hosted (a few runs a day), not the Mend app, so `@renovatebot` comments do nothing.
 
 ## Grouping
 

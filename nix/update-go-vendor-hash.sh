@@ -27,7 +27,7 @@ set_hash() {
 # Renovate's -full runner image (containerbase): its nix wrapper keeps the store
 # under /tmp/containerbase, which cache.nixos.org can't substitute into, so every
 # dependency would be built from source. When /nix is writable (an emptyDir on
-# the RenovateJob, drzero42/cloudzero#895), call the real binary instead so it
+# the RenovateJob), call the real binary instead so it
 # uses /nix/store. The wrapper still runs once: its first call sets up the
 # containerbase home dirs (~/.cache etc.) that nix needs. Outside that image
 # (local dev, CI) there is no /opt/containerbase and plain `nix` is used.
