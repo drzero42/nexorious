@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/backup"
 	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/restoremarker"
@@ -305,6 +306,10 @@ func TestRestore_RefusedBeforeMarker(t *testing.T) {
 		assertRefused(t, svc, rec, res, err)
 		if !errors.Is(err, backup.ErrSetupNotPending) {
 			t.Errorf("error = %v, want ErrSetupNotPending", err)
+		}
+		// The API answers with the code the error carries.
+		if coded, ok := errors.AsType[*apierror.Error](err); !ok || coded.Code().ID() != "setup_restore_not_pending" {
+			t.Errorf("error = %v, want it to carry setup_restore_not_pending", err)
 		}
 		assertUntouched(t)
 	})

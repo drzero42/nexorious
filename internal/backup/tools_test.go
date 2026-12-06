@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/apierror"
 )
 
 // TestExtractTarGz_PathTraversal exercises the path traversal detection path.
@@ -215,8 +217,13 @@ func TestValidateBackupID(t *testing.T) {
 		"trailing ",
 	}
 	for _, id := range invalid {
-		if err := validateBackupID(id); !errors.Is(err, ErrInvalidBackupID) {
+		err := validateBackupID(id)
+		if !errors.Is(err, ErrInvalidBackupID) {
 			t.Errorf("validateBackupID(%q) = %v, want ErrInvalidBackupID", id, err)
+		}
+		// The API answers with the code the error carries.
+		if coded, ok := errors.AsType[*apierror.Error](err); !ok || coded.Code().ID() != "invalid_backup_id" {
+			t.Errorf("validateBackupID(%q) = %v, want it to carry invalid_backup_id", id, err)
 		}
 	}
 }

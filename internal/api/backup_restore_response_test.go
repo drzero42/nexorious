@@ -147,3 +147,40 @@ func TestWriteRestoreResponse_NewerDump(t *testing.T) {
 		}
 	}
 }
+
+// The restore's own refusals of the request answer with their codes and keep
+// the message nexctl and MCP show.
+func TestWriteRestoreResponse_RequestRefusalsAreCoded(t *testing.T) {
+	cases := []struct {
+		err        error
+		source     restoreSource
+		wantStatus int
+		wantCode   string
+	}{
+		{fmt.Errorf("restore: %w", apierror.New(apierror.InvalidBackupID).Wrap(backup.ErrInvalidBackupID)), restoreStored, http.StatusBadRequest, "invalid_backup_id"},
+		{apierror.New(apierror.SetupRestoreNotPending).Wrap(backup.ErrSetupNotPending), restoreSetupUpload, http.StatusForbidden, "setup_restore_not_pending"},
+		{apierror.New(apierror.SetupRestoreCheckFailed).Wrap(backup.ErrSetupCheckFailed), restoreSetupDisk, http.StatusServiceUnavailable, "setup_restore_check_failed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.wantCode, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), rec)
+			if err := writeRestoreResponse(c, backup.RestoreResult{}, tc.err, tc.source); err != nil {
+				t.Fatalf("write response: %v", err)
+			}
+			if rec.Code != tc.wantStatus {
+				t.Errorf("status = %d, want %d", rec.Code, tc.wantStatus)
+			}
+			var body map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode body %q: %v", rec.Body.String(), err)
+			}
+			if body["code"] != tc.wantCode {
+				t.Errorf("code = %v, want %q", body["code"], tc.wantCode)
+			}
+			if msg, _ := body["error"].(string); msg == "" || msg == "restore failed" {
+				t.Errorf("error = %q, want the refusal's message", msg)
+			}
+		})
+	}
+}
