@@ -157,9 +157,9 @@ func TestWriteRestoreResponse_RequestRefusalsAreCoded(t *testing.T) {
 		wantStatus int
 		wantCode   string
 	}{
-		{fmt.Errorf("restore: %w", backup.ErrInvalidBackupID), restoreStored, http.StatusBadRequest, "invalid_backup_id"},
-		{backup.ErrSetupNotPending, restoreSetupUpload, http.StatusForbidden, "setup_not_pending"},
-		{fmt.Errorf("count users: %w", backup.ErrSetupCheckFailed), restoreSetupDisk, http.StatusServiceUnavailable, "setup_check_failed"},
+		{fmt.Errorf("restore: %w", apierror.New(apierror.InvalidBackupID).Wrap(backup.ErrInvalidBackupID)), restoreStored, http.StatusBadRequest, "invalid_backup_id"},
+		{apierror.New(apierror.SetupRestoreNotPending).Wrap(backup.ErrSetupNotPending), restoreSetupUpload, http.StatusForbidden, "setup_restore_not_pending"},
+		{apierror.New(apierror.SetupRestoreCheckFailed).Wrap(backup.ErrSetupCheckFailed), restoreSetupDisk, http.StatusServiceUnavailable, "setup_restore_check_failed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.wantCode, func(t *testing.T) {

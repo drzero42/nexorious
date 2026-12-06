@@ -33,8 +33,9 @@ var ErrOperationInProgress = errors.New("a backup or restore operation is alread
 var ErrNotFound = errors.New(apierror.New(apierror.BackupNotFound).Message())
 
 // ErrInvalidBackupID is returned when a backup ID is empty or could escape the
-// backup directory via path traversal.
-var ErrInvalidBackupID = errors.New(apierror.New(apierror.InvalidBackupID).Message())
+// backup directory via path traversal. The error that wraps it is the
+// *apierror.Error the API answers with.
+var ErrInvalidBackupID = errors.New("not a single file name")
 
 // IncompatibleBackupError indicates a backup cannot be restored by this binary
 // because of a version/compatibility mismatch — too old to adopt (predates
@@ -288,12 +289,12 @@ func newBackupID() (string, error) {
 // "..", NUL bytes, or surrounding whitespace.
 func validateBackupID(backupID string) error {
 	if backupID == "" {
-		return fmt.Errorf("%w: empty", ErrInvalidBackupID)
+		return apierror.New(apierror.InvalidBackupID).Wrap(fmt.Errorf("%w: empty", ErrInvalidBackupID))
 	}
 	if strings.ContainsAny(backupID, `/\`) || strings.Contains(backupID, "..") ||
 		strings.ContainsRune(backupID, 0) || strings.TrimSpace(backupID) != backupID ||
 		filepath.Base(backupID) != backupID {
-		return fmt.Errorf("%w: %q", ErrInvalidBackupID, backupID)
+		return apierror.New(apierror.InvalidBackupID).Wrap(fmt.Errorf("%w: %q", ErrInvalidBackupID, backupID))
 	}
 	return nil
 }

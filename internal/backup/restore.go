@@ -27,12 +27,13 @@ import (
 // cleared before River starts) or "restoring" (public may be half-loaded; the
 // server stays in the restore-failed state until an operator steps in).
 
-// Errors that refuse a restore before anything was stopped.
+// Errors that refuse a restore before anything was stopped. The setup ones
+// are wrapped by the *apierror.Error the API answers with.
 var (
 	// ErrSetupNotPending: a setup-zone restore found users in the database.
-	ErrSetupNotPending = errors.New(apierror.New(apierror.SetupNotPending).Message())
+	ErrSetupNotPending = errors.New("users exist")
 	// ErrSetupCheckFailed: a setup-zone restore could not count the users.
-	ErrSetupCheckFailed = errors.New("could not verify that setup is still pending")
+	ErrSetupCheckFailed = errors.New("could not count users")
 	// ErrDamagedArchive: the archive cannot be read as a backup (not gzip or
 	// tar, cut short, no database.sql) or its contents do not match the
 	// checksums in its manifest. A file the server could not open or read is
@@ -222,10 +223,10 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 		var users int
 		if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&users); err != nil {
 			slog.ErrorContext(ctx, "restore: count users", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			return res, ErrSetupCheckFailed
+			return res, apierror.New(apierror.SetupRestoreCheckFailed).Wrap(ErrSetupCheckFailed)
 		}
 		if users > 0 {
-			return res, ErrSetupNotPending
+			return res, apierror.New(apierror.SetupRestoreNotPending).Wrap(ErrSetupNotPending)
 		}
 	}
 

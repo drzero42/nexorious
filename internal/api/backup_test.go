@@ -524,7 +524,7 @@ func TestHandleRestoreUpload_MissingFile(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
-	assertCode(t, rec, "file_required")
+	assertCode(t, rec, "restore_file_required")
 }
 
 // ---------------------------------------------------------------------------
@@ -580,16 +580,16 @@ func TestHandleSetupRestoreFromDisk_FilenameValidation(t *testing.T) {
 		wantCode int
 		wantErr  string // the answer's error code
 	}{
-		{"empty", "", http.StatusBadRequest, "filename_required"},
-		{"forward-slash", "../etc/passwd", http.StatusBadRequest, "invalid_filename"},
-		{"subdir", "sub/file.tar.gz", http.StatusBadRequest, "invalid_filename"},
-		{"backslash", `bad\name.tar.gz`, http.StatusBadRequest, "invalid_filename"},
-		{"dotdot-bare", "..", http.StatusBadRequest, "invalid_filename"},
+		{"empty", "", http.StatusBadRequest, "restore_filename_required"},
+		{"forward-slash", "../etc/passwd", http.StatusBadRequest, "invalid_restore_filename"},
+		{"subdir", "sub/file.tar.gz", http.StatusBadRequest, "invalid_restore_filename"},
+		{"backslash", `bad\name.tar.gz`, http.StatusBadRequest, "invalid_restore_filename"},
+		{"dotdot-bare", "..", http.StatusBadRequest, "invalid_restore_filename"},
 		{"not-in-dir", "nope.tar.gz", http.StatusNotFound, "not_found"},
-		{"symlink", symlinkName, http.StatusBadRequest, "invalid_filename"},
-		{"nul-byte", "real\x00.tar.gz", http.StatusBadRequest, "invalid_filename"},
-		{"trailing-whitespace", "real.tar.gz ", http.StatusBadRequest, "invalid_filename"},
-		{"leading-whitespace", " real.tar.gz", http.StatusBadRequest, "invalid_filename"},
+		{"symlink", symlinkName, http.StatusBadRequest, "invalid_restore_filename"},
+		{"nul-byte", "real\x00.tar.gz", http.StatusBadRequest, "invalid_restore_filename"},
+		{"trailing-whitespace", "real.tar.gz ", http.StatusBadRequest, "invalid_restore_filename"},
+		{"leading-whitespace", " real.tar.gz", http.StatusBadRequest, "invalid_restore_filename"},
 	}
 
 	for _, tc := range cases {
@@ -626,7 +626,7 @@ func TestHandleSetupListBackups_RejectsWhenUsersExist(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("GET /backups: status = %d, want 403: %s", rec.Code, rec.Body.String())
 	}
-	assertOnlyRefusal(t, rec, "setup_not_pending", "no users exist")
+	assertOnlyRefusal(t, rec, "setup_restore_not_pending", "no users exist")
 }
 
 // TestHandleSetupRestoreFromDisk_RejectsWhenUsersExist asserts the disk-restore
@@ -651,7 +651,7 @@ func TestHandleSetupRestoreFromDisk_RejectsWhenUsersExist(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("POST /restore/disk: status = %d, want 403: %s", rec.Code, rec.Body.String())
 	}
-	assertOnlyRefusal(t, rec, "setup_not_pending", "no users exist")
+	assertOnlyRefusal(t, rec, "setup_restore_not_pending", "no users exist")
 }
 
 // TestHandleSetupRestore_RejectsWhenUsersExist asserts the upload-restore
@@ -671,7 +671,7 @@ func TestHandleSetupRestore_RejectsWhenUsersExist(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("POST /restore: status = %d, want 403: %s", rec.Code, rec.Body.String())
 	}
-	assertOnlyRefusal(t, rec, "setup_not_pending", "no users exist")
+	assertOnlyRefusal(t, rec, "setup_restore_not_pending", "no users exist")
 }
 
 // TestSetupRestoreGate_FailsClosedWhenUserCountFails asserts that when the
@@ -705,7 +705,7 @@ func TestSetupRestoreGate_FailsClosedWhenUserCountFails(t *testing.T) {
 			if rec.Code != http.StatusServiceUnavailable {
 				t.Errorf("status = %d, want 503: %s", rec.Code, rec.Body.String())
 			}
-			assertOnlyRefusal(t, rec, "setup_check_failed", "could not verify")
+			assertOnlyRefusal(t, rec, "setup_restore_check_failed", "could not verify")
 		})
 	}
 }
@@ -746,9 +746,9 @@ func assertCode(t *testing.T, rec *httptest.ResponseRecorder, want string) {
 }
 
 // assertOnlyRefusal asserts the response body is exactly one JSON object whose
-// "code" is wantCode and whose "error" contains want. A second JSON value means the handler kept running
-// after the gate wrote its refusal — the status code alone cannot show that,
-// because the first WriteHeader wins.
+// "code" is wantCode and whose "error" contains want. A second JSON value
+// means the handler kept running after the gate wrote its refusal — the
+// status code alone cannot show that, because the first WriteHeader wins.
 func assertOnlyRefusal(t *testing.T, rec *httptest.ResponseRecorder, wantCode, want string) {
 	t.Helper()
 	dec := json.NewDecoder(rec.Body)

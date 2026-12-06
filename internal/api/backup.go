@@ -221,8 +221,8 @@ func (h *BackupHandler) HandleDeleteBackup(c *echo.Context) error {
 	id := c.Param("id")
 	err := h.svc.DeleteBackup(id)
 	if err != nil {
-		if errors.Is(err, backup.ErrInvalidBackupID) {
-			return apierror.New(apierror.InvalidBackupID).InErrorField()
+		if coded := codedError(err); coded != nil {
+			return coded.InErrorField()
 		}
 		if errors.Is(err, backup.ErrNotFound) {
 			return apierror.New(apierror.BackupNotFound).InErrorField()
@@ -275,7 +275,7 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 
 	file, err := c.FormFile("file")
 	if err != nil {
-		return apierror.New(apierror.FileRequired).InErrorField()
+		return apierror.New(apierror.RestoreFileRequired).InErrorField()
 	}
 	if file.Size > maxRestoreUpload {
 		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
@@ -323,10 +323,10 @@ func (h *BackupHandler) requireNoUsers(c *echo.Context) (ok bool, err error) {
 	count, err := h.db.NewSelect().TableExpr("users").Count(ctx)
 	if err != nil {
 		slog.ErrorContext(ctx, "setup restore gate: count users", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return false, apierror.New(apierror.SetupCheckFailed).InErrorField()
+		return false, apierror.New(apierror.SetupRestoreCheckFailed).InErrorField()
 	}
 	if count > 0 {
-		return false, apierror.New(apierror.SetupNotPending).InErrorField()
+		return false, apierror.New(apierror.SetupRestoreNotPending).InErrorField()
 	}
 	return true, nil
 }
@@ -376,7 +376,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 
 	file, err := c.FormFile("file")
 	if err != nil {
-		return apierror.New(apierror.FileRequired).InErrorField()
+		return apierror.New(apierror.RestoreFileRequired).InErrorField()
 	}
 	if file.Size > maxRestoreUpload {
 		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
@@ -505,18 +505,18 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 
 	filename := body.Filename
 	if filename == "" {
-		return apierror.New(apierror.FilenameRequired).InErrorField()
+		return apierror.New(apierror.RestoreFilenameRequired).InErrorField()
 	}
 
 	// Layered path-traversal defense. None of these checks alone is enough.
 	if strings.ContainsAny(filename, `/\`) || strings.Contains(filename, "..") || strings.ContainsRune(filename, 0) || strings.TrimSpace(filename) != filename || filepath.Base(filename) != filename {
-		return apierror.New(apierror.InvalidFilename).InErrorField()
+		return apierror.New(apierror.InvalidRestoreFilename).InErrorField()
 	}
 
 	backupDir := h.svc.BackupPath()
 	fullPath := filepath.Join(backupDir, filename)
 	if filepath.Dir(fullPath) != filepath.Clean(backupDir) {
-		return apierror.New(apierror.InvalidFilename).InErrorField()
+		return apierror.New(apierror.InvalidRestoreFilename).InErrorField()
 	}
 
 	fi, err := os.Lstat(fullPath)
@@ -528,7 +528,7 @@ func (h *BackupHandler) HandleSetupRestoreFromDisk(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to inspect backup file"})
 	}
 	if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
-		return apierror.New(apierror.InvalidFilename).InErrorField()
+		return apierror.New(apierror.InvalidRestoreFilename).InErrorField()
 	}
 
 	res, err := h.svc.RestoreFromArchive(fullPath, backup.RestoreOpts{SetupZone: true})
@@ -606,8 +606,6 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	switch {
 	case errors.Is(err, backup.ErrOperationInProgress):
 		coded = apierror.New(apierror.BackupAlreadyRunning)
-	case errors.Is(err, backup.ErrInvalidBackupID):
-		coded = apierror.New(apierror.InvalidBackupID)
 	case errors.Is(err, backup.ErrNotFound):
 		coded = apierror.New(apierror.BackupNotFound)
 	case errors.As(err, &incompat) && incompat.Reason != nil:
@@ -626,10 +624,10 @@ func writeRestoreResponse(c *echo.Context, res backup.RestoreResult, err error, 
 	case errors.Is(err, backup.ErrDamagedArchive):
 		slog.ErrorContext(ctx, "restore failed: the stored backup archive is damaged", "backup_id", res.BackupID, logging.KeyErr, err)
 		coded = apierror.New(apierror.StoredBackupDamaged)
-	case errors.Is(err, backup.ErrSetupNotPending):
-		coded = apierror.New(apierror.SetupNotPending)
-	case errors.Is(err, backup.ErrSetupCheckFailed):
-		coded = apierror.New(apierror.SetupCheckFailed)
+	// The service's own refusals of the request (an unsafe backup id, the
+	// setup gate) carry their code.
+	case codedError(err) != nil:
+		coded = codedError(err)
 	case noClient != nil:
 		coded = noClient
 	// Two major version numbers reveal nothing worth hiding, so the setup zone
