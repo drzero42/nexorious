@@ -275,14 +275,6 @@
       "steamIdFormat": "Formato de Steam ID no válido",
       "apiKeyLength": "La clave de API debe tener 32 caracteres",
       "apiKeyFormat": "Formato de clave de API no válido",
-      "verificationFailed": "La verificación falló",
-      "verifyError": {
-        "invalid_api_key": "Clave de API no válida. Revísala e inténtalo de nuevo.",
-        "invalid_steam_id": "No se encontró el Steam ID. Verifica el número.",
-        "private_profile": "Tu perfil de Steam o los detalles de tus juegos son privados. Hazlos públicos e inténtalo de nuevo.",
-        "rate_limited": "Se alcanzó el límite de solicitudes de la API de Steam. Inténtalo de nuevo en unos minutos.",
-        "network_error": "No se pudo conectar con Steam. Inténtalo de nuevo."
-      },
       "reenter": "Vuelve a introducir tus credenciales de Steam para seguir sincronizando.",
       "steamId": "Steam ID",
       "steamIdHelp": "¿Cómo encuentro mi Steam ID?",
@@ -394,6 +386,7 @@
     "gameCount_other": "{{count}} juegos",
     "credentialsError": "Error de credenciales",
     "notConfigured": "Sin configurar",
+    "unavailable": "No disponible en este servidor",
     "syncing": "Sincronizando...",
     "syncNow": "Sincronizar ahora"
   },

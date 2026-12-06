@@ -29,7 +29,7 @@ func TestStatusAccount(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			userID := seedUser(t)
-			conns := NewConnections(testDB, testEncrypter(t), Clients{})
+			conns := NewConnections(testDB, testEncrypter(t), reachableClients(t))
 			if err := conns.Store(context.Background(), userID, tc.storefront, tc.stored); err != nil {
 				t.Fatal(err)
 			}
@@ -135,14 +135,8 @@ func TestCredentialsFlagged(t *testing.T) {
 		return &ct
 	}
 	garbage := "enc:v1:not-ciphertext"
-	reachable := NewConnections(nil, enc, Clients{
-		Epic:   epicgamesstoresvc.NewClient(t.TempDir()),
-		Amazon: &fakeAmazonGames{},
-	})
-	disabled := NewConnections(nil, enc, Clients{
-		Epic:   epicgamesstoresvc.NewClient(""),
-		Amazon: &fakeAmazonGames{notInstalled: true},
-	})
+	reachable := NewConnections(nil, enc, reachableClients(t))
+	disabled := NewConnections(nil, enc, disabledClients())
 
 	for _, tc := range []struct {
 		name  string
@@ -167,6 +161,97 @@ func TestCredentialsFlagged(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.conns.CredentialsFlagged(tc.row); got != tc.want {
 				t.Errorf("CredentialsFlagged = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// reachableClients lets this server reach every storefront.
+func reachableClients(t *testing.T) Clients {
+	return Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir()), Amazon: &fakeAmazonGames{}}
+}
+
+// disabledClients leaves Epic Games Store without legendary and Amazon Games
+// without nile.
+func disabledClients() Clients {
+	return Clients{Epic: epicgamesstoresvc.NewClient(""), Amazon: &fakeAmazonGames{notInstalled: true}}
+}
+
+// A disabled storefront's status reports only whether a sign-in is stored,
+// without decrypting it: a sign-in that would not decrypt is no credentials
+// error, and one that would not decode is no error at all.
+func TestStatusDisabled(t *testing.T) {
+	ctx := context.Background()
+	garbage := "enc:v1:not-ciphertext"
+	for _, sf := range []string{"epic-games-store", "amazon-games"} {
+		t.Run(sf+" with nothing stored", func(t *testing.T) {
+			truncateAllTables(t)
+			userID := seedUser(t)
+			st, err := NewConnections(testDB, testEncrypter(t), disabledClients()).Status(ctx, userID, sf)
+			if want := (Status{Disabled: true}); err != nil || st != want {
+				t.Errorf("status = %+v, %v; want %+v", st, err, want)
+			}
+		})
+		t.Run(sf+" with a sign-in stored", func(t *testing.T) {
+			truncateAllTables(t)
+			userID := seedUser(t)
+			seedStoredSignIn(t, userID, sf, garbage)
+			st, err := NewConnections(testDB, testEncrypter(t), disabledClients()).Status(ctx, userID, sf)
+			if want := (Status{Connected: true, Disabled: true}); err != nil || st != want {
+				t.Errorf("status = %+v, %v; want %+v", st, err, want)
+			}
+		})
+	}
+}
+
+// A sync may start only for a reachable storefront with a sign-in stored;
+// disabled is checked first, and a sign-in that does not decrypt may sync.
+func TestCanSync(t *testing.T) {
+	ctx := context.Background()
+	garbage := "enc:v1:not-ciphertext"
+	for _, tc := range []struct {
+		name       string
+		clients    func(t *testing.T) Clients
+		storefront string
+		stored     bool
+		noRow      bool
+		want       error
+	}{
+		{"connected", reachableClients, "steam", true, false, nil},
+		{"no sign-in stored", reachableClients, "steam", false, false, ErrNotConnected},
+		{"no config row", reachableClients, "steam", false, true, ErrNotConnected},
+		{"epic reachable", reachableClients, "epic-games-store", true, false, nil},
+		{"epic disabled, connected", func(*testing.T) Clients { return disabledClients() }, "epic-games-store", true, false, ErrEpicGamesStoreNotConfigured},
+		{"amazon disabled, not connected", func(*testing.T) Clients { return disabledClients() }, "amazon-games", false, true, ErrAmazonGamesNotInstalled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			userID := seedUser(t)
+			switch {
+			case tc.stored:
+				seedStoredSignIn(t, userID, tc.storefront, garbage)
+			case !tc.noRow:
+				if _, err := testDB.NewRaw(
+					`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (gen_random_uuid(), ?, ?, 'daily')`,
+					userID, tc.storefront,
+				).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			conns := NewConnections(testDB, testEncrypter(t), tc.clients(t))
+			if err := conns.CanSync(ctx, userID, tc.storefront); !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
+				t.Errorf("CanSync = %v, want %v", err, tc.want)
+			}
+			var row models.UserSyncConfig
+			if !tc.noRow {
+				if err := testDB.NewSelect().Model(&row).Where("user_id = ? AND storefront = ?", userID, tc.storefront).Scan(ctx); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				row = models.UserSyncConfig{Storefront: tc.storefront}
+			}
+			if got := conns.Schedulable(row); got != (tc.want == nil) {
+				t.Errorf("Schedulable = %v, want %v", got, tc.want == nil)
 			}
 		})
 	}

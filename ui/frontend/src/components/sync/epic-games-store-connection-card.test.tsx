@@ -26,16 +26,24 @@ const createWrapper = () => {
   return Wrapper;
 };
 
-function stubEpicGamesStoreConnection(
-  data: Partial<ReturnType<typeof hooks.useEpicGamesStoreConnection>['data']>,
-) {
-  vi.spyOn(hooks, 'useEpicGamesStoreConnection').mockReturnValue({
-    data: { connected: false, disabled: false, ...data },
-  } as ReturnType<typeof hooks.useEpicGamesStoreConnection>);
+// The page's connection state, which the store page passes to every card.
+let pageState: { account?: string; disabled: boolean } = { disabled: false };
+
+function stubEpicGamesStoreConnection(data: {
+  connected?: boolean;
+  disabled?: boolean;
+  displayName?: string;
+}) {
+  pageState = { disabled: data.disabled ?? false, account: data.displayName };
 }
 
 function stubConnectEpicGamesStore(
-  mutateAsync = vi.fn().mockResolvedValue({ displayName: 'X', accountId: 'y' }),
+  mutateAsync = vi.fn().mockResolvedValue({
+    connected: true,
+    credentialsError: false,
+    account: 'X',
+    disabled: false,
+  }),
 ) {
   vi.spyOn(hooks, 'useConnectEpicGamesStore').mockReturnValue({
     mutateAsync,
@@ -47,12 +55,10 @@ function stubConnectEpicGamesStore(
 }
 
 function stubDisconnectEpicGamesStore(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
-  vi.spyOn(hooks, 'useDisconnectEpicGamesStore').mockReturnValue({
+  vi.spyOn(hooks, 'useDisconnect').mockReturnValue({
     mutateAsync,
     isPending: false,
-  } as Partial<ReturnType<typeof hooks.useDisconnectEpicGamesStore>> as ReturnType<
-    typeof hooks.useDisconnectEpicGamesStore
-  >);
+  } as Partial<ReturnType<typeof hooks.useDisconnect>> as ReturnType<typeof hooks.useDisconnect>);
   return mutateAsync;
 }
 
@@ -61,6 +67,7 @@ describe('EpicGamesStoreConnectionCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    pageState = { disabled: false };
     stubEpicGamesStoreConnection({ connected: false, disabled: false });
     stubConnectEpicGamesStore();
     stubDisconnectEpicGamesStore();
@@ -69,7 +76,8 @@ describe('EpicGamesStoreConnectionCard', () => {
   it('renders not-configured state with inline auth-code form', () => {
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -81,15 +89,13 @@ describe('EpicGamesStoreConnectionCard', () => {
     expect(screen.getByRole('button', { name: 'Connect Epic Games Store' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['with a known reason code', { reason: 'legendary_not_configured' }],
-    ['when the reason code is absent or unknown', {}],
-  ])('renders disabled state %s without naming the backend env var', (_desc, extra) => {
-    stubEpicGamesStoreConnection({ connected: false, disabled: true, ...extra });
+  it('renders disabled state without naming the backend env var', () => {
+    stubEpicGamesStoreConnection({ connected: false, disabled: true });
 
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -103,7 +109,25 @@ describe('EpicGamesStoreConnectionCard', () => {
     expect(screen.queryByLabelText('Authorization Code')).not.toBeInTheDocument();
   });
 
-  it('renders connected state with display name from connection hook', () => {
+  // Without legendary nothing can sign in, but a sign-in stored earlier must
+  // still be removable from the page, as for Amazon Games (#1488).
+  it('keeps Disconnect for a stored sign-in when the server has no legendary', () => {
+    stubEpicGamesStoreConnection({ disabled: true });
+    render(
+      <EpicGamesStoreConnectionCard
+        {...pageState}
+        connected={true}
+        credentialsError={false}
+        onConnectionChange={mockOnConnectionChange}
+      />,
+      { wrapper: createWrapper() },
+    );
+    expect(screen.getByText(/sync is disabled on this server/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Authorization Code')).not.toBeInTheDocument();
+  });
+
+  it('renders connected state with the account name from the page', () => {
     stubEpicGamesStoreConnection({
       connected: true,
       disabled: false,
@@ -112,7 +136,8 @@ describe('EpicGamesStoreConnectionCard', () => {
 
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -131,7 +156,8 @@ describe('EpicGamesStoreConnectionCard', () => {
 
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -153,7 +179,8 @@ describe('EpicGamesStoreConnectionCard', () => {
 
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -174,7 +201,8 @@ describe('EpicGamesStoreConnectionCard', () => {
 
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -197,7 +225,8 @@ describe('EpicGamesStoreConnectionCard', () => {
 
     render(
       <EpicGamesStoreConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -224,7 +253,8 @@ describe('EpicGamesStoreConnectionCard', () => {
   it('shows the playtime limitation note both before and after connecting', () => {
     const { rerender } = render(
       <EpicGamesStoreConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -237,7 +267,8 @@ describe('EpicGamesStoreConnectionCard', () => {
     stubEpicGamesStoreConnection({ connected: true, disabled: false, displayName: 'X' });
     rerender(
       <EpicGamesStoreConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,

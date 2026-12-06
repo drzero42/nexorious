@@ -12,8 +12,7 @@ import {
   useResetSyncData,
   useJob,
   useCancelJob,
-  usePlaystationStoreStatus,
-  useSteamConnection,
+  useConnection,
   jobsKeys,
   useJobCompletionEffect,
   useStorefront,
@@ -74,21 +73,27 @@ export const Route = createFileRoute('/_authenticated/sync/$storefront')({
  */
 export function ConnectionToggle({
   credentialsError,
-  isConfigured,
+  connected,
+  disabled,
   open,
   onToggle,
 }: {
   credentialsError: boolean;
-  isConfigured: boolean;
+  connected: boolean;
+  /** This server cannot sync the store; shown before anything else. */
+  disabled: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
   const { t } = useTranslation('sync');
-  const label = credentialsError
-    ? t('serviceCard.credentialsError')
-    : isConfigured
-      ? t('connection.connected')
-      : t('serviceCard.notConfigured');
+  const isConfigured = connected && !disabled;
+  const label = disabled
+    ? t('serviceCard.unavailable')
+    : credentialsError
+      ? t('serviceCard.credentialsError')
+      : isConfigured
+        ? t('connection.connected')
+        : t('serviceCard.notConfigured');
   // A native button styled as the badge (a div badge inside a button is not
   // valid content for it).
   return (
@@ -180,15 +185,10 @@ function SyncDetailPage() {
   // this page agree once a card connects, reconnects or disconnects.
   const refreshConnection = useRefreshConnectionState(storefront);
 
-  // The account names this page shows for Steam and PSN. The credentials error
-  // comes from the config; the Epic, GOG and Amazon cards fetch their own
-  // connection for the rest.
-  const { data: playstationStoreStatus } = usePlaystationStoreStatus({
-    enabled: storefront === SyncStorefront.PLAYSTATION_STORE,
-  });
-  const { data: steamConnection } = useSteamConnection({
-    enabled: storefront === SyncStorefront.STEAM,
-  });
+  // The account name every connection card shows. Whether the store is
+  // connected, flagged or disabled comes from the config.
+  const { data: connection } = useConnection(storefront, { enabled: isValidPlatform });
+  const account = connection?.account ?? '';
 
   // Fetch job details if there's an active job
   const { data: activeJob } = useJob(status?.activeJobId ?? undefined, {
@@ -230,9 +230,14 @@ function SyncDetailPage() {
   // Use local state if set, otherwise use config values
   const effectiveFrequency = localFrequency ?? config?.frequency ?? SyncFrequency.DAILY;
 
-  // The one source of the credentials error on this page, so the header, the
-  // connection section and the cards cannot disagree.
+  // The one source of the credentials error, and of whether this server can
+  // sync the store, on this page, so the header, the connection section and
+  // the cards cannot disagree.
   const credentialsError = config?.credentialsError ?? false;
+  const disabled = config?.disabled ?? false;
+  const connected = config?.connected ?? false;
+  // A store this server cannot sync is not offered a sync.
+  const canSync = connected && !disabled;
 
   const [connectionSectionOpen, setConnectionSectionOpen] = useState(false);
   const connectionOpenInitialized = useRef(false);
@@ -240,15 +245,15 @@ function SyncDetailPage() {
   useEffect(() => {
     if (!connectionOpenInitialized.current && config !== undefined) {
       connectionOpenInitialized.current = true;
-      setConnectionSectionOpen(!config.isConfigured || credentialsError);
+      setConnectionSectionOpen(!config.connected || credentialsError || config.disabled);
     }
   }, [config, credentialsError]);
 
   useEffect(() => {
     if (!connectionOpenInitialized.current) return;
-    const shouldBeOpen = !config?.isConfigured || credentialsError;
+    const shouldBeOpen = !connected || credentialsError || disabled;
     setConnectionSectionOpen(shouldBeOpen);
-  }, [config?.isConfigured, credentialsError]);
+  }, [connected, credentialsError, disabled]);
 
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
@@ -341,6 +346,14 @@ function SyncDetailPage() {
     );
   }
 
+  // Every connection card gets its state the same way.
+  const cardProps = {
+    connected,
+    credentialsError,
+    account,
+    onConnectionChange: refreshConnection,
+  };
+
   return (
     <div className="space-y-6">
       {/* Navigation Header */}
@@ -358,7 +371,7 @@ function SyncDetailPage() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {config.isConfigured && (
+          {config.connected && (
             <AlertDialog
               open={resetDialogOpen}
               onOpenChange={(open) => {
@@ -396,7 +409,7 @@ function SyncDetailPage() {
               </AlertDialogContent>
             </AlertDialog>
           )}
-          <Button onClick={handleTriggerSync} disabled={isSyncing || !config.isConfigured}>
+          <Button onClick={handleTriggerSync} disabled={isSyncing || !canSync}>
             {isSyncing ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -447,11 +460,12 @@ function SyncDetailPage() {
             <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
               <ConnectionToggle
                 credentialsError={credentialsError}
-                isConfigured={config.isConfigured}
+                connected={connected}
+                disabled={disabled}
                 open={connectionSectionOpen}
                 onToggle={() => setConnectionSectionOpen((o) => !o)}
               />
-              {config.isConfigured && (
+              {canSync && (
                 <Select
                   value={effectiveFrequency}
                   onValueChange={(value) => handleFrequencyChange(value as SyncFrequency)}
@@ -477,60 +491,17 @@ function SyncDetailPage() {
       {/* Connection Cards - collapsible, open by default when not configured or credentials error */}
       <Collapsible open={connectionSectionOpen} onOpenChange={setConnectionSectionOpen}>
         <CollapsibleContent className="space-y-4">
-          {/* Steam Connection Card - only show for Steam storefront */}
-          {storefront === SyncStorefront.STEAM && (
-            <SteamConnectionCard
-              isConfigured={config.isConfigured}
-              credentialsError={credentialsError}
-              steamUsername={steamConnection?.username}
-              onConnectionChange={refreshConnection}
-            />
-          )}
-
-          {/* Epic Connection Card - only show for Epic storefront */}
+          {storefront === SyncStorefront.STEAM && <SteamConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.EPIC_GAMES_STORE && (
-            <EpicGamesStoreConnectionCard
-              isConfigured={config.isConfigured}
-              credentialsError={credentialsError}
-              onConnectionChange={refreshConnection}
-            />
+            <EpicGamesStoreConnectionCard {...cardProps} disabled={disabled} />
           )}
-
-          {/* GOG Connection Card - only show for GOG storefront */}
-          {storefront === SyncStorefront.GOG && (
-            <GOGConnectionCard
-              isConfigured={!!config?.isConfigured}
-              credentialsError={credentialsError}
-              onConnectionChange={refreshConnection}
-            />
-          )}
-
-          {/* PSN Connection Card - only show for PSN storefront */}
+          {storefront === SyncStorefront.GOG && <GOGConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.PLAYSTATION_STORE && (
-            <PlaystationStoreConnectionCard
-              isConfigured={config.isConfigured}
-              credentialsError={credentialsError}
-              onlineId={playstationStoreStatus?.onlineId ?? undefined}
-              onConnectionChange={refreshConnection}
-            />
+            <PlaystationStoreConnectionCard {...cardProps} />
           )}
-
-          {/* Humble Bundle Connection Card - only show for Humble storefront */}
-          {storefront === SyncStorefront.HUMBLE && (
-            <HumbleConnectionCard
-              isConfigured={config.isConfigured}
-              credentialsError={credentialsError}
-              onConnectionChange={refreshConnection}
-            />
-          )}
-
-          {/* Amazon Games Connection Card - only show for Amazon Games storefront */}
+          {storefront === SyncStorefront.HUMBLE && <HumbleConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.AMAZON_GAMES && (
-            <AmazonGamesConnectionCard
-              isConfigured={config.isConfigured}
-              credentialsError={credentialsError}
-              onConnectionChange={refreshConnection}
-            />
+            <AmazonGamesConnectionCard {...cardProps} disabled={disabled} />
           )}
         </CollapsibleContent>
       </Collapsible>

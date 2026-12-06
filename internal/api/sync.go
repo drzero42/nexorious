@@ -34,12 +34,15 @@ type syncConfigItem struct {
 	Storefront   string     `json:"storefront"`
 	Frequency    string     `json:"frequency"`
 	LastSyncedAt *time.Time `json:"last_synced_at"`
-	IsConfigured bool       `json:"is_configured"`
+	// Connected: a sign-in is stored, also when the storefront is disabled.
+	Connected bool `json:"connected"`
 	// CredentialsError: a sync flagged the stored sign-in, or it does not
 	// decrypt (storefront.Connections.CredentialsFlagged).
-	CredentialsError bool      `json:"credentials_error"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	CredentialsError bool `json:"credentials_error"`
+	// Disabled: this server cannot sign in to or sync the storefront.
+	Disabled  bool      `json:"disabled"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // syncConfigResponse is a config as the single-config routes return it: the
@@ -100,39 +103,25 @@ type externalGameEditionResult struct {
 	IsAvailable bool     `json:"is_available"`
 }
 
-type steamConnectResponse struct {
-	Valid         bool    `json:"valid"`
-	SteamUsername *string `json:"steam_username"`
-	Error         *string `json:"error"`
+// connectionResponse is a storefront Connection as GET
+// /sync/<sf>/connection, and a successful PUT, answer it for every
+// storefront.
+type connectionResponse struct {
+	// Connected: a sign-in is stored, also when the storefront is disabled.
+	Connected bool `json:"connected"`
+	// CredentialsError: the stored sign-in does not decrypt, or a sync
+	// flagged it; false when disabled.
+	CredentialsError bool `json:"credentials_error"`
+	// Account is the account's display name; empty where the storefront
+	// stores none (Humble Bundle), and when disabled.
+	Account string `json:"account"`
+	// Disabled: this server cannot sign in to or sync the storefront.
+	Disabled bool `json:"disabled"`
 }
 
-type psnConnectResponse struct {
-	Success   bool   `json:"success"`
-	OnlineID  string `json:"online_id"`
-	AccountID string `json:"account_id"`
-	Message   string `json:"message"`
-}
-
-type psnConnectionResponse struct {
-	IsConfigured     bool   `json:"is_configured"`
-	CredentialsError bool   `json:"credentials_error,omitempty"`
-	OnlineID         string `json:"online_id,omitempty"`
-}
-
-type humbleConnectResponse struct {
-	Success bool   `json:"success"`
-	Message string `json:"message"`
-}
-
-type humbleStatusResponse struct {
-	IsConfigured     bool `json:"is_configured"`
-	CredentialsError bool `json:"credentials_error,omitempty"`
-}
-
-type steamConnectionResponse struct {
-	Connected        bool   `json:"connected"`
-	CredentialsError bool   `json:"credentials_error,omitempty"`
-	Username         string `json:"username,omitempty"`
+// connectedResponse is the answer to a successful connect.
+func connectedResponse(account string) connectionResponse {
+	return connectionResponse{Connected: true, Account: account}
 }
 
 // SyncHandler handles sync configuration, trigger, and status endpoints.
@@ -174,23 +163,23 @@ func NewSyncHandler(d SyncDeps) *SyncHandler {
 // RegisterRoutes registers all sync routes on the given group.
 func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/steam/connection", h.HandleSteamConnect)
-	g.GET("/steam/connection", h.HandleGetSteamConnection)
+	g.GET("/steam/connection", h.getConnection("steam"))
 	g.DELETE("/steam/connection", h.HandleSteamDisconnect)
 	g.PUT("/playstation-store/connection", h.HandlePlaystationStoreConnect)
-	g.GET("/playstation-store/connection", h.HandleGetPlaystationStoreConnection)
+	g.GET("/playstation-store/connection", h.getConnection("playstation-store"))
 	g.DELETE("/playstation-store/connection", h.HandlePlaystationStoreDisconnect)
 	g.PUT("/epic-games-store/connection", h.HandleEpicGamesStoreConnect)
 	g.DELETE("/epic-games-store/connection", h.HandleEpicGamesStoreDisconnect)
-	g.GET("/epic-games-store/connection", h.HandleGetEpicGamesStoreConnection)
+	g.GET("/epic-games-store/connection", h.getConnection("epic-games-store"))
 	g.PUT("/gog/connection", h.HandleGOGConnect)
-	g.GET("/gog/connection", h.HandleGetGOGConnection)
+	g.GET("/gog/connection", h.getConnection("gog"))
 	g.DELETE("/gog/connection", h.HandleGOGDisconnect)
 	g.PUT("/humble-bundle/connection", h.HandleHumbleConnect)
-	g.GET("/humble-bundle/connection", h.HandleGetHumbleConnection)
+	g.GET("/humble-bundle/connection", h.getConnection("humble-bundle"))
 	g.DELETE("/humble-bundle/connection", h.HandleHumbleDisconnect)
 	g.POST("/amazon-games/connection/login", h.HandleAmazonGamesLoginStart)
 	g.PUT("/amazon-games/connection", h.HandleAmazonGamesConnect)
-	g.GET("/amazon-games/connection", h.HandleGetAmazonGamesConnection)
+	g.GET("/amazon-games/connection", h.getConnection("amazon-games"))
 	g.DELETE("/amazon-games/connection", h.HandleAmazonGamesDisconnect)
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored/:id", h.HandleSkipGame)
@@ -234,15 +223,16 @@ func storefrontParam(c *echo.Context) (string, error) {
 	return sf, nil
 }
 
-// serveConnectionStatus is the shared handler body for the GET
-// /sync/<sf>/connection endpoints: authenticate, load the Connection's status,
-// and respond with the storefront-specific shape. notConnected and
-// credentialsError are the fixed responses for no stored sign-in and one that
-// does not decrypt; respond builds the response for the rest. A stored
-// sign-in that does not decode answers 500. Storefronts with extra
-// preconditions (e.g. Epic's legendary-configured check) run them before
-// delegating here.
-func (h *SyncHandler) serveConnectionStatus(c *echo.Context, sf string, notConnected, credentialsError any, respond func(st storefront.Status) any) error {
+// getConnection is GET /sync/<sf>/connection, the same for every
+// storefront. A stored sign-in that decrypts but does not decode answers 500;
+// a disabled storefront answers without decoding it.
+func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		return h.serveConnection(c, sf)
+	}
+}
+
+func (h *SyncHandler) serveConnection(c *echo.Context, sf string) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
 		return apierror.New(apierror.Unauthorized)
@@ -257,13 +247,12 @@ func (h *SyncHandler) serveConnectionStatus(c *echo.Context, sf string, notConne
 		slog.ErrorContext(c.Request().Context(), "sync: load connection status failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get "+sf+" config")
 	}
-	if !st.Connected {
-		return c.JSON(http.StatusOK, notConnected)
-	}
-	if st.Undecryptable {
-		return c.JSON(http.StatusOK, credentialsError)
-	}
-	return c.JSON(http.StatusOK, respond(st))
+	return c.JSON(http.StatusOK, connectionResponse{
+		Connected:        st.Connected,
+		CredentialsError: st.CredentialsError,
+		Account:          st.Account,
+		Disabled:         st.Disabled,
+	})
 }
 
 func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
@@ -374,8 +363,9 @@ func (h *SyncHandler) syncConfigItem(row models.UserSyncConfig) syncConfigItem {
 		Storefront:       row.Storefront,
 		Frequency:        row.Frequency,
 		LastSyncedAt:     row.LastSyncedAt,
-		IsConfigured:     row.StorefrontCredentials != nil,
+		Connected:        row.StorefrontCredentials != nil,
 		CredentialsError: h.connections.CredentialsFlagged(row),
+		Disabled:         h.connections.Disabled(row.Storefront),
 		CreatedAt:        row.CreatedAt,
 		UpdatedAt:        row.UpdatedAt,
 	}
@@ -393,6 +383,19 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
+	}
+	// A disconnect between this check and the Job fails the sync as a
+	// credentials failure, as before the check.
+	switch err := h.connections.CanSync(c.Request().Context(), userID, sf); {
+	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
+		return apierror.New(apierror.EpicNotConfigured)
+	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
+		return apierror.New(apierror.AmazonNotInstalled)
+	case errors.Is(err, storefront.ErrNotConnected):
+		return apierror.New(apierror.StorefrontNotConnected)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "sync: check connection", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create job")
 	}
 	// The module's duplicate check runs under the (sync, storefront, user)
 	// lock the scheduled sync shares, so two triggers never both create one.
@@ -480,8 +483,7 @@ func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 	})
 }
 
-// HandleSteamConnect is PUT /sync/steam/connection. A sign-in Steam rejects
-// answers 200 with valid false and an error code, not an HTTP error.
+// HandleSteamConnect is PUT /sync/steam/connection.
 func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
@@ -497,46 +499,27 @@ func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 	}
 
 	name, err := h.connections.ConnectSteam(c.Request().Context(), userID, req.SteamID, req.WebAPIKey)
-	if err != nil {
-		code, ok := steamConnectErrorCode(err)
-		if !ok {
-			slog.ErrorContext(c.Request().Context(), "sync: persist steam credentials failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryDB))
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Steam connection")
-		}
-		return c.JSON(http.StatusOK, steamConnectResponse{Valid: false, Error: &code})
-	}
-	return c.JSON(http.StatusOK, steamConnectResponse{Valid: true, SteamUsername: &name})
-}
-
-// steamConnectErrorCode is the error code PUT /sync/steam/connection answers
-// a rejected sign-in with; false for an error that is not a rejection.
-func steamConnectErrorCode(err error) (string, bool) {
 	switch {
 	case errors.Is(err, storefront.ErrInvalidSteamID):
-		return "invalid_steam_id", true
+		return apierror.New(apierror.InvalidSteamID)
 	case errors.Is(err, storefront.ErrInvalidSteamAPIKey):
-		return "invalid_api_key", true
+		return apierror.New(apierror.InvalidSteamAPIKey)
 	case errors.Is(err, storefront.ErrSteamPrivateProfile):
-		return "private_profile", true
+		return apierror.New(apierror.SteamPrivateProfile)
 	case errors.Is(err, storefront.ErrSteamRateLimited):
-		return "rate_limited", true
+		return apierror.New(apierror.SteamRateLimited)
 	case errors.Is(err, storefront.ErrSteamUnavailable):
-		return "network_error", true
+		slog.WarnContext(c.Request().Context(), "steam: verify failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.SteamUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "sync: persist steam credentials failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Steam connection")
 	}
-	return "", false
+	return c.JSON(http.StatusOK, connectedResponse(name))
 }
 
 func (h *SyncHandler) HandleSteamDisconnect(c *echo.Context) error {
 	return h.disconnectStorefront(c, "steam")
-}
-
-func (h *SyncHandler) HandleGetSteamConnection(c *echo.Context) error {
-	return h.serveConnectionStatus(c, "steam",
-		steamConnectionResponse{Connected: false},
-		steamConnectionResponse{Connected: true, CredentialsError: true},
-		func(st storefront.Status) any {
-			return steamConnectionResponse{Connected: true, Username: st.Account, CredentialsError: st.CredentialsError}
-		})
 }
 
 func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
@@ -563,21 +546,7 @@ func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist PSN connection")
 	}
 
-	return c.JSON(http.StatusOK, psnConnectResponse{
-		Success:   true,
-		OnlineID:  account.OnlineID,
-		AccountID: account.AccountID,
-		Message:   "PSN connected successfully",
-	})
-}
-
-func (h *SyncHandler) HandleGetPlaystationStoreConnection(c *echo.Context) error {
-	return h.serveConnectionStatus(c, "playstation-store",
-		psnConnectionResponse{},
-		psnConnectionResponse{IsConfigured: true, CredentialsError: true},
-		func(st storefront.Status) any {
-			return psnConnectionResponse{IsConfigured: true, CredentialsError: st.CredentialsError, OnlineID: st.Account}
-		})
+	return c.JSON(http.StatusOK, connectedResponse(account.OnlineID))
 }
 
 func (h *SyncHandler) HandlePlaystationStoreDisconnect(c *echo.Context) error {
@@ -613,17 +582,7 @@ func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Humble Bundle connection")
 	}
 
-	return c.JSON(http.StatusOK, humbleConnectResponse{Success: true, Message: "Humble Bundle connected successfully"})
-}
-
-// HandleGetHumbleConnection is GET /sync/humble-bundle/connection.
-func (h *SyncHandler) HandleGetHumbleConnection(c *echo.Context) error {
-	return h.serveConnectionStatus(c, "humble-bundle",
-		humbleStatusResponse{},
-		humbleStatusResponse{IsConfigured: true, CredentialsError: true},
-		func(st storefront.Status) any {
-			return humbleStatusResponse{IsConfigured: true, CredentialsError: st.CredentialsError}
-		})
+	return c.JSON(http.StatusOK, connectedResponse(""))
 }
 
 // HandleHumbleDisconnect is DELETE /sync/humble-bundle/connection.
@@ -674,10 +633,7 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Epic connection")
 	}
 
-	return c.JSON(http.StatusOK, map[string]string{
-		"display_name": account.DisplayName,
-		"account_id":   account.AccountID,
-	})
+	return c.JSON(http.StatusOK, connectedResponse(account.DisplayName))
 }
 
 // HandleEpicGamesStoreDisconnect clears the user's Epic credentials and snapshot, and
@@ -693,35 +649,6 @@ func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect Epic")
 	}
 	return c.NoContent(http.StatusNoContent)
-}
-
-// HandleGetEpicGamesStoreConnection returns the current Epic connection status for the
-// authenticated user.
-func (h *SyncHandler) HandleGetEpicGamesStoreConnection(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
-
-	if !h.connections.EpicGamesStoreConfigured() {
-		return c.JSON(http.StatusOK, map[string]any{
-			"connected": false,
-			"disabled":  true,
-			"reason":    "legendary_not_configured",
-		})
-	}
-
-	return h.serveConnectionStatus(c, "epic-games-store",
-		map[string]any{"connected": false, "disabled": false},
-		map[string]any{"connected": true, "credentials_error": true, "disabled": false},
-		func(st storefront.Status) any {
-			return map[string]any{
-				"connected":         true,
-				"disabled":          false,
-				"credentials_error": st.CredentialsError,
-				"display_name":      st.Account,
-			}
-		})
 }
 
 // HandleAmazonGamesLoginStart is POST /sync/amazon-games/connection/login: it
@@ -789,39 +716,7 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 		slog.ErrorContext(c.Request().Context(), "amazon: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Amazon Games connection")
 	}
-	return c.JSON(http.StatusOK, map[string]string{"username": username})
-}
-
-// HandleGetAmazonGamesConnection is GET /sync/amazon-games/connection.
-func (h *SyncHandler) HandleGetAmazonGamesConnection(c *echo.Context) error {
-	if auth.UserIDFromContext(c) == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
-	if !h.connections.AmazonGamesConfigured() {
-		// Nothing can sign in or sync without nile, but a sign-in stored earlier
-		// is still reported so the page can offer to remove it.
-		st, err := h.connections.Load(c.Request().Context(), auth.UserIDFromContext(c), "amazon-games")
-		if err != nil {
-			logDBError(c.Request().Context(), "sync: load connection status failed", err, logging.KeySource, "amazon-games")
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to load Amazon Games connection")
-		}
-		return c.JSON(http.StatusOK, map[string]any{
-			"connected": st.Connected,
-			"disabled":  true,
-			"reason":    "nile_not_installed",
-		})
-	}
-	return h.serveConnectionStatus(c, "amazon-games",
-		map[string]any{"connected": false, "disabled": false},
-		map[string]any{"connected": true, "credentials_error": true, "disabled": false},
-		func(st storefront.Status) any {
-			return map[string]any{
-				"connected":         true,
-				"disabled":          false,
-				"credentials_error": st.CredentialsError,
-				"username":          st.Account,
-			}
-		})
+	return c.JSON(http.StatusOK, connectedResponse(username))
 }
 
 // HandleAmazonGamesDisconnect is DELETE /sync/amazon-games/connection. It
@@ -1231,27 +1126,9 @@ func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist GOG connection")
 	}
 
-	return c.JSON(http.StatusOK, map[string]string{
-		"username": username,
-	})
+	return c.JSON(http.StatusOK, connectedResponse(username))
 }
 
 func (h *SyncHandler) HandleGOGDisconnect(c *echo.Context) error {
 	return h.disconnectStorefront(c, "gog")
-}
-
-func (h *SyncHandler) HandleGetGOGConnection(c *echo.Context) error {
-	authURL := h.connections.GOGSignInURL()
-
-	return h.serveConnectionStatus(c, "gog",
-		map[string]any{"connected": false, "auth_url": authURL},
-		map[string]any{"connected": true, "credentials_error": true, "auth_url": authURL},
-		func(st storefront.Status) any {
-			return map[string]any{
-				"connected":         true,
-				"credentials_error": st.CredentialsError,
-				"username":          st.Account,
-				"auth_url":          authURL,
-			}
-		})
 }

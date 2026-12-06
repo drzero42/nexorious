@@ -1,22 +1,13 @@
 import { api, ApiErrorException } from './client';
+import { SyncStorefront } from '@/types';
 import type {
   SyncConfig,
   SyncConfigUpdateData,
   SyncStatus,
   ManualSyncResponse,
-  SyncStorefront,
   SyncFrequency,
-  SteamVerifyResponse,
-  SteamConnectionData,
-  EpicGamesStoreConnectResponse,
-  EpicGamesStoreConnectionResponse,
-  GOGConnectResponse,
-  GOGConnectionResponse,
-  PlaystationStoreStatusResponse,
-  HumbleStatusResponse,
+  StorefrontConnection,
   AmazonGamesLoginResponse,
-  AmazonGamesConnectResponse,
-  AmazonGamesConnectionResponse,
   ExternalGame,
 } from '@/types';
 
@@ -32,8 +23,9 @@ interface SyncConfigApiResponse {
   last_synced_at: string | null;
   created_at: string;
   updated_at: string;
-  is_configured: boolean;
-  credentials_error?: boolean;
+  connected: boolean;
+  credentials_error: boolean;
+  disabled: boolean;
 }
 
 interface SyncConfigListApiResponse {
@@ -78,8 +70,9 @@ function transformSyncConfig(apiConfig: SyncConfigApiResponse): SyncConfig {
     lastSyncedAt: apiConfig.last_synced_at,
     createdAt: apiConfig.created_at,
     updatedAt: apiConfig.updated_at,
-    isConfigured: apiConfig.is_configured,
-    credentialsError: apiConfig.credentials_error ?? false,
+    connected: apiConfig.connected,
+    credentialsError: apiConfig.credentials_error,
+    disabled: apiConfig.disabled,
   };
 }
 
@@ -159,286 +152,86 @@ export async function getSyncStatus(platform: SyncStorefront): Promise<SyncStatu
 }
 
 // ============================================================================
-// Steam Verification Types
+// Storefront Connections
 // ============================================================================
 
-interface SteamVerifyApiRequest {
-  steam_id: string;
-  web_api_key: string;
-}
-
-interface SteamVerifyApiResponse {
-  valid: boolean;
-  steam_username: string | null;
-  error: string | null;
-}
-
-interface SteamConnectionApiResponse {
+/** The one shape every storefront's status, and a successful connect, answer with. */
+interface ConnectionApiResponse {
   connected: boolean;
-  credentials_error?: boolean;
-  username?: string;
-}
-
-// ============================================================================
-// Epic Auth API Types
-// ============================================================================
-
-interface EpicGamesStoreConnectApiRequest {
-  auth_code: string;
-}
-
-interface EpicGamesStoreConnectApiResponse {
-  display_name: string;
-  account_id: string;
-}
-
-interface EpicGamesStoreConnectionApiResponse {
-  connected: boolean;
+  credentials_error: boolean;
+  account: string;
   disabled: boolean;
-  credentials_error?: boolean;
-  display_name?: string;
-  reason?: string;
 }
 
-// ============================================================================
-// Steam Verification Functions
-// ============================================================================
-
-/**
- * Establish the Steam connection by submitting and verifying Steam credentials.
- */
-export async function verifySteamCredentials(
-  steamId: string,
-  webApiKey: string,
-): Promise<SteamVerifyResponse> {
-  const response = await api.put<SteamVerifyApiResponse>('/sync/steam/connection', {
-    steam_id: steamId,
-    web_api_key: webApiKey,
-  } as SteamVerifyApiRequest);
-
-  return {
-    valid: response.valid,
-    steamUsername: response.steam_username,
-    error: response.error,
-  };
-}
-
-/**
- * Disconnect Steam integration.
- */
-export async function disconnectSteam(): Promise<void> {
-  await api.delete('/sync/steam/connection');
-}
-
-// ============================================================================
-// Epic Auth Functions
-// ============================================================================
-
-/**
- * Connect Epic Games Store by exchanging the legendary auth code for an
- * access/refresh token. Backend runs `legendary auth --code <code>` and
- * persists the resulting state snapshot.
- */
-export async function connectEpicGamesStore(
-  authCode: string,
-): Promise<EpicGamesStoreConnectResponse> {
-  const response = await api.put<EpicGamesStoreConnectApiResponse>(
-    '/sync/epic-games-store/connection',
-    {
-      auth_code: authCode,
-    } as EpicGamesStoreConnectApiRequest,
-  );
-  return {
-    displayName: response.display_name,
-    accountId: response.account_id,
-  };
-}
-
-/**
- * Get current Epic Games Store connection status.
- */
-export async function getEpicGamesStoreConnection(): Promise<EpicGamesStoreConnectionResponse> {
-  const response = await api.get<EpicGamesStoreConnectionApiResponse>(
-    '/sync/epic-games-store/connection',
-  );
+function transformConnection(response: ConnectionApiResponse): StorefrontConnection {
   return {
     connected: response.connected,
+    credentialsError: response.credentials_error,
+    account: response.account,
     disabled: response.disabled,
-    credentialsError: response.credentials_error ?? false,
-    displayName: response.display_name,
-    reason: response.reason,
   };
 }
 
-/**
- * Disconnect Epic Games Store. Clears legendary state and per-user working dir.
- */
-export async function disconnectEpicGamesStore(): Promise<void> {
-  await api.delete('/sync/epic-games-store/connection');
-}
-
-// ============================================================================
-// GOG Auth API Types
-// ============================================================================
-
-interface GOGConnectApiRequest {
-  auth_code: string;
-}
-
-interface GOGConnectApiResponse {
-  username: string;
-}
-
-interface GOGConnectionApiResponse {
-  connected: boolean;
-  credentials_error?: boolean;
-  username?: string;
-  auth_url?: string;
-}
-
-// ============================================================================
-// GOG Auth Functions
-// ============================================================================
-
-export async function connectGOG(authCode: string): Promise<GOGConnectResponse> {
-  const response = await api.put<GOGConnectApiResponse>('/sync/gog/connection', {
-    auth_code: authCode,
-  } as GOGConnectApiRequest);
-  return {
-    username: response.username,
-  };
-}
-
-export async function getGOGConnection(): Promise<GOGConnectionResponse> {
-  const response = await api.get<GOGConnectionApiResponse>('/sync/gog/connection');
-  return {
-    connected: response.connected,
-    credentialsError: response.credentials_error ?? false,
-    username: response.username,
-    authUrl: response.auth_url,
-  };
-}
-
-export async function disconnectGOG(): Promise<void> {
-  await api.delete('/sync/gog/connection');
-}
-
-// ============================================================================
-// PSN API Types
-// ============================================================================
-
-interface PlaystationStoreConfigureApiRequest {
-  npsso_token: string;
-}
-
-interface PlaystationStoreStatusApiResponse {
-  is_configured: boolean;
-  credentials_error?: boolean;
-  online_id: string | null;
-}
-
-// ============================================================================
-// PSN Functions
-// ============================================================================
-
-/**
- * Configure PSN with NPSSO token.
- */
-export async function configurePlaystationStore(npssoToken: string): Promise<void> {
-  await api.put('/sync/playstation-store/connection', {
-    npsso_token: npssoToken,
-  } as PlaystationStoreConfigureApiRequest);
-}
-
-/**
- * Get PSN connection status.
- */
-export async function getPlaystationStoreStatus(): Promise<PlaystationStoreStatusResponse> {
-  const response = await api.get<PlaystationStoreStatusApiResponse>(
-    '/sync/playstation-store/connection',
+/** PUT a storefront's sign-in; each storefront takes its own request body. */
+async function connect(
+  storefront: SyncStorefront,
+  body: Record<string, string>,
+): Promise<StorefrontConnection> {
+  return transformConnection(
+    await api.put<ConnectionApiResponse>(`/sync/${storefront}/connection`, body),
   );
-
-  return {
-    configured: response.is_configured,
-    onlineId: response.online_id,
-    credentialsError: response.credentials_error ?? false,
-  };
-}
-
-// ============================================================================
-// Humble Bundle API Types
-// ============================================================================
-
-interface HumbleConnectApiRequest {
-  session_cookie: string;
-}
-
-interface HumbleStatusApiResponse {
-  is_configured: boolean;
-  credentials_error?: boolean;
-}
-
-// ============================================================================
-// Humble Bundle Functions
-// ============================================================================
-
-/**
- * Connect Humble Bundle by submitting and verifying a session cookie.
- */
-export async function connectHumble(sessionCookie: string): Promise<void> {
-  await api.put('/sync/humble-bundle/connection', {
-    session_cookie: sessionCookie,
-  } as HumbleConnectApiRequest);
 }
 
 /**
- * Get Humble Bundle connection status.
+ * Get a storefront's connection status. A disabled storefront still reports a
+ * stored sign-in, so it can be removed.
  */
-export async function getHumbleStatus(): Promise<HumbleStatusResponse> {
-  const response = await api.get<HumbleStatusApiResponse>('/sync/humble-bundle/connection');
+export async function getConnection(storefront: SyncStorefront): Promise<StorefrontConnection> {
+  return transformConnection(
+    await api.get<ConnectionApiResponse>(`/sync/${storefront}/connection`),
+  );
+}
 
-  return {
-    configured: response.is_configured,
-    credentialsError: response.credentials_error ?? false,
-  };
+/** Remove the stored sign-in for a storefront. */
+export async function disconnect(storefront: SyncStorefront): Promise<void> {
+  await api.delete(`/sync/${storefront}/connection`);
 }
 
 /**
- * Disconnect Humble Bundle integration.
+ * Connect Steam. A refused sign-in is an API error whose code names the cause
+ * (invalid_steam_id, invalid_steam_api_key, ...).
  */
-export async function disconnectHumble(): Promise<void> {
-  await api.delete('/sync/humble-bundle/connection');
+export function connectSteam(steamId: string, webApiKey: string): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.STEAM, { steam_id: steamId, web_api_key: webApiKey });
 }
 
-// ============================================================================
-// Amazon Games API Types
-// ============================================================================
+/** Connect PlayStation Store with an NPSSO token. */
+export function connectPlaystationStore(npssoToken: string): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.PLAYSTATION_STORE, { npsso_token: npssoToken });
+}
+
+/**
+ * Connect Epic Games Store with the code from Epic's login page. The backend
+ * runs `legendary auth --code <code>` and stores the resulting state snapshot.
+ */
+export function connectEpicGamesStore(authCode: string): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.EPIC_GAMES_STORE, { auth_code: authCode });
+}
+
+/** Connect GOG with the code, or the whole address, from GOG's login page. */
+export function connectGOG(authCode: string): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.GOG, { auth_code: authCode });
+}
+
+/** Connect Humble Bundle by submitting and verifying a session cookie. */
+export function connectHumble(sessionCookie: string): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.HUMBLE, { session_cookie: sessionCookie });
+}
 
 interface AmazonGamesLoginApiResponse {
   attempt_id: string;
   login_url: string;
 }
-
-interface AmazonGamesConnectApiRequest {
-  attempt_id: string;
-  redirect_url: string;
-}
-
-interface AmazonGamesConnectApiResponse {
-  username: string;
-}
-
-interface AmazonGamesConnectionApiResponse {
-  connected: boolean;
-  disabled: boolean;
-  credentials_error?: boolean;
-  username?: string;
-  reason?: string;
-}
-
-// ============================================================================
-// Amazon Games Functions
-// ============================================================================
 
 /**
  * Start an Amazon sign-in. The backend runs `nile auth --login` and keeps the
@@ -456,55 +249,14 @@ export async function startAmazonGamesLogin(): Promise<AmazonGamesLoginResponse>
  * Finish an Amazon sign-in with the address Amazon landed on (or the bare
  * code). The backend registers the device through nile.
  */
-export async function connectAmazonGames(
+export function connectAmazonGames(
   attemptId: string,
   redirectUrl: string,
-): Promise<AmazonGamesConnectResponse> {
-  const response = await api.put<AmazonGamesConnectApiResponse>('/sync/amazon-games/connection', {
+): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.AMAZON_GAMES, {
     attempt_id: attemptId,
     redirect_url: redirectUrl,
-  } as AmazonGamesConnectApiRequest);
-  return { username: response.username };
-}
-
-/**
- * Get current Amazon Games connection status.
- */
-export async function getAmazonGamesConnection(): Promise<AmazonGamesConnectionResponse> {
-  const response = await api.get<AmazonGamesConnectionApiResponse>('/sync/amazon-games/connection');
-  return {
-    connected: response.connected,
-    disabled: response.disabled,
-    credentialsError: response.credentials_error ?? false,
-    username: response.username,
-    reason: response.reason,
-  };
-}
-
-/**
- * Disconnect Amazon Games.
- */
-export async function disconnectAmazonGames(): Promise<void> {
-  await api.delete('/sync/amazon-games/connection');
-}
-
-/**
- * Get Steam connection status.
- */
-export async function getSteamConnection(): Promise<SteamConnectionData> {
-  const response = await api.get<SteamConnectionApiResponse>('/sync/steam/connection');
-  return {
-    connected: response.connected,
-    credentialsError: response.credentials_error ?? false,
-    username: response.username ?? '',
-  };
-}
-
-/**
- * Disconnect PSN integration.
- */
-export async function disconnectPlaystationStore(): Promise<void> {
-  await api.delete('/sync/playstation-store/connection');
+  });
 }
 
 // ============================================================================

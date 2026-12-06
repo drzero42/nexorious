@@ -389,15 +389,15 @@ func TestCheckPendingSyncs_OverdueSyncDispatched(t *testing.T) {
 	configID := uuid.NewString()
 	lastSynced := time.Now().UTC().Add(-2 * 24 * time.Hour) // 2 days ago
 	_, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, last_synced_at)
-		 VALUES (?, ?, 'steam', 'daily', ?)`,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency, last_synced_at)
+		 VALUES (?, ?, 'steam', 'stored', 'daily', ?)`,
 		configID, userID, lastSynced,
 	).Exec(ctx)
 	if err != nil {
 		t.Fatalf("insert sync config: %v", err)
 	}
 
-	w := &scheduler.CheckPendingSyncsWorker{DB: testDB, LC: newTestLC(t)}
+	w := newCheckPendingSyncsWorker(t)
 	_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
 
 	// A pending sync job should have been inserted.
@@ -422,15 +422,15 @@ func TestCheckPendingSyncs_NotOverdue_NotDispatched(t *testing.T) {
 	configID := uuid.NewString()
 	lastSynced := time.Now().UTC().Add(-1 * time.Hour)
 	_, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, last_synced_at)
-		 VALUES (?, ?, 'steam', 'daily', ?)`,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency, last_synced_at)
+		 VALUES (?, ?, 'steam', 'stored', 'daily', ?)`,
 		configID, userID, lastSynced,
 	).Exec(ctx)
 	if err != nil {
 		t.Fatalf("insert sync config: %v", err)
 	}
 
-	w := &scheduler.CheckPendingSyncsWorker{DB: testDB, LC: newTestLC(t)}
+	w := newCheckPendingSyncsWorker(t)
 	_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
 
 	var count int
@@ -450,15 +450,15 @@ func TestCheckPendingSyncs_NeverSynced_Dispatched(t *testing.T) {
 	// last_synced_at is NULL (never synced) — should always dispatch.
 	configID := uuid.NewString()
 	_, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency)
-		 VALUES (?, ?, 'steam', 'weekly')`,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency)
+		 VALUES (?, ?, 'steam', 'stored', 'weekly')`,
 		configID, userID,
 	).Exec(ctx)
 	if err != nil {
 		t.Fatalf("insert sync config: %v", err)
 	}
 
-	w := &scheduler.CheckPendingSyncsWorker{DB: testDB, LC: newTestLC(t)}
+	w := newCheckPendingSyncsWorker(t)
 	_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
 
 	var count int
@@ -482,8 +482,8 @@ func TestCheckPendingSyncs_AlreadyRunning_NotDuplicated(t *testing.T) {
 	configID := uuid.NewString()
 	lastSynced := time.Now().UTC().Add(-2 * 24 * time.Hour)
 	_, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, last_synced_at)
-		 VALUES (?, ?, 'steam', 'daily', ?)`,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency, last_synced_at)
+		 VALUES (?, ?, 'steam', 'stored', 'daily', ?)`,
 		configID, userID, lastSynced,
 	).Exec(ctx)
 	if err != nil {
@@ -500,7 +500,7 @@ func TestCheckPendingSyncs_AlreadyRunning_NotDuplicated(t *testing.T) {
 		t.Fatalf("insert running job: %v", err)
 	}
 
-	w := &scheduler.CheckPendingSyncsWorker{DB: testDB, LC: newTestLC(t)}
+	w := newCheckPendingSyncsWorker(t)
 	_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
 
 	var count int
@@ -520,15 +520,15 @@ func TestCheckPendingSyncs_ManualFrequency_Skipped(t *testing.T) {
 	// manual frequency — should never be auto-dispatched.
 	configID := uuid.NewString()
 	_, err := testDB.NewRaw(
-		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency)
-		 VALUES (?, ?, 'steam', 'manual')`,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency)
+		 VALUES (?, ?, 'steam', 'stored', 'manual')`,
 		configID, userID,
 	).Exec(ctx)
 	if err != nil {
 		t.Fatalf("insert sync config: %v", err)
 	}
 
-	w := &scheduler.CheckPendingSyncsWorker{DB: testDB, LC: newTestLC(t)}
+	w := newCheckPendingSyncsWorker(t)
 	_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
 
 	var count int
@@ -537,6 +537,49 @@ func TestCheckPendingSyncs_ManualFrequency_Skipped(t *testing.T) {
 	}
 	if count != 0 {
 		t.Errorf("expected 0 sync jobs for manual frequency, got %d", count)
+	}
+}
+
+// TestCheckPendingSyncs_SkipsStoresThatCannotSync checks that a due store
+// with no stored sign-in, or one this server cannot reach (Epic Games Store
+// with no legendary), gets no Job and keeps its frequency (#1488).
+func TestCheckPendingSyncs_SkipsStoresThatCannotSync(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := insertUser(t, ctx, nil)
+
+	for _, row := range []struct {
+		storefront string
+		creds      *string
+	}{
+		{"steam", nil},
+		{"epic-games-store", new("stored")},
+	} {
+		if _, err := testDB.NewRaw(
+			`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency)
+			 VALUES (?, ?, ?, ?, 'daily')`,
+			uuid.NewString(), userID, row.storefront, row.creds,
+		).Exec(ctx); err != nil {
+			t.Fatalf("insert sync config: %v", err)
+		}
+	}
+
+	w := newCheckPendingSyncsWorker(t)
+	_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
+
+	var jobs int
+	if err := testDB.NewRaw(`SELECT COUNT(*) FROM jobs WHERE user_id = ? AND job_type = 'sync'`, userID).Scan(ctx, &jobs); err != nil {
+		t.Fatalf("count jobs: %v", err)
+	}
+	if jobs != 0 {
+		t.Errorf("sync jobs = %d, want 0", jobs)
+	}
+	var daily int
+	if err := testDB.NewRaw(`SELECT COUNT(*) FROM user_sync_configs WHERE user_id = ? AND frequency = 'daily'`, userID).Scan(ctx, &daily); err != nil {
+		t.Fatalf("count configs: %v", err)
+	}
+	if daily != 2 {
+		t.Errorf("configs still daily = %d, want 2", daily)
 	}
 }
 
@@ -575,8 +618,8 @@ func TestCheckPendingSyncs_BacksOffAfterFailures(t *testing.T) {
 				lastSynced = &lastFetched
 			}
 			if _, err := testDB.NewRaw(
-				`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, last_synced_at, last_fetched_at)
-				 VALUES (?, ?, 'steam', ?, ?, ?)`,
+				`INSERT INTO user_sync_configs (id, user_id, storefront, storefront_credentials, frequency, last_synced_at, last_fetched_at)
+				 VALUES (?, ?, 'steam', 'stored', ?, ?, ?)`,
 				uuid.NewString(), userID, tc.frequency, lastSynced, lastFetched,
 			).Exec(ctx); err != nil {
 				t.Fatalf("insert sync config: %v", err)
@@ -591,7 +634,7 @@ func TestCheckPendingSyncs_BacksOffAfterFailures(t *testing.T) {
 				}
 			}
 
-			w := &scheduler.CheckPendingSyncsWorker{DB: testDB, LC: newTestLC(t)}
+			w := newCheckPendingSyncsWorker(t)
 			_ = w.Work(ctx, &river.Job[scheduler.CheckPendingSyncsArgs]{})
 
 			var pending int

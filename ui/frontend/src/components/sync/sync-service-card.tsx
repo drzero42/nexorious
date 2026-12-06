@@ -82,9 +82,11 @@ export function SyncServiceCard({
                 <Badge variant="destructive">{pendingReviewCount}</Badge>
               </Link>
             )}
-            {credentialsError ? (
+            {config.disabled ? (
+              <Badge variant="muted">{t('serviceCard.unavailable')}</Badge>
+            ) : credentialsError ? (
               <Badge variant="destructive">{t('serviceCard.credentialsError')}</Badge>
-            ) : config.isConfigured ? (
+            ) : config.connected ? (
               <Badge
                 variant="outline"
                 className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
@@ -101,7 +103,7 @@ export function SyncServiceCard({
       <CardFooter className="mt-auto flex items-center justify-end border-t bg-muted/50 px-6 py-4">
         <Button
           onClick={onTriggerSync}
-          disabled={isCurrentlySyncing || !config.isConfigured}
+          disabled={isCurrentlySyncing || !config.connected || config.disabled}
           size="sm"
         >
           {isCurrentlySyncing ? (

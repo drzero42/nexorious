@@ -7,7 +7,8 @@ import { i18n } from '@/i18n';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useConnectHumble, useDisconnectHumble } from '@/hooks';
+import { useConnectHumble, useDisconnect } from '@/hooks';
+import { SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
   ConnectSubmitButton,
@@ -15,6 +16,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  type ConnectionCardProps,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
@@ -30,17 +32,11 @@ const humbleCredentialsSchema = z.object({
 
 type HumbleCredentialsForm = z.infer<typeof humbleCredentialsSchema>;
 
-interface HumbleConnectionCardProps {
-  isConfigured: boolean;
-  credentialsError: boolean;
-  onConnectionChange: () => void;
-}
-
 export function HumbleConnectionCard({
-  isConfigured,
+  connected,
   credentialsError,
   onConnectionChange,
-}: HumbleConnectionCardProps) {
+}: Omit<ConnectionCardProps, 'account'>) {
   const { t } = useTranslation('sync');
   const {
     register,
@@ -51,7 +47,7 @@ export function HumbleConnectionCard({
   });
 
   const connectMutation = useConnectHumble();
-  const disconnectMutation = useDisconnectHumble();
+  const disconnectMutation = useDisconnect(SyncStorefront.HUMBLE);
 
   const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
@@ -76,7 +72,7 @@ export function HumbleConnectionCard({
     }
   };
 
-  const showForm = !isConfigured || credentialsError;
+  const showForm = !connected || credentialsError;
   const markup = helpMarkup();
   const sessionCookieField = register('sessionCookie');
 
@@ -86,7 +82,7 @@ export function HumbleConnectionCard({
         <div>
           <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
-            {isConfigured
+            {connected
               ? t('connection.connectedDescription', { service: SERVICE })
               : t('cards.humble.connectDescription')}
           </CardDescription>

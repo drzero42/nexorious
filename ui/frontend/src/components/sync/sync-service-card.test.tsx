@@ -39,8 +39,9 @@ const createMockConfig = (overrides: Partial<SyncConfig> = {}): SyncConfig => ({
   lastSyncedAt: '2024-01-01T12:00:00Z',
   createdAt: '2024-01-01T00:00:00Z',
   updatedAt: '2024-01-01T00:00:00Z',
-  isConfigured: true,
+  connected: true,
   credentialsError: false,
+  disabled: false,
   ...overrides,
 });
 
@@ -89,21 +90,32 @@ describe('SyncServiceCard', () => {
 
   describe('connection badge', () => {
     it('shows Connected badge when configured', () => {
-      const config = createMockConfig({ isConfigured: true });
+      const config = createMockConfig({ connected: true });
       render(<SyncServiceCard config={config} onTriggerSync={mockOnTriggerSync} />);
 
       expect(screen.getByText('Connected')).toBeInTheDocument();
     });
 
     it('shows Not Configured badge when not configured', () => {
-      const config = createMockConfig({ isConfigured: false });
+      const config = createMockConfig({ connected: false });
       render(<SyncServiceCard config={config} onTriggerSync={mockOnTriggerSync} />);
 
       expect(screen.getByText('Not Configured')).toBeInTheDocument();
     });
 
+    // A store this server cannot sync says so, even with a sign-in stored,
+    // and is not offered a sync (#1488).
+    it('shows Unavailable on this server and no sync for a disabled store', () => {
+      const config = createMockConfig({ connected: true, disabled: true });
+      render(<SyncServiceCard config={config} onTriggerSync={mockOnTriggerSync} />);
+
+      expect(screen.getByText('Unavailable on this server')).toBeInTheDocument();
+      expect(screen.queryByText('Connected')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled();
+    });
+
     it('shows Credentials Error badge when credentialsError is true', () => {
-      const config = createMockConfig({ isConfigured: true });
+      const config = createMockConfig({ connected: true });
       render(
         <SyncServiceCard
           config={config}
@@ -145,7 +157,7 @@ describe('SyncServiceCard', () => {
     });
 
     it('disables sync button when not configured', () => {
-      const config = createMockConfig({ isConfigured: false });
+      const config = createMockConfig({ connected: false });
       render(<SyncServiceCard config={config} onTriggerSync={mockOnTriggerSync} />);
 
       const syncButton = screen.getByRole('button', { name: /sync now/i });

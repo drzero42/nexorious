@@ -22,9 +22,10 @@ describe('ConnectionToggle', () => {
   // Disconnect), so it must be a real button a keyboard can reach and press,
   // saying whether the card is open.
   it.each([
-    ['Connected', { credentialsError: false, isConfigured: true }],
-    ['Not Configured', { credentialsError: false, isConfigured: false }],
-    ['Credentials Error', { credentialsError: true, isConfigured: true }],
+    ['Connected', { credentialsError: false, connected: true, disabled: false }],
+    ['Not Configured', { credentialsError: false, connected: false, disabled: false }],
+    ['Credentials Error', { credentialsError: true, connected: true, disabled: false }],
+    ['Unavailable on this server', { credentialsError: false, connected: true, disabled: true }],
   ])('is a keyboard-operable button reading %s', async (label, props) => {
     const onToggle = vi.fn();
     const { rerender } = render(<ConnectionToggle {...props} open={false} onToggle={onToggle} />);
@@ -43,6 +44,7 @@ describe('ConnectionToggle', () => {
 
 type PageServer = {
   credentialsError: boolean;
+  disabled: boolean;
   status: { is_syncing: boolean; active_job_id: string | null };
   configRequests: number;
   connectionRequests: string[];
@@ -54,6 +56,7 @@ type PageServer = {
 function servePage(): PageServer {
   const state: PageServer = {
     credentialsError: true,
+    disabled: false,
     status: { is_syncing: false, active_job_id: null },
     configRequests: 0,
     connectionRequests: [],
@@ -69,8 +72,9 @@ function servePage(): PageServer {
         last_synced_at: null,
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
-        is_configured: true,
+        connected: true,
         credentials_error: state.credentialsError,
+        disabled: state.disabled,
       });
     }),
     http.get(`${API_URL}/sync/:storefront/status`, ({ params }) =>
@@ -83,7 +87,12 @@ function servePage(): PageServer {
     ),
     http.get(`${API_URL}/sync/:storefront/connection`, ({ params }) => {
       state.connectionRequests.push(String(params.storefront));
-      return HttpResponse.json({ connected: true, credentials_error: false, username: 'ana' });
+      return HttpResponse.json({
+        connected: true,
+        credentials_error: false,
+        account: 'ana',
+        disabled: false,
+      });
     }),
     http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) =>
       HttpResponse.json({ name: params.name, display_name: String(params.name), icon_url: null }),
@@ -131,5 +140,26 @@ describe('SyncDetailPage credentials error', () => {
     await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
     expect(await screen.findByRole('button', { name: 'Credentials Error' })).toBeInTheDocument();
     expect(state.configRequests).toBe(served + 1);
+  });
+});
+
+// A store this server cannot sync (here Epic Games Store without legendary)
+// says so in the header, opens its connection section, offers no sync, and
+// still lets a stored sign-in be removed (#1488).
+describe('SyncDetailPage disabled store', () => {
+  it('marks the store unavailable and offers no sync', async () => {
+    routeParams.storefront = 'epic-games-store';
+    const state = servePage();
+    state.credentialsError = false;
+    state.disabled = true;
+    render(<Page />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Unavailable on this server' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled();
+    expect(await screen.findByText(/sync is disabled on this server/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /frequency/i })).not.toBeInTheDocument();
   });
 });

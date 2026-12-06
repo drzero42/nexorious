@@ -2,17 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { SteamConnectionCard } from './steam-connection-card';
+import { ApiErrorException } from '@/api/client';
+import { toast } from 'sonner';
 
 // Mock hooks
 const mockVerifyMutateAsync = vi.fn();
 const mockDisconnectMutateAsync = vi.fn();
 
 vi.mock('@/hooks', () => ({
-  useVerifySteamCredentials: vi.fn(() => ({
+  useConnectSteam: vi.fn(() => ({
     mutateAsync: mockVerifyMutateAsync,
     isPending: false,
   })),
-  useDisconnectSteam: vi.fn(() => ({
+  useDisconnect: vi.fn(() => ({
     mutateAsync: mockDisconnectMutateAsync,
     isPending: false,
   })),
@@ -36,7 +38,7 @@ describe('SteamConnectionCard', () => {
     it('shows connection form with Steam ID and API Key inputs', () => {
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -49,7 +51,7 @@ describe('SteamConnectionCard', () => {
     it('shows "Verify & Connect" button', () => {
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -63,9 +65,9 @@ describe('SteamConnectionCard', () => {
     it('shows "Connected as {username}" message', () => {
       render(
         <SteamConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          steamUsername="TestUser"
+          account="TestUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -76,9 +78,9 @@ describe('SteamConnectionCard', () => {
     it('shows disconnect button', () => {
       render(
         <SteamConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          steamUsername="TestUser"
+          account="TestUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -89,9 +91,9 @@ describe('SteamConnectionCard', () => {
     it('does not show connection form when configured', () => {
       render(
         <SteamConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          steamUsername="TestUser"
+          account="TestUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -107,7 +109,7 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -129,7 +131,7 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -155,7 +157,7 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -180,7 +182,7 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -206,13 +208,15 @@ describe('SteamConnectionCard', () => {
     it('accepts a valid lowercase-hex API key format', async () => {
       const user = userEvent.setup({ delay: null });
       mockVerifyMutateAsync.mockResolvedValue({
-        valid: true,
-        steamUsername: 'TestUser',
+        connected: true,
+        credentialsError: false,
+        account: 'TestUser',
+        disabled: false,
       });
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -240,13 +244,15 @@ describe('SteamConnectionCard', () => {
     it('verifies credentials and signals connection change on success', async () => {
       const user = userEvent.setup({ delay: null });
       mockVerifyMutateAsync.mockResolvedValue({
-        valid: true,
-        steamUsername: 'TestUser',
+        connected: true,
+        credentialsError: false,
+        account: 'TestUser',
+        disabled: false,
       });
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -270,34 +276,50 @@ describe('SteamConnectionCard', () => {
       });
     });
 
-    it.each(['invalid_steam_id', 'invalid_api_key'])(
-      'does not signal connection change when verification fails with %s',
-      async (error) => {
-        const user = userEvent.setup({ delay: null });
-        mockVerifyMutateAsync.mockResolvedValue({ valid: false, error });
+    // A refused sign-in is an API error; its code marks the field that was
+    // wrong, and any other refusal is a toast.
+    it.each([
+      ['invalid_steam_id', 'Steam ID', 'Steam ID not found. Please verify the number.'],
+      [
+        'invalid_steam_api_key',
+        'Steam Web API Key',
+        'Steam did not accept that API key. Please check and try again.',
+      ],
+      [
+        'steam_rate_limited',
+        null,
+        'Steam API rate limit reached. Please try again in a few minutes.',
+      ],
+    ])('shows a %s refusal without signalling a connection change', async (code, field, text) => {
+      const user = userEvent.setup({ delay: null });
+      mockVerifyMutateAsync.mockRejectedValue(
+        new ApiErrorException('server-written sentence', 400, undefined, code),
+      );
 
-        render(
-          <SteamConnectionCard
-            isConfigured={false}
-            credentialsError={false}
-            onConnectionChange={mockOnConnectionChange}
-          />,
-        );
+      render(
+        <SteamConnectionCard
+          connected={false}
+          credentialsError={false}
+          onConnectionChange={mockOnConnectionChange}
+        />,
+      );
 
-        const steamIdInput = screen.getByLabelText('Steam ID');
-        await user.type(steamIdInput, '76561198012345678');
+      await user.type(screen.getByLabelText('Steam ID'), '76561198012345678');
+      await user.type(
+        screen.getByLabelText('Steam Web API Key'),
+        'ABCD1234ABCD1234ABCD1234ABCD1234',
+      );
+      await user.click(screen.getByRole('button', { name: 'Verify & Connect' }));
 
-        const apiKeyInput = screen.getByLabelText('Steam Web API Key');
-        await user.type(apiKeyInput, 'ABCD1234ABCD1234ABCD1234ABCD1234');
-
-        const submitButton = screen.getByRole('button', { name: 'Verify & Connect' });
-        await user.click(submitButton);
-
-        await waitFor(() => {
-          expect(mockOnConnectionChange).not.toHaveBeenCalled();
-        });
-      },
-    );
+      await waitFor(() => {
+        if (field) {
+          expect(screen.getByText(text)).toBeInTheDocument();
+        } else {
+          expect(toast.error).toHaveBeenCalledWith(text);
+        }
+      });
+      expect(mockOnConnectionChange).not.toHaveBeenCalled();
+    });
   });
 
   describe('disconnect functionality', () => {
@@ -306,9 +328,9 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          steamUsername="TestUser"
+          account="TestUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -330,9 +352,9 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          steamUsername="TestUser"
+          account="TestUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -361,9 +383,9 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          steamUsername="TestUser"
+          account="TestUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -386,7 +408,7 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -405,7 +427,7 @@ describe('SteamConnectionCard', () => {
 
       render(
         <SteamConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,

@@ -93,10 +93,16 @@ type CheckPendingSyncsArgs struct{}
 
 func (CheckPendingSyncsArgs) Kind() string { return "check_pending_syncs" }
 
+// CheckPendingSyncsWorker starts the due syncs of the stores whose frequency
+// is not manual. A store that cannot be synced (disabled on this server, or
+// with no stored sign-in) is skipped and keeps its frequency, so its scheduled
+// syncs resume once it can.
 type CheckPendingSyncsWorker struct {
 	river.WorkerDefaults[CheckPendingSyncsArgs]
 	DB *bun.DB
 	LC *joblifecycle.Module
+	// Connections says which stores can be synced.
+	Connections *storefront.Connections
 }
 
 func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPendingSyncsArgs]) error {
@@ -117,6 +123,9 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 		// Each config is one user's store: what this iteration logs, and
 		// what the lifecycle logs while creating its Job, carries that user.
 		ctx := logging.WithUserID(ctx, cfg.UserID)
+		if !w.Connections.Schedulable(cfg) {
+			continue
+		}
 		interval, known := intervals[cfg.Frequency]
 		needsSync := false
 		if cfg.LastSyncedAt == nil {

@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as syncApi from './sync';
-import {
-  connectEpicGamesStore,
-  getEpicGamesStoreConnection,
-  disconnectEpicGamesStore,
-} from './sync';
 import { api } from './client';
 import { SyncStorefront, SyncFrequency } from '@/types';
 
@@ -34,7 +29,9 @@ describe('syncApi', () => {
             last_synced_at: '2025-01-01T00:00:00Z',
             created_at: '2025-01-01T00:00:00Z',
             updated_at: '2025-01-01T00:00:00Z',
-            is_configured: true,
+            connected: true,
+            credentials_error: false,
+            disabled: true,
           },
         ],
         total: 1,
@@ -48,6 +45,8 @@ describe('syncApi', () => {
       expect(result.configs[0].storefront).toBe(SyncStorefront.STEAM);
       expect(result.configs[0].frequency).toBe(SyncFrequency.DAILY);
       expect(result.configs[0].userId).toBe('user-1');
+      expect(result.configs[0].connected).toBe(true);
+      expect(result.configs[0].disabled).toBe(true);
     });
   });
 
@@ -61,7 +60,9 @@ describe('syncApi', () => {
         last_synced_at: '2025-01-01T00:00:00Z',
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
-        is_configured: true,
+        connected: true,
+        credentials_error: false,
+        disabled: false,
       };
 
       vi.mocked(api.get).mockResolvedValueOnce(mockResponse);
@@ -85,7 +86,9 @@ describe('syncApi', () => {
         last_synced_at: null,
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
-        is_configured: true,
+        connected: true,
+        credentials_error: false,
+        disabled: false,
       };
 
       vi.mocked(api.put).mockResolvedValueOnce(mockResponse);
@@ -139,73 +142,51 @@ describe('syncApi', () => {
     });
   });
 
-  describe('Epic Auth API', () => {
-    it('should connect Epic with auth code and return account info', async () => {
-      const mockResponse = {
-        display_name: 'EpicUser123',
-        account_id: 'acct-abc',
-      };
+  // Every storefront's status and successful connect answer with one shape.
+  const apiConnection = {
+    connected: true,
+    credentials_error: false,
+    account: 'Ana',
+    disabled: false,
+  };
+  const connection = { connected: true, credentialsError: false, account: 'Ana', disabled: false };
 
-      vi.mocked(api.put).mockResolvedValueOnce(mockResponse);
+  describe('storefront connections', () => {
+    it.each(Object.values(SyncStorefront))('reads the %s connection', async (storefront) => {
+      vi.mocked(api.get).mockResolvedValueOnce({ ...apiConnection, disabled: true });
 
-      const result = await connectEpicGamesStore('TESTCODE123');
+      const result = await syncApi.getConnection(storefront);
 
-      expect(api.put).toHaveBeenCalledWith('/sync/epic-games-store/connection', {
-        auth_code: 'TESTCODE123',
-      });
-      expect(result).toEqual({
-        displayName: 'EpicUser123',
-        accountId: 'acct-abc',
-      });
+      expect(api.get).toHaveBeenCalledWith(`/sync/${storefront}/connection`);
+      expect(result).toEqual({ ...connection, disabled: true });
     });
 
-    it('should get Epic connection status when connected', async () => {
-      const mockResponse = {
-        connected: true,
-        disabled: false,
-        display_name: 'EpicUser123',
-      };
+    it.each([
+      ['steam', () => syncApi.connectSteam('765', 'KEY'), { steam_id: '765', web_api_key: 'KEY' }],
+      ['playstation-store', () => syncApi.connectPlaystationStore('tok'), { npsso_token: 'tok' }],
+      ['epic-games-store', () => syncApi.connectEpicGamesStore('CODE'), { auth_code: 'CODE' }],
+      ['gog', () => syncApi.connectGOG('CODE'), { auth_code: 'CODE' }],
+      ['humble-bundle', () => syncApi.connectHumble('cookie'), { session_cookie: 'cookie' }],
+      [
+        'amazon-games',
+        () => syncApi.connectAmazonGames('att-1', 'https://www.amazon.com/?x=1'),
+        { attempt_id: 'att-1', redirect_url: 'https://www.amazon.com/?x=1' },
+      ],
+    ])('connects %s and answers with the connection', async (storefront, connect, body) => {
+      vi.mocked(api.put).mockResolvedValueOnce(apiConnection);
 
-      vi.mocked(api.get).mockResolvedValueOnce(mockResponse);
+      const result = await connect();
 
-      const result = await getEpicGamesStoreConnection();
-
-      expect(api.get).toHaveBeenCalledWith('/sync/epic-games-store/connection');
-      expect(result).toEqual({
-        connected: true,
-        disabled: false,
-        credentialsError: false,
-        displayName: 'EpicUser123',
-        reason: undefined,
-      });
+      expect(api.put).toHaveBeenCalledWith(`/sync/${storefront}/connection`, body);
+      expect(result).toEqual(connection);
     });
 
-    it('should get Epic connection status when disabled', async () => {
-      const mockResponse = {
-        connected: false,
-        disabled: true,
-        reason: 'legendary_not_configured',
-      };
-
-      vi.mocked(api.get).mockResolvedValueOnce(mockResponse);
-
-      const result = await getEpicGamesStoreConnection();
-
-      expect(result).toEqual({
-        connected: false,
-        disabled: true,
-        credentialsError: false,
-        displayName: undefined,
-        reason: 'legendary_not_configured',
-      });
-    });
-
-    it('should disconnect Epic via DELETE /epic/connection', async () => {
+    it('disconnects via DELETE', async () => {
       vi.mocked(api.delete).mockResolvedValueOnce(undefined);
 
-      await disconnectEpicGamesStore();
+      await syncApi.disconnect(SyncStorefront.GOG);
 
-      expect(api.delete).toHaveBeenCalledWith('/sync/epic-games-store/connection');
+      expect(api.delete).toHaveBeenCalledWith('/sync/gog/connection');
     });
   });
 
@@ -220,48 +201,6 @@ describe('syncApi', () => {
 
       expect(api.post).toHaveBeenCalledWith('/sync/amazon-games/connection/login');
       expect(result).toEqual({ attemptId: 'att-1', loginUrl: 'https://amazon.com/ap/signin?x=1' });
-    });
-
-    it('finishes a sign-in with the attempt id and landing address', async () => {
-      vi.mocked(api.put).mockResolvedValueOnce({ username: 'Ama' });
-
-      const result = await syncApi.connectAmazonGames(
-        'att-1',
-        'https://www.amazon.com/?openid.oa2.authorization_code=AN1',
-      );
-
-      expect(api.put).toHaveBeenCalledWith('/sync/amazon-games/connection', {
-        attempt_id: 'att-1',
-        redirect_url: 'https://www.amazon.com/?openid.oa2.authorization_code=AN1',
-      });
-      expect(result).toEqual({ username: 'Ama' });
-    });
-
-    it('maps connection status, defaulting credentials_error to false', async () => {
-      vi.mocked(api.get).mockResolvedValueOnce({
-        connected: true,
-        disabled: false,
-        username: 'Ama',
-      });
-
-      const result = await syncApi.getAmazonGamesConnection();
-
-      expect(api.get).toHaveBeenCalledWith('/sync/amazon-games/connection');
-      expect(result).toEqual({
-        connected: true,
-        disabled: false,
-        credentialsError: false,
-        username: 'Ama',
-        reason: undefined,
-      });
-    });
-
-    it('disconnects via DELETE', async () => {
-      vi.mocked(api.delete).mockResolvedValueOnce(undefined);
-
-      await syncApi.disconnectAmazonGames();
-
-      expect(api.delete).toHaveBeenCalledWith('/sync/amazon-games/connection');
     });
   });
 });

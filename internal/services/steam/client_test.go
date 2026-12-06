@@ -394,3 +394,18 @@ func TestGetPlayerSummaries_429IsRateLimited(t *testing.T) {
 		t.Fatalf("err = %v, want ErrRateLimited", err)
 	}
 }
+
+// A 401 or 403 on the player summary is ErrAPIKeyRejected, so connecting
+// reports a rejected key, not an unreachable Steam (#1488).
+func TestGetPlayerSummaries_RejectedKey(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+		if _, err := c.GetPlayerSummaries(context.Background(), "key", "76561198000000000"); !errors.Is(err, steam.ErrAPIKeyRejected) {
+			t.Errorf("HTTP %d: err = %v, want ErrAPIKeyRejected", status, err)
+		}
+		srv.Close()
+	}
+}

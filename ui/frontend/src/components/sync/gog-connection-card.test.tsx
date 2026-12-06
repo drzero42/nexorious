@@ -26,14 +26,13 @@ const createWrapper = () => {
   return Wrapper;
 };
 
-function stubGOGConnection(data: Partial<ReturnType<typeof hooks.useGOGConnection>['data']>) {
-  vi.spyOn(hooks, 'useGOGConnection').mockReturnValue({
-    data: { connected: false, ...data },
-  } as ReturnType<typeof hooks.useGOGConnection>);
-}
-
 function stubConnectGOG(
-  mutateAsync = vi.fn().mockResolvedValue({ username: 'goguser', userId: 'u1' }),
+  mutateAsync = vi.fn().mockResolvedValue({
+    connected: true,
+    credentialsError: false,
+    account: 'goguser',
+    disabled: false,
+  }),
 ) {
   vi.spyOn(hooks, 'useConnectGOG').mockReturnValue({
     mutateAsync,
@@ -42,13 +41,11 @@ function stubConnectGOG(
   return mutateAsync;
 }
 
-function stubDisconnectGOG(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
-  vi.spyOn(hooks, 'useDisconnectGOG').mockReturnValue({
+function stubDisconnect(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
+  vi.spyOn(hooks, 'useDisconnect').mockReturnValue({
     mutateAsync,
     isPending: false,
-  } as Partial<ReturnType<typeof hooks.useDisconnectGOG>> as ReturnType<
-    typeof hooks.useDisconnectGOG
-  >);
+  } as Partial<ReturnType<typeof hooks.useDisconnect>> as ReturnType<typeof hooks.useDisconnect>);
   return mutateAsync;
 }
 
@@ -57,15 +54,14 @@ describe('GOGConnectionCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    stubGOGConnection({ connected: false });
     stubConnectGOG();
-    stubDisconnectGOG();
+    stubDisconnect();
   });
 
   it('renders not-configured state with auth code form', () => {
     render(
       <GOGConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -82,7 +78,7 @@ describe('GOGConnectionCard', () => {
   it('tells the user they can paste the full URL or just the code', () => {
     render(
       <GOGConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -97,11 +93,10 @@ describe('GOGConnectionCard', () => {
   });
 
   it('renders connected state with username', () => {
-    stubGOGConnection({ connected: true, username: 'goguser' });
-
     render(
       <GOGConnectionCard
-        isConfigured={true}
+        connected={true}
+        account="goguser"
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -119,7 +114,7 @@ describe('GOGConnectionCard', () => {
 
     render(
       <GOGConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -140,7 +135,7 @@ describe('GOGConnectionCard', () => {
   it('shows error when auth code is empty', async () => {
     render(
       <GOGConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -155,12 +150,12 @@ describe('GOGConnectionCard', () => {
   });
 
   it('calls disconnect and onConnectionChange on disconnect', async () => {
-    stubGOGConnection({ connected: true, username: 'goguser' });
-    const mutateAsync = stubDisconnectGOG();
+    const mutateAsync = stubDisconnect();
 
     render(
       <GOGConnectionCard
-        isConfigured={true}
+        connected={true}
+        account="goguser"
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,

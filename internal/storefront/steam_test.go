@@ -44,6 +44,7 @@ func TestConnectSteamRejects(t *testing.T) {
 		{name: "no such player", steamID: validSteamID, key: validSteamKey, client: fakeSteamClient{}, want: ErrInvalidSteamID, wantCalls: 1},
 		{name: "profile is private", steamID: validSteamID, key: validSteamKey, client: fakeSteamClient{summary: &steamsvc.SteamPlayerSummary{PersonaName: "Ana", CommunityVisibilityState: 1}}, want: ErrSteamPrivateProfile, wantCalls: 1},
 		{name: "rate limited", steamID: validSteamID, key: validSteamKey, client: fakeSteamClient{err: fmt.Errorf("get summaries: %w", steamsvc.ErrRateLimited)}, want: ErrSteamRateLimited, wantCalls: 1},
+		{name: "steam rejects the key", steamID: validSteamID, key: validSteamKey, client: fakeSteamClient{err: fmt.Errorf("get summaries: %w", steamsvc.ErrAPIKeyRejected)}, want: ErrInvalidSteamAPIKey, wantCalls: 1},
 		{name: "steam unreachable", steamID: validSteamID, key: validSteamKey, client: fakeSteamClient{err: errors.New(`Get "https://api.steampowered.com/?key=` + validSteamKey + `": dial tcp: timeout`)}, want: ErrSteamUnavailable, wantCalls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

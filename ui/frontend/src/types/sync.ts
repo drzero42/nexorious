@@ -35,9 +35,27 @@ export interface SyncConfig {
   lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  isConfigured: boolean;
+  /** A sign-in is stored, also when the storefront is disabled. */
+  connected: boolean;
   /** A sync flagged the stored sign-in, or it does not decrypt. */
   credentialsError: boolean;
+  /** This server cannot sign in to or sync the storefront. */
+  disabled: boolean;
+}
+
+/**
+ * A storefront Connection as its status route, and a successful connect,
+ * answer it: the same shape for every storefront.
+ */
+export interface StorefrontConnection {
+  /** A sign-in is stored, also when the storefront is disabled. */
+  connected: boolean;
+  /** The stored sign-in does not decrypt, or a sync flagged it; false when disabled. */
+  credentialsError: boolean;
+  /** The account's display name; empty where the storefront stores none, and when disabled. */
+  account: string;
+  /** This server cannot sign in to or sync the storefront. */
+  disabled: boolean;
 }
 
 export interface SyncConfigUpdateData {
@@ -61,12 +79,6 @@ export interface ManualSyncResponse {
   status: string;
 }
 
-export interface SteamVerifyResponse {
-  valid: boolean;
-  steamUsername: string | null;
-  error: string | null;
-}
-
 // Epic Auth Types
 
 /**
@@ -79,52 +91,6 @@ export const EPIC_AUTH_URL =
 
 export const GOG_AUTH_URL =
   'https://login.gog.com/auth?client_id=46899977096215655&redirect_uri=https%3A%2F%2Fembed.gog.com%2Fon_login_success%3Forigin%3Dclient&response_type=code&layout=client2';
-
-export interface EpicGamesStoreConnectResponse {
-  displayName: string;
-  accountId: string;
-}
-
-export interface EpicGamesStoreConnectionResponse {
-  connected: boolean;
-  disabled: boolean;
-  credentialsError?: boolean;
-  displayName?: string;
-  /** Machine-readable cause when disabled=true, e.g. "legendary_not_configured". */
-  reason?: string;
-}
-
-// GOG Auth Types
-export interface GOGConnectResponse {
-  username: string;
-}
-
-export interface GOGConnectionResponse {
-  connected: boolean;
-  credentialsError?: boolean;
-  username?: string;
-  authUrl?: string;
-}
-
-// PSN Auth Types
-export interface PlaystationStoreStatusResponse {
-  configured: boolean;
-  onlineId: string | null;
-  credentialsError: boolean;
-}
-
-// Humble Bundle Auth Types
-export interface HumbleStatusResponse {
-  configured: boolean;
-  credentialsError: boolean;
-}
-
-// Steam Connection Types
-export interface SteamConnectionData {
-  connected: boolean;
-  credentialsError: boolean;
-  username: string;
-}
 
 export interface ExternalGame {
   id: string;
@@ -160,17 +126,4 @@ export interface ExternalGameEdition {
 export interface AmazonGamesLoginResponse {
   attemptId: string;
   loginUrl: string;
-}
-
-export interface AmazonGamesConnectResponse {
-  username: string;
-}
-
-export interface AmazonGamesConnectionResponse {
-  connected: boolean;
-  disabled: boolean;
-  credentialsError?: boolean;
-  username?: string;
-  /** Machine-readable cause when disabled=true, e.g. "nile_not_installed". */
-  reason?: string;
 }
