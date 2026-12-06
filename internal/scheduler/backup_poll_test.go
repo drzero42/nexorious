@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func TestScheduleSlot(t *testing.T) {
 // A due scheduled backup without a usable client fails with a notification
 // and a Warn log, each once per missed schedule slot although the poll
 // retries every minute, and also when no backup was ever made. The retries
-// log at Debug.
+// log at Debug, and the failure in the next slot warns and notifies again.
 func TestCheckScheduledBackup_NoClientNotifiesAndWarnsOncePerSlot(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
@@ -62,23 +63,35 @@ func TestCheckScheduledBackup_NoClientNotifiesAndWarnsOncePerSlot(t *testing.T) 
 			t.Fatalf("Work: %v", err)
 		}
 	}
+	// Moving the schedule from midnight to noon moves the slot a backup due
+	// now belongs to, as the clock reaching the next slot would.
+	if _, err := testDB.ExecContext(ctx,
+		`UPDATE backup_config SET schedule_cron = '0 12 * * *' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Work(ctx, nil); err != nil {
+		t.Fatalf("Work: %v", err)
+	}
 	var n int
 	if err := testDB.NewRaw(`SELECT count(*) FROM events WHERE type = ?`, notify.TypeAdminBackupFailed).Scan(ctx, &n); err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Errorf("backup-failed events = %d, want 1", n)
+	if n != 2 {
+		t.Errorf("backup-failed events = %d, want 2", n)
 	}
 	failed := logLines(t, logs, "scheduled backup failed")
-	var levels []string
+	var levels []any
 	for _, l := range failed {
-		levels = append(levels, l["level"].(string))
+		levels = append(levels, l["level"])
 	}
-	if len(failed) != 3 || levels[0] != "WARN" || levels[1] != "DEBUG" || levels[2] != "DEBUG" {
-		t.Fatalf("scheduled backup failed levels = %v, want [WARN DEBUG DEBUG]", levels)
+	want := []any{"WARN", "DEBUG", "DEBUG", "WARN"}
+	if !slices.Equal(levels, want) {
+		t.Fatalf("scheduled backup failed levels = %v, want %v", levels, want)
 	}
-	if got := failed[0]["category"]; got != "config" {
-		t.Errorf("warn category = %v, want config", got)
+	for _, i := range []int{0, 3} {
+		if got := failed[i]["category"]; got != "config" {
+			t.Errorf("warn %d category = %v, want config", i, got)
+		}
 	}
 }
 
@@ -104,6 +117,9 @@ func TestCheckScheduledBackup_LockHeldIsNotAFailure(t *testing.T) {
 	}
 	if n != 0 {
 		t.Errorf("backup-failed events = %d, want 0", n)
+	}
+	if len(logLines(t, logs, "scheduled backup deferred: a backup operation is in progress")) != 1 {
+		t.Error("no Debug line says the scheduled backup was deferred")
 	}
 	for _, l := range logLines(t, logs, "") {
 		if l["level"] != "DEBUG" {
