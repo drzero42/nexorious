@@ -239,7 +239,7 @@ func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 			return echo.NewHTTPError(http.StatusInternalServerError, "stored credentials are corrupted")
 		}
 		if err != nil {
-			slog.ErrorContext(c.Request().Context(), "sync: load connection status failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+			logDBError(c.Request().Context(), "sync: load connection status failed", err, logging.KeySource, sf)
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to get "+sf+" config")
 		}
 		return c.JSON(http.StatusOK, connectionResponse{
@@ -390,7 +390,7 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	case errors.Is(err, storefront.ErrNotConnected):
 		return apierror.New(apierror.StorefrontNotConnected)
 	case err != nil:
-		slog.ErrorContext(c.Request().Context(), "sync: check connection", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+		logDBError(c.Request().Context(), "sync: check connection failed", err, logging.KeySource, sf)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create job")
 	}
 	// The module's duplicate check runs under the (sync, storefront, user)
