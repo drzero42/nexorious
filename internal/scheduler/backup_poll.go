@@ -2,7 +2,9 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -23,6 +25,11 @@ type CheckScheduledBackupWorker struct {
 	river.WorkerDefaults[CheckScheduledBackupArgs]
 	DB        *bun.DB
 	BackupSvc *backup.Service
+
+	// loggedMu guards loggedSlot, the schedule slot whose failure was last
+	// logged above Debug.
+	loggedMu   sync.Mutex
+	loggedSlot time.Time
 }
 
 func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[CheckScheduledBackupArgs]) error {
@@ -40,16 +47,23 @@ func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[Chec
 		return nil
 	}
 	id, err := w.BackupSvc.CreateBackup(ctx, "scheduled")
+	if errors.Is(err, backup.ErrOperationInProgress) {
+		// Another backup, restore or deletion holds the lock: the next poll
+		// retries a minute later, so this is no failure.
+		slog.DebugContext(ctx, "scheduled backup deferred: a backup operation is in progress")
+		return nil
+	}
 	if err != nil {
-		slog.ErrorContext(ctx, "scheduled backup failed", logging.KeyErr, err)
 		// The poll runs every minute and a failure leaves last_backup_at as it
-		// was, so the backup is retried every minute: notify once per missed
-		// schedule slot, not once per attempt.
+		// was, so the backup is retried every minute: log and notify once per
+		// missed schedule slot, not once per attempt.
+		slot := scheduleSlot(sched, now)
+		w.logFailure(ctx, slot, err)
 		notify.Emit(ctx, w.DB, notify.EmitParams{
 			Type:     notify.TypeAdminBackupFailed,
 			Scope:    notify.ScopeAdmin,
 			Payload:  notify.BackupFailedPayload{Error: err.Error()},
-			DedupKey: "scheduled-backup-failed:" + scheduleSlot(sched, now).Format(time.RFC3339),
+			DedupKey: "scheduled-backup-failed:" + slot.Format(time.RFC3339),
 		})
 		return nil
 	}
@@ -68,6 +82,29 @@ func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[Chec
 		slog.ErrorContext(ctx, "check_scheduled_backup: update last_backup_at failed", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 	}
 	return nil
+}
+
+// logFailure logs a failed scheduled backup: the first failure in slot at Warn
+// when no client matches the database server (the health warning and the
+// notification tell the admin what to do) and at Error otherwise, and every
+// retry in the same slot at Debug. The slot last logged is kept in memory, so
+// a restart logs the current slot's failure once more.
+func (w *CheckScheduledBackupWorker) logFailure(ctx context.Context, slot time.Time, err error) {
+	w.loggedMu.Lock()
+	first := !slot.Equal(w.loggedSlot)
+	w.loggedSlot = slot
+	w.loggedMu.Unlock()
+
+	const msg = "scheduled backup failed"
+	var noClient *backup.NoClientError
+	switch {
+	case !first:
+		slog.DebugContext(ctx, msg, logging.KeyErr, err)
+	case errors.As(err, &noClient):
+		slog.WarnContext(ctx, msg, logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
+	default:
+		slog.ErrorContext(ctx, msg, logging.KeyErr, err)
+	}
 }
 
 // slotLookbackStart and slotLookbackMax bound how far back scheduleSlot looks
