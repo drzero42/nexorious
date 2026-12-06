@@ -73,16 +73,16 @@ export function SteamConnectionCard({
     resolver: zodResolver(steamCredentialsSchema),
   });
 
-  const verifyMutation = useConnectSteam();
+  const connectMutation = useConnectSteam();
   const disconnectMutation = useDisconnect(SyncStorefront.STEAM);
 
-  const isVerifying = verifyMutation.isPending;
+  const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: SteamCredentialsForm) => {
     try {
       // The server verifies the sign-in with Steam and stores it.
-      await verifyMutation.mutateAsync({
+      await connectMutation.mutateAsync({
         steamId: data.steamId,
         webApiKey: data.webApiKey,
       });
@@ -150,7 +150,7 @@ export function SteamConnectionCard({
                   id="steamId"
                   placeholder={STEAM_ID_EXAMPLE}
                   {...steamIdField}
-                  disabled={isVerifying}
+                  disabled={isConnecting}
                 />
                 {errors.steamId && (
                   <p className="text-sm text-destructive">{errors.steamId.message}</p>
@@ -199,7 +199,7 @@ export function SteamConnectionCard({
                   type="password"
                   placeholder={API_KEY_MASK}
                   {...webApiKeyField}
-                  disabled={isVerifying}
+                  disabled={isConnecting}
                 />
                 {errors.webApiKey && (
                   <p className="text-sm text-destructive">{errors.webApiKey.message}</p>
@@ -230,7 +230,7 @@ export function SteamConnectionCard({
               </div>
 
               <ConnectSubmitButton
-                isPending={isVerifying}
+                isPending={isConnecting}
                 idleLabel={
                   credentialsError ? t('connection.reconfigure') : t('cards.steam.verifyAndConnect')
                 }

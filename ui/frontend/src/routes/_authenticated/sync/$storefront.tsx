@@ -86,12 +86,12 @@ export function ConnectionToggle({
   onToggle: () => void;
 }) {
   const { t } = useTranslation('sync');
-  const isConfigured = connected && !disabled;
+  const canSync = connected && !disabled;
   const label = disabled
     ? t('serviceCard.unavailable')
     : credentialsError
       ? t('serviceCard.credentialsError')
-      : isConfigured
+      : canSync
         ? t('connection.connected')
         : t('serviceCard.notConfigured');
   // A native button styled as the badge (a div badge inside a button is not
@@ -103,11 +103,11 @@ export function ConnectionToggle({
       onClick={onToggle}
       className={cn(
         badgeVariants({
-          variant: credentialsError ? 'destructive' : isConfigured ? 'outline' : 'muted',
+          variant: credentialsError ? 'destructive' : canSync ? 'outline' : 'muted',
         }),
         'cursor-pointer',
         !credentialsError &&
-          isConfigured &&
+          canSync &&
           'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
       )}
     >

@@ -47,15 +47,15 @@ export function PlaystationStoreConnectionCard({
     resolver: zodResolver(playstationStoreCredentialsSchema),
   });
 
-  const configureMutation = useConnectPlaystationStore();
+  const connectMutation = useConnectPlaystationStore();
   const disconnectMutation = useDisconnect(SyncStorefront.PLAYSTATION_STORE);
 
-  const isConfiguring = configureMutation.isPending;
+  const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: PlaystationStoreCredentialsForm) => {
     try {
-      await configureMutation.mutateAsync(data.npssoToken);
+      await connectMutation.mutateAsync(data.npssoToken);
       toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
@@ -108,7 +108,7 @@ export function PlaystationStoreConnectionCard({
                   type="password"
                   placeholder={t('cards.psn.tokenPlaceholder')}
                   {...npssoTokenField}
-                  disabled={isConfiguring}
+                  disabled={isConnecting}
                 />
                 {errors.npssoToken && (
                   <p className="text-sm text-destructive">{errors.npssoToken.message}</p>
@@ -140,7 +140,7 @@ export function PlaystationStoreConnectionCard({
               </div>
 
               <ConnectSubmitButton
-                isPending={isConfiguring}
+                isPending={isConnecting}
                 idleLabel={
                   credentialsError ? t('connection.reconfigure') : t('cards.psn.configure')
                 }

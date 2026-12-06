@@ -228,31 +228,27 @@ func storefrontParam(c *echo.Context) (string, error) {
 // a disabled storefront answers without decoding it.
 func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 	return func(c *echo.Context) error {
-		return h.serveConnection(c, sf)
-	}
-}
+		userID := auth.UserIDFromContext(c)
+		if userID == "" {
+			return apierror.New(apierror.Unauthorized)
+		}
 
-func (h *SyncHandler) serveConnection(c *echo.Context, sf string) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
+		st, err := h.connections.Status(c.Request().Context(), userID, sf)
+		if errors.Is(err, storefront.ErrUndecodable) {
+			slog.ErrorContext(c.Request().Context(), "sync: stored credentials are corrupted", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryValidation))
+			return echo.NewHTTPError(http.StatusInternalServerError, "stored credentials are corrupted")
+		}
+		if err != nil {
+			slog.ErrorContext(c.Request().Context(), "sync: load connection status failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to get "+sf+" config")
+		}
+		return c.JSON(http.StatusOK, connectionResponse{
+			Connected:        st.Connected,
+			CredentialsError: st.CredentialsError,
+			Account:          st.Account,
+			Disabled:         st.Disabled,
+		})
 	}
-
-	st, err := h.connections.Status(c.Request().Context(), userID, sf)
-	if errors.Is(err, storefront.ErrUndecodable) {
-		slog.ErrorContext(c.Request().Context(), "sync: stored credentials are corrupted", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryValidation))
-		return echo.NewHTTPError(http.StatusInternalServerError, "stored credentials are corrupted")
-	}
-	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "sync: load connection status failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get "+sf+" config")
-	}
-	return c.JSON(http.StatusOK, connectionResponse{
-		Connected:        st.Connected,
-		CredentialsError: st.CredentialsError,
-		Account:          st.Account,
-		Disabled:         st.Disabled,
-	})
 }
 
 func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
