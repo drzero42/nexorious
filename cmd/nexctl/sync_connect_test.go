@@ -18,7 +18,7 @@ func serveSyncConfigs(mux *http.ServeMux, slugs ...string) {
 		configs := make([]map[string]any, len(slugs))
 		for i, s := range slugs {
 			configs[i] = map[string]any{
-				"id": "sc-" + s, "storefront": s, "frequency": "daily", "is_configured": true,
+				"id": "sc-" + s, "storefront": s, "frequency": "daily", "connected": true,
 			}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"configs": configs, "total": len(configs)})
@@ -40,7 +40,7 @@ func TestSyncConnectSteam(t *testing.T) {
 		if body["web_api_key"] != "DEADBEEF" {
 			t.Errorf("web_api_key = %v", body["web_api_key"])
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"steam_username": "bob"})
+		_ = json.NewEncoder(w).Encode(connection("bob"))
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -69,7 +69,7 @@ func TestSyncConnectPSN(t *testing.T) {
 		if body["npsso_token"] != "tok-123" {
 			t.Errorf("npsso_token = %v", body["npsso_token"])
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"online_id": "psnuser"})
+		_ = json.NewEncoder(w).Encode(connection("psnuser"))
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -89,32 +89,53 @@ func TestSyncConnectPSN(t *testing.T) {
 	}
 }
 
-func TestSyncConnectSteamInvalid(t *testing.T) {
-	mux := http.NewServeMux()
-	serveSyncConfigs(mux, "steam")
-	mux.HandleFunc("/api/sync/steam/connection", func(w http.ResponseWriter, _ *http.Request) {
-		// Steam reports bad credentials as HTTP 200 with valid:false.
-		_ = json.NewEncoder(w).Encode(map[string]any{"valid": false, "error": "invalid_api_key"})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
+// connection is a successful connect's answer, the one shape every
+// storefront answers with.
+func connection(account string) map[string]any {
+	return map[string]any{"connected": true, "credentials_error": false, "account": account, "disabled": false}
+}
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "connect", "steam", "--steam-id", "76561198000000001", "--api-key", "BADKEY"})
-	err := root.Execute()
-	if err == nil {
-		t.Fatalf("expected error for valid:false, got nil\n%s", out.String())
-	}
-	if !strings.Contains(err.Error(), "invalid_api_key") {
-		t.Fatalf("error = %v, want it to surface invalid_api_key", err)
-	}
-	if strings.Contains(out.String(), "connected") {
-		t.Fatalf("must not print success on rejection: %q", out.String())
+// A refused sign-in is an error, whether the server answers it with an error
+// code or, as an older server did for Steam, with 200 and no connected: true.
+func TestSyncConnectSteamInvalid(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		status  int
+		body    map[string]any
+		wantErr string
+	}{
+		{"error code", http.StatusBadRequest, map[string]any{"code": "invalid_steam_api_key", "message": "Steam did not accept that Web API key"}, "Steam did not accept that Web API key"},
+		{"older server's 200", http.StatusOK, map[string]any{"valid": false, "error": "invalid_api_key"}, "did not report the storefront as connected"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := http.NewServeMux()
+			serveSyncConfigs(mux, "steam")
+			mux.HandleFunc("/api/sync/steam/connection", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_ = json.NewEncoder(w).Encode(tc.body)
+			})
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+			seedProfile(t, srv.URL)
+
+			root := newRootCmd()
+			var out bytes.Buffer
+			root.SetOut(&out)
+			root.SetErr(&out)
+			root.SetIn(strings.NewReader(""))
+			root.SetArgs([]string{"sync", "connect", "steam", "--steam-id", "76561198000000001", "--api-key", "BADKEY"})
+			err := root.Execute()
+			if err == nil {
+				t.Fatalf("expected an error, got nil\n%s", out.String())
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("error = %v, want it to contain %q", err, tc.wantErr)
+			}
+			if strings.Contains(out.String(), "connected") {
+				t.Fatalf("must not print success on rejection: %q", out.String())
+			}
+		})
 	}
 }
 
@@ -215,7 +236,7 @@ func TestSyncConnectAmazonGamesFinish(t *testing.T) {
 		if body["attempt_id"] != "att-1" || body["redirect_url"] != "https://www.amazon.com/?openid.oa2.authorization_code=AN1" {
 			t.Errorf("body = %v", body)
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"username": "Ama"})
+		_ = json.NewEncoder(w).Encode(connection("Ama"))
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

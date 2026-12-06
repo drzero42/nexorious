@@ -9,12 +9,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import {
-  useConnectEpicGamesStore,
-  useDisconnectEpicGamesStore,
-  useEpicGamesStoreConnection,
-} from '@/hooks';
-import { EPIC_AUTH_URL } from '@/types';
+import { useConnectEpicGamesStore, useDisconnect } from '@/hooks';
+import { EPIC_AUTH_URL, SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
   ConnectSubmitButton,
@@ -22,6 +18,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  type ConnectionCardProps,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
@@ -39,22 +36,21 @@ const epicGamesStoreAuthCodeSchema = z.object({
 
 type EpicGamesStoreAuthCodeForm = z.infer<typeof epicGamesStoreAuthCodeSchema>;
 
-interface EpicGamesStoreConnectionCardProps {
-  isConfigured: boolean;
-  /** From the sync config, the one source of the flag on the page. */
-  credentialsError: boolean;
-  onConnectionChange: () => void;
+interface EpicGamesStoreConnectionCardProps extends ConnectionCardProps {
+  /** This server cannot sign in to or sync Epic Games Store (no legendary). */
+  disabled: boolean;
 }
 
 export function EpicGamesStoreConnectionCard({
-  isConfigured,
+  connected,
   credentialsError,
+  account,
+  disabled,
   onConnectionChange,
 }: EpicGamesStoreConnectionCardProps) {
   const { t } = useTranslation('sync');
-  const { data: connection } = useEpicGamesStoreConnection();
   const connectMutation = useConnectEpicGamesStore();
-  const disconnectMutation = useDisconnectEpicGamesStore();
+  const disconnectMutation = useDisconnect(SyncStorefront.EPIC_GAMES_STORE);
 
   const {
     register,
@@ -68,14 +64,14 @@ export function EpicGamesStoreConnectionCard({
 
   const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
-  const isDisabled = connection?.disabled === true;
-  const displayName = connection?.displayName;
 
   const onSubmit = async (data: EpicGamesStoreAuthCodeForm) => {
     try {
       const result = await connectMutation.mutateAsync(data.authCode);
       toast.success(
-        t('connection.connectedAsToast', { service: SERVICE_SHORT, name: result.displayName }),
+        result.account
+          ? t('connection.connectedAsToast', { service: SERVICE_SHORT, name: result.account })
+          : t('connection.connectedShortToast', { service: SERVICE_SHORT }),
       );
       reset();
       onConnectionChange();
@@ -99,6 +95,16 @@ export function EpicGamesStoreConnectionCard({
   const markup = helpMarkup();
   const authCodeField = register('authCode');
 
+  // Offered wherever a sign-in is stored: connected, or with legendary
+  // missing from the server.
+  const disconnect = (
+    <DisconnectDialog
+      serviceLabel={SERVICE}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={handleDisconnect}
+    />
+  );
+
   const playtimeNote = (
     <Alert>
       <Info className="h-4 w-4" />
@@ -119,27 +125,27 @@ export function EpicGamesStoreConnectionCard({
         <div>
           <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
-            {isConfigured
+            {connected
               ? t('connection.connectedDescription', { service: SERVICE })
               : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {isDisabled ? (
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
-          </Alert>
-        ) : isConfigured && !credentialsError ? (
+        {disabled ? (
+          // A sign-in stored before legendary went away can still be removed.
           <div className="space-y-4">
-            <ConnectedSummary name={displayName} />
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
+            </Alert>
+            {connected && disconnect}
+          </div>
+        ) : connected && !credentialsError ? (
+          <div className="space-y-4">
+            <ConnectedSummary name={account || undefined} />
             {playtimeNote}
-            <DisconnectDialog
-              serviceLabel={SERVICE}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={handleDisconnect}
-            />
+            {disconnect}
           </div>
         ) : (
           <div className="space-y-4">

@@ -9,8 +9,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useConnectGOG, useDisconnectGOG, useGOGConnection } from '@/hooks';
-import { GOG_AUTH_URL } from '@/types';
+import { useConnectGOG, useDisconnect } from '@/hooks';
+import { GOG_AUTH_URL, SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
   ConnectSubmitButton,
@@ -18,6 +18,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  type ConnectionCardProps,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
@@ -33,22 +34,15 @@ const gogAuthCodeSchema = z.object({
 
 type GOGAuthCodeForm = z.infer<typeof gogAuthCodeSchema>;
 
-interface GOGConnectionCardProps {
-  isConfigured: boolean;
-  /** From the sync config, the one source of the flag on the page. */
-  credentialsError: boolean;
-  onConnectionChange: () => void;
-}
-
 export function GOGConnectionCard({
-  isConfigured,
+  connected,
   credentialsError,
+  account,
   onConnectionChange,
-}: GOGConnectionCardProps) {
+}: ConnectionCardProps) {
   const { t } = useTranslation('sync');
-  const { data: connection } = useGOGConnection();
   const connectMutation = useConnectGOG();
-  const disconnectMutation = useDisconnectGOG();
+  const disconnectMutation = useDisconnect(SyncStorefront.GOG);
 
   const {
     register,
@@ -62,12 +56,15 @@ export function GOGConnectionCard({
 
   const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
-  const username = connection?.username;
 
   const onSubmit = async (data: GOGAuthCodeForm) => {
     try {
       const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(t('connection.connectedAsToast', { service: SERVICE, name: result.username }));
+      toast.success(
+        result.account
+          ? t('connection.connectedAsToast', { service: SERVICE, name: result.account })
+          : t('connection.connectedShortToast', { service: SERVICE }),
+      );
       reset();
       onConnectionChange();
     } catch (err) {
@@ -105,16 +102,16 @@ export function GOGConnectionCard({
         <div>
           <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
-            {isConfigured
+            {connected
               ? t('connection.connectedDescription', { service: SERVICE })
               : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {isConfigured && !credentialsError ? (
+        {connected && !credentialsError ? (
           <div className="space-y-4">
-            <ConnectedSummary name={username} />
+            <ConnectedSummary name={account || undefined} />
             {playtimeNote}
             <DisconnectDialog
               serviceLabel={SERVICE}

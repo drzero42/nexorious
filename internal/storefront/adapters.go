@@ -48,6 +48,14 @@ type definition struct {
 	// reachable reports whether this server can sign in to and sync the
 	// storefront; nil for one it always can.
 	reachable func(c *Connections) bool
+	// unreachable is the error a sign-in or a sync of the storefront meets
+	// when reachable reports false.
+	unreachable error
+}
+
+// reachableBy reports whether c can sign in to and sync the storefront.
+func (d definition) reachableBy(c *Connections) bool {
+	return d.reachable == nil || d.reachable(c)
 }
 
 // definitions is the registry: one definition per storefront, in the order
@@ -55,10 +63,10 @@ type definition struct {
 var definitions = []definition{
 	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}},
 	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}},
-	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured},
+	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured},
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
-	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured},
+	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
 }
 
 func lookup(storefront string) (definition, bool) {

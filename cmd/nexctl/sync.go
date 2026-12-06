@@ -57,30 +57,6 @@ func newSyncCmd() *cobra.Command {
 	return cmd
 }
 
-// connectRejected reports whether a 200-status connect response actually signals
-// a rejection. Steam returns {valid:false, error:"..."} on bad credentials with
-// HTTP 200; some storefronts use a {success:false} shape. The returned reason
-// prefers the server's error/message text.
-func connectRejected(resp map[string]any) (string, bool) {
-	flagFalse := func(key string) bool {
-		v, ok := resp[key]
-		if !ok {
-			return false
-		}
-		b, ok := v.(bool)
-		return ok && !b
-	}
-	if !flagFalse("valid") && !flagFalse("success") {
-		return "", false
-	}
-	for _, key := range []string{"error", "message"} {
-		if s, ok := resp[key].(string); ok && s != "" {
-			return s, true
-		}
-	}
-	return "server rejected credentials", true
-}
-
 func newSyncConnectCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "connect <storefront>",
@@ -141,25 +117,18 @@ Flag reference by storefront:
 				body[f.bodyKey] = val
 			}
 
-			resp, err := c.ConnectStorefront(cmd.Context(), p.Key, sf, body)
+			conn, err := c.ConnectStorefront(cmd.Context(), p.Key, sf, body)
 			if err != nil {
 				return fmt.Errorf("connect failed: %w", err)
 			}
-			// Steam returns HTTP 200 with valid:false (and an error code) on bad
-			// credentials rather than a 4xx, so a 2xx alone doesn't mean success.
-			// Other storefronts only ever send a truthy flag on 200, so this guard
-			// is safe across the board.
-			if reason, rejected := connectRejected(resp); rejected {
-				return fmt.Errorf("connect failed: %s", reason)
+			// An older server answers a refused Steam sign-in with 200 and no
+			// connected field, so only connected: true means connected.
+			if !conn.Connected {
+				return errors.New("connect failed: the server did not report the storefront as connected")
 			}
-
-			for _, key := range []string{"steam_username", "online_id", "display_name", "username", "message"} {
-				if v, ok := resp[key]; ok {
-					if s, ok := v.(string); ok && s != "" {
-						fmt.Fprintf(out, "connected %s as %s\n", sf, s)
-						return nil
-					}
-				}
+			if conn.Account != "" {
+				fmt.Fprintf(out, "connected %s as %s\n", sf, conn.Account)
+				return nil
 			}
 			fmt.Fprintf(out, "connected %s\n", sf)
 			return nil
@@ -277,17 +246,13 @@ func newSyncStatusCmd() *cobra.Command {
 					return nil
 				}
 				tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-				fmt.Fprintln(tw, "STOREFRONT\tCONFIGURED\tFREQUENCY\tLAST-SYNCED\tCREDENTIALS-ERROR")
+				fmt.Fprintln(tw, "STOREFRONT\tCONNECTED\tFREQUENCY\tLAST-SYNCED\tCREDENTIALS-ERROR\tDISABLED")
 				for _, cfg := range configs {
 					lastSynced := "never"
 					if cfg.LastSyncedAt != nil {
 						lastSynced = *cfg.LastSyncedAt
 					}
-					configured := "no"
-					if cfg.IsConfigured {
-						configured = "yes"
-					}
-					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", cfg.Storefront, configured, cfg.Frequency, lastSynced, yesNo(cfg.CredentialsError))
+					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", cfg.Storefront, yesNo(cfg.Connected), cfg.Frequency, lastSynced, yesNo(cfg.CredentialsError), yesNo(cfg.Disabled))
 				}
 				return tw.Flush()
 			}
@@ -370,15 +335,12 @@ func newSyncConfigCmd() *cobra.Command {
 			if cfg.LastSyncedAt != nil {
 				lastSynced = *cfg.LastSyncedAt
 			}
-			configured := "no"
-			if cfg.IsConfigured {
-				configured = "yes"
-			}
 			fmt.Fprintf(out, "storefront:         %s\n", cfg.Storefront)
 			fmt.Fprintf(out, "frequency:          %s\n", cfg.Frequency)
-			fmt.Fprintf(out, "configured:         %s\n", configured)
+			fmt.Fprintf(out, "connected:          %s\n", yesNo(cfg.Connected))
 			fmt.Fprintf(out, "last synced:        %s\n", lastSynced)
 			fmt.Fprintf(out, "credentials error:  %s\n", yesNo(cfg.CredentialsError))
+			fmt.Fprintf(out, "disabled:           %s\n", yesNo(cfg.Disabled))
 			return nil
 		},
 	}

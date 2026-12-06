@@ -19,7 +19,8 @@ var (
 	// ErrInvalidSteamID: the id is not a SteamID64, or Steam knows no such
 	// player.
 	ErrInvalidSteamID = errors.New("steam: invalid steam id")
-	// ErrInvalidSteamAPIKey: the key is not 32 hex digits.
+	// ErrInvalidSteamAPIKey: the key is not 32 hex digits, or Steam rejects
+	// it.
 	ErrInvalidSteamAPIKey = errors.New("steam: invalid web api key")
 	// ErrSteamPrivateProfile: the profile is not public, so its library
 	// cannot be read.
@@ -55,6 +56,8 @@ func (c *Connections) ConnectSteam(ctx context.Context, userID, steamID, webAPIK
 	switch {
 	case errors.Is(err, steamsvc.ErrRateLimited):
 		return "", ErrSteamRateLimited
+	case errors.Is(err, steamsvc.ErrAPIKeyRejected):
+		return "", ErrInvalidSteamAPIKey
 	case err != nil:
 		return "", ErrSteamUnavailable
 	case summary == nil:

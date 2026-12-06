@@ -15,7 +15,7 @@ import {
   useTriggerSync,
   useConnectEpicGamesStore,
   useSyncStatusRefreshingOnEnd,
-  useGOGConnection,
+  useConnection,
   useRematchExternalGame,
   syncKeys,
 } from './use-sync';
@@ -45,7 +45,9 @@ const mockSyncConfigApi = {
   last_synced_at: null,
   created_at: '2025-01-01T00:00:00Z',
   updated_at: '2025-01-01T00:00:00Z',
-  is_configured: true,
+  connected: true,
+  credentials_error: false,
+  disabled: false,
 };
 
 const mockSyncStatusApi = {
@@ -56,16 +58,10 @@ const mockSyncStatusApi = {
 };
 
 describe('useSyncStatusRefreshingOnEnd', () => {
-  // The stores this hook refreshes today, named one by one so a store added
-  // later is added here, with its connection key in the hook, on purpose.
-  const connectionKeys: Partial<Record<SyncStorefront, readonly unknown[]>> = {
-    [SyncStorefront.STEAM]: syncKeys.steamConnection(),
-    [SyncStorefront.EPIC_GAMES_STORE]: syncKeys.epicGamesStoreConnection(),
-    [SyncStorefront.GOG]: syncKeys.gogConnection(),
-    [SyncStorefront.PLAYSTATION_STORE]: syncKeys.playstationStoreStatus(),
-    [SyncStorefront.HUMBLE]: syncKeys.humbleStatus(),
-    [SyncStorefront.AMAZON_GAMES]: syncKeys.amazonGamesConnection(),
-  };
+  // Every store's connection status, under the one connection key.
+  const connectionKeys = Object.fromEntries(
+    Object.values(SyncStorefront).map((store) => [store, syncKeys.connection(store)]),
+  ) as Record<string, readonly unknown[]>;
   const idle = { ...mockSyncStatusApi, external_game_count: 10 };
   const running = { ...idle, is_syncing: true, active_job_id: 'job-1' };
 
@@ -185,7 +181,8 @@ describe('useSyncStatusRefreshingOnEnd', () => {
         return HttpResponse.json({
           connected: true,
           credentials_error: credentialsError,
-          username: 'u',
+          account: 'u',
+          disabled: false,
         });
       }),
     );
@@ -195,7 +192,7 @@ describe('useSyncStatusRefreshingOnEnd', () => {
     const { result } = renderHook(
       () => ({
         status: useSyncStatusRefreshingOnEnd(SyncStorefront.GOG),
-        connection: useGOGConnection(),
+        connection: useConnection(SyncStorefront.GOG),
       }),
       { wrapper },
     );
@@ -298,7 +295,7 @@ describe('use-sync hooks', () => {
 
       expect(result.current.data?.storefront).toBe(SyncStorefront.STEAM);
       expect(result.current.data?.frequency).toBe(SyncFrequency.DAILY);
-      expect(result.current.data?.isConfigured).toBe(true);
+      expect(result.current.data?.connected).toBe(true);
     });
 
     it('handles 404 error', async () => {
@@ -541,23 +538,32 @@ describe('use-sync hooks', () => {
     });
   });
 
-  describe('Epic Auth Hooks', () => {
-    it('should call connectEpicGamesStore with the auth code', async () => {
+  describe('connection mutations', () => {
+    // A connect refetches what shows the store's connection: the configs and
+    // the store's own connection status.
+    it('refreshes the store connection state after a connect', async () => {
       const mockConnectEpicGamesStore = vi.spyOn(syncApi, 'connectEpicGamesStore');
       mockConnectEpicGamesStore.mockResolvedValue({
-        displayName: 'EpicUser',
-        accountId: 'acct-abc',
+        connected: true,
+        credentialsError: false,
+        account: 'EpicUser',
+        disabled: false,
       });
+      const queryClient = createTestQueryClient();
+      const spy = vi.spyOn(queryClient, 'invalidateQueries');
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children);
 
-      const { result } = renderHook(() => useConnectEpicGamesStore(), {
-        wrapper: QueryWrapper,
-      });
+      const { result } = renderHook(() => useConnectEpicGamesStore(), { wrapper });
 
       await act(async () => {
         await result.current.mutateAsync('TESTCODE');
       });
 
       expect(mockConnectEpicGamesStore).toHaveBeenCalledWith('TESTCODE');
+      const keys = spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+      expect(keys).toContain(JSON.stringify(syncKeys.configs()));
+      expect(keys).toContain(JSON.stringify(syncKeys.connection(SyncStorefront.EPIC_GAMES_STORE)));
       mockConnectEpicGamesStore.mockRestore();
     });
   });

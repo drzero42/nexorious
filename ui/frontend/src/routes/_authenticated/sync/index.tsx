@@ -106,8 +106,9 @@ export function SyncPage() {
         lastSyncedAt: null,
         createdAt: '',
         updatedAt: '',
-        isConfigured: false,
+        connected: false,
         credentialsError: false,
+        disabled: false,
       }
     );
   });

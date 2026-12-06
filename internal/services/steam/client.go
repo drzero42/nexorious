@@ -71,8 +71,8 @@ type Platforms struct {
 }
 
 // GetPlayerSummaries fetches the player summary for the given steamID.
-// Returns nil, nil if no player was found for that steamID, and
-// ErrRateLimited on HTTP 429.
+// Returns nil, nil if no player was found for that steamID, ErrRateLimited on
+// HTTP 429, and ErrAPIKeyRejected on HTTP 401 or 403.
 func (c *Client) GetPlayerSummaries(ctx context.Context, apiKey, steamID string) (*SteamPlayerSummary, error) {
 	url := fmt.Sprintf(
 		"%s/ISteamUser/GetPlayerSummaries/v0002/?key=%s&steamids=%s&format=json",
@@ -89,6 +89,9 @@ func (c *Client) GetPlayerSummaries(ctx context.Context, apiKey, steamID string)
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return nil, ErrRateLimited
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return nil, ErrAPIKeyRejected
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("steam HTTP %d", resp.StatusCode)
@@ -179,8 +182,9 @@ func (c *Client) GetOwnedGames(ctx context.Context, apiKey, steamID string) ([]O
 // retrying the same request.
 var ErrRateLimited = errors.New("steam: rate limited (429)")
 
-// ErrAPIKeyRejected is returned by GetOwnedGames when the Steam API responds
-// with HTTP 401 or 403, indicating the API key is invalid or revoked.
+// ErrAPIKeyRejected is returned by GetOwnedGames and GetPlayerSummaries when
+// the Steam API responds with HTTP 401 or 403, indicating the API key is
+// invalid or revoked.
 var ErrAPIKeyRejected = errors.New("steam: API key rejected")
 
 // ErrOwnedGamesUnavailable means Steam's response cannot be used for a

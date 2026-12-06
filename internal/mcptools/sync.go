@@ -166,7 +166,7 @@ type syncReviewOutput struct {
 }
 
 func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
-	addTool(s, &mcp.Tool{Name: "sync_status", Description: "Return sync status. Without a storefront, lists all configured storefronts. With a storefront slug, returns real-time status for that storefront."},
+	addTool(s, &mcp.Tool{Name: "sync_status", Description: "Return sync status. Without a storefront, lists every storefront with its sync config: whether it is connected, whether its sign-in needs entering again, and whether this server cannot sync it. With a storefront slug, returns real-time status for that storefront."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in syncStatusInput) (*mcp.CallToolResult, syncStatusOutput, error) {
 			key := apiKey(ctx)
 			if in.Storefront == "" {

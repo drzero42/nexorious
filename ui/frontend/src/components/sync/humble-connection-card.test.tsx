@@ -38,13 +38,11 @@ function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   return mutateAsync;
 }
 
-function stubDisconnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
-  vi.spyOn(hooks, 'useDisconnectHumble').mockReturnValue({
+function stubDisconnect(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
+  vi.spyOn(hooks, 'useDisconnect').mockReturnValue({
     mutateAsync,
     isPending: false,
-  } as Partial<ReturnType<typeof hooks.useDisconnectHumble>> as ReturnType<
-    typeof hooks.useDisconnectHumble
-  >);
+  } as Partial<ReturnType<typeof hooks.useDisconnect>> as ReturnType<typeof hooks.useDisconnect>);
   return mutateAsync;
 }
 
@@ -54,13 +52,13 @@ describe('HumbleConnectionCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stubConnectHumble();
-    stubDisconnectHumble();
+    stubDisconnect();
   });
 
   it('renders not-configured state with session cookie form', () => {
     render(
       <HumbleConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -75,7 +73,7 @@ describe('HumbleConnectionCard', () => {
   it('renders humblebundle.com as an external link opening in a new tab', async () => {
     render(
       <HumbleConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -97,7 +95,7 @@ describe('HumbleConnectionCard', () => {
 
     render(
       <HumbleConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -132,7 +130,7 @@ describe('HumbleConnectionCard', () => {
 
     render(
       <HumbleConnectionCard
-        isConfigured={false}
+        connected={false}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,
@@ -156,7 +154,7 @@ describe('HumbleConnectionCard', () => {
   it('renders connected state with disconnect option', () => {
     render(
       <HumbleConnectionCard
-        isConfigured={true}
+        connected={true}
         credentialsError={false}
         onConnectionChange={mockOnConnectionChange}
       />,

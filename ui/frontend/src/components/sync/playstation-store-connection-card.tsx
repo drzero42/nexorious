@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useConfigurePlaystationStore, useDisconnectPlaystationStore } from '@/hooks';
+import { useConnectPlaystationStore, useDisconnect } from '@/hooks';
+import { SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
   ConnectSubmitButton,
@@ -15,6 +16,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  type ConnectionCardProps,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
@@ -30,19 +32,12 @@ const playstationStoreCredentialsSchema = z.object({
 
 type PlaystationStoreCredentialsForm = z.infer<typeof playstationStoreCredentialsSchema>;
 
-interface PlaystationStoreConnectionCardProps {
-  isConfigured: boolean;
-  credentialsError: boolean;
-  onlineId?: string;
-  onConnectionChange: () => void;
-}
-
 export function PlaystationStoreConnectionCard({
-  isConfigured,
+  connected,
   credentialsError,
-  onlineId,
+  account,
   onConnectionChange,
-}: PlaystationStoreConnectionCardProps) {
+}: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const {
     register,
@@ -52,15 +47,15 @@ export function PlaystationStoreConnectionCard({
     resolver: zodResolver(playstationStoreCredentialsSchema),
   });
 
-  const configureMutation = useConfigurePlaystationStore();
-  const disconnectMutation = useDisconnectPlaystationStore();
+  const connectMutation = useConnectPlaystationStore();
+  const disconnectMutation = useDisconnect(SyncStorefront.PLAYSTATION_STORE);
 
-  const isConfiguring = configureMutation.isPending;
+  const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: PlaystationStoreCredentialsForm) => {
     try {
-      await configureMutation.mutateAsync(data.npssoToken);
+      await connectMutation.mutateAsync(data.npssoToken);
       toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
@@ -79,7 +74,7 @@ export function PlaystationStoreConnectionCard({
   };
 
   // Show form if not configured OR credentials error (e.g. token expired)
-  const showForm = !isConfigured || credentialsError;
+  const showForm = !connected || credentialsError;
   const markup = helpMarkup();
   const npssoTokenField = register('npssoToken');
 
@@ -89,7 +84,7 @@ export function PlaystationStoreConnectionCard({
         <div>
           <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
-            {isConfigured
+            {connected
               ? t('connection.connectedDescription', { service: SERVICE })
               : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
@@ -113,7 +108,7 @@ export function PlaystationStoreConnectionCard({
                   type="password"
                   placeholder={t('cards.psn.tokenPlaceholder')}
                   {...npssoTokenField}
-                  disabled={isConfiguring}
+                  disabled={isConnecting}
                 />
                 {errors.npssoToken && (
                   <p className="text-sm text-destructive">{errors.npssoToken.message}</p>
@@ -145,7 +140,7 @@ export function PlaystationStoreConnectionCard({
               </div>
 
               <ConnectSubmitButton
-                isPending={isConfiguring}
+                isPending={isConnecting}
                 idleLabel={
                   credentialsError ? t('connection.reconfigure') : t('cards.psn.configure')
                 }
@@ -157,7 +152,7 @@ export function PlaystationStoreConnectionCard({
           </div>
         ) : (
           <div className="space-y-4">
-            <ConnectedSummary name={onlineId} />
+            <ConnectedSummary name={account || undefined} />
             <DisconnectDialog
               serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}

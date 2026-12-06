@@ -21,15 +21,6 @@ var (
 	ErrGOGSignInFailed = errors.New("gog: sign-in failed")
 )
 
-// GOGSignInURL is the GOG login page whose redirect carries the code
-// ConnectGOG takes; empty when there is no GOG client.
-func (c *Connections) GOGSignInURL() string {
-	if c.clients.GOG == nil {
-		return ""
-	}
-	return c.clients.GOG.BuildAuthURL()
-}
-
 // ConnectGOG exchanges a GOG authorization code, bare or inside the login
 // redirect URL, for tokens and stores the refresh token as the user's GOG
 // Connection. It returns the GOG username.

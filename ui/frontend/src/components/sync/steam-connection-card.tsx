@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -7,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
-import { useVerifySteamCredentials, useDisconnectSteam } from '@/hooks';
+import { useConnectSteam, useDisconnect } from '@/hooks';
+import { SyncStorefront } from '@/types';
+import { ApiErrorException } from '@/api/client';
 import { i18n } from '@/i18n';
 import {
   CodeHelpAccordion,
@@ -16,6 +17,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  type ConnectionCardProps,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
@@ -42,35 +44,25 @@ type SteamCredentialsForm = z.infer<typeof steamCredentialsSchema>;
 const STEAM_ID_EXAMPLE = '76561198012345678';
 const API_KEY_MASK = '*'.repeat(32);
 
-// Verification failure codes the server returns, each with its own message.
-const STEAM_VERIFY_ERRORS = [
-  'invalid_api_key',
-  'invalid_steam_id',
-  'private_profile',
-  'rate_limited',
-  'network_error',
-] as const;
+// The refusal codes that mark the form field that was wrong; any other
+// refusal is shown as a toast.
+const FIELD_ERRORS = {
+  invalid_steam_id: 'steamId',
+  invalid_steam_api_key: 'webApiKey',
+} as const;
 
-function isSteamVerifyError(code: string): code is (typeof STEAM_VERIFY_ERRORS)[number] {
-  return (STEAM_VERIFY_ERRORS as readonly string[]).includes(code);
-}
-
-interface SteamConnectionCardProps {
-  isConfigured: boolean;
-  /** From the sync config, the one source of the flag on the page. */
-  credentialsError: boolean;
-  steamUsername?: string;
-  onConnectionChange: () => void;
+function fieldOf(err: unknown): (typeof FIELD_ERRORS)[keyof typeof FIELD_ERRORS] | undefined {
+  if (!(err instanceof ApiErrorException) || !err.code) return undefined;
+  return FIELD_ERRORS[err.code as keyof typeof FIELD_ERRORS];
 }
 
 export function SteamConnectionCard({
-  isConfigured,
+  connected,
   credentialsError,
-  steamUsername,
+  account,
   onConnectionChange,
-}: SteamConnectionCardProps) {
+}: ConnectionCardProps) {
   const { t } = useTranslation('sync');
-  const [verifiedUsername, setVerifiedUsername] = useState<string | null>(null);
 
   const {
     register,
@@ -81,44 +73,29 @@ export function SteamConnectionCard({
     resolver: zodResolver(steamCredentialsSchema),
   });
 
-  const verifyMutation = useVerifySteamCredentials();
-  const disconnectMutation = useDisconnectSteam();
+  const connectMutation = useConnectSteam();
+  const disconnectMutation = useDisconnect(SyncStorefront.STEAM);
 
-  const isVerifying = verifyMutation.isPending;
+  const isConnecting = connectMutation.isPending;
   const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: SteamCredentialsForm) => {
     try {
-      // First verify credentials with Steam API
-      const result = await verifyMutation.mutateAsync({
+      // The server verifies the sign-in with Steam and stores it.
+      await connectMutation.mutateAsync({
         steamId: data.steamId,
         webApiKey: data.webApiKey,
       });
-
-      if (!result.valid) {
-        const errorMessage =
-          result.error && isSteamVerifyError(result.error)
-            ? t(`cards.steam.verifyError.${result.error}`)
-            : t('cards.steam.verificationFailed');
-
-        if (result.error === 'invalid_steam_id') {
-          setError('steamId', { message: errorMessage });
-        } else if (result.error === 'invalid_api_key') {
-          setError('webApiKey', { message: errorMessage });
-        } else {
-          toast.error(errorMessage);
-        }
-        return;
-      }
-
-      setVerifiedUsername(result.steamUsername);
-
-      // Credentials are persisted server-side by the verify step (into the
-      // encrypted user_sync_configs blob); no client-side profile write needed.
       toast.success(t('connection.connectedToast', { service: SERVICE }));
       onConnectionChange();
     } catch (err) {
-      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
+      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
+      const field = fieldOf(err);
+      if (field) {
+        setError(field, { message });
+      } else {
+        toast.error(message);
+      }
     }
   };
 
@@ -142,16 +119,16 @@ export function SteamConnectionCard({
         <div>
           <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
-            {isConfigured
+            {connected
               ? t('connection.connectedDescription', { service: SERVICE })
               : t('connection.connectDescription', { service: SERVICE })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {isConfigured && !credentialsError ? (
+        {connected && !credentialsError ? (
           <div className="space-y-4">
-            <ConnectedSummary name={steamUsername || verifiedUsername || undefined} />
+            <ConnectedSummary name={account || undefined} />
             <DisconnectDialog
               serviceLabel={SERVICE}
               isDisconnecting={isDisconnecting}
@@ -173,7 +150,7 @@ export function SteamConnectionCard({
                   id="steamId"
                   placeholder={STEAM_ID_EXAMPLE}
                   {...steamIdField}
-                  disabled={isVerifying}
+                  disabled={isConnecting}
                 />
                 {errors.steamId && (
                   <p className="text-sm text-destructive">{errors.steamId.message}</p>
@@ -222,7 +199,7 @@ export function SteamConnectionCard({
                   type="password"
                   placeholder={API_KEY_MASK}
                   {...webApiKeyField}
-                  disabled={isVerifying}
+                  disabled={isConnecting}
                 />
                 {errors.webApiKey && (
                   <p className="text-sm text-destructive">{errors.webApiKey.message}</p>
@@ -253,7 +230,7 @@ export function SteamConnectionCard({
               </div>
 
               <ConnectSubmitButton
-                isPending={isVerifying}
+                isPending={isConnecting}
                 idleLabel={
                   credentialsError ? t('connection.reconfigure') : t('cards.steam.verifyAndConnect')
                 }

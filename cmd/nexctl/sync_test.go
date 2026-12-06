@@ -22,8 +22,9 @@ func syncConfigsHandler(t *testing.T) http.HandlerFunc {
 					"storefront":        "steam",
 					"frequency":         "daily",
 					"last_synced_at":    lastSynced,
-					"is_configured":     true,
+					"connected":         true,
 					"credentials_error": true,
+					"disabled":          false,
 					"created_at":        "2026-01-01T00:00:00Z",
 					"updated_at":        "2026-06-01T00:00:00Z",
 				},
@@ -33,7 +34,8 @@ func syncConfigsHandler(t *testing.T) http.HandlerFunc {
 					"storefront":     "gog",
 					"frequency":      "weekly",
 					"last_synced_at": nil,
-					"is_configured":  false,
+					"connected":      false,
+					"disabled":       true,
 					"created_at":     "2026-01-01T00:00:00Z",
 					"updated_at":     "2026-01-01T00:00:00Z",
 				},
@@ -61,24 +63,24 @@ func TestSyncStatusTable(t *testing.T) {
 
 	got := out.String()
 	// Header row
-	if !strings.Contains(got, "STOREFRONT") || !strings.Contains(got, "CONFIGURED") ||
+	if !strings.Contains(got, "STOREFRONT") || !strings.Contains(got, "CONNECTED") ||
 		!strings.Contains(got, "FREQUENCY") || !strings.Contains(got, "LAST-SYNCED") {
 		t.Errorf("missing header columns: %s", got)
 	}
-	// steam row: configured yes, daily, date
+	// steam row: connected yes, daily, date
 	if !strings.Contains(got, "steam") || !strings.Contains(got, "yes") || !strings.Contains(got, "daily") {
 		t.Errorf("steam row missing or wrong: %s", got)
 	}
-	// gog row: configured no, weekly, never (nil last_synced_at)
+	// gog row: connected no, weekly, never (nil last_synced_at)
 	if !strings.Contains(got, "gog") || !strings.Contains(got, "no") || !strings.Contains(got, "never") {
 		t.Errorf("gog row missing 'never': %s", got)
 	}
-	// The credentials error is the last column, so the others keep their
-	// position; a server that does not send it reads as not flagged.
+	// The credentials error and disabled are the last columns, so the others
+	// keep their position; a server that does not send a flag reads as unset.
 	wantRows := map[string][]string{
-		"STOREFRONT": {"STOREFRONT", "CONFIGURED", "FREQUENCY", "LAST-SYNCED", "CREDENTIALS-ERROR"},
-		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes"},
-		"gog":        {"gog", "no", "weekly", "never", "no"},
+		"STOREFRONT": {"STOREFRONT", "CONNECTED", "FREQUENCY", "LAST-SYNCED", "CREDENTIALS-ERROR", "DISABLED"},
+		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes", "no"},
+		"gog":        {"gog", "no", "weekly", "never", "no", "yes"},
 	}
 	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
 		fields := strings.Fields(line)

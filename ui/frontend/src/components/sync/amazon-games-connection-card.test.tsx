@@ -27,10 +27,11 @@ const createWrapper = () => {
   return Wrapper;
 };
 
-function stubConnection(data: Partial<ReturnType<typeof hooks.useAmazonGamesConnection>['data']>) {
-  vi.spyOn(hooks, 'useAmazonGamesConnection').mockReturnValue({
-    data: { connected: false, disabled: false, ...data },
-  } as ReturnType<typeof hooks.useAmazonGamesConnection>);
+// The page's connection state, which the store page passes to every card.
+let pageState: { account?: string; disabled: boolean } = { disabled: false };
+
+function stubConnection(data: { connected?: boolean; disabled?: boolean; username?: string }) {
+  pageState = { disabled: data.disabled ?? false, account: data.username };
 }
 
 function stubStart(
@@ -47,7 +48,14 @@ function stubStart(
   return mutateAsync;
 }
 
-function stubConnect(mutateAsync = vi.fn().mockResolvedValue({ username: 'Ama' })) {
+function stubConnect(
+  mutateAsync = vi.fn().mockResolvedValue({
+    connected: true,
+    credentialsError: false,
+    account: 'Ama',
+    disabled: false,
+  }),
+) {
   vi.spyOn(hooks, 'useConnectAmazonGames').mockReturnValue({
     mutateAsync,
     isPending: false,
@@ -58,12 +66,10 @@ function stubConnect(mutateAsync = vi.fn().mockResolvedValue({ username: 'Ama' }
 }
 
 function stubDisconnect(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
-  vi.spyOn(hooks, 'useDisconnectAmazonGames').mockReturnValue({
+  vi.spyOn(hooks, 'useDisconnect').mockReturnValue({
     mutateAsync,
     isPending: false,
-  } as Partial<ReturnType<typeof hooks.useDisconnectAmazonGames>> as ReturnType<
-    typeof hooks.useDisconnectAmazonGames
-  >);
+  } as Partial<ReturnType<typeof hooks.useDisconnect>> as ReturnType<typeof hooks.useDisconnect>);
   return mutateAsync;
 }
 
@@ -74,6 +80,7 @@ describe('AmazonGamesConnectionCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    pageState = { disabled: false };
     stubConnection({});
     stubStart();
     stubConnect();
@@ -86,7 +93,8 @@ describe('AmazonGamesConnectionCard', () => {
     const connect = stubConnect();
     render(
       <AmazonGamesConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,
@@ -118,7 +126,8 @@ describe('AmazonGamesConnectionCard', () => {
     const connect = stubConnect();
     render(
       <AmazonGamesConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,
@@ -145,7 +154,8 @@ describe('AmazonGamesConnectionCard', () => {
     stubConnect(vi.fn().mockRejectedValue(new Error('this Amazon sign-in has expired')));
     render(
       <AmazonGamesConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,
@@ -175,7 +185,8 @@ describe('AmazonGamesConnectionCard', () => {
     const connect = stubConnect();
     render(
       <AmazonGamesConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,
@@ -202,7 +213,8 @@ describe('AmazonGamesConnectionCard', () => {
     stubConnection({ connected: true, username: 'Ama' });
     render(
       <AmazonGamesConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,
@@ -220,7 +232,8 @@ describe('AmazonGamesConnectionCard', () => {
     stubConnection({ connected: true, username: 'Ama' });
     render(
       <AmazonGamesConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={true}
         onConnectionChange={onConnectionChange}
       />,
@@ -237,10 +250,11 @@ describe('AmazonGamesConnectionCard', () => {
   // Without nile nothing can sign in, but a sign-in stored earlier must still
   // be removable from the page.
   it('keeps Disconnect for a stored sign-in when the server has no nile', () => {
-    stubConnection({ connected: true, disabled: true, reason: 'nile_not_installed' });
+    stubConnection({ connected: true, disabled: true });
     render(
       <AmazonGamesConnectionCard
-        isConfigured={true}
+        {...pageState}
+        connected={true}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,
@@ -253,10 +267,11 @@ describe('AmazonGamesConnectionCard', () => {
   });
 
   it('explains when the server has no nile', () => {
-    stubConnection({ disabled: true, reason: 'nile_not_installed' });
+    stubConnection({ disabled: true });
     render(
       <AmazonGamesConnectionCard
-        isConfigured={false}
+        {...pageState}
+        connected={false}
         credentialsError={false}
         onConnectionChange={onConnectionChange}
       />,

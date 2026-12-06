@@ -11,13 +11,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info, Loader2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import {
-  useAmazonGamesConnection,
-  useConnectAmazonGames,
-  useDisconnectAmazonGames,
-  useStartAmazonGamesLogin,
-} from '@/hooks';
-import type { AmazonGamesLoginResponse } from '@/types';
+import { useConnectAmazonGames, useDisconnect, useStartAmazonGamesLogin } from '@/hooks';
+import { SyncStorefront, type AmazonGamesLoginResponse } from '@/types';
 import {
   CodeHelpAccordion,
   ConnectSubmitButton,
@@ -25,6 +20,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  type ConnectionCardProps,
 } from './connection';
 import { errorText } from '@/api/error-text';
 
@@ -45,23 +41,22 @@ type AmazonRedirectForm = z.infer<typeof amazonRedirectSchema>;
 // Placeholder showing the address's shape, not words.
 const REDIRECT_URL_EXAMPLE = 'amazon.com/?…authorization_code=…';
 
-interface AmazonGamesConnectionCardProps {
-  isConfigured: boolean;
-  /** From the sync config, the one source of the flag on the page. */
-  credentialsError: boolean;
-  onConnectionChange: () => void;
+interface AmazonGamesConnectionCardProps extends ConnectionCardProps {
+  /** This server cannot sign in to or sync Amazon Games (no nile). */
+  disabled: boolean;
 }
 
 export function AmazonGamesConnectionCard({
-  isConfigured,
+  connected,
   credentialsError,
+  account,
+  disabled,
   onConnectionChange,
 }: AmazonGamesConnectionCardProps) {
   const { t } = useTranslation('sync');
-  const { data: connection } = useAmazonGamesConnection();
   const startMutation = useStartAmazonGamesLogin();
   const connectMutation = useConnectAmazonGames();
-  const disconnectMutation = useDisconnectAmazonGames();
+  const disconnectMutation = useDisconnect(SyncStorefront.AMAZON_GAMES);
   const [login, setLogin] = useState<AmazonGamesLoginResponse | null>(null);
 
   const {
@@ -75,7 +70,6 @@ export function AmazonGamesConnectionCard({
   });
 
   const isConnecting = connectMutation.isPending;
-  const isDisabled = connection?.disabled === true;
 
   const handleStart = async () => {
     try {
@@ -94,8 +88,8 @@ export function AmazonGamesConnectionCard({
         redirectUrl: data.redirectUrl,
       });
       toast.success(
-        result.username
-          ? t('connection.connectedAsToast', { service: SERVICE, name: result.username })
+        result.account
+          ? t('connection.connectedAsToast', { service: SERVICE, name: result.account })
           : t('connection.connectedShortToast', { service: SERVICE }),
       );
       setLogin(null);
@@ -151,24 +145,24 @@ export function AmazonGamesConnectionCard({
         <div>
           <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
           <CardDescription>
-            {isConfigured
+            {connected
               ? t('connection.connectedDescription', { service: SERVICE_SHORT })
               : t('cards.amazon.connectDescription')}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {isDisabled ? (
+        {disabled ? (
           <div className="space-y-4">
             <Alert>
               <Info className="h-4 w-4" />
               <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
             </Alert>
-            {connection?.connected && disconnect}
+            {connected && disconnect}
           </div>
-        ) : isConfigured && !credentialsError ? (
+        ) : connected && !credentialsError ? (
           <div className="space-y-4">
-            <ConnectedSummary name={connection?.username} />
+            <ConnectedSummary name={account || undefined} />
             {playtimeNote}
             {disconnect}
           </div>
@@ -257,7 +251,7 @@ export function AmazonGamesConnectionCard({
                 </Button>
               </form>
             )}
-            {credentialsError && connection?.connected && disconnect}
+            {credentialsError && connected && disconnect}
           </div>
         )}
       </CardContent>

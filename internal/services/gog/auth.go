@@ -82,19 +82,6 @@ func ParseAuthCode(input string) (string, error) {
 	return code, nil
 }
 
-// BuildAuthURL returns the GOG OAuth login URL. The user opens this in a
-// browser, logs in, and the resulting redirect URL contains an auth code to
-// paste back into the application.
-func (c *Client) BuildAuthURL() string {
-	params := url.Values{
-		"client_id":     {clientID},
-		"redirect_uri":  {redirectURI},
-		"response_type": {"code"},
-		"layout":        {"client2"},
-	}
-	return c.authBase + "/auth?" + params.Encode()
-}
-
 // ExchangeCode exchanges a GOG authorization code for access and refresh
 // tokens, then fetches the account username from /userData.json.
 func (c *Client) ExchangeCode(ctx context.Context, code string) (*TokenResponse, error) {

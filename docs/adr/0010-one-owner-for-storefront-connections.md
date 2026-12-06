@@ -34,7 +34,7 @@ The ownership is now a test (`internal/storefront/guard_test.go`):
 
 - No non-test Go file outside the module has a string literal naming `storefront_credentials`. Struct tags are skipped. The one exception was `flagCredentialsError` in `internal/worker/tasks`, the health write above; it is gone (see the third update).
 - The module links neither `internal/api`, `internal/worker/tasks` nor `internal/joblifecycle`.
-- Not covered: reads of the model field `StorefrontCredentials` (the config handlers use it for `is_configured`, the sync dispatch passes the row to the adapter factory), test fixtures, migrations, and deletes of whole `user_sync_configs` rows (admin reset, user removal).
+- Not covered: reads of the model field `StorefrontCredentials` (the config handlers use it for `connected`, the sync dispatch passes the row to the adapter factory), test fixtures, migrations, and deletes of whole `user_sync_configs` rows (admin reset, user removal).
 
 ## Update: health moved in (#1410)
 

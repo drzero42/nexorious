@@ -791,7 +791,7 @@ func TestMCPSyncStatus(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"configs": []map[string]any{
 				{"id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", "storefront": "steam",
-					"frequency": "daily", "is_configured": true,
+					"frequency": "daily", "connected": true,
 					"created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"},
 			},
 			"total": 1,

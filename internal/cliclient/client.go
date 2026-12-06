@@ -968,12 +968,15 @@ type SyncConfig struct {
 	Storefront   string  `json:"storefront"`
 	Frequency    string  `json:"frequency"`
 	LastSyncedAt *string `json:"last_synced_at"`
-	IsConfigured bool    `json:"is_configured"`
+	// Connected: a sign-in is stored, also when the storefront is disabled.
+	Connected bool `json:"connected"`
 	// CredentialsError: a sync flagged the stored sign-in, or it does not
-	// decrypt. False from a server that does not send it.
-	CredentialsError bool   `json:"credentials_error"`
-	CreatedAt        string `json:"created_at"`
-	UpdatedAt        string `json:"updated_at"`
+	// decrypt.
+	CredentialsError bool `json:"credentials_error"`
+	// Disabled: the server cannot sign in to or sync the storefront.
+	Disabled  bool   `json:"disabled"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
 }
 
 // SyncStatus is the real-time sync state for a single storefront, returned by
@@ -1045,12 +1048,27 @@ func (c *Client) TriggerSync(ctx context.Context, key, storefront string) (*Sync
 	return &out, nil
 }
 
-// ConnectStorefront configures the connection credentials for a storefront.
-// The response shape varies per storefront, so it is returned as a raw map.
-func (c *Client) ConnectStorefront(ctx context.Context, key, storefront string, body map[string]string) (map[string]any, error) {
-	var out map[string]any
+// Connection is a storefront Connection as GET /api/sync/:storefront/connection
+// and a successful connect answer it, the same for every storefront.
+type Connection struct {
+	// Connected: a sign-in is stored, also when the storefront is disabled.
+	Connected bool `json:"connected"`
+	// CredentialsError: the stored sign-in does not decrypt, or a sync
+	// flagged it.
+	CredentialsError bool `json:"credentials_error"`
+	// Account is the account's display name; empty where the storefront
+	// stores none, and when disabled.
+	Account string `json:"account"`
+	// Disabled: the server cannot sign in to or sync the storefront.
+	Disabled bool `json:"disabled"`
+}
+
+// ConnectStorefront configures the connection credentials for a storefront
+// and returns the Connection the server answers with.
+func (c *Client) ConnectStorefront(ctx context.Context, key, storefront string, body map[string]string) (Connection, error) {
+	var out Connection
 	if err := c.doBearer(ctx, http.MethodPut, "/api/sync/"+url.PathEscape(storefront)+"/connection", key, body, &out); err != nil {
-		return nil, err
+		return Connection{}, err
 	}
 	return out, nil
 }

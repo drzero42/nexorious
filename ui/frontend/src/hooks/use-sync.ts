@@ -12,17 +12,8 @@ import type {
   SyncConfigUpdateData,
   SyncStatus,
   ManualSyncResponse,
-  SteamVerifyResponse,
-  SteamConnectionData,
-  EpicGamesStoreConnectResponse,
-  EpicGamesStoreConnectionResponse,
-  GOGConnectResponse,
-  GOGConnectionResponse,
-  PlaystationStoreStatusResponse,
-  HumbleStatusResponse,
+  StorefrontConnection,
   AmazonGamesLoginResponse,
-  AmazonGamesConnectResponse,
-  AmazonGamesConnectionResponse,
 } from '@/types';
 
 // Query Keys
@@ -33,12 +24,7 @@ export const syncKeys = {
   config: (platform: SyncStorefront) => [...syncKeys.configs(), platform] as const,
   statuses: () => [...syncKeys.all, 'statuses'] as const,
   status: (platform: SyncStorefront) => [...syncKeys.statuses(), platform] as const,
-  steamConnection: () => [...syncKeys.all, 'steamConnection'] as const,
-  epicGamesStoreConnection: () => [...syncKeys.all, 'epicGamesStoreConnection'] as const,
-  gogConnection: () => [...syncKeys.all, 'gogConnection'] as const,
-  playstationStoreStatus: () => [...syncKeys.all, 'playstationStoreStatus'] as const,
-  humbleStatus: () => [...syncKeys.all, 'humbleStatus'] as const,
-  amazonGamesConnection: () => [...syncKeys.all, 'amazonGamesConnection'] as const,
+  connection: (storefront: SyncStorefront) => [...syncKeys.all, 'connection', storefront] as const,
   externalGames: (platform: SyncStorefront) =>
     [...syncKeys.all, 'external-games', platform] as const,
 };
@@ -77,28 +63,13 @@ export function useSyncStatus(platform: SyncStorefront) {
 }
 
 /**
- * Each store page's own connection-status query, refetched with the configs.
- */
-const connectionStatusKeys: Partial<Record<SyncStorefront, readonly unknown[]>> = {
-  [SyncStorefront.STEAM]: syncKeys.steamConnection(),
-  [SyncStorefront.EPIC_GAMES_STORE]: syncKeys.epicGamesStoreConnection(),
-  [SyncStorefront.GOG]: syncKeys.gogConnection(),
-  [SyncStorefront.PLAYSTATION_STORE]: syncKeys.playstationStoreStatus(),
-  [SyncStorefront.HUMBLE]: syncKeys.humbleStatus(),
-  [SyncStorefront.AMAZON_GAMES]: syncKeys.amazonGamesConnection(),
-};
-
-/**
  * Refetches what shows a store's connection: the sync configs (the list and
  * every store's own, which carry the credentials error) and the store's
  * connection status.
  */
 function refreshConnectionState(queryClient: QueryClient, platform: SyncStorefront) {
   queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-  const queryKey = connectionStatusKeys[platform];
-  if (queryKey) {
-    queryClient.invalidateQueries({ queryKey });
-  }
+  queryClient.invalidateQueries({ queryKey: syncKeys.connection(platform) });
 }
 
 /**
@@ -206,35 +177,93 @@ export function useTriggerSync() {
   });
 }
 
-export function useVerifySteamCredentials() {
-  return useMutation<SteamVerifyResponse, Error, { steamId: string; webApiKey: string }>({
-    mutationFn: ({ steamId, webApiKey }) => syncApi.verifySteamCredentials(steamId, webApiKey),
-  });
-}
-
-export function useDisconnectSteam() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error, void>({
-    mutationFn: () => syncApi.disconnectSteam(),
-    onSuccess: () => {
-      // Invalidate all sync-related queries
-      queryClient.invalidateQueries({ queryKey: syncKeys.all });
-    },
-  });
-}
-
 /**
- * Returns connected state, credentialsError flag, and username.
+ * A storefront's connection status, the same for every storefront: whether a
+ * sign-in is stored, its credentials error, the account's name, and whether
+ * this server cannot sync the storefront.
  */
-export function useSteamConnection(options?: { enabled?: boolean }) {
-  return useQuery<SteamConnectionData, Error>({
-    queryKey: syncKeys.steamConnection(),
-    queryFn: syncApi.getSteamConnection,
+export function useConnection(storefront: SyncStorefront, options?: { enabled?: boolean }) {
+  return useQuery<StorefrontConnection, Error>({
+    queryKey: syncKeys.connection(storefront),
+    queryFn: () => syncApi.getConnection(storefront),
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,
     enabled: options?.enabled,
   });
+}
+
+/**
+ * A mutation that changes a store's connection; on success it refetches the
+ * store's connection state (see refreshConnectionState).
+ */
+function useConnectionMutation<TResult, TVariables>(
+  storefront: SyncStorefront,
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<TResult, Error, TVariables>({
+    mutationFn,
+    onSuccess: () => refreshConnectionState(queryClient, storefront),
+  });
+}
+
+export function useConnectSteam() {
+  return useConnectionMutation(
+    SyncStorefront.STEAM,
+    ({ steamId, webApiKey }: { steamId: string; webApiKey: string }) =>
+      syncApi.connectSteam(steamId, webApiKey),
+  );
+}
+
+export function useConnectPlaystationStore() {
+  return useConnectionMutation(SyncStorefront.PLAYSTATION_STORE, (npssoToken: string) =>
+    syncApi.connectPlaystationStore(npssoToken),
+  );
+}
+
+export function useConnectEpicGamesStore() {
+  return useConnectionMutation(SyncStorefront.EPIC_GAMES_STORE, (authCode: string) =>
+    syncApi.connectEpicGamesStore(authCode),
+  );
+}
+
+export function useConnectGOG() {
+  return useConnectionMutation(SyncStorefront.GOG, (authCode: string) =>
+    syncApi.connectGOG(authCode),
+  );
+}
+
+export function useConnectHumble() {
+  return useConnectionMutation(SyncStorefront.HUMBLE, (sessionCookie: string) =>
+    syncApi.connectHumble(sessionCookie),
+  );
+}
+
+/**
+ * Starts an Amazon sign-in; returns the URL to open and the attempt id.
+ */
+export function useStartAmazonGamesLogin() {
+  return useMutation<AmazonGamesLoginResponse, Error>({
+    mutationFn: () => syncApi.startAmazonGamesLogin(),
+  });
+}
+
+/**
+ * Finishes an Amazon sign-in.
+ */
+export function useConnectAmazonGames() {
+  return useConnectionMutation(
+    SyncStorefront.AMAZON_GAMES,
+    ({ attemptId, redirectUrl }: { attemptId: string; redirectUrl: string }) =>
+      syncApi.connectAmazonGames(attemptId, redirectUrl),
+  );
+}
+
+/**
+ * Removes a store's stored sign-in.
+ */
+export function useDisconnect(storefront: SyncStorefront) {
+  return useConnectionMutation(storefront, () => syncApi.disconnect(storefront));
 }
 
 export function useResetSyncData() {
@@ -247,274 +276,6 @@ export function useResetSyncData() {
       queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
       queryClient.invalidateQueries({ queryKey: syncKeys.config(platform) });
       queryClient.invalidateQueries({ queryKey: syncKeys.status(platform) });
-    },
-  });
-}
-
-// Epic Auth Hooks
-
-/**
- * Tells the UI whether Epic sync is disabled server-side, connected, or
- * simply not configured.
- */
-export function useEpicGamesStoreConnection(options?: { enabled?: boolean }) {
-  return useQuery<EpicGamesStoreConnectionResponse, Error>({
-    queryKey: syncKeys.epicGamesStoreConnection(),
-    queryFn: syncApi.getEpicGamesStoreConnection,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
-    enabled: options?.enabled,
-  });
-}
-
-/**
- * On success, refreshes connection status and the user's sync configs.
- */
-export function useConnectEpicGamesStore() {
-  const queryClient = useQueryClient();
-
-  return useMutation<EpicGamesStoreConnectResponse, Error, string>({
-    mutationFn: (authCode: string) => syncApi.connectEpicGamesStore(authCode),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.EPIC_GAMES_STORE) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.epicGamesStoreConnection() });
-    },
-  });
-}
-
-/**
- * Invalidates all Epic-related queries on success.
- */
-export function useDisconnectEpicGamesStore() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error>({
-    mutationFn: syncApi.disconnectEpicGamesStore,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.EPIC_GAMES_STORE) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.epicGamesStoreConnection() });
-    },
-    onError: (error) => {
-      console.error('Failed to disconnect Epic:', error);
-    },
-  });
-}
-
-// Amazon Games Auth Hooks
-
-/**
- * Tells the UI whether Amazon Games sync is disabled server-side (nile not
- * installed), connected, or simply not configured.
- */
-export function useAmazonGamesConnection(options?: { enabled?: boolean }) {
-  return useQuery<AmazonGamesConnectionResponse, Error>({
-    queryKey: syncKeys.amazonGamesConnection(),
-    queryFn: syncApi.getAmazonGamesConnection,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
-    enabled: options?.enabled,
-  });
-}
-
-/**
- * Starts an Amazon sign-in; returns the URL to open and the attempt id.
- */
-export function useStartAmazonGamesLogin() {
-  return useMutation<AmazonGamesLoginResponse, Error>({
-    mutationFn: syncApi.startAmazonGamesLogin,
-  });
-}
-
-/**
- * Finishes an Amazon sign-in. On success, refreshes connection status and the
- * user's sync configs.
- */
-export function useConnectAmazonGames() {
-  const queryClient = useQueryClient();
-
-  return useMutation<AmazonGamesConnectResponse, Error, { attemptId: string; redirectUrl: string }>(
-    {
-      mutationFn: ({ attemptId, redirectUrl }) =>
-        syncApi.connectAmazonGames(attemptId, redirectUrl),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-        queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.AMAZON_GAMES) });
-        queryClient.invalidateQueries({ queryKey: syncKeys.amazonGamesConnection() });
-      },
-    },
-  );
-}
-
-/**
- * Invalidates all Amazon Games queries on success.
- */
-export function useDisconnectAmazonGames() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error>({
-    mutationFn: syncApi.disconnectAmazonGames,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.AMAZON_GAMES) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.amazonGamesConnection() });
-    },
-    onError: (error) => {
-      console.error('Failed to disconnect Amazon Games:', error);
-    },
-  });
-}
-
-// GOG Auth Hooks
-
-export function useGOGConnection(options?: { enabled?: boolean }) {
-  return useQuery<GOGConnectionResponse, Error>({
-    queryKey: syncKeys.gogConnection(),
-    queryFn: syncApi.getGOGConnection,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
-    enabled: options?.enabled,
-  });
-}
-
-export function useConnectGOG() {
-  const queryClient = useQueryClient();
-
-  return useMutation<GOGConnectResponse, Error, string>({
-    mutationFn: (authCode: string) => syncApi.connectGOG(authCode),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.GOG) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.gogConnection() });
-    },
-  });
-}
-
-export function useDisconnectGOG() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error>({
-    mutationFn: syncApi.disconnectGOG,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.GOG) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.gogConnection() });
-    },
-    onError: (error) => {
-      console.error('Failed to disconnect GOG:', error);
-    },
-  });
-}
-
-// PSN Auth Hooks
-
-/**
- * Invalidates sync configs and PSN status on success.
- */
-export function useConfigurePlaystationStore() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error, string>({
-    mutationFn: (npssoToken: string) => syncApi.configurePlaystationStore(npssoToken),
-    onSuccess: () => {
-      // Invalidate sync configs to refresh connection status
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({
-        queryKey: syncKeys.config(SyncStorefront.PLAYSTATION_STORE),
-      });
-      queryClient.invalidateQueries({ queryKey: syncKeys.playstationStoreStatus() });
-    },
-    onError: (error) => {
-      console.error('Failed to configure PSN:', error);
-    },
-  });
-}
-
-/**
- * Cached for 5 minutes.
- */
-export function usePlaystationStoreStatus(options?: { enabled?: boolean }) {
-  return useQuery<PlaystationStoreStatusResponse, Error>({
-    queryKey: syncKeys.playstationStoreStatus(),
-    queryFn: syncApi.getPlaystationStoreStatus,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    refetchOnWindowFocus: true,
-    enabled: options?.enabled,
-  });
-}
-
-/**
- * Invalidates all PSN-related queries on success.
- */
-export function useDisconnectPlaystationStore() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error>({
-    mutationFn: syncApi.disconnectPlaystationStore,
-    onSuccess: () => {
-      // Invalidate all PSN-related queries
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({
-        queryKey: syncKeys.config(SyncStorefront.PLAYSTATION_STORE),
-      });
-      queryClient.invalidateQueries({ queryKey: syncKeys.playstationStoreStatus() });
-    },
-    onError: (error) => {
-      console.error('Failed to disconnect PSN:', error);
-    },
-  });
-}
-
-// Humble Bundle Auth Hooks
-
-/**
- * Connect Humble Bundle. Invalidates sync configs and Humble status on success.
- */
-export function useConnectHumble() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error, string>({
-    mutationFn: (sessionCookie: string) => syncApi.connectHumble(sessionCookie),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.HUMBLE) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.humbleStatus() });
-    },
-    onError: (error) => {
-      console.error('Failed to connect Humble Bundle:', error);
-    },
-  });
-}
-
-/**
- * Humble Bundle connection status. Cached for 5 minutes.
- */
-export function useHumbleStatus(options?: { enabled?: boolean }) {
-  return useQuery<HumbleStatusResponse, Error>({
-    queryKey: syncKeys.humbleStatus(),
-    queryFn: syncApi.getHumbleStatus,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: true,
-    enabled: options?.enabled,
-  });
-}
-
-/**
- * Disconnect Humble Bundle. Invalidates all Humble-related queries on success.
- */
-export function useDisconnectHumble() {
-  const queryClient = useQueryClient();
-
-  return useMutation<void, Error>({
-    mutationFn: syncApi.disconnectHumble,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
-      queryClient.invalidateQueries({ queryKey: syncKeys.config(SyncStorefront.HUMBLE) });
-      queryClient.invalidateQueries({ queryKey: syncKeys.humbleStatus() });
-    },
-    onError: (error) => {
-      console.error('Failed to disconnect Humble Bundle:', error);
     },
   });
 }

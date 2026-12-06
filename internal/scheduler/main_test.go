@@ -20,6 +20,8 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/scheduler"
+	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -119,4 +121,15 @@ func newTestLC(t *testing.T) *joblifecycle.Module {
 	lc := joblifecycle.New(testDB, rc)
 	tasks.RegisterLifecycleKinds(lc)
 	return lc
+}
+
+// newCheckPendingSyncsWorker is the scheduled-sync worker over testDB. Its
+// Connections has no storefront clients, so Epic Games Store and Amazon
+// Games are disabled; it never decrypts, so it needs no encrypter.
+func newCheckPendingSyncsWorker(t *testing.T) *scheduler.CheckPendingSyncsWorker {
+	t.Helper()
+	return &scheduler.CheckPendingSyncsWorker{
+		DB: testDB, LC: newTestLC(t),
+		Connections: storefront.NewConnections(testDB, nil, storefront.Clients{}),
+	}
 }

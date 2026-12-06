@@ -30,7 +30,14 @@
 // the stored sign-in, and Disconnect removes it. CredentialsFlagged gives the
 // credentials error from a sync config row already read, without a query, a
 // decode or a log line, so the sync config routes report it for every
-// storefront at the cost of their one query. Two storefronts tear down
+// storefront at the cost of their one query.
+//
+// The registry knows which storefronts this server cannot reach: Epic Games
+// Store without legendary, Amazon Games without nile. Disabled reports it;
+// Status then reports only whether a sign-in is stored, so it can be
+// removed. A sync may start only for a storefront that is reachable and has a
+// sign-in stored: CanSync checks that for the sync route, Schedulable for a
+// row the scheduler already read. Two storefronts tear down
 // more on disconnect, best effort: DisconnectEpicGamesStore removes the
 // legendary files older versions left on disk, and DisconnectAmazonGames
 // signs the removed sign-in's device out of Amazon in the background.

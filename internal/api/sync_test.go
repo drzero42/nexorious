@@ -79,6 +79,41 @@ func newSyncTestAppWithClients(t *testing.T, db *bun.DB, clients storefront.Clie
 	return e
 }
 
+// connectionBody is the one connection shape every storefront's status, and
+// a successful connect, answer with.
+type connectionBody struct {
+	Connected        bool   `json:"connected"`
+	CredentialsError bool   `json:"credentials_error"`
+	Account          string `json:"account"`
+	Disabled         bool   `json:"disabled"`
+}
+
+// readConnection decodes a 200 answer as the connection shape, and fails
+// unless it has exactly the shape's four fields.
+func readConnection(t *testing.T, rec *httptest.ResponseRecorder) connectionBody {
+	t.Helper()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("unmarshal %q: %v", rec.Body.String(), err)
+	}
+	for _, key := range []string{"connected", "credentials_error", "account", "disabled"} {
+		if _, ok := raw[key]; !ok {
+			t.Errorf("answer has no %q: %s", key, rec.Body.String())
+		}
+	}
+	if len(raw) != 4 {
+		t.Errorf("answer has %d fields, want the shape's 4: %s", len(raw), rec.Body.String())
+	}
+	var body connectionBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unmarshal %q: %v", rec.Body.String(), err)
+	}
+	return body
+}
+
 // ─── Sync config tests ────────────────────────────────────────────────────────
 
 func TestSyncConfig_ListDefaults(t *testing.T) {
@@ -108,8 +143,13 @@ func TestSyncConfig_ListDefaults(t *testing.T) {
 		if cfg["storefront"] != wantOrder[i] {
 			t.Errorf("configs[%d].storefront = %v, want %s", i, cfg["storefront"], wantOrder[i])
 		}
-		if cfg["is_configured"].(bool) {
-			t.Fatalf("expected is_configured=false for virtual default, storefront=%v", cfg["storefront"])
+		if cfg["connected"] != false {
+			t.Fatalf("expected connected=false for virtual default, storefront=%v", cfg["storefront"])
+		}
+		// The test app has no Epic or Amazon client, so both are disabled.
+		wantDisabled := cfg["storefront"] == "epic-games-store" || cfg["storefront"] == "amazon-games"
+		if cfg["disabled"] != wantDisabled {
+			t.Errorf("%v: disabled = %v, want %v", cfg["storefront"], cfg["disabled"], wantDisabled)
 		}
 	}
 }
@@ -174,8 +214,12 @@ func TestSyncTrigger_CreatesJob(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			truncateAllTables(t)
-			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-			_, token := setupTagUser(t, testDB, e, tt.suffix)
+			e := newSyncTestAppWithClients(t, testDB, storefront.Clients{
+				Steam: &stubSteamClient{}, PlayStationStore: &stubPlaystationStoreClient{},
+				Epic: epicgamesstoresvc.NewClient(t.TempDir()),
+			})
+			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			seedConnected(t, userID, tt.storefront)
 
 			rec := postJSONAuth(t, e, "/api/sync/"+tt.storefront, nil, token)
 			if rec.Code != http.StatusOK {
@@ -201,19 +245,79 @@ func TestSyncTrigger_CreatesJob(t *testing.T) {
 func TestSyncTrigger_DuplicateReturns409(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "trig-dup-1")
+	userID, token := setupTagUser(t, testDB, e, "trig-dup-1")
+	seedConnected(t, userID, "steam")
 
 	postJSONAuth(t, e, "/api/sync/steam", nil, token)
 	rec := postJSONAuth(t, e, "/api/sync/steam", nil, token)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 on duplicate, got %d", rec.Code)
 	}
+	assertCode(t, rec, "sync_in_progress")
+}
+
+// A sync starts only for a store this server can sync and that has a stored
+// sign-in; disabled is checked first. A refused sync creates no Job. A
+// sign-in a sync flagged, or one that does not decrypt, still syncs: the
+// failed sync is how the user is told (#1488).
+func TestSyncTrigger_RefusesStoreThatCannotSync(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		storefront string
+		seed       func(t *testing.T, userID string)
+		wantStatus int
+		wantCode   string
+	}{
+		{"no config row", "steam", func(*testing.T, string) {}, http.StatusConflict, "storefront_not_connected"},
+		{"config row without a sign-in", "gog", func(t *testing.T, userID string) {
+			if _, err := testDB.NewRaw(`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (?, ?, 'gog', 'daily')`, uuid.NewString(), userID).Exec(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}, http.StatusConflict, "storefront_not_connected"},
+		{"epic disabled, connected", "epic-games-store", func(t *testing.T, userID string) { seedConnected(t, userID, "epic-games-store") }, http.StatusServiceUnavailable, "epic_not_configured"},
+		{"amazon disabled, not connected", "amazon-games", func(*testing.T, string) {}, http.StatusServiceUnavailable, "amazon_not_installed"},
+		{"flagged sign-in still syncs", "humble-bundle", func(t *testing.T, userID string) {
+			seedSyncConfig(t, userID, "humble-bundle", "enc:v1:not-ciphertext", true)
+		}, http.StatusOK, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			// No Epic or Amazon client: both are disabled on this server.
+			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+			userID, token := setupTagUser(t, testDB, e, "trig-refuse")
+			tc.seed(t, userID)
+
+			rec := postJSONAuth(t, e, "/api/sync/"+tc.storefront, nil, token)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, rec.Code, rec.Body.String())
+			}
+			if tc.wantCode == "" {
+				return
+			}
+			assertCode(t, rec, tc.wantCode)
+			var jobs int
+			if err := testDB.NewRaw(`SELECT COUNT(*) FROM jobs WHERE user_id = ?`, userID).Scan(context.Background(), &jobs); err != nil {
+				t.Fatal(err)
+			}
+			if jobs != 0 {
+				t.Errorf("jobs = %d, want 0", jobs)
+			}
+		})
+	}
+}
+
+// seedConnected stores a sign-in for the storefront. It does not decrypt,
+// which is enough for a route that only asks whether one is stored.
+func seedConnected(t *testing.T, userID, sf string) {
+	t.Helper()
+	seedSyncConfig(t, userID, sf, "enc:v1:stored", false)
 }
 
 func TestSyncTrigger_ConcurrentCreatesOneJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "trig-race-1")
+	userID, token := setupTagUser(t, testDB, e, "trig-race-1")
+	seedConnected(t, userID, "steam")
 
 	const n = 16
 	var wg sync.WaitGroup
@@ -257,7 +361,8 @@ func TestSyncTrigger_RejectsOldSlugs(t *testing.T) {
 func TestSyncStatus_ReflectsActiveJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "stat-1")
+	userID, token := setupTagUser(t, testDB, e, "stat-1")
+	seedConnected(t, userID, "steam")
 
 	rec := getAuth(t, e, "/api/sync/steam/status", token)
 	if rec.Code != http.StatusOK {
@@ -366,19 +471,10 @@ func TestSteamConnect_BadSteamID(t *testing.T) {
 		"steam_id":    "12345",
 		"web_api_key": "AABBCCDD00112233445566778899AABB",
 	}, token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", rec.Code)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rec.Code)
 	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal resp: %v", err)
-	}
-	if resp["valid"].(bool) {
-		t.Fatal("expected valid=false for bad steam_id")
-	}
-	if resp["error"] != "invalid_steam_id" {
-		t.Fatalf("expected error=invalid_steam_id, got %v", resp["error"])
-	}
+	assertCode(t, rec, "invalid_steam_id")
 }
 
 func TestSteamConnect_BadAPIKey(t *testing.T) {
@@ -390,16 +486,10 @@ func TestSteamConnect_BadAPIKey(t *testing.T) {
 		"steam_id":    "76561198012345678",
 		"web_api_key": "tooshort",
 	}, token)
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal resp: %v", err)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rec.Code)
 	}
-	if resp["valid"].(bool) {
-		t.Fatal("expected valid=false for bad api key")
-	}
-	if resp["error"] != "invalid_api_key" {
-		t.Fatalf("expected error=invalid_api_key, got %v", resp["error"])
-	}
+	assertCode(t, rec, "invalid_steam_api_key")
 }
 
 func TestSteamConnect_StubSuccess(t *testing.T) {
@@ -417,15 +507,8 @@ func TestSteamConnect_StubSuccess(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal resp: %v", err)
-	}
-	if !resp["valid"].(bool) {
-		t.Fatalf("expected valid=true, got error=%v", resp["error"])
-	}
-	if resp["steam_username"] != "Frostbyte" {
-		t.Fatalf("expected steam_username=Frostbyte, got %v", resp["steam_username"])
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "Frostbyte"}); got != want {
+		t.Fatalf("connection = %+v, want %+v", got, want)
 	}
 
 	var creds string
@@ -446,18 +529,21 @@ func TestSteamConnect_StubSuccess(t *testing.T) {
 	}
 }
 
-// Each way Steam rejects a sign-in answers 200 with valid false and its error
-// code; nexctl and the frontend read the code.
+// Each way Steam rejects a sign-in answers an HTTP error with its own code,
+// as the other storefronts do; the Steam card reads the code to mark the
+// field that was wrong. Nothing is stored.
 func TestSteamConnect_RejectionCodes(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		stub *stubSteamClient
-		want string
+		name       string
+		stub       *stubSteamClient
+		wantStatus int
+		want       string
 	}{
-		{"private profile", &stubSteamClient{summary: &steamsvc.SteamPlayerSummary{PersonaName: "Ana", CommunityVisibilityState: 1}}, "private_profile"},
-		{"no such player", &stubSteamClient{}, "invalid_steam_id"},
-		{"rate limited", &stubSteamClient{err: steamsvc.ErrRateLimited}, "rate_limited"},
-		{"steam unreachable", &stubSteamClient{err: errors.New("dial tcp: timeout")}, "network_error"},
+		{"private profile", &stubSteamClient{summary: &steamsvc.SteamPlayerSummary{PersonaName: "Ana", CommunityVisibilityState: 1}}, http.StatusBadRequest, "steam_private_profile"},
+		{"no such player", &stubSteamClient{}, http.StatusBadRequest, "invalid_steam_id"},
+		{"key rejected", &stubSteamClient{err: steamsvc.ErrAPIKeyRejected}, http.StatusBadRequest, "invalid_steam_api_key"},
+		{"rate limited", &stubSteamClient{err: steamsvc.ErrRateLimited}, http.StatusBadGateway, "steam_rate_limited"},
+		{"steam unreachable", &stubSteamClient{err: errors.New("dial tcp: timeout")}, http.StatusBadGateway, "steam_unreachable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -468,15 +554,16 @@ func TestSteamConnect_RejectionCodes(t *testing.T) {
 				"steam_id":    "76561198012345678",
 				"web_api_key": "AABBCCDD00112233445566778899AABB",
 			}, token)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, rec.Code, rec.Body.String())
 			}
-			var resp map[string]any
-			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-				t.Fatalf("unmarshal resp: %v", err)
+			assertCode(t, rec, tc.want)
+			var stored int
+			if err := testDB.NewRaw(`SELECT COUNT(*) FROM user_sync_configs WHERE storefront_credentials IS NOT NULL`).Scan(context.Background(), &stored); err != nil {
+				t.Fatal(err)
 			}
-			if resp["valid"] != false || resp["error"] != tc.want {
-				t.Fatalf("got valid=%v error=%v, want valid=false error=%s", resp["valid"], resp["error"], tc.want)
+			if stored != 0 {
+				t.Errorf("stored sign-ins = %d, want 0", stored)
 			}
 		})
 	}
@@ -523,15 +610,8 @@ func TestPlaystationStoreConnect_StubSuccess(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal resp: %v", err)
-	}
-	if !resp["success"].(bool) {
-		t.Fatal("expected success=true")
-	}
-	if resp["online_id"] != "MyPSNName" {
-		t.Fatalf("expected online_id=MyPSNName, got %v", resp["online_id"])
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "MyPSNName"}); got != want {
+		t.Fatalf("connection = %+v, want %+v", got, want)
 	}
 
 	var creds string
@@ -553,18 +633,8 @@ func TestPlaystationStoreStatus_NoRow(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal resp: %v", err)
-	}
-	if resp["is_configured"].(bool) {
-		t.Fatal("expected is_configured=false")
-	}
-	if resp["credentials_error"] != nil {
-		t.Fatalf("expected credentials_error absent/null, got %v", resp["credentials_error"])
-	}
-	if resp["online_id"] != nil {
-		t.Fatalf("expected online_id absent/null, got %v", resp["online_id"])
+	if got := readConnection(t, rec); got != (connectionBody{}) {
+		t.Fatalf("connection = %+v, want not connected", got)
 	}
 }
 
@@ -869,8 +939,8 @@ func TestSyncGetConfig_NoRow_ReturnsDefault(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	// When no row exists the handler returns a synthetic default.
-	if resp["is_configured"].(bool) {
-		t.Error("expected is_configured=false for missing config")
+	if resp["connected"] != false {
+		t.Error("expected connected=false for missing config")
 	}
 	if resp["frequency"] != "manual" {
 		t.Errorf("expected frequency=manual, got %v", resp["frequency"])
@@ -971,6 +1041,14 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		if got != want[sf] {
 			t.Errorf("list %s: credentials_error = %v, want %v", sf, got, want[sf])
 		}
+		// A disabled store still reports its stored sign-in, so it can be
+		// removed.
+		if wantConnected := sf != "amazon-games"; cfg["connected"] != wantConnected {
+			t.Errorf("list %s: connected = %v, want %v", sf, cfg["connected"], wantConnected)
+		}
+		if wantDisabled := sf == "epic-games-store" || sf == "amazon-games"; cfg["disabled"] != wantDisabled {
+			t.Errorf("list %s: disabled = %v, want %v", sf, cfg["disabled"], wantDisabled)
+		}
 	}
 
 	for sf, w := range want {
@@ -1037,17 +1115,9 @@ func TestPlaystationStoreStatus_WithCredentials(t *testing.T) {
 		t.Fatalf("seed user_sync_configs: %v", err)
 	}
 
-	// Now get PSN status — should return configured=true.
 	rec := getAuth(t, e, "/api/sync/playstation-store/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if !resp["is_configured"].(bool) {
-		t.Error("expected is_configured=true after PSN connect")
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "MyPSNName"}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -1060,24 +1130,22 @@ func insertCorruptedSyncConfig(t *testing.T, userID, storefront string) {
 
 // TestStatus_CorruptedCredentials verifies, for every storefront, that an
 // undecryptable storefront_credentials row surfaces credentials_error=true and
-// keeps the connected/configured flag true, without clearing the row.
+// keeps connected true, without clearing the row.
 func TestStatus_CorruptedCredentials(t *testing.T) {
 	tests := []struct {
-		name           string
-		suffix         string
-		storefront     string
-		path           string
-		connectedField string // "connected" or "is_configured"
-		newApp         func(t *testing.T) interface {
+		name       string
+		suffix     string
+		storefront string
+		path       string
+		newApp     func(t *testing.T) interface {
 			ServeHTTP(http.ResponseWriter, *http.Request)
 		}
 	}{
 		{
-			name:           "playstation-store",
-			suffix:         "psn-corrupt-creds",
-			storefront:     "playstation-store",
-			path:           "/api/sync/playstation-store/connection",
-			connectedField: "is_configured",
+			name:       "playstation-store",
+			suffix:     "psn-corrupt-creds",
+			storefront: "playstation-store",
+			path:       "/api/sync/playstation-store/connection",
 			newApp: func(t *testing.T) interface {
 				ServeHTTP(http.ResponseWriter, *http.Request)
 			} {
@@ -1085,11 +1153,10 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			},
 		},
 		{
-			name:           "epic-games-store",
-			suffix:         "epic-corrupt-creds",
-			storefront:     "epic-games-store",
-			path:           "/api/sync/epic-games-store/connection",
-			connectedField: "connected",
+			name:       "epic-games-store",
+			suffix:     "epic-corrupt-creds",
+			storefront: "epic-games-store",
+			path:       "/api/sync/epic-games-store/connection",
 			newApp: func(t *testing.T) interface {
 				ServeHTTP(http.ResponseWriter, *http.Request)
 			} {
@@ -1097,11 +1164,10 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			},
 		},
 		{
-			name:           "gog",
-			suffix:         "gog-corrupt-creds",
-			storefront:     "gog",
-			path:           "/api/sync/gog/connection",
-			connectedField: "connected",
+			name:       "gog",
+			suffix:     "gog-corrupt-creds",
+			storefront: "gog",
+			path:       "/api/sync/gog/connection",
 			newApp: func(t *testing.T) interface {
 				ServeHTTP(http.ResponseWriter, *http.Request)
 			} {
@@ -1110,11 +1176,10 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			},
 		},
 		{
-			name:           "steam",
-			suffix:         "steam-conn-corrupt",
-			storefront:     "steam",
-			path:           "/api/sync/steam/connection",
-			connectedField: "connected",
+			name:       "steam",
+			suffix:     "steam-conn-corrupt",
+			storefront: "steam",
+			path:       "/api/sync/steam/connection",
 			newApp: func(t *testing.T) interface {
 				ServeHTTP(http.ResponseWriter, *http.Request)
 			} {
@@ -1132,18 +1197,8 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 
 			// Decrypt failure must surface credentials_error=true without clearing the row.
 			rec := getAuth(t, e, tt.path, token)
-			if rec.Code != http.StatusOK {
-				t.Errorf("status = %d, want 200 for undecryptable %s credentials", rec.Code, tt.storefront)
-			}
-			var resp map[string]any
-			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-				t.Fatalf("unmarshal: %v", err)
-			}
-			if resp[tt.connectedField] != true {
-				t.Errorf("expected %s=true (row still exists), got %v", tt.connectedField, resp[tt.connectedField])
-			}
-			if resp["credentials_error"] != true {
-				t.Errorf("expected credentials_error=true, got %v", resp["credentials_error"])
+			if got, want := readConnection(t, rec), (connectionBody{Connected: true, CredentialsError: true}); got != want {
+				t.Errorf("connection = %+v, want %+v", got, want)
 			}
 
 			// Credentials row must NOT be cleared.
@@ -1957,7 +2012,8 @@ func newFakeGOG(t *testing.T, status int, username string) (*gogsvc.Client, *str
 func TestSyncTrigger_CreatesJobWithItsDispatch(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "trigger-dispatch")
+	userID, token := setupTagUser(t, testDB, e, "trigger-dispatch")
+	seedConnected(t, userID, "steam")
 
 	rec := postJSONAuth(t, e, "/api/sync/steam", nil, token)
 	if rec.Code != http.StatusOK {
@@ -2120,13 +2176,8 @@ func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	userID, token := setupTagUser(t, testDB, e, "epic-conn-ok")
 
 	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeGood}, token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp map[string]string
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["display_name"] != epicAccount.DisplayName || resp["account_id"] != epicAccount.AccountID {
-		t.Errorf("unexpected response body: %v", resp)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: epicAccount.DisplayName}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 
 	var credsRaw string
@@ -2201,19 +2252,23 @@ func TestHandleEpicGamesStoreDisconnect_ClearsCredsSnapshotAndCallsCleanup(t *te
 	}
 }
 
+// Without legendary the status says disabled and, like Amazon's, still
+// reports a sign-in stored earlier so the page can offer to remove it; it
+// neither decrypts nor decodes that sign-in (#1488).
 func TestHandleGetEpicGamesStoreConnection_DisabledWhenNotConfigured(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(""))
-	_, token := setupTagUser(t, testDB, e, "epic-status-disabled")
+	userID, token := setupTagUser(t, testDB, e, "epic-status-disabled")
 
 	rec := getAuth(t, e, "/api/sync/epic-games-store/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", rec.Code)
+	if got, want := readConnection(t, rec), (connectionBody{Disabled: true}); got != want {
+		t.Errorf("nothing stored: connection = %+v, want %+v", got, want)
 	}
-	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["connected"] != false || resp["disabled"] != true || resp["reason"] != "legendary_not_configured" {
-		t.Errorf("unexpected response: %v", resp)
+
+	seedSyncConfig(t, userID, "epic-games-store", "enc:v1:not-ciphertext", true)
+	rec = getAuth(t, e, "/api/sync/epic-games-store/connection", token)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Disabled: true}); got != want {
+		t.Errorf("sign-in stored: connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -2223,16 +2278,8 @@ func TestHandleGetEpicGamesStoreConnection_NotConnectedWhenNoRow(t *testing.T) {
 	_, token := setupTagUser(t, testDB, e, "epic-status-noconn")
 
 	rec := getAuth(t, e, "/api/sync/epic-games-store/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", rec.Code)
-	}
-	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["connected"] != false || resp["disabled"] != false {
-		t.Errorf("unexpected response: %v", resp)
-	}
-	if _, hasReason := resp["reason"]; hasReason {
-		t.Errorf("response should not include reason when not disabled, got: %v", resp)
+	if got := readConnection(t, rec); got != (connectionBody{}) {
+		t.Errorf("connection = %+v, want not connected", got)
 	}
 }
 
@@ -2258,16 +2305,8 @@ func TestHandleGetEpicGamesStoreConnection_ConnectedReturnsDisplayName(t *testin
 	}
 
 	rec := getAuth(t, e, "/api/sync/epic-games-store/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", rec.Code)
-	}
-	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["connected"] != true || resp["disabled"] != false {
-		t.Errorf("expected connected=true disabled=false, got: %v", resp)
-	}
-	if resp["display_name"] != "PlayerOne" {
-		t.Errorf("expected display_name from creds, got: %v", resp)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "PlayerOne"}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -2432,10 +2471,8 @@ func TestAmazonGamesConnect_FinishPersistsEncryptedUserData(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	var resp map[string]string
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["username"] != "Ama" {
-		t.Errorf("unexpected response: %v", resp)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "Ama"}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 	if stub.gotCode != "ANcode1" || stub.gotLogin.ClientID != "client-1" || stub.gotLogin.CodeVerifier != "verifier-1" || stub.gotLogin.Serial != "serial-1" {
 		t.Errorf("register got code=%q login=%+v", stub.gotCode, stub.gotLogin)
@@ -2727,22 +2764,15 @@ func TestGetAmazonGamesConnection(t *testing.T) {
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: true})
 	userID, token := setupTagUser(t, testDB, e, "amz-status")
-	get := func() map[string]any {
-		rec := getAuth(t, e, "/api/sync/amazon-games/connection", token)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		return resp
+	get := func() connectionBody {
+		return readConnection(t, getAuth(t, e, "/api/sync/amazon-games/connection", token))
 	}
-	if resp := get(); resp["connected"] != false || resp["disabled"] != false {
-		t.Errorf("not connected: unexpected %v", resp)
+	if got := get(); got != (connectionBody{}) {
+		t.Errorf("not connected: connection = %+v", got)
 	}
 	seedAmazonConnection(t, userID, true)
-	resp := get()
-	if resp["connected"] != true || resp["username"] != "Ama" || resp["credentials_error"] != true {
-		t.Errorf("connected with credentials error: unexpected %v", resp)
+	if got, want := get(), (connectionBody{Connected: true, CredentialsError: true, Account: "Ama"}); got != want {
+		t.Errorf("connected with credentials error: connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -2751,10 +2781,8 @@ func TestGetAmazonGamesConnection_DisabledWhenNileMissing(t *testing.T) {
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
 	_, token := setupTagUser(t, testDB, e, "amz-status-disabled")
 	rec := getAuth(t, e, "/api/sync/amazon-games/connection", token)
-	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["connected"] != false || resp["disabled"] != true || resp["reason"] != "nile_not_installed" {
-		t.Errorf("unexpected response: %v", resp)
+	if got, want := readConnection(t, rec), (connectionBody{Disabled: true}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -2764,12 +2792,10 @@ func TestGetAmazonGamesConnection_DisabledStillReportsStoredSignIn(t *testing.T)
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
 	userID, token := setupTagUser(t, testDB, e, "amz-status-disabled-stored")
-	seedAmazonConnection(t, userID, false)
+	seedAmazonConnection(t, userID, true)
 	rec := getAuth(t, e, "/api/sync/amazon-games/connection", token)
-	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["connected"] != true || resp["disabled"] != true || resp["reason"] != "nile_not_installed" {
-		t.Errorf("unexpected response: %v", resp)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Disabled: true}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -2999,13 +3025,12 @@ func TestHumbleConnect_Success(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	rec = getAuth(t, app, "/api/sync/humble-bundle/connection", token)
-	var body map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true}); got != want {
+		t.Errorf("connect: connection = %+v, want %+v", got, want)
 	}
-	if body["is_configured"] != true {
-		t.Errorf("status after connect = %v, want configured", body)
+	rec = getAuth(t, app, "/api/sync/humble-bundle/connection", token)
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true}); got != want {
+		t.Errorf("status after connect: connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -3053,10 +3078,8 @@ func TestGOGConnect_FullURL(t *testing.T) {
 	if *gotCode != "XXX" {
 		t.Errorf("ExchangeCode received %q, want extracted code %q", *gotCode, "XXX")
 	}
-	var body map[string]string
-	_ = json.NewDecoder(rec.Body).Decode(&body)
-	if body["username"] != "goguser" {
-		t.Errorf("username: got %q", body["username"])
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "goguser"}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -3085,35 +3108,20 @@ func TestGOGConnection_NotConnected(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d", rec.Code)
-	}
-	var body map[string]any
-	_ = json.NewDecoder(rec.Body).Decode(&body)
-	if body["connected"] != false {
-		t.Errorf("want connected=false, got %v", body["connected"])
-	}
-	if url, _ := body["auth_url"].(string); !strings.HasPrefix(url, "https://login.gog.com/auth?") {
-		t.Errorf("auth_url = %q, want GOG's login page", url)
+	if got := readConnection(t, rec); got != (connectionBody{}) {
+		t.Errorf("connection = %+v, want not connected", got)
 	}
 }
 
-// Without a GOG client the status still answers, with an empty auth_url.
+// Without a GOG client the status still answers.
 func TestGOGConnection_NoClient(t *testing.T) {
 	truncateAllTables(t)
 	app := newSyncTestAppWithClients(t, testDB, storefront.Clients{})
 	_, token := setupTagUser(t, testDB, app, "gog-status-noclient")
 
 	rec := getAuth(t, app, "/api/sync/gog/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var body map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if body["auth_url"] != "" {
-		t.Errorf("auth_url = %v, want empty", body["auth_url"])
+	if got := readConnection(t, rec); got != (connectionBody{}) {
+		t.Errorf("connection = %+v, want not connected", got)
 	}
 }
 
@@ -3178,16 +3186,8 @@ func TestGOGConnection_Connected(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d", rec.Code)
-	}
-	var body map[string]any
-	_ = json.NewDecoder(rec.Body).Decode(&body)
-	if body["connected"] != true {
-		t.Errorf("want connected=true, got %v", body["connected"])
-	}
-	if body["username"] != "goguser" {
-		t.Errorf("username: got %v", body["username"])
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "goguser"}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -3199,16 +3199,8 @@ func TestGetSteamConnection_NotConnected(t *testing.T) {
 	_, token := setupTagUser(t, testDB, e, "steam-conn-notconn")
 
 	rec := getAuth(t, e, "/api/sync/steam/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var body map[string]any
-	_ = json.NewDecoder(rec.Body).Decode(&body)
-	if body["connected"] != false {
-		t.Errorf("want connected=false, got %v", body["connected"])
-	}
-	if body["credentials_error"] != nil {
-		t.Errorf("want credentials_error absent, got %v", body["credentials_error"])
+	if got := readConnection(t, rec); got != (connectionBody{}) {
+		t.Errorf("connection = %+v, want not connected", got)
 	}
 }
 
@@ -3232,19 +3224,8 @@ func TestGetSteamConnection_Connected(t *testing.T) {
 	}
 
 	rec := getAuth(t, e, "/api/sync/steam/connection", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var body map[string]any
-	_ = json.NewDecoder(rec.Body).Decode(&body)
-	if body["connected"] != true {
-		t.Errorf("want connected=true, got %v", body["connected"])
-	}
-	if body["username"] != "Frostbyte" {
-		t.Errorf("username: got %v", body["username"])
-	}
-	if body["credentials_error"] != nil {
-		t.Errorf("want credentials_error absent, got %v", body["credentials_error"])
+	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "Frostbyte"}); got != want {
+		t.Errorf("connection = %+v, want %+v", got, want)
 	}
 }
 
@@ -3330,13 +3311,8 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			)
 
 			rec := getAuth(t, e, tt.path, token)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-			}
-			var resp map[string]any
-			_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-			if resp["credentials_error"] != true {
-				t.Errorf("expected credentials_error=true from DB flag, got %v", resp["credentials_error"])
+			if got := readConnection(t, rec); !got.Connected || !got.CredentialsError || got.Disabled {
+				t.Errorf("connection = %+v, want connected with credentials error", got)
 			}
 		})
 	}

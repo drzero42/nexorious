@@ -89,7 +89,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
 
   // Check if Steam sync is enabled (non-manual frequency when configured)
   const isSteamSyncEnabled =
-    steamSyncConfig?.isConfigured && steamSyncConfig?.frequency !== SyncFrequency.MANUAL;
+    steamSyncConfig?.connected && steamSyncConfig?.frequency !== SyncFrequency.MANUAL;
 
   // Mutations
   const updateGame = useUpdateUserGame();

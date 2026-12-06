@@ -410,6 +410,8 @@ Storefront associations created outside sync (e.g. CSV import onto non-sync stor
 
 A periodic worker checks `user_sync_configs` for all users where the sync frequency is not `manual` and the last sync was more than the configured interval ago (hourly / daily / weekly). For each, it creates a Job and enqueues a Stage 1 run — provided no active job already exists for that user and storefront. All six storefronts support scheduled sync.
 
+A sync starts only for a storefront that can be synced: one this server can reach (Epic Games Store needs legendary, Amazon Games needs nile) with a sign-in stored. The scheduler skips any other and keeps its frequency, so its scheduled syncs resume once the tool is back or the storefront is connected again; a storefront that becomes disabled sends no notice, as disabled is a state of the server, shown on the sync pages. `POST /api/sync/:storefront` refuses the same storefronts without creating a Job: a disabled one with its connect route's error (`epic_not_configured`, `amazon_not_installed`, 503), checked first, and one with no stored sign-in with `storefront_not_connected` (409). A stored sign-in a sync flagged, or one that does not decrypt, is still synced (see [Credential Errors](#credential-errors)).
+
 After a failed sync the next scheduled one waits: 15 minutes after the newest failure, doubled for each further failure since the last successful fetch (manual and credential failures count too), and never longer than the sync interval. A failed lookup of that history never holds a sync back.
 
 Only the first failure since the last successful fetch sends `sync.failed`; later ones are logged and stay quiet, whatever their message, so one outage sends one notice. Credential failures are not counted for this, since they send their own notice (see [Credential errors](#credential-errors)) only on the change into the error state.
@@ -460,7 +462,7 @@ All adapters implement the same interface. The differences below are the only pl
 
 ### Epic Games Store
 
-- **Prerequisites:** Requires the `LEGENDARY_WORK_DIR` environment variable to be set to a writable directory. If unset, Epic sync is disabled entirely — the adapter returns an error immediately and the storefront is unavailable in the UI
+- **Prerequisites:** Requires the `LEGENDARY_WORK_DIR` environment variable to be set to a writable directory. If unset, Epic sync is disabled entirely — no sync starts, and the connection endpoint reports `disabled`, with a sign-in stored earlier still reported as `connected` so it can be removed
 - **Auth:** Managed by the Legendary CLI. Each sign-in and sync runs in its own fresh directory under `LEGENDARY_WORK_DIR`, removed when it finishes (one left behind by a crash is removed at the next startup once it is over an hour old). A sync restores the encrypted session state snapshot from `user_sync_configs.storefront_credentials` into it, runs the CLI, then captures and re-encrypts the updated snapshot back to `storefront_credentials` — only if the stored sign-in is still the one the sync loaded, so a disconnect or reconnect during the sync wins, and only while the captured `user.json` still holds a refresh token. Legendary deletes that file when Epic refuses the sign-in, so a refused sign-in stays stored and the next sync asks Epic again. Legendary is not run for a stored sign-in whose `user.json` has no refresh token
 - **Library fetch:** `legendary list --json`; DLC entries are skipped (an entry whose `metadata.mainGameItem` is present and non-null is DLC); the adapter chunks the output into batches of ≤10
 - **Rate limiting:** Handled internally by the Legendary CLI
@@ -480,7 +482,7 @@ All adapters implement the same interface. The differences below are the only pl
 
 ### Amazon Games
 
-- **Prerequisites:** The `nile` CLI (v1.2.0 or newer, from [imLinguin/nile](https://github.com/imLinguin/nile), the Amazon Games client Heroic uses) on the server's `PATH`. It is bundled in the container image. Without it Amazon sync is disabled: the connection endpoint reports `disabled` with reason `nile_not_installed`
+- **Prerequisites:** The `nile` CLI (v1.2.0 or newer, from [imLinguin/nile](https://github.com/imLinguin/nile), the Amazon Games client Heroic uses) on the server's `PATH`. It is bundled in the container image. Without it Amazon sync is disabled: no sync starts, and the connection endpoint reports `disabled`
 - **Auth:** Two steps. `POST /api/sync/amazon-games/connection/login` runs `nile auth --login --non-interactive`, which generates a device serial, client id and PKCE code verifier, and returns only the Amazon sign-in URL and an `attempt_id`: those three values, the user id and an expiry 15 minutes out, encrypted with the server's `DB_ENCRYPTION_KEY` (`crypto.Encrypter`), so nothing is kept server-side and any replica sharing the key can finish the sign-in, before or after a restart. The user signs in and pastes the amazon.com address they land on (or the bare `openid.oa2.authorization_code`) to `PUT /api/sync/amazon-games/connection`, which decrypts the attempt, checks it belongs to the caller and has not expired, runs `nile register` and stores nile's user data (device registration and tokens) encrypted in `storefront_credentials`. An attempt that does not decrypt, belongs to another user or has expired is a 409. Starting again does not cancel an earlier attempt; whichever finishes last is the stored sign-in
 - **Disconnect:** `DELETE /api/sync/amazon-games/connection` removes the stored sign-in and returns, then runs `nile auth --logout` with the removed sign-in in a temporary `NILE_CONFIG_PATH` (20-second limit) to deregister that device from the Amazon account. The sign-out is best effort: a failure is logged at warn and the disconnect has still succeeded. Without nile on the server the connection endpoint still reports a stored sign-in (`connected` with `disabled`), so it can be removed
 - **Library fetch:** For every nile call the adapter rebuilds nile's account files (`current_user.json` and the encrypted `<md5(user_id)>.enc`) in a fresh temporary `NILE_CONFIG_PATH`, runs `nile library sync --force`, reads `library.json`, and deletes the directory. nile reads every page of entitlements before it writes `library.json`, so the adapter delivers batches only once the whole library is read: a failure on any page fails the sync before Stage 1 sees anything, and nothing is marked removed. Each entitlement's Amazon product id is the `external_id`; duplicates are dropped; an entitlement with no title is sent as `Amazon product <id>` so it lands in review
@@ -523,21 +525,21 @@ The global navigation shows a pending-review badge. Its sync part counts the set
 A grid of storefront cards — one per supported storefront. Each card shows:
 
 - Platform name and icon; the name links to that storefront's detail page
-- Connection status (Connected / Credentials Error / Not Configured)
+- Connection status (Connected / Credentials Error / Not Configured / Unavailable on this server)
 - Last synced timestamp
 - Count of games currently available on that storefront: the sets of editions with an edition that is `is_available = true`, including skipped games; shown as a simple number (e.g. "482 games")
 - Pending review count badge; clicking it navigates to that storefront's detail page, anchoring to the Pending Review section where possible
-- A Sync Now button to trigger a manual sync without navigating into the detail page
+- A Sync Now button to trigger a manual sync without navigating into the detail page; disabled for a storefront that is not connected or that this server cannot sync
 
 ### Platform Detail Page
 
 #### Header
 
-The storefront name and a connection status badge. The badge is one of: **Connected**, **Credentials Error**, or **Not Configured**. Clicking the badge toggles the Connection & Settings section open or closed.
+The storefront name and a connection status badge. The badge is one of: **Connected**, **Credentials Error**, **Not Configured**, or **Unavailable on this server** (the storefront is disabled here: no sync is offered, and a sign-in stored earlier can still be removed). Clicking the badge toggles the Connection & Settings section open or closed.
 
 #### Connection & Settings Section
 
-Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Credentials Error or Not Configured.
+Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Credentials Error, Not Configured or Unavailable on this server.
 
 Contains:
 - Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games)

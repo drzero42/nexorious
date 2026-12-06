@@ -161,6 +161,10 @@ type Status struct {
 	// Account is the account's display name, where the storefront stores
 	// one; empty otherwise.
 	Account string
+	// Disabled: this server cannot sign in to or sync the storefront.
+	// Connected still reports a stored sign-in, so it can be removed;
+	// nothing else is set.
+	Disabled bool
 }
 
 // ErrUndecodable is a stored sign-in that decrypts but is not the
@@ -169,11 +173,20 @@ var ErrUndecodable = errors.New("stored sign-in does not decode")
 
 // Status loads the user's Connection to the storefront. It returns an error
 // wrapping ErrUndecodable for a stored sign-in that decrypts but does not
-// decode; any other error is a database failure.
+// decode; any other error is a database failure. For a storefront this server
+// cannot reach it reports only whether a sign-in is stored, without decrypting
+// or decoding it.
 func (c *Connections) Status(ctx context.Context, userID, storefront string) (Status, error) {
 	def, ok := lookup(storefront)
 	if !ok {
 		return Status{}, fmt.Errorf("status: unknown storefront: %s", storefront)
+	}
+	if !def.reachableBy(c) {
+		connected, err := c.stored(ctx, userID, storefront)
+		if err != nil {
+			return Status{}, err
+		}
+		return Status{Connected: connected, Disabled: true}, nil
 	}
 	loaded, err := c.Load(ctx, userID, storefront)
 	if err != nil {
@@ -203,8 +216,62 @@ func (c *Connections) Status(ctx context.Context, userID, storefront string) (St
 // row's flag), and does not log, so the sync config list can call it for
 // every row.
 func (c *Connections) CredentialsFlagged(row models.UserSyncConfig) bool {
-	if def, ok := lookup(row.Storefront); ok && def.reachable != nil && !def.reachable(c) {
+	if c.Disabled(row.Storefront) {
 		return false
 	}
 	return c.open(row).CredentialsError
+}
+
+// Disabled reports whether this server cannot sign in to or sync the
+// storefront: Epic Games Store without legendary, Amazon Games without nile.
+// It reads nothing.
+func (c *Connections) Disabled(storefront string) bool {
+	def, ok := lookup(storefront)
+	return ok && !def.reachableBy(c)
+}
+
+// ErrNotConnected is a sync of a storefront the user has no stored sign-in
+// for.
+var ErrNotConnected = errors.New("storefront: not connected")
+
+// CanSync reports whether a sync of the user's storefront may start. For a
+// storefront this server cannot reach, checked first, it returns that
+// storefront's error (ErrEpicGamesStoreNotConfigured,
+// ErrAmazonGamesNotInstalled); with no sign-in stored, ErrNotConnected. A
+// stored sign-in a sync flagged, or one that does not decrypt, may sync: the
+// failed sync is how the user is told. Any other error is a database failure.
+func (c *Connections) CanSync(ctx context.Context, userID, storefront string) error {
+	def, ok := lookup(storefront)
+	if !ok {
+		return fmt.Errorf("can sync: unknown storefront: %s", storefront)
+	}
+	if !def.reachableBy(c) {
+		return def.unreachable
+	}
+	connected, err := c.stored(ctx, userID, storefront)
+	if err != nil {
+		return err
+	}
+	if !connected {
+		return ErrNotConnected
+	}
+	return nil
+}
+
+// Schedulable reports, for a sync config row the caller already read, whether
+// its sync may start by CanSync's rule. It reads nothing and does not log.
+func (c *Connections) Schedulable(row models.UserSyncConfig) bool {
+	return !c.Disabled(row.Storefront) && row.StorefrontCredentials != nil
+}
+
+// stored reports whether the user has a sign-in stored for the storefront,
+// without decrypting it.
+func (c *Connections) stored(ctx context.Context, userID, storefront string) (bool, error) {
+	ok, err := c.db.NewSelect().Model((*models.UserSyncConfig)(nil)).
+		Where("user_id = ? AND storefront = ? AND storefront_credentials IS NOT NULL", userID, storefront).
+		Exists(ctx)
+	if err != nil {
+		return false, fmt.Errorf("load %s connection: %w", storefront, err)
+	}
+	return ok, nil
 }

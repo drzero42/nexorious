@@ -10,11 +10,11 @@ const mockConfigureMutateAsync = vi.fn();
 const mockDisconnectMutateAsync = vi.fn();
 
 vi.mock('@/hooks', () => ({
-  useConfigurePlaystationStore: vi.fn(() => ({
+  useConnectPlaystationStore: vi.fn(() => ({
     mutateAsync: mockConfigureMutateAsync,
     isPending: false,
   })),
-  useDisconnectPlaystationStore: vi.fn(() => ({
+  useDisconnect: vi.fn(() => ({
     mutateAsync: mockDisconnectMutateAsync,
     isPending: false,
   })),
@@ -38,7 +38,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows the connection form, configure button, help accordion, and description', () => {
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -57,9 +57,9 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows account details, disconnect button, and hides the connection form', () => {
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          onlineId="TestPSNUser"
+          account="TestPSNUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -75,9 +75,9 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows warning when credentials error', () => {
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={true}
-          onlineId="TestPSNUser"
+          account="TestPSNUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -88,9 +88,9 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows reconfigure form when credentials error', () => {
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={true}
-          onlineId="TestPSNUser"
+          account="TestPSNUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -106,7 +106,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -128,7 +128,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -150,7 +150,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -179,7 +179,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -205,7 +205,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -232,7 +232,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,
@@ -260,9 +260,9 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          onlineId="TestPSNUser"
+          account="TestPSNUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -284,9 +284,9 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          onlineId="TestPSNUser"
+          account="TestPSNUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -314,9 +314,9 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={true}
+          connected={true}
           credentialsError={false}
-          onlineId="TestPSNUser"
+          account="TestPSNUser"
           onConnectionChange={mockOnConnectionChange}
         />,
       );
@@ -339,7 +339,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
       render(
         <PlaystationStoreConnectionCard
-          isConfigured={false}
+          connected={false}
           credentialsError={false}
           onConnectionChange={mockOnConnectionChange}
         />,

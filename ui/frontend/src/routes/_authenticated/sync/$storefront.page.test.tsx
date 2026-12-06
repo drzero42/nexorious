@@ -31,7 +31,9 @@ describe('store page connection toggle', () => {
           last_synced_at: null,
           created_at: '2025-01-01T00:00:00Z',
           updated_at: '2025-01-01T00:00:00Z',
-          is_configured: false,
+          connected: false,
+          credentials_error: false,
+          disabled: false,
         }),
       ),
       http.get(`${API_URL}/sync/:storefront/status`, ({ params }) =>
@@ -44,10 +46,12 @@ describe('store page connection toggle', () => {
         }),
       ),
       http.get(`${API_URL}/sync/:storefront/connection`, () =>
-        HttpResponse.json({ connected: false }),
-      ),
-      http.get(`${API_URL}/sync/playstation-store/status`, () =>
-        HttpResponse.json({ is_configured: false }),
+        HttpResponse.json({
+          connected: false,
+          credentials_error: false,
+          account: '',
+          disabled: false,
+        }),
       ),
       http.get(`${API_URL}/settings`, () => HttpResponse.json({})),
       http.get(`${API_URL}/jobs/recent`, () => HttpResponse.json({ jobs: [] })),
