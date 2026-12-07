@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 type Game struct {
@@ -219,16 +221,16 @@ type ExternalGamePlatform struct {
 type UserSyncConfig struct {
 	bun.BaseModel `bun:"table:user_sync_configs"`
 
-	ID                    string     `bun:"id,pk"                  json:"id"`
-	UserID                string     `bun:"user_id,notnull"         json:"user_id"`
-	Storefront            string     `bun:"storefront,notnull"      json:"storefront"`
-	Frequency             string     `bun:"frequency,notnull"       json:"frequency"`
-	StorefrontCredentials *string    `bun:"storefront_credentials"  json:"-"`
-	LastSyncedAt          *time.Time `bun:"last_synced_at"          json:"last_synced_at"`
-	LastFetchedAt         *time.Time `bun:"last_fetched_at"         json:"-"`
-	CredentialsError      bool       `bun:"credentials_error"       json:"-"`
-	CreatedAt             time.Time  `bun:"created_at,nullzero,notnull"      json:"created_at"`
-	UpdatedAt             time.Time  `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
+	ID                    string             `bun:"id,pk"                  json:"id"`
+	UserID                string             `bun:"user_id,notnull"         json:"user_id"`
+	Storefront            string             `bun:"storefront,notnull"      json:"storefront"`
+	Frequency             enum.SyncFrequency `bun:"frequency,notnull"       json:"frequency"`
+	StorefrontCredentials *string            `bun:"storefront_credentials"  json:"-"`
+	LastSyncedAt          *time.Time         `bun:"last_synced_at"          json:"last_synced_at"`
+	LastFetchedAt         *time.Time         `bun:"last_fetched_at"         json:"-"`
+	CredentialsError      bool               `bun:"credentials_error"       json:"-"`
+	CreatedAt             time.Time          `bun:"created_at,nullzero,notnull"      json:"created_at"`
+	UpdatedAt             time.Time          `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
 }
 
 // UserSettings mirrors the user_settings table — one row per user, lazily

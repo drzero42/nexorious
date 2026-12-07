@@ -122,7 +122,7 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 		if !w.Connections.Schedulable(cfg) {
 			continue
 		}
-		interval, known := enum.SyncFrequency(cfg.Frequency).Interval()
+		interval, known := cfg.Frequency.Interval()
 		needsSync := false
 		if cfg.LastSyncedAt == nil {
 			needsSync = true
