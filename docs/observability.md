@@ -225,7 +225,7 @@ alerts:
     volumes:
       - name: nexorious-rules
         configMap:
-          name: <release>-nexorious-victorialogs-alerts
+          name: nexorious-victorialogs-alerts  # for a release named nexorious; `kubectl get configmaps` shows yours
     # container:
     #   args: ["-rule=/etc/vmalert/rules/victorialogs-rules.yaml", ...]
     #   volumeMounts:
