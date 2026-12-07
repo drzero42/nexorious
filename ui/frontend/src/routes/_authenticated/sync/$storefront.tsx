@@ -231,20 +231,29 @@ function SyncDetailPage() {
   const canSync = connected && !disabled;
 
   // The connection section is open while the store needs the user's attention.
-  // A toggle by hand is kept with the connection state it was made in, so it
-  // wins until that state changes.
-  const connectionKey =
-    config === undefined ? null : `${connected}|${credentialsError}|${disabled}`;
-  const [toggledConnection, setToggledConnection] = useState<{
-    key: string | null;
-    open: boolean;
-  } | null>(null);
+  // A choice the user makes by hand wins until the connection state changes;
+  // any change, even back to an earlier state, drops it.
+  const loaded = config !== undefined;
+  const [seenConnection, setSeenConnection] = useState({
+    storefront,
+    loaded,
+    connected,
+    credentialsError,
+    disabled,
+  });
+  const [chosenConnectionOpen, setChosenConnectionOpen] = useState<boolean | null>(null);
+  if (
+    seenConnection.storefront !== storefront ||
+    seenConnection.loaded !== loaded ||
+    seenConnection.connected !== connected ||
+    seenConnection.credentialsError !== credentialsError ||
+    seenConnection.disabled !== disabled
+  ) {
+    setSeenConnection({ storefront, loaded, connected, credentialsError, disabled });
+    setChosenConnectionOpen(null);
+  }
   const connectionSectionOpen =
-    toggledConnection?.key === connectionKey
-      ? toggledConnection.open
-      : connectionKey !== null && (!connected || credentialsError || disabled);
-  const setConnectionSectionOpen = (open: boolean) =>
-    setToggledConnection({ key: connectionKey, open });
+    chosenConnectionOpen ?? (loaded && (!connected || credentialsError || disabled));
 
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
@@ -456,7 +465,7 @@ function SyncDetailPage() {
                 connected={connected}
                 disabled={disabled}
                 open={connectionSectionOpen}
-                onToggle={() => setConnectionSectionOpen(!connectionSectionOpen)}
+                onToggle={() => setChosenConnectionOpen(!connectionSectionOpen)}
               />
               {canSync && (
                 <Select
@@ -482,7 +491,7 @@ function SyncDetailPage() {
       </Card>
 
       {/* Connection Cards - collapsible, open by default when not configured or credentials error */}
-      <Collapsible open={connectionSectionOpen} onOpenChange={setConnectionSectionOpen}>
+      <Collapsible open={connectionSectionOpen} onOpenChange={setChosenConnectionOpen}>
         <CollapsibleContent className="space-y-4">
           {storefront === SyncStorefront.STEAM && <SteamConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.EPIC_GAMES_STORE && (

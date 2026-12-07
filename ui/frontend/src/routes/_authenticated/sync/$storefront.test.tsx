@@ -194,15 +194,41 @@ describe('SyncDetailPage connection section', () => {
       await screen.findByRole('button', { name: 'Unavailable on this server' }),
     ).toHaveAttribute('aria-expanded', 'true');
   });
+
+  // Fixing the sign-in and having a later sync flag it again is a change too,
+  // so the section opens even though the user closed it in that same state.
+  it('drops a hand toggle when the state changes back', async () => {
+    routeParams.storefront = 'steam';
+    const state = servePage();
+    const { queryClient } = render(<Page />);
+
+    const flagged = await screen.findByRole('button', { name: 'Credentials Error' });
+    await userEvent.click(flagged);
+    expect(flagged).toHaveAttribute('aria-expanded', 'false');
+
+    state.credentialsError = false;
+    await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
+    expect(await screen.findByRole('button', { name: 'Connected' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    state.credentialsError = true;
+    await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
+    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
 });
 
 // The reset confirmation closes once the reset settles, whether it worked or
 // not; a failure is reported by a toast.
 describe('SyncDetailPage reset', () => {
   it.each([
-    ['succeeds', 204],
-    ['fails', 500],
-  ])('closes the dialog when the reset %s', async (_outcome, statusCode) => {
+    ['succeeds', () => new HttpResponse(null, { status: 204 })],
+    ['fails', () => HttpResponse.json({ error: 'boom' }, { status: 500 })],
+  ])('closes the dialog when the reset %s', async (_outcome, respond) => {
     routeParams.storefront = 'steam';
     const state = servePage();
     state.credentialsError = false;
@@ -210,9 +236,7 @@ describe('SyncDetailPage reset', () => {
     server.use(
       http.delete(`${API_URL}/sync/:storefront/data`, () => {
         resets += 1;
-        return statusCode === 204
-          ? new HttpResponse(null, { status: 204 })
-          : HttpResponse.json({ error: 'boom' }, { status: statusCode });
+        return respond();
       }),
     );
     render(<Page />);
