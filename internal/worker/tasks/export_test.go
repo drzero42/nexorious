@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -42,7 +43,7 @@ func TestExportJSON_Task(t *testing.T) {
 
 	// Insert a user_game.
 	rating := int32(8)
-	status := "completed"
+	status := enum.PlayStatusCompleted
 	ug := &models.UserGame{
 		ID:             uuid.NewString(),
 		UserID:         userID,
@@ -161,7 +162,7 @@ func TestExportCSV_Task(t *testing.T) {
 
 	// Insert a user_game.
 	rating := int32(7)
-	status := "playing"
+	status := enum.PlayStatusInProgress
 	ug := &models.UserGame{
 		ID:             uuid.NewString(),
 		UserID:         userID,
@@ -242,8 +243,8 @@ func TestExportCSV_Task(t *testing.T) {
 	if row[1] != "43000" {
 		t.Errorf("igdb_id = %q, want '43000'", row[1])
 	}
-	if row[2] != "playing" {
-		t.Errorf("play_status = %q, want 'playing'", row[2])
+	if row[2] != "in_progress" {
+		t.Errorf("play_status = %q, want 'in_progress'", row[2])
 	}
 	if row[3] != "7" {
 		t.Errorf("personal_rating = %q, want '7'", row[3])

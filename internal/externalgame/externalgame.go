@@ -107,7 +107,7 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	storefrontSlug := eg.Storefront
 	ownership := enum.OwnershipOwned
 	if eg.OwnershipStatus != nil {
-		ownership = enum.OwnershipStatus(*eg.OwnershipStatus)
+		ownership = *eg.OwnershipStatus
 	}
 	plats := make([]usergame.PlatformInput, 0, len(egPlatforms))
 	for _, egp := range egPlatforms {
