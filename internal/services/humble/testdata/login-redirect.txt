@@ -1,0 +1,1 @@
+1b:E{"digest":"NEXT_REDIRECT;replace;https://auth.humblebundle.com/self-service/login/browser?return_to=https%3A%2F%2Fwww.humblebundle.com%2Fhome%2Flibrary;307;"}

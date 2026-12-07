@@ -324,6 +324,9 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 			slog.WarnContext(ctx, "dispatch_sync: delete stale platforms failed", logging.KeyErr, err, logging.KeyExternalGameID, egID, logging.Cat(logging.CategoryDB))
 		}
 	}
+	if !marksUnavailable(p.Storefront) {
+		return
+	}
 
 	var available []models.ExternalGame
 	if err := w.DB.NewSelect().Model(&available).
@@ -374,6 +377,14 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 	}
 }
 
+// marksUnavailable reports whether a sync of storefront marks the games it
+// did not see unavailable. Humble Bundle's does not while Humble is still
+// moving order history to its new site (#1234): its library can be partial,
+// and a game it has not moved yet keeps its state. #1688 turns it back on.
+func marksUnavailable(storefront string) bool {
+	return storefront != models.JobSourceHumbleBundle
+}
+
 // fail fails the sync for its dispatch owner, with failure. own, when set,
 // is the caller's own write in Fail's transaction and returns the kind data.
 func (w *DispatchSyncWorker) fail(ctx context.Context, rj *river.Job[DispatchSyncArgs], failure jobfailure.Reason, own func(ctx context.Context, tx bun.Tx) (json.RawMessage, error)) error {
@@ -383,12 +394,15 @@ func (w *DispatchSyncWorker) fail(ctx context.Context, rj *river.Job[DispatchSyn
 }
 
 // fetchFailure is the failure a library fetch fails with, its message the
-// error's text: Steam's incomplete-library hint has a code, any other fetch
-// error has none. Another storefront's incomplete library is not shown with
-// Steam's text.
+// error's text: Steam's incomplete-library hint and Humble Bundle's changed
+// site have a code, any other fetch error has none. Another storefront's
+// incomplete library is not shown with Steam's text.
 func fetchFailure(storefront string, err error) jobfailure.Reason {
-	if storefront == models.JobSourceSteam && errors.As(err, new(*storefrontadapter.IncompleteLibraryError)) {
+	switch {
+	case storefront == models.JobSourceSteam && errors.As(err, new(*storefrontadapter.IncompleteLibraryError)):
 		return jobfailure.SteamLibraryIncomplete.Of(err.Error())
+	case storefront == models.JobSourceHumbleBundle && errors.Is(err, storefrontadapter.ErrSiteChanged):
+		return jobfailure.HumbleSiteChanged.Of(err.Error())
 	}
 	return jobfailure.Raw(err.Error())
 }

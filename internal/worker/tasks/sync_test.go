@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1017,18 +1018,24 @@ func TestDispatchSync_RemovedGames_WritesSyncChange(t *testing.T) {
 	}
 }
 
-// Only Steam's incomplete library is shown with Steam's text: another
-// storefront's incomplete library fails the sync with its message and no code.
-func TestDispatchSync_IncompleteLibraryCodeIsSteamsOnly(t *testing.T) {
+// Only Steam's incomplete library is shown with Steam's text, and only
+// Humble Bundle's changed site with Humble's: another storefront's fails the
+// sync with its message and no code.
+func TestDispatchSync_FetchFailureCodes(t *testing.T) {
 	ctx := context.Background()
+	incomplete := &storefrontadapter.IncompleteLibraryError{Message: "incomplete library"}
+	siteChanged := fmt.Errorf("site changed: %w", storefrontadapter.ErrSiteChanged)
 	for _, tc := range []struct {
 		storefront string
+		err        error
 		wantCode   string
 	}{
-		{"steam", jobfailure.SteamLibraryIncomplete.ID()},
-		{"gog", ""},
+		{"steam", incomplete, jobfailure.SteamLibraryIncomplete.ID()},
+		{"gog", incomplete, ""},
+		{"humble-bundle", siteChanged, jobfailure.HumbleSiteChanged.ID()},
+		{"gog", siteChanged, ""},
 	} {
-		t.Run(tc.storefront, func(t *testing.T) {
+		t.Run(tc.storefront+" "+tc.err.Error(), func(t *testing.T) {
 			truncateAllTables(t)
 			userID, jobID := uuid.NewString(), uuid.NewString()
 			insertTestUser(t, testDB, userID)
@@ -1044,8 +1051,7 @@ func TestDispatchSync_IncompleteLibraryCodeIsSteamsOnly(t *testing.T) {
 			); err != nil {
 				t.Fatal(err)
 			}
-			incomplete := &storefrontadapter.IncompleteLibraryError{Message: "incomplete library"}
-			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(&fakeStorefrontAdapter{err: incomplete}), LC: newTestLC(t)}
+			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(&fakeStorefrontAdapter{err: tc.err}), LC: newTestLC(t)}
 			if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: tc.storefront})); err != nil {
 				t.Fatalf("Work: %v", err)
 			}
@@ -1055,10 +1061,67 @@ func TestDispatchSync_IncompleteLibraryCodeIsSteamsOnly(t *testing.T) {
 			).Scan(ctx, &status, &msg, &code); err != nil {
 				t.Fatal(err)
 			}
-			if status != "failed" || msg != "incomplete library" || code != tc.wantCode {
-				t.Errorf("job = %s %q code %q, want failed %q code %q", status, msg, code, "incomplete library", tc.wantCode)
+			if status != "failed" || msg != tc.err.Error() || code != tc.wantCode {
+				t.Errorf("job = %s %q code %q, want failed %q code %q", status, msg, code, tc.err.Error(), tc.wantCode)
 			}
 		})
+	}
+}
+
+// A Humble Bundle sync marks no game unavailable (#1234): Humble's library can
+// be partial while Humble moves order history to its new site. The platforms
+// of a game it saw are still pruned.
+func TestDispatchSync_HumbleBundleMarksNothingUnavailable(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID, jobID := uuid.NewString(), uuid.NewString()
+	insertTestUser(t, testDB, userID)
+	if _, err := testDB.ExecContext(ctx,
+		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'humble-bundle', 'pending', 'low', 0)`,
+		jobID, userID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testDB.ExecContext(ctx,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (?, ?, 'humble-bundle', 'daily')`,
+		uuid.NewString(), userID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "humble-bundle", ExternalID: "notmovedyet", Title: "Not Moved Yet", Platforms: []string{"pc-windows"}})
+	egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "humble-bundle", ExternalID: "seen", Title: "Seen", Platforms: []string{"pc-windows", "mac"}})
+
+	fakeAdapter := &fakeStorefrontAdapter{batches: [][]tasks.ExternalGameEntry{{
+		{ExternalID: "seen", Title: "Seen", Platforms: []string{"pc-windows"}, OwnershipStatus: "owned"},
+	}}}
+	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(fakeAdapter), LC: newTestLC(t)}
+	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "humble-bundle"})); err != nil {
+		t.Fatalf("Work: %v", err)
+	}
+
+	var available bool
+	if err := testDB.NewRaw(`SELECT is_available FROM external_games WHERE user_id = ? AND external_id = 'notmovedyet'`, userID).Scan(ctx, &available); err != nil {
+		t.Fatal(err)
+	}
+	if !available {
+		t.Error("a game the sync did not see was marked unavailable")
+	}
+	var removed int
+	if err := testDB.NewRaw(`SELECT count(*) FROM changes WHERE job_id = ? AND change_type = 'removed'`, jobID).Scan(ctx, &removed); err != nil {
+		t.Fatal(err)
+	}
+	if removed != 0 {
+		t.Errorf("%d removed changes, want 0", removed)
+	}
+	var platforms []string
+	if err := testDB.NewRaw(
+		`SELECT egp.platform FROM external_game_platforms egp JOIN external_games eg ON eg.id = egp.external_game_id
+		  WHERE eg.user_id = ? AND eg.external_id = 'seen'`, userID,
+	).Scan(ctx, &platforms); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(platforms, []string{"pc-windows"}) {
+		t.Errorf("platforms of the seen game = %v, want [pc-windows]", platforms)
 	}
 }
 

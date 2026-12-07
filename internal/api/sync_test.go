@@ -3021,8 +3021,9 @@ func TestHumbleConnect_Rejections(t *testing.T) {
 		wantBody   string
 	}{
 		{"blank cookie", "  ", nil, http.StatusBadRequest, "session_cookie is required"},
-		{"rejected cookie", "c", humblesvc.ErrCredentials, http.StatusBadRequest, "invalid_session_cookie"},
-		{"humble unreachable", "c", errors.New("dial tcp: timeout"), http.StatusBadGateway, "could not reach Humble Bundle"},
+		{"not an ory_session_ cookie", "_simpleauth_sess=eyJ", nil, http.StatusBadRequest, "session_cookie_format"},
+		{"rejected cookie", "ory_session_x=c", humblesvc.ErrCredentials, http.StatusBadRequest, "invalid_session_cookie"},
+		{"humble unreachable", "ory_session_x=c", errors.New("dial tcp: timeout"), http.StatusBadGateway, "could not reach Humble Bundle"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -3050,7 +3051,7 @@ func TestHumbleConnect_Success(t *testing.T) {
 	app := newSyncTestAppWithClients(t, testDB, storefront.Clients{HumbleBundle: &stubHumbleBundleClient{}})
 	_, token := setupTagUser(t, testDB, app, "humble-conn-ok")
 
-	rec := putJSONAuth(t, app, "/api/sync/humble-bundle/connection", map[string]any{"session_cookie": " sess "}, token)
+	rec := putJSONAuth(t, app, "/api/sync/humble-bundle/connection", map[string]any{"session_cookie": " ory_session_x=sess "}, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
 	}
