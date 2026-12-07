@@ -545,8 +545,10 @@ How each deployment handles it:
 
 ```bash
 docker compose exec db psql -U nexorious -c "ALTER ROLE nexorious PASSWORD NULL"
-# Helm: kubectl exec -it <release>-postgresql-0 -- psql -U nexorious -c "ALTER ROLE nexorious PASSWORD NULL"
+# Helm: kubectl exec -it nexorious-postgresql-0 -- psql -U nexorious -c "ALTER ROLE nexorious PASSWORD NULL"
 ```
+
+The Helm command is for a release named `nexorious`; `kubectl get pods` shows the database pod's name in yours.
 
 If you change `POSTGRES_PASSWORD` later, `ensure-db-role` updates `nexorious_app`'s password on the next start; the superuser's password is yours to manage.
 
@@ -717,8 +719,10 @@ Background work that was queued or running when the backup was taken is picked u
 
 ```sh
 helm upgrade <release> <chart> --reuse-values --set controllers.nexorious.initContainers.migrate.enabled=false
-kubectl exec -it deploy/<release>-nexorious -- sh
+kubectl exec -it deploy/nexorious -- sh
 ```
+
+The `kubectl` command is for a release named `nexorious`; `kubectl get deployments` shows the name in yours.
 
 The main container then starts and serves the migration page; it has `psql`, `tar`, the storage volume and `BACKUP_PATH`. While the load runs:
 
