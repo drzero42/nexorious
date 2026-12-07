@@ -38,7 +38,7 @@ WARNING: nexorious.igdbClientSecret is not set.
   App: https://{{ (first .Values.ingress.nexorious.hosts).host }}
 {{- else }}
   App is not exposed via ingress. Use port-forward to access:
-  kubectl port-forward svc/{{ include "nexorious.fullname" . }}-nexorious 8000:8000
+  kubectl port-forward svc/{{ include "nexorious.fullname" . }} 8000:8000
 
   Then open: http://localhost:8000
 {{- end }}
