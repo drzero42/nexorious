@@ -25,7 +25,7 @@
       # — sharing one value here makes drift impossible. When go.mod/go.sum
       # changes, run ./nix/update-go-vendor-hash.sh (Renovate runs it on Go
       # dependency PRs); the Nix Build CI job only verifies.
-      goVendorHash = "sha256-Xx8RzoeiCeSJUm2MMrudXQ0hsKCueDOwhQW4j+eZhOk=";
+      goVendorHash = "sha256-TlQIuKM6G8aEgic3hBCWPiuXnqvdSGEWFbjK8mXMFwU=";
     in
     {
       packages = forEachSystem (pkgs: let
