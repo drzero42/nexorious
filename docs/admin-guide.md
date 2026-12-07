@@ -713,12 +713,14 @@ Then copy `/tmp/recover/<id>/cover_art/` over `$STORAGE_PATH/cover_art/` and sta
 
 Background work that was queued or running when the backup was taken is picked up again: on start, every Job that was pending or running is put back to work and starts over from the beginning. An import whose uploaded file is gone fails with that reason. (A restore from the app cancels such work instead.)
 
-**On Helm** the failing `migrate` init container keeps the pod from starting, so there is no container to run the commands in. Turn the init container off for the repair:
+**On Helm** the failing `migrate` init container keeps the pod from starting, so there is no container to run the commands in. Turn the init container off for the repair. This example uses a release named `nexorious`:
 
 ```sh
-helm upgrade <release> <chart> --reuse-values --set controllers.nexorious.initContainers.migrate.enabled=false
-kubectl exec -it deploy/<release>-nexorious -- sh
+helm upgrade nexorious <chart> --reuse-values --set controllers.nexorious.initContainers.migrate.enabled=false
+kubectl exec -it deploy/nexorious -- sh
 ```
+
+For a different release name or naming override, run `kubectl get deployments,pods` in the release namespace and use the names shown there. With the default names, the application Deployment is `nexorious` and the bundled database pod (if enabled) is `nexorious-postgresql-0`.
 
 The main container then starts and serves the migration page; it has `psql`, `tar`, the storage volume and `BACKUP_PATH`. While the load runs:
 
