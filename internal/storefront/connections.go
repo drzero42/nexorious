@@ -56,7 +56,7 @@ func (c *Connections) Store(ctx context.Context, userID, storefront string, cred
 		ID:                    uuid.NewString(),
 		UserID:                userID,
 		Storefront:            storefront,
-		Frequency:             string(enum.SyncManual),
+		Frequency:             enum.SyncManual,
 		StorefrontCredentials: &ciphertext,
 		CreatedAt:             now,
 		UpdatedAt:             now,

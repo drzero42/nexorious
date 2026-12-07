@@ -10,6 +10,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -38,7 +39,7 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 		t.Fatalf("insert game: %v", err)
 	}
 
-	status := "completed"
+	status := enum.PlayStatusCompleted
 	rating := int32(4)
 	notes := "loved it"
 	ug := &models.UserGame{
@@ -52,7 +53,7 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 
 	plat := "pc-windows"
 	store := "steam"
-	own := "owned"
+	own := enum.OwnershipOwned
 	hours := 12.5
 	acq := time.Date(2024, 12, 25, 0, 0, 0, 0, time.UTC)
 	ugp := &models.UserGamePlatform{

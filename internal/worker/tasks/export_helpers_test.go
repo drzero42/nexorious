@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 // ---------------------------------------------------------------------------
@@ -15,7 +16,7 @@ import (
 
 func TestBuildCSVRow(t *testing.T) {
 	releaseDate := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	ps := "completed"
+	ps := enum.PlayStatusCompleted
 	rating := int32(9)
 	hours := 100.5
 	notes := "great game"
@@ -147,7 +148,7 @@ func TestBuildJSONDoc(t *testing.T) {
 	storefront := "steam"
 	rating := int32(4)
 	h := 10.5
-	status := "completed"
+	status := enum.PlayStatusCompleted
 
 	tests := []struct {
 		name string

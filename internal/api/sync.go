@@ -31,10 +31,10 @@ import (
 )
 
 type syncConfigItem struct {
-	ID           string     `json:"id"`
-	Storefront   string     `json:"storefront"`
-	Frequency    string     `json:"frequency"`
-	LastSyncedAt *time.Time `json:"last_synced_at"`
+	ID           string             `json:"id"`
+	Storefront   string             `json:"storefront"`
+	Frequency    enum.SyncFrequency `json:"frequency"`
+	LastSyncedAt *time.Time         `json:"last_synced_at"`
 	// Connected: a sign-in is stored, also when the storefront is disabled.
 	Connected bool `json:"connected"`
 	// CredentialsError: a sync flagged the stored sign-in, or it does not
@@ -313,12 +313,12 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 	}
 
 	var body struct {
-		Frequency *string `json:"frequency"`
+		Frequency *enum.SyncFrequency `json:"frequency"`
 	}
 	if err := c.Bind(&body); err != nil {
 		return apierror.New(apierror.InvalidBody)
 	}
-	if body.Frequency != nil && !enum.SyncFrequency(*body.Frequency).Valid() {
+	if body.Frequency != nil && !body.Frequency.Valid() {
 		return apierror.New(apierror.InvalidSyncFrequency)
 	}
 
@@ -353,7 +353,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 func defaultSyncConfig(userID, sf string, now time.Time) *models.UserSyncConfig {
 	return &models.UserSyncConfig{
 		ID: uuid.NewString(), UserID: userID, Storefront: sf,
-		Frequency: string(enum.SyncManual), CreatedAt: now, UpdatedAt: now,
+		Frequency: enum.SyncManual, CreatedAt: now, UpdatedAt: now,
 	}
 }
 

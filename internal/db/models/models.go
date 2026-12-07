@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 type Game struct {
@@ -76,16 +78,16 @@ type APIKey struct {
 type UserGame struct {
 	bun.BaseModel `bun:"table:user_games"`
 
-	ID             string    `bun:"id,pk"              json:"id"`
-	UserID         string    `bun:"user_id,notnull"    json:"user_id"`
-	GameID         int32     `bun:"game_id,notnull"    json:"game_id"`
-	PlayStatus     *string   `bun:"play_status"        json:"play_status"`
-	PersonalRating *int32    `bun:"personal_rating"    json:"personal_rating"`
-	IsLoved        bool      `bun:"is_loved,notnull"      json:"is_loved"`
-	IsWishlisted   bool      `bun:"is_wishlisted,notnull" json:"is_wishlisted"`
-	PersonalNotes  *string   `bun:"personal_notes"        json:"personal_notes"`
-	CreatedAt      time.Time `bun:"created_at,nullzero,notnull" json:"created_at"`
-	UpdatedAt      time.Time `bun:"updated_at,nullzero,notnull" json:"updated_at"`
+	ID             string           `bun:"id,pk"              json:"id"`
+	UserID         string           `bun:"user_id,notnull"    json:"user_id"`
+	GameID         int32            `bun:"game_id,notnull"    json:"game_id"`
+	PlayStatus     *enum.PlayStatus `bun:"play_status"        json:"play_status"`
+	PersonalRating *int32           `bun:"personal_rating"    json:"personal_rating"`
+	IsLoved        bool             `bun:"is_loved,notnull"      json:"is_loved"`
+	IsWishlisted   bool             `bun:"is_wishlisted,notnull" json:"is_wishlisted"`
+	PersonalNotes  *string          `bun:"personal_notes"        json:"personal_notes"`
+	CreatedAt      time.Time        `bun:"created_at,nullzero,notnull" json:"created_at"`
+	UpdatedAt      time.Time        `bun:"updated_at,nullzero,notnull" json:"updated_at"`
 
 	Game      *Game              `bun:"rel:belongs-to,join:game_id=id"    json:"game,omitempty"`
 	Platforms []UserGamePlatform `bun:"rel:has-many,join:id=user_game_id" json:"platforms"`
@@ -95,20 +97,20 @@ type UserGame struct {
 type UserGamePlatform struct {
 	bun.BaseModel `bun:"table:user_game_platforms"`
 
-	ID                   string     `bun:"id,pk"                        json:"id"`
-	UserGameID           string     `bun:"user_game_id,notnull"         json:"user_game_id"`
-	Platform             *string    `bun:"platform"                     json:"platform"`
-	Storefront           *string    `bun:"storefront"                   json:"storefront"`
-	IsAvailable          bool       `bun:"is_available,notnull"         json:"is_available"`
-	HoursPlayed          *float64   `bun:"hours_played"                 json:"hours_played"`
-	AchievementsUnlocked *int       `bun:"achievements_unlocked"        json:"achievements_unlocked"`
-	AchievementsTotal    *int       `bun:"achievements_total"           json:"achievements_total"`
-	OwnershipStatus      *string    `bun:"ownership_status"             json:"ownership_status"`
-	AcquiredDate         *time.Time `bun:"acquired_date"                json:"acquired_date"`
-	ExternalGameID       *string    `bun:"external_game_id"             json:"external_game_id"`
-	SyncFromSource       bool       `bun:"sync_from_source,notnull"     json:"sync_from_source"`
-	CreatedAt            time.Time  `bun:"created_at,nullzero,notnull"           json:"created_at"`
-	UpdatedAt            time.Time  `bun:"updated_at,nullzero,notnull"           json:"updated_at"`
+	ID                   string                `bun:"id,pk"                        json:"id"`
+	UserGameID           string                `bun:"user_game_id,notnull"         json:"user_game_id"`
+	Platform             *string               `bun:"platform"                     json:"platform"`
+	Storefront           *string               `bun:"storefront"                   json:"storefront"`
+	IsAvailable          bool                  `bun:"is_available,notnull"         json:"is_available"`
+	HoursPlayed          *float64              `bun:"hours_played"                 json:"hours_played"`
+	AchievementsUnlocked *int                  `bun:"achievements_unlocked"        json:"achievements_unlocked"`
+	AchievementsTotal    *int                  `bun:"achievements_total"           json:"achievements_total"`
+	OwnershipStatus      *enum.OwnershipStatus `bun:"ownership_status"             json:"ownership_status"`
+	AcquiredDate         *time.Time            `bun:"acquired_date"                json:"acquired_date"`
+	ExternalGameID       *string               `bun:"external_game_id"             json:"external_game_id"`
+	SyncFromSource       bool                  `bun:"sync_from_source,notnull"     json:"sync_from_source"`
+	CreatedAt            time.Time             `bun:"created_at,nullzero,notnull"           json:"created_at"`
+	UpdatedAt            time.Time             `bun:"updated_at,nullzero,notnull"           json:"updated_at"`
 
 	PlatformRecord   *Platform     `bun:"rel:belongs-to,join:platform=name"        json:"-"`
 	StorefrontRecord *Storefront   `bun:"rel:belongs-to,join:storefront=name"      json:"-"`
@@ -180,19 +182,19 @@ type UserGameTag struct {
 type ExternalGame struct {
 	bun.BaseModel `bun:"table:external_games"`
 
-	ID              string          `bun:"id,pk"                   json:"id"`
-	UserID          string          `bun:"user_id,notnull"          json:"user_id"`
-	Storefront      string          `bun:"storefront,notnull"       json:"storefront"`
-	ExternalID      string          `bun:"external_id,notnull"      json:"external_id"`
-	Title           string          `bun:"title,notnull"            json:"title"`
-	ResolvedIGDBID  *int32          `bun:"resolved_igdb_id"         json:"resolved_igdb_id"`
-	IsSkipped       bool            `bun:"is_skipped,notnull"       json:"is_skipped"`
-	IsAvailable     bool            `bun:"is_available,notnull"     json:"is_available"`
-	OwnershipStatus *string         `bun:"ownership_status"         json:"ownership_status"`
-	StoreLink       *string         `bun:"store_link"               json:"store_link,omitempty"`
-	SourceMetadata  json.RawMessage `bun:"source_metadata"          json:"source_metadata,omitempty"`
-	CreatedAt       time.Time       `bun:"created_at,nullzero,notnull"       json:"created_at"`
-	UpdatedAt       time.Time       `bun:"updated_at,nullzero,notnull"       json:"updated_at"`
+	ID              string                `bun:"id,pk"                   json:"id"`
+	UserID          string                `bun:"user_id,notnull"          json:"user_id"`
+	Storefront      string                `bun:"storefront,notnull"       json:"storefront"`
+	ExternalID      string                `bun:"external_id,notnull"      json:"external_id"`
+	Title           string                `bun:"title,notnull"            json:"title"`
+	ResolvedIGDBID  *int32                `bun:"resolved_igdb_id"         json:"resolved_igdb_id"`
+	IsSkipped       bool                  `bun:"is_skipped,notnull"       json:"is_skipped"`
+	IsAvailable     bool                  `bun:"is_available,notnull"     json:"is_available"`
+	OwnershipStatus *enum.OwnershipStatus `bun:"ownership_status"         json:"ownership_status"`
+	StoreLink       *string               `bun:"store_link"               json:"store_link,omitempty"`
+	SourceMetadata  json.RawMessage       `bun:"source_metadata"          json:"source_metadata,omitempty"`
+	CreatedAt       time.Time             `bun:"created_at,nullzero,notnull"       json:"created_at"`
+	UpdatedAt       time.Time             `bun:"updated_at,nullzero,notnull"       json:"updated_at"`
 	// LibraryWrittenAt is set by the library write only (#1338).
 	LibraryWrittenAt *time.Time `bun:"library_written_at" json:"-"`
 
@@ -219,16 +221,16 @@ type ExternalGamePlatform struct {
 type UserSyncConfig struct {
 	bun.BaseModel `bun:"table:user_sync_configs"`
 
-	ID                    string     `bun:"id,pk"                  json:"id"`
-	UserID                string     `bun:"user_id,notnull"         json:"user_id"`
-	Storefront            string     `bun:"storefront,notnull"      json:"storefront"`
-	Frequency             string     `bun:"frequency,notnull"       json:"frequency"`
-	StorefrontCredentials *string    `bun:"storefront_credentials"  json:"-"`
-	LastSyncedAt          *time.Time `bun:"last_synced_at"          json:"last_synced_at"`
-	LastFetchedAt         *time.Time `bun:"last_fetched_at"         json:"-"`
-	CredentialsError      bool       `bun:"credentials_error"       json:"-"`
-	CreatedAt             time.Time  `bun:"created_at,nullzero,notnull"      json:"created_at"`
-	UpdatedAt             time.Time  `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
+	ID                    string             `bun:"id,pk"                  json:"id"`
+	UserID                string             `bun:"user_id,notnull"         json:"user_id"`
+	Storefront            string             `bun:"storefront,notnull"      json:"storefront"`
+	Frequency             enum.SyncFrequency `bun:"frequency,notnull"       json:"frequency"`
+	StorefrontCredentials *string            `bun:"storefront_credentials"  json:"-"`
+	LastSyncedAt          *time.Time         `bun:"last_synced_at"          json:"last_synced_at"`
+	LastFetchedAt         *time.Time         `bun:"last_fetched_at"         json:"-"`
+	CredentialsError      bool               `bun:"credentials_error"       json:"-"`
+	CreatedAt             time.Time          `bun:"created_at,nullzero,notnull"      json:"created_at"`
+	UpdatedAt             time.Time          `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
 }
 
 // UserSettings mirrors the user_settings table — one row per user, lazily

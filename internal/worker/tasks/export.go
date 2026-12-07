@@ -18,6 +18,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -202,7 +203,7 @@ func exportsDir(storagePath string) (string, error) {
 type exportGameJSON struct {
 	IGDBID         int32                `json:"igdb_id"`
 	Title          string               `json:"title"`
-	PlayStatus     *string              `json:"play_status"`
+	PlayStatus     *enum.PlayStatus     `json:"play_status"`
 	PersonalRating *int32               `json:"personal_rating"`
 	IsLoved        bool                 `json:"is_loved"`
 	IsWishlisted   bool                 `json:"is_wishlisted"`
@@ -214,12 +215,12 @@ type exportGameJSON struct {
 }
 
 type exportPlatformJSON struct {
-	Platform        *string  `json:"platform"`
-	Storefront      *string  `json:"storefront"`
-	OwnershipStatus *string  `json:"ownership_status"`
-	AcquiredDate    *string  `json:"acquired_date"`
-	HoursPlayed     *float64 `json:"hours_played"`
-	IsAvailable     bool     `json:"is_available"`
+	Platform        *string               `json:"platform"`
+	Storefront      *string               `json:"storefront"`
+	OwnershipStatus *enum.OwnershipStatus `json:"ownership_status"`
+	AcquiredDate    *string               `json:"acquired_date"`
+	HoursPlayed     *float64              `json:"hours_played"`
+	IsAvailable     bool                  `json:"is_available"`
 }
 
 type exportTagJSON struct {
@@ -415,7 +416,7 @@ func buildCSVRow(ug models.UserGame) []string {
 
 	playStatus := ""
 	if ug.PlayStatus != nil {
-		playStatus = *ug.PlayStatus
+		playStatus = string(*ug.PlayStatus)
 	}
 
 	rating := ""
