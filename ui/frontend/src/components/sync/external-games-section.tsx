@@ -31,12 +31,10 @@ import {
   useUnskipExternalGame,
   useRematchExternalGame,
   useRetryFailedExternalGames,
-  syncKeys,
+  useRetryExternalGame,
 } from '@/hooks/use-sync';
-import { retryJobItem } from '@/api/jobs';
 import { isOrphanActionRequired } from '@/api/sync';
 import { useEditionLabel } from '@/hooks/use-edition-label';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ExternalGame, ExternalGameEdition, IGDBGameCandidate, SyncStorefront } from '@/types';
@@ -204,7 +202,12 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const { mutate: unskip, isPending: isUnskipping } = useUnskipExternalGame();
   const { mutate: rematch, isPending: isRematching } = useRematchExternalGame();
   const { mutate: retryAll, isPending: isRetryingAll } = useRetryFailedExternalGames();
-  const queryClient = useQueryClient();
+  const {
+    mutate: retryGame,
+    isPending: isRetryingGame,
+    variables: retryingGame,
+  } = useRetryExternalGame();
+  const retryingGameId = isRetryingGame ? retryingGame?.gameId : undefined;
   const hash = useRouterState({ select: (s) => s.location.hash });
   const { t } = useTranslation('sync');
 
@@ -213,7 +216,6 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const [editionDecision, setEditionDecision] = useState<EditionDecision | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [matchedOpen, setMatchedOpen] = useState(false);
-  const [retryingItemId, setRetryingItemId] = useState<string | null>(null);
 
   const needsReview = games.filter((g) => g.sync_status === 'needs_review');
   const failed = games.filter((g) => g.sync_status === 'failed');
@@ -235,15 +237,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
 
   if (isLoading || games.length === 0) return null;
 
-  async function handleRetryGame(game: ExternalGame) {
+  function handleRetryGame(game: ExternalGame) {
     if (!game.failed_job_item_id) return;
-    setRetryingItemId(game.id);
-    try {
-      await retryJobItem(game.failed_job_item_id);
-      queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
-    } finally {
-      setRetryingItemId(null);
-    }
+    retryGame({ storefront, gameId: game.id, jobItemId: game.failed_job_item_id });
   }
 
   // sendRematch sends a Rematch; when the server asks what to do with a
@@ -369,7 +365,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                           size="sm"
                           variant="outline"
                           onClick={() => handleRetryGame(game)}
-                          disabled={retryingItemId === game.id || !game.failed_job_item_id}
+                          disabled={retryingGameId === game.id || !game.failed_job_item_id}
                         >
                           {t('externalGames.retry')}
                         </Button>

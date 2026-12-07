@@ -174,6 +174,35 @@ func TestSyncConfig_Put_CreatesRow(t *testing.T) {
 	}
 }
 
+// A frequency the scheduler does not know is refused, and the saved one stays:
+// stored, it would sync the store once and then never again (#1677).
+func TestSyncConfig_Put_UnknownFrequencyRefused(t *testing.T) {
+	truncateAllTables(t)
+	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	_, token := setupTagUser(t, testDB, e, "cfg-freq-1")
+
+	if rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{"frequency": "daily"}, token); rec.Code != http.StatusOK {
+		t.Fatalf("save daily: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	for _, freq := range []string{"dayly", "", "DAILY"} {
+		rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{"frequency": freq}, token)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("frequency %q: expected 400, got %d: %s", freq, rec.Code, rec.Body.String())
+		}
+		assertCode(t, rec, "invalid_sync_frequency")
+	}
+
+	var saved string
+	if err := testDB.NewSelect().Table("user_sync_configs").Column("frequency").
+		Where("storefront = ?", "steam").Scan(context.Background(), &saved); err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if saved != "daily" {
+		t.Fatalf("saved frequency = %q, want daily", saved)
+	}
+}
+
 func TestSyncConfig_Put_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})

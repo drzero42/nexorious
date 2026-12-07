@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tansta
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import * as syncApi from '@/api/sync';
+import { retryJobItem } from '@/api/jobs';
 import { jobsKeys } from '@/hooks/use-jobs';
 import { SyncStorefront } from '@/types';
 import { errorText } from '@/api/error-text';
@@ -14,6 +15,7 @@ import type {
   ManualSyncResponse,
   StorefrontConnection,
   AmazonGamesLoginResponse,
+  JobItemDetail,
 } from '@/types';
 
 // Query Keys
@@ -343,6 +345,28 @@ export function useRetryFailedExternalGames() {
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.retryFailedGamesFailed')));
+    },
+  });
+}
+
+/**
+ * Retries the failed sync of one External game: its failed Job item.
+ * Invalidates the storefront's external games on success.
+ */
+export function useRetryExternalGame() {
+  const { t } = useTranslation('sync');
+  const queryClient = useQueryClient();
+  return useMutation<
+    JobItemDetail,
+    Error,
+    { storefront: SyncStorefront; gameId: string; jobItemId: string }
+  >({
+    mutationFn: ({ jobItemId }) => retryJobItem(jobItemId),
+    onSuccess: (_, { storefront }) => {
+      queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
+    },
+    onError: (err: Error) => {
+      toast.error(errorText(err, t('actions.retryGameFailed')));
     },
   });
 }

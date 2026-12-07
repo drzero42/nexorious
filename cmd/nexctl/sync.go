@@ -13,6 +13,7 @@ import (
 	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/clientops"
 	"github.com/drzero42/nexorious/internal/cliui"
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 // storefrontCredField describes one credential field for a storefront.
@@ -344,7 +345,7 @@ func newSyncConfigCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().String("frequency", "", "Sync frequency (e.g. daily, weekly)")
+	cmd.Flags().String("frequency", "", "Sync frequency: "+strings.Join(enum.AllSyncFrequencies(), ", "))
 	return cmd
 }
 

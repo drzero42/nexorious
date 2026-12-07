@@ -91,6 +91,7 @@
   "retention_value_too_small": "The retention value must be at least 1.",
   "invalid_schedule": "Choose a backup schedule: manual, daily or weekly.",
   "invalid_schedule_day": "Choose a day of the week for the weekly backup.",
+  "invalid_sync_frequency": "Choose a sync frequency: manual, hourly, daily or weekly.",
   "invalid_retention_mode": "Choose whether backups are kept for a number of days or by count.",
   "invalid_backup_id": "That backup ID is not valid.",
   "restore_confirm_required": "Confirm the restore to continue.",

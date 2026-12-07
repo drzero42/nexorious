@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
@@ -55,7 +56,7 @@ func (c *Connections) Store(ctx context.Context, userID, storefront string, cred
 		ID:                    uuid.NewString(),
 		UserID:                userID,
 		Storefront:            storefront,
-		Frequency:             "manual",
+		Frequency:             string(enum.SyncManual),
 		StorefrontCredentials: &ciphertext,
 		CreatedAt:             now,
 		UpdatedAt:             now,

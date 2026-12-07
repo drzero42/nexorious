@@ -1,6 +1,9 @@
 package enum
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // PlayStatus represents valid play_status values for user_games.
 type PlayStatus string
@@ -153,6 +156,52 @@ func AllOwnershipStatuses() []string {
 		out[i] = string(s)
 	}
 	return out
+}
+
+// SyncFrequency represents valid user_sync_configs.frequency values: how often
+// the scheduler starts a store's sync. Manual means never on a schedule. The
+// API refuses any other value; the column has no check constraint.
+type SyncFrequency string
+
+const (
+	SyncManual SyncFrequency = "manual"
+	SyncHourly SyncFrequency = "hourly"
+	SyncDaily  SyncFrequency = "daily"
+	SyncWeekly SyncFrequency = "weekly"
+)
+
+// syncIntervals is the time between scheduled syncs of each frequency but
+// manual.
+var syncIntervals = map[SyncFrequency]time.Duration{
+	SyncHourly: time.Hour,
+	SyncDaily:  24 * time.Hour,
+	SyncWeekly: 7 * 24 * time.Hour,
+}
+
+// allSyncFrequencies lists every valid sync frequency, from never on a
+// schedule to the longest interval.
+var allSyncFrequencies = []SyncFrequency{SyncManual, SyncHourly, SyncDaily, SyncWeekly}
+
+// Valid reports whether f is a recognised sync frequency.
+func (f SyncFrequency) Valid() bool {
+	return slices.Contains(allSyncFrequencies, f)
+}
+
+// AllSyncFrequencies returns every valid sync frequency as plain strings. These
+// are stable enum values, so clients may rely on them directly.
+func AllSyncFrequencies() []string {
+	out := make([]string, len(allSyncFrequencies))
+	for i, f := range allSyncFrequencies {
+		out[i] = string(f)
+	}
+	return out
+}
+
+// Interval returns the time between scheduled syncs, and false for manual or
+// an unknown frequency.
+func (f SyncFrequency) Interval() (time.Duration, bool) {
+	d, ok := syncIntervals[f]
+	return d, ok
 }
 
 // ChangeType represents valid change_type values for the changes table: one

@@ -1,11 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/mocks/server';
 import { render, screen, waitFor, within } from '@/test/test-utils';
 import { ExternalGamesSection } from './external-games-section';
 import { SyncStorefront } from '@/types';
 import type { ExternalGame } from '@/types';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>();
@@ -431,5 +434,41 @@ describe('ExternalGamesSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Find Match' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText('All editions')).not.toBeInTheDocument();
+  });
+
+  // A failed retry used to stop the spinner and say nothing (#1677).
+  it('shows the translated error when retrying one failed game fails', async () => {
+    let retried: string | undefined;
+    server.use(
+      http.get(`${API_URL}/sync/steam/external-games`, () =>
+        HttpResponse.json([
+          game({
+            id: 'eg-failed',
+            title: 'Broken Game',
+            sync_status: 'failed',
+            failed_job_item_id: 'item-1',
+          }),
+        ]),
+      ),
+      http.post(`${API_URL}/job-items/:id/retry`, ({ params }) => {
+        retried = params.id as string;
+        return HttpResponse.json(
+          { code: 'item_not_retryable', message: 'item is not retryable' },
+          { status: 409 },
+        );
+      }),
+    );
+    render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    await userEvent.click(retry);
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'This item cannot be retried: it has not failed, or its job failed or was cancelled.',
+      ),
+    );
+    expect(retried).toBe('item-1');
+    expect(retry).toBeEnabled();
   });
 });
