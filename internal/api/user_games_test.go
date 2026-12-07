@@ -121,6 +121,44 @@ func TestCreateUserGame(t *testing.T) {
 		}
 	})
 
+	// #1696: an empty play_status used to bypass validation and be stored as ''.
+	t.Run("empty play_status is rejected and stores nothing", func(t *testing.T) {
+		gameID := insertTestGame(t, testDB, "Test Game Empty Status")
+		rec := postJSONAuth(t, e, "/api/user-games", map[string]any{
+			"game_id":     gameID,
+			"play_status": "",
+		}, token)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var n int
+		if err := testDB.QueryRowContext(context.Background(),
+			"SELECT count(*) FROM user_games WHERE game_id = ?", gameID).Scan(&n); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		if n != 0 {
+			t.Fatalf("expected no user_games row, got %d", n)
+		}
+	})
+
+	t.Run("null play_status defaults to not_started", func(t *testing.T) {
+		gameID := insertTestGame(t, testDB, "Test Game Null Status")
+		rec := postJSONAuth(t, e, "/api/user-games", map[string]any{
+			"game_id":     gameID,
+			"play_status": nil,
+		}, token)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var resp map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if resp["play_status"] != "not_started" {
+			t.Fatalf("expected play_status=not_started, got %v", resp["play_status"])
+		}
+	})
+
 	t.Run("invalid platform slug returns 422", func(t *testing.T) {
 		gameID := insertTestGame(t, testDB, "Test Game Bad Platform")
 		rec := postJSONAuth(t, e, "/api/user-games", map[string]any{
@@ -313,6 +351,25 @@ func TestUpdateUserGame(t *testing.T) {
 		}
 		if resp["is_loved"] != true {
 			t.Fatalf("expected is_loved=true, got %v", resp["is_loved"])
+		}
+	})
+
+	t.Run("play_status null is rejected and leaves the status", func(t *testing.T) {
+		putJSONAuth(t, e, "/api/user-games/ug-upd-1", map[string]any{"play_status": "shelved"}, token)
+		rec := putJSONAuth(t, e, "/api/user-games/ug-upd-1", map[string]any{"play_status": nil}, token)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "play_status cannot be cleared") {
+			t.Fatalf("expected clear message, got %s", rec.Body.String())
+		}
+		var ps string
+		if err := testDB.QueryRowContext(context.Background(),
+			"SELECT play_status FROM user_games WHERE id = 'ug-upd-1'").Scan(&ps); err != nil {
+			t.Fatalf("read play_status: %v", err)
+		}
+		if ps != "shelved" {
+			t.Fatalf("expected play_status=shelved, got %q", ps)
 		}
 	})
 

@@ -71,7 +71,7 @@ type AcquireParams struct {
 	// Meta fields — used by ModeCreate and ModeImport to initialise the
 	// user_games row on a fresh insert. Ignored on ModeUpsert (sync creates the
 	// row with column defaults) and on the conflict path (the existing row wins).
-	PlayStatus     *string
+	PlayStatus     *enum.PlayStatus
 	PersonalRating *int32
 	IsLoved        bool
 	PersonalNotes  *string

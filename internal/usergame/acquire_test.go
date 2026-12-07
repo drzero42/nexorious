@@ -14,7 +14,9 @@ import (
 func i32ptr(i int32) *int32 { return &i }
 
 func strptr(s string) *string { return &s }
-func fptr(f float64) *float64 { return &f }
+
+func psptr(s enum.PlayStatus) *enum.PlayStatus { return &s }
+func fptr(f float64) *float64                  { return &f }
 
 // fetchStatus / fetchWishlist / countPlatforms small helpers
 func fetchUG(t *testing.T, id string) models.UserGame {
@@ -50,6 +52,29 @@ func TestAcquire_CreateInsertsPlatformsClearsWishlistPromotes(t *testing.T) {
 	}
 	if ug.PlayStatus == nil || *ug.PlayStatus != "in_progress" {
 		t.Errorf("expected promote to in_progress, got %v", ug.PlayStatus)
+	}
+}
+
+// #1696: Acquire validates the play status itself, so no caller can store one
+// outside enum.PlayStatus (an empty play status used to be stored as an empty string).
+func TestAcquire_RejectsInvalidPlayStatus(t *testing.T) {
+	for _, ps := range []enum.PlayStatus{"", "playing"} {
+		truncateAllTables(t)
+		u := seedUser(t)
+		seedGame(t, 100, "Celeste")
+		_, err := Acquire(context.Background(), testDB, AcquireParams{
+			UserID: u, GameID: 100, Mode: ModeCreate, PlayStatus: psptr(ps),
+		})
+		if !errors.Is(err, ErrValidation) {
+			t.Fatalf("play_status %q: expected ErrValidation, got %v", ps, err)
+		}
+		var n int
+		if err := testDB.NewSelect().Table("user_games").ColumnExpr("count(*)").Where("user_id = ?", u).Scan(context.Background(), &n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Fatalf("play_status %q: expected no user_games row, got %d", ps, n)
+		}
 	}
 }
 
@@ -330,7 +355,7 @@ func TestAcquire_ModeImportPersistsMetaAndPreservesOnConflict(t *testing.T) {
 	// Fresh insert: meta + timestamps land on the new row.
 	r1, err := Acquire(context.Background(), testDB, AcquireParams{
 		UserID: u, GameID: 500, Mode: ModeImport,
-		PlayStatus: strptr("completed"), PersonalRating: i32ptr(5),
+		PlayStatus: psptr(enum.PlayStatusCompleted), PersonalRating: i32ptr(5),
 		IsLoved: true, PersonalNotes: strptr("masterpiece"),
 		CreatedAt: &created, UpdatedAt: &updated,
 	})
@@ -355,7 +380,7 @@ func TestAcquire_ModeImportPersistsMetaAndPreservesOnConflict(t *testing.T) {
 	// Re-acquire (conflict): existing meta + updated_at preserved; platform merged.
 	r2, err := Acquire(context.Background(), testDB, AcquireParams{
 		UserID: u, GameID: 500, Mode: ModeImport,
-		PlayStatus: strptr("not_started"), PersonalRating: i32ptr(1),
+		PlayStatus: psptr(enum.PlayStatusNotStarted), PersonalRating: i32ptr(1),
 		IsLoved: false, PersonalNotes: strptr("changed"),
 		CreatedAt: &created, UpdatedAt: &created, // different updated_at; must be ignored
 		Platforms: []PlatformInput{{Platform: strptr("pc-windows"), Storefront: strptr("steam")}},

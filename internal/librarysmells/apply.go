@@ -56,7 +56,7 @@ func applyStatus(
 	n, err := usergame.SetPlayStatusBulk(ctx, db, usergame.BulkStatusParams{
 		UserID:      userID,
 		UserGameIDs: subset,
-		PlayStatus:  string(status),
+		PlayStatus:  status,
 	})
 	return n, skipped, err
 }

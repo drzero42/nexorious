@@ -42,7 +42,7 @@ func NewUserGamesHandler(db *bun.DB, cfg *config.Config) *UserGamesHandler {
 // createUserGameRequest is the body for POST /api/user-games.
 type createUserGameRequest struct {
 	GameID         int32             `json:"game_id"`
-	PlayStatus     *string           `json:"play_status"`
+	PlayStatus     *enum.PlayStatus  `json:"play_status"`
 	PersonalRating *int32            `json:"personal_rating"`
 	IsLoved        bool              `json:"is_loved"`
 	PersonalNotes  *string           `json:"personal_notes"`
@@ -454,11 +454,9 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 		return apierror.New(apierror.GameNotFound)
 	}
 
-	// Validate play_status if provided.
-	if req.PlayStatus != nil && *req.PlayStatus != "" {
-		if !enum.PlayStatus(*req.PlayStatus).Valid() {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid play_status")
-		}
+	// Validate play_status if provided; absent or null defaults to not_started.
+	if req.PlayStatus != nil && !req.PlayStatus.Valid() {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid play_status")
 	}
 
 	// Map request platforms → usergame.PlatformInput, validating each entry.
@@ -569,11 +567,17 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 	}
 
 	// Field-level validations.
-	if v, ok := body["play_status"]; ok && v != nil {
+	var playStatus *enum.PlayStatus
+	if v, ok := body["play_status"]; ok {
+		if v == nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "play_status cannot be cleared")
+		}
 		s, ok2 := v.(string)
-		if !ok2 || !enum.PlayStatus(s).Valid() {
+		ps := enum.PlayStatus(s)
+		if !ok2 || !ps.Valid() {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid play_status")
 		}
+		playStatus = &ps
 	}
 	if v, ok := body["personal_rating"]; ok && v != nil {
 		f, ok2 := v.(float64)
@@ -585,16 +589,7 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 	ctx := c.Request().Context()
 
 	// Map allowed JSON keys onto UpdateFieldsParams.
-	p := usergame.UpdateFieldsParams{UserID: userID, UserGameID: id}
-	if v, ok := body["play_status"]; ok {
-		if v == nil {
-			s := ""
-			p.PlayStatus = &s
-		} else {
-			s := v.(string)
-			p.PlayStatus = &s
-		}
-	}
+	p := usergame.UpdateFieldsParams{UserID: userID, UserGameID: id, PlayStatus: playStatus}
 	if v, ok := body["personal_notes"]; ok {
 		if v == nil {
 			p.ClearPersonalNotes = true
@@ -714,7 +709,7 @@ func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 }
 
 type updateProgressRequest struct {
-	PlayStatus *string `json:"play_status"`
+	PlayStatus *enum.PlayStatus `json:"play_status"`
 }
 
 func (h *UserGamesHandler) HandleUpdateProgress(c *echo.Context) error {
@@ -733,7 +728,7 @@ func (h *UserGamesHandler) HandleUpdateProgress(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "play_status is required")
 	}
 
-	if !enum.PlayStatus(*req.PlayStatus).Valid() {
+	if !req.PlayStatus.Valid() {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid play_status")
 	}
 
@@ -781,12 +776,13 @@ func (h *UserGamesHandler) HandleBulkUpdate(c *echo.Context) error {
 	if !ok {
 		return echo.NewHTTPError(http.StatusBadRequest, "play_status must be a string")
 	}
+	playStatus := enum.PlayStatus(psStr)
 
 	ctx := context.WithoutCancel(c.Request().Context())
 	updated, err := usergame.SetPlayStatusBulk(ctx, h.db, usergame.BulkStatusParams{
 		UserID:      userID,
 		UserGameIDs: req.IDs,
-		PlayStatus:  psStr,
+		PlayStatus:  playStatus,
 	})
 	if err != nil {
 		return h.httpError(c, err)

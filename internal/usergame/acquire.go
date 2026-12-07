@@ -18,8 +18,12 @@ import (
 // Acquire ensures the user owns the game on the supplied platforms, running the
 // full acquire invariant set (clear-wishlist, promote-if-played, optional tag
 // reconcile) atomically (#1056). Given a bun.Tx it runs in a savepoint of the
-// caller's transaction.
+// caller's transaction. Returns ErrValidation if PlayStatus is set but not a
+// valid play status.
 func Acquire(ctx context.Context, db bun.IDB, p AcquireParams) (Result, error) {
+	if p.PlayStatus != nil && !p.PlayStatus.Valid() {
+		return Result{}, fmt.Errorf("invalid play_status %q: %w", *p.PlayStatus, ErrValidation)
+	}
 	var res Result
 	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		plats, err := prepareNewPlatforms(ctx, tx, p.Platforms)
