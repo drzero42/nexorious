@@ -218,6 +218,7 @@
     "skipFailed": "Failed to skip game",
     "unskipFailed": "Failed to unskip game",
     "retryFailedGamesFailed": "Failed to retry failed games",
+    "retryGameFailed": "Failed to retry the game",
     "rematchFailed": "Failed to rematch game"
   },
   "connection": {
