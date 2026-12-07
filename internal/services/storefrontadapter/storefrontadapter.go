@@ -34,6 +34,12 @@ type Adapter interface {
 // expired, or cannot be decrypted. DispatchSyncWorker marks the job failed on this error.
 var ErrCredentials = errors.New("credentials error")
 
+// ErrSiteChanged is wrapped by an adapter that reads a storefront's website
+// rather than an API, when the site answers in a shape the adapter does not
+// know: the storefront changed its site, and a sync cannot work until the
+// adapter is updated.
+var ErrSiteChanged = errors.New("the storefront's site has changed")
+
 // IncompleteLibraryError indicates that a storefront returned a library that
 // cannot safely be treated as complete. Message explains how to retry.
 type IncompleteLibraryError struct {

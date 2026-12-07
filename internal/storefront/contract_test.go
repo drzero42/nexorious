@@ -25,7 +25,7 @@ func TestConnectionContract(t *testing.T) {
 		{"steam", SteamCredentials{WebAPIKey: "k", SteamID: "76561198000000000", DisplayName: "Ana"}, &SteamCredentials{}},
 		{"playstation-store", PlayStationStoreCredentials{NPSSOToken: "t", OnlineID: "ana_psn"}, &PlayStationStoreCredentials{}},
 		{"gog", GOGCredentials{RefreshToken: "r", Username: "ana"}, &GOGCredentials{}},
-		{"humble-bundle", HumbleBundleCredentials{SessionCookie: "c"}, &HumbleBundleCredentials{}},
+		{"humble-bundle", HumbleBundleCredentials{SessionCookie: "ory_session_x=c"}, &HumbleBundleCredentials{}},
 		{"epic-games-store", map[string]string{"user.json": `{"displayName":"Ana"}`}, &map[string]string{}},
 		{"amazon-games", json.RawMessage(amazonOldUserData), &json.RawMessage{}},
 	} {

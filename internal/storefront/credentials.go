@@ -31,7 +31,10 @@ type GOGCredentials struct {
 	Username     string `json:"username"`
 }
 
-// HumbleBundleCredentials is a stored Humble Bundle Connection.
+// HumbleBundleCredentials is a stored Humble Bundle Connection. SessionCookie
+// is the ory_session_… cookie as name=value. One stored before Humble moved
+// its login holds a bare _simpleauth_sess value: a sync fails it as a
+// credentials error without calling Humble, so the user is asked to reconnect.
 type HumbleBundleCredentials struct {
 	SessionCookie string `json:"session_cookie"`
 }

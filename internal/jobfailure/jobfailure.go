@@ -74,6 +74,9 @@ var (
 	// Steam's incomplete-library hint only: another storefront's incomplete
 	// library is not shown with Steam's text.
 	SteamLibraryIncomplete = define("steam_library_incomplete")
+	// storefrontadapter.ErrSiteChanged in a Humble Bundle sync: Humble
+	// changed its site, and the sync cannot work until Nexorious is updated.
+	HumbleSiteChanged = define("humble_site_changed")
 	// externalgame.ErrNotFound in the sync's library write.
 	ExternalGameRemoved = define("external_game_removed")
 	// The game row was removed while its metadata was refreshed.

@@ -52,7 +52,7 @@ func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 		{"steam", `{"web_api_key":"k","steam_id":"1"}`},
 		{"playstation-store", `{"npsso_token":"t"}`},
 		{"gog", `{"refresh_token":"r","username":"u"}`},
-		{"humble-bundle", `{"session_cookie":"c"}`},
+		{"humble-bundle", `{"session_cookie":"ory_session_x=c"}`},
 		{"epic-games-store", `{"k":"v"}`},
 		{"amazon-games", amazonOldUserData},
 	} {
@@ -77,7 +77,8 @@ func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 }
 
 // A missing, undecryptable or undecodable sign-in is a credentials failure
-// for every storefront; an unknown storefront is not.
+// for every storefront, as is a Humble Bundle sign-in of the old shape; an
+// unknown storefront is not.
 func TestAdapterFactory_UnusableSignIn(t *testing.T) {
 	enc := testEncrypter(t)
 	factory := NewConnections(nil, enc, Clients{}).AdapterFactory()
@@ -95,6 +96,14 @@ func TestAdapterFactory_UnusableSignIn(t *testing.T) {
 				}
 			})
 		}
+	}
+	// A Humble Bundle sign-in stored before Humble moved its login.
+	oldHumble, err := enc.Encrypt([]byte(`{"session_cookie":"eyJhbGciOi.old"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := factory(context.Background(), "humble-bundle", models.UserSyncConfig{UserID: "u1", StorefrontCredentials: &oldHumble}); !errors.Is(err, storefrontadapter.ErrCredentials) {
+		t.Errorf("old Humble Bundle cookie: err = %v, want ErrCredentials", err)
 	}
 	if _, err := factory(context.Background(), "nope", models.UserSyncConfig{StorefrontCredentials: &notJSON}); err == nil || errors.Is(err, storefrontadapter.ErrCredentials) {
 		t.Errorf("unknown storefront: err = %v, want a non-credentials error", err)

@@ -554,8 +554,9 @@ func (h *SyncHandler) HandlePlaystationStoreDisconnect(c *echo.Context) error {
 }
 
 // HandleHumbleConnect is PUT /sync/humble-bundle/connection: it verifies the
-// pasted session cookie against the Humble order API and, on success, stores it
-// (create-or-replace). A rejected cookie returns 400 before anything is stored.
+// pasted ory_session_… cookie against Humble's login service and, on success,
+// stores it (create-or-replace). A malformed or rejected cookie returns 400
+// before anything is stored.
 func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
@@ -572,6 +573,8 @@ func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	switch {
 	case errors.Is(err, storefront.ErrHumbleBundleCookieMissing):
 		return apierror.New(apierror.SessionCookieRequired)
+	case errors.Is(err, storefront.ErrHumbleBundleCookieFormat):
+		return apierror.New(apierror.SessionCookieFormat)
 	case errors.Is(err, storefront.ErrInvalidHumbleBundleCookie):
 		return apierror.New(apierror.InvalidSessionCookie)
 	case errors.Is(err, storefront.ErrHumbleBundleUnavailable):

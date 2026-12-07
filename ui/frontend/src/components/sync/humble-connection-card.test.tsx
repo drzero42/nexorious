@@ -66,7 +66,7 @@ describe('HumbleConnectionCard', () => {
     );
 
     expect(screen.getByText('Humble Bundle Connection')).toBeInTheDocument();
-    expect(screen.getByLabelText('Session cookie (_simpleauth_sess)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Session cookie (ory_session_…)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect Humble Bundle' })).toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('HumbleConnectionCard', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('button', { name: /How do I get my _simpleauth_sess cookie\?/ }),
+      screen.getByRole('button', { name: /How do I get my ory_session_ cookie\?/ }),
     );
 
     const link = await screen.findByRole('link', { name: /humblebundle\.com/ });
@@ -102,14 +102,14 @@ describe('HumbleConnectionCard', () => {
       { wrapper: createWrapper() },
     );
 
-    const field = screen.getByLabelText('Session cookie (_simpleauth_sess)');
+    const field = screen.getByLabelText('Session cookie (ory_session_…)');
     expect(field).toHaveAttribute('type', 'text');
 
     // Typing the value then pressing Enter must submit (a <textarea> would insert a newline).
-    await userEvent.type(field, 'sess-cookie-value{Enter}');
+    await userEvent.type(field, 'ory_session_x=v{Enter}');
 
     await waitFor(() => {
-      expect(mutateAsync).toHaveBeenCalledWith('sess-cookie-value');
+      expect(mutateAsync).toHaveBeenCalledWith('ory_session_x=v');
       expect(mockOnConnectionChange).toHaveBeenCalled();
     });
   });
@@ -138,7 +138,7 @@ describe('HumbleConnectionCard', () => {
     );
 
     await userEvent.type(
-      screen.getByLabelText('Session cookie (_simpleauth_sess)'),
+      screen.getByLabelText('Session cookie (ory_session_…)'),
       'stale-cookie{Enter}',
     );
 

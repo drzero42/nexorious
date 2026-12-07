@@ -10,7 +10,7 @@ import (
 )
 
 // HumbleBundleClient is the Humble Bundle call connecting verifies a session
-// cookie with. *humblesvc.Client implements it.
+// cookie with: Humble's login service. *humblesvc.Client implements it.
 type HumbleBundleClient interface {
 	Verify(ctx context.Context, sessionCookie string) error
 }
@@ -20,6 +20,10 @@ type HumbleBundleClient interface {
 var (
 	// ErrHumbleBundleCookieMissing: the cookie is empty once trimmed.
 	ErrHumbleBundleCookieMissing = errors.New("humble bundle: session cookie is required")
+	// ErrHumbleBundleCookieFormat: the paste holds no ory_session_… name=value
+	// pair, such as a bare cookie value or the old _simpleauth_sess cookie.
+	// Humble Bundle is not called.
+	ErrHumbleBundleCookieFormat = errors.New("humble bundle: not an ory_session_ cookie")
 	// ErrInvalidHumbleBundleCookie: Humble Bundle did not accept the cookie.
 	ErrInvalidHumbleBundleCookie = errors.New("humble bundle: invalid session cookie")
 	// ErrHumbleBundleUnavailable: Humble Bundle could not be reached or gave no
@@ -27,15 +31,19 @@ var (
 	ErrHumbleBundleUnavailable = errors.New("humble bundle: unavailable")
 )
 
-// ConnectHumbleBundle verifies a pasted session cookie against Humble
-// Bundle's order API and stores it, trimmed, as the user's Humble Bundle
-// Connection.
+// ConnectHumbleBundle verifies a pasted ory_session_… cookie against Humble
+// Bundle's login service and stores it, as its name=value pair, as the user's
+// Humble Bundle Connection. The paste may be the pair or a cookie header
+// holding it.
 func (c *Connections) ConnectHumbleBundle(ctx context.Context, userID, sessionCookie string) error {
-	sessionCookie = strings.TrimSpace(sessionCookie)
-	if sessionCookie == "" {
+	if strings.TrimSpace(sessionCookie) == "" {
 		return ErrHumbleBundleCookieMissing
 	}
-	err := c.clients.HumbleBundle.Verify(ctx, sessionCookie)
+	sessionCookie, err := humblesvc.ParseSessionCookie(sessionCookie)
+	if err != nil {
+		return ErrHumbleBundleCookieFormat
+	}
+	err = c.clients.HumbleBundle.Verify(ctx, sessionCookie)
 	switch {
 	case errors.Is(err, humblesvc.ErrCredentials):
 		return ErrInvalidHumbleBundleCookie

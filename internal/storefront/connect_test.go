@@ -148,8 +148,10 @@ func TestConnectHumbleBundle(t *testing.T) {
 		wantCalls int
 	}{
 		{name: "cookie is blank", cookie: "  \n", want: ErrHumbleBundleCookieMissing},
-		{name: "humble rejects the cookie", cookie: "c", client: fakeHumbleBundleClient{err: humblesvc.ErrCredentials}, want: ErrInvalidHumbleBundleCookie, wantCalls: 1},
-		{name: "humble unreachable", cookie: "c", client: fakeHumbleBundleClient{err: errors.New("dial tcp: timeout")}, want: ErrHumbleBundleUnavailable, wantCalls: 1},
+		{name: "a bare cookie value", cookie: "eyJhbGciOi.v", want: ErrHumbleBundleCookieFormat},
+		{name: "the old _simpleauth_sess cookie", cookie: "_simpleauth_sess=eyJ", want: ErrHumbleBundleCookieFormat},
+		{name: "humble rejects the cookie", cookie: "ory_session_x=c", client: fakeHumbleBundleClient{err: humblesvc.ErrCredentials}, want: ErrInvalidHumbleBundleCookie, wantCalls: 1},
+		{name: "humble unreachable", cookie: "ory_session_x=c", client: fakeHumbleBundleClient{err: errors.New("dial tcp: timeout")}, want: ErrHumbleBundleUnavailable, wantCalls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -168,19 +170,19 @@ func TestConnectHumbleBundle(t *testing.T) {
 		})
 	}
 
-	t.Run("stores the trimmed cookie", func(t *testing.T) {
+	t.Run("stores the session cookie's name=value pair", func(t *testing.T) {
 		truncateAllTables(t)
 		userID := seedUser(t)
 		client := &fakeHumbleBundleClient{}
 		conns := NewConnections(testDB, testEncrypter(t), Clients{HumbleBundle: client})
-		if err := conns.ConnectHumbleBundle(ctx, userID, "  sess  "); err != nil {
+		if err := conns.ConnectHumbleBundle(ctx, userID, "  _ga=1; ory_session_x=sess; csrf=y  "); err != nil {
 			t.Fatal(err)
 		}
-		if client.cookie != "sess" {
-			t.Errorf("verified %q, want the trimmed cookie", client.cookie)
+		if client.cookie != "ory_session_x=sess" {
+			t.Errorf("verified %q, want the session pair", client.cookie)
 		}
-		if got := loadedAs[HumbleBundleCredentials](t, conns, userID, "humble-bundle"); got.SessionCookie != "sess" {
-			t.Errorf("stored %+v, want the trimmed cookie", got)
+		if got := loadedAs[HumbleBundleCredentials](t, conns, userID, "humble-bundle"); got.SessionCookie != "ory_session_x=sess" {
+			t.Errorf("stored %+v, want the session pair", got)
 		}
 	})
 }

@@ -142,6 +142,7 @@ var (
 	InvalidNPSSOToken      = define("invalid_npsso_token", http.StatusBadRequest, "invalid_npsso_token")
 	SessionCookieRequired  = define("session_cookie_required", http.StatusBadRequest, "session_cookie is required")
 	InvalidSessionCookie   = define("invalid_session_cookie", http.StatusBadRequest, "invalid_session_cookie")
+	SessionCookieFormat    = define("session_cookie_format", http.StatusBadRequest, "session_cookie must be the ory_session_ cookie as name=value")
 	HumbleUnreachable      = define("humble_unreachable", http.StatusBadGateway, "could not reach Humble Bundle")
 	AuthCodeRequired       = define("auth_code_required", http.StatusBadRequest, "auth_code is required")
 	EpicNotConfigured      = define("epic_not_configured", http.StatusServiceUnavailable, "Epic sync not configured (LEGENDARY_WORK_DIR unset)")
