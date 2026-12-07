@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@/test/test-utils';
+import { render, screen, waitFor, within } from '@/test/test-utils';
 import { server } from '@/test/mocks/server';
 import { ConnectionToggle, Route } from './$storefront';
 import { syncKeys } from '@/hooks';
@@ -161,5 +161,91 @@ describe('SyncDetailPage disabled store', () => {
     expect(await screen.findByText(/sync is disabled on this server/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /frequency/i })).not.toBeInTheDocument();
+  });
+});
+
+// The connection section follows the connection state, but a toggle by hand
+// wins until that state changes (#1671).
+describe('SyncDetailPage connection section', () => {
+  it('keeps a hand toggle until the connection state changes', async () => {
+    routeParams.storefront = 'steam';
+    const state = servePage();
+    const { queryClient } = render(<Page />);
+
+    const flagged = await screen.findByRole('button', { name: 'Credentials Error' });
+    expect(flagged).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(flagged);
+    expect(flagged).toHaveAttribute('aria-expanded', 'false');
+
+    // A refetch that changes nothing leaves the user's choice alone.
+    const served = state.configRequests;
+    await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
+    expect(state.configRequests).toBe(served + 1);
+    expect(screen.getByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    // A new connection state that needs attention opens it again.
+    state.credentialsError = false;
+    state.disabled = true;
+    await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
+    expect(
+      await screen.findByRole('button', { name: 'Unavailable on this server' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  // Fixing the sign-in and having a later sync flag it again is a change too,
+  // so the section opens even though the user closed it in that same state.
+  it('drops a hand toggle when the state changes back', async () => {
+    routeParams.storefront = 'steam';
+    const state = servePage();
+    const { queryClient } = render(<Page />);
+
+    const flagged = await screen.findByRole('button', { name: 'Credentials Error' });
+    await userEvent.click(flagged);
+    expect(flagged).toHaveAttribute('aria-expanded', 'false');
+
+    state.credentialsError = false;
+    await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
+    expect(await screen.findByRole('button', { name: 'Connected' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    state.credentialsError = true;
+    await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
+    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+});
+
+// The reset confirmation closes once the reset settles, whether it worked or
+// not; a failure is reported by a toast.
+describe('SyncDetailPage reset', () => {
+  it.each([
+    ['succeeds', () => new HttpResponse(null, { status: 204 })],
+    ['fails', () => HttpResponse.json({ error: 'boom' }, { status: 500 })],
+  ])('closes the dialog when the reset %s', async (_outcome, respond) => {
+    routeParams.storefront = 'steam';
+    const state = servePage();
+    state.credentialsError = false;
+    let resets = 0;
+    server.use(
+      http.delete(`${API_URL}/sync/:storefront/data`, () => {
+        resets += 1;
+        return respond();
+      }),
+    );
+    render(<Page />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(resets).toBe(1);
   });
 });
