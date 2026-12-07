@@ -19,7 +19,7 @@ import (
 type UpdateFieldsParams struct {
 	UserID              string
 	UserGameID          string
-	PlayStatus          *string
+	PlayStatus          *enum.PlayStatus
 	PersonalNotes       *string
 	ClearPersonalNotes  bool
 	PersonalRating      *int32
@@ -32,7 +32,7 @@ type UpdateFieldsParams struct {
 // inside the same transaction. Returns ErrNotFound if the row does not belong
 // to the user, ErrValidation if play_status is invalid.
 func UpdateFields(ctx context.Context, db *bun.DB, p UpdateFieldsParams) error {
-	if p.PlayStatus != nil && !enum.PlayStatus(*p.PlayStatus).Valid() {
+	if p.PlayStatus != nil && !p.PlayStatus.Valid() {
 		return fmt.Errorf("invalid play_status %q: %w", *p.PlayStatus, ErrValidation)
 	}
 
@@ -105,7 +105,7 @@ func UpdateFields(ctx context.Context, db *bun.DB, p UpdateFieldsParams) error {
 type ProgressParams struct {
 	UserID     string
 	UserGameID string
-	PlayStatus string
+	PlayStatus enum.PlayStatus
 }
 
 // RecordProgress verifies ownership, sets play_status on the user_games row,
@@ -113,7 +113,7 @@ type ProgressParams struct {
 // reflected in the status when transitioning from not_started.
 // RowsAffected==0 → ErrNotFound. Returns ErrValidation for an invalid status.
 func RecordProgress(ctx context.Context, db *bun.DB, p ProgressParams) error {
-	if !enum.PlayStatus(p.PlayStatus).Valid() {
+	if !p.PlayStatus.Valid() {
 		return fmt.Errorf("invalid play_status %q: %w", p.PlayStatus, ErrValidation)
 	}
 
@@ -142,14 +142,14 @@ func RecordProgress(ctx context.Context, db *bun.DB, p ProgressParams) error {
 type BulkStatusParams struct {
 	UserID      string
 	UserGameIDs []string
-	PlayStatus  string
+	PlayStatus  enum.PlayStatus
 }
 
 // SetPlayStatusBulk updates play_status on each supplied user_game row (owned
 // by UserID) and calls removeFromPoolsIfFinished for each, all in one
 // transaction. Returns the count of rows actually updated.
 func SetPlayStatusBulk(ctx context.Context, db *bun.DB, p BulkStatusParams) (int, error) {
-	if !enum.PlayStatus(p.PlayStatus).Valid() {
+	if !p.PlayStatus.Valid() {
 		return 0, fmt.Errorf("invalid play_status %q: %w", p.PlayStatus, ErrValidation)
 	}
 

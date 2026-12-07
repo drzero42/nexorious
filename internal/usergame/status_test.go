@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 func boolptrUG(b bool) *bool { return &b }
@@ -18,7 +20,7 @@ func TestUpdateFields_FinishedRemovesFromPools(t *testing.T) {
 	poolID := uuid.NewString()
 	_, _ = testDB.NewRaw(`INSERT INTO pools (id, user_id, name, created_at, updated_at) VALUES (?, ?, 'P', now(), now())`, poolID, u).Exec(context.Background())
 	_, _ = testDB.NewRaw(`INSERT INTO pool_games (id, pool_id, user_game_id, created_at) VALUES (gen_random_uuid(), ?, ?, now())`, poolID, ugID).Exec(context.Background())
-	if err := UpdateFields(context.Background(), testDB, UpdateFieldsParams{UserID: u, UserGameID: ugID, PlayStatus: strptr("completed")}); err != nil {
+	if err := UpdateFields(context.Background(), testDB, UpdateFieldsParams{UserID: u, UserGameID: ugID, PlayStatus: psptr(enum.PlayStatusCompleted)}); err != nil {
 		t.Fatal(err)
 	}
 	var n int

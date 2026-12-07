@@ -81,12 +81,12 @@ type importGameData struct {
 }
 
 type importPlatformData struct {
-	Platform        string   `json:"platform"`
-	Storefront      string   `json:"storefront"`
-	OwnershipStatus *string  `json:"ownership_status"`
-	AcquiredDate    *string  `json:"acquired_date"` // date-only or RFC3339
-	HoursPlayed     *float64 `json:"hours_played"`
-	IsAvailable     *bool    `json:"is_available"`
+	Platform        string                `json:"platform"`
+	Storefront      string                `json:"storefront"`
+	OwnershipStatus *enum.OwnershipStatus `json:"ownership_status"`
+	AcquiredDate    *string               `json:"acquired_date"` // date-only or RFC3339
+	HoursPlayed     *float64              `json:"hours_played"`
+	IsAvailable     *bool                 `json:"is_available"`
 }
 
 // parseFlexibleDate accepts either a date-only string ("2006-01-02") or a full
@@ -126,7 +126,7 @@ type importTagData struct {
 // nil for an invalid (or already-nil) value, so callers leave the column unset
 // and let the user_games.play_status NOT NULL DEFAULT 'not_started' apply. All
 // import paths use this to validate play_status uniformly.
-func coercePlayStatus(ctx context.Context, s *enum.PlayStatus) *string {
+func coercePlayStatus(ctx context.Context, s *enum.PlayStatus) *enum.PlayStatus {
 	if s == nil {
 		return nil
 	}
@@ -134,8 +134,7 @@ func coercePlayStatus(ctx context.Context, s *enum.PlayStatus) *string {
 		slog.WarnContext(ctx, "import: invalid play_status, treating as unset", "value", string(*s), logging.Cat(logging.CategoryValidation))
 		return nil
 	}
-	v := string(*s)
-	return &v
+	return s
 }
 
 // Work imports one game of a nexorious export. The games row and cover art
@@ -252,10 +251,10 @@ func (w *ImportItemWorker) platformInputs(ctx context.Context, pds []importPlatf
 
 		ownership := enum.OwnershipOwned
 		if pd.OwnershipStatus != nil {
-			if s := enum.OwnershipStatus(*pd.OwnershipStatus); s.Valid() {
-				ownership = s
+			if pd.OwnershipStatus.Valid() {
+				ownership = *pd.OwnershipStatus
 			} else {
-				slog.WarnContext(ctx, "import_item: invalid ownership_status, defaulting to owned", "value", *pd.OwnershipStatus)
+				slog.WarnContext(ctx, "import_item: invalid ownership_status, defaulting to owned", "value", string(*pd.OwnershipStatus))
 			}
 		}
 
