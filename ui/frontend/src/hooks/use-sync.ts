@@ -15,6 +15,7 @@ import type {
   ManualSyncResponse,
   StorefrontConnection,
   AmazonGamesLoginResponse,
+  JobItemDetail,
 } from '@/types';
 
 // Query Keys
@@ -356,7 +357,7 @@ export function useRetryExternalGame() {
   const { t } = useTranslation('sync');
   const queryClient = useQueryClient();
   return useMutation<
-    unknown,
+    JobItemDetail,
     Error,
     { storefront: SyncStorefront; gameId: string; jobItemId: string }
   >({

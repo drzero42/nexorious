@@ -178,10 +178,23 @@ var syncIntervals = map[SyncFrequency]time.Duration{
 	SyncWeekly: 7 * 24 * time.Hour,
 }
 
+// allSyncFrequencies lists every valid sync frequency, from never on a
+// schedule to the longest interval.
+var allSyncFrequencies = []SyncFrequency{SyncManual, SyncHourly, SyncDaily, SyncWeekly}
+
 // Valid reports whether f is a recognised sync frequency.
 func (f SyncFrequency) Valid() bool {
-	_, scheduled := syncIntervals[f]
-	return f == SyncManual || scheduled
+	return slices.Contains(allSyncFrequencies, f)
+}
+
+// AllSyncFrequencies returns every valid sync frequency as plain strings. These
+// are stable enum values, so clients may rely on them directly.
+func AllSyncFrequencies() []string {
+	out := make([]string, len(allSyncFrequencies))
+	for i, f := range allSyncFrequencies {
+		out[i] = string(f)
+	}
+	return out
 }
 
 // Interval returns the time between scheduled syncs, and false for manual or

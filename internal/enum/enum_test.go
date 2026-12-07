@@ -71,3 +71,17 @@ func TestEveryOwnershipStatusHasRank(t *testing.T) {
 		}
 	}
 }
+
+// Every valid frequency but manual is scheduled: one with no interval would be
+// accepted by the API and then never synced on a schedule (#1677).
+func TestEverySyncFrequencyButManualHasInterval(t *testing.T) {
+	for _, f := range AllSyncFrequencies() {
+		_, scheduled := SyncFrequency(f).Interval()
+		if scheduled == (SyncFrequency(f) == SyncManual) {
+			t.Errorf("SyncFrequency(%q).Interval() scheduled = %v", f, scheduled)
+		}
+	}
+	if SyncFrequency("dayly").Valid() {
+		t.Error(`SyncFrequency("dayly").Valid() = true, want false`)
+	}
+}
