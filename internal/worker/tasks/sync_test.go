@@ -1068,10 +1068,10 @@ func TestDispatchSync_FetchFailureCodes(t *testing.T) {
 	}
 }
 
-// A Humble Bundle sync marks no game unavailable (#1234): Humble's library can
-// be partial while Humble moves order history to its new site. The platforms
-// of a game it saw are still pruned.
-func TestDispatchSync_HumbleBundleMarksNothingUnavailable(t *testing.T) {
+// A Humble Bundle sync runs no sweep (#1234): Humble's library can be partial
+// while Humble moves order history to its new site, so it marks no game
+// unavailable and prunes no platform of a game it saw.
+func TestDispatchSync_HumbleBundleRunsNoSweep(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	userID, jobID := uuid.NewString(), uuid.NewString()
@@ -1116,12 +1116,12 @@ func TestDispatchSync_HumbleBundleMarksNothingUnavailable(t *testing.T) {
 	var platforms []string
 	if err := testDB.NewRaw(
 		`SELECT egp.platform FROM external_game_platforms egp JOIN external_games eg ON eg.id = egp.external_game_id
-		  WHERE eg.user_id = ? AND eg.external_id = 'seen'`, userID,
+		  WHERE eg.user_id = ? AND eg.external_id = 'seen' ORDER BY egp.platform`, userID,
 	).Scan(ctx, &platforms); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(platforms, []string{"pc-windows"}) {
-		t.Errorf("platforms of the seen game = %v, want [pc-windows]", platforms)
+	if !slices.Equal(platforms, []string{"mac", "pc-windows"}) {
+		t.Errorf("platforms of the seen game = %v, want [mac pc-windows]", platforms)
 	}
 }
 

@@ -181,7 +181,13 @@ func humbleBundleAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return humblesvc.NewAdapter(humblesvc.NewClient(), creds.SessionCookie), nil
+	// A sign-in stored before Humble moved its login (a bare
+	// _simpleauth_sess value) is refused without calling Humble.
+	cookie, err := humblesvc.ParseSessionCookie(creds.SessionCookie)
+	if err != nil {
+		return nil, storefrontadapter.ErrCredentials
+	}
+	return humblesvc.NewAdapter(humblesvc.NewClient(), cookie), nil
 }
 
 func epicGamesStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {

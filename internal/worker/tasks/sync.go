@@ -291,7 +291,9 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		}
 	}
 
-	w.sweep(ctx, p, fetchedIDs, seenPlatforms)
+	if sweeps(p.Storefront) {
+		w.sweep(ctx, p, fetchedIDs, seenPlatforms)
+	}
 
 	// The sweeps ran on ctx: if it was cancelled meanwhile they may not
 	// have run to the end, so the dispatch must not be marked done.
@@ -323,9 +325,6 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 		if err := externalgame.PrunePlatforms(ctx, w.DB, egID, platforms); err != nil {
 			slog.WarnContext(ctx, "dispatch_sync: delete stale platforms failed", logging.KeyErr, err, logging.KeyExternalGameID, egID, logging.Cat(logging.CategoryDB))
 		}
-	}
-	if !marksUnavailable(p.Storefront) {
-		return
 	}
 
 	var available []models.ExternalGame
@@ -377,11 +376,12 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 	}
 }
 
-// marksUnavailable reports whether a sync of storefront marks the games it
-// did not see unavailable. Humble Bundle's does not while Humble is still
-// moving order history to its new site (#1234): its library can be partial,
-// and a game it has not moved yet keeps its state. #1688 turns it back on.
-func marksUnavailable(storefront string) bool {
+// sweeps reports whether a sync of storefront runs the sweep. Humble
+// Bundle's does not while Humble is still moving order history to its new site
+// (#1234): its library can be partial, so a game it has not moved yet keeps
+// its state, and a game in a purchase it has not moved yet keeps that
+// purchase's platforms. #1688 turns it back on.
+func sweeps(storefront string) bool {
 	return storefront != models.JobSourceHumbleBundle
 }
 

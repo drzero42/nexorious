@@ -88,36 +88,36 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 	}
 
 	drmFree := make(map[string]listItem)
-	var purchases []string
-	for _, it := range items {
-		if it.Type != drmFreeType {
+	var purchaseIDs []string
+	for _, item := range items {
+		if item.Type != drmFreeType {
 			continue
 		}
-		if _, ok := drmFree[it.ID]; !ok {
-			drmFree[it.ID] = it
+		if _, ok := drmFree[item.ID]; !ok {
+			drmFree[item.ID] = item
 		}
-		if !slices.Contains(purchases, it.ProductEntitlementID) {
-			purchases = append(purchases, it.ProductEntitlementID)
+		if !slices.Contains(purchaseIDs, item.ProductEntitlementID) {
+			purchaseIDs = append(purchaseIDs, item.ProductEntitlementID)
 		}
 	}
 
 	var games []storefrontadapter.ExternalGameEntry
 	index := make(map[string]int) // contentId → its entry in games
-	for _, pe := range purchases {
-		p, err := a.client.readPurchase(ctx, cookie, pe)
+	for _, purchaseID := range purchaseIDs {
+		purchase, err := a.client.readPurchase(ctx, cookie, purchaseID)
 		if err != nil {
 			return nil, err
 		}
-		for _, ent := range p.Entitlements.Downloads {
-			it, ok := drmFree[ent.ID]
-			if !ok || it.ContentID == "" || launcherBlocklist[it.ContentID] {
+		for _, ent := range purchase.Entitlements.Downloads {
+			item, ok := drmFree[ent.ID]
+			if !ok || item.ContentID == "" || launcherBlocklist[item.ContentID] {
 				continue
 			}
 			platforms := gamePlatformsOf(ent)
 			if len(platforms) == 0 {
 				continue
 			}
-			if i, ok := index[it.ContentID]; ok {
+			if i, ok := index[item.ContentID]; ok {
 				for _, slug := range platforms {
 					if !slices.Contains(games[i].Platforms, slug) {
 						games[i].Platforms = append(games[i].Platforms, slug)
@@ -125,10 +125,10 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 				}
 				continue
 			}
-			index[it.ContentID] = len(games)
+			index[item.ContentID] = len(games)
 			games = append(games, storefrontadapter.ExternalGameEntry{
-				ExternalID:      it.ContentID,
-				Title:           string(it.Title),
+				ExternalID:      item.ContentID,
+				Title:           string(item.Title),
 				Platforms:       platforms,
 				OwnershipStatus: enum.OwnershipOwned,
 			})
