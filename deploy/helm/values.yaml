@@ -337,9 +337,11 @@ controllers:
   postgresql:
     enabled: true
     type: statefulset
-    # The official postgres image expects to run as UID 999 (the 'postgres'
-    # user it creates). Override the default pod securityContext for this
-    # controller only.
+    # Run PostgreSQL as UID 999, the 'postgres' user of the official Debian
+    # image; the Alpine image used here has UID 70 for it. The image runs as
+    # any UID that can write PGDATA, and fsGroup makes the volume writable.
+    # The data files are owned by 999, so keep it on an existing install.
+    # Override the default pod securityContext for this controller only.
     pod:
       securityContext:
         runAsNonRoot: true
@@ -351,7 +353,10 @@ controllers:
       main:
         image:
           repository: postgres
-          # -- PostgreSQL image tag. Change to use a different version.
+          # -- PostgreSQL image tag. The major version is yours to upgrade, and
+          # -- changing only the tag does not upgrade the database: a new major
+          # -- version refuses to start on the old one's data in PGDATA. See
+          # -- "Upgrading PostgreSQL to a new major version" in docs/admin-guide.md.
           tag: 18-alpine
           pullPolicy: IfNotPresent
         env:
