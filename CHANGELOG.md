@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.105.0 (2026-12-07)
+
+### Summary
+* **PostgreSQL 15 or newer is required.** Nexorious no longer starts on PostgreSQL 14 or older: it creates nothing in the database, shows a "PostgreSQL Version Not Supported" page, and `/health` reports `db_version_unsupported`. Once the server is upgraded, a running Nexorious notices within seconds, without a restart.
+* **Container image: backup and restore need PostgreSQL 17, 18 or 19.** The image now ships the 17, 18 and 19 client tools, and backup and restore only use the one matching the server's major version. On a 15 or 16 server Nexorious still runs, but backups and restores fail, with a warning on the admin health page and a notification for each missed scheduled backup. If you rely on backups, upgrade the server to 17 or newer before upgrading Nexorious.
+* **Backups taken from a PostgreSQL 17 server by an earlier image** were written by `pg_dump` 18. Restoring one into a 17 server may fail, with an error naming both versions; restoring it into 18 or newer works. Take a fresh backup after upgrading.
+* **Native packages and the single binary:** backup and restore need the client tools of the server's own major version. For example, Debian 13's 17 client can't back up a 16 server until the 16 client is installed. The Nix package ships the 18 client by default.
+* **Helm with CloudNativePG:** the default image moves from the no-longer-maintained `postgresql:18` to `postgresql:18-standard-trixie`. On the default, the chart upgrade restarts the database on the current 18 minor release, and an install with one instance is briefly down. An install that sets `cnpg.imageName` itself is unchanged. The image moves from Debian bullseye to trixie: a cluster created with its own locale may need its text indexes rebuilt, while one the chart created uses the `C` collation and doesn't.
+* **Upgrading PostgreSQL is yours to do.** A release never upgrades an existing database's major version. The admin guide now has a step-by-step path for each deployment: [Upgrading PostgreSQL to a new major version](https://github.com/drzero42/nexorious/blob/v0.105.0/docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version).
+* **Upgrade nexctl together with the server.** Every storefront's connection now has one shape (`connected`, `credentials_error`, `account`, `disabled`), and sync configs' `is_configured` is now `connected`, also in `nexctl --json` and the MCP `sync_status` tool. A Steam connect with a bad Steam ID or API key answers 400 with an error code. A nexctl and server of different releases show every store as not connected.
+* **Stores this server can't sync are marked as such.** Epic Games Store without legendary and Amazon Games without nile show "Unavailable on this server", and a sync of a store that isn't connected or can't run is refused instead of starting a job that fails. The container image now runs legendary 0.21.1.
+* **Safer migrations.** A failed migration is no longer recorded as applied, and a killed migration run no longer leaves the migration lock taken.
+* **Tracing:** outbound HTTP client spans are now named after the method (`GET`) instead of `HTTP GET`; update any trace filters that use the old names.
+* Also: unknown sync frequencies are refused, backup and restore errors are translated, scheduled-backup failures are logged once per slot instead of every minute, the Helm docs name the chart's real resources, and dependencies are updated.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: back up and restore with the client matching the PostgreSQL server (container images no longer back up PostgreSQL 15 and 16) by @drzero42 in https://github.com/drzero42/nexorious/pull/1657
+### Features
+* feat: refuse to run on PostgreSQL 14 or older, with a clear message by @drzero42 in https://github.com/drzero42/nexorious/pull/1647
+* feat: sync config reports credentials_error, so the sync pages stop rebuilding it by @drzero42 in https://github.com/drzero42/nexorious/pull/1651
+* feat: one connection shape for every storefront, and refuse syncs a store cannot run by @drzero42 in https://github.com/drzero42/nexorious/pull/1670
+### Bug fixes
+* fix: a failed migration is no longer recorded as applied by @drzero42 in https://github.com/drzero42/nexorious/pull/1644
+* fix: a killed migration run no longer leaves the migration lock taken by @drzero42 in https://github.com/drzero42/nexorious/pull/1649
+* fix: log a failing scheduled backup once per schedule slot, and skip it quietly while another backup runs by @drzero42 in https://github.com/drzero42/nexorious/pull/1664
+* fix: backup and restore refusals answer with an error code by @drzero42 in https://github.com/drzero42/nexorious/pull/1665
+* fix: run legendary 0.21.1 in the container image and keep it and nile updated by Renovate by @drzero42 in https://github.com/drzero42/nexorious/pull/1666
+* fix: move the CloudNativePG default to a maintained PostgreSQL 18 image by @drzero42 in https://github.com/drzero42/nexorious/pull/1675
+* fix: the store sync page no longer sets state from effects by @drzero42 in https://github.com/drzero42/nexorious/pull/1676
+* fix: name the chart's real Deployment, pod, Service and ConfigMap in the Helm docs and install notes by @suirindo in https://github.com/drzero42/nexorious/pull/1684
+* fix: refuse an unknown sync frequency, and show a failed retry of one game by @drzero42 in https://github.com/drzero42/nexorious/pull/1689
+### Dependencies
+* chore(deps): update docker.io/library/alpine docker tag to v3.25 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1648
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1559
+
+## New Contributors
+* @suirindo made their first contribution in https://github.com/drzero42/nexorious/pull/1684
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.104.0...v0.105.0
+
 ## 0.104.0 (2026-12-03)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
