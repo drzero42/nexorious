@@ -730,7 +730,7 @@ Afterwards turn the init container back on (`--set controllers.nexorious.initCon
 
 ### Upgrading PostgreSQL to a new major version
 
-A PostgreSQL server can't open the data of an older major version. So the upgrade is: take a backup in Nexorious, start a fresh database on the new version, and restore the backup into it. The old database stays where it is until you remove it, so the way back is the old database with the Nexorious release that ran on it. On the CloudNativePG option the operator upgrades the database instead; see [CloudNativePG](#cloudnativepg) below.
+A PostgreSQL server can't open the data of an older major version. So the upgrade is: take a backup in Nexorious, start a fresh database on the new version, and restore the backup into it. The old database stays where it is until you remove it, so the way back is the old database with the Nexorious release that ran on it. On the CloudNativePG option the operator upgrades the database instead; see [On CloudNativePG](#on-cloudnativepg) below.
 
 Changing only the version of a bundled database does not upgrade it. The new PostgreSQL finds the old version's data and refuses to start; the data is untouched. On Compose the database container exits, and on Helm its pod crash-loops. Set the version back to start the old database again.
 
@@ -750,7 +750,7 @@ nexctl backup create
 
 It's saved on the Nexorious storage volume, which the upgrade leaves alone. To keep a copy elsewhere as well, run `nexctl backup download <id>` with the id it printed.
 
-#### Docker Compose
+#### On Docker Compose
 
 1. Take the backup, then stop the stack: `docker compose down`.
 2. In `docker-compose.yml`, give the `db` service the new version's image and a new volume, and add that volume to the list at the end. Keep the `postgres_data` entry: it's your old database.
@@ -782,7 +782,7 @@ It's saved on the Nexorious storage volume, which the upgrade leaves alone. To k
 
 **Going back:** `docker compose down`, set the image and the volume back to the old ones, and `docker compose up -d`.
 
-#### Helm, bundled StatefulSet
+#### On the Helm StatefulSet
 
 The new version keeps its data in a directory of its own on the same volume, next to the old one. The volume needs room for both (`persistence.postgresql-data.size`, 8Gi by default). The commands below are for a release named `nexorious`; `kubectl get deployments,pods` shows the names in yours.
 
@@ -821,7 +821,7 @@ The new version keeps its data in a directory of its own on the same volume, nex
 
 **Going back:** set the tag and `PGDATA` back to the old ones, or `helm rollback` to the revision before step 2. The database restarts on the old data, and Nexorious reconnects by itself within a few seconds.
 
-#### NixOS module
+#### On NixOS
 
 NixOS keeps each major version's data in a directory of its own, `/var/lib/postgresql/<version>`.
 
@@ -832,22 +832,23 @@ NixOS keeps each major version's data in a directory of its own, `/var/lib/postg
    services.postgresql.package = pkgs.postgresql_19;
    ```
 
-   PostgreSQL starts a new, empty cluster, and the module creates the database and its role in it. Backup and restore follow the new server's version by themselves (`database.clientPackage`). Nexorious shows the migration page.
+   PostgreSQL starts a new, empty cluster, and the module creates the database and its role in it. Backup and restore follow the new server's version by themselves, unless you set `database.clientPackage`: then set it to the new version too. Nexorious shows the migration page.
 
 3. Apply the migrations, then restore the backup from the setup screen or with `nexctl setup restore <filename>`, as for Compose.
 4. Once you're happy with the new database, delete the old directory, e.g. `/var/lib/postgresql/18`.
 
 **Going back:** set `services.postgresql.package` back to the old version and rebuild.
 
-#### CloudNativePG
+#### On CloudNativePG
 
 Take the backup, then set `cnpg.imageName` to an image of the new major version and run `helm upgrade`; for example from `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` to `ghcr.io/cloudnative-pg/postgresql:19-standard-trixie`. The operator stops the database, upgrades it in place, and starts it on the new version, so the database is down while it works. There is no way back to the old version afterwards.
 
 - It works only between images on the same Debian release (`trixie` above).
-- The version must be one your CloudNativePG operator supports, and one the Nexorious image has a client for. Not PostgreSQL 19 yet: no operator release supports it so far.
+- An install still on the old `ghcr.io/cloudnative-pg/postgresql:18` image, the chart's default before `18-standard-trixie`, is on Debian bullseye and takes two steps: set `cnpg.imageName` to `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` first, which restarts the cluster on the new image without a major upgrade, and change to the new major version once it runs there. A direct step from `:18` fails, and the database stays stopped, with its data untouched, until you set the image back.
+- The version must be one your CloudNativePG operator release supports (its release notes list them), and one the Nexorious image has a client for (see [PostgreSQL versions](#postgresql-versions)).
 - See CloudNativePG's own documentation: [PostgreSQL upgrades](https://cloudnative-pg.io/docs/current/postgres_upgrades/).
 
-#### External database
+#### On an external database
 
 Upgrade it with your own tools, such as `pg_upgrade` or your provider's upgrade. You can also take the path above: back up in Nexorious, create a fresh database on the new version with a role that owns it (see [Database role](#database-role)), and restore from the setup screen. That needs the client of the old version for the backup and of the new one for the restore.
 
@@ -860,8 +861,10 @@ A backup holds Nexorious's data, not the database server's. On the new server, r
 
 #### If you already upgraded Nexorious
 
-- **The release no longer runs on your server** (the **PostgreSQL Version Not Supported** page). No migration has run. Roll Nexorious back to the previous release, take the backup there, and upgrade the database as above before upgrading Nexorious again.
-- **The release no longer ships the client for your server** (backups fail, with a banner for admins). Until the release's migrations have run, rolling back and taking the backup there still works. On Helm they run with the upgrade, so that's too late there; on Compose they run when you apply them. Once they have run, move the data by hand instead: `pg_dump` in the old database container, which always has the tools of its own version, loaded with `psql` into the fresh database. Cover art stays on the storage volume. The steps below are for the bundled Compose and Helm databases; the NixOS module's client follows its server, and with an external database you use your own tools.
+The way out depends on how the release stopped working with your server (see [Upgrades and versioning](#upgrades-and-versioning)):
+
+- **The PostgreSQL Version Not Supported page:** roll Nexorious back to the previous release, take the backup there, and upgrade the database as above before upgrading Nexorious again.
+- **Backups fail because the release has no client for your server:** while the release's migrations haven't run, do the same. Once they have, move the data by hand instead: `pg_dump` in the old database container, which always has the tools of its own version, loaded with `psql` into the fresh database. Cover art stays on the storage volume. The steps below are for the bundled Compose and Helm databases; the NixOS module's client follows its server, and with an external database you use your own tools.
 
 **By hand on Docker Compose:**
 
@@ -874,7 +877,7 @@ A backup holds Nexorious's data, not the database server's. On the new server, r
      --exclude-schema=nexorious_restore > nexorious.sql
    ```
 
-2. `docker compose down`, and change the image and the volume as in step 2 of [Docker Compose](#docker-compose-1) above.
+2. `docker compose down`, and change the image and the volume as in step 2 of [On Docker Compose](#on-docker-compose) above.
 3. Start only the database and the role setup, and load the dump:
 
    ```bash
@@ -895,7 +898,7 @@ A backup holds Nexorious's data, not the database server's. On the new server, r
      --exclude-schema=nexorious_restore > nexorious.sql
    ```
 
-2. Add the values from step 2 of [Helm, bundled StatefulSet](#helm-bundled-statefulset) above, turn off the `migrate` init container so it doesn't migrate the empty database, and run `helm upgrade`:
+2. Add the values from step 2 of [On the Helm StatefulSet](#on-the-helm-statefulset) above, turn off the `migrate` init container so it doesn't migrate the empty database, and run `helm upgrade`:
 
    ```yaml
    controllers:
@@ -907,7 +910,7 @@ A backup holds Nexorious's data, not the database server's. On the new server, r
 
    Nexorious restarts, sets up its role in the new database and shows the migration page. Don't run the migrations from it.
 
-3. Load the dump. Nexorious has already created its migration bookkeeping tables in the empty database, so drop the schema first:
+3. Once the migration page shows, load the dump. Nexorious has already created its migration bookkeeping tables in the empty database, so drop the schema first:
 
    ```bash
    kubectl exec nexorious-postgresql-0 -- psql -U nexorious_app -d nexorious \
