@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -207,15 +207,6 @@ function SyncDetailPage() {
   const { mutateAsync: resetSync, isPending: isResetting } = useResetSyncData();
   const { mutateAsync: cancelJob, isPending: isCancelling } = useCancelJob();
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
-  const wasResettingRef = useRef(false);
-
-  // Close the confirmation dialog once the reset mutation has settled.
-  useEffect(() => {
-    if (wasResettingRef.current && !isResetting) {
-      setResetDialogOpen(false);
-    }
-    wasResettingRef.current = isResetting;
-  }, [isResetting]);
 
   const { data: storefrontInfo } = useStorefront(storefront);
   const displayName = storefrontInfo?.display_name ?? storefront;
@@ -239,21 +230,21 @@ function SyncDetailPage() {
   // A store this server cannot sync is not offered a sync.
   const canSync = connected && !disabled;
 
-  const [connectionSectionOpen, setConnectionSectionOpen] = useState(false);
-  const connectionOpenInitialized = useRef(false);
-
-  useEffect(() => {
-    if (!connectionOpenInitialized.current && config !== undefined) {
-      connectionOpenInitialized.current = true;
-      setConnectionSectionOpen(!config.connected || credentialsError || config.disabled);
-    }
-  }, [config, credentialsError]);
-
-  useEffect(() => {
-    if (!connectionOpenInitialized.current) return;
-    const shouldBeOpen = !connected || credentialsError || disabled;
-    setConnectionSectionOpen(shouldBeOpen);
-  }, [connected, credentialsError, disabled]);
+  // The connection section is open while the store needs the user's attention.
+  // A toggle by hand is kept with the connection state it was made in, so it
+  // wins until that state changes.
+  const connectionKey =
+    config === undefined ? null : `${connected}|${credentialsError}|${disabled}`;
+  const [toggledConnection, setToggledConnection] = useState<{
+    key: string | null;
+    open: boolean;
+  } | null>(null);
+  const connectionSectionOpen =
+    toggledConnection?.key === connectionKey
+      ? toggledConnection.open
+      : connectionKey !== null && (!connected || credentialsError || disabled);
+  const setConnectionSectionOpen = (open: boolean) =>
+    setToggledConnection({ key: connectionKey, open });
 
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
@@ -283,8 +274,8 @@ function SyncDetailPage() {
   };
 
   const handleReset = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    // Prevent Radix from auto-closing the dialog — the useEffect above
-    // closes it after the mutation settles.
+    // Keep Radix from closing the dialog at once; it closes when the reset
+    // settles.
     event.preventDefault();
     try {
       await resetSync(storefront);
@@ -292,6 +283,8 @@ function SyncDetailPage() {
     } catch (err) {
       const message = errorText(err, t('storefront.resetFailed'));
       toast.error(message);
+    } finally {
+      setResetDialogOpen(false);
     }
   };
 
@@ -463,7 +456,7 @@ function SyncDetailPage() {
                 connected={connected}
                 disabled={disabled}
                 open={connectionSectionOpen}
-                onToggle={() => setConnectionSectionOpen((o) => !o)}
+                onToggle={() => setConnectionSectionOpen(!connectionSectionOpen)}
               />
               {canSync && (
                 <Select
