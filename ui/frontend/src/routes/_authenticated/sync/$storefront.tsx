@@ -166,6 +166,19 @@ function SyncDetailPageSkeleton() {
   );
 }
 
+// What decides whether the connection section needs the user's attention.
+interface ConnectionState {
+  storefront: string;
+  configLoaded: boolean;
+  connected: boolean;
+  credentialsError: boolean;
+  disabled: boolean;
+}
+
+function sameConnectionState(a: ConnectionState, b: ConnectionState): boolean {
+  return (Object.keys(a) as (keyof ConnectionState)[]).every((key) => a[key] === b[key]);
+}
+
 function SyncDetailPage() {
   const { storefront: storefrontParam } = Route.useParams();
   const storefront = storefrontParam as SyncStorefront;
@@ -233,27 +246,22 @@ function SyncDetailPage() {
   // The connection section is open while the store needs the user's attention.
   // A choice the user makes by hand wins until the connection state changes;
   // any change, even back to an earlier state, drops it.
-  const loaded = config !== undefined;
-  const [seenConnection, setSeenConnection] = useState({
+  const configLoaded = config !== undefined;
+  const connectionState: ConnectionState = {
     storefront,
-    loaded,
+    configLoaded,
     connected,
     credentialsError,
     disabled,
-  });
+  };
+  const [choiceMadeIn, setChoiceMadeIn] = useState(connectionState);
   const [chosenConnectionOpen, setChosenConnectionOpen] = useState<boolean | null>(null);
-  if (
-    seenConnection.storefront !== storefront ||
-    seenConnection.loaded !== loaded ||
-    seenConnection.connected !== connected ||
-    seenConnection.credentialsError !== credentialsError ||
-    seenConnection.disabled !== disabled
-  ) {
-    setSeenConnection({ storefront, loaded, connected, credentialsError, disabled });
+  if (!sameConnectionState(choiceMadeIn, connectionState)) {
+    setChoiceMadeIn(connectionState);
     setChosenConnectionOpen(null);
   }
   const connectionSectionOpen =
-    chosenConnectionOpen ?? (loaded && (!connected || credentialsError || disabled));
+    chosenConnectionOpen ?? (configLoaded && (!connected || credentialsError || disabled));
 
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
@@ -490,7 +498,7 @@ function SyncDetailPage() {
         </CardHeader>
       </Card>
 
-      {/* Connection Cards - collapsible, open by default when not configured or credentials error */}
+      {/* Connection cards: open while the store needs attention, or as the user chose by hand */}
       <Collapsible open={connectionSectionOpen} onOpenChange={setChosenConnectionOpen}>
         <CollapsibleContent className="space-y-4">
           {storefront === SyncStorefront.STEAM && <SteamConnectionCard {...cardProps} />}
