@@ -2,16 +2,23 @@ package observability_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-
 	"github.com/drzero42/nexorious/internal/config"
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/observability"
 )
+
+// isPlainLoggingTransport reports whether rt is the bare logging round-tripper,
+// i.e. not wrapped by otelhttp. otelhttp no longer exports its Transport type,
+// so the check compares concrete types with logging.NewRoundTripper instead.
+func isPlainLoggingTransport(rt http.RoundTripper) bool {
+	return fmt.Sprintf("%T", rt) == fmt.Sprintf("%T", logging.NewRoundTripper(nil))
+}
 
 func TestHTTPTransport_AllDisabledIsPlain(t *testing.T) {
 	prov, err := observability.Init(&config.Config{
@@ -23,8 +30,8 @@ func TestHTTPTransport_AllDisabledIsPlain(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prov.Shutdown(context.Background()) })
 
-	if _, ok := observability.HTTPTransport().(*otelhttp.Transport); ok {
-		t.Error("HTTPTransport() = *otelhttp.Transport; want plain logging round-tripper when metrics and tracing are both off")
+	if rt := observability.HTTPTransport(); !isPlainLoggingTransport(rt) {
+		t.Errorf("HTTPTransport() = %T; want the plain logging round-tripper when metrics and tracing are both off", rt)
 	}
 }
 
@@ -38,8 +45,8 @@ func TestHTTPTransport_MetricsOnlyWrapsOtelhttp(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = prov.Shutdown(context.Background()) })
 
-	if _, ok := observability.HTTPTransport().(*otelhttp.Transport); !ok {
-		t.Error("HTTPTransport() not *otelhttp.Transport; want otelhttp wrapping in metrics-only mode (client metrics feed #913)")
+	if rt := observability.HTTPTransport(); isPlainLoggingTransport(rt) {
+		t.Errorf("HTTPTransport() = %T; want otelhttp wrapping in metrics-only mode (client metrics feed #913)", rt)
 	}
 }
 
