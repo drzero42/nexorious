@@ -26,12 +26,24 @@ var gamePlatforms = map[string]string{
 	"android": "android",
 }
 
-// launcherBlocklist holds contentIds (the old site's machine_names) that pass
-// the platform filter but are not games. A scan of a full 138-order test
-// library found uplayclient to be the only such launcher. Extend only with
-// confirmed entries.
-var launcherBlocklist = map[string]bool{
+// notGameBlocklist holds contentIds (the old site's machine_names) that pass
+// the platform filter but are not games: a launcher, engine samples, asset
+// packs and design documents. Nothing in Humble's data tells these apart from
+// a game: their type, purchase, download fields and file names look like a
+// game's, and their titles would need keywords that match real games too
+// ("demo" in Demon Hunter). Extend only with confirmed entries.
+var notGameBlocklist = map[string]bool{
 	"uplayclient": true,
+	// Humble CRYENGINE Bundle 2018.
+	"cryengine5_samples":            true,
+	"crysisanimationpack":           true,
+	"climbassetpack":                true,
+	"deceit_sourceandlibraryassets": true,
+	"robinsonassetpack":             true,
+	"ryseassetpack":                 true,
+	"underwater_demo":               true,
+	// Broken Sword 5 ($25 Tier), next to the game itself.
+	"broken_sword_1_games_design_documents_SY433": true,
 }
 
 // Adapter wraps a Humble client with a session cookie and implements
@@ -110,7 +122,7 @@ func (a *Adapter) readGames(ctx context.Context) ([]storefrontadapter.ExternalGa
 		}
 		for _, ent := range purchase.Entitlements.Downloads {
 			item, ok := drmFree[ent.ID]
-			if !ok || item.ContentID == "" || launcherBlocklist[item.ContentID] {
+			if !ok || item.ContentID == "" || notGameBlocklist[item.ContentID] {
 				continue
 			}
 			platforms := gamePlatformsOf(ent)

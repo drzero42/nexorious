@@ -36,6 +36,7 @@ var purchaseFixtures = map[string]string{
 	"00000000-0000-4000-8000-000000000006": "purchase-classics-return-bundle.txt",
 	"00000000-0000-4000-8000-000000000008": "purchase-broken-sword-5-tier.txt",
 	"00000000-0000-4000-8000-000000000011": "purchase-indie-bundle-11.txt",
+	"00000000-0000-4000-8000-000000000053": "purchase-cryengine-bundle-2018.txt",
 }
 
 func fixture(t *testing.T, name string) []byte {
@@ -215,9 +216,10 @@ func TestGetLibrary(t *testing.T) {
 	}
 	// The purchases are read in list order, and a purchase's games in its
 	// detail page's. A soundtrack, a comic, the ebooks,
-	// an item without downloads, the Steam key, the launcher and a purchase's
-	// item the list does not hold are not games. Broken Sword 5, in two
-	// purchases, is one game.
+	// an item without downloads, the Steam key, the launcher, the CRYENGINE
+	// samples and asset pack, Broken Sword 1's design documents (in the same
+	// purchase as Broken Sword 5) and a purchase's item the list does not hold
+	// are not games. Broken Sword 5, in two purchases, is one game.
 	want := []game{
 		{"brokensword5theserpentscurse", "Broken Sword 5", []string{"pc-windows", "mac", "pc-linux"}},
 		{"brokensword5theserpentscurse_android", "Broken Sword 5 Episode 1", []string{"android"}},
