@@ -254,7 +254,7 @@ func (w *ImportItemWorker) platformInputs(ctx context.Context, pds []importPlatf
 			if pd.OwnershipStatus.Valid() {
 				ownership = *pd.OwnershipStatus
 			} else {
-				slog.WarnContext(ctx, "import_item: invalid ownership_status, defaulting to owned", "value", string(*pd.OwnershipStatus))
+				slog.WarnContext(ctx, "import_item: invalid ownership_status, defaulting to owned", "value", string(*pd.OwnershipStatus), logging.Cat(logging.CategoryValidation))
 			}
 		}
 

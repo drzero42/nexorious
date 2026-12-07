@@ -573,10 +573,10 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 			return echo.NewHTTPError(http.StatusBadRequest, "play_status cannot be cleared")
 		}
 		s, ok2 := v.(string)
-		if !ok2 || !enum.PlayStatus(s).Valid() {
+		ps := enum.PlayStatus(s)
+		if !ok2 || !ps.Valid() {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid play_status")
 		}
-		ps := enum.PlayStatus(s)
 		playStatus = &ps
 	}
 	if v, ok := body["personal_rating"]; ok && v != nil {

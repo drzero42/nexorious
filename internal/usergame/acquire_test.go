@@ -56,7 +56,7 @@ func TestAcquire_CreateInsertsPlatformsClearsWishlistPromotes(t *testing.T) {
 }
 
 // #1696: Acquire validates the play status itself, so no caller can store one
-// outside enum.PlayStatus (an empty string used to be written as ”).
+// outside enum.PlayStatus (an empty play status used to be stored as an empty string).
 func TestAcquire_RejectsInvalidPlayStatus(t *testing.T) {
 	for _, ps := range []enum.PlayStatus{"", "playing"} {
 		truncateAllTables(t)
