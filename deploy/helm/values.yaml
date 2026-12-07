@@ -168,9 +168,13 @@ cnpg:
   # -- Number of PostgreSQL instances (1 primary + N-1 replicas).
   instances: 1
   # -- PostgreSQL image, pinned rather than left to the operator's default.
+  # -- The tag moves with each PostgreSQL 18 minor release, but the operator
+  # -- updates a cluster only when cnpg.imageName changes, so a pod that moves
+  # -- can change minor release. To fix one minor release, set a full tag such
+  # -- as ghcr.io/cloudnative-pg/postgresql:18.<minor>-standard-trixie.
   # -- Backup and restore work only on a server major version the nexorious
   # -- image ships a client for; see "PostgreSQL versions" in docs/admin-guide.md.
-  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
   storage:
     # -- Size of each instance's data volume.
     size: 5Gi
