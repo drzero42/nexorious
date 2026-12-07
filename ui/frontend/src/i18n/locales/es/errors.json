@@ -91,6 +91,7 @@
   "retention_value_too_small": "El valor de retención debe ser al menos 1.",
   "invalid_schedule": "Elige una programación de copias de seguridad: manual, diaria o semanal.",
   "invalid_schedule_day": "Elige un día de la semana para la copia de seguridad semanal.",
+  "invalid_sync_frequency": "Elige una frecuencia de sincronización: manual, cada hora, diaria o semanal.",
   "invalid_retention_mode": "Elige si las copias de seguridad se conservan por número de días o por cantidad.",
   "invalid_backup_id": "Ese identificador de copia de seguridad no es válido.",
   "restore_confirm_required": "Confirma la restauración para continuar.",

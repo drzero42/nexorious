@@ -209,6 +209,7 @@ var (
 	ScheduleTimeMalformed    = define("invalid_schedule_time", http.StatusBadRequest, "invalid schedule_time format: {{time}}")
 	ScheduleTimeOutOfRange   = define("invalid_schedule_time", http.StatusBadRequest, "invalid schedule_time: {{time}}")
 	ScheduleDayOutOfRange    = define("invalid_schedule_day", http.StatusBadRequest, "schedule_day must be 0–6")
+	InvalidSyncFrequency     = define("invalid_sync_frequency", http.StatusBadRequest, "frequency must be 'manual', 'hourly', 'daily', or 'weekly'")
 	InvalidSchedule          = define("invalid_schedule", http.StatusBadRequest, "schedule must be 'manual', 'daily', or 'weekly'")
 	InvalidRetentionMode     = define("invalid_retention_mode", http.StatusBadRequest, "retention_mode must be 'days' or 'count'")
 	RetentionValueTooSmall   = define("retention_value_too_small", http.StatusBadRequest, "retention_value must be >= 1")

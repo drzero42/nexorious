@@ -344,7 +344,7 @@ func newSyncConfigCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().String("frequency", "", "Sync frequency (e.g. daily, weekly)")
+	cmd.Flags().String("frequency", "", "Sync frequency: manual, hourly, daily, or weekly")
 	return cmd
 }
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -107,17 +108,12 @@ type CheckPendingSyncsWorker struct {
 
 func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPendingSyncsArgs]) error {
 	var configs []models.UserSyncConfig
-	if err := w.DB.NewSelect().Model(&configs).Where("frequency != 'manual'").Scan(ctx); err != nil {
+	if err := w.DB.NewSelect().Model(&configs).Where("frequency != ?", enum.SyncManual).Scan(ctx); err != nil {
 		slog.ErrorContext(ctx, "CheckPendingSyncs: query configs", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 		return nil
 	}
 
 	now := time.Now().UTC()
-	intervals := map[string]time.Duration{
-		"hourly": time.Hour,
-		"daily":  24 * time.Hour,
-		"weekly": 7 * 24 * time.Hour,
-	}
 
 	for _, cfg := range configs {
 		// Each config is one user's store: what this iteration logs, and
@@ -126,7 +122,7 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 		if !w.Connections.Schedulable(cfg) {
 			continue
 		}
-		interval, known := intervals[cfg.Frequency]
+		interval, known := enum.SyncFrequency(cfg.Frequency).Interval()
 		needsSync := false
 		if cfg.LastSyncedAt == nil {
 			needsSync = true

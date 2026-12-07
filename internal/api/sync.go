@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -317,6 +318,9 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 	if err := c.Bind(&body); err != nil {
 		return apierror.New(apierror.InvalidBody)
 	}
+	if body.Frequency != nil && !enum.SyncFrequency(*body.Frequency).Valid() {
+		return apierror.New(apierror.InvalidSyncFrequency)
+	}
 
 	ctx := c.Request().Context()
 	now := time.Now().UTC()
@@ -349,7 +353,7 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 func defaultSyncConfig(userID, sf string, now time.Time) *models.UserSyncConfig {
 	return &models.UserSyncConfig{
 		ID: uuid.NewString(), UserID: userID, Storefront: sf,
-		Frequency: "manual", CreatedAt: now, UpdatedAt: now,
+		Frequency: string(enum.SyncManual), CreatedAt: now, UpdatedAt: now,
 	}
 }
 
