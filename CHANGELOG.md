@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.105.0 (2026-12-07)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: back up and restore with the client matching the PostgreSQL server (container images no longer back up PostgreSQL 15 and 16) by @drzero42 in https://github.com/drzero42/nexorious/pull/1657
+### Features
+* feat: refuse to run on PostgreSQL 14 or older, with a clear message by @drzero42 in https://github.com/drzero42/nexorious/pull/1647
+* feat: sync config reports credentials_error, so the sync pages stop rebuilding it by @drzero42 in https://github.com/drzero42/nexorious/pull/1651
+* feat: one connection shape for every storefront, and refuse syncs a store cannot run by @drzero42 in https://github.com/drzero42/nexorious/pull/1670
+### Bug fixes
+* fix: a failed migration is no longer recorded as applied by @drzero42 in https://github.com/drzero42/nexorious/pull/1644
+* fix: a killed migration run no longer leaves the migration lock taken by @drzero42 in https://github.com/drzero42/nexorious/pull/1649
+* fix: log a failing scheduled backup once per schedule slot, and skip it quietly while another backup runs by @drzero42 in https://github.com/drzero42/nexorious/pull/1664
+* fix: backup and restore refusals answer with an error code by @drzero42 in https://github.com/drzero42/nexorious/pull/1665
+* fix: run legendary 0.21.1 in the container image and keep it and nile updated by Renovate by @drzero42 in https://github.com/drzero42/nexorious/pull/1666
+* fix: move the CloudNativePG default to a maintained PostgreSQL 18 image by @drzero42 in https://github.com/drzero42/nexorious/pull/1675
+* fix: the store sync page no longer sets state from effects by @drzero42 in https://github.com/drzero42/nexorious/pull/1676
+* fix: name the chart's real Deployment, pod, Service and ConfigMap in the Helm docs and install notes by @suirindo in https://github.com/drzero42/nexorious/pull/1684
+* fix: refuse an unknown sync frequency, and show a failed retry of one game by @drzero42 in https://github.com/drzero42/nexorious/pull/1689
+### Dependencies
+* chore(deps): update docker.io/library/alpine docker tag to v3.25 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1648
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1559
+
+## New Contributors
+* @suirindo made their first contribution in https://github.com/drzero42/nexorious/pull/1684
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.104.0...v0.105.0
+
 ## 0.104.0 (2026-12-03)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
