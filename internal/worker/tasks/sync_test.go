@@ -16,10 +16,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	pgx "github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riverqueue/river"
-	riverpgxv5 "github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -31,6 +27,7 @@ import (
 	"github.com/drzero42/nexorious/internal/services/amazongames"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
+	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -75,24 +72,6 @@ func fetchErrFactory(err error) func(context.Context, string, models.UserSyncCon
 	return func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
 		return &fakeStorefrontAdapter{err: err}, nil
 	}
-}
-
-// newTestRiverClient creates a non-started River client backed by the shared
-// test container. It is suitable for tests that call Insert but do not need a
-// running worker loop.
-func newTestRiverClient(t *testing.T) *river.Client[pgx.Tx] {
-	t.Helper()
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, testConnStr)
-	if err != nil {
-		t.Fatalf("pgxpool.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	rc, err := river.NewClient(riverpgxv5.New(pool), &river.Config{})
-	if err != nil {
-		t.Fatalf("river.NewClient: %v", err)
-	}
-	return rc
 }
 
 func TestDispatchSync_InvalidPayload(t *testing.T) {
@@ -2208,7 +2187,7 @@ func TestUserGameWorker_EnqueuesImmediateMetadataFetch(t *testing.T) {
 	srv := igdbTestServer(t, `[]`) // never actually called — UserGameWorker only checks Configured()
 	defer srv.Close()
 	igdbClient := newTestIGDBClient(t, srv)
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 
 	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdbClient, RiverClient: rc}
 	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
@@ -2234,7 +2213,7 @@ func TestUserGameWorker_SkipsMetadataFetchWhenDescriptionPresent(t *testing.T) {
 	srv := igdbTestServer(t, `[]`)
 	defer srv.Close()
 	igdbClient := newTestIGDBClient(t, srv)
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 
 	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdbClient, RiverClient: rc}
 	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
@@ -2254,7 +2233,7 @@ func TestUserGameWorker_SkipsMetadataFetchWhenIGDBNotConfigured(t *testing.T) {
 	itemID, _ := userGameStage3Fixture(t)
 
 	unconfigured := igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100))
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 
 	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t), IGDBClient: unconfigured, RiverClient: rc}
 	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {

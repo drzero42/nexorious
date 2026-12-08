@@ -2,24 +2,17 @@ package tasks_test
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 
 	"github.com/google/uuid"
-	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
-	"github.com/riverqueue/river/rivermigrate"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/drzero42/nexorious/internal/crypto"
-	"github.com/drzero42/nexorious/internal/db/migrations"
+	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -33,71 +26,28 @@ var testEncrypter *crypto.Encrypter
 // need a pgxpool (e.g. to create a non-started River client).
 var testConnStr string
 
-func TestMain(m *testing.M) {
-	ctx := context.Background()
+func TestMain(m *testing.M) { os.Exit(run(m)) }
 
-	ctr, err := tcpostgres.Run(ctx,
-		"postgres:19-alpine",
-		tcpostgres.WithDatabase("nexorious_test"),
-		tcpostgres.WithUsername("test"),
-		tcpostgres.WithPassword("test"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2),
-		),
-	)
+func run(m *testing.M) int {
+	db, err := testdb.Open(context.Background(), testdb.WithRiver())
 	if err != nil {
-		panic("start postgres container: " + err.Error())
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
+	testDB = db.DB
+	testConnStr = db.DSN
 
-	connStr, err := ctr.ConnectionString(ctx, "sslmode=disable")
+	testEncrypter, err = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
 	if err != nil {
-		_ = ctr.Terminate(ctx)
-		panic("get connection string: " + err.Error())
+		fmt.Fprintf(os.Stderr, "crypto encrypter init: %v\n", err)
+		return 1
 	}
-
-	testConnStr = connStr
-
-	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr)))
-	testDB = bun.NewDB(sqldb, pgdialect.New())
-
-	migrator := migrations.NewMigrator(testDB, migrations.Migrations)
-	if err := migrator.Init(ctx); err != nil {
-		_ = testDB.Close()
-		_ = ctr.Terminate(ctx)
-		panic("migrator init: " + err.Error())
-	}
-	if _, err := migrator.Migrate(ctx); err != nil {
-		_ = testDB.Close()
-		_ = ctr.Terminate(ctx)
-		panic("migrate: " + err.Error())
-	}
-
-	riverMig, err := rivermigrate.New(riverdatabasesql.New(testDB.DB), nil)
-	if err != nil {
-		_ = testDB.Close()
-		_ = ctr.Terminate(ctx)
-		panic("river migrator init: " + err.Error())
-	}
-	if _, err := riverMig.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
-		_ = testDB.Close()
-		_ = ctr.Terminate(ctx)
-		panic("river migrate: " + err.Error())
-	}
-
-	var encErr error
-	testEncrypter, encErr = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
-	if encErr != nil {
-		_ = testDB.Close()
-		_ = ctr.Terminate(ctx)
-		panic("crypto encrypter init: " + encErr.Error())
-	}
-
-	code := m.Run()
-
-	_ = testDB.Close()
-	_ = ctr.Terminate(ctx)
-	os.Exit(code)
+	return m.Run()
 }
 
 // truncateAllTables resets all application tables between tests.

@@ -7,9 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
@@ -29,39 +27,28 @@ var controlDB *bun.DB
 // tests the migrator itself, so most tests need a pristine, un-migrated
 // database. resetPublicSchema gives each test that fresh slate cheaply, without
 // paying for a new container per test.
-func TestMain(m *testing.M) {
-	ctx := context.Background()
+func TestMain(m *testing.M) { os.Exit(run(m)) }
 
-	ctr, err := tcpostgres.Run(ctx,
-		"postgres:19-alpine",
-		tcpostgres.WithDatabase("nexorious_test"),
-		tcpostgres.WithUsername("test"),
-		tcpostgres.WithPassword("test"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2),
-		),
-	)
+func run(m *testing.M) int {
+	ctr, err := testdb.Start(context.Background())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to start postgres container: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
-	defer func() { _ = ctr.Terminate(ctx) }()
-
-	connStr, err := ctr.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to get connection string: %v\n", err)
-		os.Exit(1)
-	}
-	testDSN = connStr
+	defer func() {
+		if err := ctr.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
+	testDSN = ctr.DSN
 
 	controlDB = bun.NewDB(
-		sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr))),
+		sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(testDSN))),
 		pgdialect.New(),
 	)
 	defer func() { _ = controlDB.Close() }()
 
-	os.Exit(m.Run())
+	return m.Run()
 }
 
 // resetPublicSchema drops and recreates the public schema on the shared

@@ -2,24 +2,16 @@ package api_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"os"
 	"testing"
 
-	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
-	"github.com/riverqueue/river/rivermigrate"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/crypto"
-	"github.com/drzero42/nexorious/internal/db/migrations"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // testDB is the single shared *bun.DB for all api_test tests.
@@ -33,69 +25,32 @@ var testEncrypter *crypto.Encrypter
 // tests that exercise the enqueue paths).
 var testConnStr string
 
-func TestMain(m *testing.M) {
-	// Password hashing at the production cost (12) dominates this package's
-	// runtime — the suite creates and logs in hundreds of users. Tests don't
-	// exercise the cost factor itself, so drop it to the cheapest setting.
+func TestMain(m *testing.M) { os.Exit(run(m)) }
+
+func run(m *testing.M) int {
+	// Password hashing at the production cost (12) would dominate the suite;
+	// tests don't exercise the cost factor, so drop it to the cheapest setting.
 	auth.BcryptCost = bcrypt.MinCost
 
-	ctx := context.Background()
-
-	ctr, err := tcpostgres.Run(ctx,
-		"postgres:19-alpine",
-		tcpostgres.WithDatabase("nexorious_test"),
-		tcpostgres.WithUsername("test"),
-		tcpostgres.WithPassword("test"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2),
-		),
-	)
+	db, err := testdb.Open(context.Background(), testdb.WithRiver())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to start postgres container: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
-	defer func() { _ = ctr.Terminate(ctx) }()
-
-	connStr, err := ctr.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to get connection string: %v\n", err)
-		os.Exit(1)
-	}
-
-	testConnStr = connStr
-
-	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr)))
-	testDB = bun.NewDB(sqldb, pgdialect.New())
-	defer func() { _ = testDB.Close() }()
-
-	migrator := migrations.NewMigrator(testDB, migrations.Migrations)
-	if err := migrator.Init(ctx); err != nil {
-		fmt.Fprintf(os.Stderr, "migrator init: %v\n", err)
-		os.Exit(1)
-	}
-	if _, err := migrator.Migrate(ctx); err != nil {
-		fmt.Fprintf(os.Stderr, "migrate: %v\n", err)
-		os.Exit(1)
-	}
-
-	riverMig, err := rivermigrate.New(riverdatabasesql.New(testDB.DB), nil)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "river migrator init: %v\n", err)
-		os.Exit(1)
-	}
-	if _, err := riverMig.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
-		fmt.Fprintf(os.Stderr, "river migrate: %v\n", err)
-		os.Exit(1)
-	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
+	testDB = db.DB
+	testConnStr = db.DSN
 
 	testEncrypter, err = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "crypto encrypter init: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
-
-	os.Exit(m.Run())
+	return m.Run()
 }
 
 // truncateAllTables truncates every user/application data table with RESTART

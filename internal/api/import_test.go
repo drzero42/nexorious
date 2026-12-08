@@ -19,6 +19,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // ─── Import test helpers ──────────────────────────────────────────────────────
@@ -104,7 +105,7 @@ func newTestEchoConfiguredIGDB(t *testing.T, db *bun.DB, cfg *config.Config, igd
 } {
 	t.Helper()
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 	return api.New(testEncrypter, cfg, m, db, "", igdbClient, nil, "dev", "unknown", nil, api.WithRiverClient(rc))
 }
 

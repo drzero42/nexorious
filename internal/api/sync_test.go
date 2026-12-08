@@ -32,6 +32,7 @@ import (
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/storefront"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 type stubSteamClient struct {
@@ -73,7 +74,7 @@ func newSyncTestAppWithClients(t *testing.T, db *bun.DB, clients storefront.Clie
 	e := echo.New()
 	ah := api.NewAuthHandler(testDB, cfg)
 	e.POST("/api/auth/login", ah.HandleLogin)
-	synch := api.NewSyncHandler(api.SyncDeps{DB: db, River: newTestRiverClient(t), Lifecycle: newTestLifecycle(t), Connections: storefront.NewConnections(db, testEncrypter, clients)})
+	synch := api.NewSyncHandler(api.SyncDeps{DB: db, River: testdb.RiverClient(t, testConnStr), Lifecycle: newTestLifecycle(t), Connections: storefront.NewConnections(db, testEncrypter, clients)})
 	g := e.Group("/api/sync", auth.AuthMiddleware(db))
 	synch.RegisterRoutes(g)
 	return e
@@ -2431,7 +2432,7 @@ func newSyncTestAppWithAmazonGames(t *testing.T, amazon *stubAmazonGamesClient) 
 	ah := api.NewAuthHandler(testDB, testCfg())
 	e.POST("/api/auth/login", ah.HandleLogin)
 	conns := storefront.NewConnections(testDB, testEncrypter, storefront.Clients{Amazon: amazon})
-	synch := api.NewSyncHandler(api.SyncDeps{DB: testDB, River: newTestRiverClient(t), Lifecycle: newTestLifecycle(t), Connections: conns})
+	synch := api.NewSyncHandler(api.SyncDeps{DB: testDB, River: testdb.RiverClient(t, testConnStr), Lifecycle: newTestLifecycle(t), Connections: conns})
 	g := e.Group("/api/sync", auth.AuthMiddleware(testDB))
 	synch.RegisterRoutes(g)
 	return e, conns

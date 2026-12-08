@@ -13,11 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
-	"github.com/riverqueue/river"
-	riverpgxv5 "github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/uptrace/bun"
 	"golang.org/x/crypto/bcrypt"
 
@@ -26,6 +22,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/migrate"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // ─── Test helpers ────────────────────────────────────────────────────────────
@@ -81,25 +78,8 @@ func newTestEchoPool(t *testing.T, db *bun.DB, cfg *config.Config) interface {
 } {
 	t.Helper()
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 	return api.New(testEncrypter, cfg, m, db, "", nil, nil, "dev", "unknown", nil, api.WithRiverClient(rc))
-}
-
-// newTestRiverClient builds a non-started River client against the shared
-// test container — sufficient for handler tests that only need Insert to
-// succeed.
-func newTestRiverClient(t *testing.T) *river.Client[pgx.Tx] {
-	t.Helper()
-	pool, err := pgxpool.New(context.Background(), testConnStr)
-	if err != nil {
-		t.Fatalf("pgxpool.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	rc, err := river.NewClient(riverpgxv5.New(pool), &river.Config{})
-	if err != nil {
-		t.Fatalf("river.NewClient: %v", err)
-	}
-	return rc
 }
 
 // testCfg returns a minimal config suitable for api_test tests.

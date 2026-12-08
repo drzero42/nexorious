@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // fakeIGDB is an in-memory IGDB: it knows the games in games, and fails every
@@ -149,7 +150,7 @@ func TestEnsureWithMetadata(t *testing.T) {
 				}
 			}
 
-			if err := EnsureWithMetadata(ctx, testDB, tc.client, t.TempDir(), newTestRiverClient(t), 1942, "Storefront Witcher"); err != nil {
+			if err := EnsureWithMetadata(ctx, testDB, tc.client, t.TempDir(), testdb.RiverClient(t, testConnStr), 1942, "Storefront Witcher"); err != nil {
 				t.Fatalf("EnsureWithMetadata: %v", err)
 			}
 
@@ -173,7 +174,7 @@ func TestEnsureWithMetadata_NilClient(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	var client *igdb.Client
-	if err := EnsureWithMetadata(ctx, testDB, client, t.TempDir(), newTestRiverClient(t), 1942, "Storefront Witcher"); err != nil {
+	if err := EnsureWithMetadata(ctx, testDB, client, t.TempDir(), testdb.RiverClient(t, testConnStr), 1942, "Storefront Witcher"); err != nil {
 		t.Fatalf("EnsureWithMetadata: %v", err)
 	}
 	if g := loadGame(t, 1942); g.Title != "Storefront Witcher" || !IsStub(&g) {

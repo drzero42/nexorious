@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -81,7 +82,7 @@ func TestUserGameWorker_WritesTheMatchARematchCommittedMeanwhile(t *testing.T) {
 	itemID := edInsertItem(t, jobID, userID, egID, "pending")
 
 	commit := rematchInTx(t, 200, egID)
-	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t), RiverClient: newTestRiverClient(t)}
+	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t), RiverClient: testdb.RiverClient(t, testConnStr)}
 	runBlocked(t, func() error {
 		return w.Work(context.Background(), writeJob(t, tasks.UserGameArgs{JobItemID: itemID}))
 	}, commit)
@@ -110,7 +111,7 @@ func TestIGDBMatchWorker_PrecedentWaitsForARematchInProgress(t *testing.T) {
 	itemID := edInsertItem(t, jobID, userID, newID, "pending")
 
 	commit := rematchInTx(t, 200, decidedID)
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 	runBlocked(t, func() error { return edMatch(t, rc, itemID) }, commit)
 
 	if _, eg := edGet(t, userID, "n"); eg.Resolved == nil || *eg.Resolved != 200 {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -147,7 +148,7 @@ func TestImportFinalize_KeepsStubAndQueuesFetchWhenIGDBFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	w := &tasks.ImportFinalizeWorker{DB: testDB, LC: newTestLC(t), IGDBClient: newTestIGDBClient(t, srv), StoragePath: t.TempDir(), RiverClient: newTestRiverClient(t)}
+	w := &tasks.ImportFinalizeWorker{DB: testDB, LC: newTestLC(t), IGDBClient: newTestIGDBClient(t, srv), StoragePath: t.TempDir(), RiverClient: testdb.RiverClient(t, testConnStr)}
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportFinalizeArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("finalize: %v", err)
 	}

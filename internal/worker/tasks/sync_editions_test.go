@@ -21,6 +21,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -204,7 +205,7 @@ func TestSyncItemWorkers_ItemNotPending_WritesNothing(t *testing.T) {
 	for _, status := range []models.JobItemStatus{"completed", "failed", "skipped", "cancelled", "pending_review"} {
 		t.Run(string(status), func(t *testing.T) {
 			userID := edSetup(t)
-			rc := newTestRiverClient(t)
+			rc := testdb.RiverClient(t, testConnStr)
 			jobID := edInsertJob(t, userID, "processing", true)
 			matched := edInsertGame(t, userID, edGame{extID: "M", available: true, resolved: 501})
 			unmatched := edInsertGame(t, userID, edGame{extID: "U", title: "Other", available: true})
@@ -673,7 +674,7 @@ func TestIGDBMatchWorker_TwoEditionsAtOnce_EndOnOneMatch(t *testing.T) {
 
 func TestDispatchSync_RunAgain_GivesNoItemASecondRiverJob(t *testing.T) {
 	userID := edSetup(t)
-	rc := newTestRiverClient(t)
+	rc := testdb.RiverClient(t, testConnStr)
 	jobID := edInsertJob(t, userID, "pending", true)
 	entries := []tasks.ExternalGameEntry{edEntry("A"), {ExternalID: "B", Title: "Other", Platforms: []string{"pc-windows"}}}
 
