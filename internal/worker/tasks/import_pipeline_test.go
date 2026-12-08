@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -161,7 +162,7 @@ func TestImportFinalize_KeepsStubAndQueuesFetchWhenIGDBFails(t *testing.T) {
 	}
 	var queued int
 	if err := testDB.NewRaw(
-		`SELECT COUNT(*) FROM river_job WHERE kind = 'metadata_fetch' AND (args->>'game_id')::int = 42`,
+		`SELECT COUNT(*) FROM river_job WHERE kind = ? AND (args->>'game_id')::int = 42`, igdbgame.FetchArgs{}.Kind(),
 	).Scan(ctx, &queued); err != nil {
 		t.Fatal(err)
 	}

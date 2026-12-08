@@ -167,6 +167,23 @@ func TestEnsureWithMetadata(t *testing.T) {
 	}
 }
 
+// A nil *igdb.Client, as a caller without IGDB holds it, is IGDB not
+// configured: the row becomes a stub and no fetch is queued.
+func TestEnsureWithMetadata_NilClient(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	var client *igdb.Client
+	if err := EnsureWithMetadata(ctx, testDB, client, t.TempDir(), newTestRiverClient(t), 1942, "Storefront Witcher"); err != nil {
+		t.Fatalf("EnsureWithMetadata: %v", err)
+	}
+	if g := loadGame(t, 1942); g.Title != "Storefront Witcher" || !IsStub(&g) {
+		t.Errorf("row = %q, stub %v; want the stub %q", g.Title, IsStub(&g), "Storefront Witcher")
+	}
+	if got := queuedFetches(t, 1942); got != 0 {
+		t.Errorf("queued fetches = %d, want 0", got)
+	}
+}
+
 func fetchJob(attempt int) *river.Job[FetchArgs] {
 	return &river.Job[FetchArgs]{
 		JobRow: &rivertype.JobRow{Attempt: attempt, MaxAttempts: 3},

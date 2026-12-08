@@ -17,8 +17,8 @@ import (
 )
 
 // IGDB is the part of the IGDB client this package calls; *igdb.Client is
-// the one implementation outside tests. Configured must answer false, not
-// panic, for a nil *igdb.Client.
+// the one implementation outside tests. A nil *igdb.Client is a valid IGDB
+// that is not configured, but a nil IGDB is not: calling it panics.
 type IGDB interface {
 	Configured() bool
 	FetchFullMetadata(ctx context.Context, igdbID int) (*igdb.GameMetadata, error)

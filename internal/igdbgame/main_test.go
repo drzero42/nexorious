@@ -45,11 +45,11 @@ func TestMain(m *testing.M) {
 	defer func() { _ = ctr.Terminate(ctx) }()
 
 	connStr, err := ctr.ConnectionString(ctx, "sslmode=disable")
-	testConnStr = connStr
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "conn string: %v\n", err)
 		os.Exit(1)
 	}
+	testConnStr = connStr
 	testDB = bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr))), pgdialect.New())
 	defer func() { _ = testDB.Close() }()
 
