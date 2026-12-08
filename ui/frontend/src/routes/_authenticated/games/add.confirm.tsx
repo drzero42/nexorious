@@ -551,10 +551,7 @@ function GameConfirmPage() {
 
     try {
       // Step 1: Import the game from IGDB (this ensures it exists in our database)
-      const importedGame = await importFromIGDB.mutateAsync({
-        igdbId,
-        downloadCoverArt: true,
-      });
+      const importedGame = await importFromIGDB.mutateAsync({ igdbId });
 
       if (destination === 'wishlist') {
         // Wishlist path: no platforms, set isWishlisted flag

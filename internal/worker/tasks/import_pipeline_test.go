@@ -121,6 +121,43 @@ func TestImportMatch_NoIGDBIDStillPendingReview(t *testing.T) {
 	}
 }
 
+// An Import whose IGDB fetch is unavailable falls back to a title-only stub
+// and queues the stub's immediate fetch, so it does not wait for the periodic
+// refresh (#1678).
+func TestImportFinalize_StubQueuesImmediateFetch(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := "u-dk-fin-stub"
+	insertTestUser(t, testDB, userID)
+	_, itemID := insertImportItem(t, userID, map[string]any{"title": "Anodyne", "play_status": "completed"})
+	if _, err := testDB.NewRaw(`UPDATE job_items SET resolved_igdb_id = 42 WHERE id = ?`, itemID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	w := &tasks.ImportFinalizeWorker{DB: testDB, LC: newTestLC(t), IGDBClient: nil, StoragePath: t.TempDir(), RiverClient: newTestRiverClient(t)}
+	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportFinalizeArgs{JobItemID: itemID})); err != nil {
+		t.Fatalf("finalize: %v", err)
+	}
+
+	var title string
+	var description *string
+	if err := testDB.NewRaw(`SELECT title, description FROM games WHERE id = 42`).Scan(ctx, &title, &description); err != nil {
+		t.Fatalf("games row not written: %v", err)
+	}
+	if title != "Anodyne" || description != nil {
+		t.Errorf("row = %q/%v, want a title-only stub", title, description)
+	}
+	var queued int
+	if err := testDB.NewRaw(
+		`SELECT COUNT(*) FROM river_job WHERE kind = 'metadata_fetch' AND (args->>'game_id')::int = 42`,
+	).Scan(ctx, &queued); err != nil {
+		t.Fatal(err)
+	}
+	if queued != 1 {
+		t.Errorf("queued metadata_fetch jobs = %d, want 1", queued)
+	}
+}
+
 func TestImportFinalize_WritesUserGameAndPlatforms(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()

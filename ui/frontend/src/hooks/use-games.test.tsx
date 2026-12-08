@@ -684,10 +684,7 @@ describe('use-games hooks', () => {
       });
 
       await act(async () => {
-        await result.current.mutateAsync({
-          igdbId: 99999 as GameId,
-          downloadCoverArt: true,
-        });
+        await result.current.mutateAsync({ igdbId: 99999 as GameId });
       });
 
       await waitFor(() => {

@@ -254,7 +254,7 @@ func TestImportFinalizeChangesInsertFailsLeavesNothing(t *testing.T) {
 }
 
 // A second River job for an item that already completed changes nothing and
-// stops before ensureGameRow (so before any IGDB call): the games row it
+// stops before igdbgame.EnsureWithMetadata (so before any IGDB call): the games row it
 // would recreate stays gone.
 func TestImportDuplicateRiverJobChangesNothing(t *testing.T) {
 	for _, tc := range []struct {

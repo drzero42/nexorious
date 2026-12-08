@@ -1,11 +1,7 @@
 package externalgame
 
 import (
-	"go/ast"
-	"go/parser"
 	"go/token"
-	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -19,160 +15,11 @@ import (
 
 const modulePath = "github.com/drzero42/nexorious"
 
-// sqlWriteTarget matches a SQL write whose target table is one of the two
-// tables: the table directly after the keyword, allowing whitespace,
-// newlines, ONLY, TABLE, an optional public. and quotes. TRUNCATE may list
-// other tables first. The (?:"|\b) after the name keeps external_game_id and
-// other longer names out.
-var sqlWriteTarget = regexp.MustCompile(`(?is)\b(?:` +
-	`UPDATE|INSERT\s+INTO|DELETE\s+FROM|MERGE\s+INTO|` +
-	`TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?(?:\s+[\w."]+\s*,)*` +
-	`)\s+(?:ONLY\s+)?(?:"?public"?\s*\.\s*)?"?(?:external_games|external_game_platforms)(?:"|\b)`)
-
-// builderTable matches a Table/TableExpr/ModelTableExpr argument that names
-// one of the two tables.
-var builderTable = regexp.MustCompile(`(?i)^\s*(?:"?public"?\s*\.\s*)?"?(?:external_games|external_game_platforms)(?:"|\b)`)
-
-var builderWriteStarts = map[string]bool{
-	"NewUpdate": true, "NewInsert": true, "NewDelete": true, "NewMerge": true, "NewTruncateTable": true,
-}
-
-// writesInFile returns a description of each write to the two tables in the
-// Go source src: SQL string literals (a + concatenation is joined first, with
-// a placeholder for each operand that is not a literal) and query-builder
-// write chains.
-func writesInFile(t *testing.T, fset *token.FileSet, name string, src any) []string {
-	t.Helper()
-	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatalf("parse %s: %v", name, err)
-	}
-	var found []string
-	report := func(pos token.Pos, what string) {
-		found = append(found, fset.Position(pos).String()+": "+what)
-	}
-
-	var inspect func(n ast.Node) bool
-	inspect = func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.BinaryExpr:
-			if n.Op != token.ADD {
-				return true
-			}
-			var parts []string
-			var others []ast.Expr
-			var flatten func(e ast.Expr)
-			flatten = func(e ast.Expr) {
-				e = ast.Unparen(e)
-				if b, ok := e.(*ast.BinaryExpr); ok && b.Op == token.ADD {
-					flatten(b.X)
-					flatten(b.Y)
-					return
-				}
-				if s, ok := stringLit(e); ok {
-					parts = append(parts, s)
-					return
-				}
-				parts = append(parts, " ? ")
-				others = append(others, e)
-			}
-			flatten(n)
-			if sql := strings.Join(parts, ""); sqlWriteTarget.MatchString(sql) {
-				report(n.Pos(), "SQL write: "+oneLine(sql))
-			}
-			for _, e := range others {
-				ast.Inspect(e, inspect)
-			}
-			return false
-		case *ast.BasicLit:
-			if s, ok := stringLit(n); ok && sqlWriteTarget.MatchString(s) {
-				report(n.Pos(), "SQL write: "+oneLine(s))
-			}
-		case *ast.CallExpr:
-			if what, ok := builderWrite(n); ok {
-				report(n.Pos(), what)
-				// The inner calls of the chain are the same write.
-				for _, a := range n.Args {
-					ast.Inspect(a, inspect)
-				}
-				return false
-			}
-		}
-		return true
-	}
-	ast.Inspect(f, inspect)
-	return found
-}
-
-// builderWrite reports whether call is the outermost call of a query-builder
-// chain that starts with a write (NewUpdate, NewInsert, …) and names one of
-// the two tables, through Model or a Table argument.
-func builderWrite(call *ast.CallExpr) (string, bool) {
-	var start string
-	names := false
-	for cur := call; cur != nil; {
-		sel, ok := cur.Fun.(*ast.SelectorExpr)
-		if !ok {
-			break
-		}
-		switch sel.Sel.Name {
-		case "Model":
-			for _, a := range cur.Args {
-				if mentionsModel(a) {
-					names = true
-				}
-			}
-		case "Table", "TableExpr", "ModelTableExpr":
-			if len(cur.Args) > 0 {
-				if s, ok := stringLit(cur.Args[0]); ok && builderTable.MatchString(s) {
-					names = true
-				}
-			}
-		}
-		if builderWriteStarts[sel.Sel.Name] {
-			start = sel.Sel.Name
-		}
-		inner, _ := ast.Unparen(sel.X).(*ast.CallExpr)
-		cur = inner
-	}
-	if start == "" || !names {
-		return "", false
-	}
-	return "query-builder write: " + start + "() on an External game table", true
-}
-
-func mentionsModel(e ast.Expr) bool {
-	found := false
-	ast.Inspect(e, func(n ast.Node) bool {
-		sel, ok := n.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		if id, ok := sel.X.(*ast.Ident); ok && id.Name == "models" &&
-			(sel.Sel.Name == "ExternalGame" || sel.Sel.Name == "ExternalGamePlatform") {
-			found = true
-		}
-		return !found
-	})
-	return found
-}
-
-func stringLit(e ast.Expr) (string, bool) {
-	lit, ok := ast.Unparen(e).(*ast.BasicLit)
-	if !ok || lit.Kind != token.STRING {
-		return "", false
-	}
-	s, err := strconv.Unquote(lit.Value)
-	return s, err == nil
-}
-
-func oneLine(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > 100 {
-		s = s[:100] + "…"
-	}
-	return s
-}
+// writes finds the writes to the two tables.
+var writes = repotest.NewWriteScanner(
+	[]string{"external_games", "external_game_platforms"},
+	[]string{"ExternalGame", "ExternalGamePlatform"},
+)
 
 // TestOnlyThisPackageWritesExternalGames is the write guard: no non-test Go
 // file outside this package writes external_games or external_game_platforms.
@@ -190,7 +37,7 @@ func TestOnlyThisPackageWritesExternalGames(t *testing.T) {
 			continue
 		}
 		scanned++
-		violations = append(violations, writesInFile(t, fset, file.Path, nil)...)
+		violations = append(violations, writes.WritesInFile(t, fset, file.Path, nil)...)
 	}
 	if scanned < 100 {
 		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
@@ -253,7 +100,7 @@ func TestWriteGuardMatcher(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := sqlWriteTarget.MatchString(tc.sql); got != tc.write {
+			if got := writes.MatchSQL(tc.sql); got != tc.write {
 				t.Errorf("match(%q) = %v, want %v", tc.sql, got, tc.write)
 			}
 		})
@@ -286,7 +133,7 @@ func TestWriteGuardSourceScan(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "package p\n\nfunc f() {\n" + tc.body + "\n}\n"
-			got := writesInFile(t, token.NewFileSet(), "x.go", src)
+			got := writes.WritesInFile(t, token.NewFileSet(), "x.go", src)
 			if (len(got) > 0) != tc.write {
 				t.Errorf("writes = %v, want write=%v", got, tc.write)
 			}

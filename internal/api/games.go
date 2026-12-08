@@ -88,9 +88,10 @@ type IGDBSearchRequest struct {
 }
 
 // IGDBImportRequest is the request body for POST /api/games/igdb-import.
+// A download_cover_art field from an older client is ignored: igdbgame decides
+// whether to download the cover.
 type IGDBImportRequest struct {
-	IgdbID           int   `json:"igdb_id"`
-	DownloadCoverArt *bool `json:"download_cover_art"`
+	IgdbID int `json:"igdb_id"`
 }
 
 // allowedSortFields is the whitelist of sortable columns.
@@ -406,7 +407,7 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 		return c.JSON(http.StatusOK, existing)
 	}
 
-	md, err := h.igdb.FetchFullMetadata(ctx, req.IgdbID)
+	f, err := igdbgame.Fetch(ctx, h.db, h.igdb, h.cfg.StoragePath, id)
 	if err != nil {
 		return h.mapIGDBError(c, err)
 	}
@@ -415,23 +416,14 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	wctx := context.WithoutCancel(ctx)
 	written, inserted := false, false
 	if exists {
-		written, err = igdbgame.Write(wctx, h.db, id, md)
+		written, err = igdbgame.Write(wctx, h.db, id, f)
 	}
 	if err == nil && !written {
-		inserted, err = igdbgame.Insert(wctx, h.db, md)
-		written = inserted
+		inserted, err = igdbgame.Insert(wctx, h.db, f)
 	}
 	if err != nil {
 		logDBWriteError(ctx, "games: create from IGDB failed", err, "game_id", id)
 		return apierror.New(apierror.DatabaseError).InErrorField()
-	}
-	downloadCover := req.DownloadCoverArt == nil || *req.DownloadCoverArt
-	if written && downloadCover && md.CoverImageID != "" {
-		if _, err := h.igdb.DownloadCoverArt(ctx, md.CoverImageID, h.cfg.StoragePath); err != nil {
-			slog.WarnContext(ctx, "games: cover art download failed", "game_id", id, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
-		} else if err := igdbgame.SetLocalCover(wctx, h.db, id, md.CoverImageID); err != nil {
-			logDBWriteError(ctx, "games: record downloaded cover failed", err, "game_id", id)
-		}
 	}
 
 	game, _, err := h.loadGame(wctx, id)

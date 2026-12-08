@@ -21,3 +21,5 @@ The module holds the row's rules in one place:
 - Adding a game by hand whose row already has metadata leaves the row alone and returns it, without asking IGDB. A stub is filled in from IGDB.
 - Adding a game by hand needs IGDB: when IGDB is not configured or the fetch fails, the request fails and writes nothing. Only an Import falls back to a stub, because only an Import has a title for it.
 - Reads stay outside the module.
+- **Guard tests in `internal/igdbgame`.** One scans the non-test Go sources outside the package for SQL literals and query-builder chains that write `games`, and fails on any; it shares its scanner with the External game guard (`repotest.WriteScanner`), and has the same known gaps (ADR 0009). Another fails if the module links `internal/joblifecycle`, `internal/worker/tasks` or `internal/api`.
+- **Outside the guards by design:** test files (fixtures insert `games` rows directly), backup restore, SQL migrations, and foreign-key actions.

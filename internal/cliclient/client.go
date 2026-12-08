@@ -612,7 +612,7 @@ func (c *Client) SearchIGDB(ctx context.Context, key, query string, limit int) (
 // the local game record.
 func (c *Client) ImportIGDBGame(ctx context.Context, key string, igdbID int) (*Game, error) {
 	var out Game
-	body := map[string]any{"igdb_id": igdbID, "download_cover_art": true}
+	body := map[string]any{"igdb_id": igdbID}
 	if err := c.doBearer(ctx, http.MethodPost, "/api/games/igdb-import", key, body, &out); err != nil {
 		return nil, err
 	}

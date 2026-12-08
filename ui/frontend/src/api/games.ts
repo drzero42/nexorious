@@ -414,16 +414,8 @@ export async function getGameByIGDBId(igdbId: number): Promise<IGDBGameCandidate
 /**
  * Import a game from IGDB to the database.
  */
-export async function importFromIGDB(igdbId: GameId, downloadCoverArt?: boolean): Promise<Game> {
-  const response = await api.post<GameApiResponse>(
-    '/games/igdb-import',
-    { igdb_id: igdbId },
-    {
-      params: {
-        download_cover_art: downloadCoverArt ?? true,
-      },
-    },
-  );
+export async function importFromIGDB(igdbId: GameId): Promise<Game> {
+  const response = await api.post<GameApiResponse>('/games/igdb-import', { igdb_id: igdbId });
 
   return transformGame(response);
 }

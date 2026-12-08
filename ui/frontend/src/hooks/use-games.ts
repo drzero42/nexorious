@@ -183,8 +183,8 @@ export function useDeleteUserGame() {
 }
 
 export function useImportFromIGDB() {
-  return useMutation<Game, Error, { igdbId: GameId; downloadCoverArt?: boolean }>({
-    mutationFn: ({ igdbId, downloadCoverArt }) => gamesApi.importFromIGDB(igdbId, downloadCoverArt),
+  return useMutation<Game, Error, { igdbId: GameId }>({
+    mutationFn: ({ igdbId }) => gamesApi.importFromIGDB(igdbId),
   });
 }
 

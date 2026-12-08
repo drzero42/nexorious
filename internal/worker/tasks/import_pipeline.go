@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 	"github.com/uptrace/bun"
@@ -71,7 +72,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 
 	// A row that already carries a real IGDB id (e.g. a re-imported Nexorious
 	// CSV export) needs no title matching: finalize hydrates it through
-	// ensureGameRow (a title-only stub if IGDB does not know the id). A
+	// igdbgame.EnsureWithMetadata (a title-only stub if IGDB does not know the id). A
 	// nil/<=0 id falls through to title matching.
 	var payload importmodel.Game
 	if err := json.Unmarshal(item.SourceMetadata, &payload); err == nil &&
@@ -131,6 +132,9 @@ type ImportFinalizeWorker struct {
 	LC          *joblifecycle.Module
 	IGDBClient  *igdb.Client
 	StoragePath string
+	// RiverClient queues the immediate metadata fetch of a stub, which is
+	// not Job work.
+	RiverClient *river.Client[pgx.Tx]
 }
 
 // Work writes a matched import item to the library. The games row and cover
@@ -154,7 +158,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 		return fail(fmt.Sprintf("parse payload: %v", err))
 	}
 
-	if err := ensureGameRow(ctx, w.DB, w.IGDBClient, w.StoragePath, igdbID, payload.Title); err != nil {
+	if err := igdbgame.EnsureWithMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, w.RiverClient, igdbID, payload.Title); err != nil {
 		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "ensure game", err)
 	}
 
@@ -288,33 +292,4 @@ func parseDateOnly(s string) *time.Time {
 		return &t
 	}
 	return nil
-}
-
-// ensureGameRow inserts the games row for igdbID if absent, fetching full IGDB
-// metadata + cover when the client is configured, else a title-only stub.
-func ensureGameRow(ctx context.Context, db *bun.DB, client *igdb.Client, storagePath string, igdbID int32, title string) error {
-	var exists bool
-	if err := db.NewRaw(`SELECT EXISTS (SELECT 1 FROM games WHERE id = ?)`, igdbID).Scan(ctx, &exists); err != nil {
-		return fmt.Errorf("check game row %d: %w", igdbID, err)
-	}
-	if exists {
-		return nil
-	}
-	if client.Configured() {
-		if md, err := client.FetchFullMetadata(ctx, int(igdbID)); err == nil {
-			inserted, err := igdbgame.Insert(ctx, db, md)
-			if err != nil || !inserted || md.CoverImageID == "" {
-				return err
-			}
-			// The cover is not worth failing the item for: the row keeps
-			// IGDB's remote URL, and the next refresh tries again.
-			if _, err := client.DownloadCoverArt(ctx, md.CoverImageID, storagePath); err != nil {
-				slog.WarnContext(ctx, "import: cover art download failed", "game_id", igdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
-			} else if err := igdbgame.SetLocalCover(ctx, db, igdbID, md.CoverImageID); err != nil {
-				slog.WarnContext(ctx, "import: record downloaded cover failed", "game_id", igdbID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			}
-			return nil
-		}
-	}
-	return igdbgame.EnsureStub(ctx, db, igdbID, title)
 }
