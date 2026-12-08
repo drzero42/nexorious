@@ -295,6 +295,11 @@ func TestListLibrary_FetchesInBoundedRuns(t *testing.T) {
 		t.Errorf("fetched per run = %v, want %v (no game fetched for its sidecar alone)", g.fetched, want)
 	}
 	assertNoPlaceholders(t, s)
+	// Runs that had placeholders built aliases.json from their titles, so a
+	// batched sync leaves it for legendary to rebuild.
+	if _, err := os.Stat(filepath.Join(s.legendaryDir(), aliasesFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("aliases.json kept after a batched sync (stat err = %v)", err)
+	}
 
 	// The next sync finds the whole library current: one run, no fetch.
 	g.fetched = nil
@@ -391,7 +396,7 @@ func TestListLibrary_KeepsRateLimitingFails(t *testing.T) {
 		t.Fatalf("err = %v, want ErrRateLimited", err)
 	}
 	if g.listRuns != 1+1+len(s.rateLimitWaits) {
-		t.Errorf("%d list runs, want the first, the blocked one and %d retries", g.listRuns, len(defaultRateLimitWaits))
+		t.Errorf("%d list runs, want the first, the blocked one and %d retries", g.listRuns, len(s.rateLimitWaits))
 	}
 	snap, err := s.CaptureSnapshot()
 	if err != nil {

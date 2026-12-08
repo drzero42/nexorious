@@ -1,17 +1,17 @@
 // Package epictest puts a stand-in legendary on PATH for tests in any package.
 //
 // The fake behaves like legendary 0.21.1 does for the commands nexorious runs.
-// `legendary --version` names 0.21.1. For `legendary auth --code <code>`, legendary refuses a code by
-// logging to stderr and exiting 0 without writing user.json, and exits
-// non-zero only when it crashes. For `legendary list --json` and `legendary
-// list-installed --check-updates --json`, which carry no code, the fake picks
-// its answer from the refresh_token in the restored user.json (TokenGood,
-// TokenRefused, TokenCrash); a refused sign-in logs legendary's refusal and
-// deletes user.json, then `list` exits 1 and `list-installed` exits 0, and a
-// user.json legendary cannot read a refresh token from crashes it. With
-// TokenGood, `list-installed` writes the one game's asset to assets.json and
-// `list` lists it; the fake writes no metadata, so legendary's batching is not
-// modelled here. When legendary's behaviour
+// `legendary --version` names 0.21.1. For `legendary auth --code <code>`,
+// legendary refuses a code by logging to stderr and exiting 0 without writing
+// user.json, and exits non-zero only when it crashes. For `legendary list
+// --json` and `legendary list-installed --check-updates --json`, which carry no
+// code, the fake picks its answer from the refresh_token in the restored
+// user.json (TokenGood, TokenRefused, TokenCrash); a refused sign-in logs
+// legendary's refusal and deletes user.json, then `list` exits 1 and
+// `list-installed` exits 0, and a user.json legendary cannot read a refresh
+// token from crashes it. With TokenGood, `list-installed` writes the one game's
+// asset to assets.json and `list` lists it; the fake writes no metadata, so
+// legendary's batching is not modelled here. When legendary's behaviour
 // changes, change it here, so every test runs against the same legendary. It
 // is meant for test code only; nothing enforces that.
 package epictest

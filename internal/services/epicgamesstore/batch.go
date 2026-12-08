@@ -36,8 +36,8 @@ const metadataBatchSize = 25
 
 // defaultRateLimitWaits are how long a run that Epic rate-limited waits
 // before each retry; after the last, the sync fails with
-// storefrontadapter.ErrRateLimited. The
-// block ends about a second after the burst stops.
+// storefrontadapter.ErrRateLimited. Epic lifts its block about a second after
+// the requests stop, so the first wait is already generous.
 var defaultRateLimitWaits = []time.Duration{10 * time.Second, 30 * time.Second, 60 * time.Second}
 
 // defaultRateLimitRetries bounds the retries of a whole sync, so it stays well
@@ -141,8 +141,11 @@ func (s *session) runRetryingRateLimit(ctx context.Context, prepare func() error
 // listLibrary returns the output of `legendary list --json` for the whole
 // library, fetching metadata for at most metadataBatchSize games per run.
 // Before it returns, success or not, every game outside the batches that
-// legendary fetched has its metadata back as it was (or none), and on failure
-// aliases.json too, so no placeholder reaches the snapshot.
+// legendary fetched has its metadata back as it was (or none), so no
+// placeholder reaches the snapshot. legendary builds aliases.json from every
+// game's title, placeholders included: a failed sync puts it back as it was,
+// and a successful one that used placeholders removes it, so legendary
+// rebuilds it from real titles the next time it runs.
 func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 	newRules := s.legendaryNewFetchRules(ctx)
 	if err := s.updateAssets(ctx); err != nil {
@@ -180,12 +183,15 @@ func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 	var masks []mask
 	defer func() {
 		restoreErr := s.unmask(masks)
-		if err != nil {
+		switch {
+		case err != nil:
 			restoreErr = errors.Join(restoreErr, aliases.restore())
+		case len(batches) > 1:
+			restoreErr = errors.Join(restoreErr, savedFile{s: s, name: aliasesFile}.restore())
 		}
 		if restoreErr != nil {
 			slog.ErrorContext(ctx, "epic: placeholder metadata not removed; snapshot not stored",
-				logging.KeySource, epicSource, logging.KeyErr, restoreErr, logging.Cat(logging.CategoryExternalAPI))
+				logging.KeySource, epicSource, logging.KeyErr, restoreErr)
 			out, err = nil, errors.Join(err, fmt.Errorf("%w: %w", errSnapshotTainted, restoreErr))
 		}
 	}()
@@ -448,11 +454,11 @@ func (s *session) mask(assets []*appAssets, later map[string]bool, newRules bool
 		case later[a.name] && meta == nil:
 			infos, err := json.Marshal(a.raw)
 			if err != nil {
-				return masks, err
+				return masks, fmt.Errorf("epic: placeholder asset_infos of %s: %w", a.name, err)
 			}
 			title, err := json.Marshal(a.name)
 			if err != nil {
-				return masks, err
+				return masks, fmt.Errorf("epic: placeholder title of %s: %w", a.name, err)
 			}
 			doc = map[string]json.RawMessage{
 				"app_name": title, "app_title": title, "metadata": json.RawMessage(`{}`),
@@ -465,7 +471,7 @@ func (s *session) mask(assets []*appAssets, later map[string]bool, newRules bool
 			if buildChanged(a, meta) {
 				infos, err := json.Marshal(a.raw)
 				if err != nil {
-					return masks, err
+					return masks, fmt.Errorf("epic: placeholder asset_infos of %s: %w", a.name, err)
 				}
 				doc["asset_infos"] = infos
 			}
@@ -482,7 +488,7 @@ func (s *session) mask(assets []*appAssets, later map[string]bool, newRules bool
 		}
 		written, err := json.Marshal(doc)
 		if err != nil {
-			return masks, err
+			return masks, fmt.Errorf("epic: placeholder metadata of %s: %w", a.name, err)
 		}
 		original, err := os.ReadFile(s.metaPath(a.name))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -511,7 +517,7 @@ func (s *session) unmask(masks []mask) error {
 				continue
 			}
 		} else if err != nil {
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("epic: read metadata of %s: %w", m.name, err))
 			continue
 		} else if !bytes.Equal(current, m.written) {
 			continue
@@ -522,7 +528,7 @@ func (s *session) unmask(masks []mask) error {
 			err = os.WriteFile(path, m.original, 0o600)
 		}
 		if err != nil {
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("epic: restore metadata of %s: %w", m.name, err))
 		}
 	}
 	return errors.Join(errs...)
