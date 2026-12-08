@@ -1,7 +1,8 @@
 // Package repotest holds helpers for the guard tests that check a rule across
-// the repository: finding the go toolchain and the module root, scanning Go
-// source for writes to a table (WriteScanner), and reading the SPA's English
-// translation catalogs. Only tests import it.
+// the repository: finding the go toolchain and the module root, checking that
+// only tests import a package (OnlyTestsImport), scanning Go source for writes
+// to a table (WriteScanner), and reading the SPA's English translation
+// catalogs. Only tests import it.
 package repotest
 
 import (
@@ -46,6 +47,27 @@ func GoList(t *testing.T, args ...string) string {
 		t.Fatalf("go list %v: %v\n%s", args, err, out)
 	}
 	return string(out)
+}
+
+// OnlyTestsImport fails the test for every package in the module whose
+// non-test files import importPath, so a test-only helper stays out of the
+// binaries.
+func OnlyTestsImport(t *testing.T, importPath string) {
+	t.Helper()
+	out := GoList(t, "-f", `{{.ImportPath}}{{range .Imports}}{{"\t"}}{{.}}{{end}}`, "./...")
+	listed := 0
+	for line := range strings.Lines(out) {
+		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
+		listed++
+		for _, imp := range fields[1:] {
+			if imp == importPath {
+				t.Errorf("%s imports %s; only _test.go files may", fields[0], importPath)
+			}
+		}
+	}
+	if listed < 20 {
+		t.Fatalf("listed only %d packages; go list output looks wrong:\n%s", listed, out)
+	}
 }
 
 // SourceFile is one Go file of a package in the module.

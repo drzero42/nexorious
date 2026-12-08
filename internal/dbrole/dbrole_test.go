@@ -2,7 +2,6 @@ package dbrole_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/url"
 	"os"
@@ -10,17 +9,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
-	"github.com/riverqueue/river/rivermigrate"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 
-	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/dbrole"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // adminDSN connects as the container's POSTGRES_USER, which — exactly as in
@@ -29,29 +21,21 @@ var adminDSN string
 
 var dbSeq atomic.Int32
 
-func TestMain(m *testing.M) {
-	ctx := context.Background()
-	ctr, err := tcpostgres.Run(ctx,
-		"postgres:19-alpine",
-		tcpostgres.WithDatabase("postgres_admin"),
-		tcpostgres.WithUsername("nexorious"),
-		tcpostgres.WithPassword("admin-pw"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").WithOccurrence(2),
-		),
-	)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to start postgres container: %v\n", err)
-		os.Exit(1)
-	}
-	defer func() { _ = ctr.Terminate(ctx) }()
+func TestMain(m *testing.M) { os.Exit(run(m)) }
 
-	adminDSN, err = ctr.ConnectionString(ctx, "sslmode=disable")
+func run(m *testing.M) int {
+	ctr, err := testdb.Start(context.Background(), testdb.WithSuperuser("nexorious", "admin-pw", "postgres_admin"))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to get connection string: %v\n", err)
-		os.Exit(1)
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
-	os.Exit(m.Run())
+	defer func() {
+		if err := ctr.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
+	adminDSN = ctr.DSN
+	return m.Run()
 }
 
 // dsn rewrites adminDSN to connect as user/password to database.
@@ -68,7 +52,7 @@ func dsn(t *testing.T, user, password, database string) string {
 
 func open(t *testing.T, connStr string) *bun.DB {
 	t.Helper()
-	db := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr))), pgdialect.New())
+	db := testdb.Connect(connStr)
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }
@@ -76,20 +60,8 @@ func open(t *testing.T, connStr string) *bun.DB {
 // migrate applies the full schema (Bun + River) to db.
 func migrate(t *testing.T, db *bun.DB) {
 	t.Helper()
-	ctx := context.Background()
-	m := migrations.NewMigrator(db, migrations.Migrations)
-	if err := m.Init(ctx); err != nil {
-		t.Fatalf("migrator init: %v", err)
-	}
-	if _, err := m.Migrate(ctx); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	rm, err := rivermigrate.New(riverdatabasesql.New(db.DB), nil)
-	if err != nil {
-		t.Fatalf("river migrator: %v", err)
-	}
-	if _, err := rm.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
-		t.Fatalf("river migrate: %v", err)
+	if err := testdb.Migrate(context.Background(), db, testdb.WithRiver()); err != nil {
+		t.Fatal(err)
 	}
 }
 

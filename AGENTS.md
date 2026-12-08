@@ -92,6 +92,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/observability/` — the OpenTelemetry metrics and tracing setup.
 - `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/crypto/`, `internal/dbutil/` — env config, shared enums, maintenance-mode middleware, at-rest encryption of secrets, and SQL `LIKE` escaping.
 - `internal/repotest/` — what a guard test needs to check a rule across the repository or against the SPA's catalogs; a new guard uses it rather than finding the module root itself.
+- `internal/testdb/` — the PostgreSQL test container and the one place its image is named. Only test code imports it (its guard test).
 - `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
 - `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).
@@ -133,7 +134,7 @@ There is no coverage gate in CI. The quality gate is: does the PR touching non-t
 
 ### Shared database
 
-Each package that needs a real database uses a shared PostgreSQL container via `TestMain` (`testcontainers-go`): it starts once per package per `go test` run, with migrations applied once. Each test calls `truncateAllTables(t)` at the top for isolation and uses the shared `testDB` package variable — a per-test helper that starts its own container is too slow.
+Each package that needs a real database uses a shared PostgreSQL container that its `TestMain` gets from `internal/testdb`: it starts once per package per `go test` run, with migrations applied once. Each test calls `truncateAllTables(t)` at the top for isolation and uses the shared `testDB` package variable — a per-test helper that starts its own container is too slow.
 
 ## Development Rules
 

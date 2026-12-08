@@ -2,18 +2,13 @@ package db_test
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 	"testing"
 
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 
 	nexdb "github.com/drzero42/nexorious/internal/db"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // TestDropIdleConns_AfterTerminateBackend is the #1284 regression test. A
@@ -23,26 +18,19 @@ import (
 // in needs_setup). After DropIdleConns the pool dials fresh connections.
 func TestDropIdleConns_AfterTerminateBackend(t *testing.T) {
 	ctx := context.Background()
-	ctr, err := tcpostgres.Run(ctx,
-		"postgres:19-alpine",
-		tcpostgres.WithDatabase("nexorious_test"),
-		tcpostgres.WithUsername("test"),
-		tcpostgres.WithPassword("test"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").WithOccurrence(2),
-		),
-	)
+	ctr, err := testdb.Start(ctx)
 	if err != nil {
-		t.Fatalf("start postgres: %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ctr.Terminate(ctx) })
-	dsn, err := ctr.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatalf("connection string: %v", err)
-	}
+	t.Cleanup(func() {
+		if err := ctr.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	dsn := ctr.DSN
 
 	open := func() *bun.DB {
-		d := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn))), pgdialect.New())
+		d := testdb.Connect(dsn)
 		d.SetMaxOpenConns(1) // one connection, so the next query must reuse the idle one
 		d.SetMaxIdleConns(nexdb.MaxIdleConns)
 		t.Cleanup(func() { _ = d.Close() })
