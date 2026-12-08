@@ -49,6 +49,9 @@ func TestConfigured_NilClient(t *testing.T) {
 	if client.Configured() {
 		t.Error("nil client reports configured")
 	}
+	if got := client.Status(); got != igdb.StatusNotConfigured {
+		t.Errorf("nil client status = %q, want %q", got, igdb.StatusNotConfigured)
+	}
 }
 
 func TestValidateCredentials_Success(t *testing.T) {

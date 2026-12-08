@@ -243,10 +243,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 	e.GET("/api/migrate/progress", mh.HandleProgress)
 
 	// Health check — bypassed by all gates
-	igdbStatus := igdb.StatusNotConfigured
-	if igdbClient != nil {
-		igdbStatus = igdbClient.Status()
-	}
+	igdbStatus := igdbClient.Status()
 	e.GET("/health", func(c *echo.Context) error {
 		state := migrator.State()
 		status := "ok"

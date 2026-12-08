@@ -407,7 +407,7 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 
 	// Download cover art
 	downloadCover := req.DownloadCoverArt == nil || *req.DownloadCoverArt
-	if downloadCover && h.igdb != nil && md.CoverArtURL != nil {
+	if downloadCover && md.CoverArtURL != nil {
 		imageID := extractImageID(*md.CoverArtURL)
 		if imageID != "" {
 			localURL, dlErr := h.igdb.DownloadCoverArt(ctx, imageID, h.cfg.StoragePath)

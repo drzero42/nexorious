@@ -75,8 +75,11 @@ func (c *Client) Configured() bool {
 }
 
 // Status returns the IGDB availability status: StatusOK, StatusNotConfigured,
-// or StatusInvalidCredentials.
+// or StatusInvalidCredentials. A nil client is StatusNotConfigured.
 func (c *Client) Status() string {
+	if c == nil {
+		return StatusNotConfigured
+	}
 	return c.status
 }
 
