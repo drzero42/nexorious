@@ -2,7 +2,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
-import { useJob, useJobTypeStatus, useJobCompletionEffect, useCancelJob, jobsKeys } from '@/hooks';
+import {
+  useJob,
+  useJobTypeStatus,
+  useJobCompletionEffect,
+  useCancelJob,
+  jobsKeys,
+  markJobEnded,
+} from '@/hooks';
 import { JobType, type JobTypeStatus } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -114,12 +121,16 @@ export function MaintenancePage() {
   const { data: activeMaintenanceJob } = useJob(displayJobId ?? undefined);
   const { mutate: cancelJob, isPending: isCancelling } = useCancelJob();
 
-  const handleRefreshComplete = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: jobsKeys.lists() });
-    queryClient.invalidateQueries({ queryKey: jobsKeys.recents() });
-  }, [queryClient]);
+  const handleRefreshComplete = useCallback(
+    () => markJobEnded(queryClient, JobType.METADATA_REFRESH),
+    [queryClient],
+  );
+  const handleStoreLinkComplete = useCallback(
+    () => markJobEnded(queryClient, JobType.STORE_LINK_REFRESH),
+    [queryClient],
+  );
   useJobCompletionEffect(refreshStatus?.activeJobId, handleRefreshComplete);
-  useJobCompletionEffect(storeLinkStatus?.activeJobId, handleRefreshComplete);
+  useJobCompletionEffect(storeLinkStatus?.activeJobId, handleStoreLinkComplete);
 
   const activeJob = activeMaintenanceJob ?? null;
 

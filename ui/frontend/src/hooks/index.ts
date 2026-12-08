@@ -108,6 +108,8 @@ export {
 
 // Job completion effect hook
 export { useJobCompletionEffect } from './use-job-completion-effect';
+export { useJobEndedWatch } from './use-job-ended-watch';
+export { markJobEnded, clearLibraryViews } from './stale-views';
 
 // Version hooks
 export { useVersion } from './use-version';

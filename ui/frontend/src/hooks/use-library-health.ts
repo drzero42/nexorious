@@ -6,6 +6,7 @@ import type {
   IgnoredListResponse,
   ApplyResult,
 } from '@/api/library-health';
+import { markLibraryChanged } from './stale-views';
 
 // Page size for the per-check flagged listing. Small enough to keep each
 // accordion section compact; the listing paginates beyond this.
@@ -57,18 +58,20 @@ function useInvalidateSmells() {
 }
 
 export function useApplySmell() {
-  const invalidate = useInvalidateSmells();
+  const queryClient = useQueryClient();
   return useMutation<ApplyResult, Error, { checkID: string; userGameIds: string[] }>({
     mutationFn: ({ checkID, userGameIds }) => smellsApi.applySmell(checkID, userGameIds),
-    onSuccess: (_res, { checkID }) => invalidate(checkID),
+    // A Check's fix writes the Library; Library changed covers Library health.
+    onSuccess: () => markLibraryChanged(queryClient),
   });
 }
 
 export function useApplyAllSmell() {
-  const invalidate = useInvalidateSmells();
+  const queryClient = useQueryClient();
   return useMutation<ApplyResult, Error, { checkID: string }>({
     mutationFn: ({ checkID }) => smellsApi.applyAllSmell(checkID),
-    onSuccess: (_res, { checkID }) => invalidate(checkID),
+    // A Check's fix writes the Library; Library changed covers Library health.
+    onSuccess: () => markLibraryChanged(queryClient),
   });
 }
 
