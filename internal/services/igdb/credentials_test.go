@@ -42,6 +42,18 @@ func TestValidateCredentials_NotConfigured(t *testing.T) {
 	}
 }
 
+// A nil client answers "not configured" instead of panicking, so callers need
+// no nil check of their own (#1051, #1678).
+func TestConfigured_NilClient(t *testing.T) {
+	var client *igdb.Client
+	if client.Configured() {
+		t.Error("nil client reports configured")
+	}
+	if got := client.Status(); got != igdb.StatusNotConfigured {
+		t.Errorf("nil client status = %q, want %q", got, igdb.StatusNotConfigured)
+	}
+}
+
 func TestValidateCredentials_Success(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

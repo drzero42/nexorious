@@ -68,14 +68,18 @@ func NewInvalidCredentialsClient(limiter ratelimit.Limiter) *Client {
 	return &Client{configured: false, limiter: limiter, status: StatusInvalidCredentials}
 }
 
-// Configured reports whether the client has IGDB credentials.
+// Configured reports whether the client has IGDB credentials. A nil client is
+// not configured, so "IGDB is not configured" is this one call everywhere.
 func (c *Client) Configured() bool {
-	return c.configured
+	return c != nil && c.configured
 }
 
 // Status returns the IGDB availability status: StatusOK, StatusNotConfigured,
-// or StatusInvalidCredentials.
+// or StatusInvalidCredentials. A nil client is StatusNotConfigured.
 func (c *Client) Status() string {
+	if c == nil {
+		return StatusNotConfigured
+	}
 	return c.status
 }
 

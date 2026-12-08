@@ -44,7 +44,7 @@ func (w *MetadataFetchWorker) Work(ctx context.Context, job *river.Job[MetadataF
 	gameID := job.Args.GameID
 
 	// IGDB guard: nothing to do if not configured. Return nil so River does not retry.
-	if w.IGDBClient == nil || !w.IGDBClient.Configured() {
+	if !w.IGDBClient.Configured() {
 		slog.DebugContext(ctx, "metadata_fetch: IGDB not configured, skipping", "game_id", gameID)
 		return nil
 	}
