@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.106.0 (2026-12-08)
+
+### Summary
+* **Epic Games Store achievements:** an Epic sync now imports achievement progress ("X of Y"), as Steam does. Epic syncs make one extra run per game with achievements, so a large library takes longer to sync.
+* **Epic syncs and rate limits:** game metadata is now fetched in batches of up to 25 games. When Epic rate-limits a sync, it waits and retries; if the limit lasts, the sync fails with a clear "rate limited" message instead of a crash.
+* **Humble Bundle sync works again:** Humble removed the API the sync used, and it now reads Humble's new library site. **Every Humble connection must be reconnected:** its next sync fails with a sign-in error until you paste the new `ory_session_…` cookie. Games already in your library keep their state. Asset packs, samples and design documents are no longer imported as games.
+* **Play status:** an empty play status is now rejected by the API. A database migration resets any invalid stored play status to "Not started", then adds a check constraint for the column.
+* Smaller fixes and dependency updates.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat(sync): import Epic Games Store achievement progress by @drzero42 in https://github.com/drzero42/nexorious/pull/1705
+### Bug fixes
+* fix(sync): read the Humble Bundle library from Humble's new site by @drzero42 in https://github.com/drzero42/nexorious/pull/1692
+* fix(sync): stop importing Humble Bundle asset packs, samples and documents as games by @drzero42 in https://github.com/drzero42/nexorious/pull/1694
+* fix(api): reject an empty play_status and type status values end to end by @drzero42 in https://github.com/drzero42/nexorious/pull/1698
+* fix(db): add a check constraint for user_games.play_status by @drzero42 in https://github.com/drzero42/nexorious/pull/1699
+* fix(sync): fetch Epic game metadata in bounded batches and wait out rate limits by @drzero42 in https://github.com/drzero42/nexorious/pull/1704
+* fix(sync): let a refused Epic sign-in win over a failed cleanup, and log a tainted run once by @drzero42 in https://github.com/drzero42/nexorious/pull/1707
+### Dependencies
+* fix(deps): update module github.com/modelcontextprotocol/go-sdk to v1.9.1 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1700
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.105.0...v0.106.0
+
 ## 0.105.0 (2026-12-07)
 
 ### Summary
