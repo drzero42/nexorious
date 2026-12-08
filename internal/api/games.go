@@ -88,9 +88,8 @@ type IGDBSearchRequest struct {
 
 // IGDBImportRequest is the request body for POST /api/games/igdb-import.
 type IGDBImportRequest struct {
-	IgdbID           int            `json:"igdb_id"`
-	CustomOverrides  map[string]any `json:"custom_overrides"`
-	DownloadCoverArt *bool          `json:"download_cover_art"`
+	IgdbID           int   `json:"igdb_id"`
+	DownloadCoverArt *bool `json:"download_cover_art"`
 }
 
 // allowedSortFields is the whitelist of sortable columns.
@@ -405,25 +404,6 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	isNew := existsErr != nil
 
 	game := h.metadataToGame(md)
-
-	// Apply custom overrides
-	if req.CustomOverrides != nil {
-		if title, ok := req.CustomOverrides["title"].(string); ok && title != "" {
-			game.Title = title
-		}
-		if desc, ok := req.CustomOverrides["description"].(string); ok {
-			game.Description = &desc
-		}
-		if genre, ok := req.CustomOverrides["genre"].(string); ok {
-			game.Genre = &genre
-		}
-		if dev, ok := req.CustomOverrides["developer"].(string); ok {
-			game.Developer = &dev
-		}
-		if pub, ok := req.CustomOverrides["publisher"].(string); ok {
-			game.Publisher = &pub
-		}
-	}
 
 	// Download cover art
 	downloadCover := req.DownloadCoverArt == nil || *req.DownloadCoverArt

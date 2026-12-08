@@ -374,6 +374,53 @@ func TestImportFromIGDB_MissingIGDBID(t *testing.T) {
 	}
 }
 
+// TestImportFromIGDB_IgnoresCustomOverrides verifies a client can no longer
+// rewrite the shared games row through custom_overrides (issue #1708): the row
+// keeps IGDB's values, and the request still succeeds.
+func TestImportFromIGDB_IgnoresCustomOverrides(t *testing.T) {
+	truncateAllTables(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/games":
+			_, _ = w.Write([]byte(`[{"id":12345,"name":"IGDB Title","summary":"IGDB summary"}]`))
+		case "/game_time_to_beats":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+
+	insertAuthTestUser(t, testDB, "u-igdb-ovr", "igdbovruser", "pass123", true, false)
+	token := loginAndGetToken(t, e, "igdbovruser", "pass123")
+
+	body := `{"igdb_id": 12345, "custom_overrides": {"title": "Hijacked", "description": "Hijacked", "genre": "Hijacked", "developer": "Hijacked", "publisher": "Hijacked"}}`
+	rec := postAuth(t, e, "/api/games/igdb-import", token, body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var game models.Game
+	if err := testDB.NewSelect().Model(&game).Where("id = ?", 12345).Scan(context.Background()); err != nil {
+		t.Fatalf("load game: %v", err)
+	}
+	if game.Title != "IGDB Title" {
+		t.Errorf("title = %q, want IGDB's %q", game.Title, "IGDB Title")
+	}
+	if game.Description == nil || *game.Description != "IGDB summary" {
+		t.Errorf("description = %v, want IGDB's %q", game.Description, "IGDB summary")
+	}
+	// IGDB returned none of these, so each must stay unset.
+	for name, v := range map[string]*string{"genre": game.Genre, "developer": game.Developer, "publisher": game.Publisher} {
+		if v != nil {
+			t.Errorf("%s = %q, want unset (IGDB returned none)", name, *v)
+		}
+	}
+}
+
 // TestSearchIGDB_AnnotatesLibraryMembership verifies the search response stamps
 // user_game_id and user_game_is_wishlisted onto candidates that are already in
 // the requesting user's library (issue #856), while leaving other users' library
