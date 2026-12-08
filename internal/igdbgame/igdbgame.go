@@ -9,7 +9,8 @@
 // transaction. EnsureWithMetadata is Import's path: it completes a missing
 // row or a stub from IGDB, or keeps a stub when IGDB fails, with the
 // immediate fetch queued (QueueFetch, run by FetchWorker) when the failure
-// may pass.
+// may pass. They take IGDB as the IGDB interface of the calls they make, so
+// the package's tests run against an in-memory IGDB.
 //
 // A row is either a stub, the IGDB id and a title, or the full row mapped
 // from IGDB metadata. Its rules:

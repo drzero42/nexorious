@@ -16,6 +16,15 @@ import (
 	"github.com/drzero42/nexorious/internal/services/igdb"
 )
 
+// IGDB is the part of the IGDB client this package calls; *igdb.Client is
+// the one implementation outside tests. A nil *igdb.Client is a valid IGDB
+// that is not configured, but a nil IGDB is not: calling it panics.
+type IGDB interface {
+	Configured() bool
+	FetchFullMetadata(ctx context.Context, igdbID int) (*igdb.GameMetadata, error)
+	DownloadCoverArt(ctx context.Context, imageID, storagePath string) (string, error)
+}
+
 // Fetched is a game's metadata fetched from IGDB, and whether Fetch saved its
 // cover to local storage. Insert and Write take it.
 type Fetched struct {
@@ -31,7 +40,7 @@ type Fetched struct {
 //
 // Every error Fetch returns is IGDB's, unwrapped: callers match it against
 // the igdb sentinels and show its text as the failure.
-func Fetch(ctx context.Context, db bun.IDB, client *igdb.Client, storagePath string, id int32) (Fetched, error) {
+func Fetch(ctx context.Context, db bun.IDB, client IGDB, storagePath string, id int32) (Fetched, error) {
 	// The stored cover only saves a download: when it cannot be read, the
 	// cover is downloaded again, so every error Fetch returns is IGDB's.
 	var stored sql.NullString
@@ -64,7 +73,7 @@ func Fetch(ctx context.Context, db bun.IDB, client *igdb.Client, storagePath str
 // pass, the immediate fetch is queued on rc so the stub does not wait for the
 // periodic refresh; a game IGDB does not know, or no IGDB at all, queues
 // nothing, as the fetch could only fail or do nothing.
-func EnsureWithMetadata(ctx context.Context, db *bun.DB, client *igdb.Client, storagePath string, rc *river.Client[pgx.Tx], id int32, title string) error {
+func EnsureWithMetadata(ctx context.Context, db *bun.DB, client IGDB, storagePath string, rc *river.Client[pgx.Tx], id int32, title string) error {
 	var row models.Game
 	err := db.NewSelect().Model(&row).Column("id", "description").Where("id = ?", id).Scan(ctx)
 	exists := err == nil
@@ -159,7 +168,7 @@ func (FetchArgs) InsertOpts() river.InsertOpts {
 type FetchWorker struct {
 	river.WorkerDefaults[FetchArgs]
 	DB          *bun.DB
-	IGDBClient  *igdb.Client
+	IGDBClient  IGDB
 	StoragePath string
 }
 
