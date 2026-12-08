@@ -74,6 +74,7 @@
   "failure_storefront_credentials_rejected": "the storefront did not accept the saved sign-in. Connect the storefront again.",
   "failure_steam_library_incomplete": "Steam returned an incomplete library. Check that Game details on your Steam profile are set to Public, then try again.",
   "failure_humble_site_changed": "Humble Bundle changed its website, and Nexorious can no longer read your library. Syncing works again once Nexorious is updated.",
+  "failure_epic_rate_limited": "Epic Games Store kept rate-limiting Nexorious while it read your library, so this sync stopped. Its progress is kept, so the next sync goes on from where this one stopped.",
   "failure_empty_library_fetch": {
     "one": "the storefront returned an empty library while {{.count}} game is known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
     "other": "the storefront returned an empty library while {{.count}} games are known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it."
