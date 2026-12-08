@@ -2,7 +2,6 @@ package dbrole_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/url"
 	"os"
@@ -11,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 
 	"github.com/drzero42/nexorious/internal/dbrole"
 	"github.com/drzero42/nexorious/internal/testdb"
@@ -55,7 +52,7 @@ func dsn(t *testing.T, user, password, database string) string {
 
 func open(t *testing.T, connStr string) *bun.DB {
 	t.Helper()
-	db := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr))), pgdialect.New())
+	db := testdb.Connect(connStr)
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }

@@ -50,21 +50,7 @@ func TestOnlyThisPackageWritesExternalGames(t *testing.T) {
 // TestOnlyTestsLinkFixtures keeps the write guard's exemption for egtest from
 // becoming a way around it: no package imports egtest outside its tests.
 func TestOnlyTestsLinkFixtures(t *testing.T) {
-	out := repotest.GoList(t, "-f", `{{.ImportPath}}{{range .Imports}}{{"\t"}}{{.}}{{end}}`, "./...")
-	fixtures := modulePath + "/internal/externalgame/egtest"
-	listed := 0
-	for line := range strings.Lines(out) {
-		fields := strings.Split(strings.TrimRight(line, "\n"), "\t")
-		listed++
-		for _, imp := range fields[1:] {
-			if imp == fixtures {
-				t.Errorf("%s imports %s; only _test.go files may", fields[0], fixtures)
-			}
-		}
-	}
-	if listed < 20 {
-		t.Fatalf("listed only %d packages; go list output looks wrong:\n%s", listed, out)
-	}
+	repotest.OnlyTestsImport(t, modulePath+"/internal/externalgame/egtest")
 }
 
 // TestWriteGuardMatcher pins what the write guard catches, so a matcher that

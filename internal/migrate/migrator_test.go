@@ -2,7 +2,6 @@ package migrate_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 	"testing"
@@ -11,10 +10,9 @@ import (
 	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/rivermigrate"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 
 	migrate "github.com/drzero42/nexorious/internal/migrate"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // setupTestContainer resets the shared container to a pristine, un-migrated
@@ -28,8 +26,7 @@ func setupTestContainer(t *testing.T) string {
 // makeBunDB creates a bun.DB from a postgres:// connection string.
 func makeBunDB(t *testing.T, connStr string) *bun.DB {
 	t.Helper()
-	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(connStr)))
-	db := bun.NewDB(sqldb, pgdialect.New())
+	db := testdb.Connect(connStr)
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }
@@ -223,18 +220,14 @@ func TestRunMigrations_AllTablesExist(t *testing.T) {
 func badBunDB(t *testing.T) *bun.DB {
 	t.Helper()
 	// A db pointed at a non-existent host — all pings will fail immediately.
-	sqldb := sql.OpenDB(pgdriver.NewConnector(
-		pgdriver.WithDSN("postgres://bad:bad@127.0.0.1:19999/x?sslmode=disable&connect_timeout=1"),
-	))
-	db := bun.NewDB(sqldb, pgdialect.New())
+	db := testdb.Connect("postgres://bad:bad@127.0.0.1:19999/x?sslmode=disable&connect_timeout=1")
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }
 
 func TestNewMigrator_SucceedsWhenDBUnreachable(t *testing.T) {
 	// NewMigrator should succeed even with a bad DB — no DB contact at construction.
-	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN("postgres://bad-host:5432/nope?sslmode=disable")))
-	db := bun.NewDB(sqldb, pgdialect.New())
+	db := testdb.Connect("postgres://bad-host:5432/nope?sslmode=disable")
 	defer func() { _ = db.Close() }()
 
 	m := migrate.NewMigrator(db, "")
@@ -316,8 +309,7 @@ func TestStartDBProbe_SetsUnavailableOnPingFail(t *testing.T) {
 
 func TestStartDBProbe_RespectsContext(t *testing.T) {
 	badDB := badBunDB(t)
-	sqldb2 := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN("postgres://bad:5432/x?sslmode=disable")))
-	db2 := bun.NewDB(sqldb2, pgdialect.New())
+	db2 := testdb.Connect("postgres://bad:5432/x?sslmode=disable")
 	defer func() { _ = db2.Close() }()
 
 	m := migrate.NewMigrator(db2, "")

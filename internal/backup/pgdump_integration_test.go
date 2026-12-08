@@ -10,11 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
-
 	"github.com/drzero42/nexorious/internal/backup"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // A backup must not carry work in flight or restore bookkeeping (#1341): no
@@ -79,7 +76,7 @@ func TestRunPgDump_ExcludesQueueAndRestoreMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	u.Path = "/" + target
-	restored := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(u.String()))), pgdialect.New())
+	restored := testdb.Connect(u.String())
 	t.Cleanup(func() { _ = restored.Close() })
 
 	var n int

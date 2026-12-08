@@ -2,15 +2,13 @@ package migrate_test
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"os"
 	"testing"
 
-	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
+
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // testDSN is the postgres:// connection string for the single shared container
@@ -42,11 +40,12 @@ func run(m *testing.M) int {
 	}()
 	testDSN = ctr.DSN
 
-	controlDB = bun.NewDB(
-		sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(testDSN))),
-		pgdialect.New(),
-	)
-	defer func() { _ = controlDB.Close() }()
+	controlDB = testdb.Connect(testDSN)
+	defer func() {
+		if err := controlDB.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
 
 	return m.Run()
 }

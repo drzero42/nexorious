@@ -2,17 +2,15 @@ package migrate_test
 
 import (
 	"context"
-	"database/sql"
 	"testing"
 	"testing/fstest"
 
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 	bunmigrate "github.com/uptrace/bun/migrate"
 
 	"github.com/drzero42/nexorious/internal/db/migrations"
 	"github.com/drzero42/nexorious/internal/migrate"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // v0171Timestamps is the frozen set of 23 bun_migrations.name timestamps for
@@ -32,7 +30,7 @@ var v0171Timestamps = []string{
 // avoid a compile-time duplicate.
 func makeAdoptBunDB(t *testing.T) *bun.DB {
 	t.Helper()
-	db := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(testDSN))), pgdialect.New())
+	db := testdb.Connect(testDSN)
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }

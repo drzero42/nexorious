@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,13 +9,11 @@ import (
 	"testing"
 
 	"github.com/labstack/echo/v5"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // TestPlatformHandlers_ErrorShape checks that every error from the user-game
@@ -161,8 +158,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 // TestPlatformHandlers_DBFailureIs500 checks that a failing database answers
 // 500, not the 404 a missing row gets (#1502).
 func TestPlatformHandlers_DBFailureIs500(t *testing.T) {
-	sqldb := sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(testConnStr)))
-	closedDB := bun.NewDB(sqldb, pgdialect.New())
+	closedDB := testdb.Connect(testConnStr)
 	// The router registers this m2m model; a direct handler call must do it itself.
 	closedDB.RegisterModel((*models.PlatformStorefront)(nil))
 	if err := closedDB.Close(); err != nil {

@@ -4,8 +4,9 @@
 // shares the result across its tests, so each package gets one container per
 // go test run. Open gives a database with the app migrations applied, and
 // River's too with WithRiver. Start gives a bare container for packages that
-// test migrations, connections or roles themselves. The PostgreSQL image is
-// named here and nowhere else.
+// test migrations, connections or roles themselves, and Connect opens a handle
+// on one of its databases. The PostgreSQL image is named here and nowhere else
+// in the Go code.
 //
 // TestMain returns through a helper so the deferred Close runs:
 //
@@ -50,35 +51,35 @@ import (
 	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
-// image is the PostgreSQL image every test container runs.
+// image is the PostgreSQL image every test container runs. CI pulls and caches
+// the same image in .github/actions/go-pg-setup/action.yaml, so a change here
+// belongs there too.
 const image = "postgres:19-alpine"
 
-type options struct {
+type containerOptions struct {
 	user, password, database string
-	river                    bool
 }
 
-// Option changes how Start or Open builds the container.
-type Option func(*options)
-
-// WithRiver makes Open and Migrate apply River's migrations after the app's.
-func WithRiver() Option {
-	return func(o *options) { o.river = true }
-}
+// ContainerOption changes how Start builds the container.
+type ContainerOption func(*containerOptions)
 
 // WithSuperuser makes the container's superuser user, with password, and its
 // initial database database. The default is user and password "test" and
 // database "nexorious_test".
-func WithSuperuser(user, password, database string) Option {
-	return func(o *options) { o.user, o.password, o.database = user, password, database }
+func WithSuperuser(user, password, database string) ContainerOption {
+	return func(o *containerOptions) { o.user, o.password, o.database = user, password, database }
 }
 
-func buildOptions(opts []Option) options {
-	o := options{user: "test", password: "test", database: "nexorious_test"}
-	for _, opt := range opts {
-		opt(&o)
-	}
-	return o
+type migrateOptions struct {
+	river bool
+}
+
+// MigrateOption changes which migrations Open and Migrate apply.
+type MigrateOption func(*migrateOptions)
+
+// WithRiver makes Open and Migrate apply River's migrations after the app's.
+func WithRiver() MigrateOption {
+	return func(o *migrateOptions) { o.river = true }
 }
 
 // Container is a running PostgreSQL container.
@@ -89,11 +90,11 @@ type Container struct {
 }
 
 // Start starts a bare container: no database handle, no migrations.
-func Start(ctx context.Context, opts ...Option) (*Container, error) {
-	return start(ctx, buildOptions(opts))
-}
-
-func start(ctx context.Context, o options) (*Container, error) {
+func Start(ctx context.Context, opts ...ContainerOption) (*Container, error) {
+	o := containerOptions{user: "test", password: "test", database: "nexorious_test"}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	ctr, err := tcpostgres.Run(ctx, image,
 		tcpostgres.WithDatabase(o.database),
 		tcpostgres.WithUsername(o.user),
@@ -131,18 +132,14 @@ type DB struct {
 	DB *bun.DB
 }
 
-// Open starts a container, opens its database and applies the app migrations,
-// and River's with WithRiver.
-func Open(ctx context.Context, opts ...Option) (*DB, error) {
-	o := buildOptions(opts)
-	c, err := start(ctx, o)
+// Open starts a container with the default superuser, opens its database and
+// applies the app migrations, and River's with WithRiver.
+func Open(ctx context.Context, opts ...MigrateOption) (*DB, error) {
+	c, err := Start(ctx)
 	if err != nil {
 		return nil, err
 	}
-	d := &DB{
-		Container: c,
-		DB:        bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(c.DSN))), pgdialect.New()),
-	}
+	d := &DB{Container: c, DB: Connect(c.DSN)}
 	if err := Migrate(ctx, d.DB, opts...); err != nil {
 		return nil, errors.Join(err, d.Close())
 	}
@@ -152,7 +149,11 @@ func Open(ctx context.Context, opts ...Option) (*DB, error) {
 // Migrate applies the app migrations to db, and River's with WithRiver. Open
 // calls it; a test that builds its own databases in a bare container calls it
 // directly.
-func Migrate(ctx context.Context, db *bun.DB, opts ...Option) error {
+func Migrate(ctx context.Context, db *bun.DB, opts ...MigrateOption) error {
+	var o migrateOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	m := migrations.NewMigrator(db, migrations.Migrations)
 	if err := m.Init(ctx); err != nil {
 		return fmt.Errorf("init migrations: %w", err)
@@ -160,7 +161,7 @@ func Migrate(ctx context.Context, db *bun.DB, opts ...Option) error {
 	if _, err := m.Migrate(ctx); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
-	if !buildOptions(opts).river {
+	if !o.river {
 		return nil
 	}
 	rm, err := rivermigrate.New(riverdatabasesql.New(db.DB), nil)
@@ -171,6 +172,11 @@ func Migrate(ctx context.Context, db *bun.DB, opts ...Option) error {
 		return fmt.Errorf("apply river migrations: %w", err)
 	}
 	return nil
+}
+
+// Connect opens a handle on the database at dsn. The caller closes it.
+func Connect(dsn string) *bun.DB {
+	return bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn))), pgdialect.New())
 }
 
 // Close closes the database handle and stops the container.

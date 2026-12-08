@@ -2,13 +2,10 @@ package db_test
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 	"testing"
 
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
 
 	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/testdb"
@@ -33,7 +30,7 @@ func TestDropIdleConns_AfterTerminateBackend(t *testing.T) {
 	dsn := ctr.DSN
 
 	open := func() *bun.DB {
-		d := bun.NewDB(sql.OpenDB(pgdriver.NewConnector(pgdriver.WithDSN(dsn))), pgdialect.New())
+		d := testdb.Connect(dsn)
 		d.SetMaxOpenConns(1) // one connection, so the next query must reuse the idle one
 		d.SetMaxIdleConns(nexdb.MaxIdleConns)
 		t.Cleanup(func() { _ = d.Close() })

@@ -7,10 +7,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/riverqueue/river"
 	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 var (

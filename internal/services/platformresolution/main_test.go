@@ -6,8 +6,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/testdb"
 )
 
 // testDB is the single shared *bun.DB for all platformresolution_test tests.
