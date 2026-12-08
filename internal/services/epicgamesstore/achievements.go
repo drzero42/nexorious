@@ -35,8 +35,9 @@ var errNotAnswered = errors.New("epic: legendary got no achievements answer from
 //
 // It returns ErrAuthFailed when Epic refuses the sign-in, an error wrapping
 // storefrontadapter.ErrRateLimited when Epic rate-limits the run past its
-// retries, errSnapshotTainted when a placeholder could not be removed, and
-// errNotAnswered for any other run that did not store Epic's answer.
+// retries, errSnapshotTainted when a placeholder could not be removed (logged
+// here, and joined with ErrAuthFailed when Epic also refused the sign-in),
+// and errNotAnswered for any other run that did not store Epic's answer.
 func (s *session) FetchUnlocked(ctx context.Context, namespace, appName string) (*int, error) {
 	if err := s.removeFile(achievementsFile); err != nil {
 		return nil, err
@@ -57,7 +58,11 @@ func (s *session) FetchUnlocked(ctx context.Context, namespace, appName string) 
 	}
 	_, _, runErr := s.runRetryingRateLimit(ctx, remask, "achievements", appName, "--json")
 	if err := s.unmask(masks); err != nil {
-		return nil, errors.Join(runErr, fmt.Errorf("%w: %w", errSnapshotTainted, err))
+		tainted := taintedSnapshot(ctx, err)
+		if isSignInRefused(runErr) {
+			return nil, errors.Join(ErrAuthFailed, tainted)
+		}
+		return nil, errors.Join(runErr, tainted)
 	}
 	if isSignInRefused(runErr) {
 		return nil, ErrAuthFailed

@@ -241,7 +241,7 @@ const dispatchMargin = 15 * time.Minute
 // deadline is within dispatchMargin, or when a placeholder could not be
 // removed (tainted: the capture must not be stored). A sign-in Epic refuses
 // ends them at once with a credentials failure, and no more games are
-// emitted. A failed run's games are emitted without counts, so they keep
+// emitted, even when a placeholder could not be removed too. A failed run's games are emitted without counts, so they keep
 // those last stored.
 func (a *Adapter) fetchAchievements(ctx context.Context, sess librarySession, runs []*achievementRun,
 	emit func([]ExternalGameEntry, *int) error,
@@ -269,6 +269,11 @@ func (a *Adapter) fetchAchievements(ctx context.Context, sess librarySession, ru
 			return false, fmt.Errorf("%w: epic legendary auth failure", storefrontadapter.ErrCredentials)
 		case ctx.Err() != nil:
 			return false, ctx.Err()
+		case errors.Is(err, errSnapshotTainted):
+			// FetchUnlocked logged it; a local file failure is not an
+			// external API failure, so no "run failed" line too.
+			failed++
+			failedInARow++
 		default:
 			failed++
 			failedInARow++
@@ -282,8 +287,6 @@ func (a *Adapter) fetchAchievements(ctx context.Context, sess librarySession, ru
 		switch {
 		case errors.Is(err, errSnapshotTainted):
 			tainted, stopped = true, "placeholder metadata not removed"
-			slog.ErrorContext(ctx, "epic: placeholder metadata not removed; snapshot not stored",
-				logging.KeySource, epicSource, logging.KeyErr, err)
 		case errors.Is(err, storefrontadapter.ErrRateLimited):
 			stopped = "rate-limited"
 		case failedInARow >= maxFailedRunsInARow:

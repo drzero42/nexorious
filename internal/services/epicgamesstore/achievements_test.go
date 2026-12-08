@@ -222,27 +222,68 @@ func TestAdapterAchievements_EndsEarly(t *testing.T) {
 }
 
 func TestAdapterAchievements_RefusedSignInEndsTheSync(t *testing.T) {
+	refusals := map[string]error{
+		"a refused sign-in": ErrAuthFailed,
+		// The refusal wins over the cleanup failure (#1706).
+		"a refused sign-in and placeholders not removed": errors.Join(ErrAuthFailed, fmt.Errorf("%w: disk", errSnapshotTainted)),
+	}
+	for name, refusal := range refusals {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeEpicClient{
+				libraryBatches: runLibrary(4),
+				unlocked: func(ns, _ string) (*int, error) {
+					if ns == "ns1" {
+						return nil, refusal
+					}
+					return intp(1), nil
+				},
+			}
+			got, _, err := syncAchievements(t, context.Background(), fake)
+			if !errors.Is(err, storefrontadapter.ErrCredentials) {
+				t.Fatalf("err = %v, want ErrCredentials", err)
+			}
+			if want := map[string]string{"g0": "1/5"}; len(got) != 1 || got["g0"] != want["g0"] {
+				t.Errorf("emitted %v, want only the game reached before the refusal", got)
+			}
+			if n := runsOf(fake.events); n != 2 {
+				t.Errorf("%d runs, want the runs to end at the refusal", n)
+			}
+			if fake.events[len(fake.events)-1] == "capture" {
+				t.Errorf("events = %v, want no capture after the refusal", fake.events)
+			}
+		})
+	}
+}
+
+// A run whose placeholders could not be removed is logged once, by the
+// session: the adapter adds no "run failed" line, which would call a local
+// file failure an external API one (#1706). It still counts as failed.
+func TestAdapterAchievements_TaintedRunLogsNoRunFailure(t *testing.T) {
+	lines, raw := captureLogs(t)
 	fake := &fakeEpicClient{
 		libraryBatches: runLibrary(4),
 		unlocked: func(ns, _ string) (*int, error) {
 			if ns == "ns1" {
-				return nil, ErrAuthFailed
+				return nil, fmt.Errorf("%w: disk", errSnapshotTainted)
 			}
 			return intp(1), nil
 		},
 	}
-	got, _, err := syncAchievements(t, context.Background(), fake)
-	if !errors.Is(err, storefrontadapter.ErrCredentials) {
-		t.Fatalf("err = %v, want ErrCredentials", err)
+	if _, _, err := syncAchievements(t, context.Background(), fake); err != nil {
+		t.Fatalf("err = %v, want the sync to succeed", err)
 	}
-	if want := map[string]string{"g0": "1/5"}; len(got) != 1 || got["g0"] != want["g0"] {
-		t.Errorf("emitted %v, want only the game reached before the refusal", got)
+	if got := lines("epic: achievements run failed; its games keep their counts"); len(got) != 0 {
+		t.Errorf("tainted run logged as a failed run:\n%s", raw)
 	}
-	if n := runsOf(fake.events); n != 2 {
-		t.Errorf("%d runs, want the runs to end at the refusal", n)
+	if got := lines("epic: placeholder metadata not removed; snapshot not stored"); len(got) != 0 {
+		t.Errorf("adapter logged the cleanup failure the session logs:\n%s", raw)
 	}
-	if fake.events[len(fake.events)-1] == "capture" {
-		t.Errorf("events = %v, want no capture after the refusal", fake.events)
+	ended := lines("epic: achievements runs ended early; the rest keep their counts")
+	if len(ended) != 1 {
+		t.Fatalf("want one summary line, got:\n%s", raw)
+	}
+	if ended[0]["failed"] != float64(1) || ended[0]["reason"] != "placeholder metadata not removed" {
+		t.Errorf("summary = %v, want failed 1 and the placeholder reason", ended[0])
 	}
 }
 
@@ -366,6 +407,48 @@ func TestFetchUnlocked(t *testing.T) {
 			}
 			if _, ok := snap[achievementsFile]; ok {
 				t.Errorf("achievements.json reached the snapshot")
+			}
+		})
+	}
+}
+
+// A placeholder FetchUnlocked cannot remove taints the snapshot, and is
+// logged once; a refused sign-in in the same run still wins (#1706).
+func TestFetchUnlocked_PlaceholderNotRemoved(t *testing.T) {
+	for _, refused := range []bool{false, true} {
+		t.Run(fmt.Sprintf("refused=%v", refused), func(t *testing.T) {
+			s := openTestSession(t)
+			assets := []fakeAsset{{name: "a", build: "1", achievements: 4, sidecarRev: 2}, {name: "b", build: "1", sidecarRev: 3}}
+			g := newGoLegendary(t, s, assets)
+			if _, err := listAll(t, s); err != nil {
+				t.Fatal(err)
+			}
+			// b's sidecar goes stale, so the run masks b; after the run, its
+			// metadata cannot be read back.
+			g.assets[1].sidecarRev = 4
+			g.writeAssets()
+			g.signInRefused = refused
+			s.run = func(ctx context.Context, subcommand string, args ...string) ([]byte, []byte, error) {
+				stdout, stderr, err := g.run(ctx, subcommand, args...)
+				path := s.metaPath("b")
+				if rmErr := os.Remove(path); rmErr != nil {
+					t.Fatal(rmErr)
+				}
+				if mkErr := os.Mkdir(path, 0o750); mkErr != nil {
+					t.Fatal(mkErr)
+				}
+				return stdout, stderr, err
+			}
+			lines, raw := captureLogs(t)
+			_, err := s.FetchUnlocked(context.Background(), "ns-a", "a")
+			if !errors.Is(err, errSnapshotTainted) {
+				t.Errorf("err = %v, want errSnapshotTainted", err)
+			}
+			if errors.Is(err, ErrAuthFailed) != refused {
+				t.Errorf("err = %v, want ErrAuthFailed %v", err, refused)
+			}
+			if got := lines("epic: placeholder metadata not removed; snapshot not stored"); len(got) != 1 {
+				t.Errorf("want the cleanup failure logged once, got:\n%s", raw)
 			}
 		})
 	}
