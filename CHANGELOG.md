@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.106.0 (2026-12-08)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat(sync): import Epic Games Store achievement progress by @drzero42 in https://github.com/drzero42/nexorious/pull/1705
+### Bug fixes
+* fix(sync): read the Humble Bundle library from Humble's new site by @drzero42 in https://github.com/drzero42/nexorious/pull/1692
+* fix(sync): stop importing Humble Bundle asset packs, samples and documents as games by @drzero42 in https://github.com/drzero42/nexorious/pull/1694
+* fix(api): reject an empty play_status and type status values end to end by @drzero42 in https://github.com/drzero42/nexorious/pull/1698
+* fix(db): add a check constraint for user_games.play_status by @drzero42 in https://github.com/drzero42/nexorious/pull/1699
+* fix(sync): fetch Epic game metadata in bounded batches and wait out rate limits by @drzero42 in https://github.com/drzero42/nexorious/pull/1704
+* fix(sync): let a refused Epic sign-in win over a failed cleanup, and log a tainted run once by @drzero42 in https://github.com/drzero42/nexorious/pull/1707
+### Dependencies
+* fix(deps): update module github.com/modelcontextprotocol/go-sdk to v1.9.1 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1700
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.105.0...v0.106.0
+
 ## 0.105.0 (2026-12-07)
 
 ### Summary
