@@ -2,9 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
-import { useJob, useJobTypeStatus, useJobCompletionEffect, useCancelJob, jobsKeys } from '@/hooks';
+import {
+  useJob,
+  useJobTypeStatus,
+  useJobCompletionEffect,
+  useCancelJob,
+  jobsKeys,
+  markJobEnded,
+} from '@/hooks';
 import { JobType, type JobTypeStatus } from '@/types';
-import { markJobEnded } from '@/hooks/stale-views';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

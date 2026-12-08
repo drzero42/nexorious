@@ -13,6 +13,7 @@ import {
   useCancelJob,
   useConnection,
   useJobCompletionEffect,
+  markJobEnded,
   useStorefront,
   useDateFormat,
 } from '@/hooks';
@@ -27,7 +28,6 @@ import {
 } from '@/components/sync';
 import { RecentActivity } from '@/components/jobs';
 import { JobType, SyncStorefront, SyncFrequency, SUPPORTED_SYNC_STOREFRONTS } from '@/types';
-import { markJobEnded } from '@/hooks/stale-views';
 import type { SyncConfigUpdateData } from '@/types';
 import { JobProgressCard } from '@/components/jobs';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';

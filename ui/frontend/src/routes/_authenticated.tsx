@@ -7,7 +7,7 @@ import { Sidebar, MobileNav } from '@/components/navigation';
 import { useHealthStatus } from '@/hooks/use-health-status';
 import { useAdminHealthWarnings } from '@/hooks/use-admin-health-warnings';
 import { useAuth } from '@/providers';
-import { useJobEndedWatch } from '@/hooks/use-job-ended-watch';
+import { useJobEndedWatch } from '@/hooks';
 import { JobType } from '@/types';
 
 export const Route = createFileRoute('/_authenticated')({

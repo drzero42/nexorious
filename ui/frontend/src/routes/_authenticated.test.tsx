@@ -33,12 +33,9 @@ vi.mock('@/components/navigation', () => ({
 }));
 
 vi.mock('@/hooks', () => ({
+  useJobEndedWatch: () => {},
   useSettings: () => ({ data: undefined }),
   useThemePreference: () => ({ pref: 'system', setPref: () => {} }),
-}));
-
-vi.mock('@/hooks/use-job-ended-watch', () => ({
-  useJobEndedWatch: () => {},
 }));
 
 describe('AuthenticatedLayout IGDB banner', () => {

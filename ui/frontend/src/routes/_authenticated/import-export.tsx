@@ -12,6 +12,7 @@ import {
   useJob,
   useJobTypeStatus,
   useJobCompletionEffect,
+  markJobEnded,
   useCancelJob,
   useDownloadExport,
   useRetryFailedItems,
@@ -20,7 +21,6 @@ import {
   useImportCsv,
 } from '@/hooks';
 import { ExportFormat, JobType, JobStatus } from '@/types';
-import { markJobEnded } from '@/hooks/stale-views';
 import type { ImportSourceInfo, CsvInspectResponse, CsvMapping } from '@/types';
 import { useImportSourceText } from '@/hooks/use-import-source-text';
 import { CsvMappingDialog } from '@/components/import/csv-mapping-dialog';

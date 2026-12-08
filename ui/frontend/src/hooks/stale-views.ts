@@ -44,10 +44,10 @@ export function markLibraryChanged(queryClient: QueryClient) {
   invalidate(queryClient, libraryViews());
 }
 
-export type Decision = 'rematch' | 'skip' | 'unskip';
+export type DecisionChange = 'rematch' | 'skip' | 'unskip';
 
 /** A Rematch, Skip or Unskip of an External game. */
-export function markDecisionChanged(queryClient: QueryClient, decision: Decision) {
+export function markDecisionChanged(queryClient: QueryClient, decision: DecisionChange) {
   invalidate(queryClient, decisionViews());
   if (decision !== 'skip') {
     markLibraryChanged(queryClient);
