@@ -101,8 +101,8 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		return fmt.Errorf("epic: restore snapshot: %w", err)
 	}
 
-	// Per docs/sync.md § Epic, the adapter chunks the client's single big
-	// batch into batches of ≤10 before invoking the outer onBatch.
+	// Per docs/sync.md § Epic, the adapter chunks the library the session
+	// returns into batches of ≤10 before invoking the outer onBatch.
 	chunkSize := batchSize
 	if chunkSize <= 0 || chunkSize > 10 {
 		chunkSize = 10
@@ -133,30 +133,44 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		return nil
 	})
 
-	// Capture the updated snapshot regardless of the fetch error, but persist
-	// it only while it still holds a refresh token: legendary deletes
-	// user.json when Epic refuses the sign-in, so the stored sign-in stays.
-	// This reads the snapshot, not the classification, so a reworded refusal
-	// line cannot make us save a capture that lost it.
-	newSnapshot, captureErr := sess.CaptureSnapshot()
-	if captureErr != nil {
-		slog.WarnContext(ctx, "epic: capture snapshot failed; stored sign-in kept",
-			logging.KeySource, epicSource, logging.KeyErr, captureErr,
-			logging.Cat(logging.CategoryExternalAPI))
-	} else if reason := signInProblem(newSnapshot); reason != "" {
-		slog.WarnContext(ctx, "epic: captured snapshot not persisted; stored sign-in kept",
-			"reason", reason, logging.KeySource, epicSource,
-			logging.Cat(logging.CategoryAuth))
-	} else if a.onSnapshot != nil {
-		if err := a.onSnapshot(newSnapshot); err != nil {
-			slog.ErrorContext(ctx, "epic: persist updated snapshot failed",
-				logging.KeySource, epicSource, logging.KeyErr, err,
-				logging.Cat(logging.CategoryDB))
-		}
+	// Capture and store the updated snapshot regardless of the fetch error,
+	// unless the session still holds placeholder metadata (GetLibrary logged
+	// why), which must never be stored.
+	if !errors.Is(fetchErr, errSnapshotTainted) {
+		a.persistCapture(ctx, sess)
 	}
 
 	if errors.Is(fetchErr, ErrAuthFailed) {
 		return fmt.Errorf("%w: epic legendary auth failure", storefrontadapter.ErrCredentials)
 	}
 	return fetchErr
+}
+
+// persistCapture captures the session's snapshot and stores it, but only
+// while it still holds a refresh token: legendary deletes user.json when Epic
+// refuses the sign-in, so the stored sign-in stays. This reads the snapshot,
+// not the classification, so a reworded refusal line cannot make us save a
+// capture that lost it.
+func (a *Adapter) persistCapture(ctx context.Context, sess librarySession) {
+	newSnapshot, err := sess.CaptureSnapshot()
+	if err != nil {
+		slog.WarnContext(ctx, "epic: capture snapshot failed; stored sign-in kept",
+			logging.KeySource, epicSource, logging.KeyErr, err,
+			logging.Cat(logging.CategoryExternalAPI))
+		return
+	}
+	if reason := signInProblem(newSnapshot); reason != "" {
+		slog.WarnContext(ctx, "epic: captured snapshot not persisted; stored sign-in kept",
+			"reason", reason, logging.KeySource, epicSource,
+			logging.Cat(logging.CategoryAuth))
+		return
+	}
+	if a.onSnapshot == nil {
+		return
+	}
+	if err := a.onSnapshot(newSnapshot); err != nil {
+		slog.ErrorContext(ctx, "epic: persist updated snapshot failed",
+			logging.KeySource, epicSource, logging.KeyErr, err,
+			logging.Cat(logging.CategoryDB))
+	}
 }

@@ -10,4 +10,13 @@
 // legendary may refresh it. A sync whose snapshot has no refresh token is a
 // credentials failure, and such a snapshot captured by a sync is never stored,
 // since storing it would lose the sign-in for good.
+//
+// legendary fetches every game whose metadata it finds out of date in one
+// burst that Epic rate-limits, and has no option to bound it. So a sync lists
+// the library in runs of at most metadataBatchSize fetches, giving every
+// other game placeholder metadata for the run (batch.go). A placeholder lives
+// only in the session directory: it is removed before the snapshot is
+// captured, and a capture it could not be removed from is never stored. This
+// relies on how legendary decides what to fetch; a run that fetches more than
+// its batch logs a warning.
 package epicgamesstore

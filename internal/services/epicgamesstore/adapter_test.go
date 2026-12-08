@@ -251,6 +251,23 @@ func TestEpicAdapter_PersistsSnapshotEvenOnFetchError(t *testing.T) {
 	}
 }
 
+// A session whose placeholder metadata could not be removed holds files the
+// snapshot must never store (#1702).
+func TestEpicAdapter_SkipsPersistWhenSnapshotTainted(t *testing.T) {
+	fetchErr := errors.Join(storefrontadapter.ErrRateLimited, errSnapshotTainted)
+	fake := &fakeEpicClient{configured: true, getLibraryErr: fetchErr, captureSnapshot: refreshed()}
+	persisted := false
+	a := NewAdapter(fake, "user1", signedIn(), func(map[string]string) error { persisted = true; return nil })
+
+	err := a.GetLibrary(context.Background(), 10, noBatch)
+	if !errors.Is(err, storefrontadapter.ErrRateLimited) {
+		t.Errorf("err = %v, want the fetch error", err)
+	}
+	if persisted {
+		t.Error("a snapshot holding placeholders was persisted")
+	}
+}
+
 func TestEpicAdapter_SkipsPersistWhenSnapshotEmpty(t *testing.T) {
 	fake := &fakeEpicClient{configured: true, captureSnapshot: map[string]string{}}
 	var onSnapshotCalled bool

@@ -77,6 +77,9 @@ var (
 	// storefrontadapter.ErrSiteChanged in a Humble Bundle sync: Humble
 	// changed its site, and the sync cannot work until Nexorious is updated.
 	HumbleSiteChanged = define("humble_site_changed")
+	// storefrontadapter.ErrRateLimited in an Epic Games Store sync: Epic kept
+	// rate-limiting legendary after every retry.
+	EpicRateLimited = define("epic_rate_limited")
 	// externalgame.ErrNotFound in the sync's library write.
 	ExternalGameRemoved = define("external_game_removed")
 	// The game row was removed while its metadata was refreshed.
