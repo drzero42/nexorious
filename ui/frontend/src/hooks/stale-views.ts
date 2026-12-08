@@ -1,0 +1,87 @@
+/**
+ * The one place that decides which cached views a change makes stale (#1679).
+ *
+ * A mutation hook or a Job-ended effect names the event it saw; this module
+ * maps the event to the query keys. Breadth is cheap: invalidating refetches
+ * only the queries on screen, the rest refetch when next shown.
+ *
+ * - Library changed: a Game or a Copy was added, changed or removed.
+ * - Decision changed: a Rematch, Skip or Unskip of an External game. A Rematch
+ *   and an Unskip write the Library in the request (ADR 0002), so they are also
+ *   Library changed.
+ * - Job ended: an ended Import, Sync or metadata refresh is also Library
+ *   changed; an ended Sync also changes the External games.
+ */
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { JobType } from '@/types';
+import { gameKeys } from './use-games';
+import { poolKeys } from './use-pools';
+import { tagKeys } from './use-tags';
+import { smellKeys } from './use-library-health';
+import { syncKeys } from './use-sync';
+import { jobsKeys } from './use-jobs';
+
+// What a change to the Library makes stale: game lists, details, stats, active
+// games, filter options and genres (all under gameKeys.all), pools (lists,
+// details, suggestions, memberships), tag lists and Library health.
+function libraryViews(): QueryKey[] {
+  return [gameKeys.all, poolKeys.all, tagKeys.lists(), smellKeys.all];
+}
+
+// The sync queries and the review badge.
+function decisionViews(): QueryKey[] {
+  return [syncKeys.all, jobsKeys.pendingReviewCount()];
+}
+
+function invalidate(queryClient: QueryClient, keys: QueryKey[]) {
+  for (const queryKey of keys) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/** A Game or a Copy was added, changed or removed. */
+export function markLibraryChanged(queryClient: QueryClient) {
+  invalidate(queryClient, libraryViews());
+}
+
+export type Decision = 'rematch' | 'skip' | 'unskip';
+
+/** A Rematch, Skip or Unskip of an External game. */
+export function markDecisionChanged(queryClient: QueryClient, decision: Decision) {
+  invalidate(queryClient, decisionViews());
+  if (decision !== 'skip') {
+    markLibraryChanged(queryClient);
+  }
+}
+
+// The Job kinds whose work writes the Library.
+const libraryWritingKinds: ReadonlySet<JobType> = new Set([
+  JobType.IMPORT,
+  JobType.SYNC,
+  JobType.METADATA_REFRESH,
+]);
+
+/** A Job of the kind has Ended. */
+export function markJobEnded(queryClient: QueryClient, kind: JobType) {
+  invalidate(queryClient, [jobsKeys.all]);
+  if (kind === JobType.SYNC) {
+    // The review badge is a job query, already stale above.
+    invalidate(queryClient, [syncKeys.all]);
+  }
+  if (libraryWritingKinds.has(kind)) {
+    markLibraryChanged(queryClient);
+  }
+}
+
+/**
+ * The Library was cleared: drops the cached data of everything Library changed
+ * lists, the job queries, the sync queries and the review badge (Clear Library
+ * deletes the user's Jobs too), so no page shows the old Library. Reset rather
+ * than removed, so a mounted query (the layout's Job watch, the badges) starts
+ * over in the cache instead of polling a query the cache no longer holds.
+ */
+export function clearLibraryViews(queryClient: QueryClient) {
+  for (const queryKey of [...libraryViews(), jobsKeys.all, ...decisionViews()]) {
+    void queryClient.resetQueries({ queryKey });
+  }
+}

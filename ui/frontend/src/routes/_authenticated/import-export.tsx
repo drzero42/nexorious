@@ -20,6 +20,7 @@ import {
   useImportCsv,
 } from '@/hooks';
 import { ExportFormat, JobType, JobStatus } from '@/types';
+import { markJobEnded } from '@/hooks/stale-views';
 import type { ImportSourceInfo, CsvInspectResponse, CsvMapping } from '@/types';
 import { useImportSourceText } from '@/hooks/use-import-source-text';
 import { CsvMappingDialog } from '@/components/import/csv-mapping-dialog';
@@ -251,15 +252,18 @@ export function ImportExportPage() {
   const { data: activeImportJob } = useJob(importJobId);
   const { data: activeExportJob } = useJob(exportJobId);
 
-  // Refresh Recent Activity when either job completes. The Recent Activity card
-  // is backed by useRecentJobs (jobsKeys.recent), a separate key branch from the
-  // jobs list — both must be invalidated for it to refresh.
-  const handleJobComplete = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: jobsKeys.lists() });
-    queryClient.invalidateQueries({ queryKey: jobsKeys.recents() });
-  }, [queryClient]);
-  useJobCompletionEffect(importStatus?.activeJobId, handleJobComplete);
-  useJobCompletionEffect(exportStatus?.activeJobId, handleJobComplete);
+  // Name the ended Job, so Recent Activity (and, for an Import, the Library)
+  // refreshes as soon as this page sees the end.
+  const handleImportComplete = useCallback(
+    () => markJobEnded(queryClient, JobType.IMPORT),
+    [queryClient],
+  );
+  const handleExportComplete = useCallback(
+    () => markJobEnded(queryClient, JobType.EXPORT),
+    [queryClient],
+  );
+  useJobCompletionEffect(importStatus?.activeJobId, handleImportComplete);
+  useJobCompletionEffect(exportStatus?.activeJobId, handleExportComplete);
 
   // A cleanly-completed job (terminal, completed, no failed items) auto-dismisses:
   // the progress box disappears so the upload/export cards return and the run

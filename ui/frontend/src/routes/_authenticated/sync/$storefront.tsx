@@ -3,7 +3,6 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  syncKeys,
   useSyncConfig,
   useSyncStatusRefreshingOnEnd,
   useRefreshConnectionState,
@@ -13,7 +12,6 @@ import {
   useJob,
   useCancelJob,
   useConnection,
-  jobsKeys,
   useJobCompletionEffect,
   useStorefront,
   useDateFormat,
@@ -28,7 +26,8 @@ import {
   ExternalGamesSection,
 } from '@/components/sync';
 import { RecentActivity } from '@/components/jobs';
-import { SyncStorefront, SyncFrequency, SUPPORTED_SYNC_STOREFRONTS } from '@/types';
+import { JobType, SyncStorefront, SyncFrequency, SUPPORTED_SYNC_STOREFRONTS } from '@/types';
+import { markJobEnded } from '@/hooks/stale-views';
 import type { SyncConfigUpdateData } from '@/types';
 import { JobProgressCard } from '@/components/jobs';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
@@ -208,10 +207,10 @@ function SyncDetailPage() {
     enabled: !!status?.activeJobId,
   });
 
-  const handleSyncComplete = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: jobsKeys.recents() });
-    queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
-  }, [queryClient, storefront]);
+  const handleSyncComplete = useCallback(
+    () => markJobEnded(queryClient, JobType.SYNC),
+    [queryClient],
+  );
   useJobCompletionEffect(status?.activeJobId, handleSyncComplete);
 
   // Mutations

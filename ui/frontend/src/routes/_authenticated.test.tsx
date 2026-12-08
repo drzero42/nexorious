@@ -33,14 +33,12 @@ vi.mock('@/components/navigation', () => ({
 }));
 
 vi.mock('@/hooks', () => ({
-  useJobTypeStatus: () => ({ data: undefined }),
-  useJobCompletionEffect: () => {},
   useSettings: () => ({ data: undefined }),
   useThemePreference: () => ({ pref: 'system', setPref: () => {} }),
 }));
 
-vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+vi.mock('@/hooks/use-job-ended-watch', () => ({
+  useJobEndedWatch: () => {},
 }));
 
 describe('AuthenticatedLayout IGDB banner', () => {

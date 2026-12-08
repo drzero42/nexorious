@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as tagsApi from '@/api/tags';
 import type { GetTagsParams, TagsListResponse, TagCreateData, TagUpdateData } from '@/api/tags';
 import type { Tag, UserGame } from '@/types';
-import { gameKeys } from './use-games';
+import { markLibraryChanged } from './stale-views';
 
 // Query Keys
 export const tagKeys = {
@@ -54,7 +54,8 @@ export function useUpdateTag() {
   return useMutation<Tag, Error, { id: string; data: TagUpdateData }>({
     mutationFn: ({ id, data }) => tagsApi.updateTag(id, data),
     onSuccess: (_result, { id }) => {
-      queryClient.invalidateQueries({ queryKey: tagKeys.lists() });
+      // Game lists and details carry each Game's tags.
+      markLibraryChanged(queryClient);
       queryClient.invalidateQueries({ queryKey: tagKeys.detail(id) });
     },
   });
@@ -66,7 +67,7 @@ export function useDeleteTag() {
   return useMutation<void, Error, string>({
     mutationFn: (id) => tagsApi.deleteTag(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tagKeys.lists() });
+      markLibraryChanged(queryClient);
     },
   });
 }
@@ -76,10 +77,8 @@ export function useReplaceUserGameTags() {
 
   return useMutation<UserGame, Error, { userGameId: string; tags: string[] }>({
     mutationFn: ({ userGameId, tags }) => tagsApi.replaceUserGameTags(userGameId, tags),
-    onSuccess: (_result, { userGameId }) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.detail(userGameId) });
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: tagKeys.lists() });
+    onSuccess: () => {
+      markLibraryChanged(queryClient);
     },
   });
 }

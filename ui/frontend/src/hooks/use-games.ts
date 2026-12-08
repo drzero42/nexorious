@@ -9,6 +9,7 @@ import type {
   FilterOptions,
 } from '@/api/games';
 import type { UserGame, IGDBGameCandidate, Game, GameId, UserGamePlatform } from '@/types';
+import { markLibraryChanged } from './stale-views';
 
 // Query Keys
 
@@ -20,6 +21,8 @@ export const gameKeys = {
   detail: (id: string) => [...gameKeys.details(), id] as const,
   stats: () => [...gameKeys.all, 'stats'] as const,
   filterOptions: () => [...gameKeys.all, 'filterOptions'] as const,
+  genres: () => [...gameKeys.all, 'genres'] as const,
+  active: () => [...gameKeys.all, 'active'] as const,
   igdbSearch: (query: string) => ['igdbSearch', query] as const,
   igdbById: (id: number) => ['igdbById', id] as const,
 };
@@ -86,7 +89,7 @@ export function useCollectionStats() {
 
 export function useUserGameGenres() {
   return useQuery<string[], Error>({
-    queryKey: [...gameKeys.all, 'genres'] as const,
+    queryKey: gameKeys.genres(),
     queryFn: () => gamesApi.getUserGameGenres(),
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
@@ -111,7 +114,7 @@ export function useFilterOptions() {
  */
 export function useActiveGames() {
   return useQuery<UserGamesListResponse, Error>({
-    queryKey: ['user-games', 'active'],
+    queryKey: gameKeys.active(),
     queryFn: () => gamesApi.getUserGames({ status: ['in_progress', 'replay'], perPage: 100 }),
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
@@ -129,55 +132,43 @@ export function useUserGameIds(params?: GetUserGamesParams, options?: { enabled?
 }
 
 // Mutation Hooks
+//
+// Each mutation that writes the Library names it (markLibraryChanged); the
+// stale-views module decides which cached views that makes stale.
 
-/**
- * Invalidates the user games list on success.
- */
 export function useCreateUserGame() {
   const queryClient = useQueryClient();
 
   return useMutation<UserGame, Error, UserGameCreateData>({
     mutationFn: (data: UserGameCreateData) => gamesApi.createUserGame(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
+      markLibraryChanged(queryClient);
     },
   });
 }
 
-/**
- * Invalidates both the list and the specific game detail on success.
- */
 export function useUpdateUserGame() {
   const queryClient = useQueryClient();
 
   return useMutation<UserGame, Error, { id: string; data: UserGameUpdateData }>({
     mutationFn: ({ id, data }) => gamesApi.updateUserGame(id, data),
     onSuccess: (updatedGame, { id }) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: gameKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
-      queryClient.invalidateQueries({ queryKey: ['user-games', 'active'] });
-      // Optionally set the updated data directly in the cache
+      markLibraryChanged(queryClient);
       queryClient.setQueryData(gameKeys.detail(id), updatedGame);
     },
   });
 }
 
-/**
- * Invalidates the user games list on success.
- */
 export function useDeleteUserGame() {
   const queryClient = useQueryClient();
 
   return useMutation<void, Error, string>({
     mutationFn: (id: string) => gamesApi.deleteUserGame(id),
     onSuccess: (_data, id) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
-      queryClient.invalidateQueries({ queryKey: ['user-games', 'active'] });
-      // Remove the specific game from cache
+      // Remove the deleted game's detail first, so marking the Library changed
+      // does not refetch it.
       queryClient.removeQueries({ queryKey: gameKeys.detail(id) });
+      markLibraryChanged(queryClient);
     },
   });
 }
@@ -188,9 +179,6 @@ export function useImportFromIGDB() {
   });
 }
 
-/**
- * Invalidates the user games list on success.
- */
 export function useBulkUpdateUserGames() {
   const queryClient = useQueryClient();
 
@@ -201,16 +189,11 @@ export function useBulkUpdateUserGames() {
   >({
     mutationFn: ({ ids, updates }) => gamesApi.bulkUpdateUserGames(ids, updates),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
-      queryClient.invalidateQueries({ queryKey: ['user-games', 'active'] });
+      markLibraryChanged(queryClient);
     },
   });
 }
 
-/**
- * Invalidates the user games list on success.
- */
 export function useBulkDeleteUserGames() {
   const queryClient = useQueryClient();
 
@@ -221,9 +204,7 @@ export function useBulkDeleteUserGames() {
   >({
     mutationFn: (ids: string[]) => gamesApi.bulkDeleteUserGames(ids),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
-      queryClient.invalidateQueries({ queryKey: ['user-games', 'active'] });
+      markLibraryChanged(queryClient);
     },
   });
 }
@@ -237,9 +218,8 @@ export function useAddPlatformToUserGame() {
     { userGameId: string; data: gamesApi.UserGamePlatformData }
   >({
     mutationFn: ({ userGameId, data }) => gamesApi.addPlatformToUserGame(userGameId, data),
-    onSuccess: (_result, { userGameId }) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.detail(userGameId) });
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+    onSuccess: () => {
+      markLibraryChanged(queryClient);
     },
   });
 }
@@ -258,8 +238,8 @@ export function useUpdatePlatformAssociation() {
   >({
     mutationFn: ({ userGameId, platformAssociationId, data }) =>
       gamesApi.updatePlatformAssociation(userGameId, platformAssociationId, data),
-    onSuccess: (_result, { userGameId }) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.detail(userGameId) });
+    onSuccess: () => {
+      markLibraryChanged(queryClient);
     },
   });
 }
@@ -274,9 +254,7 @@ export function useMoveToLibrary() {
   >({
     mutationFn: ({ userGameId, platforms }) => gamesApi.moveToLibrary(userGameId, platforms),
     onSuccess: (updated, { userGameId }) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
-      queryClient.invalidateQueries({ queryKey: ['user-games', 'active'] });
+      markLibraryChanged(queryClient);
       queryClient.setQueryData(gameKeys.detail(userGameId), updated);
     },
   });
@@ -288,9 +266,8 @@ export function useRemovePlatformFromUserGame() {
   return useMutation<void, Error, { userGameId: string; platformAssociationId: string }>({
     mutationFn: ({ userGameId, platformAssociationId }) =>
       gamesApi.removePlatformFromUserGame(userGameId, platformAssociationId),
-    onSuccess: (_result, { userGameId }) => {
-      queryClient.invalidateQueries({ queryKey: gameKeys.detail(userGameId) });
-      queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
+    onSuccess: () => {
+      markLibraryChanged(queryClient);
     },
   });
 }

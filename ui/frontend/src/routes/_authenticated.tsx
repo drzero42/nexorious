@@ -1,7 +1,5 @@
-import { useCallback } from 'react';
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import { Trans, useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
 import { RouteGuard } from '@/components/route-guard';
 import { ThemeSync } from '@/components/theme/theme-sync';
 import { LanguageSync } from '@/i18n/language-sync';
@@ -9,23 +7,18 @@ import { Sidebar, MobileNav } from '@/components/navigation';
 import { useHealthStatus } from '@/hooks/use-health-status';
 import { useAdminHealthWarnings } from '@/hooks/use-admin-health-warnings';
 import { useAuth } from '@/providers';
-import { useJobTypeStatus, useJobCompletionEffect } from '@/hooks';
-import { gameKeys } from '@/hooks/use-games';
+import { useJobEndedWatch } from '@/hooks/use-job-ended-watch';
 import { JobType } from '@/types';
 
 export const Route = createFileRoute('/_authenticated')({
   component: AuthenticatedLayout,
 });
 
-function useInvalidateGamesOnImportComplete() {
-  const queryClient = useQueryClient();
-  const { data: importStatus } = useJobTypeStatus(JobType.IMPORT);
-
-  const onImportComplete = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: gameKeys.lists() });
-    queryClient.invalidateQueries({ queryKey: gameKeys.stats() });
-  }, [queryClient]);
-  useJobCompletionEffect(importStatus?.activeJobId, onImportComplete);
+// Notice an ended Import or Sync on any page, so the cached views it made stale
+// refresh (#1679).
+function useWatchLibraryJobs() {
+  useJobEndedWatch(JobType.IMPORT);
+  useJobEndedWatch(JobType.SYNC);
 }
 
 // The markup the warning banners' catalog text may use.
@@ -33,7 +26,7 @@ const bannerMarkup = { strong: <strong />, code: <code className="font-mono" /> 
 
 export function AuthenticatedLayout() {
   const { t } = useTranslation('shell');
-  useInvalidateGamesOnImportComplete();
+  useWatchLibraryJobs();
   const { data: health } = useHealthStatus();
   const { user } = useAuth();
   const { data: adminWarnings } = useAdminHealthWarnings(!!user?.isAdmin);

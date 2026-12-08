@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
 import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
-import { useCollectionStats, gameKeys } from '@/hooks';
+import { useCollectionStats } from '@/hooks';
+import { clearLibraryViews } from '@/hooks/stale-views';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -136,8 +137,8 @@ function ProfilePage() {
     setIsClearing(true);
     try {
       const result = await gamesApi.clearLibrary();
-      // Remove all user-games cache so /games renders empty immediately, not from stale data.
-      queryClient.removeQueries({ queryKey: gameKeys.all });
+      // Drop the cached Library so /games renders empty immediately, not from stale data.
+      clearLibraryViews(queryClient);
       toast.success(t('library.cleared', { count: result.deleted }));
       setIsClearDialogOpen(false);
       setClearConfirmText('');

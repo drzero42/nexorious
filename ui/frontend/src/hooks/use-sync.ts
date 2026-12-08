@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import * as syncApi from '@/api/sync';
 import { retryJobItem } from '@/api/jobs';
-import { jobsKeys } from '@/hooks/use-jobs';
+import { markDecisionChanged, markLibraryChanged } from './stale-views';
 import { SyncStorefront } from '@/types';
 import { errorText } from '@/api/error-text';
 import { currentSession, isCurrentSession } from '@/lib/session';
@@ -274,6 +274,8 @@ export function useResetSyncData() {
   return useMutation<void, Error, SyncStorefront>({
     mutationFn: (platform) => syncApi.resetSyncData(platform),
     onSuccess: (_, platform) => {
+      // Resetting removes the storefront's Copies.
+      markLibraryChanged(queryClient);
       queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(platform) });
       queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
       queryClient.invalidateQueries({ queryKey: syncKeys.config(platform) });
@@ -293,7 +295,7 @@ export function useExternalGames(platform: SyncStorefront, options?: { refetchIn
 }
 
 /**
- * Invalidates all sync queries and the review badge on success.
+ * Names the decision on success (stale-views).
  */
 export function useSkipExternalGame() {
   const { t } = useTranslation('sync');
@@ -302,9 +304,7 @@ export function useSkipExternalGame() {
     mutationFn: ({ id, onlyThisEdition }: { id: string; onlyThisEdition?: boolean }) =>
       syncApi.skipExternalGame(id, onlyThisEdition),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.all });
-      // The review badge follows the storefront list (#1338).
-      queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
+      markDecisionChanged(queryClient, 'skip');
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.skipFailed')));
@@ -313,7 +313,7 @@ export function useSkipExternalGame() {
 }
 
 /**
- * Invalidates all sync queries and the review badge on success.
+ * Names the decision on success (stale-views).
  */
 export function useUnskipExternalGame() {
   const { t } = useTranslation('sync');
@@ -322,9 +322,7 @@ export function useUnskipExternalGame() {
     mutationFn: ({ id, onlyThisEdition }: { id: string; onlyThisEdition?: boolean }) =>
       syncApi.unskipExternalGame(id, onlyThisEdition),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.all });
-      // The review badge follows the storefront list (#1338).
-      queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
+      markDecisionChanged(queryClient, 'unskip');
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.unskipFailed')));
@@ -372,7 +370,7 @@ export function useRetryExternalGame() {
 }
 
 /**
- * Invalidates all sync queries and the review badge on success.
+ * Names the decision on success (stale-views).
  */
 export function useRematchExternalGame() {
   const { t } = useTranslation('sync');
@@ -390,9 +388,7 @@ export function useRematchExternalGame() {
       onlyThisEdition?: boolean;
     }) => syncApi.rematchExternalGame(id, igdbId, orphanAction, onlyThisEdition),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.all });
-      // The review badge follows the storefront list (#1338).
-      queryClient.invalidateQueries({ queryKey: jobsKeys.pendingReviewCount() });
+      markDecisionChanged(queryClient, 'rematch');
     },
     onError: (err: Error) => {
       // The caller asks keep or remove and repeats the request.

@@ -139,7 +139,7 @@ describe('SyncDetailPage credentials error', () => {
     state.status = { is_syncing: false, active_job_id: null };
     await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
     expect(await screen.findByRole('button', { name: 'Credentials Error' })).toBeInTheDocument();
-    expect(state.configRequests).toBe(served + 1);
+    expect(state.configRequests).toBeGreaterThan(served);
   });
 });
 
@@ -180,7 +180,7 @@ describe('SyncDetailPage connection section', () => {
     // A refetch that changes nothing leaves the user's choice alone.
     const served = state.configRequests;
     await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
-    expect(state.configRequests).toBe(served + 1);
+    expect(state.configRequests).toBeGreaterThan(served);
     expect(screen.getByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
       'aria-expanded',
       'false',

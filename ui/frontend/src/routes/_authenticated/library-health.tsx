@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -97,13 +97,6 @@ export function LibraryHealthPage() {
   const handleRefresh = () => {
     void queryClient.invalidateQueries({ queryKey: smellKeys.all });
   };
-
-  // Smells are an on-demand scan: re-run them whenever the page is opened so a
-  // fix made elsewhere (e.g. editing a game, which invalidates the games cache
-  // but not this one) is reflected on return.
-  useEffect(() => {
-    void queryClient.invalidateQueries({ queryKey: smellKeys.all });
-  }, [queryClient]);
 
   // Title opens the game's details page; the Edit action opens its edit form.
   // Both record Library Health as the referrer so the game's back button (and
