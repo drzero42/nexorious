@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
+	"slices"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
@@ -21,6 +24,7 @@ type clientInterface interface {
 type librarySession interface {
 	RestoreSnapshot(snapshot map[string]string) error
 	GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error
+	FetchUnlocked(ctx context.Context, namespace, appName string) (*int, error)
 	CaptureSnapshot() (map[string]string, error)
 	Close() error
 }
@@ -39,8 +43,9 @@ const epicSource = "epic-games-store"
 
 // Adapter implements storefrontadapter.Adapter for the Epic Games Store via
 // the Legendary CLI. Each GetLibrary runs in its own session directory: it
-// restores the stored snapshot there, fetches, captures the updated snapshot
-// (delegating persistence to onSnapshot), and removes the directory.
+// restores the stored snapshot there, lists the library, captures the updated
+// snapshot (delegating persistence to onSnapshot), fetches the player's
+// achievements and captures it again, and removes the directory.
 //
 // A stored snapshot with no refresh token (signInProblem) is a credentials
 // failure before legendary runs, and a captured one with no refresh token is
@@ -53,6 +58,8 @@ type Adapter struct {
 	userID     string
 	snapshot   map[string]string
 	onSnapshot func(map[string]string) error
+	// shuffle orders the achievements runs; rand.Shuffle, or a fake in tests.
+	shuffle func(n int, swap func(i, j int))
 }
 
 // NewAdapter returns a storefrontadapter.Adapter for Epic Games Store.
@@ -71,6 +78,7 @@ func NewAdapter(
 		userID:     userID,
 		snapshot:   snapshot,
 		onSnapshot: onSnapshot,
+		shuffle:    rand.Shuffle,
 	}
 }
 
@@ -101,35 +109,9 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		return fmt.Errorf("epic: restore snapshot: %w", err)
 	}
 
-	// Per docs/sync.md § Epic, the adapter chunks the library the session
-	// returns into batches of ≤10 before invoking the outer onBatch.
-	chunkSize := batchSize
-	if chunkSize <= 0 || chunkSize > 10 {
-		chunkSize = 10
-	}
-
+	var entries []ExternalGameEntry
 	fetchErr := sess.GetLibrary(ctx, func(batch []ExternalGameEntry) error {
-		for start := 0; start < len(batch); start += chunkSize {
-			end := min(start+chunkSize, len(batch))
-			mapped := make([]storefrontadapter.ExternalGameEntry, 0, end-start)
-			for _, e := range batch[start:end] {
-				var sourceMeta map[string]string
-				if e.Namespace != "" {
-					sourceMeta = map[string]string{"namespace": e.Namespace}
-				}
-				mapped = append(mapped, storefrontadapter.ExternalGameEntry{
-					ExternalID:      e.ExternalID,
-					Title:           e.Title,
-					PlaytimeHours:   0,
-					Platforms:       []string{"pc-windows"},
-					OwnershipStatus: e.OwnershipStatus,
-					SourceMetadata:  sourceMeta,
-				})
-			}
-			if err := onBatch(mapped); err != nil {
-				return err
-			}
-		}
+		entries = append(entries, batch...)
 		return nil
 	})
 
@@ -139,11 +121,193 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	if !errors.Is(fetchErr, errSnapshotTainted) {
 		a.persistCapture(ctx, sess)
 	}
-
 	if errors.Is(fetchErr, ErrAuthFailed) {
 		return fmt.Errorf("%w: epic legendary auth failure", storefrontadapter.ErrCredentials)
 	}
-	return fetchErr
+	if fetchErr != nil {
+		return fetchErr
+	}
+
+	// Per docs/sync.md § Epic, the adapter hands the library to onBatch in
+	// batches of ≤10.
+	chunkSize := batchSize
+	if chunkSize <= 0 || chunkSize > 10 {
+		chunkSize = 10
+	}
+	emit := func(games []ExternalGameEntry, unlocked *int) error {
+		for chunk := range slices.Chunk(games, chunkSize) {
+			mapped := make([]storefrontadapter.ExternalGameEntry, 0, len(chunk))
+			for _, e := range chunk {
+				mapped = append(mapped, mapEntry(e, unlocked))
+			}
+			if err := onBatch(mapped); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	now, runs := planAchievementRuns(entries)
+	if err := emit(now, nil); err != nil {
+		return err
+	}
+	tainted, err := a.fetchAchievements(ctx, sess, runs, emit)
+	if err != nil {
+		return err
+	}
+	// The runs may have refreshed the sign-in.
+	if len(runs) > 0 && !tainted {
+		a.persistCapture(ctx, sess)
+	}
+	return nil
+}
+
+// mapEntry maps an Epic game to the storefront format, with unlocked
+// achievements against its own total, or no counts when unlocked is nil.
+func mapEntry(e ExternalGameEntry, unlocked *int) storefrontadapter.ExternalGameEntry {
+	var sourceMeta map[string]string
+	if e.Namespace != "" {
+		sourceMeta = map[string]string{"namespace": e.Namespace}
+	}
+	out := storefrontadapter.ExternalGameEntry{
+		ExternalID:      e.ExternalID,
+		Title:           e.Title,
+		PlaytimeHours:   0,
+		Platforms:       []string{"pc-windows"},
+		OwnershipStatus: e.OwnershipStatus,
+		SourceMetadata:  sourceMeta,
+	}
+	if unlocked != nil && e.AchievementsTotal != nil {
+		u := *unlocked
+		out.AchievementsUnlocked = &u
+		out.AchievementsTotal = e.AchievementsTotal
+	}
+	return out
+}
+
+// achievementRun is one `legendary achievements` run: the player's unlocked
+// count in namespace, asked through appName, applies to every game in games.
+type achievementRun struct {
+	namespace string
+	appName   string
+	games     []ExternalGameEntry
+}
+
+// planAchievementRuns splits the library into the games that need no run,
+// and one run per namespace with a game whose total is above 0, holding those
+// games. A run is given a game with achievement definitions, since legendary
+// asks Epic only then; a namespace with none needs no run.
+func planAchievementRuns(entries []ExternalGameEntry) (now []ExternalGameEntry, runs []*achievementRun) {
+	byNamespace := map[string]*achievementRun{}
+	for _, e := range entries {
+		if e.AchievementsTotal == nil || e.Namespace == "" {
+			now = append(now, e)
+			continue
+		}
+		r := byNamespace[e.Namespace]
+		if r == nil {
+			r = &achievementRun{namespace: e.Namespace}
+			byNamespace[e.Namespace] = r
+			runs = append(runs, r)
+		}
+		r.games = append(r.games, e)
+		if r.appName == "" && e.achievementDefs {
+			r.appName = e.ExternalID
+		}
+	}
+	kept := runs[:0]
+	for _, r := range runs {
+		if r.appName == "" {
+			now = append(now, r.games...)
+			continue
+		}
+		kept = append(kept, r)
+	}
+	return now, kept
+}
+
+// maxFailedRunsInARow is how many achievements runs in a row may fail before
+// the runs end: Epic or legendary is then failing every run.
+const maxFailedRunsInARow = 3
+
+// dispatchMargin is how long before the sync's deadline the achievements runs
+// end, leaving the sync time to write the games still to come and finish.
+const dispatchMargin = 15 * time.Minute
+
+// fetchAchievements runs the achievements runs in a shuffled order, emitting
+// each run's games when it finishes. The runs end early, and every game not
+// yet emitted is emitted without counts, on a rate limit that outlasts its
+// retries, after maxFailedRunsInARow failed runs in a row, when the sync's
+// deadline is within dispatchMargin, or when a placeholder could not be
+// removed (tainted: the capture must not be stored). A sign-in Epic refuses
+// ends them at once with a credentials failure, and no more games are
+// emitted. A failed run's games are emitted without counts, so they keep
+// those last stored.
+func (a *Adapter) fetchAchievements(ctx context.Context, sess librarySession, runs []*achievementRun,
+	emit func([]ExternalGameEntry, *int) error,
+) (tainted bool, err error) {
+	if len(runs) == 0 {
+		return false, nil
+	}
+	a.shuffle(len(runs), func(i, j int) { runs[i], runs[j] = runs[j], runs[i] })
+	deadline, hasDeadline := ctx.Deadline()
+	answered, failed, failedInARow := 0, 0, 0
+	stopped := ""
+	i := 0
+	for ; i < len(runs); i++ {
+		if hasDeadline && time.Until(deadline) < dispatchMargin {
+			stopped = "sync deadline near"
+			break
+		}
+		r := runs[i]
+		unlocked, err := sess.FetchUnlocked(ctx, r.namespace, r.appName)
+		switch {
+		case err == nil:
+			answered++
+			failedInARow = 0
+		case errors.Is(err, ErrAuthFailed):
+			return false, fmt.Errorf("%w: epic legendary auth failure", storefrontadapter.ErrCredentials)
+		case ctx.Err() != nil:
+			return false, ctx.Err()
+		default:
+			failed++
+			failedInARow++
+			slog.WarnContext(ctx, "epic: achievements run failed; its games keep their counts",
+				logging.KeySource, epicSource, "namespace", r.namespace, logging.KeyErr, err,
+				logging.Cat(logging.CategoryExternalAPI))
+		}
+		if err := emit(r.games, unlocked); err != nil {
+			return false, err
+		}
+		switch {
+		case errors.Is(err, errSnapshotTainted):
+			tainted, stopped = true, "placeholder metadata not removed"
+			slog.ErrorContext(ctx, "epic: placeholder metadata not removed; snapshot not stored",
+				logging.KeySource, epicSource, logging.KeyErr, err)
+		case errors.Is(err, storefrontadapter.ErrRateLimited):
+			stopped = "rate-limited"
+		case failedInARow >= maxFailedRunsInARow:
+			stopped = "failed runs in a row"
+		}
+		if stopped != "" {
+			i++
+			break
+		}
+	}
+	for _, r := range runs[i:] {
+		if err := emit(r.games, nil); err != nil {
+			return tainted, err
+		}
+	}
+	attrs := []any{logging.KeySource, epicSource, "runs", len(runs), "answered", answered,
+		"failed", failed, "not_run", len(runs) - i}
+	if stopped != "" {
+		slog.WarnContext(ctx, "epic: achievements runs ended early; the rest keep their counts",
+			append(attrs, "reason", stopped, logging.Cat(logging.CategoryExternalAPI))...)
+	} else {
+		slog.InfoContext(ctx, "epic: achievements fetched", attrs...)
+	}
+	return tainted, nil
 }
 
 // persistCapture captures the session's snapshot and stores it, but only

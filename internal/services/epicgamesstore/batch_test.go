@@ -17,9 +17,10 @@ import (
 
 // fakeAsset is one game Epic lists for the account.
 type fakeAsset struct {
-	name       string
-	build      string
-	sidecarRev int
+	name         string
+	build        string
+	sidecarRev   int
+	achievements int // how many Epic defines; 0: Epic's null totals
 }
 
 // goLegendary is legendary's metadata-fetch logic (get_game_and_dlc_list in
@@ -39,6 +40,17 @@ type goLegendary struct {
 
 	listRuns int
 	fetched  []int // per list run: the games legendary scheduled a fetch for
+
+	// The achievements command (achievements): records is Epic's player
+	// record per namespace (absent: none); achLimited reports whether Epic
+	// answers the n-th player query with a 429; signInRefused refuses the
+	// sign-in; crashAfterAnswer crashes after the answer is stored.
+	records          map[string]any
+	achLimited       func(n int) bool
+	signInRefused    bool
+	crashAfterAnswer bool
+	achievementRuns  []string
+	playerQueries    int
 }
 
 func newGoLegendary(t *testing.T, s *session, assets []fakeAsset) *goLegendary {
@@ -54,8 +66,10 @@ func newGoLegendary(t *testing.T, s *session, assets []fakeAsset) *goLegendary {
 
 func (g *goLegendary) newRules() bool { return g.version == "0.21.1" }
 
-func (g *goLegendary) run(_ context.Context, subcommand string, _ ...string) ([]byte, []byte, error) {
+func (g *goLegendary) run(_ context.Context, subcommand string, args ...string) ([]byte, []byte, error) {
 	switch subcommand {
+	case "achievements":
+		return g.achievements(args[0])
 	case "--version":
 		return fmt.Appendf(nil, "legendary version %q, codename \"Lowlife\"\n", g.version), nil, nil
 	case "list-installed":
@@ -185,6 +199,13 @@ func (g *goLegendary) list() ([]byte, []byte, error) {
 		if g.newRules() {
 			// A game with no achievements: Epic's null totals are real data.
 			meta["achievements"] = map[string]any{"namespace": "ns-" + name, "total_achievements": nil}
+			if a.achievements > 0 {
+				defs := make([]any, a.achievements)
+				for i := range defs {
+					defs[i] = map[string]any{"achievement": map[string]any{"name": fmt.Sprint(i)}}
+				}
+				meta["achievements"] = map[string]any{"namespace": "ns-" + name, "total_achievements": a.achievements, "achievements": defs}
+			}
 		}
 		g.writeJSON(filepath.Join(metadataDir, name+".json"), meta)
 		return true
@@ -215,7 +236,7 @@ func (g *goLegendary) list() ([]byte, []byte, error) {
 	aliases := map[string]any{}
 	for _, a := range g.assets {
 		m := g.readMeta(a.name)
-		out = append(out, map[string]any{"app_name": a.name, "app_title": m["app_title"], "metadata": m["metadata"]})
+		out = append(out, map[string]any{"app_name": a.name, "app_title": m["app_title"], "metadata": m["metadata"], "achievements": m["achievements"]})
 		aliases[strings.ToLower(m["app_title"].(string))] = a.name
 	}
 	if len(fetchList) > 0 {

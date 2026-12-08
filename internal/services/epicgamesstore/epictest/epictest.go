@@ -1,6 +1,7 @@
 // Package epictest puts a stand-in legendary on PATH for tests in any package.
 //
 // The fake behaves like legendary 0.21.1 does for the commands nexorious runs.
+// Every run must be given a --config-file that turns the update check off.
 // `legendary --version` names 0.21.1. For `legendary auth --code <code>`,
 // legendary refuses a code by logging to stderr and exiting 0 without writing
 // user.json, and exits non-zero only when it crashes. For `legendary list
@@ -68,11 +69,16 @@ type Legendary struct {
 	calls string
 }
 
-// script is the fake. $1 is the subcommand. For `auth --code X`, $3 is the
+// script is the fake. A leading --config-file <file> must turn legendary's
+// update check off; after it, $1 is the subcommand. For `auth --code X`, $3 is the
 // code; `list --json` reads the refresh token from the restored user.json.
 // The account's user.json and the call log sit next to the script.
 const script = `#!/bin/sh
 here=$(dirname "$0")
+if [ "$1" = --config-file ]; then
+  grep -q '^disable_update_check = true$' "$2" || { echo "update check not disabled" >&2; exit 1; }
+  shift 2
+fi
 echo "$@" >> "$here/calls"
 cfg="$XDG_CONFIG_HOME/legendary"
 if [ "$1" = --version ]; then
@@ -178,7 +184,7 @@ func (l *Legendary) Ran() bool {
 }
 
 // Calls returns the argument list of each run of legendary, joined by spaces,
-// in order; nil if it never ran. It fails the test on a read error, so call it
+// in order, without the --config-file every run is given; nil if it never ran. It fails the test on a read error, so call it
 // from the test's goroutine.
 func (l *Legendary) Calls() []string {
 	l.tb.Helper()
