@@ -3,16 +3,12 @@ package tasks
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
-	"github.com/drzero42/nexorious/internal/logging"
 )
 
 // InsertSkippedChange records a skipped External game in a sync Job's diff:
@@ -77,31 +73,4 @@ func InsertLibraryWriteChanges(ctx context.Context, db bun.IDB, jobID, userID st
 		return fmt.Errorf("insert change (%s): %w", changeType, err)
 	}
 	return nil
-}
-
-// EnqueueImmediateMetadataFetch queues a fire-and-forget metadata_fetch for
-// gameID when its games row has no description yet, so a newly written game
-// gets cover art within seconds instead of at the next bulk refresh. It does
-// not check whether IGDB is configured: MetadataFetchWorker does nothing then.
-// Call it after commit; every failure is logged only (the bulk refresh is the
-// safety net).
-func EnqueueImmediateMetadataFetch(ctx context.Context, db bun.IDB, rc *river.Client[pgx.Tx], gameID int32) {
-	var descriptionIsNull bool
-	if err := db.NewRaw(
-		`SELECT description IS NULL FROM games WHERE id = ?`, gameID,
-	).Scan(ctx, &descriptionIsNull); err != nil {
-		slog.WarnContext(ctx, "sync: check game description for immediate metadata fetch",
-			logging.KeyErr, err, "game_id", gameID, logging.Cat(logging.CategoryDB))
-		return
-	}
-	if !descriptionIsNull {
-		return // already has metadata
-	}
-	if rc == nil {
-		slog.WarnContext(ctx, "sync: river client unavailable, skipping immediate metadata fetch", "game_id", gameID)
-		return
-	}
-	if _, err := rc.Insert(ctx, MetadataFetchArgs{GameID: gameID}, nil); err != nil {
-		slog.WarnContext(ctx, "sync: enqueue immediate metadata fetch failed", logging.KeyErr, err, "game_id", gameID)
-	}
 }

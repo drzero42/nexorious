@@ -1,8 +1,15 @@
 // Package igdbgame owns the games row of an IGDB game (ADR 0011): it is the
-// only code that inserts, updates or deletes a games row. The API, Import,
-// the metadata refresh, the External game module and the scheduler call it.
-// It imports none of internal/joblifecycle, internal/worker/tasks or
-// internal/api.
+// only non-test code that inserts, updates or deletes a games row. The API,
+// Import, the metadata refresh, the External game module and the scheduler
+// call it. It imports none of internal/joblifecycle, internal/worker/tasks or
+// internal/api. guard_test.go enforces both rules.
+//
+// Fetch asks IGDB and saves the cover; Insert and Write put what it fetched
+// in the row, so the metadata refresh can write inside its item's
+// transaction. EnsureWithMetadata is Import's path: it completes a missing
+// row or a stub from IGDB, or keeps a stub when IGDB fails, with the
+// immediate fetch queued (QueueFetch, run by FetchWorker) when the failure
+// may pass.
 //
 // A row is either a stub, the IGDB id and a title, or the full row mapped
 // from IGDB metadata. Its rules:
@@ -13,7 +20,8 @@
 //   - igdb_slug is NULL when IGDB gives none.
 //   - cover_art_url holds IGDB's remote URL until a download succeeds, then
 //     the cover's local path (igdb.CoverArtPath). It is NULL when IGDB has no
-//     cover for the game.
+//     cover for the game. Fetch downloads the cover when the stored value is
+//     not the local path of the current cover.
 //   - An existing row is never overwritten by an insert: EnsureStub and
 //     Insert leave it alone, and only Write updates it.
 package igdbgame
@@ -49,38 +57,33 @@ func EnsureStub(ctx context.Context, db bun.IDB, id int32, title string) error {
 	return nil
 }
 
-// Insert inserts the full row mapped from md and reports whether it did. An
-// existing row is left alone. The row takes IGDB's remote cover URL; the
-// caller records a downloaded cover with SetLocalCover.
-func Insert(ctx context.Context, db bun.IDB, md *igdb.GameMetadata) (bool, error) {
-	res, err := db.NewInsert().Model(toRow(md)).On("CONFLICT (id) DO NOTHING").Exec(ctx)
+// Insert inserts the full row mapped from f and reports whether it did. An
+// existing row is left alone.
+func Insert(ctx context.Context, db bun.IDB, f Fetched) (bool, error) {
+	res, err := db.NewInsert().Model(toRow(f)).On("CONFLICT (id) DO NOTHING").Exec(ctx)
 	if err != nil {
-		return false, fmt.Errorf("insert game %d: %w", md.IgdbID, err)
+		return false, fmt.Errorf("insert game %d: %w", f.Metadata.IgdbID, err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return false, fmt.Errorf("insert game %d: %w", md.IgdbID, err)
+		return false, fmt.Errorf("insert game %d: %w", f.Metadata.IgdbID, err)
 	}
 	return n > 0, nil
 }
 
-// Write updates the row of id with md, on db, usually the caller's
-// transaction, and reports whether the row exists. The cover keeps its local
-// path when that is the path of md's cover; otherwise it becomes md's remote
-// URL, or NULL when md has none.
-func Write(ctx context.Context, db bun.IDB, id int32, md *igdb.GameMetadata) (bool, error) {
-	row := toRow(md)
+// Write updates the row of id with f, on db, usually the caller's
+// transaction, and reports whether the row exists. Unless f saved the cover,
+// the cover keeps its local path when that is the path of f's cover;
+// otherwise it becomes the remote URL, or NULL when IGDB has none.
+func Write(ctx context.Context, db bun.IDB, id int32, f Fetched) (bool, error) {
+	row := toRow(f)
 	row.ID = id
-	var localCover *string
-	if md.CoverImageID != "" {
-		p := igdb.CoverArtPath(md.CoverImageID)
-		localCover = &p
+	q := db.NewUpdate().Model(row).ExcludeColumn("id", "created_at", "game_metadata")
+	if md := f.Metadata; !f.CoverSaved && md.CoverImageID != "" {
+		q = q.Value("cover_art_url", "CASE WHEN cover_art_url = ? THEN cover_art_url ELSE ? END",
+			igdb.CoverArtPath(md.CoverImageID), md.CoverArtURL)
 	}
-	res, err := db.NewUpdate().Model(row).
-		ExcludeColumn("id", "created_at", "game_metadata").
-		Value("cover_art_url", "CASE WHEN cover_art_url = ? THEN cover_art_url ELSE ? END", localCover, md.CoverArtURL).
-		WherePK().
-		Exec(ctx)
+	res, err := q.WherePK().Exec(ctx)
 	if err != nil {
 		return false, fmt.Errorf("write game %d: %w", id, err)
 	}
@@ -89,17 +92,6 @@ func Write(ctx context.Context, db bun.IDB, id int32, md *igdb.GameMetadata) (bo
 		return false, fmt.Errorf("write game %d: %w", id, err)
 	}
 	return n > 0, nil
-}
-
-// SetLocalCover records that the cover with imageID was downloaded for the
-// row of id: cover_art_url becomes its local path.
-func SetLocalCover(ctx context.Context, db bun.IDB, id int32, imageID string) error {
-	if _, err := db.NewRaw(
-		`UPDATE games SET cover_art_url = ? WHERE id = ?`, igdb.CoverArtPath(imageID), id,
-	).Exec(ctx); err != nil {
-		return fmt.Errorf("set local cover of game %d: %w", id, err)
-	}
-	return nil
 }
 
 // DeleteUnreferenced deletes the rows that neither a user game nor an External
@@ -123,8 +115,10 @@ func DeleteUnreferenced(ctx context.Context, db bun.IDB) (int64, error) {
 	return n, nil
 }
 
-// toRow maps md to a full games row with IGDB's remote cover URL.
-func toRow(md *igdb.GameMetadata) *models.Game {
+// toRow maps f to a full games row: its cover is the local path when f saved
+// it, else IGDB's remote URL.
+func toRow(f Fetched) *models.Game {
+	md := f.Metadata
 	now := time.Now().UTC()
 	row := &models.Game{
 		ID:                         int32(md.IgdbID), //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
@@ -149,6 +143,10 @@ func toRow(md *igdb.GameMetadata) *models.Game {
 	}
 	if md.IgdbSlug != "" {
 		row.IgdbSlug = &md.IgdbSlug
+	}
+	if f.CoverSaved {
+		p := igdb.CoverArtPath(md.CoverImageID)
+		row.CoverArtUrl = &p
 	}
 	if md.ReleaseDate != nil {
 		if t, err := time.Parse("2006-01-02", *md.ReleaseDate); err == nil {

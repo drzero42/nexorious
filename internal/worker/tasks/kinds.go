@@ -1,5 +1,7 @@
 package tasks
 
+import "github.com/drzero42/nexorious/internal/igdbgame"
+
 // PerItemJobKinds returns the River job kinds for high-fan-out per-item workers —
 // one job per game or import row. Their successful completions are logged at Debug
 // by logging.WorkerMiddleware so a large sync/import doesn't emit thousands of INFO
@@ -12,7 +14,7 @@ func PerItemJobKinds() []string {
 		MetadataRefreshItemArgs{}.Kind(),
 		StoreLinkRefreshItemArgs{}.Kind(),
 		ImportItemArgs{}.Kind(),
-		MetadataFetchArgs{}.Kind(),
+		igdbgame.FetchArgs{}.Kind(),
 		ImportMatchArgs{}.Kind(),
 		ImportFinalizeArgs{}.Kind(),
 	}

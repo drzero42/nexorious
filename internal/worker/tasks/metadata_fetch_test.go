@@ -9,12 +9,12 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/drzero42/nexorious/internal/config"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	igdbsvc "github.com/drzero42/nexorious/internal/services/igdb"
-	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
-func TestMetadataFetchWorker_Success(t *testing.T) {
+func TestFetchWorker_Success(t *testing.T) {
 	truncateAllTables(t)
 	// Bare game row: title set, description NULL (as created by sync Stage 2/3).
 	insertTestGame(t, 3001, "Old Title", time.Now().Add(-24*time.Hour))
@@ -25,10 +25,10 @@ func TestMetadataFetchWorker_Success(t *testing.T) {
 	defer srv.Close()
 	igdbClient := newTestIGDBClient(t, srv)
 
-	w := &tasks.MetadataFetchWorker{DB: testDB, IGDBClient: igdbClient, StoragePath: t.TempDir()}
-	job := &river.Job[tasks.MetadataFetchArgs]{
+	w := &igdbgame.FetchWorker{DB: testDB, IGDBClient: igdbClient, StoragePath: t.TempDir()}
+	job := &river.Job[igdbgame.FetchArgs]{
 		JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 3},
-		Args:   tasks.MetadataFetchArgs{GameID: 3001},
+		Args:   igdbgame.FetchArgs{GameID: 3001},
 	}
 	if err := w.Work(context.Background(), job); err != nil {
 		t.Fatalf("expected nil, got %v", err)
@@ -46,15 +46,15 @@ func TestMetadataFetchWorker_Success(t *testing.T) {
 	}
 }
 
-func TestMetadataFetchWorker_IGDBNotConfigured(t *testing.T) {
+func TestFetchWorker_IGDBNotConfigured(t *testing.T) {
 	truncateAllTables(t)
 	insertTestGame(t, 3005, "Untouched", time.Now().Add(-24*time.Hour))
 
 	unconfigured := igdbsvc.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100))
-	w := &tasks.MetadataFetchWorker{DB: testDB, IGDBClient: unconfigured, StoragePath: t.TempDir()}
-	job := &river.Job[tasks.MetadataFetchArgs]{
+	w := &igdbgame.FetchWorker{DB: testDB, IGDBClient: unconfigured, StoragePath: t.TempDir()}
+	job := &river.Job[igdbgame.FetchArgs]{
 		JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 3},
-		Args:   tasks.MetadataFetchArgs{GameID: 3005},
+		Args:   igdbgame.FetchArgs{GameID: 3005},
 	}
 	// Returns nil (no retry) and leaves the game untouched.
 	if err := w.Work(context.Background(), job); err != nil {
@@ -68,7 +68,7 @@ func TestMetadataFetchWorker_IGDBNotConfigured(t *testing.T) {
 	}
 }
 
-func TestMetadataFetchWorker_RetriesThenGivesUp(t *testing.T) {
+func TestFetchWorker_RetriesThenGivesUp(t *testing.T) {
 	truncateAllTables(t)
 	insertTestGame(t, 3010, "Not In IGDB", time.Now().Add(-24*time.Hour))
 
@@ -76,21 +76,21 @@ func TestMetadataFetchWorker_RetriesThenGivesUp(t *testing.T) {
 	srv := igdbTestServer(t, `[]`)
 	defer srv.Close()
 	igdbClient := newTestIGDBClient(t, srv)
-	w := &tasks.MetadataFetchWorker{DB: testDB, IGDBClient: igdbClient, StoragePath: t.TempDir()}
+	w := &igdbgame.FetchWorker{DB: testDB, IGDBClient: igdbClient, StoragePath: t.TempDir()}
 
 	// Non-final attempt → returns an error so River retries.
-	nonFinal := &river.Job[tasks.MetadataFetchArgs]{
+	nonFinal := &river.Job[igdbgame.FetchArgs]{
 		JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 3},
-		Args:   tasks.MetadataFetchArgs{GameID: 3010},
+		Args:   igdbgame.FetchArgs{GameID: 3010},
 	}
 	if err := w.Work(context.Background(), nonFinal); err == nil {
 		t.Error("non-final attempt: want error (so River retries), got nil")
 	}
 
 	// Final attempt → logs at error and returns nil (no further retry, no noise).
-	final := &river.Job[tasks.MetadataFetchArgs]{
+	final := &river.Job[igdbgame.FetchArgs]{
 		JobRow: &rivertype.JobRow{Attempt: 3, MaxAttempts: 3},
-		Args:   tasks.MetadataFetchArgs{GameID: 3010},
+		Args:   igdbgame.FetchArgs{GameID: 3010},
 	}
 	if err := w.Work(context.Background(), final); err != nil {
 		t.Errorf("final attempt: want nil, got %v", err)

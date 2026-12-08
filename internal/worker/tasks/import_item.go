@@ -10,11 +10,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -63,6 +65,9 @@ type ImportItemWorker struct {
 	LC          *joblifecycle.Module
 	IGDBClient  *igdb.Client
 	StoragePath string
+	// RiverClient queues the immediate metadata fetch of a stub, which is
+	// not Job work.
+	RiverClient *river.Client[pgx.Tx]
 }
 
 // importGameData is the parsed shape inside JobItem.SourceMetadata.data (v2.0).
@@ -160,10 +165,9 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 		return fail("missing igdb_id")
 	}
 
-	// Re-hydrate the game from IGDB by id. On an IGDB failure ensureGameRow
-	// inserts a minimal id+title row so user data is kept; a later metadata
-	// refresh fills in the rest.
-	if err := ensureGameRow(ctx, w.DB, w.IGDBClient, w.StoragePath, gd.IGDBID, gd.Title); err != nil {
+	// Re-hydrate the game from IGDB by id. On an IGDB failure a minimal
+	// id+title stub keeps the user data, and its immediate fetch is queued.
+	if err := igdbgame.EnsureWithMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, w.RiverClient, gd.IGDBID, gd.Title); err != nil {
 		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "ensure game row", err)
 	}
 

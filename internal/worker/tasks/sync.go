@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -787,7 +788,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 	// work, inserted after the commit. Checked here so an instance without
 	// IGDB does not queue a no-op per game.
 	if w.IGDBClient.Configured() {
-		EnqueueImmediateMetadataFetch(ctx, w.DB, w.RiverClient, lw.IGDBID)
+		igdbgame.QueueFetch(ctx, w.DB, w.RiverClient, lw.IGDBID)
 	}
 	return nil
 }

@@ -475,6 +475,41 @@ func TestImportFromIGDB_LeavesExistingRowAlone(t *testing.T) {
 	}
 }
 
+// TestImportFromIGDB_AcceptsLegacyCoverFlag verifies a client that still
+// sends download_cover_art keeps working; the field is ignored (#1678).
+func TestImportFromIGDB_AcceptsLegacyCoverFlag(t *testing.T) {
+	truncateAllTables(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/games":
+			_, _ = w.Write([]byte(`[{"id":12345,"name":"IGDB Title","summary":"IGDB summary"}]`))
+		case "/game_time_to_beats":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+
+	insertAuthTestUser(t, testDB, "u-igdb-legacy", "igdblegacyuser", "pass123", true, false)
+	token := loginAndGetToken(t, e, "igdblegacyuser", "pass123")
+
+	rec := postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345, "download_cover_art": false}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var game models.Game
+	if err := testDB.NewSelect().Model(&game).Where("id = ?", 12345).Scan(context.Background()); err != nil {
+		t.Fatalf("load game: %v", err)
+	}
+	if game.Title != "IGDB Title" {
+		t.Errorf("title = %q, want IGDB's", game.Title)
+	}
+}
+
 // TestImportFromIGDB_FillsInStub verifies adding by hand a game whose row is
 // a title-only stub (from an Import or a sync) fills the row in from IGDB.
 func TestImportFromIGDB_FillsInStub(t *testing.T) {

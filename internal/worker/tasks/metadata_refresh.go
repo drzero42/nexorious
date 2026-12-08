@@ -283,7 +283,17 @@ func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[Met
 		return fail(jobfailure.IGDBNotConfiguredItem)
 	}
 
-	md, err := fetchMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, sourceMeta.GameID)
+	// A game the daily cleanup removed is not worth an IGDB call.
+	var exists bool
+	if err := w.DB.NewRaw(`SELECT EXISTS (SELECT 1 FROM games WHERE id = ?)`, sourceMeta.GameID).Scan(ctx, &exists); err != nil {
+		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "load game", err)
+	}
+	if !exists {
+		failure, _ := metadataFailure(errGameGone)
+		return fail(failure)
+	}
+
+	f, err := igdbgame.Fetch(ctx, w.DB, w.IGDBClient, w.StoragePath, sourceMeta.GameID)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -301,7 +311,7 @@ func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[Met
 	err = w.LC.EndItem(ctx, item.ID, job.ID, joblifecycle.ItemResult{
 		Status: models.JobItemStatusCompleted,
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-			exists, err := igdbgame.Write(ctx, tx, sourceMeta.GameID, md)
+			exists, err := igdbgame.Write(ctx, tx, sourceMeta.GameID, f)
 			if err != nil {
 				return nil, err
 			}
@@ -340,61 +350,4 @@ func metadataFailure(err error) (jobfailure.Reason, bool) {
 		}
 	}
 	return jobfailure.Raw(err.Error()), false
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-// fetchAndStoreMetadata fetches fresh IGDB metadata for a single game and writes
-// it to the games row, including cover art (cover-art failure is non-fatal).
-// It is the fire-and-forget MetadataFetchWorker's path; the refresh item worker
-// calls fetchMetadata and writes the row inside its item's transition. The
-// caller must verify IGDB is configured before calling.
-func fetchAndStoreMetadata(ctx context.Context, db *bun.DB, igdbClient *igdbsvc.Client, storagePath string, gameID int32) error {
-	md, err := fetchMetadata(ctx, db, igdbClient, storagePath, gameID)
-	if err != nil {
-		return err
-	}
-	if _, err := igdbgame.Write(ctx, db, gameID, md); err != nil {
-		return err
-	}
-	return nil
-}
-
-// fetchMetadata loads the game, fetches its metadata from IGDB and saves its
-// cover art (a progress write: safe to repeat, it does not record an
-// outcome). A game row that does not exist is errGameGone.
-func fetchMetadata(ctx context.Context, db *bun.DB, igdbClient *igdbsvc.Client, storagePath string, gameID int32) (*igdbsvc.GameMetadata, error) {
-	// Load the current games row; cover_art_url drives the cover re-download decision.
-	var game struct {
-		ID          int32   `bun:"id"`
-		Title       string  `bun:"title"`
-		CoverArtUrl *string `bun:"cover_art_url"`
-	}
-	if err := db.NewRaw(
-		`SELECT id, title, cover_art_url FROM games WHERE id = ?`, gameID,
-	).Scan(ctx, &game); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, errGameGone
-		}
-		return nil, fmt.Errorf("load game: %w", err)
-	}
-
-	md, err := igdbClient.FetchFullMetadata(ctx, int(gameID))
-	if err != nil {
-		return nil, err
-	}
-
-	// Cover art (non-fatal). The local path is recorded before the metadata
-	// write, which keeps it because it is the path of md's cover.
-	if md.CoverImageID != "" {
-		if game.CoverArtUrl == nil || *game.CoverArtUrl != igdbsvc.CoverArtPath(md.CoverImageID) {
-			if _, err := igdbClient.DownloadCoverArt(ctx, md.CoverImageID, storagePath); err != nil {
-				slog.WarnContext(ctx, "metadata fetch: cover art download failed",
-					"game_id", game.ID, "image_id", md.CoverImageID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
-			} else if err := igdbgame.SetLocalCover(ctx, db, game.ID, md.CoverImageID); err != nil {
-				slog.WarnContext(ctx, "metadata fetch: update cover_art_url failed", logging.KeyErr, err, "game_id", game.ID, logging.Cat(logging.CategoryDB))
-			}
-		}
-	}
-	return md, nil
 }

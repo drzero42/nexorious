@@ -13,6 +13,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -116,7 +117,7 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to rematch external game")
 	}
 
-	tasks.EnqueueImmediateMetadataFetch(ctx, h.db, h.riverClient, int32(body.IGDBID)) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+	igdbgame.QueueFetch(ctx, h.db, h.riverClient, int32(body.IGDBID)) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 	return c.NoContent(http.StatusNoContent)
 }
 
@@ -240,7 +241,7 @@ func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to unskip game")
 	}
 	if wrote != nil {
-		tasks.EnqueueImmediateMetadataFetch(ctx, h.db, h.riverClient, *wrote)
+		igdbgame.QueueFetch(ctx, h.db, h.riverClient, *wrote)
 	}
 	return c.NoContent(http.StatusNoContent)
 }

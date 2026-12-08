@@ -27,7 +27,7 @@ func TestInsert_MapsMetadata(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
-	inserted, err := Insert(ctx, testDB, witcher())
+	inserted, err := Insert(ctx, testDB, Fetched{Metadata: witcher()})
 	if err != nil || !inserted {
 		t.Fatalf("Insert = %v, %v; want true, nil", inserted, err)
 	}
@@ -56,7 +56,7 @@ func TestInsert_MapsMetadata(t *testing.T) {
 // empty slug is not stored as "".
 func TestInsert_MinimalMetadataLeavesColumnsNull(t *testing.T) {
 	truncateAllTables(t)
-	if _, err := Insert(context.Background(), testDB, &igdb.GameMetadata{IgdbID: 42, Title: "Minimal", ReleaseDate: ptr("not-a-date")}); err != nil {
+	if _, err := Insert(context.Background(), testDB, Fetched{Metadata: &igdb.GameMetadata{IgdbID: 42, Title: "Minimal", ReleaseDate: ptr("not-a-date")}}); err != nil {
 		t.Fatal(err)
 	}
 	g := loadGame(t, 42)
@@ -74,7 +74,7 @@ func TestInsertAndEnsureStub_LeaveExistingRowAlone(t *testing.T) {
 	if err := EnsureStub(ctx, testDB, 1942, "Stub title"); err != nil {
 		t.Fatal(err)
 	}
-	inserted, err := Insert(ctx, testDB, witcher())
+	inserted, err := Insert(ctx, testDB, Fetched{Metadata: witcher()})
 	if err != nil || inserted {
 		t.Fatalf("Insert over a stub = %v, %v; want false, nil", inserted, err)
 	}
@@ -98,7 +98,7 @@ func TestWrite_UpdatesRowAndRewritesCommaJoinedPlatforms(t *testing.T) {
 
 	md := witcher()
 	md.IgdbSlug = ""
-	exists, err := Write(ctx, testDB, 1942, md)
+	exists, err := Write(ctx, testDB, 1942, Fetched{Metadata: md})
 	if err != nil || !exists {
 		t.Fatalf("Write = %v, %v; want true, nil", exists, err)
 	}
@@ -116,7 +116,7 @@ func TestWrite_UpdatesRowAndRewritesCommaJoinedPlatforms(t *testing.T) {
 
 func TestWrite_GoneRow(t *testing.T) {
 	truncateAllTables(t)
-	exists, err := Write(context.Background(), testDB, 1942, witcher())
+	exists, err := Write(context.Background(), testDB, 1942, Fetched{Metadata: witcher()})
 	if err != nil || exists {
 		t.Fatalf("Write on a missing row = %v, %v; want false, nil", exists, err)
 	}
@@ -133,14 +133,17 @@ func TestWrite_Cover(t *testing.T) {
 		name    string
 		stored  *string
 		noCover bool
+		saved   bool
 		want    *string
 	}{
-		{"stub takes the remote URL", nil, false, &remote},
-		{"remote stays remote", &remote, false, &remote},
-		{"local path of the current cover is kept", &local, false, &local},
-		{"local path of an old cover becomes the remote URL", &oldLocal, false, &remote},
-		{"no cover from IGDB clears a local path", &local, true, nil},
-		{"no cover from IGDB clears a remote URL", &remote, true, nil},
+		{"stub takes the remote URL", nil, false, false, &remote},
+		{"remote stays remote", &remote, false, false, &remote},
+		{"local path of the current cover is kept", &local, false, false, &local},
+		{"local path of an old cover becomes the remote URL", &oldLocal, false, false, &remote},
+		{"no cover from IGDB clears a local path", &local, true, false, nil},
+		{"no cover from IGDB clears a remote URL", &remote, true, false, nil},
+		{"a saved cover takes the local path", &remote, false, true, &local},
+		{"a saved cover replaces an old local path", &oldLocal, false, true, &local},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -154,7 +157,7 @@ func TestWrite_Cover(t *testing.T) {
 			if tc.noCover {
 				md.CoverArtURL, md.CoverImageID = nil, ""
 			}
-			if _, err := Write(ctx, testDB, 1942, md); err != nil {
+			if _, err := Write(ctx, testDB, 1942, Fetched{Metadata: md, CoverSaved: tc.saved}); err != nil {
 				t.Fatal(err)
 			}
 			got := loadGame(t, 1942).CoverArtUrl
@@ -165,13 +168,9 @@ func TestWrite_Cover(t *testing.T) {
 	}
 }
 
-func TestSetLocalCover(t *testing.T) {
+func TestInsert_SavedCoverTakesLocalPath(t *testing.T) {
 	truncateAllTables(t)
-	ctx := context.Background()
-	if _, err := Insert(ctx, testDB, witcher()); err != nil {
-		t.Fatal(err)
-	}
-	if err := SetLocalCover(ctx, testDB, 1942, "co1wyy"); err != nil {
+	if _, err := Insert(context.Background(), testDB, Fetched{Metadata: witcher(), CoverSaved: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := loadGame(t, 1942).CoverArtUrl; got == nil || *got != igdb.CoverArtPath("co1wyy") {

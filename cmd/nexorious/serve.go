@@ -26,6 +26,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/crypto"
 	nexdb "github.com/drzero42/nexorious/internal/db"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	maint "github.com/drzero42/nexorious/internal/middleware"
@@ -269,7 +270,8 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	updateClient := updatecheck.NewClient()
 
 	workers := river.NewWorkers()
-	river.AddWorker(workers, &tasks.ImportItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
+	importItemWorker := &tasks.ImportItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath}
+	river.AddWorker(workers, importItemWorker)
 	river.AddWorker(workers, &tasks.ExportJSONWorker{DB: db, LC: lifecycle, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &tasks.ExportCSVWorker{DB: db, LC: lifecycle, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &joblifecycle.EffectsWorker{Module: lifecycle})
@@ -278,12 +280,13 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, igdbMatchWorker)
 	river.AddWorker(workers, userGameWorker)
 	river.AddWorker(workers, importMatchWorker)
-	river.AddWorker(workers, &tasks.ImportFinalizeWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
+	importFinalizeWorker := &tasks.ImportFinalizeWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath}
+	river.AddWorker(workers, importFinalizeWorker)
 	river.AddWorker(workers, metaDispatchWorker)
 	river.AddWorker(workers, storeLinkDispatchWorker)
 	river.AddWorker(workers, storeLinkItemWorker)
 	river.AddWorker(workers, &tasks.MetadataRefreshItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
-	river.AddWorker(workers, &tasks.MetadataFetchWorker{DB: db, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
+	river.AddWorker(workers, &igdbgame.FetchWorker{DB: db, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &scheduler.CleanupOldJobsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CleanupExportsWorker{DB: db, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &scheduler.CleanupUnreferencedGamesWorker{DB: db})
@@ -315,9 +318,11 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	}
 	notify.SetRiverClient(riverClient)
 
-	// The write stage inserts the immediate metadata fetch, which is not Job
-	// work, through the working client.
+	// The write stage and the Import workers insert the immediate metadata
+	// fetch, which is not Job work, through the working client.
 	userGameWorker.RiverClient = riverClient
+	importItemWorker.RiverClient = riverClient
+	importFinalizeWorker.RiverClient = riverClient
 
 	// -------------------------------------------------------------------------
 	// HTTP server

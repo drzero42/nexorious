@@ -671,10 +671,11 @@ describe('games.ts', () => {
     it('imports game from IGDB', async () => {
       server.use(
         http.post(`${API_URL}/games/igdb-import`, async ({ request }) => {
-          const body = (await request.json()) as { igdb_id: number };
+          const body = (await request.json()) as Record<string, unknown>;
           const url = new URL(request.url);
-          expect(body.igdb_id).toBe(54321);
-          expect(url.searchParams.get('download_cover_art')).toBe('true');
+          // The server decides whether to download the cover (#1678).
+          expect(body).toEqual({ igdb_id: 54321 });
+          expect(url.searchParams.has('download_cover_art')).toBe(false);
 
           return HttpResponse.json(mockGameApi);
         }),
@@ -684,19 +685,6 @@ describe('games.ts', () => {
 
       expect(result.id).toBe(12345);
       expect(result.title).toBe('Test Game');
-    });
-
-    it('respects downloadCoverArt parameter', async () => {
-      server.use(
-        http.post(`${API_URL}/games/igdb-import`, ({ request }) => {
-          const url = new URL(request.url);
-          expect(url.searchParams.get('download_cover_art')).toBe('false');
-
-          return HttpResponse.json(mockGameApi);
-        }),
-      );
-
-      await importFromIGDB(54321 as GameId, false);
     });
   });
 
