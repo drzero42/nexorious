@@ -1019,12 +1019,14 @@ func TestDispatchSync_RemovedGames_WritesSyncChange(t *testing.T) {
 }
 
 // Only Steam's incomplete library is shown with Steam's text, and only
-// Humble Bundle's changed site with Humble's: another storefront's fails the
-// sync with its message and no code.
+// Humble Bundle's changed site with Humble's, and only Epic's rate limiting
+// with Epic's: another storefront's fails the sync with its message and no
+// code.
 func TestDispatchSync_FetchFailureCodes(t *testing.T) {
 	ctx := context.Background()
 	incomplete := &storefrontadapter.IncompleteLibraryError{Message: "incomplete library"}
 	siteChanged := fmt.Errorf("site changed: %w", storefrontadapter.ErrSiteChanged)
+	rateLimited := fmt.Errorf("rate limited: %w", storefrontadapter.ErrRateLimited)
 	for _, tc := range []struct {
 		storefront string
 		err        error
@@ -1034,6 +1036,8 @@ func TestDispatchSync_FetchFailureCodes(t *testing.T) {
 		{"gog", incomplete, ""},
 		{"humble-bundle", siteChanged, jobfailure.HumbleSiteChanged.ID()},
 		{"gog", siteChanged, ""},
+		{"epic-games-store", rateLimited, jobfailure.EpicRateLimited.ID()},
+		{"gog", rateLimited, ""},
 	} {
 		t.Run(tc.storefront+" "+tc.err.Error(), func(t *testing.T) {
 			truncateAllTables(t)

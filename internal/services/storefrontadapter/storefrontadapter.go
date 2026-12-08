@@ -40,6 +40,10 @@ var ErrCredentials = errors.New("credentials error")
 // adapter is updated.
 var ErrSiteChanged = errors.New("the storefront's site has changed")
 
+// ErrRateLimited is wrapped by an adapter when the storefront kept refusing
+// its requests as too many after every retry the adapter makes.
+var ErrRateLimited = errors.New("the storefront is rate-limiting the sync")
+
 // IncompleteLibraryError indicates that a storefront returned a library that
 // cannot safely be treated as complete. Message explains how to retry.
 type IncompleteLibraryError struct {

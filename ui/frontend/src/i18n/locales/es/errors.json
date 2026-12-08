@@ -120,6 +120,7 @@
   "storefront_credentials_rejected": "La tienda no aceptó el inicio de sesión guardado. Vuelve a conectar la tienda.",
   "steam_library_incomplete": "Steam devolvió una biblioteca incompleta. Comprueba que los detalles de los juegos de tu perfil de Steam sean públicos y vuelve a intentarlo.",
   "humble_site_changed": "Humble Bundle cambió su sitio web y Nexorious ya no puede leer tu biblioteca. La sincronización volverá a funcionar cuando se actualice Nexorious.",
+  "epic_rate_limited": "Epic Games Store siguió limitando las solicitudes de Nexorious mientras leía tu biblioteca, así que esta sincronización se detuvo. Su progreso se conserva: la próxima sincronización continúa donde se detuvo esta.",
   "empty_library_fetch_one": "La tienda devolvió una biblioteca vacía mientras se conoce {{count}} juego, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
   "empty_library_fetch_many": "La tienda devolvió una biblioteca vacía mientras se conocen {{count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
   "empty_library_fetch_other": "La tienda devolvió una biblioteca vacía mientras se conocen {{count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",

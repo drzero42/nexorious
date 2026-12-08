@@ -101,8 +101,8 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		return fmt.Errorf("epic: restore snapshot: %w", err)
 	}
 
-	// Per docs/sync.md § Epic, the adapter chunks the client's single big
-	// batch into batches of ≤10 before invoking the outer onBatch.
+	// Per docs/sync.md § Epic, the adapter chunks the library the session
+	// returns into batches of ≤10 before invoking the outer onBatch.
 	chunkSize := batchSize
 	if chunkSize <= 0 || chunkSize > 10 {
 		chunkSize = 10
@@ -139,7 +139,10 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	// This reads the snapshot, not the classification, so a reworded refusal
 	// line cannot make us save a capture that lost it.
 	newSnapshot, captureErr := sess.CaptureSnapshot()
-	if captureErr != nil {
+	if errors.Is(fetchErr, errSnapshotTainted) {
+		// GetLibrary logged why; the session still holds placeholder
+		// metadata, which must never be stored.
+	} else if captureErr != nil {
 		slog.WarnContext(ctx, "epic: capture snapshot failed; stored sign-in kept",
 			logging.KeySource, epicSource, logging.KeyErr, captureErr,
 			logging.Cat(logging.CategoryExternalAPI))

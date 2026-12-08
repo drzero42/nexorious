@@ -61,6 +61,14 @@ const sessionPrefix = "session-"
 // files.
 type session struct {
 	dir string // XDG_CONFIG_HOME for legendary
+
+	// run runs legendary; runLegendary, or a fake in tests.
+	run func(ctx context.Context, subcommand string, args ...string) (stdout, stderr []byte, err error)
+	// rateLimitWaits and rateLimitRetries bound the retries of runs Epic
+	// rate-limits (runRetryingRateLimit); rateLimitRetries is what is left of
+	// the sync's budget.
+	rateLimitWaits   []time.Duration
+	rateLimitRetries int
 }
 
 // openSession creates a fresh, empty session directory under workDir.
@@ -75,7 +83,9 @@ func (c *Client) openSession() (*session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("epic: create session dir: %w", err)
 	}
-	return &session{dir: dir}, nil
+	s := &session{dir: dir, rateLimitWaits: defaultRateLimitWaits, rateLimitRetries: defaultRateLimitRetries}
+	s.run = s.runLegendary
+	return s, nil
 }
 
 // Close removes the session directory and every file legendary wrote in it.
@@ -178,15 +188,14 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 	return info, snapshot, nil
 }
 
-// GetLibrary runs `legendary list --json`, parses the output, skips DLC entries,
-// and streams results to onBatch. The caller is responsible for restoring the
-// snapshot before calling this method and capturing it afterward.
+// GetLibrary lists the library with legendary (listLibrary: one or more runs
+// of `legendary list --json`), parses the output, skips DLC entries, and
+// streams results to onBatch. The caller is responsible for restoring the
+// snapshot before calling this method and capturing it afterward, and must
+// not store the capture when the error is errSnapshotTainted.
 func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error {
-	out, _, err := s.runLegendary(ctx, "list", "--json")
+	out, err := s.listLibrary(ctx)
 	if err != nil {
-		if isSignInRefused(err) {
-			return ErrAuthFailed
-		}
 		return err
 	}
 
