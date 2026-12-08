@@ -18,6 +18,6 @@ The module holds the row's rules in one place:
 
 ## Consequences
 
-- Adding a game by hand whose row already exists leaves the row alone and returns it, without asking IGDB.
+- Adding a game by hand whose row already has metadata leaves the row alone and returns it, without asking IGDB. A stub is filled in from IGDB.
 - Adding a game by hand needs IGDB: when IGDB is not configured or the fetch fails, the request fails and writes nothing. Only an Import falls back to a stub, because only an Import has a title for it.
 - Reads stay outside the module.

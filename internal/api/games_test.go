@@ -475,6 +475,53 @@ func TestImportFromIGDB_LeavesExistingRowAlone(t *testing.T) {
 	}
 }
 
+// TestImportFromIGDB_FillsInStub verifies adding by hand a game whose row is
+// a title-only stub (from an Import or a sync) fills the row in from IGDB.
+func TestImportFromIGDB_FillsInStub(t *testing.T) {
+	truncateAllTables(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/games":
+			_, _ = w.Write([]byte(`[{"id":12345,"name":"IGDB Title","summary":"IGDB summary","slug":"igdb-title"}]`))
+		case "/game_time_to_beats":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+
+	if _, err := testDB.NewRaw(
+		`INSERT INTO games (id, title, last_updated, created_at) VALUES (12345, 'Storefront Title', now(), now())`,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed stub: %v", err)
+	}
+	insertAuthTestUser(t, testDB, "u-igdb-stub", "igdbstubuser", "pass123", true, false)
+	token := loginAndGetToken(t, e, "igdbstubuser", "pass123")
+
+	rec := postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var game models.Game
+	if err := testDB.NewSelect().Model(&game).Where("id = ?", 12345).Scan(context.Background()); err != nil {
+		t.Fatalf("load game: %v", err)
+	}
+	if game.Title != "IGDB Title" || game.Description == nil || *game.Description != "IGDB summary" {
+		t.Errorf("row = %q/%v, want it filled in from IGDB", game.Title, game.Description)
+	}
+	var got models.Game
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got.Title != "IGDB Title" {
+		t.Errorf("response title = %q, want the filled-in row's", got.Title)
+	}
+}
+
 // TestSearchIGDB_AnnotatesLibraryMembership verifies the search response stamps
 // user_game_id and user_game_is_wishlisted onto candidates that are already in
 // the requesting user's library (issue #856), while leaving other users' library

@@ -306,10 +306,14 @@ func ensureGameRow(ctx context.Context, db *bun.DB, client *igdb.Client, storage
 			if err != nil || !inserted || md.CoverImageID == "" {
 				return err
 			}
+			// The cover is not worth failing the item for: the row keeps
+			// IGDB's remote URL, and the next refresh tries again.
 			if _, err := client.DownloadCoverArt(ctx, md.CoverImageID, storagePath); err != nil {
-				return nil // the row keeps IGDB's remote cover URL
+				slog.WarnContext(ctx, "import: cover art download failed", "game_id", igdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+			} else if err := igdbgame.SetLocalCover(ctx, db, igdbID, md.CoverImageID); err != nil {
+				slog.WarnContext(ctx, "import: record downloaded cover failed", "game_id", igdbID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			}
-			return igdbgame.SetLocalCover(ctx, db, igdbID, md.CoverImageID)
+			return nil
 		}
 	}
 	return igdbgame.EnsureStub(ctx, db, igdbID, title)

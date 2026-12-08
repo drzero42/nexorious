@@ -395,12 +395,15 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	ctx := c.Request().Context()
 	id := int32(req.IgdbID) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 
-	// A game whose row exists is left alone and returned.
-	if game, ok, err := h.loadGame(ctx, id); err != nil {
+	// A game whose row has metadata is left alone and returned; a stub is
+	// filled in.
+	existing, exists, err := h.loadGame(ctx, id)
+	if err != nil {
 		logDBFailure(ctx, slog.LevelError, "games: load game for IGDB import failed", err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create game"})
-	} else if ok {
-		return c.JSON(http.StatusOK, game)
+		return apierror.New(apierror.DatabaseError).InErrorField()
+	}
+	if exists && !igdbgame.IsStub(existing) {
+		return c.JSON(http.StatusOK, existing)
 	}
 
 	md, err := h.igdb.FetchFullMetadata(ctx, req.IgdbID)
@@ -410,13 +413,20 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 
 	// The row is written whether or not the client is still waiting.
 	wctx := context.WithoutCancel(ctx)
-	inserted, err := igdbgame.Insert(wctx, h.db, md)
+	written, inserted := false, false
+	if exists {
+		written, err = igdbgame.Write(wctx, h.db, id, md)
+	}
+	if err == nil && !written {
+		inserted, err = igdbgame.Insert(wctx, h.db, md)
+		written = inserted
+	}
 	if err != nil {
-		logDBWriteError(ctx, "games: create from IGDB failed", err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create game"})
+		logDBWriteError(ctx, "games: create from IGDB failed", err, "game_id", id)
+		return apierror.New(apierror.DatabaseError).InErrorField()
 	}
 	downloadCover := req.DownloadCoverArt == nil || *req.DownloadCoverArt
-	if inserted && downloadCover && md.CoverImageID != "" {
+	if written && downloadCover && md.CoverImageID != "" {
 		if _, err := h.igdb.DownloadCoverArt(ctx, md.CoverImageID, h.cfg.StoragePath); err != nil {
 			slog.WarnContext(ctx, "games: cover art download failed", "game_id", id, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
 		} else if err := igdbgame.SetLocalCover(wctx, h.db, id, md.CoverImageID); err != nil {
@@ -427,7 +437,7 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	game, _, err := h.loadGame(wctx, id)
 	if err != nil {
 		logDBFailure(ctx, slog.LevelError, "games: load created game failed", err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create game"})
+		return apierror.New(apierror.DatabaseError).InErrorField()
 	}
 	if !inserted {
 		return c.JSON(http.StatusOK, game)

@@ -30,6 +30,13 @@ import (
 	"github.com/drzero42/nexorious/internal/services/igdb"
 )
 
+// IsStub reports whether g has no metadata from IGDB yet: a stub, or a row
+// whose fetch has not run. A game IGDB has no summary for counts as one too,
+// which only costs a fetch.
+func IsStub(g *models.Game) bool {
+	return g.Description == nil
+}
+
 // EnsureStub inserts a title-only row for id on db, usually the caller's
 // transaction, and leaves an existing row alone.
 func EnsureStub(ctx context.Context, db bun.IDB, id int32, title string) error {

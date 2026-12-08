@@ -421,10 +421,9 @@ func sweepExportsDir(ctx context.Context, db *bun.DB, dir string) {
 	}
 }
 
-// CleanupUnreferencedGames deletes games that neither a user game nor an
-// External game's match points to (igdbgame.DeleteUnreferenced). A game that
-// gains a reference while it runs fails the delete with a foreign-key
-// violation, and the next run deletes whatever is still unreferenced.
+// CleanupUnreferencedGames runs igdbgame.DeleteUnreferenced and logs the
+// outcome. A foreign-key violation means a game gained a reference while it
+// ran; the next run deletes whatever is still unreferenced.
 func CleanupUnreferencedGames(ctx context.Context, db *bun.DB) {
 	rows, err := igdbgame.DeleteUnreferenced(ctx, db)
 	if isForeignKeyViolation(err) {
