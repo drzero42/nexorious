@@ -128,7 +128,7 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 // fails. It runs before the transaction, so no lock is held while IGDB
 // answers.
 func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string, igdbID int) string {
-	if h.igdbClient == nil || !h.igdbClient.Configured() {
+	if !h.igdbClient.Configured() {
 		return ""
 	}
 	needs, err := externalgame.NeedsGameRow(ctx, h.db, userID, id, igdbID)

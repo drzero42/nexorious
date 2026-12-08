@@ -525,7 +525,7 @@ func (w *IGDBMatchWorker) toWrite(ctx context.Context, rj *river.Job[IGDBMatchAr
 // search matches a game through IGDB: a confident match goes to the write
 // stage, anything else to Pending review.
 func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArgs], item *models.JobItem, eg *models.ExternalGame) error {
-	if w.IGDBClient == nil || !w.IGDBClient.Configured() {
+	if !w.IGDBClient.Configured() {
 		slog.DebugContext(ctx, "igdb_match: no IGDB client configured, marking pending_review", logging.KeyJobItemID, item.ID, "title", eg.Title)
 		return w.toReview(ctx, rj, item.ID, eg.ID, nil, nil)
 	}
@@ -786,7 +786,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 	// Immediate metadata fetch for a game with no description yet: not Job
 	// work, inserted after the commit. Checked here so an instance without
 	// IGDB does not queue a no-op per game.
-	if w.IGDBClient != nil && w.IGDBClient.Configured() {
+	if w.IGDBClient.Configured() {
 		EnqueueImmediateMetadataFetch(ctx, w.DB, w.RiverClient, lw.IGDBID)
 	}
 	return nil

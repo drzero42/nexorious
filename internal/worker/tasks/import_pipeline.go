@@ -78,7 +78,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 		return toFinalize(int(*payload.IGDBID), 1)
 	}
 
-	if w.IGDBClient == nil || !w.IGDBClient.Configured() {
+	if !w.IGDBClient.Configured() {
 		return toReview(nil, nil)
 	}
 
@@ -296,7 +296,7 @@ func ensureGameRow(ctx context.Context, db *bun.DB, client *igdb.Client, storage
 	if db.NewSelect().Model(&existing).Where("id = ?", igdbID).Scan(ctx) == nil {
 		return nil
 	}
-	if client != nil && client.Configured() {
+	if client.Configured() {
 		if md, err := client.FetchFullMetadata(ctx, int(igdbID)); err == nil {
 			g := igdbMetadataToGame(md)
 			if md.CoverImageID != "" {

@@ -58,7 +58,7 @@ func (h *ImportHandler) readUploadFile(c *echo.Context) ([]byte, error) {
 // import requires IGDB for title matching and metadata; displayName names the
 // collection in the error message (e.g. "CSV", "Nexorious", "vglist").
 func (h *ImportHandler) igdbGuard(displayName string) error {
-	if h.igdbClient == nil || !h.igdbClient.Configured() {
+	if !h.igdbClient.Configured() {
 		return apierror.New(apierror.IGDBNeededForImport, apierror.P("source", displayName))
 	}
 	return nil
