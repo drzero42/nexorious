@@ -2,13 +2,13 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v5"
@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/dbutil"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
@@ -392,47 +393,69 @@ func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	}
 
 	ctx := c.Request().Context()
+	id := int32(req.IgdbID) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+
+	// A game whose row has metadata is left alone and returned; a stub is
+	// filled in.
+	existing, exists, err := h.loadGame(ctx, id)
+	if err != nil {
+		logDBFailure(ctx, slog.LevelError, "games: load game for IGDB import failed", err)
+		return apierror.New(apierror.DatabaseError).InErrorField()
+	}
+	if exists && !igdbgame.IsStub(existing) {
+		return c.JSON(http.StatusOK, existing)
+	}
 
 	md, err := h.igdb.FetchFullMetadata(ctx, req.IgdbID)
 	if err != nil {
 		return h.mapIGDBError(c, err)
 	}
 
-	// Check if game already exists by IGDB ID (which is the primary key)
-	var existing models.Game
-	existsErr := h.db.NewSelect().Model(&existing).Where("id = ?", req.IgdbID).Scan(ctx)
-	isNew := existsErr != nil
-
-	game := h.metadataToGame(md)
-
-	// Download cover art
-	downloadCover := req.DownloadCoverArt == nil || *req.DownloadCoverArt
-	if downloadCover && md.CoverArtURL != nil {
-		imageID := extractImageID(*md.CoverArtURL)
-		if imageID != "" {
-			localURL, dlErr := h.igdb.DownloadCoverArt(ctx, imageID, h.cfg.StoragePath)
-			if dlErr == nil && localURL != "" {
-				game.CoverArtUrl = &localURL
-			}
-		}
+	// The row is written whether or not the client is still waiting.
+	wctx := context.WithoutCancel(ctx)
+	written, inserted := false, false
+	if exists {
+		written, err = igdbgame.Write(wctx, h.db, id, md)
 	}
-
-	if isNew {
-		_, err = h.db.NewInsert().Model(game).Exec(context.WithoutCancel(ctx))
-		if err != nil {
-			logDBWriteError(ctx, "games: create from IGDB failed", err)
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create game"})
-		}
-		return c.JSON(http.StatusCreated, game)
+	if err == nil && !written {
+		inserted, err = igdbgame.Insert(wctx, h.db, md)
+		written = inserted
 	}
-
-	game.CreatedAt = existing.CreatedAt
-	_, err = h.db.NewUpdate().Model(game).WherePK().Exec(context.WithoutCancel(ctx))
 	if err != nil {
-		logDBWriteError(ctx, "games: update from IGDB failed", err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update game"})
+		logDBWriteError(ctx, "games: create from IGDB failed", err, "game_id", id)
+		return apierror.New(apierror.DatabaseError).InErrorField()
 	}
-	return c.JSON(http.StatusOK, game)
+	downloadCover := req.DownloadCoverArt == nil || *req.DownloadCoverArt
+	if written && downloadCover && md.CoverImageID != "" {
+		if _, err := h.igdb.DownloadCoverArt(ctx, md.CoverImageID, h.cfg.StoragePath); err != nil {
+			slog.WarnContext(ctx, "games: cover art download failed", "game_id", id, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+		} else if err := igdbgame.SetLocalCover(wctx, h.db, id, md.CoverImageID); err != nil {
+			logDBWriteError(ctx, "games: record downloaded cover failed", err, "game_id", id)
+		}
+	}
+
+	game, _, err := h.loadGame(wctx, id)
+	if err != nil {
+		logDBFailure(ctx, slog.LevelError, "games: load created game failed", err)
+		return apierror.New(apierror.DatabaseError).InErrorField()
+	}
+	if !inserted {
+		return c.JSON(http.StatusOK, game)
+	}
+	return c.JSON(http.StatusCreated, game)
+}
+
+// loadGame loads the games row of id and reports whether it exists.
+func (h *GamesHandler) loadGame(ctx context.Context, id int32) (*models.Game, bool, error) {
+	var game models.Game
+	err := h.db.NewSelect().Model(&game).Where("id = ?", id).Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return &game, true, nil
 }
 
 // startMaintenanceRefresh creates a refresh Job owned by userID with its
@@ -581,56 +604,4 @@ func metadataToCandidate(md igdb.GameMetadata) IGDBGameCandidate {
 		HowlongtobeatExtra:         md.HowlongtobeatExtra,
 		HowlongtobeatCompletionist: md.HowlongtobeatCompletionist,
 	}
-}
-
-func (h *GamesHandler) metadataToGame(md *igdb.GameMetadata) *models.Game {
-	now := time.Now()
-	game := &models.Game{
-		ID:                         int32(md.IgdbID), //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
-		Title:                      md.Title,
-		Description:                md.Description,
-		Genre:                      md.Genre,
-		Developer:                  md.Developer,
-		Publisher:                  md.Publisher,
-		CoverArtUrl:                md.CoverArtURL,
-		RatingAverage:              md.RatingAverage,
-		RatingCount:                md.RatingCount,
-		HowlongtobeatMain:          md.HowlongtobeatMain,
-		HowlongtobeatExtra:         md.HowlongtobeatExtra,
-		HowlongtobeatCompletionist: md.HowlongtobeatCompletionist,
-		IgdbSlug:                   &md.IgdbSlug,
-		GameModes:                  md.GameModes,
-		Themes:                     md.Themes,
-		PlayerPerspectives:         md.PlayerPerspectives,
-		LastUpdated:                now,
-		CreatedAt:                  now,
-	}
-
-	if md.ReleaseDate != nil {
-		t, err := time.Parse("2006-01-02", *md.ReleaseDate)
-		if err == nil {
-			game.ReleaseDate = &t
-		}
-	}
-
-	if len(md.PlatformIDs) > 0 {
-		ids := make([]string, len(md.PlatformIDs))
-		for i, id := range md.PlatformIDs {
-			ids[i] = strconv.Itoa(id)
-		}
-		s := strings.Join(ids, ",")
-		game.IgdbPlatformIds = &s
-	}
-	if len(md.PlatformNames) > 0 {
-		s := strings.Join(md.PlatformNames, ",")
-		game.IgdbPlatformNames = &s
-	}
-
-	return game
-}
-
-func extractImageID(coverURL string) string {
-	parts := strings.Split(coverURL, "/")
-	last := parts[len(parts)-1]
-	return strings.TrimSuffix(last, ".jpg")
 }

@@ -1,6 +1,7 @@
 package externalgame
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
@@ -94,7 +96,9 @@ type RematchRequest struct {
 // outside.
 func (e *Editions) Rematch(ctx context.Context, req RematchRequest) (map[string]LibraryWrite, error) {
 	changed, staying := e.scope(req.OnlyThisEdition)
-	if err := ensureGameRow(ctx, e.tx, int32(req.IGDBID), req.IGDBTitle, e.game.Title); err != nil { //nolint:gosec // an id outside int32 is refused by the match UPDATE below, which takes it unconverted
+	// A stub takes the IGDB title, or the storefront's when the caller has
+	// none (#1455).
+	if err := igdbgame.EnsureStub(ctx, e.tx, int32(req.IGDBID), cmp.Or(req.IGDBTitle, e.game.Title)); err != nil { //nolint:gosec // an id outside int32 is refused by the match UPDATE below, which takes it unconverted
 		return nil, err
 	}
 	if err := e.handOverSharedLinks(ctx, staying); err != nil {

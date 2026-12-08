@@ -1,6 +1,7 @@
 package externalgame
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 )
 
 // Sighting is one game as a storefront listed it at a sync.
@@ -139,7 +141,7 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 	if err != nil || took {
 		return false, err
 	}
-	if err := ensureGameRow(ctx, db, igdbID, igdbTitle, storefrontTitle); err != nil {
+	if err := igdbgame.EnsureStub(ctx, db, igdbID, cmp.Or(igdbTitle, storefrontTitle)); err != nil {
 		return false, err
 	}
 	res, err := db.NewRaw(

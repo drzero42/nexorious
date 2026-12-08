@@ -35,6 +35,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
 
@@ -89,7 +90,10 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	}
 	out.IGDBID = *eg.ResolvedIGDBID
 
-	if err := ensureGameRow(ctx, db, out.IGDBID, "", eg.Title); err != nil {
+	// The stub takes the storefront title until the metadata fetch fills
+	// the row in; external_games.resolved_igdb_id and user_games.game_id
+	// reference it.
+	if err := igdbgame.EnsureStub(ctx, db, out.IGDBID, eg.Title); err != nil {
 		return out, err
 	}
 
@@ -136,24 +140,6 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 		return out, fmt.Errorf("stamp library_written_at: %w", err)
 	}
 	return out, nil
-}
-
-// ensureGameRow inserts a stub games row for igdbID when none exists; the
-// metadata fetch fills it in later. external_games.resolved_igdb_id and
-// user_games.game_id reference it. The stub takes igdbTitle, the IGDB game's
-// title, or storefrontTitle when the caller has no IGDB title ("") (#1455).
-func ensureGameRow(ctx context.Context, db bun.IDB, igdbID int32, igdbTitle, storefrontTitle string) error {
-	title := igdbTitle
-	if title == "" {
-		title = storefrontTitle
-	}
-	if _, err := db.NewRaw(
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, ?, now(), now()) ON CONFLICT (id) DO NOTHING`,
-		igdbID, title,
-	).Exec(ctx); err != nil {
-		return fmt.Errorf("ensure game row %d: %w", igdbID, err)
-	}
-	return nil
 }
 
 // NeedsGameRow reports whether a Rematch of the user's External game id onto

@@ -324,8 +324,14 @@ func (c *Client) FetchFullMetadata(ctx context.Context, igdbID int) (*GameMetada
 	return &md, nil
 }
 
+// CoverArtPath is the URL path a downloaded cover with imageID is served at,
+// e.g. "/static/cover_art/abc123.jpg".
+func CoverArtPath(imageID string) string {
+	return "/static/cover_art/" + imageID + ".jpg"
+}
+
 // DownloadCoverArt downloads cover art from IGDB CDN to local storage.
-// Returns the relative URL path (e.g. "/static/cover_art/abc123.jpg").
+// Returns its CoverArtPath.
 func (c *Client) DownloadCoverArt(ctx context.Context, imageID string, storagePath string) (string, error) {
 	if imageID == "" {
 		return "", nil
@@ -336,7 +342,7 @@ func (c *Client) DownloadCoverArt(ctx context.Context, imageID string, storagePa
 
 	// Skip if already exists
 	if _, err := os.Stat(localPath); err == nil {
-		return "/static/cover_art/" + filename, nil
+		return CoverArtPath(imageID), nil
 	}
 
 	// Ensure directory exists
@@ -370,7 +376,7 @@ func (c *Client) DownloadCoverArt(ctx context.Context, imageID string, storagePa
 		return "", err
 	}
 
-	return "/static/cover_art/" + filename, nil
+	return CoverArtPath(imageID), nil
 }
 
 // searchIGDB executes a raw IGDB API query against the /games endpoint.

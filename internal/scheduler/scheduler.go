@@ -16,6 +16,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -420,17 +421,11 @@ func sweepExportsDir(ctx context.Context, db *bun.DB, dir string) {
 	}
 }
 
-// CleanupUnreferencedGames deletes games that neither a user game nor an
-// External game's match points to. Both foreign keys to games are NO ACTION
-// (#1423): a game that gains a reference while the statement runs makes it
-// fail with a foreign-key violation rather than lose that reference, and the
-// next run deletes whatever is still unreferenced.
+// CleanupUnreferencedGames runs igdbgame.DeleteUnreferenced and logs the
+// outcome. A foreign-key violation means a game gained a reference while it
+// ran; the next run deletes whatever is still unreferenced.
 func CleanupUnreferencedGames(ctx context.Context, db *bun.DB) {
-	result, err := db.NewRaw(
-		`DELETE FROM games g
-		 WHERE NOT EXISTS (SELECT 1 FROM user_games ug WHERE ug.game_id = g.id)
-		   AND NOT EXISTS (SELECT 1 FROM external_games eg WHERE eg.resolved_igdb_id = g.id)`,
-	).Exec(ctx)
+	rows, err := igdbgame.DeleteUnreferenced(ctx, db)
 	if isForeignKeyViolation(err) {
 		slog.InfoContext(ctx, "cleanup: a game gained a reference during the unreferenced-games cleanup; retrying on the next run", logging.KeyErr, err)
 		return
@@ -439,7 +434,6 @@ func CleanupUnreferencedGames(ctx context.Context, db *bun.DB) {
 		slog.ErrorContext(ctx, "cleanup: failed to delete unreferenced games", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 		return
 	}
-	rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pq driver; count is advisory
 	if rows > 0 {
 		slog.InfoContext(ctx, "cleanup: deleted unreferenced games", "count", rows)
 	}
