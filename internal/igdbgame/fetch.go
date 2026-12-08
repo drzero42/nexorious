@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 )
@@ -24,9 +25,12 @@ type Fetched struct {
 
 // Fetch fetches the metadata of id from IGDB and saves its cover, unless the
 // row's cover is already the local path of the current cover. A failed
-// download is logged, not returned: the row then keeps the remote URL. Every
-// error it returns comes from IGDB. Fetch does not write the row; the caller writes it with Insert or Write, on its
+// download is logged, not returned: the row then keeps the remote URL. Fetch
+// does not write the row; the caller writes it with Insert or Write, on its
 // own transaction if it has one. The caller checks IGDB is configured.
+//
+// Every error Fetch returns is IGDB's, unwrapped: callers match it against
+// the igdb sentinels and show its text as the failure.
 func Fetch(ctx context.Context, db bun.IDB, client *igdb.Client, storagePath string, id int32) (Fetched, error) {
 	// The stored cover only saves a download: when it cannot be read, the
 	// cover is downloaded again, so every error Fetch returns is IGDB's.
@@ -53,35 +57,59 @@ func Fetch(ctx context.Context, db bun.IDB, client *igdb.Client, storagePath str
 	return f, nil
 }
 
-// EnsureWithMetadata inserts the row of id when there is none: the full row
-// from IGDB when it is configured and answers, else a stub titled title, with
-// the immediate fetch queued on rc so the stub does not wait for the periodic
-// refresh. An existing row is left alone.
+// EnsureWithMetadata makes the row of id complete, for an Import that is
+// working its item. A missing row or a stub (IsStub) is fetched from IGDB
+// and written; a row with metadata is left alone. When IGDB is not configured
+// or fails, a missing row becomes a stub titled title. When the failure may
+// pass, the immediate fetch is queued on rc so the stub does not wait for the
+// periodic refresh; a game IGDB does not know, or no IGDB at all, queues
+// nothing, as the fetch could only fail or do nothing.
 func EnsureWithMetadata(ctx context.Context, db *bun.DB, client *igdb.Client, storagePath string, rc *river.Client[pgx.Tx], id int32, title string) error {
-	var exists bool
-	if err := db.NewRaw(`SELECT EXISTS (SELECT 1 FROM games WHERE id = ?)`, id).Scan(ctx, &exists); err != nil {
-		return fmt.Errorf("check game row %d: %w", id, err)
+	var row models.Game
+	err := db.NewSelect().Model(&row).Column("id", "description").Where("id = ?", id).Scan(ctx)
+	exists := err == nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("load game row %d: %w", id, err)
 	}
-	if exists {
+	if exists && !IsStub(&row) {
 		return nil
 	}
+
+	queue := false
 	if client.Configured() {
 		f, err := Fetch(ctx, db, client, storagePath, id)
 		if err == nil {
-			_, err = Insert(ctx, db, f)
-			return err
+			return writeFetched(ctx, db, id, exists, f)
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		slog.WarnContext(ctx, "igdbgame: IGDB fetch failed, inserting a stub",
+		slog.WarnContext(ctx, "igdbgame: IGDB fetch failed, keeping a stub",
 			"game_id", id, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+		queue = !errors.Is(err, igdb.ErrGameNotFound)
 	}
-	if err := EnsureStub(ctx, db, id, title); err != nil {
-		return err
+	if !exists {
+		if err := EnsureStub(ctx, db, id, title); err != nil {
+			return err
+		}
 	}
-	QueueFetch(ctx, db, rc, id)
+	if queue {
+		QueueFetch(ctx, db, rc, id)
+	}
 	return nil
+}
+
+// writeFetched fills in the stub of id with f, or inserts the row when there
+// was none or it went away since it was read.
+func writeFetched(ctx context.Context, db bun.IDB, id int32, exists bool, f Fetched) error {
+	if exists {
+		written, err := Write(ctx, db, id, f)
+		if err != nil || written {
+			return err
+		}
+	}
+	_, err := Insert(ctx, db, f)
+	return err
 }
 
 // QueueFetch queues the immediate fetch of id when its row has no metadata yet
@@ -101,11 +129,11 @@ func QueueFetch(ctx context.Context, db bun.IDB, rc *river.Client[pgx.Tx], id in
 		return // already has metadata
 	}
 	if rc == nil {
-		slog.WarnContext(ctx, "igdbgame: river client unavailable, skipping immediate metadata fetch", "game_id", id)
+		slog.WarnContext(ctx, "igdbgame: river client unavailable, skipping immediate metadata fetch", "game_id", id, logging.Cat(logging.CategoryConfig))
 		return
 	}
 	if _, err := rc.Insert(ctx, FetchArgs{GameID: id}, nil); err != nil {
-		slog.WarnContext(ctx, "igdbgame: enqueue immediate metadata fetch failed", logging.KeyErr, err, "game_id", id)
+		slog.WarnContext(ctx, "igdbgame: enqueue immediate metadata fetch failed", logging.KeyErr, err, "game_id", id, logging.Cat(logging.CategoryDB))
 	}
 }
 

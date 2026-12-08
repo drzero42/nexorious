@@ -6,9 +6,10 @@
 //
 // Fetch asks IGDB and saves the cover; Insert and Write put what it fetched
 // in the row, so the metadata refresh can write inside its item's
-// transaction. EnsureWithMetadata is Import's path: the full row, or a stub
-// with the immediate fetch queued (QueueFetch, run by FetchWorker) when IGDB
-// fails.
+// transaction. EnsureWithMetadata is Import's path: it completes a missing
+// row or a stub from IGDB, or keeps a stub when IGDB fails, with the
+// immediate fetch queued (QueueFetch, run by FetchWorker) when the failure
+// may pass.
 //
 // A row is either a stub, the IGDB id and a title, or the full row mapped
 // from IGDB metadata. Its rules:
