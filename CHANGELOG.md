@@ -2,6 +2,13 @@
 
 ## 0.106.0 (2026-12-08)
 
+### Summary
+* **Epic Games Store achievements:** an Epic sync now imports achievement progress ("X of Y"), as Steam does. Epic syncs make one extra run per game with achievements, so a large library takes longer to sync.
+* **Epic syncs and rate limits:** game metadata is now fetched in batches of up to 25 games. When Epic rate-limits a sync, it waits and retries; if the limit lasts, the sync fails with a clear "rate limited" message instead of a crash.
+* **Humble Bundle sync works again:** Humble removed the API the sync used, and it now reads Humble's new library site. **Every Humble connection must be reconnected:** its next sync fails with a sign-in error until you paste the new `ory_session_…` cookie. Games already in your library keep their state. Asset packs, samples and design documents are no longer imported as games.
+* **Play status:** an empty play status is now rejected by the API. A database migration resets any invalid stored play status to "Not started", then adds a check constraint for the column.
+* Smaller fixes and dependency updates.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
