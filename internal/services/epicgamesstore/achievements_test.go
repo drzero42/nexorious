@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -284,6 +285,9 @@ func TestAdapterAchievements_TaintedRunLogsNoRunFailure(t *testing.T) {
 	}
 	if ended[0]["failed"] != float64(1) || ended[0]["reason"] != "placeholder metadata not removed" {
 		t.Errorf("summary = %v, want failed 1 and the placeholder reason", ended[0])
+	}
+	if c, ok := ended[0][logging.KeyCategory]; ok {
+		t.Errorf("summary category = %v, want none for a local file failure", c)
 	}
 }
 
