@@ -35,13 +35,15 @@ import (
 const metadataBatchSize = 25
 
 // defaultRateLimitWaits are how long a run that Epic rate-limited waits
-// before each retry; after the last, the sync fails with
-// storefrontadapter.ErrRateLimited. Epic lifts its block about a second after
+// before each retry; after the last, a list run fails the sync with
+// storefrontadapter.ErrRateLimited, and an achievements run ends the
+// achievements runs. Epic lifts its block about a second after
 // the requests stop, so the first wait is already generous.
 var defaultRateLimitWaits = []time.Duration{10 * time.Second, 30 * time.Second, 60 * time.Second}
 
-// defaultRateLimitRetries bounds the retries of a whole sync, so it stays well
-// under StaleSessionAge even when every run is rate-limited.
+// defaultRateLimitRetries bounds the retries of a whole sync, its list and
+// achievements runs together, so a sync Epic keeps rate-limiting does not
+// spend its time waiting.
 const defaultRateLimitRetries = 8
 
 // errSnapshotTainted is returned by GetLibrary when a placeholder could not be
@@ -556,11 +558,7 @@ func (s *session) saveFile(name string) (savedFile, error) {
 // restore puts the file back as it was, or removes it if there was none.
 func (f savedFile) restore() error {
 	if f.content == nil {
-		err := os.Remove(filepath.Join(f.s.legendaryDir(), f.name))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("epic: remove %s: %w", f.name, err)
-		}
-		return nil
+		return f.s.removeFile(f.name)
 	}
 	return f.s.writeFile(f.name, f.content)
 }

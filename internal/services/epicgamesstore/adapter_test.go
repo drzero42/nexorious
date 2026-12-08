@@ -26,6 +26,12 @@ type fakeEpicClient struct {
 
 	openErr error
 
+	// unlocked answers FetchUnlocked; nil answers every namespace with no
+	// player record.
+	unlocked func(namespace, appName string) (*int, error)
+	// events logs "capture" and "run <namespace> <app>" in order.
+	events []string
+
 	opened               bool
 	restoreCalled        bool
 	getLibraryCalled     bool
@@ -70,8 +76,17 @@ func (f *fakeEpicClient) GetLibrary(_ context.Context, onBatch func([]ExternalGa
 	return nil
 }
 
+func (f *fakeEpicClient) FetchUnlocked(_ context.Context, namespace, appName string) (*int, error) {
+	f.events = append(f.events, "run "+namespace+" "+appName)
+	if f.unlocked == nil {
+		return nil, nil
+	}
+	return f.unlocked(namespace, appName)
+}
+
 func (f *fakeEpicClient) CaptureSnapshot() (map[string]string, error) {
 	f.captureCalled = true
+	f.events = append(f.events, "capture")
 	return f.captureSnapshot, f.captureErr
 }
 

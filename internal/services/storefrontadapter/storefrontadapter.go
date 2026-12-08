@@ -15,8 +15,9 @@ type ExternalGameEntry struct {
 	Platforms       []string // storefront-specific names; canonicalised to slugs by the worker
 	OwnershipStatus enum.OwnershipStatus
 	// AchievementsUnlocked / AchievementsTotal hold per-game achievement counts
-	// when the source provides them (Steam only in v1). Nil = not fetched / not
-	// available. Carried onto the first platform row, like PlaytimeHours.
+	// when the source provides them (Steam and Epic Games Store). Nil = not
+	// fetched / not available; a nil count leaves the stored one as it was.
+	// Carried onto the first platform row, like PlaytimeHours.
 	AchievementsUnlocked *int
 	AchievementsTotal    *int
 	// SourceMetadata carries per-source resolution inputs captured at sync time

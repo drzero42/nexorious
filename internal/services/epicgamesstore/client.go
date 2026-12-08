@@ -48,6 +48,12 @@ type ExternalGameEntry struct {
 	Namespace       string
 	CatalogItemID   string
 	OwnershipStatus enum.OwnershipStatus // always owned
+	// AchievementsTotal is how many achievements Epic lists for the game; nil
+	// when it lists none (Epic's null and 0 alike) or legendary predates 0.21.
+	AchievementsTotal *int
+	// achievementDefs reports whether legendary holds the game's achievement
+	// definitions, without which `legendary achievements` does not ask Epic.
+	achievementDefs bool
 }
 
 // sessionPrefix names the private per-operation directories under workDir.
@@ -84,8 +90,24 @@ func (c *Client) openSession() (*session, error) {
 		return nil, fmt.Errorf("epic: create session dir: %w", err)
 	}
 	s := &session{dir: dir, rateLimitWaits: defaultRateLimitWaits, rateLimitRetries: defaultRateLimitRetries}
+	if err := os.WriteFile(s.configFile(), []byte(legendaryConfig), 0o600); err != nil {
+		closeSession(context.Background(), s)
+		return nil, fmt.Errorf("epic: write legendary config: %w", err)
+	}
 	s.run = s.runLegendary
 	return s, nil
+}
+
+// legendaryConfig is the config file every legendary run in a session reads
+// instead of the config.ini in its config directory. It turns off legendary's
+// update check, which a server that cannot reach api.legendary.gl waits on in
+// every run.
+const legendaryConfig = "[Legendary]\ndisable_update_check = true\n"
+
+// configFile is the session's legendary config file. It sits outside
+// legendary's config directory, so it never reaches the snapshot.
+func (s *session) configFile() string {
+	return filepath.Join(s.dir, "legendary-config.ini")
 }
 
 // Close removes the session directory and every file legendary wrote in it.
@@ -100,9 +122,11 @@ func (s *session) legendaryDir() string {
 }
 
 // StaleSessionAge is how old a session directory must be before
-// RemoveStaleSessions deletes it: well beyond the longest sign-in or sync, so
-// an operation still running on another server that shares workDir is safe.
-const StaleSessionAge = time.Hour
+// RemoveStaleSessions deletes it: longer than a sync dispatch may run (a test
+// in internal/worker/tasks holds it to that), so an operation still running
+// on another server that shares workDir is safe. A session directory's own
+// modification time does not change while legendary works in it.
+const StaleSessionAge = 3 * time.Hour
 
 // RemoveStaleSessions deletes session directories older than olderThan. A
 // session normally removes itself, so one that remains was left by a server
@@ -219,7 +243,9 @@ func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEnt
 // DLC entries are detected via metadata.mainGameItem — present and non-null only
 // on DLC (it references the main game) — which is also how legendary's own
 // Game.is_dlc is derived. The legacy top-level main_game_appname field legendary
-// never emits, so it is not used.
+// never emits, so it is not used. Since 0.21 an entry carries the game's
+// achievements data, whose total_achievements Epic gives as null for a game
+// without achievements.
 func parseLegendaryList(out []byte) ([]ExternalGameEntry, error) {
 	var raw []struct {
 		AppName       string `json:"app_name"`
@@ -229,6 +255,10 @@ func parseLegendaryList(out []byte) ([]ExternalGameEntry, error) {
 			Namespace    string          `json:"namespace"`
 			MainGameItem json.RawMessage `json:"mainGameItem"` // present & non-null on DLC entries
 		} `json:"metadata"`
+		Achievements *struct {
+			Total        *int              `json:"total_achievements"`
+			Achievements []json.RawMessage `json:"achievements"`
+		} `json:"achievements"`
 	}
 	if err := json.Unmarshal(out, &raw); err != nil {
 		return nil, err
@@ -238,13 +268,18 @@ func parseLegendaryList(out []byte) ([]ExternalGameEntry, error) {
 		if isDLC(r.Metadata.MainGameItem) {
 			continue // skip DLC
 		}
-		entries = append(entries, ExternalGameEntry{
+		e := ExternalGameEntry{
 			ExternalID:      r.AppName,
 			Title:           r.AppTitle,
 			Namespace:       r.Metadata.Namespace,
 			CatalogItemID:   r.CatalogItemID,
 			OwnershipStatus: enum.OwnershipOwned,
-		})
+		}
+		if a := r.Achievements; a != nil && a.Total != nil && *a.Total > 0 {
+			e.AchievementsTotal = a.Total
+			e.achievementDefs = len(a.Achievements) > 0
+		}
+		entries = append(entries, e)
 	}
 	return entries, nil
 }
@@ -291,7 +326,9 @@ func (s *session) RestoreSnapshot(snapshot map[string]string) error {
 }
 
 // CaptureSnapshot reads all files from the session's legendary config directory
-// into a map of relative-path → content, excluding *.lock, tmp/, and manifests/.
+// into a map of relative-path → content, excluding *.lock, tmp/, manifests/
+// and achievements.json: the player's achievements are fetched again on every
+// sync, so storing them would only grow the snapshot.
 // Returns an empty map (not an error) if the directory does not exist.
 func (s *session) CaptureSnapshot() (map[string]string, error) {
 	legendaryDir := s.legendaryDir()
@@ -310,7 +347,7 @@ func (s *session) CaptureSnapshot() (map[string]string, error) {
 			}
 			return nil
 		}
-		if strings.HasSuffix(d.Name(), ".lock") {
+		if strings.HasSuffix(d.Name(), ".lock") || path == filepath.Join(legendaryDir, achievementsFile) {
 			return nil
 		}
 		relPath, err := filepath.Rel(legendaryDir, path)
@@ -389,13 +426,13 @@ func (e *legendaryExitError) Error() string {
 	return "epic: legendary " + e.subcommand + ": " + e.stderr
 }
 
-// runLegendary executes `legendary <subcommand> <args>`, setting
-// XDG_CONFIG_HOME to the session directory. It returns stdout and stderr on
+// runLegendary executes `legendary --config-file <configFile> <subcommand>
+// <args>`, setting XDG_CONFIG_HOME to the session directory. It returns stdout and stderr on
 // success, a *legendaryExitError with stderr on non-zero exit, or the exec
 // error. Errors name only the subcommand: args can carry the user's auth code
 // (#1528).
 func (s *session) runLegendary(ctx context.Context, subcommand string, args ...string) (stdout, stderr []byte, err error) {
-	cmd := exec.CommandContext(ctx, "legendary", append([]string{subcommand}, args...)...) //nolint:gosec // fixed binary; args are internally-constructed legendary subcommands, not user input
+	cmd := exec.CommandContext(ctx, "legendary", append([]string{"--config-file", s.configFile(), subcommand}, args...)...) //nolint:gosec // fixed binary; args are internally-constructed legendary subcommands, not user input
 	cmd.Env = append(os.Environ(), "XDG_CONFIG_HOME="+s.dir)
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
