@@ -16,6 +16,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -300,11 +301,11 @@ func (w *MetadataRefreshItemWorker) Work(ctx context.Context, job *river.Job[Met
 	err = w.LC.EndItem(ctx, item.ID, job.ID, joblifecycle.ItemResult{
 		Status: models.JobItemStatusCompleted,
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-			n, err := writeGameMetadata(ctx, tx, sourceMeta.GameID, md)
+			exists, err := igdbgame.Write(ctx, tx, sourceMeta.GameID, md)
 			if err != nil {
 				return nil, err
 			}
-			if n == 0 {
+			if !exists {
 				return nil, joblifecycle.Abort(errGameGone)
 			}
 			return nil, nil
@@ -353,7 +354,7 @@ func fetchAndStoreMetadata(ctx context.Context, db *bun.DB, igdbClient *igdbsvc.
 	if err != nil {
 		return err
 	}
-	if _, err := writeGameMetadata(ctx, db, gameID, md); err != nil {
+	if _, err := igdbgame.Write(ctx, db, gameID, md); err != nil {
 		return err
 	}
 	return nil
@@ -383,101 +384,17 @@ func fetchMetadata(ctx context.Context, db *bun.DB, igdbClient *igdbsvc.Client, 
 		return nil, err
 	}
 
-	// Cover art (non-fatal).
+	// Cover art (non-fatal). The local path is recorded before the metadata
+	// write, which keeps it because it is the path of md's cover.
 	if md.CoverImageID != "" {
-		expectedURLPath := "/static/cover_art/" + md.CoverImageID + ".jpg"
-		if game.CoverArtUrl == nil || *game.CoverArtUrl != expectedURLPath {
-			coverURLPath, err := igdbClient.DownloadCoverArt(ctx, md.CoverImageID, storagePath)
-			if err != nil {
+		if game.CoverArtUrl == nil || *game.CoverArtUrl != igdbsvc.CoverArtPath(md.CoverImageID) {
+			if _, err := igdbClient.DownloadCoverArt(ctx, md.CoverImageID, storagePath); err != nil {
 				slog.WarnContext(ctx, "metadata fetch: cover art download failed",
 					"game_id", game.ID, "image_id", md.CoverImageID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
-			} else if coverURLPath != "" {
-				if _, err := db.NewRaw(
-					`UPDATE games SET cover_art_url = ? WHERE id = ?`, coverURLPath, game.ID,
-				).Exec(ctx); err != nil {
-					slog.WarnContext(ctx, "metadata fetch: update cover_art_url failed", logging.KeyErr, err, "game_id", game.ID, logging.Cat(logging.CategoryDB))
-				}
+			} else if err := igdbgame.SetLocalCover(ctx, db, game.ID, md.CoverImageID); err != nil {
+				slog.WarnContext(ctx, "metadata fetch: update cover_art_url failed", logging.KeyErr, err, "game_id", game.ID, logging.Cat(logging.CategoryDB))
 			}
 		}
 	}
 	return md, nil
-}
-
-// writeGameMetadata writes md to the games row and returns how many rows it
-// changed (0 when the game is gone).
-func writeGameMetadata(ctx context.Context, db bun.IDB, gameID int32, md *igdbsvc.GameMetadata) (int64, error) {
-	var releaseDate *time.Time
-	if md.ReleaseDate != nil {
-		if t, err := time.Parse("2006-01-02", *md.ReleaseDate); err == nil {
-			releaseDate = &t
-		}
-	}
-
-	var igdbSlug *string
-	if md.IgdbSlug != "" {
-		igdbSlug = &md.IgdbSlug
-	}
-
-	var igdbPlatformIds *string
-	if len(md.PlatformIDs) > 0 {
-		b, _ := json.Marshal(md.PlatformIDs) //nolint:errcheck // marshaling a fixed slice cannot fail
-		s := string(b)
-		igdbPlatformIds = &s
-	}
-
-	var igdbPlatformNames *string
-	if len(md.PlatformNames) > 0 {
-		b, _ := json.Marshal(md.PlatformNames) //nolint:errcheck // marshaling a fixed slice cannot fail
-		s := string(b)
-		igdbPlatformNames = &s
-	}
-
-	res, err := db.NewRaw(
-		`UPDATE games SET
-			title = ?,
-			description = ?,
-			genre = ?,
-			developer = ?,
-			publisher = ?,
-			release_date = ?,
-			rating_average = ?,
-			rating_count = ?,
-			howlongtobeat_main = ?,
-			howlongtobeat_extra = ?,
-			howlongtobeat_completionist = ?,
-			igdb_slug = ?,
-			igdb_platform_ids = ?,
-			igdb_platform_names = ?,
-			game_modes = ?,
-			themes = ?,
-			player_perspectives = ?,
-			last_updated = now()
-		WHERE id = ?`,
-		md.Title,
-		md.Description,
-		md.Genre,
-		md.Developer,
-		md.Publisher,
-		releaseDate,
-		md.RatingAverage,
-		md.RatingCount,
-		md.HowlongtobeatMain,
-		md.HowlongtobeatExtra,
-		md.HowlongtobeatCompletionist,
-		igdbSlug,
-		igdbPlatformIds,
-		igdbPlatformNames,
-		md.GameModes,
-		md.Themes,
-		md.PlayerPerspectives,
-		gameID,
-	).Exec(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("update games: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("update games: %w", err)
-	}
-	return n, nil
 }

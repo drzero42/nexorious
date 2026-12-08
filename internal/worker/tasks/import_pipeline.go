@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -292,27 +293,24 @@ func parseDateOnly(s string) *time.Time {
 // ensureGameRow inserts the games row for igdbID if absent, fetching full IGDB
 // metadata + cover when the client is configured, else a title-only stub.
 func ensureGameRow(ctx context.Context, db *bun.DB, client *igdb.Client, storagePath string, igdbID int32, title string) error {
-	var existing models.Game
-	if db.NewSelect().Model(&existing).Where("id = ?", igdbID).Scan(ctx) == nil {
+	var exists bool
+	if err := db.NewRaw(`SELECT EXISTS (SELECT 1 FROM games WHERE id = ?)`, igdbID).Scan(ctx, &exists); err != nil {
+		return fmt.Errorf("check game row %d: %w", igdbID, err)
+	}
+	if exists {
 		return nil
 	}
 	if client.Configured() {
 		if md, err := client.FetchFullMetadata(ctx, int(igdbID)); err == nil {
-			g := igdbMetadataToGame(md)
-			if md.CoverImageID != "" {
-				if localURL, derr := client.DownloadCoverArt(ctx, md.CoverImageID, storagePath); derr == nil {
-					g.CoverArtUrl = &localURL
-				}
+			inserted, err := igdbgame.Insert(ctx, db, md)
+			if err != nil || !inserted || md.CoverImageID == "" {
+				return err
 			}
-			if _, ierr := db.NewInsert().Model(g).On("CONFLICT (id) DO NOTHING").Exec(ctx); ierr != nil {
-				return ierr
+			if _, err := client.DownloadCoverArt(ctx, md.CoverImageID, storagePath); err != nil {
+				return nil // the row keeps IGDB's remote cover URL
 			}
-			return nil
+			return igdbgame.SetLocalCover(ctx, db, igdbID, md.CoverImageID)
 		}
 	}
-	_, err := db.NewRaw(
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, ?, now(), now()) ON CONFLICT (id) DO NOTHING`,
-		igdbID, title,
-	).Exec(ctx)
-	return err
+	return igdbgame.EnsureStub(ctx, db, igdbID, title)
 }

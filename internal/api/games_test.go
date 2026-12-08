@@ -421,6 +421,60 @@ func TestImportFromIGDB_IgnoresCustomOverrides(t *testing.T) {
 	}
 }
 
+// TestImportFromIGDB_LeavesExistingRowAlone verifies adding by hand a game
+// whose row exists returns that row unchanged instead of overwriting the
+// shared row with a fresh IGDB fetch (#1678).
+func TestImportFromIGDB_LeavesExistingRowAlone(t *testing.T) {
+	truncateAllTables(t)
+
+	igdbCalled := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		igdbCalled = true
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/games":
+			_, _ = w.Write([]byte(`[{"id":12345,"name":"IGDB Title","summary":"IGDB summary"}]`))
+		case "/game_time_to_beats":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+
+	if _, err := testDB.NewRaw(
+		`INSERT INTO games (id, title, description, last_updated, created_at) VALUES (12345, 'Stored Title', 'Stored summary', now(), now())`,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed game: %v", err)
+	}
+	insertAuthTestUser(t, testDB, "u-igdb-exist", "igdbexistuser", "pass123", true, false)
+	token := loginAndGetToken(t, e, "igdbexistuser", "pass123")
+
+	rec := postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var got models.Game
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got.Title != "Stored Title" {
+		t.Errorf("response title = %q, want the stored row's", got.Title)
+	}
+
+	var game models.Game
+	if err := testDB.NewSelect().Model(&game).Where("id = ?", 12345).Scan(context.Background()); err != nil {
+		t.Fatalf("load game: %v", err)
+	}
+	if game.Title != "Stored Title" || game.Description == nil || *game.Description != "Stored summary" {
+		t.Errorf("row = %q/%v, want it untouched", game.Title, game.Description)
+	}
+	if igdbCalled {
+		t.Error("IGDB was called for a game whose row exists")
+	}
+}
+
 // TestSearchIGDB_AnnotatesLibraryMembership verifies the search response stamps
 // user_game_id and user_game_is_wishlisted onto candidates that are already in
 // the requesting user's library (issue #856), while leaving other users' library

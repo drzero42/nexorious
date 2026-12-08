@@ -1,0 +1,187 @@
+package igdbgame
+
+import (
+	"context"
+	"testing"
+
+	"github.com/drzero42/nexorious/internal/services/igdb"
+)
+
+func ptr[T any](v T) *T { return &v }
+
+func witcher() *igdb.GameMetadata {
+	return &igdb.GameMetadata{
+		IgdbID:        1942,
+		IgdbSlug:      "the-witcher-3",
+		Title:         "The Witcher 3: Wild Hunt",
+		Description:   ptr("A great RPG"),
+		ReleaseDate:   ptr("2015-05-19"),
+		CoverArtURL:   ptr("https://images.igdb.com/igdb/image/upload/t_cover_big/co1wyy.jpg"),
+		CoverImageID:  "co1wyy",
+		PlatformIDs:   []int{6, 48},
+		PlatformNames: []string{"PC (Microsoft Windows)", "PlayStation 4"},
+	}
+}
+
+func TestInsert_MapsMetadata(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+
+	inserted, err := Insert(ctx, testDB, witcher())
+	if err != nil || !inserted {
+		t.Fatalf("Insert = %v, %v; want true, nil", inserted, err)
+	}
+	g := loadGame(t, 1942)
+	if g.Title != "The Witcher 3: Wild Hunt" || g.Description == nil || *g.Description != "A great RPG" {
+		t.Errorf("title/description = %q/%v", g.Title, g.Description)
+	}
+	if g.ReleaseDate == nil || g.ReleaseDate.Format("2006-01-02") != "2015-05-19" {
+		t.Errorf("release date = %v", g.ReleaseDate)
+	}
+	if g.IgdbSlug == nil || *g.IgdbSlug != "the-witcher-3" {
+		t.Errorf("slug = %v", g.IgdbSlug)
+	}
+	if g.IgdbPlatformIds == nil || *g.IgdbPlatformIds != `[6,48]` {
+		t.Errorf("platform ids = %v, want JSON array", g.IgdbPlatformIds)
+	}
+	if g.IgdbPlatformNames == nil || *g.IgdbPlatformNames != `["PC (Microsoft Windows)","PlayStation 4"]` {
+		t.Errorf("platform names = %v, want JSON array", g.IgdbPlatformNames)
+	}
+	if g.CoverArtUrl == nil || *g.CoverArtUrl != *witcher().CoverArtURL {
+		t.Errorf("cover = %v, want IGDB's remote URL", g.CoverArtUrl)
+	}
+}
+
+// IGDB giving no slug, platforms, cover or valid date leaves each NULL; an
+// empty slug is not stored as "".
+func TestInsert_MinimalMetadataLeavesColumnsNull(t *testing.T) {
+	truncateAllTables(t)
+	if _, err := Insert(context.Background(), testDB, &igdb.GameMetadata{IgdbID: 42, Title: "Minimal", ReleaseDate: ptr("not-a-date")}); err != nil {
+		t.Fatal(err)
+	}
+	g := loadGame(t, 42)
+	if g.IgdbSlug != nil || g.IgdbPlatformIds != nil || g.IgdbPlatformNames != nil || g.CoverArtUrl != nil || g.ReleaseDate != nil {
+		t.Errorf("want NULL slug/platforms/cover/date, got %v %v %v %v %v",
+			g.IgdbSlug, g.IgdbPlatformIds, g.IgdbPlatformNames, g.CoverArtUrl, g.ReleaseDate)
+	}
+}
+
+// Neither EnsureStub nor Insert overwrites an existing row.
+func TestInsertAndEnsureStub_LeaveExistingRowAlone(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+
+	if err := EnsureStub(ctx, testDB, 1942, "Stub title"); err != nil {
+		t.Fatal(err)
+	}
+	inserted, err := Insert(ctx, testDB, witcher())
+	if err != nil || inserted {
+		t.Fatalf("Insert over a stub = %v, %v; want false, nil", inserted, err)
+	}
+	if err := EnsureStub(ctx, testDB, 1942, "Other title"); err != nil {
+		t.Fatal(err)
+	}
+	if g := loadGame(t, 1942); g.Title != "Stub title" || g.Description != nil {
+		t.Errorf("row = %q/%v, want the untouched stub", g.Title, g.Description)
+	}
+}
+
+func TestWrite_UpdatesRowAndRewritesCommaJoinedPlatforms(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	if err := EnsureStub(ctx, testDB, 1942, "Stub title"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testDB.NewRaw(`UPDATE games SET igdb_platform_ids = '6,48', igdb_slug = '' WHERE id = 1942`).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	md := witcher()
+	md.IgdbSlug = ""
+	exists, err := Write(ctx, testDB, 1942, md)
+	if err != nil || !exists {
+		t.Fatalf("Write = %v, %v; want true, nil", exists, err)
+	}
+	g := loadGame(t, 1942)
+	if g.Title != md.Title {
+		t.Errorf("title = %q", g.Title)
+	}
+	if g.IgdbPlatformIds == nil || *g.IgdbPlatformIds != `[6,48]` {
+		t.Errorf("platform ids = %v, want JSON array", g.IgdbPlatformIds)
+	}
+	if g.IgdbSlug != nil {
+		t.Errorf("slug = %q, want NULL", *g.IgdbSlug)
+	}
+}
+
+func TestWrite_GoneRow(t *testing.T) {
+	truncateAllTables(t)
+	exists, err := Write(context.Background(), testDB, 1942, witcher())
+	if err != nil || exists {
+		t.Fatalf("Write on a missing row = %v, %v; want false, nil", exists, err)
+	}
+}
+
+// The cover rule: cover_art_url holds IGDB's remote URL until a download of
+// the current cover succeeds, then its local path; NULL when IGDB has none.
+func TestWrite_Cover(t *testing.T) {
+	remote := *witcher().CoverArtURL
+	local := igdb.CoverArtPath("co1wyy")
+	oldLocal := igdb.CoverArtPath("co0old")
+
+	cases := []struct {
+		name    string
+		stored  *string
+		noCover bool
+		want    *string
+	}{
+		{"stub takes the remote URL", nil, false, &remote},
+		{"remote stays remote", &remote, false, &remote},
+		{"local path of the current cover is kept", &local, false, &local},
+		{"local path of an old cover becomes the remote URL", &oldLocal, false, &remote},
+		{"no cover from IGDB clears a local path", &local, true, nil},
+		{"no cover from IGDB clears a remote URL", &remote, true, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			if err := EnsureStub(ctx, testDB, 1942, "Stub"); err != nil {
+				t.Fatal(err)
+			}
+			setCover(t, 1942, tc.stored)
+			md := witcher()
+			if tc.noCover {
+				md.CoverArtURL, md.CoverImageID = nil, ""
+			}
+			if _, err := Write(ctx, testDB, 1942, md); err != nil {
+				t.Fatal(err)
+			}
+			got := loadGame(t, 1942).CoverArtUrl
+			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+				t.Errorf("cover = %v, want %v", deref(got), deref(tc.want))
+			}
+		})
+	}
+}
+
+func TestSetLocalCover(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	if _, err := Insert(ctx, testDB, witcher()); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetLocalCover(ctx, testDB, 1942, "co1wyy"); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadGame(t, 1942).CoverArtUrl; got == nil || *got != igdb.CoverArtPath("co1wyy") {
+		t.Errorf("cover = %v, want the local path", deref(got))
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
+}
