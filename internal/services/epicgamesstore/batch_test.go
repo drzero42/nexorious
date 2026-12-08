@@ -454,6 +454,60 @@ func TestListLibrary_RetryBudgetSpansTheSync(t *testing.T) {
 	assertNoPlaceholders(t, s)
 }
 
+// An installed.json that cannot be put back after list-installed taints the
+// snapshot, and a sign-in Epic refuses in that run still wins (#1706).
+func TestListLibrary_InstalledNotRestored(t *testing.T) {
+	refusedStderr := "[Core] ERROR: " + signInRefusedLine + "\n"
+	cases := []struct {
+		name    string
+		answer  func() ([]byte, []byte, error) // nil: goLegendary's
+		refused bool
+	}{
+		{"the run succeeds", nil, false},
+		{"Epic refuses the sign-in, exit 0", func() ([]byte, []byte, error) {
+			return []byte("[]"), []byte(refusedStderr), nil
+		}, true},
+		{"Epic refuses the sign-in, exit 1", func() ([]byte, []byte, error) {
+			return nil, []byte(refusedStderr), &legendaryExitError{subcommand: "list-installed", stderr: refusedStderr}
+		}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTestSession(t)
+			g := newGoLegendary(t, s, library(3))
+			s.run = func(ctx context.Context, subcommand string, args ...string) ([]byte, []byte, error) {
+				if subcommand != "list-installed" {
+					return g.run(ctx, subcommand, args...)
+				}
+				stdout, stderr, err := g.run(ctx, subcommand, args...)
+				if tc.answer != nil {
+					stdout, stderr, err = tc.answer()
+				}
+				// installed.json can be neither removed nor written.
+				path := filepath.Join(g.dir, installedFile)
+				if rmErr := os.Remove(path); rmErr != nil {
+					t.Fatal(rmErr)
+				}
+				if mkErr := os.MkdirAll(filepath.Join(path, "x"), 0o750); mkErr != nil {
+					t.Fatal(mkErr)
+				}
+				return stdout, stderr, err
+			}
+			lines, raw := captureLogs(t)
+			_, err := listAll(t, s)
+			if !errors.Is(err, errSnapshotTainted) {
+				t.Errorf("err = %v, want errSnapshotTainted", err)
+			}
+			if errors.Is(err, ErrAuthFailed) != tc.refused {
+				t.Errorf("err = %v, want ErrAuthFailed %v", err, tc.refused)
+			}
+			if got := lines("epic: placeholder metadata not removed; snapshot not stored"); len(got) != 1 {
+				t.Errorf("want the cleanup failure logged once, got:\n%s", raw)
+			}
+		})
+	}
+}
+
 func TestRealAchievements(t *testing.T) {
 	for raw, want := range map[string]bool{
 		``:                                    false,

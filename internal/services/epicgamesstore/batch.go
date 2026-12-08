@@ -51,6 +51,15 @@ const defaultRateLimitRetries = 8
 // stored.
 var errSnapshotTainted = errors.New("epic: placeholder metadata could not be removed")
 
+// taintedSnapshot logs that a placeholder could not be removed, the one line
+// for that failure, and returns cause wrapped in errSnapshotTainted. The
+// failure is local, not Epic's, so the line carries no error category.
+func taintedSnapshot(ctx context.Context, cause error) error {
+	slog.ErrorContext(ctx, "epic: placeholder metadata not removed; snapshot not stored",
+		logging.KeySource, epicSource, logging.KeyErr, cause)
+	return fmt.Errorf("%w: %w", errSnapshotTainted, cause)
+}
+
 // placeholderKey marks the achievements placeholder. legendary reads only
 // the keys it knows, so a placeholder still counts as achievements data to it,
 // while needsFetch can tell it from Epic's (which may have null totals).
@@ -192,9 +201,7 @@ func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 			restoreErr = errors.Join(restoreErr, savedFile{s: s, name: aliasesFile}.restore())
 		}
 		if restoreErr != nil {
-			slog.ErrorContext(ctx, "epic: placeholder metadata not removed; snapshot not stored",
-				logging.KeySource, epicSource, logging.KeyErr, restoreErr)
-			out, err = nil, errors.Join(err, fmt.Errorf("%w: %w", errSnapshotTainted, restoreErr))
+			out, err = nil, errors.Join(err, taintedSnapshot(ctx, restoreErr))
 		}
 	}()
 
@@ -236,7 +243,8 @@ func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 // updateAssets fetches the Windows asset list into assets.json without
 // fetching any metadata: `list-installed --check-updates` does that for the
 // platforms in installed.json, which holds only a placeholder for the run.
-// It logs in, so a sign-in Epic refuses ends here with ErrAuthFailed.
+// It logs in, so a sign-in Epic refuses ends here with ErrAuthFailed. When
+// installed.json cannot be put back, the error wraps errSnapshotTainted too.
 func (s *session) updateAssets(ctx context.Context) error {
 	installed, err := s.saveFile(installedFile)
 	if err != nil {
@@ -246,18 +254,21 @@ func (s *session) updateAssets(ctx context.Context) error {
 		return err
 	}
 	_, stderr, runErr := s.runRetryingRateLimit(ctx, nil, "list-installed", "--check-updates", "--json")
+	// legendary logs a failed login here and, on this path, goes on with exit 0.
+	refused := isSignInRefused(runErr) ||
+		(runErr == nil && isSignInRefused(&legendaryExitError{subcommand: "list-installed", stderr: string(stderr)}))
 	if err := installed.restore(); err != nil {
-		return errors.Join(runErr, err)
+		tainted := taintedSnapshot(ctx, err)
+		if refused {
+			return errors.Join(ErrAuthFailed, tainted)
+		}
+		return errors.Join(runErr, tainted)
+	}
+	if refused {
+		return ErrAuthFailed
 	}
 	if runErr != nil {
-		if isSignInRefused(runErr) {
-			return ErrAuthFailed
-		}
 		return runErr
-	}
-	// legendary logs a failed login here and goes on with exit 0.
-	if isSignInRefused(&legendaryExitError{subcommand: "list-installed", stderr: string(stderr)}) {
-		return ErrAuthFailed
 	}
 	if lines := errorLines(stderr); len(lines) > 0 {
 		return fmt.Errorf("epic: legendary list-installed: %s", strings.Join(lines, "; "))
