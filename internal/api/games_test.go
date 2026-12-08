@@ -383,8 +383,6 @@ func TestImportFromIGDB_IgnoresCustomOverrides(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/oauth2/token":
-			_, _ = w.Write([]byte(`{"access_token":"test-token","expires_in":3600,"token_type":"bearer"}`))
 		case "/games":
 			_, _ = w.Write([]byte(`[{"id":12345,"name":"IGDB Title","summary":"IGDB summary"}]`))
 		case "/game_time_to_beats":
@@ -394,14 +392,7 @@ func TestImportFromIGDB_IgnoresCustomOverrides(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-
-	cfg := testCfg()
-	cfg.IGDBClientID = "test-client"
-	cfg.IGDBClientSecret = "test-secret"
-	cfg.StoragePath = t.TempDir()
-	igdbClient := igdb.NewClientWithTokenURL(cfg, srv.URL+"/oauth2/token", ratelimit.NewLocal(100, 100))
-	igdbClient.SetAPIURLForTest(srv.URL)
-	e := api.New(testEncrypter, cfg, migrate.NewMigratorForTest(migrate.AppStateReady), testDB, "", igdbClient, nil, "dev", "unknown", nil)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
 
 	insertAuthTestUser(t, testDB, "u-igdb-ovr", "igdbovruser", "pass123", true, false)
 	token := loginAndGetToken(t, e, "igdbovruser", "pass123")
@@ -422,9 +413,10 @@ func TestImportFromIGDB_IgnoresCustomOverrides(t *testing.T) {
 	if game.Description == nil || *game.Description != "IGDB summary" {
 		t.Errorf("description = %v, want IGDB's %q", game.Description, "IGDB summary")
 	}
+	// IGDB returned none of these, so each must stay unset.
 	for name, v := range map[string]*string{"genre": game.Genre, "developer": game.Developer, "publisher": game.Publisher} {
-		if v != nil && *v == "Hijacked" {
-			t.Errorf("%s took the override %q", name, *v)
+		if v != nil {
+			t.Errorf("%s = %q, want unset (IGDB returned none)", name, *v)
 		}
 	}
 }
