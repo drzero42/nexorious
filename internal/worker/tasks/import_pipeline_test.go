@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
-	igdbsvc "github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -124,82 +123,50 @@ func TestImportMatch_NoIGDBIDStillPendingReview(t *testing.T) {
 	}
 }
 
-// An Import completes the game while its item is worked: a stub it meets is
-// filled in from IGDB, and when IGDB fails it keeps a title-only stub. Only a
-// failure that may pass queues the stub's immediate fetch; a game IGDB does
-// not know, or no IGDB at all, queues nothing (#1678).
-func TestImportFinalize_EnsuresGameMetadata(t *testing.T) {
-	failing := func(t *testing.T) *igdbsvc.Client {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/oauth2/token" {
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"access_token":"test-token","expires_in":3600,"token_type":"bearer"}`))
-				return
-			}
-			http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		}))
-		t.Cleanup(srv.Close)
-		return newTestIGDBClient(t, srv)
-	}
-	answering := func(games string) func(t *testing.T) *igdbsvc.Client {
-		return func(t *testing.T) *igdbsvc.Client {
-			srv := igdbTestServer(t, games)
-			t.Cleanup(srv.Close)
-			return newTestIGDBClient(t, srv)
+// Finalize hands IGDB and River to igdbgame.EnsureWithMetadata, whose own
+// tests cover its cases: with IGDB failing, the game is a title-only stub and
+// its immediate fetch is queued.
+func TestImportFinalize_KeepsStubAndQueuesFetchWhenIGDBFails(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/oauth2/token" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"access_token":"test-token","expires_in":3600,"token_type":"bearer"}`))
+			return
 		}
-	}
-	cases := []struct {
-		name       string
-		stub       bool // a stub row exists before the Import
-		client     func(t *testing.T) *igdbsvc.Client
-		wantTitle  string
-		wantFilled bool
-		wantQueued int
-	}{
-		{"IGDB failing queues the stub's fetch", false, failing, "Anodyne", false, 1},
-		{"IGDB not knowing the game queues nothing", false, answering(`[]`), "Anodyne", false, 0},
-		{"no IGDB queues nothing", false, func(*testing.T) *igdbsvc.Client { return nil }, "Anodyne", false, 0},
-		{"an existing stub is filled in", true, answering(`[{"id":42,"name":"Anodyne (IGDB)","summary":"A game"}]`), "Anodyne (IGDB)", true, 0},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			truncateAllTables(t)
-			ctx := context.Background()
-			userID := "u-dk-fin-stub"
-			insertTestUser(t, testDB, userID)
-			if tc.stub {
-				if _, err := testDB.NewRaw(`INSERT INTO games (id, title, last_updated, created_at) VALUES (42, 'Storefront Anodyne', now(), now())`).Exec(ctx); err != nil {
-					t.Fatal(err)
-				}
-			}
-			_, itemID := insertImportItem(t, userID, map[string]any{"title": "Anodyne", "play_status": "completed"})
-			if _, err := testDB.NewRaw(`UPDATE job_items SET resolved_igdb_id = 42 WHERE id = ?`, itemID).Exec(ctx); err != nil {
-				t.Fatal(err)
-			}
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
 
-			w := &tasks.ImportFinalizeWorker{DB: testDB, LC: newTestLC(t), IGDBClient: tc.client(t), StoragePath: t.TempDir(), RiverClient: newTestRiverClient(t)}
-			if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportFinalizeArgs{JobItemID: itemID})); err != nil {
-				t.Fatalf("finalize: %v", err)
-			}
+	userID := "u-dk-fin-stub"
+	insertTestUser(t, testDB, userID)
+	_, itemID := insertImportItem(t, userID, map[string]any{"title": "Anodyne", "play_status": "completed"})
+	if _, err := testDB.NewRaw(`UPDATE job_items SET resolved_igdb_id = 42 WHERE id = ?`, itemID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 
-			var title string
-			var description *string
-			if err := testDB.NewRaw(`SELECT title, description FROM games WHERE id = 42`).Scan(ctx, &title, &description); err != nil {
-				t.Fatalf("games row not written: %v", err)
-			}
-			if title != tc.wantTitle || (description != nil) != tc.wantFilled {
-				t.Errorf("row = %q/%v, want title %q, filled in %v", title, description, tc.wantTitle, tc.wantFilled)
-			}
-			var queued int
-			if err := testDB.NewRaw(
-				`SELECT COUNT(*) FROM river_job WHERE kind = 'metadata_fetch' AND (args->>'game_id')::int = 42`,
-			).Scan(ctx, &queued); err != nil {
-				t.Fatal(err)
-			}
-			if queued != tc.wantQueued {
-				t.Errorf("queued metadata_fetch jobs = %d, want %d", queued, tc.wantQueued)
-			}
-		})
+	w := &tasks.ImportFinalizeWorker{DB: testDB, LC: newTestLC(t), IGDBClient: newTestIGDBClient(t, srv), StoragePath: t.TempDir(), RiverClient: newTestRiverClient(t)}
+	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportFinalizeArgs{JobItemID: itemID})); err != nil {
+		t.Fatalf("finalize: %v", err)
+	}
+
+	var title string
+	var description *string
+	if err := testDB.NewRaw(`SELECT title, description FROM games WHERE id = 42`).Scan(ctx, &title, &description); err != nil {
+		t.Fatalf("games row not written: %v", err)
+	}
+	if title != "Anodyne" || description != nil {
+		t.Errorf("row = %q/%v, want the title-only stub %q", title, description, "Anodyne")
+	}
+	var queued int
+	if err := testDB.NewRaw(
+		`SELECT COUNT(*) FROM river_job WHERE kind = 'metadata_fetch' AND (args->>'game_id')::int = 42`,
+	).Scan(ctx, &queued); err != nil {
+		t.Fatal(err)
+	}
+	if queued != 1 {
+		t.Errorf("queued metadata_fetch jobs = %d, want 1", queued)
 	}
 }
 
