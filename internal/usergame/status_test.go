@@ -12,21 +12,62 @@ import (
 
 func boolptrUG(b bool) *bool { return &b }
 
-func TestUpdateFields_FinishedRemovesFromPools(t *testing.T) {
-	truncateAllTables(t)
-	u := seedUser(t)
-	ugID := seedUserGame(t, u, 700)
-	// create a pool and add the game
-	poolID := uuid.NewString()
-	_, _ = testDB.NewRaw(`INSERT INTO pools (id, user_id, name, created_at, updated_at) VALUES (?, ?, 'P', now(), now())`, poolID, u).Exec(context.Background())
-	_, _ = testDB.NewRaw(`INSERT INTO pool_games (id, pool_id, user_game_id, created_at) VALUES (gen_random_uuid(), ?, ?, now())`, poolID, ugID).Exec(context.Background())
-	if err := UpdateFields(context.Background(), testDB, UpdateFieldsParams{UserID: u, UserGameID: ugID, PlayStatus: psptr(enum.PlayStatusCompleted)}); err != nil {
-		t.Fatal(err)
+// A game leaves every pool only when its play status changes from a
+// non-Finished status to a Finished one; a Finished → Finished change keeps it
+// where the user put it. Each status write applies the same rule.
+func TestStatusWrites_LeavePoolsOnBecomingFinished(t *testing.T) {
+	writes := map[string]func(t *testing.T, userID, ugID string, s enum.PlayStatus) error{
+		"single": func(t *testing.T, userID, ugID string, s enum.PlayStatus) error {
+			return UpdateFields(context.Background(), testDB, UpdateFieldsParams{UserID: userID, UserGameID: ugID, PlayStatus: &s})
+		},
+		"bulk": func(t *testing.T, userID, ugID string, s enum.PlayStatus) error {
+			_, err := SetPlayStatusBulk(context.Background(), testDB, BulkStatusParams{UserID: userID, UserGameIDs: []string{ugID}, PlayStatus: s})
+			return err
+		},
+		"progress": func(t *testing.T, userID, ugID string, s enum.PlayStatus) error {
+			return RecordProgress(context.Background(), testDB, ProgressParams{UserID: userID, UserGameID: ugID, PlayStatus: s})
+		},
 	}
-	var n int
-	_ = testDB.NewRaw(`SELECT count(*) FROM pool_games WHERE user_game_id = ?`, ugID).Scan(context.Background(), &n)
-	if n != 0 {
-		t.Errorf("expected pool membership removed on finish, got %d", n)
+	cases := []struct {
+		from, to enum.PlayStatus
+		stays    bool
+	}{
+		{enum.PlayStatusInProgress, enum.PlayStatusCompleted, false},
+		{enum.PlayStatusNotStarted, enum.PlayStatusDropped, false},
+		{enum.PlayStatusCompleted, enum.PlayStatusMastered, true},
+		{enum.PlayStatusCompleted, enum.PlayStatusCompleted, true},
+		{enum.PlayStatusInProgress, enum.PlayStatusShelved, true},
+	}
+	for name, write := range writes {
+		for _, tc := range cases {
+			t.Run(name+"/"+string(tc.from)+"→"+string(tc.to), func(t *testing.T) {
+				truncateAllTables(t)
+				u := seedUser(t)
+				ugID := seedUserGame(t, u, 700)
+				execT(t, `UPDATE user_games SET play_status = ? WHERE id = ?`, tc.from, ugID)
+				poolID := uuid.NewString()
+				execT(t, `INSERT INTO pools (id, user_id, name, position, created_at, updated_at) VALUES (?, ?, 'P', 0, now(), now())`, poolID, u)
+				execT(t, `INSERT INTO pool_games (id, pool_id, user_game_id, created_at) VALUES (gen_random_uuid(), ?, ?, now())`, poolID, ugID)
+
+				if err := write(t, u, ugID, tc.to); err != nil {
+					t.Fatal(err)
+				}
+				var n int
+				if err := testDB.NewRaw(`SELECT count(*) FROM pool_games WHERE user_game_id = ?`, ugID).Scan(context.Background(), &n); err != nil {
+					t.Fatal(err)
+				}
+				if stays := n == 1; stays != tc.stays {
+					t.Errorf("member stays = %v, want %v", stays, tc.stays)
+				}
+			})
+		}
+	}
+}
+
+func execT(t *testing.T, query string, args ...any) {
+	t.Helper()
+	if _, err := testDB.ExecContext(context.Background(), query, args...); err != nil {
+		t.Fatalf("exec %q: %v", query, err)
 	}
 }
 

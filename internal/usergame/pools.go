@@ -6,24 +6,14 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/pool"
 )
 
-// removeFromPoolsIfFinished deletes every pool membership for a user game when
-// its current play_status is in the finished set (#955). It re-reads the row's
-// play_status via an EXISTS guard, so it is idempotent and safe to call
-// unconditionally on any play-status write path — it deletes only when the new
-// status is finished. Mirrors clearWishlistOnAcquire: accepts bun.IDB so it
-// runs inside a caller's transaction. No queue renumber — gaps are tolerated by
-// the data model and the next explicit queue write renumbers contiguous.
-func removeFromPoolsIfFinished(ctx context.Context, db bun.IDB, userGameID string) error {
-	_, err := db.NewRaw(
-		`DELETE FROM pool_games
-		 WHERE user_game_id = ?
-		   AND EXISTS (
-		       SELECT 1 FROM user_games
-		       WHERE id = ? AND play_status IN (?)
-		   )`,
-		userGameID, userGameID, bun.List(enum.FinishedPlayStatusStrings()),
-	).Exec(ctx)
-	return err
+// leavePoolsIfFinished takes the game out of every pool when its play status
+// changes from a non-Finished status to a Finished one (ADR 0012).
+func leavePoolsIfFinished(ctx context.Context, tx bun.IDB, ugID string, from, to enum.PlayStatus) error {
+	if !pool.BecomesFinished(from, to) {
+		return nil
+	}
+	return pool.LeaveAllPools(ctx, tx, ugID)
 }

@@ -23,11 +23,6 @@ func LoadUserGamesWithRelationsForTest(ctx context.Context, db *bun.DB, userID s
 	return loadUserGamesWithRelations(ctx, db, userID)
 }
 
-// ApplyImportedPoolsForTest exposes applyImportedPools for cross-package tests.
-func ApplyImportedPoolsForTest(ctx context.Context, db *bun.DB, jobID, userID string) error {
-	return applyImportedPools(ctx, db, jobID, userID)
-}
-
 // CompleteSameTitleReviewsForTest runs the match worker's completion of
 // same-title reviews for the item itemID, whose External game egID a search
 // has just matched.
