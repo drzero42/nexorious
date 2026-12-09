@@ -23,6 +23,9 @@
 //		return m.Run()
 //	}
 //
+// Logged wraps a test database so a test can check the SQL the code under
+// test sends, through the QueryLog it returns.
+//
 // Only test code may import this package; its guard test fails otherwise.
 // Each package keeps its own truncateAllTables, because each truncates the
 // tables it writes.
