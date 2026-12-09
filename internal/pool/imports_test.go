@@ -62,7 +62,7 @@ func TestApplyImport_InvalidFilterIsDropped(t *testing.T) {
 	g := seedUserGame(t, u, 101, "not_started")
 
 	for _, raw := range []string{`{"filters":[{"nope":"x"}]}`, `{"filters":[{}]}`} {
-		truncateFilterCase(t, u)
+		deleteUserPools(t, u)
 		err := ApplyImport(context.Background(), testDB, u, []ImportedPool{{
 			Name: "Bad", Filter: json.RawMessage(raw), Members: []ImportedMember{{IGDBID: 101}},
 		}})
@@ -79,7 +79,7 @@ func TestApplyImport_InvalidFilterIsDropped(t *testing.T) {
 	}
 }
 
-func truncateFilterCase(t *testing.T, userID string) {
+func deleteUserPools(t *testing.T, userID string) {
 	t.Helper()
 	execT(t, `DELETE FROM pools WHERE user_id = ?`, userID)
 }
@@ -117,8 +117,8 @@ func TestApplyImport_ExistingPoolKeepsItsQueue(t *testing.T) {
 		t.Errorf("pools = %d, want 1", n)
 	}
 	got := members(t, poolID)
-	if *got[q0] != 0 || *got[q1] != 1 {
-		t.Errorf("Queue = %d, %d, want 0, 1", *got[q0], *got[q1])
+	if got[q0] == nil || *got[q0] != 0 || got[q1] == nil || *got[q1] != 1 {
+		t.Errorf("Queue = %v, %v, want 0, 1", got[q0], got[q1])
 	}
 	if pos, ok := got[added]; !ok || pos != nil {
 		t.Errorf("imported member = %v (present %v), want a Candidate", pos, ok)

@@ -2,6 +2,7 @@ package usergame
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -171,25 +172,36 @@ func SetPlayStatusBulk(ctx context.Context, db *bun.DB, p BulkStatusParams) (int
 			if err != nil {
 				return fmt.Errorf("lock user_game %s: %w", ugID, err)
 			}
-			res, err := tx.NewRaw(
+			// The lock proved the row is the user's, so the update hits it.
+			if _, err := tx.NewRaw(
 				`UPDATE user_games SET play_status = ?, updated_at = NOW() WHERE id = ? AND user_id = ?`,
 				p.PlayStatus, ugID, p.UserID,
-			).Exec(ctx)
-			if err != nil {
+			).Exec(ctx); err != nil {
 				return fmt.Errorf("bulk update user_game %s: %w", ugID, err)
 			}
-			rows, err := res.RowsAffected()
-			if err != nil {
-				return fmt.Errorf("rows affected: %w", err)
-			}
-			if rows > 0 {
-				updated++
-				if err := leavePoolsIfFinished(ctx, tx, ugID, oldStatus, p.PlayStatus); err != nil {
-					return fmt.Errorf("leave pools: %w", err)
-				}
+			updated++
+			if err := leavePoolsIfFinished(ctx, tx, ugID, oldStatus, p.PlayStatus); err != nil {
+				return fmt.Errorf("leave pools: %w", err)
 			}
 		}
 		return nil
 	})
 	return updated, err
+}
+
+// lockPlayStatus locks the user's game row and returns its play status, so a
+// status write in the same transaction knows the status it replaces. It
+// returns ErrNotFound when the game is not the user's.
+func lockPlayStatus(ctx context.Context, tx bun.IDB, ugID, userID string) (enum.PlayStatus, error) {
+	var status sql.NullString
+	err := tx.NewRaw(
+		`SELECT play_status FROM user_games WHERE id = ? AND user_id = ? FOR UPDATE`, ugID, userID,
+	).Scan(ctx, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("lock play status: %w", err)
+	}
+	return enum.PlayStatus(status.String), nil
 }
