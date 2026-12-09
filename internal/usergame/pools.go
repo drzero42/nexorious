@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/uptrace/bun"
 
@@ -22,7 +23,10 @@ func lockPlayStatus(ctx context.Context, tx bun.IDB, ugID, userID string) (enum.
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}
-	return enum.PlayStatus(status.String), err
+	if err != nil {
+		return "", fmt.Errorf("lock play status: %w", err)
+	}
+	return enum.PlayStatus(status.String), nil
 }
 
 // leavePoolsIfFinished takes the game out of every pool when its play status

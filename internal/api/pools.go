@@ -107,7 +107,7 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 		UserID: userID, Name: req.Name, Color: req.Color, Filter: req.Filter,
 	})
 	if err != nil {
-		return poolWriteError(c, err, "failed to create pool", "pools: create failed")
+		return poolError(c, err, "", "failed to create pool", "pools: create failed")
 	}
 	return c.JSON(http.StatusCreated, toPoolResponse(p))
 }
@@ -156,7 +156,7 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 
 	p, err := pool.Update(context.WithoutCancel(c.Request().Context()), h.db, params)
 	if err != nil {
-		return poolWriteError(c, err, "failed to update pool", "pools: update failed")
+		return poolError(c, err, "", "failed to update pool", "pools: update failed")
 	}
 	return c.JSON(http.StatusOK, toPoolResponse(p))
 }
@@ -170,7 +170,7 @@ func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 	poolID := c.Param("id")
 
 	if err := pool.Delete(context.WithoutCancel(c.Request().Context()), h.db, userID, poolID); err != nil {
-		return poolWriteError(c, err, "failed to delete pool", "pools: delete failed")
+		return poolError(c, err, "", "failed to delete pool", "pools: delete failed")
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -364,14 +364,8 @@ func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 	}
 	ctx := c.Request().Context()
 
-	err := pool.AddMember(context.WithoutCancel(ctx), h.db, userID, poolID, req.UserGameID)
-	switch {
-	case errors.Is(err, pool.ErrNotFound):
-		return apierror.New(apierror.NotFound)
-	case errors.Is(err, pool.ErrUserGameNotFound):
-		return apierror.New(apierror.UserGameRefNotFound)
-	case err != nil:
-		return dbWriteGenericError(ctx, "pools: add game failed", err)
+	if err := pool.AddMember(context.WithoutCancel(ctx), h.db, userID, poolID, req.UserGameID); err != nil {
+		return poolError(c, err, "add pool game", "", "pools: add game failed")
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -400,11 +394,8 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 	ctx := c.Request().Context()
 
 	added, err := pool.AddMembers(context.WithoutCancel(ctx), h.db, userID, poolID, req.UserGameIDs)
-	if errors.Is(err, pool.ErrNotFound) {
-		return apierror.New(apierror.NotFound)
-	}
 	if err != nil {
-		return dbWriteGenericError(ctx, "pools: bulk add games failed", err)
+		return poolError(c, err, "bulk add pool games", "", "pools: bulk add games failed")
 	}
 	return c.JSON(http.StatusOK, map[string]int64{"added": added})
 }
@@ -418,12 +409,8 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 	poolID := c.Param("id")
 	userGameID := c.Param("userGameId")
 
-	err := pool.RemoveMember(context.WithoutCancel(c.Request().Context()), h.db, userID, poolID, userGameID)
-	if errors.Is(err, pool.ErrNotFound) {
-		return apierror.New(apierror.NotFound)
-	}
-	if err != nil {
-		return dbWriteGenericError(c.Request().Context(), "pools: remove game failed", err)
+	if err := pool.RemoveMember(context.WithoutCancel(c.Request().Context()), h.db, userID, poolID, userGameID); err != nil {
+		return poolError(c, err, "", "", "pools: remove game failed")
 	}
 	return c.NoContent(http.StatusNoContent)
 }
@@ -445,14 +432,8 @@ func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 	}
 	ctx := c.Request().Context()
 
-	err := pool.SetQueue(context.WithoutCancel(ctx), h.db, userID, poolID, req.IDs)
-	switch {
-	case errors.Is(err, pool.ErrNotFound):
-		return apierror.New(apierror.NotFound)
-	case errors.Is(err, pool.ErrNotAllMembers):
-		return echo.NewHTTPError(http.StatusBadRequest, "all ids must already be pool members")
-	case err != nil:
-		return dbWriteGenericError(ctx, "pools: set queue failed", err)
+	if err := pool.SetQueue(context.WithoutCancel(ctx), h.db, userID, poolID, req.IDs); err != nil {
+		return poolError(c, err, "set queue", "", "pools: set queue failed")
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -465,16 +446,29 @@ func toPoolResponse(p pool.Pool) poolResponse {
 	}
 }
 
-// poolWriteError maps a pool create/update/delete error to its response.
-func poolWriteError(c *echo.Context, err error, msg, logMsg string) error {
+// poolError answers an error from internal/pool. A failed check (the pool
+// or user game is the caller's) is a failed read, logged as "<op>: check
+// <what>". Any other database error is a failed write, answered with public
+// as its message, or the generic database error when public is empty.
+func poolError(c *echo.Context, err error, op, public, logMsg string) error {
+	ctx := c.Request().Context()
 	var fe *pool.FilterError
+	var ce *pool.CheckError
 	switch {
 	case errors.As(err, &fe):
 		return echo.NewHTTPError(http.StatusBadRequest, fe.Error())
 	case errors.Is(err, pool.ErrNotFound):
 		return apierror.New(apierror.NotFound)
+	case errors.Is(err, pool.ErrUserGameNotFound):
+		return apierror.New(apierror.UserGameRefNotFound)
 	case errors.Is(err, pool.ErrNameTaken):
 		return apierror.New(apierror.PoolNameTaken)
+	case errors.Is(err, pool.ErrNotAllMembers):
+		return echo.NewHTTPError(http.StatusBadRequest, "all ids must already be pool members")
+	case errors.As(err, &ce):
+		return dbError(ctx, op+": check "+ce.What, ce.Err)
+	case public == "":
+		return dbWriteGenericError(ctx, logMsg, err)
 	}
-	return dbWriteError(c.Request().Context(), msg, logMsg, err)
+	return dbWriteError(ctx, public, logMsg, err)
 }

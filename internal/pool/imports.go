@@ -53,20 +53,15 @@ func ApplyImport(ctx context.Context, idb bun.IDB, userID string, pools []Import
 }
 
 func applyImportedPool(ctx context.Context, tx bun.Tx, userID string, p ImportedPool) error {
-	filter, err := NormalizeFilter(p.Filter)
-	if fe := (*FilterError)(nil); errors.As(err, &fe) {
-		slog.WarnContext(ctx, "import: pool filter is invalid, pool created without it",
-			"pool", p.Name, logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
-		filter = nil
-	} else if err != nil {
-		return err
-	}
+	// An invalid filter is dropped; NormalizeFilter fails only with a
+	// *FilterError.
+	filter, filterErr := NormalizeFilter(p.Filter)
 
 	// RETURNING yields a row only when the insert happened, so created says
 	// whether this Import made the pool.
 	var poolID string
 	created := true
-	err = tx.NewRaw(
+	err := tx.NewRaw(
 		`INSERT INTO pools (id, user_id, name, color, position, filter, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, COALESCE((SELECT MAX(position)+1 FROM pools WHERE user_id = ?), 0), ?, now(), now())
 		 ON CONFLICT (user_id, name) DO NOTHING
@@ -79,6 +74,10 @@ func applyImportedPool(ctx context.Context, tx bun.Tx, userID string, p Imported
 	}
 	if err != nil {
 		return fmt.Errorf("find or create pool: %w", err)
+	}
+	if created && filterErr != nil {
+		slog.WarnContext(ctx, "import: pool filter is invalid, pool created without it",
+			"pool", p.Name, logging.KeyErr, filterErr, logging.Cat(logging.CategoryValidation))
 	}
 
 	for _, m := range p.Members {
@@ -96,13 +95,8 @@ func applyImportedPool(ctx context.Context, tx bun.Tx, userID string, p Imported
 		if !created {
 			position = nil
 		}
-		if _, err := tx.NewRaw(
-			`INSERT INTO pool_games (id, pool_id, user_game_id, position, created_at)
-			 VALUES (?, ?, ?, ?, now())
-			 ON CONFLICT (pool_id, user_game_id) DO NOTHING`,
-			uuid.NewString(), poolID, ugID, position,
-		).Exec(ctx); err != nil {
-			return fmt.Errorf("insert member: %w", err)
+		if err := insertMember(ctx, tx, poolID, ugID, position); err != nil {
+			return err
 		}
 	}
 	return nil

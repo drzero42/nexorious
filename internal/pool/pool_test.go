@@ -91,6 +91,7 @@ func TestAddAndRemoveMembers(t *testing.T) {
 	a := seedUserGame(t, u, 1, "not_started")
 	b := seedUserGame(t, u, 2, "in_progress")
 	finished := seedUserGame(t, u, 3, "completed")
+	mastered := seedUserGame(t, u, 4, "mastered")
 
 	// A Finished game may be added: the user plans to play it again.
 	if err := AddMember(ctx, testDB, u, poolID, finished); err != nil {
@@ -99,16 +100,17 @@ func TestAddAndRemoveMembers(t *testing.T) {
 	if err := AddMember(ctx, testDB, u, poolID, finished); err != nil {
 		t.Fatalf("add again: %v", err)
 	}
-	n, err := AddMembers(ctx, testDB, u, poolID, []string{a, b, finished})
+	// Bulk add takes a Finished game too, and skips the member already there.
+	n, err := AddMembers(ctx, testDB, u, poolID, []string{a, b, finished, mastered})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 2 {
-		t.Errorf("added = %d, want 2 (the member already there is skipped)", n)
+	if n != 3 {
+		t.Errorf("added = %d, want 3 (the member already there is skipped)", n)
 	}
 	got := members(t, poolID)
-	if len(got) != 3 {
-		t.Fatalf("members = %v, want 3", got)
+	if _, ok := got[mastered]; !ok || len(got) != 4 {
+		t.Fatalf("members = %v, want 4 including the Mastered game", got)
 	}
 	for id, pos := range got {
 		if pos != nil {
@@ -122,8 +124,8 @@ func TestAddAndRemoveMembers(t *testing.T) {
 	if err := RemoveMember(ctx, testDB, u, poolID, a); !errors.Is(err, ErrNotFound) {
 		t.Errorf("remove a non-member: %v, want ErrNotFound", err)
 	}
-	if got := members(t, poolID); len(got) != 2 {
-		t.Errorf("members after remove = %v, want 2", got)
+	if got := members(t, poolID); len(got) != 3 {
+		t.Errorf("members after remove = %v, want 3", got)
 	}
 }
 

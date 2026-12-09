@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,6 +26,18 @@ var (
 	// the pool.
 	ErrNotAllMembers = errors.New("pool: not all ids are members")
 )
+
+// CheckError is a database error in a check an operation makes before it
+// writes: that the pool, or the user game, is the user's. What names what was
+// checked ("pool", "user game"). The API answers it as a failed read.
+type CheckError struct {
+	What string
+	Err  error
+}
+
+func (e *CheckError) Error() string { return "check " + e.What + ": " + e.Err.Error() }
+
+func (e *CheckError) Unwrap() error { return e.Err }
 
 // Pool is a pool row as the operations return it. Filter is nil when the
 // pool has no filter.
@@ -69,7 +82,7 @@ func Create(ctx context.Context, idb bun.IDB, p CreateParams) (Pool, error) {
 		if db.IsUniqueViolation(err) {
 			return Pool{}, ErrNameTaken
 		}
-		return Pool{}, err
+		return Pool{}, fmt.Errorf("insert pool: %w", err)
 	}
 	return out, nil
 }
@@ -88,8 +101,7 @@ type UpdateParams struct {
 }
 
 // Update changes the given fields of the user's pool. It returns ErrNotFound,
-// ErrNameTaken, or a *FilterError for an invalid filter. With no field to
-// change it only bumps updated_at.
+// ErrNameTaken, or a *FilterError for an invalid filter.
 func Update(ctx context.Context, idb bun.IDB, p UpdateParams) (Pool, error) {
 	q := idb.NewUpdate().
 		TableExpr("pools").
@@ -119,7 +131,7 @@ func Update(ctx context.Context, idb bun.IDB, p UpdateParams) (Pool, error) {
 		if db.IsUniqueViolation(err) {
 			return Pool{}, ErrNameTaken
 		}
-		return Pool{}, err
+		return Pool{}, fmt.Errorf("update pool: %w", err)
 	}
 	return out, nil
 }
@@ -129,11 +141,11 @@ func Update(ctx context.Context, idb bun.IDB, p UpdateParams) (Pool, error) {
 func Delete(ctx context.Context, idb bun.IDB, userID, poolID string) error {
 	res, err := idb.NewRaw(`DELETE FROM pools WHERE id = ? AND user_id = ?`, poolID, userID).Exec(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("delete pool: %w", err)
 	}
 	rows, err := res.RowsAffected()
 	if err != nil {
-		return err
+		return fmt.Errorf("delete pool: rows affected: %w", err)
 	}
 	if rows == 0 {
 		return ErrNotFound
@@ -151,19 +163,20 @@ func Reorder(ctx context.Context, idb bun.IDB, userID string, ids []string) erro
 				`UPDATE pools SET position = ?, updated_at = now() WHERE id = ? AND user_id = ?`,
 				i, id, userID,
 			); err != nil {
-				return err
+				return fmt.Errorf("set position of pool %s: %w", id, err)
 			}
 		}
 		return nil
 	})
 }
 
-// assertOwned returns ErrNotFound unless the pool exists and is the user's.
+// assertOwned returns ErrNotFound unless the pool exists and is the user's,
+// and a *CheckError when the check fails.
 func assertOwned(ctx context.Context, idb bun.IDB, userID, poolID string) error {
 	ok, err := idb.NewSelect().Table("pools").
 		Where("id = ? AND user_id = ?", poolID, userID).Exists(ctx)
 	if err != nil {
-		return err
+		return &CheckError{What: "pool", Err: err}
 	}
 	if !ok {
 		return ErrNotFound
