@@ -449,8 +449,9 @@ controllers:
           repository: ghcr.io/drzero42/nexorious
           tag: "{{ .Chart.AppVersion }}"
           pullPolicy: IfNotPresent
-        command:
-          - /app/nexorious
+        # Arguments, not a command, like the main container: the image's
+        # entrypoint runs every subcommand under its init.
+        args:
           - migrate
         securityContext:
           allowPrivilegeEscalation: false
@@ -525,8 +526,9 @@ controllers:
           repository: ghcr.io/drzero42/nexorious
           tag: "{{ .Chart.AppVersion }}"
           pullPolicy: IfNotPresent
-        command:
-          - /app/nexorious
+        # Arguments, not a command: the image's entrypoint runs the server
+        # under an init that reaps the orphaned processes legendary leaves.
+        args:
           - serve
         securityContext:
           allowPrivilegeEscalation: false

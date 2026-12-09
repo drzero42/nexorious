@@ -62,7 +62,7 @@ ARG NILE_SHA256=a06dd595248f0b4bf8fccf2b14a534391c94b810f725b6bbeaca92bc3ac2673d
 COPY deploy/docker/nile/library-status.patch /tmp/nile-library-status.patch
 ENV PG_CLIENT_PATH=/usr/libexec/postgresql17:/usr/libexec/postgresql18:/usr/libexec/postgresql19
 RUN apk add --no-cache \
-      ca-certificates \
+      ca-certificates tini \
       postgresql17-client postgresql18-client postgresql19-client \
       python3 py3-requests py3-filelock \
       py3-protobuf py3-pycryptodome py3-pycryptodomex py3-zstandard py3-json5 py3-platformdirs \
@@ -83,7 +83,10 @@ WORKDIR /app
 RUN mkdir -p /app/storage/backups && chown -R nexorious:nexorious /app
 USER nexorious
 EXPOSE 8000
-ENTRYPOINT ["/app/nexorious"]
+# tini runs as PID 1: it reaps the processes orphaned in the container (each
+# legendary run leaves a multiprocessing helper behind, #1724) and forwards
+# signals to the server, so SIGTERM still drains River jobs.
+ENTRYPOINT ["/sbin/tini", "--", "/app/nexorious"]
 CMD ["serve"]
 
 # ─── Target: CI release image (prebuilt binary via buildx named context) ─────
