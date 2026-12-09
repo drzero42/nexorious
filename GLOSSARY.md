@@ -225,7 +225,7 @@ Where the user is with a Game: Not Started, In Progress, Completed, Mastered, Do
 _Avoid_: progress, state
 
 **Finished**:
-A game whose play status means the user has no further plans to play it: Completed, Mastered, Dominated, or Dropped. A Finished game leaves every pool.
+A game whose play status means the user has no further plans to play it: Completed, Mastered, Dominated, or Dropped. A game leaves every pool when it becomes Finished; the user can still add a Finished game to a pool to plan playing it again.
 _Avoid_: ended (a Job's state), terminal, done
 
 **Beaten**:

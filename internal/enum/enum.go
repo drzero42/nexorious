@@ -54,14 +54,20 @@ func AllPlayStatuses() []string {
 	return playStatusStrings(allPlayStatuses)
 }
 
-// FinishedPlayStatuses are the play statuses that remove a game from every pool
-// and exclude it from pool suggestions (#955). dropped is included deliberately:
+// FinishedPlayStatuses are the Finished play statuses: a game that changes to
+// one from another status leaves every pool, and a game with one is excluded
+// from pool suggestions (#955). dropped is included deliberately:
 // it is the strongest "not next" signal, so it leaves the plan like a completion.
 var FinishedPlayStatuses = []PlayStatus{
 	PlayStatusCompleted,
 	PlayStatusMastered,
 	PlayStatusDominated,
 	PlayStatusDropped,
+}
+
+// Finished reports whether s is in FinishedPlayStatuses.
+func (s PlayStatus) Finished() bool {
+	return slices.Contains(FinishedPlayStatuses, s)
 }
 
 // FinishedPlayStatusStrings returns the finished set as plain strings, for use

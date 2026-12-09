@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
@@ -20,6 +19,7 @@ import (
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/pool"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
@@ -276,11 +276,9 @@ func (w *ImportItemWorker) platformInputs(ctx context.Context, pds []importPlatf
 }
 
 // applyImportedPools reads the pools item of an ended nexorious import and
-// applies its pools additively: find-or-create each pool by (user_id, name),
-// then attach the members whose games are in the user's library. A bad pools
-// payload is logged and skipped; a database error is returned so the
-// ending effects are retried (the SQL is idempotent). A member whose game
-// was not imported is skipped.
+// hands its pools to internal/pool, which applies them additively. A bad
+// pools payload is logged and skipped; a database error is returned so the
+// ending effects are retried.
 func applyImportedPools(ctx context.Context, db *bun.DB, jobID, userID string) error {
 	var item models.JobItem
 	err := db.NewSelect().Model(&item).
@@ -298,56 +296,13 @@ func applyImportedPools(ctx context.Context, db *bun.DB, jobID, userID string) e
 		slog.WarnContext(ctx, "import: parse pools payload, pools not applied", logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
 		return nil
 	}
-	for _, p := range wrapper.Data {
-		poolID, err := findOrCreatePool(ctx, db, userID, p)
-		if err != nil {
-			return fmt.Errorf("find or create pool %q: %w", p.Name, err)
+	pools := make([]pool.ImportedPool, len(wrapper.Data))
+	for i, p := range wrapper.Data {
+		members := make([]pool.ImportedMember, len(p.Games))
+		for j, m := range p.Games {
+			members[j] = pool.ImportedMember{IGDBID: m.IGDBID, Position: m.Position}
 		}
-		for _, m := range p.Games {
-			var ugID string
-			err := db.NewRaw(
-				`SELECT id FROM user_games WHERE user_id = ? AND game_id = ?`, userID, m.IGDBID,
-			).Scan(ctx, &ugID)
-			if errors.Is(err, sql.ErrNoRows) {
-				continue // the game was not imported
-			}
-			if err != nil {
-				return fmt.Errorf("look up pool member: %w", err)
-			}
-			if _, err := db.NewRaw(
-				`INSERT INTO pool_games (id, pool_id, user_game_id, position, created_at)
-				 VALUES (?, ?, ?, ?, now())
-				 ON CONFLICT (pool_id, user_game_id) DO NOTHING`,
-				uuid.NewString(), poolID, ugID, m.Position,
-			).Exec(ctx); err != nil {
-				return fmt.Errorf("insert pool member of %q: %w", p.Name, err)
-			}
-		}
+		pools[i] = pool.ImportedPool{Name: p.Name, Color: p.Color, Filter: p.Filter, Members: members}
 	}
-	return nil
-}
-
-// findOrCreatePool returns the id of the user's pool named p.Name, creating it
-// (with the imported color/filter and next position) if absent. An existing
-// pool's curation is never overwritten — only its id is returned.
-func findOrCreatePool(ctx context.Context, db *bun.DB, userID string, p importPoolData) (string, error) {
-	var filterArg any
-	if len(p.Filter) > 0 {
-		filterArg = string(p.Filter)
-	}
-	if _, err := db.NewRaw(
-		`INSERT INTO pools (id, user_id, name, color, position, filter, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, COALESCE((SELECT MAX(position)+1 FROM pools WHERE user_id = ?), 0), ?, now(), now())
-		 ON CONFLICT (user_id, name) DO NOTHING`,
-		uuid.NewString(), userID, p.Name, p.Color, userID, filterArg,
-	).Exec(ctx); err != nil {
-		return "", err
-	}
-	var poolID string
-	if err := db.NewRaw(
-		`SELECT id FROM pools WHERE user_id = ? AND name = ?`, userID, p.Name,
-	).Scan(ctx, &poolID); err != nil {
-		return "", err
-	}
-	return poolID, nil
+	return pool.ApplyImport(ctx, db, userID, pools)
 }
