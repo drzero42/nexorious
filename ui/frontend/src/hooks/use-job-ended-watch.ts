@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import * as jobsApi from '@/api/jobs';
 import type { JobType, JobTypeStatus } from '@/types';
-import { jobsKeys } from './use-jobs';
+import { jobTypeStatusQueryOptions } from './use-jobs';
 import { markJobEnded } from './stale-views';
 
 // The layout polls each watched kind at this rate, and no faster while a Job is
@@ -61,8 +60,7 @@ function useJobEndEffect(status: JobTypeStatus | undefined, onEnd: () => void) {
 export function useJobEndedWatch(kind: JobType) {
   const queryClient = useQueryClient();
   const { data } = useQuery({
-    queryKey: jobsKeys.typeStatus(kind),
-    queryFn: () => jobsApi.getJobTypeStatus(kind),
+    ...jobTypeStatusQueryOptions(kind),
     refetchInterval: WATCH_INTERVAL_MS,
   });
   const onEnd = useCallback(() => markJobEnded(queryClient, kind), [queryClient, kind]);

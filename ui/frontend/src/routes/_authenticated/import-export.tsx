@@ -246,7 +246,7 @@ export function ImportExportPage() {
     isEnded,
     cancel: handleCancelJob,
     isCancelling,
-    startNew: handleDismissJob,
+    startNew: handleStartNew,
   } = useDisplayedJob(FOLLOWED_KINDS, {
     cancelled: t('importExport.jobCancelled'),
     cancelFailed: t('importExport.cancelFailed'),
@@ -418,7 +418,7 @@ export function ImportExportPage() {
               )}
 
               {/* Start New button */}
-              <Button variant="outline" onClick={handleDismissJob}>
+              <Button variant="outline" onClick={handleStartNew}>
                 <RotateCcw className="mr-2 h-4 w-4" />
                 {t('importExport.startNew')}
               </Button>

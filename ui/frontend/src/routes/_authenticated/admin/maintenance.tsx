@@ -95,7 +95,7 @@ export function MaintenancePage() {
     isEnded,
     cancel: handleCancelJob,
     isCancelling,
-    startNew: handleDismissJob,
+    startNew: handleStartNew,
   } = useDisplayedJob(FOLLOWED_KINDS, {
     cancelled: t('maintenance.jobCancelled'),
     cancelFailed: t('maintenance.cancelFailed'),
@@ -181,7 +181,7 @@ export function MaintenancePage() {
           {/* Actions for an Ended Job */}
           {isEnded && (
             <div className="flex gap-3">
-              <Button variant="outline" onClick={handleDismissJob}>
+              <Button variant="outline" onClick={handleStartNew}>
                 <RotateCcw className="mr-2 h-4 w-4" />
                 {t('maintenance.startNew')}
               </Button>

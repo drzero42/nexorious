@@ -121,6 +121,12 @@ export interface DisplayedJob {
   startNew: () => void;
 }
 
+// The queries' data; a stable combine keeps the result's identity while no
+// query changed.
+function dataOf<T>(results: { data: T | undefined }[]): (T | undefined)[] {
+  return results.map((r) => r.data);
+}
+
 /**
  * Follows the Jobs of `kinds`, in the page's order. `kinds` should be a stable
  * reference (a module constant).
@@ -132,14 +138,16 @@ export function useDisplayedJob(
   const queryClient = useQueryClient();
   const statuses = useQueries({
     queries: kinds.map(({ kind }) => jobTypeStatusQueryOptions(kind)),
-  }).map((q) => q.data);
+    combine: dataOf,
+  });
   const states: KindState[] = kinds.map((followed, i) => ({ followed, status: statuses[i] }));
   const ids = states
     .map(({ status }) => offeredJobId(status))
     .filter((id): id is string => id !== undefined);
-  const jobs = useQueries({ queries: ids.map((id) => jobQueryOptions(id)) })
-    .map((q) => q.data)
-    .filter((j): j is Job => j !== undefined);
+  const jobs = useQueries({
+    queries: ids.map((id) => jobQueryOptions(id)),
+    combine: dataOf,
+  }).filter((j): j is Job => j !== undefined);
 
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const job = selectDisplayedJob(states, jobs, hidden);
