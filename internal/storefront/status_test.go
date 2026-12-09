@@ -242,16 +242,14 @@ func TestCanSync(t *testing.T) {
 			if err := conns.CanSync(ctx, userID, tc.storefront); !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
 				t.Errorf("CanSync = %v, want %v", err, tc.want)
 			}
-			var row models.UserSyncConfig
-			if !tc.noRow {
-				if err := testDB.NewSelect().Model(&row).Where("user_id = ? AND storefront = ?", userID, tc.storefront).Scan(ctx); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				row = models.UserSyncConfig{Storefront: tc.storefront}
+			// Every row seeded here syncs daily, so Schedulable returns it
+			// exactly when CanSync lets its sync start.
+			rows, err := conns.Schedulable(ctx)
+			if err != nil {
+				t.Fatalf("Schedulable: %v", err)
 			}
-			if got := conns.Schedulable(row); got != (tc.want == nil) {
-				t.Errorf("Schedulable = %v, want %v", got, tc.want == nil)
+			if got := len(rows) == 1; got != (tc.want == nil) || len(rows) > 1 {
+				t.Errorf("Schedulable returned %d rows, want the store's row: %v", len(rows), tc.want == nil)
 			}
 		})
 	}

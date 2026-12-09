@@ -475,6 +475,49 @@ func TestSyncStatus_ReflectsActiveJob(t *testing.T) {
 	}
 }
 
+// The status endpoint, polled during a sync, never reads the stored sign-in:
+// an old Epic one can be tens of megabytes (#1723). It still reports
+// last_synced_at.
+func TestSyncStatus_DoesNotReadSignIn(t *testing.T) {
+	truncateAllTables(t)
+	sent := &sentQueries{}
+	db := bun.NewDB(testDB.DB, pgdialect.New()).WithQueryHook(sent)
+	e := newSyncTestApp(t, db, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := setupTagUser(t, testDB, e, "stat-signin-1")
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, last_synced_at)
+		 VALUES (gen_random_uuid(), ?, 'steam', 'daily', 'enc:v1:stored', '2026-01-02T03:04:05Z')`,
+		userID,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+	sent.mu.Lock()
+	sent.queries = nil
+	sent.mu.Unlock()
+
+	rec := getAuth(t, e, "/api/sync/steam/status", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var status struct {
+		LastSyncedAt *time.Time `json:"last_synced_at"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatalf("unmarshal status: %v", err)
+	}
+	if want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC); status.LastSyncedAt == nil || !status.LastSyncedAt.Equal(want) {
+		t.Errorf("last_synced_at = %v, want %v", status.LastSyncedAt, want)
+	}
+
+	sent.mu.Lock()
+	defer sent.mu.Unlock()
+	for _, q := range sent.queries {
+		if strings.Contains(q, "storefront_credentials") {
+			t.Errorf("query reads the stored sign-in: %s", q)
+		}
+	}
+}
+
 // external_game_count counts games, not editions (ADR 0007, #1438): the sets
 // of editions with an available edition.
 func TestSyncStatus_CountsSetsOfEditions(t *testing.T) {

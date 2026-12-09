@@ -263,10 +263,25 @@ func (c *Connections) CanSync(ctx context.Context, userID, storefront string) er
 	return nil
 }
 
-// Schedulable reports, for a sync config row the caller already read, whether
-// its sync may start by CanSync's rule. It reads nothing and does not log.
-func (c *Connections) Schedulable(row models.UserSyncConfig) bool {
-	return !c.Disabled(row.Storefront) && row.StorefrontCredentials != nil
+// Schedulable returns the sync config rows whose store syncs on a schedule
+// (its frequency is not manual) and whose sync may start by CanSync's rule.
+// Whether a sign-in is stored is asked of the database: the rows come back
+// without it, so StorefrontCredentials is nil on each (#1723).
+func (c *Connections) Schedulable(ctx context.Context) ([]models.UserSyncConfig, error) {
+	var rows []models.UserSyncConfig
+	if err := c.db.NewSelect().Model(&rows).
+		ExcludeColumn("storefront_credentials").
+		Where("frequency != ? AND storefront_credentials IS NOT NULL", enum.SyncManual).
+		Scan(ctx); err != nil {
+		return nil, fmt.Errorf("load schedulable sync configs: %w", err)
+	}
+	schedulable := rows[:0]
+	for _, row := range rows {
+		if !c.Disabled(row.Storefront) {
+			schedulable = append(schedulable, row)
+		}
+	}
+	return schedulable, nil
 }
 
 // stored reports whether the user has a sign-in stored for the storefront,

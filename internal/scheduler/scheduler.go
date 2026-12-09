@@ -15,7 +15,6 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -108,8 +107,8 @@ type CheckPendingSyncsWorker struct {
 }
 
 func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPendingSyncsArgs]) error {
-	var configs []models.UserSyncConfig
-	if err := w.DB.NewSelect().Model(&configs).Where("frequency != ?", enum.SyncManual).Scan(ctx); err != nil {
+	configs, err := w.Connections.Schedulable(ctx)
+	if err != nil {
 		slog.ErrorContext(ctx, "CheckPendingSyncs: query configs", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 		return nil
 	}
@@ -120,9 +119,6 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 		// Each config is one user's store: what this iteration logs, and
 		// what the lifecycle logs while creating its Job, carries that user.
 		ctx := logging.WithUserID(ctx, cfg.UserID)
-		if !w.Connections.Schedulable(cfg) {
-			continue
-		}
 		interval, known := cfg.Frequency.Interval()
 		needsSync := false
 		if cfg.LastSyncedAt == nil {
