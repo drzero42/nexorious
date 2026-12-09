@@ -67,6 +67,14 @@ func TestHandleAdminReset(t *testing.T) {
 		t.Fatalf("seed changes: %v", err)
 	}
 
+	// Seed the admin's Epic metadata cache: the admin account survives, so
+	// its rows must be cleared explicitly.
+	if _, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO epic_metadata_cache (user_id, file_name, content) VALUES (?, 'a.json', '{}')`, adminID,
+	); err != nil {
+		t.Fatalf("seed epic metadata cache: %v", err)
+	}
+
 	t.Run("admin can reset", func(t *testing.T) {
 		rec := postJSONAuth(t, e, "/api/auth/admin/reset", nil, adminTok)
 		if rec.Code != http.StatusOK {
@@ -167,6 +175,17 @@ func TestHandleAdminReset(t *testing.T) {
 		}
 		if count != 0 {
 			t.Errorf("external_games count = %d, want 0 (admin rows must be cleared explicitly)", count)
+		}
+	})
+
+	t.Run("all Epic metadata caches are cleared", func(t *testing.T) {
+		var count int
+		if err := testDB.NewRaw(`SELECT COUNT(*) FROM epic_metadata_cache`).
+			Scan(context.Background(), &count); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		if count != 0 {
+			t.Errorf("epic_metadata_cache count = %d, want 0 (admin rows must be cleared explicitly)", count)
 		}
 	})
 

@@ -46,7 +46,7 @@ func syncAchievements(t *testing.T, ctx context.Context, fake *fakeEpicClient) (
 	if fake.captureSnapshot == nil {
 		fake.captureSnapshot = refreshed()
 	}
-	a := NewAdapter(fake, "user1", signedIn(), func(map[string]string) error { return nil }).(*Adapter)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), func(map[string]string) error { return nil }).(*Adapter)
 	a.shuffle = func(int, func(i, j int)) {}
 	got = map[string]string{}
 	err = a.GetLibrary(ctx, 10, func(batch []storefrontadapter.ExternalGameEntry) error {
@@ -293,7 +293,7 @@ func TestAdapterAchievements_TaintedRunLogsNoRunFailure(t *testing.T) {
 
 func TestAdapterAchievements_ShuffledOrder(t *testing.T) {
 	fake := &fakeEpicClient{configured: true, libraryBatches: runLibrary(3), captureSnapshot: refreshed()}
-	a := NewAdapter(fake, "user1", signedIn(), nil).(*Adapter)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil).(*Adapter)
 	a.shuffle = func(n int, swap func(i, j int)) {
 		for i := range n / 2 {
 			swap(i, n-1-i)

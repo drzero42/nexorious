@@ -75,8 +75,8 @@ func RecordCredentialsFailure(ctx context.Context, db bun.IDB, userID, storefron
 		if bound.Credentials == nil {
 			query += ` AND storefront_credentials IS NULL`
 		} else {
-			query += ` AND storefront_credentials = ?`
-			args = append(args, *bound.Credentials)
+			query += ` AND ` + storedSignInIs
+			args = append(args, signInHash(*bound.Credentials))
 		}
 	}
 	res, err := db.NewRaw(query, args...).Exec(ctx)

@@ -172,9 +172,10 @@ func closeSession(ctx context.Context, s interface{ Close() error }) {
 }
 
 // Authenticate runs `legendary auth --code <code>` in a fresh session dir,
-// reads user.json to extract account info, captures the resulting snapshot,
-// and returns both. The snapshot must be stored in the DB by the caller. The
-// session dir is removed before returning, whether or not sign-in succeeded.
+// reads user.json to extract account info, and returns it with the sign-in
+// (SplitSnapshot's signIn: user.json alone). The sign-in must be stored in
+// the DB by the caller. The session dir is removed before returning, whether
+// or not sign-in succeeded.
 func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccountInfo, map[string]string, error) {
 	if !c.Configured() {
 		return nil, nil, fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
@@ -209,14 +210,16 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 	if err != nil {
 		return nil, nil, fmt.Errorf("epic: capture snapshot after auth: %w", err)
 	}
-	return info, snapshot, nil
+	signIn, _, _ := SplitSnapshot(snapshot)
+	return info, signIn, nil
 }
 
 // GetLibrary lists the library with legendary (listLibrary: one or more runs
 // of `legendary list --json`), parses the output, skips DLC entries, and
 // streams results to onBatch. The caller is responsible for restoring the
-// snapshot before calling this method and capturing it afterward, and must
-// not store the capture when the error is errSnapshotTainted.
+// sign-in and metadata cache before calling this method and capturing them
+// afterward, and must not store the capture when the error is
+// errSnapshotTainted.
 func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error {
 	out, err := s.listLibrary(ctx)
 	if err != nil {

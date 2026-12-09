@@ -150,6 +150,30 @@ func TestOnlyThisPackageWritesHealth(t *testing.T) {
 	}
 }
 
+// epicCacheTable matches the Epic metadata cache's table (epic_metadata_cache.go).
+var epicCacheTable = regexp.MustCompile(`\bepic_metadata_cache\b`)
+
+// TestOnlyThisPackageNamesTheEpicMetadataCache is the cache guard: no non-test
+// Go file outside this package has a string literal naming
+// epic_metadata_cache, so this package stays its only writer (#1722).
+func TestOnlyThisPackageNamesTheEpicMetadataCache(t *testing.T) {
+	self := modulePath + "/internal/storefront"
+	fset := token.NewFileSet()
+	scanned := 0
+	for _, file := range repotest.SourceFiles(t) {
+		if file.ImportPath == self {
+			continue
+		}
+		scanned++
+		for _, use := range matchingLiterals(t, fset, file.Path, nil, epicCacheTable.MatchString) {
+			t.Errorf("%s: names epic_metadata_cache; read and write the Epic metadata cache through internal/storefront", use.pos)
+		}
+	}
+	if scanned < 100 {
+		t.Fatalf("scanned only %d files; go list output looks wrong", scanned)
+	}
+}
+
 // TestHealthScan pins what the health guard catches.
 func TestHealthScan(t *testing.T) {
 	for _, tc := range []struct {

@@ -61,8 +61,8 @@ func gogAccount(plain []byte) (string, error) {
 }
 
 // epicGamesStoreAccount reads displayName from the user.json in legendary's
-// state snapshot (a map of relative path to file content). A snapshot without
-// user.json has no name.
+// stored sign-in files (a map of relative path to file content). A sign-in
+// without user.json has no name.
 func epicGamesStoreAccount(plain []byte) (string, error) {
 	var snapshot map[string]string
 	if err := json.Unmarshal(plain, &snapshot); err != nil {

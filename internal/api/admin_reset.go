@@ -11,6 +11,7 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/storefront"
 )
 
 // AdminResetHandler exposes POST /api/auth/admin/reset.
@@ -64,6 +65,10 @@ func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 		// Non-admin users' rows cascade from users, but the admin's rows must be
 		// deleted explicitly since the admin account is preserved.
 		if err := externalgame.DeleteForAllUsers(ctx, tx); err != nil {
+			return err
+		}
+		// The admin's Epic metadata cache survives the users delete too.
+		if err := storefront.DeleteAllEpicMetadataCaches(ctx, tx); err != nil {
 			return err
 		}
 		// Delete non-admin users (cascades user_sessions + api_keys).

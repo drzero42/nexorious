@@ -57,13 +57,13 @@ func boundSyncOutcome(t *testing.T, userID, jobID, storefront string) (flag bool
 // a reconnect committed at any point during the sync is never marked expired.
 func TestDispatchSync_BoundCredentialsError_SparesReconnectedSignIn(t *testing.T) {
 	for _, tc := range []struct {
-		name           string
-		reconnect      bool
-		badCredentials bool
-		wantFlag       bool
-		wantStored     string
-		wantEvents     int
-		wantStatus     string
+		name       string
+		reconnect  bool
+		flagFails  bool
+		wantFlag   bool
+		wantStored string
+		wantEvents int
+		wantStatus string
 	}{
 		{"same sign-in", false, false, true, "loaded-ct", 1, "failed"},
 		{"reconnected during sync", true, false, false, "new-ct", 0, "failed"},
@@ -76,13 +76,16 @@ func TestDispatchSync_BoundCredentialsError_SparesReconnectedSignIn(t *testing.T
 			ctx := context.Background()
 			loaded := "loaded-ct"
 			userID, jobID := seedBoundSync(t, "gog", &loaded)
+			if tc.flagFails {
+				failFlagUpdate(t)
+			}
 
 			factory := func(context.Context, string, models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
-				return reconnectingAdapter{t: t, reconnect: tc.reconnect, badCredentials: tc.badCredentials, userID: userID}, nil
+				return reconnectingAdapter{t: t, reconnect: tc.reconnect, userID: userID}, nil
 			}
 			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: factory, LC: newTestLC(t)}
 			err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "gog"}))
-			if (err != nil) != tc.badCredentials {
+			if (err != nil) != tc.flagFails {
 				t.Fatalf("Work error = %v", err)
 			}
 			runSyncEffects(t, w.LC)
@@ -153,10 +156,9 @@ func TestDispatchSync_FactoryCredentialsError_SparesSignInConnectedMeanwhile(t *
 // reconnectingAdapter fails with a credentials error bound to 'loaded-ct',
 // first replacing the stored sign-in when reconnect is set.
 type reconnectingAdapter struct {
-	t              *testing.T
-	reconnect      bool
-	badCredentials bool
-	userID         string
+	t         *testing.T
+	reconnect bool
+	userID    string
 }
 
 func (a reconnectingAdapter) GetLibrary(ctx context.Context, _ int, _ func([]tasks.ExternalGameEntry) error) error {
@@ -166,10 +168,26 @@ func (a reconnectingAdapter) GetLibrary(ctx context.Context, _ int, _ func([]tas
 		}
 	}
 	loaded := "loaded-ct"
-	if a.badCredentials {
-		loaded = "a\x00b" // Postgres rejects a NUL in text: the flag UPDATE itself fails
-	}
 	return &tasks.CredentialsErrorFor{Credentials: &loaded, Err: tasks.ErrCredentials}
+}
+
+// failFlagUpdate makes the UPDATE that sets credentials_error fail, for the
+// rest of the test.
+func failFlagUpdate(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	for _, stmt := range []string{
+		`CREATE FUNCTION fail_flag_update() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''flag update failed''; END'`,
+		`CREATE TRIGGER fail_flag_update BEFORE UPDATE ON user_sync_configs FOR EACH ROW WHEN (NEW.credentials_error AND NOT OLD.credentials_error) EXECUTE FUNCTION fail_flag_update()`,
+	} {
+		if _, err := testDB.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = testDB.ExecContext(ctx, `DROP TRIGGER IF EXISTS fail_flag_update ON user_sync_configs`)
+		_, _ = testDB.ExecContext(ctx, `DROP FUNCTION IF EXISTS fail_flag_update()`)
+	})
 }
 
 // The store page refreshes its connection once, when it sees the sync job

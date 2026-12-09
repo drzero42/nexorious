@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/uptrace/bun"
+
 	"github.com/drzero42/nexorious/internal/logging"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
@@ -43,8 +45,8 @@ func (c *Connections) EpicGamesStoreConfigured() bool {
 }
 
 // ConnectEpicGamesStore signs in to Epic through legendary with an auth code
-// and stores legendary's state snapshot as the user's Epic Games Store
-// Connection.
+// and stores legendary's sign-in (user.json) as the user's Epic Games Store
+// Connection. A metadata cache from an earlier Connection is kept.
 func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCode string) (EpicGamesStoreAccount, error) {
 	if !c.EpicGamesStoreConfigured() {
 		return EpicGamesStoreAccount{}, ErrEpicGamesStoreNotConfigured
@@ -52,7 +54,7 @@ func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCod
 	if authCode == "" {
 		return EpicGamesStoreAccount{}, ErrEpicGamesStoreAuthCodeMissing
 	}
-	info, snapshot, err := c.clients.Epic.Authenticate(ctx, authCode)
+	info, signIn, err := c.clients.Epic.Authenticate(ctx, authCode)
 	switch {
 	case errors.Is(err, epicgamesstoresvc.ErrCodeRejected):
 		return EpicGamesStoreAccount{}, reasonError{sentinel: ErrEpicGamesStoreSignInFailed, reason: err}
@@ -61,21 +63,26 @@ func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCod
 	}
 	// Epic accepted the sign-in; storing it does not depend on the caller
 	// still waiting.
-	if err := c.Store(context.WithoutCancel(ctx), userID, "epic-games-store", snapshot); err != nil {
+	if err := c.Store(context.WithoutCancel(ctx), userID, "epic-games-store", signIn); err != nil {
 		return EpicGamesStoreAccount{}, err
 	}
 	return EpicGamesStoreAccount{DisplayName: info.DisplayName, AccountID: info.AccountID}, nil
 }
 
-// DisconnectEpicGamesStore removes the user's stored Epic sign-in, then the
-// legendary files versions before per-operation sessions left on disk for
-// them. A failure to remove those is logged as a warning and otherwise
-// ignored: the stored sign-in is already gone, so the disconnect itself
-// succeeded.
+// DisconnectEpicGamesStore removes the user's stored Epic sign-in and
+// metadata cache, then the legendary files versions before per-operation
+// sessions left on disk for them. A failure to remove those files is logged
+// as a warning and otherwise ignored: the stored sign-in is already gone, so
+// the disconnect itself succeeded.
 func (c *Connections) DisconnectEpicGamesStore(ctx context.Context, userID string) error {
 	// Removing a sign-in does not depend on the caller still waiting.
 	ctx = context.WithoutCancel(ctx)
-	if err := c.Disconnect(ctx, userID, "epic-games-store"); err != nil {
+	if err := c.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := deleteEpicMetadataCache(ctx, tx, userID); err != nil {
+			return err
+		}
+		return disconnect(ctx, tx, userID, "epic-games-store")
+	}); err != nil {
 		return err
 	}
 	if c.clients.Epic == nil {
