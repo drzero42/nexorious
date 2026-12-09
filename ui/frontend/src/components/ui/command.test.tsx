@@ -16,12 +16,11 @@ function renderCommand(onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>)
   return screen.getByPlaceholderText('Search');
 }
 
-function selectedItem() {
+function selectedItemText() {
   return document.querySelector('[cmdk-item][data-selected="true"]')?.textContent;
 }
 
-// cmdk takes Home and End to jump to the first or last item and prevents
-// their default, so the input's caret never moved (#1720).
+// Why CommandInput keeps Home/End from cmdk: see its onKeyDown (#1720).
 describe('CommandInput', () => {
   it.each([
     ['Home', false],
@@ -31,22 +30,22 @@ describe('CommandInput', () => {
   ])('leaves %s (shift: %s) to the input', (key, shiftKey) => {
     const input = renderCommand();
     fireEvent.keyDown(input, { key: 'ArrowDown' });
-    expect(selectedItem()).toBe('Second');
+    expect(selectedItemText()).toBe('Second');
 
     const notPrevented = fireEvent.keyDown(input, { key, shiftKey });
 
     expect(notPrevented).toBe(true);
-    expect(selectedItem()).toBe('Second');
+    expect(selectedItemText()).toBe('Second');
   });
 
   it('still moves the selection with the arrow keys', () => {
     const input = renderCommand();
-    expect(selectedItem()).toBe('First');
+    expect(selectedItemText()).toBe('First');
 
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
 
-    expect(selectedItem()).toBe('Third');
+    expect(selectedItemText()).toBe('Third');
   });
 
   it("calls the caller's onKeyDown for Home and End", () => {
