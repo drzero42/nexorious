@@ -1,21 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { useQueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import { QueryWrapper } from '@/test/test-utils';
 import {
-  useJobs,
   useJob,
   useCancelJob,
-  useDeleteJob,
   useRetryFailedItems,
   useRetryJobItem,
   useJobTypeStatus,
-  useRecentJobs,
   jobsKeys,
 } from './use-jobs';
-import { JobType, JobSource, JobStatus, JobItemStatus } from '@/types';
+import { JobType, JobStatus, JobItemStatus } from '@/types';
 
 const API_URL = '/api';
 
@@ -47,22 +43,6 @@ const mockJobApi = {
   duration_seconds: 60,
 };
 
-const mockCompletedJobApi = {
-  ...mockJobApi,
-  id: 'job-2',
-  status: 'completed',
-  is_terminal: true,
-  completed_at: '2025-01-01T00:02:00Z',
-  progress: {
-    ...mockJobApi.progress,
-    pending: 0,
-    completed: 98,
-    pending_review: 0,
-    done: 100,
-    percent: 100,
-  },
-};
-
 describe('use-jobs hooks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -72,99 +52,9 @@ describe('use-jobs hooks', () => {
     it('recents() is the shared prefix of every recent() key', () => {
       expect(jobsKeys.recents()).toEqual(['jobs', 'recent']);
       // recent(filters) must start with recents() so a recents() invalidation
-      // matches it — and it must NOT start with lists().
+      // matches it.
       expect(jobsKeys.recent({ source: 'steam' })).toEqual(['jobs', 'recent', { source: 'steam' }]);
       expect(jobsKeys.recent({ source: 'steam' }).slice(0, 2)).toEqual(jobsKeys.recents());
-    });
-  });
-
-  describe('useJobs', () => {
-    it('fetches jobs list successfully', async () => {
-      server.use(
-        http.get(`${API_URL}/jobs`, () => {
-          return HttpResponse.json({
-            jobs: [mockJobApi, mockCompletedJobApi],
-            total: 2,
-            page: 1,
-            per_page: 20,
-            pages: 1,
-          });
-        }),
-      );
-
-      const { result } = renderHook(() => useJobs(), {
-        wrapper: QueryWrapper,
-      });
-
-      expect(result.current.isLoading).toBe(true);
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      expect(result.current.data?.jobs).toHaveLength(2);
-      expect(result.current.data?.jobs[0].jobType).toBe(JobType.SYNC);
-      expect(result.current.data?.jobs[0].source).toBe(JobSource.STEAM);
-      expect(result.current.data?.jobs[0].status).toBe(JobStatus.PROCESSING);
-      expect(result.current.data?.total).toBe(2);
-    });
-
-    it('passes filters to API', async () => {
-      let capturedParams: URLSearchParams | null = null;
-
-      server.use(
-        http.get(`${API_URL}/jobs`, ({ request }) => {
-          const url = new URL(request.url);
-          capturedParams = url.searchParams;
-
-          return HttpResponse.json({
-            jobs: [],
-            total: 0,
-            page: 2,
-            per_page: 10,
-            pages: 0,
-          });
-        }),
-      );
-
-      const { result } = renderHook(
-        () =>
-          useJobs(
-            { jobType: JobType.IMPORT, source: JobSource.VGLIST, status: JobStatus.COMPLETED },
-            2,
-            10,
-          ),
-        { wrapper: QueryWrapper },
-      );
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      expect(capturedParams).not.toBeNull();
-      expect(capturedParams!.get('job_type')).toBe('import');
-      expect(capturedParams!.get('source')).toBe('vglist');
-      expect(capturedParams!.get('status')).toBe('completed');
-      expect(capturedParams!.get('page')).toBe('2');
-      expect(capturedParams!.get('per_page')).toBe('10');
-    });
-
-    it('handles error state', async () => {
-      server.use(
-        http.get(`${API_URL}/jobs`, () => {
-          return HttpResponse.json({ detail: 'Failed to fetch jobs' }, { status: 500 });
-        }),
-      );
-
-      const { result } = renderHook(() => useJobs(), {
-        wrapper: QueryWrapper,
-      });
-
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
-      });
-
-      expect(result.current.error?.message).toBe('Failed to fetch jobs');
     });
   });
 
@@ -278,66 +168,40 @@ describe('use-jobs hooks', () => {
     });
   });
 
-  describe('useDeleteJob', () => {
-    it('deletes job successfully', async () => {
+  describe('useRetryFailedItems', () => {
+    // The Retry reopens the Job: its kind's status must refresh, so the Job's
+    // next end is named within one poll.
+    it("refreshes the kinds' statuses", async () => {
+      let statusCalls = 0;
       server.use(
-        http.delete(`${API_URL}/jobs/job-2`, () => {
+        http.post(`${API_URL}/jobs/job-123/retry-failed`, () =>
+          HttpResponse.json({ success: true, message: 'Retrying 1 item', retried_count: 1 }),
+        ),
+        http.get(`${API_URL}/jobs/status/import`, () => {
+          statusCalls += 1;
           return HttpResponse.json({
-            success: true,
-            message: 'Job deleted successfully',
-            deleted_job_id: 'job-2',
+            is_active: false,
+            active_job_id: null,
+            last_completed_job_id: 'job-123',
+            last_completed_at: '2026-12-01T10:00:00Z',
           });
         }),
       );
-
-      const { result } = renderHook(() => useDeleteJob(), {
-        wrapper: QueryWrapper,
-      });
-
-      await act(async () => {
-        await result.current.mutateAsync('job-2');
-      });
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      expect(result.current.data?.success).toBe(true);
-      expect(result.current.data?.deletedJobId).toBe('job-2');
-    });
-
-    it('handles delete error for non-terminal job', async () => {
-      server.use(
-        http.delete(`${API_URL}/jobs/job-1`, () => {
-          return HttpResponse.json(
-            { detail: 'Cannot delete job that is not in terminal state' },
-            { status: 400 },
-          );
-        }),
+      const { result } = renderHook(
+        () => ({ retry: useRetryFailedItems(), status: useJobTypeStatus(JobType.IMPORT) }),
+        { wrapper: QueryWrapper },
       );
-
-      const { result } = renderHook(() => useDeleteJob(), {
-        wrapper: QueryWrapper,
-      });
+      await waitFor(() => expect(result.current.status.isSuccess).toBe(true));
+      expect(statusCalls).toBe(1);
 
       await act(async () => {
-        try {
-          await result.current.mutateAsync('job-1');
-        } catch {
-          // Expected error
-        }
+        await result.current.retry.mutateAsync('job-123');
       });
 
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
-      });
-
-      expect(result.current.error?.message).toBe('Cannot delete job that is not in terminal state');
+      await waitFor(() => expect(statusCalls).toBe(2));
     });
-  });
 
-  describe('useRetryFailedItems', () => {
-    it('should invalidate queries on success', async () => {
+    it('returns the retried count', async () => {
       server.use(
         http.post(`${API_URL}/jobs/job-123/retry-failed`, () => {
           return HttpResponse.json({
@@ -482,42 +346,6 @@ describe('use-jobs hooks', () => {
         lastCompletedJobId: 'job-8',
         lastCompletedAt: '2026-01-01T00:00:00Z',
       });
-    });
-  });
-
-  describe('useRecentJobs cache invalidation', () => {
-    it('refetches on recents() invalidation but not on lists() invalidation', async () => {
-      let recentCalls = 0;
-      server.use(
-        http.get(`${API_URL}/jobs/recent`, () => {
-          recentCalls += 1;
-          return HttpResponse.json({ jobs: [] });
-        }),
-      );
-
-      const { result } = renderHook(
-        () => ({
-          query: useRecentJobs({ jobTypes: [JobType.IMPORT, JobType.EXPORT] }),
-          qc: useQueryClient(),
-        }),
-        { wrapper: QueryWrapper },
-      );
-
-      await waitFor(() => expect(recentCalls).toBe(1));
-
-      // The generic jobs-list invalidation must NOT touch the recent query.
-      // This is the regression that left Recent Activity stale after a job
-      // completed on the import/export and maintenance pages.
-      await act(async () => {
-        await result.current.qc.invalidateQueries({ queryKey: jobsKeys.lists() });
-      });
-      expect(recentCalls).toBe(1);
-
-      // The recent-prefix invalidation MUST refetch the mounted recent query.
-      await act(async () => {
-        await result.current.qc.invalidateQueries({ queryKey: jobsKeys.recents() });
-      });
-      await waitFor(() => expect(recentCalls).toBe(2));
     });
   });
 });

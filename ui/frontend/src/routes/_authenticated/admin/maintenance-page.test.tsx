@@ -19,14 +19,10 @@ vi.mock('@/hooks/use-health-status', () => ({
 }));
 vi.mock('@/api/admin', () => ({}));
 vi.mock('@/hooks', () => ({
-  useJobTypeStatus: (type: JobType) => ({
-    data:
-      type === JobType.METADATA_REFRESH
-        ? { isActive: false, activeJobId: null, lastCompletedJobId: 'job1', lastCompletedAt: null }
-        : undefined,
-  }),
-  useJob: () => ({
-    data: {
+  // Which Job is displayed is the module's rule (use-displayed-job.test.ts);
+  // the page is handed an Ended refresh.
+  useDisplayedJob: () => ({
+    job: {
       id: 'job1',
       jobType: JobType.METADATA_REFRESH,
       status: h.status,
@@ -40,10 +36,13 @@ vi.mock('@/hooks', () => ({
         cancelled: 0,
       },
     },
+    isOpen: false,
+    isEnded: true,
+    cancel: vi.fn(),
+    isCancelling: false,
+    startNew: vi.fn(),
   }),
-  useJobCompletionEffect: () => {},
-  useCancelJob: () => ({ mutate: vi.fn(), isPending: false }),
-  jobsKeys: { lists: () => [], recents: () => [], typeStatus: () => [] },
+  markJobTypeActive: vi.fn(),
 }));
 vi.mock('@/components/jobs', () => ({
   JobProgressCard: () => <div data-testid="job-progress-card" />,

@@ -6,12 +6,11 @@ import type {
   ExportJobCreatedResponse,
   ExportFormat,
   ImportSourceInfo,
-  JobTypeStatus,
   CsvInspectResponse,
   CsvMapping,
 } from '@/types';
-import { currentSession, isCurrentSession } from '@/lib/session';
-import { jobsKeys } from './use-jobs';
+import { currentSession } from '@/lib/session';
+import { markJobTypeActive } from './use-jobs';
 
 // Query Keys
 
@@ -19,25 +18,6 @@ export const importExportKeys = {
   all: ['import-export'] as const,
   jobs: () => [...importExportKeys.all, 'jobs'] as const,
 };
-
-// Optimistically mark a job type active so the progress card appears
-// immediately, without waiting for the next status poll. Mirrors useTriggerSync.
-// Skipped once the session the request started in has ended (lib/session.ts).
-function markJobTypeActive(
-  queryClient: ReturnType<typeof useQueryClient>,
-  jobType: JobType,
-  jobId: string,
-  session: number | undefined,
-) {
-  if (!isCurrentSession(session)) return;
-  queryClient.setQueryData<JobTypeStatus>(jobsKeys.typeStatus(jobType), (old) => ({
-    isActive: true,
-    activeJobId: jobId,
-    lastCompletedJobId: old?.lastCompletedJobId ?? null,
-    lastCompletedAt: old?.lastCompletedAt ?? null,
-  }));
-  queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(jobType) });
-}
 
 // Import Mutation Hooks
 

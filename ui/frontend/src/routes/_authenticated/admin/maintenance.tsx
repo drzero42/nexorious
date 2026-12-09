@@ -1,16 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers';
-import {
-  useJob,
-  useJobTypeStatus,
-  useJobCompletionEffect,
-  useCancelJob,
-  jobsKeys,
-  markJobEnded,
-} from '@/hooks';
-import { JobType, type JobTypeStatus } from '@/types';
+import { useDisplayedJob, markJobTypeActive, type FollowedKind } from '@/hooks';
+import { currentSession } from '@/lib/session';
+import { JobType } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,20 +36,12 @@ export const Route = createFileRoute('/_authenticated/admin/maintenance')({
 // translated: the check compares against it.
 const RESET_WORD = 'RESET';
 
-// mostRecentCompletedJobId returns the id of whichever status has the more
-// recent last-completed job, so the result card shows the job that finished most
-// recently across both maintenance job types.
-export function mostRecentCompletedJobId(
-  a: JobTypeStatus | undefined,
-  b: JobTypeStatus | undefined,
-): string | undefined {
-  const aId = a?.lastCompletedJobId ?? undefined;
-  const bId = b?.lastCompletedJobId ?? undefined;
-  if (aId && bId) {
-    return (a?.lastCompletedAt ?? '') >= (b?.lastCompletedAt ?? '') ? aId : bId;
-  }
-  return aId ?? bId;
-}
+// The page follows metadata refreshes and store-link refreshes, a metadata
+// refresh first when both are Open.
+const FOLLOWED_KINDS: readonly FollowedKind[] = [
+  { kind: JobType.METADATA_REFRESH },
+  { kind: JobType.STORE_LINK_REFRESH },
+];
 
 function MaintenancePageSkeleton() {
   return (
@@ -77,12 +63,6 @@ export function MaintenancePage() {
   const { user: currentUser } = useAuth();
   const [isRefreshLoading, setIsRefreshLoading] = useState(false);
   const [isStoreLinkLoading, setIsStoreLinkLoading] = useState(false);
-  // The job started from this page is pinned so it shows immediately (its row
-  // now exists server-side the moment the POST returns).
-  const [startedJobId, setStartedJobId] = useState<string | null>(null);
-  // After "Start New", suppress the most-recent-completed fallback until a new
-  // job is started, so a just-dismissed completed job isn't re-shown (#884).
-  const [showCompletedFallback, setShowCompletedFallback] = useState(true);
 
   const { data: health } = useHealthStatus();
   const igdbUnavailable = health?.igdb_status !== undefined && health.igdb_status !== 'ok';
@@ -109,33 +89,17 @@ export function MaintenancePage() {
     }
   };
 
-  // Track both maintenance job types (metadata refresh + store-link refresh) and
-  // display whichever is relevant: any active job first, else the most recently
-  // completed of the two, so the result card survives completion.
-  const { data: refreshStatus } = useJobTypeStatus(JobType.METADATA_REFRESH);
-  const { data: storeLinkStatus } = useJobTypeStatus(JobType.STORE_LINK_REFRESH);
-  const activeJobId = refreshStatus?.activeJobId ?? storeLinkStatus?.activeJobId ?? undefined;
-  const completedJobId = mostRecentCompletedJobId(refreshStatus, storeLinkStatus);
-  const displayJobId =
-    startedJobId ?? activeJobId ?? (showCompletedFallback ? completedJobId : undefined);
-  const { data: activeMaintenanceJob } = useJob(displayJobId ?? undefined);
-  const { mutate: cancelJob, isPending: isCancelling } = useCancelJob();
-
-  const handleRefreshComplete = useCallback(
-    () => markJobEnded(queryClient, JobType.METADATA_REFRESH),
-    [queryClient],
-  );
-  const handleStoreLinkComplete = useCallback(
-    () => markJobEnded(queryClient, JobType.STORE_LINK_REFRESH),
-    [queryClient],
-  );
-  useJobCompletionEffect(refreshStatus?.activeJobId, handleRefreshComplete);
-  useJobCompletionEffect(storeLinkStatus?.activeJobId, handleStoreLinkComplete);
-
-  const activeJob = activeMaintenanceJob ?? null;
-
-  const showJobProgress = activeJob != null;
-  const hasActiveJob = activeJob != null && !activeJob.isTerminal;
+  const {
+    job: activeJob,
+    isOpen: hasActiveJob,
+    isEnded,
+    cancel: handleCancelJob,
+    isCancelling,
+    startNew: handleStartNew,
+  } = useDisplayedJob(FOLLOWED_KINDS, {
+    cancelled: t('maintenance.jobCancelled'),
+    cancelFailed: t('maintenance.cancelFailed'),
+  });
 
   // Check admin access
   useEffect(() => {
@@ -147,11 +111,10 @@ export function MaintenancePage() {
   const handleStartStoreLinkRefresh = async () => {
     try {
       setIsStoreLinkLoading(true);
-      setShowCompletedFallback(true);
+      const session = currentSession();
       const { jobId } = await adminApi.startStoreLinkRefreshJob();
-      setStartedJobId(jobId);
+      markJobTypeActive(queryClient, JobType.STORE_LINK_REFRESH, jobId, session);
       toast.success(t('maintenance.storeLinkStarted'));
-      queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.STORE_LINK_REFRESH) });
     } catch (err) {
       const message = errorText(err, t('maintenance.storeLinkFailed'));
       toast.error(message);
@@ -163,39 +126,16 @@ export function MaintenancePage() {
   const handleStartMetadataRefresh = async () => {
     try {
       setIsRefreshLoading(true);
-      setShowCompletedFallback(true);
+      const session = currentSession();
       const { jobId } = await adminApi.startMetadataRefreshJob();
-      setStartedJobId(jobId);
+      markJobTypeActive(queryClient, JobType.METADATA_REFRESH, jobId, session);
       toast.success(t('maintenance.metadataStarted'));
-      queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.METADATA_REFRESH) });
     } catch (err) {
       const message = errorText(err, t('maintenance.metadataFailed'));
       toast.error(message);
     } finally {
       setIsRefreshLoading(false);
     }
-  };
-
-  const handleCancelJob = async () => {
-    if (!activeJob) return;
-
-    cancelJob(activeJob.id, {
-      onSuccess: () => {
-        toast.success(t('maintenance.jobCancelled'));
-        queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.METADATA_REFRESH) });
-        queryClient.invalidateQueries({
-          queryKey: jobsKeys.typeStatus(JobType.STORE_LINK_REFRESH),
-        });
-      },
-      onError: (error) => {
-        toast.error(errorText(error, t('maintenance.cancelFailed')));
-      },
-    });
-  };
-
-  const handleDismissJob = () => {
-    setStartedJobId(null);
-    setShowCompletedFallback(false);
   };
 
   if (!currentUser) {
@@ -226,7 +166,7 @@ export function MaintenancePage() {
       </div>
 
       {/* Active Job Progress View */}
-      {showJobProgress && activeJob && (
+      {activeJob && (
         <section className="space-y-4">
           <JobProgressCard job={activeJob} onCancel={handleCancelJob} isCancelling={isCancelling} />
 
@@ -238,10 +178,10 @@ export function MaintenancePage() {
             />
           )}
 
-          {/* Actions for completed jobs */}
-          {activeJob.isTerminal && (
+          {/* Actions for an Ended Job */}
+          {isEnded && (
             <div className="flex gap-3">
-              <Button variant="outline" onClick={handleDismissJob}>
+              <Button variant="outline" onClick={handleStartNew}>
                 <RotateCcw className="mr-2 h-4 w-4" />
                 {t('maintenance.startNew')}
               </Button>

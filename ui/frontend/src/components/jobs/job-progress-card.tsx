@@ -23,7 +23,7 @@ import { getJobStatusVariant, isJobInProgress } from '@/types';
 
 interface JobProgressCardProps {
   job: Job;
-  onCancel: () => Promise<void>;
+  onCancel: () => void | Promise<void>;
   isCancelling?: boolean;
 }
 

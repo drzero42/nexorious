@@ -91,13 +91,11 @@ export type { HealthStatus } from './use-health-status';
 // Jobs hooks
 export {
   jobsKeys,
-  useJobs,
   useJob,
-  useJobsSummary,
   useJobItems,
   useJobTypeStatus,
+  markJobTypeActive,
   useCancelJob,
-  useDeleteJob,
   usePendingReviewCount,
   useRecentJobs,
   useRetryFailedItems,
@@ -109,6 +107,8 @@ export {
 // Job completion effect hook
 export { useJobCompletionEffect } from './use-job-completion-effect';
 export { useJobEndedWatch } from './use-job-ended-watch';
+export { useDisplayedJob } from './use-displayed-job';
+export type { FollowedKind } from './use-displayed-job';
 export { markJobEnded, clearLibraryViews } from './stale-views';
 
 // Version hooks
