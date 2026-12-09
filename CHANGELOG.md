@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.107.0 (2026-12-09)
+
+### Summary
+
+* **Security:** a signed-in user could overwrite the title, description, genre, developer and publisher of a game that other users also have, through the IGDB import endpoint. That is fixed, and an upgrade is recommended.
+* **Memory limit:** in a container with a memory limit, the server now sets Go's memory limit to the container limit minus 160 MiB, which leaves room for Legendary and Nile. The default memory for the Helm chart and Compose file goes up from 256 MiB to 384 MiB. If you set your own limit below 320 MiB, no Go limit is set. `GOMEMLIMIT` still wins if you set it. The admin guide's "Memory limit" section explains how it works.
+* **Container image:** the server now runs under `tini`, which cleans up the leftover processes each Legendary run used to leave behind. The Helm chart now passes only arguments to the image's entrypoint. If your values override the containers' `command`, switch to `args` so the server runs under `tini`.
+* **Epic sync:** the stored Epic sign-in is now just the sign-in. Legendary's game metadata cache moves to its own table on the first sync after the upgrade. Saves are much smaller and use less memory, and the scheduler and the sync status page no longer load the stored sign-in.
+* **Adding a game by hand** no longer overwrites a game that already has its metadata. During an Import, a game whose metadata fetch failed is now queued for another fetch right away, instead of waiting for the periodic refresh.
+* **Fresher screens:** changing a copy, renaming or deleting a tag, applying a Library health fix, a Rematch, or a Sync or Import that ends now refreshes the lists, stats and pools on screen.
+* Home and End now move the cursor in the Add Game, tag and platform/storefront search fields.
+* Plus internal refactoring, test infrastructure and dependency updates.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Security
+* fix(api): stop igdb-import overwriting a shared game's metadata from custom_overrides by @drzero42 in https://github.com/drzero42/nexorious/pull/1710
+### Features
+* feat: set a Go memory limit from the container's memory limit by @drzero42 in https://github.com/drzero42/nexorious/pull/1733
+### Bug fixes
+* fix: write an IGDB game's row in one place, so adding it by hand no longer overwrites it by @drzero42 in https://github.com/drzero42/nexorious/pull/1713
+* fix(import): queue a stub's metadata fetch, and fetch an IGDB game in one place by @drzero42 in https://github.com/drzero42/nexorious/pull/1714
+* fix(frontend): decide in one place which cached views a change makes stale by @drzero42 in https://github.com/drzero42/nexorious/pull/1719
+* fix(frontend): let Home and End move the cursor in search fields by @drzero42 in https://github.com/drzero42/nexorious/pull/1725
+* fix(sync): keep legendary's metadata cache out of the stored Epic sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/1728
+* fix(sync): do not read the stored sign-in in the scheduler and the sync status endpoint by @drzero42 in https://github.com/drzero42/nexorious/pull/1730
+* fix(docker): run the server under tini so orphaned processes are reaped by @drzero42 in https://github.com/drzero42/nexorious/pull/1732
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.106.0...v0.107.0
+
 ## 0.106.0 (2026-12-08)
 
 ### Summary
