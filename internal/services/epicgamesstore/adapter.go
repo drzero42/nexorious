@@ -345,7 +345,9 @@ func (a *Adapter) persistCapture(ctx context.Context, sess librarySession) {
 	signIn, cache, _ := SplitSnapshot(captured)
 	if changes := a.saved.diff(cache); !changes.Empty() && a.cache.Save != nil {
 		if err := a.cache.Save(changes); err != nil {
-			slog.ErrorContext(ctx, "epic: persist metadata cache failed",
+			// Best effort: the cache is public data legendary fetches again,
+			// and the next capture retries every change since the last save.
+			slog.WarnContext(ctx, "epic: persist metadata cache failed",
 				logging.KeySource, epicSource, logging.KeyErr, err,
 				logging.Cat(logging.CategoryDB))
 		} else {

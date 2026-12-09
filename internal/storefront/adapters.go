@@ -228,6 +228,9 @@ func (l *epicGamesStoreLibrary) GetLibrary(ctx context.Context, batchSize int, o
 		}
 		l.stored = signInFiles
 	}
+	// Cache writes run detached from the sync's cancellation, like the
+	// sign-in's (signIn.save): a capture taken before a cancel is still
+	// worth keeping. They take the factory's context, as signIn.save does.
 	detached := context.WithoutCancel(l.s.ctx)
 	metadata := epicgamesstoresvc.MetadataCache{
 		Files: cache,
