@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/auth"
@@ -172,6 +173,57 @@ func TestSyncConfig_Put_CreatesRow(t *testing.T) {
 	}
 	if resp["frequency"] != "daily" {
 		t.Fatalf("expected frequency=daily, got %v", resp["frequency"])
+	}
+}
+
+// sentQueries records every query sent through the bun.DB it is hooked into.
+type sentQueries struct {
+	mu      sync.Mutex
+	queries []string
+}
+
+func (q *sentQueries) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.Context { return ctx }
+
+func (q *sentQueries) AfterQuery(_ context.Context, e *bun.QueryEvent) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.queries = append(q.queries, e.Query)
+}
+
+// Saving a store's sync settings does not send the stored sign-in back to the
+// database: an old Epic one was tens of megabytes (#1722).
+func TestSyncConfig_Put_DoesNotSendSignIn(t *testing.T) {
+	truncateAllTables(t)
+	sent := &sentQueries{}
+	db := bun.NewDB(testDB.DB, pgdialect.New()).WithQueryHook(sent)
+	e := newSyncTestApp(t, db, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := setupTagUser(t, testDB, e, "cfg-signin-1")
+	const ciphertext = "enc:v1:stored-sign-in-must-stay-put"
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials) VALUES (gen_random_uuid(), ?, 'steam', 'manual', ?)`,
+		userID, ciphertext,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+
+	if rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{"frequency": "daily"}, token); rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	sent.mu.Lock()
+	defer sent.mu.Unlock()
+	for _, q := range sent.queries {
+		if strings.HasPrefix(q, "INSERT") && strings.Contains(q, ciphertext) {
+			t.Errorf("the upsert sends the stored sign-in: %s", q)
+		}
+	}
+	var stored, frequency string
+	if err := testDB.NewRaw(`SELECT storefront_credentials, frequency FROM user_sync_configs WHERE user_id = ?`, userID).
+		Scan(context.Background(), &stored, &frequency); err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if stored != ciphertext || frequency != "daily" {
+		t.Errorf("stored sign-in %q, frequency %q; want the sign-in kept and daily", stored, frequency)
 	}
 }
 

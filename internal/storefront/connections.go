@@ -74,10 +74,14 @@ func (c *Connections) Store(ctx context.Context, userID, storefront string, cred
 // Disconnect removes the user's stored sign-in for the storefront.
 // Disconnecting an absent Connection is a no-op.
 func (c *Connections) Disconnect(ctx context.Context, userID, storefront string) error {
+	return disconnect(ctx, c.db, userID, storefront)
+}
+
+func disconnect(ctx context.Context, db bun.IDB, userID, storefront string) error {
 	if !Known(storefront) {
 		return fmt.Errorf("disconnect: unknown storefront: %s", storefront)
 	}
-	_, err := c.db.NewRaw(
+	_, err := db.NewRaw(
 		`UPDATE user_sync_configs SET storefront_credentials = NULL, updated_at = now() WHERE user_id = ? AND storefront = ?`,
 		userID, storefront,
 	).Exec(ctx)

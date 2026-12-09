@@ -43,42 +43,50 @@ const epicSource = "epic-games-store"
 
 // Adapter implements storefrontadapter.Adapter for the Epic Games Store via
 // the Legendary CLI. Each GetLibrary runs in its own session directory: it
-// restores the stored snapshot there, lists the library, captures the updated
-// snapshot (delegating persistence to onSnapshot), fetches the player's
+// restores the stored sign-in and metadata cache there, lists the library,
+// captures the session (persisting the sign-in through onSignIn and the cache
+// files that changed through the cache's Save), fetches the player's
 // achievements and captures it again, and removes the directory.
 //
-// A stored snapshot with no refresh token (signInProblem) is a credentials
+// A stored sign-in with no refresh token (signInProblem) is a credentials
 // failure before legendary runs, and a captured one with no refresh token is
 // never persisted: legendary deletes user.json when Epic refuses the sign-in,
 // and saving that capture would lose the sign-in for good. Each logs one warn
 // line with the reason, so an operator can tell either from a sign-in Epic
-// refused; neither line carries any of the snapshot.
+// refused; neither line carries any of the sign-in.
 type Adapter struct {
-	client     clientInterface
-	userID     string
-	snapshot   map[string]string
-	onSnapshot func(map[string]string) error
+	client   clientInterface
+	userID   string
+	signIn   map[string]string
+	onSignIn func(map[string]string) error
+	cache    MetadataCache
+	// saved hashes the cache files the session was restored with, then those
+	// last saved, so a capture stores only what changed.
+	saved cacheHashes
 	// shuffle orders the achievements runs; rand.Shuffle, or a fake in tests.
 	shuffle func(n int, swap func(i, j int))
 }
 
 // NewAdapter returns a storefrontadapter.Adapter for Epic Games Store.
-// snapshot is the decrypted legendary state loaded from user_sync_configs.
-// onSnapshot is called with the updated snapshot after CaptureSnapshot, on
-// success and failure alike, but only when it still has a refresh token; the
-// factory wires the DB write here. onSnapshot may be nil.
+// signIn is the decrypted stored sign-in (SplitSnapshot's signIn) and cache
+// the user's stored metadata cache. onSignIn is called with the captured
+// sign-in after each capture, on success and failure alike, but only when it
+// still has a refresh token; the factory wires the DB write here. onSignIn
+// may be nil.
 func NewAdapter(
 	client clientInterface,
 	userID string,
-	snapshot map[string]string,
-	onSnapshot func(map[string]string) error,
+	cache MetadataCache,
+	signIn map[string]string,
+	onSignIn func(map[string]string) error,
 ) storefrontadapter.Adapter {
 	return &Adapter{
-		client:     client,
-		userID:     userID,
-		snapshot:   snapshot,
-		onSnapshot: onSnapshot,
-		shuffle:    rand.Shuffle,
+		client:   client,
+		userID:   userID,
+		signIn:   signIn,
+		onSignIn: onSignIn,
+		cache:    cache,
+		shuffle:  rand.Shuffle,
 	}
 }
 
@@ -92,7 +100,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	// a traceback that reads as an outage. A store in this state fails here
 	// on every sync until the user reconnects, already flagged as a
 	// credentials error, so the line is a warn.
-	if reason := signInProblem(a.snapshot); reason != "" {
+	if reason := signInProblem(a.signIn); reason != "" {
 		slog.WarnContext(ctx, "epic: stored sign-in unusable; legendary not run",
 			"reason", reason, logging.KeySource, epicSource,
 			logging.Cat(logging.CategoryAuth))
@@ -105,9 +113,11 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	}
 	defer closeSession(ctx, sess)
 
-	if err := sess.RestoreSnapshot(a.snapshot); err != nil {
+	if err := sess.RestoreSnapshot(sessionFiles(a.signIn, a.cache.Files)); err != nil {
 		return fmt.Errorf("epic: restore snapshot: %w", err)
 	}
+	a.saved = hashCache(a.cache.Files)
+	a.cache.Files = nil // restored; only the hashes are needed from here
 
 	var entries []ExternalGameEntry
 	fetchErr := sess.GetLibrary(ctx, func(batch []ExternalGameEntry) error {
@@ -317,30 +327,44 @@ func (a *Adapter) fetchAchievements(ctx context.Context, sess librarySession, ru
 	return tainted, nil
 }
 
-// persistCapture captures the session's snapshot and stores it, but only
-// while it still holds a refresh token: legendary deletes user.json when Epic
-// refuses the sign-in, so the stored sign-in stays. This reads the snapshot,
-// not the classification, so a reworded refusal line cannot make us save a
-// capture that lost it.
+// persistCapture captures the session and stores the metadata cache files
+// that changed, then the sign-in, but the sign-in only while it still holds a
+// refresh token: legendary deletes user.json when Epic refuses the sign-in,
+// so the stored sign-in stays. This reads the capture, not the
+// classification, so a reworded refusal line cannot make us save a capture
+// that lost it. The cache write does not depend on the sign-in: it is public
+// catalog data.
 func (a *Adapter) persistCapture(ctx context.Context, sess librarySession) {
-	newSnapshot, err := sess.CaptureSnapshot()
+	captured, err := sess.CaptureSnapshot()
 	if err != nil {
 		slog.WarnContext(ctx, "epic: capture snapshot failed; stored sign-in kept",
 			logging.KeySource, epicSource, logging.KeyErr, err,
 			logging.Cat(logging.CategoryExternalAPI))
 		return
 	}
-	if reason := signInProblem(newSnapshot); reason != "" {
-		slog.WarnContext(ctx, "epic: captured snapshot not persisted; stored sign-in kept",
+	signIn, cache, _ := SplitSnapshot(captured)
+	if changes := a.saved.diff(cache); !changes.Empty() && a.cache.Save != nil {
+		if err := a.cache.Save(changes); err != nil {
+			// Best effort: the cache is public data legendary fetches again,
+			// and the next capture retries every change since the last save.
+			slog.WarnContext(ctx, "epic: persist metadata cache failed",
+				logging.KeySource, epicSource, logging.KeyErr, err,
+				logging.Cat(logging.CategoryDB))
+		} else {
+			a.saved = hashCache(cache)
+		}
+	}
+	if reason := signInProblem(signIn); reason != "" {
+		slog.WarnContext(ctx, "epic: captured sign-in not persisted; stored sign-in kept",
 			"reason", reason, logging.KeySource, epicSource,
 			logging.Cat(logging.CategoryAuth))
 		return
 	}
-	if a.onSnapshot == nil {
+	if a.onSignIn == nil {
 		return
 	}
-	if err := a.onSnapshot(newSnapshot); err != nil {
-		slog.ErrorContext(ctx, "epic: persist updated snapshot failed",
+	if err := a.onSignIn(signIn); err != nil {
+		slog.ErrorContext(ctx, "epic: persist updated sign-in failed",
 			logging.KeySource, epicSource, logging.KeyErr, err,
 			logging.Cat(logging.CategoryDB))
 	}

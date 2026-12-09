@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -191,15 +192,63 @@ func humbleBundleAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 }
 
 func epicGamesStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
-	snapshot, err := decode[map[string]string](s.plaintext)
+	stored, err := decode[map[string]string](s.plaintext)
 	if err != nil {
 		return nil, err
 	}
-	onSnapshot := func(snapshot map[string]string) error {
-		plain, _ := json.Marshal(snapshot) //nolint:errcheck // marshaling a map[string]string cannot fail
-		return s.save(plain)
+	return &epicGamesStoreLibrary{s: s, stored: stored}, nil
+}
+
+// epicGamesStoreLibrary loads the user's Epic metadata cache before each
+// library fetch and hands it, with the stored sign-in, to the Epic adapter.
+type epicGamesStoreLibrary struct {
+	s      *signIn
+	stored map[string]string
+}
+
+// GetLibrary implements storefrontadapter.Adapter. A sign-in stored before
+// #1722 holds legendary's whole snapshot: before legendary runs, its metadata
+// files are written to the cache, replacing rows of the same name, and then
+// the sign-in is stored as user.json alone, under the usual compare-before-
+// write rule.
+func (l *epicGamesStoreLibrary) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
+	db := l.s.stored.conns.db
+	signInFiles, storedCache, legacy := epicgamesstoresvc.SplitSnapshot(l.stored)
+	cache, err := loadEpicMetadataCache(ctx, db, l.s.userID)
+	if err != nil {
+		return err
 	}
-	return epicgamesstoresvc.NewAdapter(s.clients.Epic, s.userID, snapshot, onSnapshot), nil
+	if legacy {
+		if err := saveEpicMetadataCache(ctx, db, l.s.userID, epicgamesstoresvc.CacheChanges{Written: storedCache}); err != nil {
+			return err
+		}
+		maps.Copy(cache, storedCache)
+		if err := l.s.save(marshalEpicSignIn(signInFiles)); err != nil {
+			return err
+		}
+		l.stored = signInFiles
+	}
+	// Cache writes run detached from the sync's cancellation, like the
+	// sign-in's (signIn.save): a capture taken before a cancel is still
+	// worth keeping. They take the factory's context, as signIn.save does.
+	detached := context.WithoutCancel(l.s.ctx)
+	metadata := epicgamesstoresvc.MetadataCache{
+		Files: cache,
+		Save: func(changes epicgamesstoresvc.CacheChanges) error {
+			return saveEpicMetadataCache(detached, db, l.s.userID, changes)
+		},
+	}
+	onSignIn := func(signIn map[string]string) error {
+		return l.s.save(marshalEpicSignIn(signIn))
+	}
+	inner := epicgamesstoresvc.NewAdapter(l.s.clients.Epic, l.s.userID, metadata, signInFiles, onSignIn)
+	return inner.GetLibrary(ctx, batchSize, onBatch)
+}
+
+// marshalEpicSignIn encodes an Epic sign-in for storage.
+func marshalEpicSignIn(signIn map[string]string) []byte {
+	plain, _ := json.Marshal(signIn) //nolint:errcheck,gosec // marshaling a map[string]string cannot fail; encrypted before storage, never logged
+	return plain
 }
 
 func amazonGamesAdapter(s *signIn) (storefrontadapter.Adapter, error) {

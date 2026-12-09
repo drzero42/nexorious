@@ -578,7 +578,7 @@ func TestAdapter_RealClient_KeepsRefusedSignIn(t *testing.T) {
 
 	t.Run("refused", func(t *testing.T) {
 		var persisted map[string]string
-		a := NewAdapter(NewClient(t.TempDir()), "user1", signInWith(epictest.TokenRefused), func(s map[string]string) error { persisted = s; return nil })
+		a := NewAdapter(NewClient(t.TempDir()), "user1", MetadataCache{}, signInWith(epictest.TokenRefused), func(s map[string]string) error { persisted = s; return nil })
 		err := a.GetLibrary(context.Background(), 10, noBatch)
 		if !errors.Is(err, storefrontadapter.ErrCredentials) {
 			t.Fatalf("err = %v, want ErrCredentials", err)
@@ -590,7 +590,7 @@ func TestAdapter_RealClient_KeepsRefusedSignIn(t *testing.T) {
 
 	t.Run("crash", func(t *testing.T) {
 		var persisted map[string]string
-		a := NewAdapter(NewClient(t.TempDir()), "user1", signInWith(epictest.TokenCrash), func(s map[string]string) error { persisted = s; return nil })
+		a := NewAdapter(NewClient(t.TempDir()), "user1", MetadataCache{}, signInWith(epictest.TokenCrash), func(s map[string]string) error { persisted = s; return nil })
 		err := a.GetLibrary(context.Background(), 10, noBatch)
 		if err == nil || errors.Is(err, storefrontadapter.ErrCredentials) {
 			t.Fatalf("err = %v, want a plain failure", err)

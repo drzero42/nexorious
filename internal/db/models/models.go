@@ -233,6 +233,18 @@ type UserSyncConfig struct {
 	UpdatedAt             time.Time          `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
 }
 
+// EpicMetadataCacheFile mirrors the epic_metadata_cache table: one file of
+// legendary's per-game metadata cache for a user's Epic Connection (#1722).
+// Only internal/storefront writes it.
+type EpicMetadataCacheFile struct {
+	bun.BaseModel `bun:"table:epic_metadata_cache"`
+
+	UserID    string    `bun:"user_id,pk"`
+	FileName  string    `bun:"file_name,pk"`
+	Content   string    `bun:"content,notnull"`
+	UpdatedAt time.Time `bun:"updated_at,nullzero,notnull"`
+}
+
 // UserSettings mirrors the user_settings table — one row per user, lazily
 // upserted. Holds typed per-user app preferences (e.g. deal_region, date_format).
 type UserSettings struct {

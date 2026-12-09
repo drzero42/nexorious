@@ -188,7 +188,7 @@ func noEntries([]ExternalGameEntry) error { return nil }
 
 func TestEpicAdapter_NotConfigured_ReturnsError(t *testing.T) {
 	fake := &fakeEpicClient{configured: false}
-	a := NewAdapter(fake, "user1", map[string]string{"k": "v"}, nil)
+	a := NewAdapter(fake, "user1", MetadataCache{}, map[string]string{"k": "v"}, nil)
 
 	err := a.GetLibrary(context.Background(), 10, noBatch)
 	if err == nil {
@@ -207,7 +207,7 @@ func TestEpicAdapter_NotConfigured_ReturnsError(t *testing.T) {
 func TestEpicAdapter_RestoresSnapshotBeforeFetch(t *testing.T) {
 	snapshot := signedIn()
 	fake := &fakeEpicClient{configured: true, captureSnapshot: map[string]string{}}
-	a := NewAdapter(fake, "user1", snapshot, nil)
+	a := NewAdapter(fake, "user1", MetadataCache{}, snapshot, nil)
 
 	if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -229,7 +229,7 @@ func TestEpicAdapter_PersistsNewSnapshotAfterSuccess(t *testing.T) {
 		capturedSnapshot = s
 		return nil
 	}
-	a := NewAdapter(fake, "user1", signedIn(), onSnapshot)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), onSnapshot)
 
 	if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -255,7 +255,7 @@ func TestEpicAdapter_PersistsSnapshotEvenOnFetchError(t *testing.T) {
 		onSnapshotCalled = true
 		return nil
 	}
-	a := NewAdapter(fake, "user1", signedIn(), onSnapshot)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), onSnapshot)
 
 	err := a.GetLibrary(context.Background(), 10, noBatch)
 	if !errors.Is(err, fetchErr) {
@@ -272,7 +272,7 @@ func TestEpicAdapter_SkipsPersistWhenSnapshotTainted(t *testing.T) {
 	fetchErr := errors.Join(storefrontadapter.ErrRateLimited, errSnapshotTainted)
 	fake := &fakeEpicClient{configured: true, getLibraryErr: fetchErr, captureSnapshot: refreshed()}
 	persisted := false
-	a := NewAdapter(fake, "user1", signedIn(), func(map[string]string) error { persisted = true; return nil })
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), func(map[string]string) error { persisted = true; return nil })
 
 	err := a.GetLibrary(context.Background(), 10, noBatch)
 	if !errors.Is(err, storefrontadapter.ErrRateLimited) {
@@ -290,7 +290,7 @@ func TestEpicAdapter_SkipsPersistWhenSnapshotEmpty(t *testing.T) {
 		onSnapshotCalled = true
 		return nil
 	}
-	a := NewAdapter(fake, "user1", signedIn(), onSnapshot)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), onSnapshot)
 
 	if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -306,7 +306,7 @@ func TestEpicAdapter_LegendaryAuthFailure_ReturnsErrCredentials(t *testing.T) {
 		getLibraryErr:   ErrAuthFailed,
 		captureSnapshot: map[string]string{},
 	}
-	a := NewAdapter(fake, "user1", signedIn(), nil)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
 
 	err := a.GetLibrary(context.Background(), 10, noBatch)
 	if !errors.Is(err, storefrontadapter.ErrCredentials) {
@@ -322,7 +322,7 @@ func TestEpicAdapter_MapsEntriesToStorefrontFormat(t *testing.T) {
 		},
 		captureSnapshot: map[string]string{},
 	}
-	a := NewAdapter(fake, "user1", signedIn(), nil)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
 
 	var received []storefrontadapter.ExternalGameEntry
 	if err := a.GetLibrary(context.Background(), 10, func(batch []storefrontadapter.ExternalGameEntry) error {
@@ -364,7 +364,7 @@ func TestEpicAdapter_ChunksLibraryIntoBatches(t *testing.T) {
 		libraryBatches:  [][]ExternalGameEntry{big},
 		captureSnapshot: map[string]string{},
 	}
-	a := NewAdapter(fake, "user1", signedIn(), nil)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
 
 	var receivedSizes []int
 	if err := a.GetLibrary(context.Background(), 10, func(batch []storefrontadapter.ExternalGameEntry) error {
@@ -408,7 +408,7 @@ func TestEpicAdapter_ClosesSessionAfterSync(t *testing.T) {
 				fake.persistedBeforeClose = !fake.closed
 				return nil
 			}
-			a := NewAdapter(fake, "user1", signedIn(), onSnapshot)
+			a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), onSnapshot)
 			_ = a.GetLibrary(context.Background(), 10, noBatch)
 			if !fake.closed {
 				t.Fatal("session was not closed")
@@ -426,7 +426,7 @@ func TestEpicAdapter_ClosesSessionAfterSync(t *testing.T) {
 func TestEpicAdapter_SessionOpenError(t *testing.T) {
 	openErr := errors.New("read-only fs")
 	fake := &fakeEpicClient{configured: true, openErr: openErr}
-	a := NewAdapter(fake, "user1", signedIn(), nil)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
 	err := a.GetLibrary(context.Background(), 10, noBatch)
 	if !errors.Is(err, openErr) || fake.restoreCalled {
 		t.Fatalf("want open error before restore; err=%v restoreCalled=%v", err, fake.restoreCalled)
@@ -454,7 +454,7 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 			lines, raw := captureLogs(t)
 			fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
 			persisted := false
-			a := NewAdapter(fake, "user1", plantedSnapshot(snapshot), func(map[string]string) error { persisted = true; return nil })
+			a := NewAdapter(fake, "user1", MetadataCache{}, plantedSnapshot(snapshot), func(map[string]string) error { persisted = true; return nil })
 			err := a.GetLibrary(context.Background(), 10, noBatch)
 			wantReason := "user.json has no refresh token"
 			if name == "no user.json" {
@@ -476,7 +476,7 @@ func TestEpicAdapter_PreCheckRefreshToken(t *testing.T) {
 	t.Run("only a refresh token", func(t *testing.T) {
 		lines, raw := captureLogs(t)
 		fake := &fakeEpicClient{configured: true, captureSnapshot: refreshed()}
-		a := NewAdapter(fake, "user1", plantedSnapshot(map[string]string{"user.json": `{"refresh_token":"` + planted + `"}`}), nil)
+		a := NewAdapter(fake, "user1", MetadataCache{}, plantedSnapshot(map[string]string{"user.json": `{"refresh_token":"` + planted + `"}`}), nil)
 		if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
 			t.Fatalf("err = %v, want nil", err)
 		}
@@ -516,7 +516,7 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 				lines, raw := captureLogs(t)
 				fake := &fakeEpicClient{configured: true, getLibraryErr: fetchErr, captureSnapshot: c.snapshot}
 				var got map[string]string
-				a := NewAdapter(fake, "user1", plantedSnapshot(signInWith(planted)), func(s map[string]string) error { got = s; return nil })
+				a := NewAdapter(fake, "user1", MetadataCache{}, plantedSnapshot(signInWith(planted)), func(s map[string]string) error { got = s; return nil })
 				err := a.GetLibrary(context.Background(), 10, noBatch)
 				if (err == nil) != (fetchErr == nil) {
 					t.Fatalf("err = %v, want fetch error %v", err, fetchErr)
@@ -524,7 +524,7 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 				if (got != nil) != c.wantPersist {
 					t.Errorf("persisted = %v, want %v", got != nil, c.wantPersist)
 				}
-				dropped := lines("epic: captured snapshot not persisted; stored sign-in kept")
+				dropped := lines("epic: captured sign-in not persisted; stored sign-in kept")
 				if c.wantReason == "" {
 					if len(dropped) != 0 {
 						t.Errorf("persisted capture logged as dropped:\n%s", raw)

@@ -14,8 +14,20 @@
 //     survives a sync's refresh. Unknown fields in older rows are ignored on
 //     decode.
 //   - Epic Games Store and Amazon Games store an opaque value the service
-//     package owns: legendary's state snapshot and nile's user data. This
-//     package stores and loads them unchanged.
+//     package owns: legendary's sign-in files and nile's user data. This
+//     package stores and loads them unchanged. Which of legendary's files are
+//     the sign-in is the Epic package's call (SplitSnapshot): user.json alone.
+//
+// legendary's per-game metadata cache is kept apart from the sign-in, in
+// epic_metadata_cache (epic_metadata_cache.go), unencrypted, one row per file:
+// it is public catalog data and on a large library tens of megabytes. This
+// package is its only writer (guard_test.go). A sync loads it, and writes the
+// files a run changed in statements of a bounded size; disconnecting removes
+// it, reconnecting keeps it, and the admin reset removes every user's
+// (DeleteAllEpicMetadataCaches). An Epic sign-in stored before #1722 holds
+// legendary's whole directory: the first sync moves its metadata files into
+// the cache, replacing rows of the same name, before legendary runs, and then
+// stores the sign-in as user.json alone.
 //
 // Connections connects, reports and disconnects a Connection, reaching the
 // storefronts through the service clients it is built with (Clients), so
@@ -71,9 +83,12 @@
 // storefront's library adapter from a stored Connection.
 // A missing, undecryptable or undecodable sign-in gives
 // storefrontadapter.ErrCredentials. A sign-in the sync refreshed (GOG's
-// refresh token, Epic's snapshot, Amazon's user data) is saved only while the
+// refresh token, Epic's user.json, Amazon's user data) is saved only while the
 // stored ciphertext is still the one the sync last read or wrote, in one
-// UPDATE, so a reconnect or disconnect during the sync wins. A credentials
+// UPDATE, so a reconnect or disconnect during the sync wins. That UPDATE, and
+// the one that flags a credentials failure, compare a SHA-256 hash of the
+// ciphertext that the database computes, so no query sends a stored
+// ciphertext back. A credentials
 // failure from the adapter is returned as a
 // storefrontadapter.CredentialsErrorFor bound to that same ciphertext.
 //

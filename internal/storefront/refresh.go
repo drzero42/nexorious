@@ -2,6 +2,8 @@ package storefront
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,8 +13,21 @@ import (
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
+// storedSignInIs is the SQL condition that the stored sign-in is the one whose
+// signInHash is the next argument. The database hashes the stored value, so no
+// query sends a stored ciphertext back to it: an Epic sign-in stored before
+// #1722 was tens of megabytes.
+const storedSignInIs = `encode(sha256(convert_to(storefront_credentials, 'UTF8')), 'hex') = ?`
+
+// signInHash is the hex SHA-256 of a stored ciphertext, as storedSignInIs
+// compares it.
+func signInHash(ciphertext string) string {
+	sum := sha256.Sum256([]byte(ciphertext))
+	return hex.EncodeToString(sum[:])
+}
+
 // storedCredentialsWriter saves a sign-in a sync refreshed (GOG's new refresh
-// token, Epic's new snapshot, or Amazon's updated user data) while the stored
+// token, Epic's new user.json, or Amazon's updated user data) while the stored
 // sign-in still matches the one the sync last read or wrote. A reconnect's
 // newer sign-in wins and the old refresh is dropped.
 type storedCredentialsWriter struct {
@@ -58,8 +73,8 @@ func (w *storedCredentialsWriter) write(ctx context.Context, ciphertext string) 
 	defer w.mu.Unlock()
 	res, err := w.conns.db.NewRaw(
 		`UPDATE user_sync_configs SET storefront_credentials = ?, updated_at = now()
-		 WHERE user_id = ? AND storefront = ? AND storefront_credentials = ?`,
-		ciphertext, w.userID, w.storefront, w.current,
+		 WHERE user_id = ? AND storefront = ? AND `+storedSignInIs,
+		ciphertext, w.userID, w.storefront, signInHash(w.current),
 	).Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("save refreshed %s sign-in: %w", w.storefront, err)

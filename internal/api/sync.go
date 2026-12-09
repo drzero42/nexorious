@@ -338,7 +338,11 @@ func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 	}
 	row.UpdatedAt = now
 
+	// The upsert names only the columns it writes: the row holds the stored
+	// sign-in, which must not travel back to the database (an old Epic one
+	// was tens of megabytes, #1722).
 	_, err = h.db.NewInsert().Model(&row).
+		Column("id", "user_id", "storefront", "frequency", "created_at", "updated_at").
 		On("CONFLICT (user_id, storefront) DO UPDATE SET frequency = EXCLUDED.frequency, updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {
@@ -594,7 +598,7 @@ func (h *SyncHandler) HandleHumbleDisconnect(c *echo.Context) error {
 }
 
 // HandleEpicGamesStoreConnect exchanges an Epic auth code via legendary and stores the
-// resulting legendary state snapshot in the DB.
+// resulting legendary sign-in in the DB.
 func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {
@@ -639,7 +643,7 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(account.DisplayName))
 }
 
-// HandleEpicGamesStoreDisconnect clears the user's Epic credentials and snapshot, and
+// HandleEpicGamesStoreDisconnect clears the user's Epic credentials and metadata cache, and
 // removes any legendary files older versions left on disk. A failure to remove
 // those is logged but still answers 204.
 func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
