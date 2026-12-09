@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"runtime/debug"
@@ -55,7 +54,7 @@ func decideMemLimit(gomemlimit string, cgroupLimit uint64, cgroupErr error, gap 
 	if cgroupLimit <= gap || cgroupLimit-gap < cgroupLimit/2 {
 		return memLimitDecision{
 			source: memLimitFromNone,
-			reason: fmt.Sprintf("the cgroup memory limit minus the %d byte gap for legendary and nile is below half the cgroup limit", gap),
+			reason: "the gap for legendary and nile leaves the server less than half the cgroup memory limit",
 		}
 	}
 	return memLimitDecision{
@@ -75,9 +74,10 @@ func setMemLimit() {
 		debug.SetMemoryLimit(d.limit)
 	}
 	attrs := []any{"limit_source", d.source, "reason", d.reason}
-	if d.source == memLimitFromNone {
-		attrs = append(attrs, "limit_bytes", "none")
-	} else {
+	switch d.source {
+	case memLimitFromEnv:
+		attrs = append(attrs, "gomemlimit", os.Getenv("GOMEMLIMIT"))
+	case memLimitFromCgroup:
 		attrs = append(attrs, "limit_bytes", debug.SetMemoryLimit(-1))
 	}
 	if cgroupErr == nil {

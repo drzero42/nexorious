@@ -321,8 +321,8 @@ func runNile(ctx context.Context, bin, configDir string, args ...string) ([]byte
 // logPeakMemory logs at debug the peak resident memory of a finished nile
 // run, read from its rusage: it shares the container's memory limit with the
 // server, and the gap serve leaves for it is sized from this (#1729). The
-// rusage of the PyInstaller launcher covers its Python child, which it waits
-// for. state is nil when nile never started.
+// peak covers the children nile waited for too, such as the Python process a
+// PyInstaller nile starts. state is nil when nile never started.
 func logPeakMemory(ctx context.Context, args []string, state *os.ProcessState) {
 	if state == nil || len(args) == 0 {
 		return
