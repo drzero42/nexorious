@@ -10,8 +10,10 @@ running the Go binary in two phases:
 
 1. `migrate` initContainer — runs `/app/nexorious migrate` to apply any
    pending schema migrations.
-2. `main` container — runs `/app/nexorious serve`; the Go binary embeds the
-   React SPA and runs the API, workers, and scheduler in one process.
+2. `main` container — passes `serve` to the image's entrypoint, which runs
+   `/app/nexorious serve` under `tini`, an init that reaps the processes the
+   storefront CLIs leave behind; the Go binary embeds the React SPA and runs
+   the API, workers, and scheduler in one process.
 
 Image: `ghcr.io/drzero42/nexorious:<appVersion>`.
 
