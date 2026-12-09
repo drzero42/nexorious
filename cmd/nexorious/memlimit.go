@@ -23,17 +23,19 @@ import (
 // tmpfs work directory and the Go runtime's own overhead.
 const childProcessGap = 160 << 20
 
-// Where the Go memory limit serve runs with came from.
+// memLimitSource is where the Go memory limit serve runs with came from.
+type memLimitSource string
+
 const (
-	memLimitFromEnv    = "GOMEMLIMIT"
-	memLimitFromCgroup = "cgroup"
-	memLimitFromNone   = "none"
+	memLimitFromEnv    memLimitSource = "GOMEMLIMIT"
+	memLimitFromCgroup memLimitSource = "cgroup"
+	memLimitFromNone   memLimitSource = "none"
 )
 
 // memLimitDecision is the Go memory limit serve sets, if any, and why.
 type memLimitDecision struct {
 	limit  int64 // bytes to pass to debug.SetMemoryLimit; 0 sets nothing
-	source string
+	source memLimitSource
 	reason string
 	err    error // an unexpected failure to read the cgroup limit
 }
@@ -73,17 +75,18 @@ func decideMemLimit(gomemlimit string, cgroupLimit uint64, cgroupErr error, gap 
 // limit (see decideMemLimit) and logs the limit it runs with and where it came
 // from. Only serve calls it: the other commands keep Go's default.
 func setMemLimit() {
+	gomemlimit := os.Getenv("GOMEMLIMIT")
 	cgroupLimit, cgroupErr := memlimit.FromCgroup()
-	d := decideMemLimit(os.Getenv("GOMEMLIMIT"), cgroupLimit, cgroupErr, childProcessGap)
+	d := decideMemLimit(gomemlimit, cgroupLimit, cgroupErr, childProcessGap)
 	if d.limit > 0 {
 		debug.SetMemoryLimit(d.limit)
 	}
 	attrs := []any{"limit_source", d.source, "reason", d.reason}
 	switch d.source {
 	case memLimitFromEnv:
-		attrs = append(attrs, "gomemlimit", os.Getenv("GOMEMLIMIT"))
+		attrs = append(attrs, "gomemlimit", gomemlimit)
 	case memLimitFromCgroup:
-		attrs = append(attrs, "limit_bytes", debug.SetMemoryLimit(-1))
+		attrs = append(attrs, "limit_bytes", d.limit)
 	}
 	if cgroupErr == nil {
 		attrs = append(attrs, "cgroup_limit_bytes", cgroupLimit, "gap_bytes", childProcessGap)

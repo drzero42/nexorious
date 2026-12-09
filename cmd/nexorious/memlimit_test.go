@@ -15,7 +15,7 @@ func TestDecideMemLimit(t *testing.T) {
 		cgroupLimit uint64
 		cgroupErr   error
 		wantLimit   int64
-		wantSource  string
+		wantSource  memLimitSource
 		wantErr     bool
 	}{
 		{name: "explicit GOMEMLIMIT wins over the cgroup", gomemlimit: "100MiB", cgroupLimit: 256 * mib, wantSource: memLimitFromEnv},
