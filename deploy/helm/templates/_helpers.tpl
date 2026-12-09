@@ -596,7 +596,7 @@ Call BEFORE bjw-s.common.loader.all.
   {{- $migrate := $inits.migrate -}}
   {{- $dbRole := dict
       "image"           (deepCopy $migrate.image)
-      "command"         (list "/app/nexorious" "ensure-db-role")
+      "args"            (list "ensure-db-role")
       "securityContext" (deepCopy (default dict $migrate.securityContext))
       "resources"       (deepCopy (default dict $migrate.resources))
       "env"             (dict

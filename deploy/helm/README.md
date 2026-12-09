@@ -8,12 +8,14 @@ Nexorious out; for anything you care about, use the
 [CloudNativePG option](#cloudnativepg-recommended)) and a single Deployment
 running the Go binary in two phases:
 
-1. `migrate` initContainer — runs `/app/nexorious migrate` to apply any
+1. `migrate` initContainer — runs `nexorious migrate` to apply any
    pending schema migrations.
-2. `main` container — passes `serve` to the image's entrypoint, which runs
-   `/app/nexorious serve` under `tini`, an init that reaps the processes the
-   storefront CLIs leave behind; the Go binary embeds the React SPA and runs
-   the API, workers, and scheduler in one process.
+2. `main` container — runs `nexorious serve`; the Go binary embeds the
+   React SPA and runs the API, workers, and scheduler in one process.
+
+Each container passes only the subcommand (`args`) to the image's
+entrypoint, which runs `/app/nexorious` under `tini`, an init that reaps the
+processes the storefront CLIs leave behind.
 
 Image: `ghcr.io/drzero42/nexorious:<appVersion>`.
 
