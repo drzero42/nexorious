@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/uptrace/bun"
+
 	"github.com/drzero42/nexorious/internal/db/models"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 )
@@ -242,16 +244,18 @@ func TestCanSync(t *testing.T) {
 			if err := conns.CanSync(ctx, userID, tc.storefront); !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
 				t.Errorf("CanSync = %v, want %v", err, tc.want)
 			}
-			var row models.UserSyncConfig
-			if !tc.noRow {
-				if err := testDB.NewSelect().Model(&row).Where("user_id = ? AND storefront = ?", userID, tc.storefront).Scan(ctx); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				row = models.UserSyncConfig{Storefront: tc.storefront}
+			// Schedulable returns the store's row exactly when CanSync lets
+			// its sync start.
+			rows, err := conns.Schedulable(ctx, func(q *bun.SelectQuery) *bun.SelectQuery { return q })
+			if err != nil {
+				t.Fatalf("Schedulable: %v", err)
 			}
-			if got := conns.Schedulable(row); got != (tc.want == nil) {
-				t.Errorf("Schedulable = %v, want %v", got, tc.want == nil)
+			wantRows := 0
+			if tc.want == nil {
+				wantRows = 1
+			}
+			if len(rows) != wantRows {
+				t.Errorf("Schedulable returned %d rows, want %d", len(rows), wantRows)
 			}
 		})
 	}

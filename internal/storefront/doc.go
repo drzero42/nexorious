@@ -48,11 +48,12 @@
 // Store without legendary, Amazon Games without nile. Disabled reports it;
 // Status then reports only whether a sign-in is stored, so it can be
 // removed. A sync may start only for a storefront that is reachable and has a
-// sign-in stored: CanSync checks that for the sync route, Schedulable for a
-// row the scheduler already read. Two storefronts tear down
-// more on disconnect, best effort: DisconnectEpicGamesStore removes the
-// legendary files older versions left on disk, and DisconnectAmazonGames
-// signs the removed sign-in's device out of Amazon in the background.
+// sign-in stored: CanSync checks that for the sync route, and Schedulable
+// returns the scheduler's rows that pass it, read without their sign-ins. Two
+// storefronts tear down more on disconnect, best effort:
+// DisconnectEpicGamesStore removes the legendary files older versions left on
+// disk, and DisconnectAmazonGames signs the removed sign-in's device out of
+// Amazon in the background.
 //
 // Amazon's sign-in takes two requests. The values nile needs to finish it
 // never reach the browser in the clear: they travel in the attempt id,

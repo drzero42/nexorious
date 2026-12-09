@@ -454,13 +454,11 @@ func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 		return statusReadFailed("active job", err)
 	}
 
+	// Only last_synced_at: the stored sign-in stays in the database (#1723).
 	var lastSyncedAt *time.Time
-	var cfg models.UserSyncConfig
-	err = h.db.NewSelect().Model(&cfg).Where("user_id = ? AND storefront = ?", userID, sf).Scan(ctx)
-	switch {
-	case err == nil:
-		lastSyncedAt = cfg.LastSyncedAt
-	case !errors.Is(err, sql.ErrNoRows):
+	err = h.db.NewSelect().Model((*models.UserSyncConfig)(nil)).Column("last_synced_at").
+		Where("user_id = ? AND storefront = ?", userID, sf).Scan(ctx, &lastSyncedAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return statusReadFailed("sync config", err)
 	}
 

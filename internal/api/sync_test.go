@@ -19,7 +19,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/auth"
@@ -176,26 +175,11 @@ func TestSyncConfig_Put_CreatesRow(t *testing.T) {
 	}
 }
 
-// sentQueries records every query sent through the bun.DB it is hooked into.
-type sentQueries struct {
-	mu      sync.Mutex
-	queries []string
-}
-
-func (q *sentQueries) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.Context { return ctx }
-
-func (q *sentQueries) AfterQuery(_ context.Context, e *bun.QueryEvent) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.queries = append(q.queries, e.Query)
-}
-
 // Saving a store's sync settings does not send the stored sign-in back to the
 // database: an old Epic one was tens of megabytes (#1722).
 func TestSyncConfig_Put_DoesNotSendSignIn(t *testing.T) {
 	truncateAllTables(t)
-	sent := &sentQueries{}
-	db := bun.NewDB(testDB.DB, pgdialect.New()).WithQueryHook(sent)
+	db, sent := testdb.Logged(testDB)
 	e := newSyncTestApp(t, db, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := setupTagUser(t, testDB, e, "cfg-signin-1")
 	const ciphertext = "enc:v1:stored-sign-in-must-stay-put"
@@ -210,9 +194,7 @@ func TestSyncConfig_Put_DoesNotSendSignIn(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	sent.mu.Lock()
-	defer sent.mu.Unlock()
-	for _, q := range sent.queries {
+	for _, q := range sent.Queries() {
 		if strings.HasPrefix(q, "INSERT") && strings.Contains(q, ciphertext) {
 			t.Errorf("the upsert sends the stored sign-in: %s", q)
 		}
@@ -472,6 +454,44 @@ func TestSyncStatus_ReflectsActiveJob(t *testing.T) {
 	}
 	if status["active_job_id"] == nil {
 		t.Fatal("expected active_job_id to be set")
+	}
+}
+
+// The status endpoint, polled during a sync, never reads the stored sign-in:
+// an old Epic one can be tens of megabytes (#1723). It still reports
+// last_synced_at.
+func TestSyncStatus_DoesNotReadSignIn(t *testing.T) {
+	truncateAllTables(t)
+	db, sent := testdb.Logged(testDB)
+	e := newSyncTestApp(t, db, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := setupTagUser(t, testDB, e, "stat-signin-1")
+	if _, err := testDB.NewRaw(
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, last_synced_at)
+		 VALUES (gen_random_uuid(), ?, 'steam', 'daily', 'enc:v1:stored', '2026-01-02T03:04:05Z')`,
+		userID,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+	sent.Reset()
+
+	rec := getAuth(t, e, "/api/sync/steam/status", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var status struct {
+		LastSyncedAt *time.Time `json:"last_synced_at"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
+		t.Fatalf("unmarshal status: %v", err)
+	}
+	if want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC); status.LastSyncedAt == nil || !status.LastSyncedAt.Equal(want) {
+		t.Errorf("last_synced_at = %v, want %v", status.LastSyncedAt, want)
+	}
+
+	for _, q := range sent.Queries() {
+		if strings.Contains(q, "storefront_credentials") {
+			t.Errorf("query reads the stored sign-in: %s", q)
+		}
 	}
 }
 
