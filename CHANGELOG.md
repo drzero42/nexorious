@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.107.0 (2026-12-09)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Security
+* fix(api): stop igdb-import overwriting a shared game's metadata from custom_overrides by @drzero42 in https://github.com/drzero42/nexorious/pull/1710
+### Features
+* feat: set a Go memory limit from the container's memory limit by @drzero42 in https://github.com/drzero42/nexorious/pull/1733
+### Bug fixes
+* fix: write an IGDB game's row in one place, so adding it by hand no longer overwrites it by @drzero42 in https://github.com/drzero42/nexorious/pull/1713
+* fix(import): queue a stub's metadata fetch, and fetch an IGDB game in one place by @drzero42 in https://github.com/drzero42/nexorious/pull/1714
+* fix(frontend): decide in one place which cached views a change makes stale by @drzero42 in https://github.com/drzero42/nexorious/pull/1719
+* fix(frontend): let Home and End move the cursor in search fields by @drzero42 in https://github.com/drzero42/nexorious/pull/1725
+* fix(sync): keep legendary's metadata cache out of the stored Epic sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/1728
+* fix(sync): do not read the stored sign-in in the scheduler and the sync status endpoint by @drzero42 in https://github.com/drzero42/nexorious/pull/1730
+* fix(docker): run the server under tini so orphaned processes are reaped by @drzero42 in https://github.com/drzero42/nexorious/pull/1732
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.106.0...v0.107.0
+
 ## 0.106.0 (2026-12-08)
 
 ### Summary
