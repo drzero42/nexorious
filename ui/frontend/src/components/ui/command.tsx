@@ -22,7 +22,7 @@ Command.displayName = CommandPrimitive.displayName;
 const CommandInput = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
->(({ className, ...props }, ref) => (
+>(({ className, onKeyDown, ...props }, ref) => (
   <div className="flex items-center border-b px-3" cmdk-input-wrapper="">
     <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
     <CommandPrimitive.Input
@@ -31,6 +31,13 @@ const CommandInput = React.forwardRef<
         'flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
+      onKeyDown={(e) => {
+        // cmdk's root uses Home/End to jump to the first/last item and
+        // prevents their default, so the caret never moves (#1720). Keep
+        // them from reaching the root so they edit the text as usual.
+        if (e.key === 'Home' || e.key === 'End') e.stopPropagation();
+        onKeyDown?.(e);
+      }}
       {...props}
     />
   </div>
