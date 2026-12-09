@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,8 +22,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/drzero42/nexorious/internal/logging"
 )
 
 // ErrAuthFailed is returned when Amazon rejects the stored sign-in: the
@@ -314,23 +311,7 @@ func runNile(ctx context.Context, bin, configDir string, args ...string) ([]byte
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err := cmd.Run()
-	logPeakMemory(ctx, args, cmd.ProcessState)
 	return stdout.Bytes(), stderr.Bytes(), err
-}
-
-// logPeakMemory logs at debug the peak resident memory of a finished nile
-// run, read from its rusage: it shares the container's memory limit with the
-// server, and the gap serve leaves for it is sized from this (#1729). The
-// peak covers the children nile waited for too, such as the Python process a
-// PyInstaller nile starts. state is nil when nile never started.
-func logPeakMemory(ctx context.Context, args []string, state *os.ProcessState) {
-	if state == nil || len(args) == 0 {
-		return
-	}
-	if ru, ok := state.SysUsage().(*syscall.Rusage); ok {
-		slog.DebugContext(ctx, "nile run finished", logging.KeyOperation, args[0],
-			"peak_rss_bytes", ru.Maxrss*1024) // Linux reports Maxrss in KiB
-	}
 }
 
 // tempBases are the folders a call's folder may be made in: TMPDIR, TEMP and

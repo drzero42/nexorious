@@ -16,7 +16,12 @@ import (
 // limit, plus the Go runtime's memory outside the heap. It is a fixed amount,
 // not a ratio, because the child processes need about the same memory whatever
 // the container limit is.
-const childProcessGap = 96 << 20 // placeholder until measured (#1729)
+//
+// 160 MiB is a full Epic sync of a 558-game library measured in the container
+// image (#1729): Legendary peaked at 131 MiB, during its metadata batches; nile
+// without a library at 37 MiB. The rest is room for Legendary's files in its
+// tmpfs work directory and the Go runtime's own overhead.
+const childProcessGap = 160 << 20
 
 // Where the Go memory limit serve runs with came from.
 const (

@@ -84,9 +84,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256m
+          memory: 384m
         reservations:
-          memory: 256m
+          memory: 384m
 
 volumes:
   postgres_data:
