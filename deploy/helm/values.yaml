@@ -535,14 +535,15 @@ controllers:
           readOnlyRootFilesystem: true
           capabilities:
             drop: ["ALL"]
-        # -- Default resources for the nexorious main container. Operators
-        # -- should override these for production workloads.
+        # -- Default resources for the nexorious main container. 384Mi leaves the
+        # -- Go memory limit room above one Legendary or Nile run (see the admin
+        # -- guide's Memory limit). Operators should override these for production.
         resources:
           requests:
             cpu: 100m
-            memory: 256Mi
+            memory: 384Mi
           limits:
-            memory: 256Mi
+            memory: 384Mi
         env:
           PORT: "8000"
           STORAGE_PATH: /app/storage

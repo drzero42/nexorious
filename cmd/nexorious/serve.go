@@ -84,6 +84,9 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	}
 	slog.SetDefault(slog.New(logging.NewContextHandler(appHandler)))
 
+	// Before anything allocates much: River and the HTTP server start below.
+	setMemLimit()
+
 	// -------------------------------------------------------------------------
 	// Observability (metrics + opt-in tracing) — must precede DB + River wiring
 	// so the bunotel hook and otelriver middleware can bind to the providers.
