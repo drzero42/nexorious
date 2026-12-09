@@ -97,24 +97,6 @@ export interface JobTypeStatus {
   lastCompletedAt: string | null;
 }
 
-export interface JobFilters {
-  jobType?: JobType;
-  source?: JobSource;
-  status?: JobStatus;
-  sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
-}
-
-// Note: JobChildrenFilters removed - child jobs no longer supported
-
-export interface JobListResponse {
-  jobs: Job[];
-  total: number;
-  page: number;
-  perPage: number;
-  pages: number;
-}
-
 export interface JobItem {
   id: string;
   jobId: string;
@@ -146,17 +128,6 @@ export interface JobCancelResponse {
   success: boolean;
   message: string;
   job: Job | null;
-}
-
-export interface JobDeleteResponse {
-  success: boolean;
-  message: string;
-  deletedJobId: string;
-}
-
-export interface JobsSummary {
-  runningCount: number;
-  failedCount: number;
 }
 
 export interface PendingReviewCountResponse {
@@ -249,23 +220,6 @@ export function getJobStatusVariant(
  */
 export function isJobInProgress(job: Job): boolean {
   return !job.isTerminal;
-}
-
-/**
- * Check if a job can be cancelled.
- * Jobs can be cancelled at any point before they reach a terminal state.
- */
-export function canCancelJob(job: Job): boolean {
-  return !job.isTerminal;
-}
-
-/**
- * Check if a job can be deleted.
- * Jobs can be deleted at any point (terminal or not).
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function canDeleteJob(_job: Job): boolean {
-  return true;
 }
 
 /**

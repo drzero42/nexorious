@@ -1,6 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -9,16 +8,12 @@ import {
   useImportSource,
   useImportSources,
   useExportCollection,
-  useJob,
-  useJobTypeStatus,
-  useJobCompletionEffect,
-  markJobEnded,
-  useCancelJob,
+  useDisplayedJob,
   useDownloadExport,
   useRetryFailedItems,
-  jobsKeys,
   useInspectCsv,
   useImportCsv,
+  type FollowedKind,
 } from '@/hooks';
 import { ExportFormat, JobType, JobStatus } from '@/types';
 import type { ImportSourceInfo, CsvInspectResponse, CsvMapping } from '@/types';
@@ -44,6 +39,15 @@ export const Route = createFileRoute('/_authenticated/import-export')({
   head: () => ({ meta: [{ title: i18n.t('importExport.pageTitle', { ns: 'sync' }) }] }),
   component: ImportExportPage,
 });
+
+// The page follows Imports and Exports, an Import first when both are Open. A
+// cleanly completed Import is not displayed (#823): it shows up in Recent
+// Activity. A cleanly completed Export is: its card holds the Download button,
+// the only path to the file (#828).
+const FOLLOWED_KINDS: readonly FollowedKind[] = [
+  { kind: JobType.IMPORT, hidesCleanCompletion: true },
+  { kind: JobType.EXPORT },
+];
 
 // Format names, not translated.
 const NEXORIOUS_JSON = 'Nexorious JSON';
@@ -223,7 +227,6 @@ export function ImportExportPage() {
   const [exportingCollectionFormat, setExportingCollectionFormat] = useState<ExportFormat | null>(
     null,
   );
-  const [dismissedJobId, setDismissedJobId] = useState<string | null>(null);
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvInspect, setCsvInspect] = useState<CsvInspectResponse | null>(null);
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
@@ -234,102 +237,26 @@ export function ImportExportPage() {
   const { mutateAsync: importCsv, isPending: isCsvImporting } = useImportCsv();
   const { data: importSources = [] } = useImportSources();
   const { mutateAsync: exportCollection } = useExportCollection();
-  const { mutate: cancelJob, isPending: isCancelling } = useCancelJob();
   const { mutate: downloadExport, isPending: isDownloading } = useDownloadExport();
   const { mutateAsync: retryFailedItems, isPending: isRetrying } = useRetryFailedItems();
 
-  const queryClient = useQueryClient();
+  const {
+    job: activeJob,
+    isOpen: hasActiveJob,
+    isEnded,
+    cancel: handleCancelJob,
+    isCancelling,
+    startNew: handleDismissJob,
+  } = useDisplayedJob(FOLLOWED_KINDS, {
+    cancelled: t('importExport.jobCancelled'),
+    cancelFailed: t('importExport.cancelFailed'),
+  });
 
-  // Track import/export job status (active + most recent completed) and fetch
-  // the displayed job by id — falling back to the last completed job so the
-  // result card (e.g. the export Download button) survives completion.
-  const { data: importStatus } = useJobTypeStatus(JobType.IMPORT);
-  const { data: exportStatus } = useJobTypeStatus(JobType.EXPORT);
-
-  const importJobId = importStatus?.activeJobId ?? importStatus?.lastCompletedJobId ?? undefined;
-  const exportJobId = exportStatus?.activeJobId ?? exportStatus?.lastCompletedJobId ?? undefined;
-
-  const { data: activeImportJob } = useJob(importJobId);
-  const { data: activeExportJob } = useJob(exportJobId);
-
-  // Name the ended Job, so Recent Activity (and, for an Import, the Library)
-  // refreshes as soon as this page sees the end.
-  const handleImportComplete = useCallback(
-    () => markJobEnded(queryClient, JobType.IMPORT),
-    [queryClient],
-  );
-  const handleExportComplete = useCallback(
-    () => markJobEnded(queryClient, JobType.EXPORT),
-    [queryClient],
-  );
-  useJobCompletionEffect(importStatus?.activeJobId, handleImportComplete);
-  useJobCompletionEffect(exportStatus?.activeJobId, handleExportComplete);
-
-  // A cleanly-completed job (terminal, completed, no failed items) auto-dismisses:
-  // the progress box disappears so the upload/export cards return and the run
-  // shows up in Recent Activity. The box is kept for failed/cancelled jobs and
-  // jobs with failed items, whose Retry Failed action is the only one-click retry
-  // path. pending_review keeps the job in 'processing' (non-terminal), so it is
-  // already excluded here. (issue #823)
-  //
-  // Exports are deliberately excluded: their result card holds the Download
-  // button (the only path to the file), so auto-dismissing a clean export would
-  // strand the user with no way to download — exactly the regression #828 fixes.
-  // An export's card persists until the user downloads and clicks "Start New".
-  const isCleanlyCompleted = (job: typeof activeImportJob) =>
-    !!job &&
-    job.isTerminal &&
-    job.status === JobStatus.COMPLETED &&
-    (job.progress?.failed ?? 0) === 0 &&
-    job.jobType !== JobType.EXPORT;
-
-  // Determine which job to display
-  // Priority: 1) In-progress jobs, 2) Most recently completed job
-  const getActiveJob = () => {
-    // A job is displayable unless it was manually dismissed or auto-dismissed
-    // because it completed cleanly.
-    const importDisplayable =
-      activeImportJob &&
-      activeImportJob.id !== dismissedJobId &&
-      !isCleanlyCompleted(activeImportJob);
-    const exportDisplayable =
-      activeExportJob &&
-      activeExportJob.id !== dismissedJobId &&
-      !isCleanlyCompleted(activeExportJob);
-
-    // First, check for any in-progress job
-    if (importDisplayable && !activeImportJob.isTerminal) return activeImportJob;
-    if (exportDisplayable && !activeExportJob.isTerminal) return activeExportJob;
-
-    // Then, show the most recently completed job
-    if (importDisplayable && exportDisplayable) {
-      // Compare completion times, show the most recent
-      const importTime = activeImportJob.completedAt
-        ? new Date(activeImportJob.completedAt).getTime()
-        : 0;
-      const exportTime = activeExportJob.completedAt
-        ? new Date(activeExportJob.completedAt).getTime()
-        : 0;
-      return exportTime > importTime ? activeExportJob : activeImportJob;
-    }
-
-    if (importDisplayable) return activeImportJob;
-    if (exportDisplayable) return activeExportJob;
-
-    return null;
-  };
-  const activeJob = getActiveJob();
-
-  // Check if there's an active job that should show inline progress
-  const showJobProgress = activeJob != null;
-  const hasActiveJob = activeJob != null && !activeJob.isTerminal;
-  // Exclude IDs for recent activity
-  const excludeJobIds = activeJob && !activeJob.isTerminal ? [activeJob.id] : [];
-  // Check if the currently displayed job is a completed export (for download button)
+  // Recent Activity leaves out the Open Job the card shows.
+  const excludeJobIds = activeJob && hasActiveJob ? [activeJob.id] : [];
+  // The displayed Job is a completed Export (for the Download button).
   const isActiveJobCompletedExport =
-    activeJob?.isTerminal &&
-    activeJob?.status === JobStatus.COMPLETED &&
-    activeJob?.jobType === JobType.EXPORT;
+    isEnded && activeJob?.status === JobStatus.COMPLETED && activeJob?.jobType === JobType.EXPORT;
 
   // Set of source slugs that produce pending_review items (registry-backed sources +
   // CSV which is hand-rendered rather than registry-driven).
@@ -342,7 +269,6 @@ export function ImportExportPage() {
       const result =
         slug === 'nexorious' ? await importNexorious(file) : await importFromSource({ slug, file });
       toast.success(t('importExport.importStarted', { count: result.total_items }));
-      setDismissedJobId(null);
     } catch (error) {
       toast.error(errorText(error, t('importExport.importFailed')));
     } finally {
@@ -371,7 +297,6 @@ export function ImportExportPage() {
       });
       toast.success(t('importExport.importStarted', { count: created.total_items }));
       setCsvDialogOpen(false);
-      setDismissedJobId(null);
     } catch (error) {
       toast.error(errorText(error, t('importExport.importFailed')));
     }
@@ -383,29 +308,12 @@ export function ImportExportPage() {
     try {
       const result = await exportCollection(format);
       toast.success(t('importExport.exportStarted', { count: result.estimated_items }));
-      // Reset dismissed job; the mutation optimistically marks the job active.
-      setDismissedJobId(null);
     } catch (error) {
       const message = errorText(error, t('importExport.exportFailed'));
       toast.error(message);
     } finally {
       setExportingCollectionFormat(null);
     }
-  };
-
-  const handleCancelJob = async () => {
-    if (!activeJob) return;
-
-    cancelJob(activeJob.id, {
-      onSuccess: () => {
-        toast.success(t('importExport.jobCancelled'));
-        queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.IMPORT) });
-        queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(JobType.EXPORT) });
-      },
-      onError: (error) => {
-        toast.error(errorText(error, t('importExport.cancelFailed')));
-      },
-    });
   };
 
   const handleDownloadExport = () => {
@@ -419,12 +327,6 @@ export function ImportExportPage() {
         toast.error(errorText(error, t('exportDownload.failed')));
       },
     });
-  };
-
-  const handleDismissJob = () => {
-    if (activeJob) {
-      setDismissedJobId(activeJob.id);
-    }
   };
 
   const handleRetryFailed = async () => {
@@ -454,7 +356,7 @@ export function ImportExportPage() {
       </div>
 
       {/* Active Job Progress View */}
-      {showJobProgress && activeJob && (
+      {activeJob && (
         <section className="mb-8 space-y-4">
           <JobProgressCard job={activeJob} onCancel={handleCancelJob} isCancelling={isCancelling} />
 
@@ -462,7 +364,7 @@ export function ImportExportPage() {
               (Find Match / Skip) here: pending_review keeps the job in
               'processing', and RecentActivity only covers terminal jobs, so this
               is the only place the manual-matching box can appear. */}
-          {!activeJob.isTerminal &&
+          {hasActiveJob &&
             activeJob.jobType === JobType.IMPORT &&
             importSourceSlugs.has(activeJob.source) && (
               <JobItemsDetails
@@ -472,8 +374,8 @@ export function ImportExportPage() {
               />
             )}
 
-          {/* Actions for completed jobs */}
-          {activeJob.isTerminal && (
+          {/* Actions for an Ended Job */}
+          {isEnded && (
             <div className="flex gap-3">
               {/* Retry Failed — only when a completed job has failed items: a
                   failed or cancelled job is never reopened. */}

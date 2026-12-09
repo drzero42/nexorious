@@ -9,18 +9,32 @@ import { markJobEnded } from './stale-views';
 // active: a Sync waiting on the user stays active for as long as that takes.
 const WATCH_INTERVAL_MS = 30_000;
 
-// The kind's last end: its last ended Job and that Job's end time, or null when
-// the kind has no ended Job. The end time is part of it because a Retry reopens
-// an ended Job, which then ends again under the same id.
-function lastEnd(status: JobTypeStatus): string | null {
+/**
+ * An end: an ended Job and its end time. The end time is part of it because a
+ * Retry reopens an ended Job, which then ends again under the same id.
+ */
+export function jobEnd(jobId: string, completedAt: string | null): string {
+  return `${jobId}@${completedAt ?? ''}`;
+}
+
+/** The kind's last end, or null when the kind has no ended Job. */
+export function lastEnd(status: JobTypeStatus): string | null {
   if (!status.lastCompletedJobId) return null;
-  return `${status.lastCompletedJobId}@${status.lastCompletedAt ?? ''}`;
+  return jobEnd(status.lastCompletedJobId, status.lastCompletedAt);
 }
 
 /**
- * Calls `onEnd` when a Job of the kind has Ended: the kind's last end changes
- * to a new one. The first value after load is not an end, nor is a change to
- * no end (Clear Library deletes the Jobs).
+ * The last-end rule: a Job of the kind has Ended when its last end changes to a
+ * new one. `prev` is undefined when no value was seen since load: the first
+ * value after load is not an end, nor is a change to no end (Clear Library
+ * deletes the Jobs).
+ */
+export function isNewEnd(prev: string | null | undefined, end: string | null): boolean {
+  return prev !== undefined && end !== null && end !== prev;
+}
+
+/**
+ * Calls `onEnd` when a Job of the kind has Ended (the last-end rule).
  *
  * Unlike watching the active Job, this sees a Sync that ends while another
  * storefront's Sync is still open, and a Job that starts and ends between two
@@ -34,7 +48,7 @@ function useJobEndEffect(status: JobTypeStatus | undefined, onEnd: () => void) {
     const prev = prevRef.current;
     const end = lastEnd(status);
     prevRef.current = end;
-    if (prev !== undefined && end !== null && end !== prev) {
+    if (isNewEnd(prev, end)) {
       onEnd();
     }
   }, [status, onEnd]);

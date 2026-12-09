@@ -31,7 +31,7 @@ const views = {
   smells: smellKeys.summary(),
   externalGames: syncKeys.externalGames(SyncStorefront.STEAM),
   reviewBadge: jobsKeys.pendingReviewCount(),
-  jobList: jobsKeys.list(),
+  jobDetail: jobsKeys.detail('job-1'),
   typeStatus: jobsKeys.typeStatus(JobType.IMPORT),
   igdbSearch: gameKeys.igdbSearch('zelda'),
 } satisfies Record<string, QueryKey>;
@@ -52,7 +52,7 @@ const library: View[] = [
   'smells',
 ];
 const decision: View[] = ['externalGames', 'reviewBadge'];
-const jobs: View[] = ['reviewBadge', 'jobList', 'typeStatus'];
+const jobs: View[] = ['reviewBadge', 'jobDetail', 'typeStatus'];
 
 let qc: QueryClient;
 

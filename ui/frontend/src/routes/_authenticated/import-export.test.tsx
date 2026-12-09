@@ -6,11 +6,10 @@ import { i18n } from '@/i18n';
 import { JobType, JobSource, JobStatus } from '@/types';
 import { ImportExportPage } from './import-export';
 
-// Mutable holder for the active job the mocked hooks return (vi.mock is hoisted).
+// Mutable holder for the displayed Job the mocked hooks return (vi.mock is hoisted).
 const h = vi.hoisted(() => ({
-  job: undefined as unknown,
-  // Whether an import is running; the import and export buttons are disabled then.
-  active: true,
+  job: undefined as { isTerminal: boolean } | undefined,
+  startNew: vi.fn(),
   importNexorious: vi.fn(),
   exportCollection: vi.fn(),
   retryFailedItems: vi.fn(),
@@ -23,10 +22,6 @@ vi.mock('sonner', () => ({
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => () => ({}),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-}));
-
-vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
 
 // Stub the CSV mapping dialog; its internals are tested separately.
@@ -65,22 +60,18 @@ vi.mock('@/hooks', () => ({
     ],
   }),
   useExportCollection: () => ({ mutateAsync: h.exportCollection }),
-  useJob: (id?: string) => ({ data: id === 'job1' ? h.job : undefined }),
-  useJobTypeStatus: (type: JobType) => ({
-    data:
-      type === JobType.IMPORT && h.active
-        ? { isActive: true, activeJobId: 'job1', lastCompletedJobId: null, lastCompletedAt: null }
-        : undefined,
+  // Which Job is displayed is the module's rule (use-displayed-job.test.ts);
+  // the page is handed one.
+  useDisplayedJob: () => ({
+    job: h.job ?? null,
+    isOpen: !!h.job && !h.job.isTerminal,
+    isEnded: !!h.job && h.job.isTerminal,
+    cancel: vi.fn(),
+    isCancelling: false,
+    startNew: h.startNew,
   }),
-  useJobCompletionEffect: () => {},
-  useCancelJob: () => ({ mutate: vi.fn(), isPending: false }),
   useDownloadExport: () => ({ mutate: vi.fn(), isPending: false }),
   useRetryFailedItems: () => ({ mutateAsync: h.retryFailedItems, isPending: false }),
-  jobsKeys: {
-    lists: () => ['lists'],
-    recents: () => ['recents'],
-    typeStatus: (t: JobType) => ['typeStatus', t],
-  },
 }));
 
 function makeJob(source: JobSource) {
@@ -165,28 +156,21 @@ describe('ImportExportPage CSV import card', () => {
   });
 });
 
-describe('ImportExportPage auto-dismiss on clean completion', () => {
+describe('ImportExportPage with an Ended Job', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('hides the progress box when an import completes cleanly', () => {
-    h.job = makeTerminalJob({ status: JobStatus.COMPLETED, failed: 0 });
-    render(<ImportExportPage />);
-    expect(screen.queryByTestId('job-progress-card')).not.toBeInTheDocument();
-  });
-
-  it('keeps the progress box and its Download button when an export completes cleanly', () => {
+  it('offers the Download button for a completed Export', () => {
     h.job = makeTerminalJob({ jobType: JobType.EXPORT, status: JobStatus.COMPLETED, failed: 0 });
     render(<ImportExportPage />);
     expect(screen.getByTestId('job-progress-card')).toBeInTheDocument();
     expect(screen.getByText('Download Export')).toBeInTheDocument();
   });
 
-  it('keeps the progress box and Retry Failed when a completed job has failed items', () => {
+  it('offers Retry Failed when a completed job has failed items', () => {
     h.job = makeTerminalJob({ status: JobStatus.COMPLETED, failed: 2 });
     render(<ImportExportPage />);
-    expect(screen.getByTestId('job-progress-card')).toBeInTheDocument();
     expect(screen.getByText('Retry Failed')).toBeInTheDocument();
   });
 
@@ -201,17 +185,25 @@ describe('ImportExportPage auto-dismiss on clean completion', () => {
     },
   );
 
-  it('keeps the progress box when a job is cancelled', () => {
+  it('hides the Ended Jobs on Start New', async () => {
     h.job = makeTerminalJob({ status: JobStatus.CANCELLED, failed: 0 });
     render(<ImportExportPage />);
-    expect(screen.getByTestId('job-progress-card')).toBeInTheDocument();
-    expect(screen.getByText('Start New')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Start New'));
+    expect(h.startNew).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the progress box for a terminal failed job', () => {
+  it('offers the import and export cards beside an Ended Job', () => {
     h.job = makeTerminalJob({ status: JobStatus.FAILED, failed: 0 });
     render(<ImportExportPage />);
-    expect(screen.getByTestId('job-progress-card')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument();
+  });
+});
+
+describe('ImportExportPage with an Open Job', () => {
+  it('hides the import and export cards', () => {
+    h.job = makeJob(JobSource.NEXORIOUS);
+    render(<ImportExportPage />);
+    expect(screen.queryByRole('button', { name: 'Export JSON' })).not.toBeInTheDocument();
   });
 });
 
@@ -221,7 +213,6 @@ describe('ImportExportPage registry source cards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.job = undefined;
-    h.active = false;
   });
 
   it("shows a known source's text in the interface language", async () => {
@@ -253,7 +244,6 @@ describe('ImportExportPage success toasts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.job = undefined;
-    h.active = false;
   });
 
   it('says how many games an import started with', async () => {
@@ -294,7 +284,6 @@ describe('ImportExportPage success toasts', () => {
     [2, 'Retrying 2 failed items'],
     [0, 'No failed items to retry'],
   ])('says what a retry of %i items did', async (count, text) => {
-    h.active = true;
     h.job = makeTerminalJob({ status: JobStatus.COMPLETED, failed: 2 });
     h.retryFailedItems.mockResolvedValue({
       success: true,

@@ -1,12 +1,15 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import * as jobsApi from '@/api/jobs';
 import type { RecentJobsFilters } from '@/api/jobs';
 import type {
   Job,
-  JobFilters,
-  JobListResponse,
   JobCancelResponse,
-  JobDeleteResponse,
   JobItemStatus,
   JobType,
   JobTypeStatus,
@@ -14,19 +17,18 @@ import type {
   RetryFailedResponse,
 } from '@/types';
 import { isJobInProgress } from '@/types';
+import { isCurrentSession } from '@/lib/session';
 
 // Query Keys
 
 export const jobsKeys = {
   all: ['jobs'] as const,
-  lists: () => [...jobsKeys.all, 'list'] as const,
-  list: (filters?: JobFilters, page?: number, perPage?: number) =>
-    [...jobsKeys.lists(), { filters, page, perPage }] as const,
   details: () => [...jobsKeys.all, 'detail'] as const,
   detail: (id: string) => [...jobsKeys.details(), id] as const,
   items: (jobId: string, status?: JobItemStatus, page?: number) =>
     [...jobsKeys.detail(jobId), 'items', { status, page }] as const,
-  typeStatus: (jobType: JobType) => [...jobsKeys.all, 'typeStatus', jobType] as const,
+  typeStatuses: () => [...jobsKeys.all, 'typeStatus'] as const,
+  typeStatus: (jobType: JobType) => [...jobsKeys.typeStatuses(), jobType] as const,
   recents: () => [...jobsKeys.all, 'recent'] as const,
   pendingReviewCount: () => [...jobsKeys.all, 'pendingReviewCount'] as const,
   recent: (filters: RecentJobsFilters) => [...jobsKeys.recents(), filters] as const,
@@ -34,24 +36,15 @@ export const jobsKeys = {
 
 // Query Hooks
 
-/**
- * Automatically polls when jobs are in progress.
- */
-export function useJobs(
-  filters?: JobFilters,
-  page: number = 1,
-  perPage: number = 20,
-  options?: { enabled?: boolean },
-) {
-  return useQuery({
-    queryKey: jobsKeys.list(filters, page, perPage),
-    queryFn: () => jobsApi.getJobs(filters, page, perPage),
-    enabled: options?.enabled,
+// A Job by id, polled every 3 seconds while it is in progress.
+export function jobQueryOptions(jobId: string | undefined) {
+  return queryOptions({
+    queryKey: jobsKeys.detail(jobId || ''),
+    queryFn: () => jobsApi.getJob(jobId!),
+    enabled: !!jobId,
     refetchInterval: (query) => {
-      // Poll every 5 seconds if any jobs are in progress
-      const data = query.state.data as JobListResponse | undefined;
-      const hasJobsInProgress = data?.jobs.some(isJobInProgress);
-      return hasJobsInProgress ? 5000 : false;
+      const data = query.state.data as Job | undefined;
+      return data && isJobInProgress(data) ? 3000 : false;
     },
   });
 }
@@ -60,30 +53,8 @@ export function useJobs(
  * Automatically polls when job is in progress.
  */
 export function useJob(jobId: string | undefined, options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: jobsKeys.detail(jobId || ''),
-    queryFn: () => jobsApi.getJob(jobId!),
-    enabled: !!jobId && (options?.enabled ?? true),
-    refetchInterval: (query) => {
-      // Poll every 3 seconds if job is in progress
-      const data = query.state.data as Job | undefined;
-      if (data && isJobInProgress(data)) {
-        return 3000;
-      }
-      return false;
-    },
-  });
-}
-
-/**
- * Returns counts of running and failed jobs.
- */
-export function useJobsSummary() {
-  return useQuery({
-    queryKey: [...jobsKeys.all, 'summary'] as const,
-    queryFn: () => jobsApi.getJobsSummary(),
-    refetchInterval: 10000, // Poll every 10 seconds for badge updates
-  });
+  const base = jobQueryOptions(jobId);
+  return useQuery({ ...base, enabled: base.enabled && (options?.enabled ?? true) });
 }
 
 /**
@@ -105,20 +76,44 @@ export function useJobItems(
   });
 }
 
-/**
- * Polls every 30 s at baseline and every 3 s while a job is active — the
- * baseline poll catches background jobs and reliably detects completion.
- */
-export function useJobTypeStatus(jobType: JobType, options?: { enabled?: boolean }) {
-  return useQuery({
+// A kind's status. Polls every 30 s at baseline and every 3 s while a job is
+// active — the baseline poll catches background jobs and reliably detects
+// completion.
+export function jobTypeStatusQueryOptions(jobType: JobType) {
+  return queryOptions({
     queryKey: jobsKeys.typeStatus(jobType),
     queryFn: () => jobsApi.getJobTypeStatus(jobType),
-    enabled: options?.enabled !== false,
     refetchInterval: (query) => {
       const data = query.state.data as JobTypeStatus | undefined;
       return data?.isActive ? 3000 : 30000;
     },
   });
+}
+
+export function useJobTypeStatus(jobType: JobType, options?: { enabled?: boolean }) {
+  return useQuery({ ...jobTypeStatusQueryOptions(jobType), enabled: options?.enabled !== false });
+}
+
+/**
+ * Marks a kind active with the Job just started, so a page following the kind
+ * displays it at once, without waiting for the next status poll, and refreshes
+ * the status. Skipped once the session the request started in has ended
+ * (lib/session.ts).
+ */
+export function markJobTypeActive(
+  queryClient: QueryClient,
+  jobType: JobType,
+  jobId: string,
+  session: number | undefined,
+) {
+  if (!isCurrentSession(session)) return;
+  queryClient.setQueryData<JobTypeStatus>(jobsKeys.typeStatus(jobType), (old) => ({
+    isActive: true,
+    activeJobId: jobId,
+    lastCompletedJobId: old?.lastCompletedJobId ?? null,
+    lastCompletedAt: old?.lastCompletedAt ?? null,
+  }));
+  void queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatus(jobType) });
 }
 
 /**
@@ -155,24 +150,6 @@ export function useCancelJob() {
         // Update the specific job in cache
         queryClient.setQueryData(jobsKeys.detail(jobId), result.job);
       }
-      // Invalidate job lists to refetch
-      queryClient.invalidateQueries({ queryKey: jobsKeys.lists() });
-    },
-  });
-}
-
-export function useDeleteJob() {
-  const queryClient = useQueryClient();
-
-  return useMutation<JobDeleteResponse, Error, string>({
-    mutationFn: (jobId) => jobsApi.deleteJob(jobId),
-    onSuccess: (result, jobId) => {
-      if (result.success) {
-        // Remove from cache
-        queryClient.removeQueries({ queryKey: jobsKeys.detail(jobId) });
-        // Invalidate job lists to refetch
-        queryClient.invalidateQueries({ queryKey: jobsKeys.lists() });
-      }
     },
   });
 }
@@ -184,10 +161,10 @@ export function useRetryFailedItems() {
     mutationFn: (jobId) => jobsApi.retryFailedItems(jobId),
     onSuccess: (result, jobId) => {
       if (result.success) {
-        // Invalidate job detail to refresh progress
+        // Refresh the Job, and the kinds' statuses so its next end is named
+        // within one poll (the Retry reopened it).
         queryClient.invalidateQueries({ queryKey: jobsKeys.detail(jobId) });
-        // Invalidate job lists
-        queryClient.invalidateQueries({ queryKey: jobsKeys.lists() });
+        queryClient.invalidateQueries({ queryKey: jobsKeys.typeStatuses() });
       }
     },
   });
