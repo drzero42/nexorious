@@ -3,30 +3,15 @@ package scheduler_test
 import (
 	"context"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/drzero42/nexorious/internal/scheduler"
 	"github.com/drzero42/nexorious/internal/storefront"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
-
-type sentQueries struct {
-	mu      sync.Mutex
-	queries []string
-}
-
-func (q *sentQueries) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.Context { return ctx }
-
-func (q *sentQueries) AfterQuery(_ context.Context, e *bun.QueryEvent) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.queries = append(q.queries, e.Query)
-}
 
 // The scheduler asks the database whether a sign-in is stored and never reads
 // one: an old Epic sign-in can be tens of megabytes (#1723). A due store with
@@ -43,8 +28,7 @@ func TestCheckPendingSyncs_DoesNotReadSignIn(t *testing.T) {
 		t.Fatalf("insert sync config: %v", err)
 	}
 
-	sent := &sentQueries{}
-	db := bun.NewDB(testDB.DB, pgdialect.New()).WithQueryHook(sent)
+	db, sent := testdb.Logged(testDB)
 	w := &scheduler.CheckPendingSyncsWorker{
 		DB: db, LC: newTestLC(t),
 		Connections: storefront.NewConnections(db, nil, storefront.Clients{}),
@@ -53,13 +37,19 @@ func TestCheckPendingSyncs_DoesNotReadSignIn(t *testing.T) {
 		t.Fatalf("Work: %v", err)
 	}
 
-	sent.mu.Lock()
-	for _, q := range sent.queries {
-		if strings.Contains(strings.ReplaceAll(q, "storefront_credentials IS NOT NULL", ""), "storefront_credentials") {
+	// The column may appear only in the test for a stored sign-in, and that
+	// test must reach the database.
+	const nullTest = "storefront_credentials IS NOT NULL"
+	asked := false
+	for _, q := range sent.Queries() {
+		asked = asked || strings.Contains(q, nullTest)
+		if strings.Contains(strings.ReplaceAll(q, nullTest, ""), "storefront_credentials") {
 			t.Errorf("query reads the stored sign-in: %s", q)
 		}
 	}
-	sent.mu.Unlock()
+	if !asked {
+		t.Error("no query asks the database whether a sign-in is stored")
+	}
 
 	var jobs int
 	if err := testDB.NewRaw(`SELECT COUNT(*) FROM jobs WHERE user_id = ? AND job_type = 'sync' AND source = 'steam'`, userID).

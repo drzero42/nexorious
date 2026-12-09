@@ -263,15 +263,15 @@ func (c *Connections) CanSync(ctx context.Context, userID, storefront string) er
 	return nil
 }
 
-// Schedulable returns the sync config rows whose store syncs on a schedule
-// (its frequency is not manual) and whose sync may start by CanSync's rule.
-// Whether a sign-in is stored is asked of the database: the rows come back
-// without it, so StorefrontCredentials is nil on each (#1723).
-func (c *Connections) Schedulable(ctx context.Context) ([]models.UserSyncConfig, error) {
+// Schedulable returns the sync config rows filter selects whose sync may start
+// by CanSync's rule. Whether a sign-in is stored is asked of the database: the
+// rows come back without it, so StorefrontCredentials is nil on each (#1723).
+func (c *Connections) Schedulable(ctx context.Context, filter func(*bun.SelectQuery) *bun.SelectQuery) ([]models.UserSyncConfig, error) {
 	var rows []models.UserSyncConfig
 	if err := c.db.NewSelect().Model(&rows).
 		ExcludeColumn("storefront_credentials").
-		Where("frequency != ? AND storefront_credentials IS NOT NULL", enum.SyncManual).
+		Where("storefront_credentials IS NOT NULL").
+		Apply(filter).
 		Scan(ctx); err != nil {
 		return nil, fmt.Errorf("load schedulable sync configs: %w", err)
 	}

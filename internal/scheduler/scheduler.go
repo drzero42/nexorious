@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -107,7 +108,9 @@ type CheckPendingSyncsWorker struct {
 }
 
 func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPendingSyncsArgs]) error {
-	configs, err := w.Connections.Schedulable(ctx)
+	configs, err := w.Connections.Schedulable(ctx, func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.Where("frequency != ?", enum.SyncManual)
+	})
 	if err != nil {
 		slog.ErrorContext(ctx, "CheckPendingSyncs: query configs", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 		return nil

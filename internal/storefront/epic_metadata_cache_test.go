@@ -6,50 +6,13 @@ import (
 	"fmt"
 	"maps"
 	"strings"
-	"sync"
 	"testing"
-
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
 
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
+	"github.com/drzero42/nexorious/internal/testdb"
 )
-
-// queryLog records every query sent through the bun.DB it is hooked into.
-type queryLog struct {
-	mu      sync.Mutex
-	queries []string
-	// before, when set, runs before each query is sent.
-	before func(query string)
-}
-
-func (l *queryLog) BeforeQuery(ctx context.Context, e *bun.QueryEvent) context.Context {
-	if l.before != nil {
-		l.before(e.Query)
-	}
-	return ctx
-}
-
-func (l *queryLog) AfterQuery(_ context.Context, e *bun.QueryEvent) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.queries = append(l.queries, e.Query)
-}
-
-func (l *queryLog) all() []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return append([]string(nil), l.queries...)
-}
-
-// loggedDB is the test database seen through a bun.DB that logs its queries.
-func loggedDB(t *testing.T) (*bun.DB, *queryLog) {
-	t.Helper()
-	log := &queryLog{}
-	return bun.NewDB(testDB.DB, pgdialect.New()).WithQueryHook(log), log
-}
 
 // epicUserJSON is a user.json the fake legendary lists the library with.
 const epicUserJSON = `{"displayName":"Player","account_id":"acct","refresh_token":"` + epictest.TokenGood + `"}`
@@ -115,7 +78,7 @@ func TestEpicSync_MovesFullSignInIntoCache(t *testing.T) {
 	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
 	truncateAllTables(t)
 	userID := seedUser(t)
-	db, log := loggedDB(t)
+	db, log := testdb.Logged(testDB)
 	conns := NewConnections(db, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
 	const files = 3*cacheBatchFiles + 1
 	old := seedEpicSignIn(t, conns, userID, fullEpicSnapshot(files))
@@ -141,7 +104,7 @@ func TestEpicSync_MovesFullSignInIntoCache(t *testing.T) {
 		t.Errorf("only-in-cache.json = %q, want it kept", cache["only-in-cache.json"])
 	}
 	inserts := 0
-	for _, q := range log.all() {
+	for _, q := range log.Queries() {
 		if strings.Contains(q, old) {
 			t.Errorf("a query carries the old ciphertext: %.120s…", q)
 		}
@@ -157,9 +120,9 @@ func TestEpicSync_MovesFullSignInIntoCache(t *testing.T) {
 		t.Errorf("%d cache inserts, want the %d files in at least 4", inserts, files)
 	}
 
-	before := len(log.all())
+	before := len(log.Queries())
 	syncEpic(t, conns, userID)
-	for _, q := range log.all()[before:] {
+	for _, q := range log.Queries()[before:] {
 		if strings.Contains(q, `"epic_metadata_cache"`) && !strings.HasPrefix(q, "SELECT") {
 			t.Errorf("an unchanged cache was written: %.120s…", q)
 		}
@@ -201,12 +164,12 @@ func TestEpicSync_ReconnectDuringRunWins(t *testing.T) {
 	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
 	truncateAllTables(t)
 	userID := seedUser(t)
-	db, log := loggedDB(t)
+	db, log := testdb.Logged(testDB)
 	conns := NewConnections(db, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
 	seedEpicSignIn(t, conns, userID, map[string]string{"user.json": epicUserJSON})
 	reconnected := map[string]string{"user.json": `{"displayName":"Reconnected","refresh_token":"` + epictest.TokenGood + `"}`}
 	saves := 0
-	log.before = func(q string) {
+	log.Before = func(q string) {
 		// The first save of the sync's sign-in comes after legendary ran;
 		// the reconnect commits just before it.
 		if strings.HasPrefix(q, "UPDATE user_sync_configs SET storefront_credentials") {
