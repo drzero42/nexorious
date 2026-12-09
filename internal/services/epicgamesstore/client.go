@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/drzero42/nexorious/internal/enum"
@@ -440,6 +441,7 @@ func (s *session) runLegendary(ctx context.Context, subcommand string, args ...s
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	out, err := cmd.Output()
+	logPeakMemory(ctx, subcommand, cmd.ProcessState)
 	if err != nil {
 		if exitErr := (*exec.ExitError)(nil); errors.As(err, &exitErr) {
 			return nil, nil, &legendaryExitError{subcommand: subcommand, stderr: strings.TrimSpace(errBuf.String())}
@@ -447,6 +449,20 @@ func (s *session) runLegendary(ctx context.Context, subcommand string, args ...s
 		return nil, nil, fmt.Errorf("epic: legendary %s: %w", subcommand, err)
 	}
 	return out, errBuf.Bytes(), nil
+}
+
+// logPeakMemory logs at debug the peak resident memory of a finished
+// legendary run, read from its rusage: it shares the container's memory limit
+// with the server, and the gap serve leaves for it is sized from this (#1729).
+// state is nil when legendary never started.
+func logPeakMemory(ctx context.Context, subcommand string, state *os.ProcessState) {
+	if state == nil {
+		return
+	}
+	if ru, ok := state.SysUsage().(*syscall.Rusage); ok {
+		slog.DebugContext(ctx, "legendary run finished", logging.KeyOperation, subcommand,
+			"peak_rss_bytes", ru.Maxrss*1024) // Linux reports Maxrss in KiB
+	}
 }
 
 // legendaryErrorLines returns the ERROR and CRITICAL lines of legendary's
