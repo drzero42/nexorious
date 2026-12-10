@@ -7,6 +7,7 @@
   "database_error": "La base de datos no pudo completar la solicitud. Inténtalo más tarde.",
   "invalid_credentials": "Nombre de usuario o contraseña incorrectos.",
   "account_disabled": "Esta cuenta está desactivada. Pide a un administrador que la active.",
+  "too_many_login_attempts": "Demasiados inicios de sesión fallidos. Vuelve a intentarlo dentro de {{minutes}} minutos.",
   "current_password_required": "Introduce tu contraseña actual.",
   "current_password_incorrect": "La contraseña actual no es correcta.",
   "password_length": "La nueva contraseña debe tener entre {{min}} y {{max}} caracteres.",

@@ -84,6 +84,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/storefront/` — owns a storefront Connection (`user_sync_configs.storefront_credentials`): its stored shape, connecting and disconnecting it, storing and loading it, and building the library adapter from it, and its store links (ADR 0010). Read and write the stored sign-in through it: `guard_test.go` fails on a string literal naming the column outside it, and on the module importing `internal/api`, `internal/worker/tasks` or `internal/joblifecycle`. It is also the only writer of Epic's metadata cache (`epic_metadata_cache`), and the guard fails on a string literal naming that table outside it.
 - `internal/librarysmells/` — library health: the Checks and their fixes, which go through `internal/usergame`.
 - `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
+- `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); the login handler counts each attempt before checking the password.
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
 - `internal/filter/` — Bun query builder for user-game list filters.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).

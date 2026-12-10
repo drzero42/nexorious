@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -262,5 +263,39 @@ func TestLoad_NotifyBlockedDestinations(t *testing.T) {
 	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "off")
 	if _, err := config.Load(); err == nil {
 		t.Error("Load() accepted NOTIFY_BLOCKED_DESTINATIONS=off")
+	}
+}
+
+func TestLoad_TrustedProxies(t *testing.T) {
+	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
+
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if len(cfg.TrustedProxies) != 0 {
+		t.Errorf("default TrustedProxies = %v, want none", cfg.TrustedProxies)
+	}
+
+	// Bare addresses are single hosts; ranges are CIDR; spaces are ignored.
+	t.Setenv("TRUSTED_PROXIES", "10.0.0.1, 192.168.0.0/16,::1")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	var got []string
+	for _, p := range cfg.TrustedProxies {
+		got = append(got, p.String())
+	}
+	want := []string{"10.0.0.1/32", "192.168.0.0/16", "::1/128"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("TrustedProxies = %v, want %v", got, want)
+	}
+
+	for _, bad := range []string{"proxy.example", "10.0.0.0/33", "10.0.0.1:8080"} {
+		t.Setenv("TRUSTED_PROXIES", bad)
+		if _, err := config.Load(); err == nil {
+			t.Errorf("TRUSTED_PROXIES=%q: Load() succeeded, want an error", bad)
+		}
 	}
 }

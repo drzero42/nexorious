@@ -78,6 +78,7 @@ var (
 var (
 	InvalidCredentials       = define("invalid_credentials", http.StatusUnauthorized, "incorrect username or password")
 	AccountDisabled          = define("account_disabled", http.StatusUnauthorized, "user account is disabled")
+	TooManyLoginAttempts     = define("too_many_login_attempts", http.StatusTooManyRequests, "too many failed logins; try again in {{minutes}} minutes")
 	CurrentPasswordRequired  = define("current_password_required", http.StatusBadRequest, "current password is required")
 	CurrentPasswordIncorrect = define("current_password_incorrect", http.StatusBadRequest, "current password is incorrect")
 	PasswordLength           = define("password_length", http.StatusBadRequest, "new password must be between {{min}} and {{max}} characters")

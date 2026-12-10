@@ -245,6 +245,20 @@ On the first start it detects the pending schema and serves the migration page i
 
 Note that the in-app backup and restore feature shells out to `pg_dump` and `psql`, so install the PostgreSQL client tools of your database server's major version on the host if you want it; see [PostgreSQL versions](#postgresql-versions).
 
+### Behind a reverse proxy
+
+Nexorious limits failed sign-ins: 20 per client address and 50 per username within 15 minutes. Once either is reached, every sign-in for that address or username is refused until the 15 minutes have passed, a correct password included. Nothing needs an admin to clear it, and a restart does not clear it either. Each new session records the same address.
+
+Behind a reverse proxy, every connection comes from the proxy. Nexorious takes the real client address from the proxy's `X-Forwarded-For` header, but only when the proxy is listed in `TRUSTED_PROXIES`. Anyone can send that header, so it is ignored from everyone else. **If you run Nexorious behind a proxy, list it.** Otherwise all your users share the proxy's address, and 20 mistyped passwords between them lock everyone out for 15 minutes. The server logs a warning naming `TRUSTED_PROXIES` the first time a request forwards a client address from a proxy that is not listed.
+
+What to list:
+
+- **A proxy on the same machine** (nginx, Caddy, Traefik): `TRUSTED_PROXIES=127.0.0.1,::1`. On NixOS: `services.nexorious.trustedProxies = [ "127.0.0.1" "::1" ];`.
+- **A proxy container on the same Docker network**: that network's subnet, e.g. `TRUSTED_PROXIES=172.18.0.0/16` (`docker network inspect` shows it).
+- **Kubernetes**: your ingress controller's pod network, e.g. `TRUSTED_PROXIES=10.42.0.0/16`, under `controllers.nexorious.containers.main.env` in your Helm values.
+
+The proxy must add the client to `X-Forwarded-For`. Caddy and Traefik do by default. In nginx, set `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+
 ## Configuration
 
 Nexorious is configured entirely through environment variables. Two things are genuinely required — a database connection and an encryption key — and IGDB credentials are required in practice. Everything else has a sensible default, so a minimal configuration is short.
@@ -316,6 +330,7 @@ All variables, grouped by area. Anything without a default is unset unless you p
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
 | `DEBUG` | `false` | Extra debug behaviour; leave off in production. |
 | `CORS_ORIGINS` | — | Comma-separated allowed origins. Only needed for split-origin development; production is same-origin and needs nothing here. The MCP endpoint also trusts these origins (see [MCP endpoint](#mcp-endpoint-for-ai-agents)). |
+| `TRUSTED_PROXIES` | — | Comma-separated addresses or CIDR ranges of the reverse proxies whose `X-Forwarded-For` header is believed. Without it, the client address is the address the connection comes from. Set it whenever Nexorious runs behind a reverse proxy; see [Behind a reverse proxy](#behind-a-reverse-proxy). |
 | `MCP_ENABLED` | `true` | Serve the MCP endpoint for AI chats and agents at `/api/mcp`. Set `false` to turn it off; see [MCP endpoint](#mcp-endpoint-for-ai-agents). |
 | `WORKER_COUNT` | `4` | How many background jobs (syncs, imports, metadata refreshes) run at once. |
 | `UPDATE_CHECK_ENABLED` | `true` | Periodically check GitHub for a newer release. When one exists, the sidebar shows an update notice and admins receive a one-time notification per release. The check runs server-side (one request to the GitHub API every 6 hours); set `false` to disable it entirely, which also disables the check performed by the `version` subcommand (one-off skips: `nexorious version --no-check`). |

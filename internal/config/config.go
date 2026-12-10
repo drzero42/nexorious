@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -92,6 +94,12 @@ type Config struct {
 	// CORSOrigins is only needed in development; production is same-origin.
 	// /api/mcp also trusts these origins in its cross-origin check.
 	CORSOrigins []string `env:"CORS_ORIGINS" envSeparator:","`
+
+	// TrustedProxies lists the reverse proxies whose X-Forwarded-For the
+	// server believes, as addresses or CIDR ranges. A request from any other
+	// peer has the connection's address as its client address. An invalid
+	// entry fails the config load.
+	TrustedProxies []ProxyRange `env:"TRUSTED_PROXIES" envSeparator:","`
 
 	// -------------------------------------------------------------------------
 	// Workers
@@ -184,6 +192,29 @@ func Load() (*Config, error) {
 	}
 	cfg.resolveDatabaseURL()
 	return cfg, nil
+}
+
+// ProxyRange is one TRUSTED_PROXIES entry: a CIDR range, or a bare address
+// for that one host.
+type ProxyRange struct{ net.IPNet }
+
+// UnmarshalText parses an address or a CIDR range.
+func (r *ProxyRange) UnmarshalText(text []byte) error {
+	s := strings.TrimSpace(string(text))
+	if ip := net.ParseIP(s); ip != nil {
+		bits := 8 * net.IPv6len
+		if v4 := ip.To4(); v4 != nil {
+			ip, bits = v4, 8*net.IPv4len
+		}
+		r.IPNet = net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)}
+		return nil
+	}
+	_, n, err := net.ParseCIDR(s)
+	if err != nil {
+		return fmt.Errorf("trusted proxy %q: want an IP address or a CIDR range", s)
+	}
+	r.IPNet = *n
+	return nil
 }
 
 // MetadataRefreshMinAgeDuration parses MetadataRefreshMinAge, falling back to

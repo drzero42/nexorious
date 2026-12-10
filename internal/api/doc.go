@@ -18,6 +18,12 @@
 // instead of a redirect. The tests in router_test.go pin what each gate lets
 // through.
 //
+// A request's client address (c.RealIP, recorded on a session and counted by
+// the login attempt limit) is the address its connection comes from, unless
+// that is one of TRUSTED_PROXIES: then it is read from X-Forwarded-For
+// (clientAddressExtractor). The server warns once when an unlisted peer sends
+// a forwarding header.
+//
 // registerRoutes then mounts the route zones:
 //
 //   - migration zone (/migrate, /api/migrate): reachable whenever the database

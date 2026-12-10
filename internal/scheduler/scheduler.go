@@ -19,6 +19,7 @@ import (
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/loginlimit"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -443,8 +444,15 @@ func isForeignKeyViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Field('C') == "23503"
 }
 
-// CleanupExpiredSessions deletes expired user_sessions rows.
+// CleanupExpiredSessions deletes expired user_sessions rows, and the login
+// attempt counts whose window has passed (internal/loginlimit).
 func CleanupExpiredSessions(ctx context.Context, db *bun.DB) {
+	if n, err := loginlimit.DeleteExpired(ctx, db); err != nil {
+		slog.ErrorContext(ctx, "cleanup: failed to delete expired login attempt counts", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
+	} else if n > 0 {
+		slog.InfoContext(ctx, "cleanup: deleted expired login attempt counts", "count", n)
+	}
+
 	result, err := db.NewRaw(
 		`DELETE FROM user_sessions WHERE expires_at < now()`,
 	).Exec(ctx)

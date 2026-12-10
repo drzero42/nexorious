@@ -77,7 +77,8 @@ func truncateAllTables(t *testing.T) {
 			jobs,
 			job_items,
 			river_job,
-			rate_limiter_tokens
+			rate_limiter_tokens,
+			login_failures
 		RESTART IDENTITY CASCADE
 	`)
 	if err != nil {

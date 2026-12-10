@@ -48,7 +48,7 @@ func truncateAllTables(t *testing.T) {
 		users, user_sessions, games, external_games, platforms, storefronts,
 		platform_storefronts, tags, user_games, user_game_tags, user_game_platforms,
 		jobs, job_items, river_job, backup_config, user_sync_configs, rate_limiter_tokens,
-		events
+		events, login_failures
 		RESTART IDENTITY CASCADE`).Exec(ctx)
 	if err != nil {
 		t.Fatalf("truncate tables: %v", err)

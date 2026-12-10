@@ -110,6 +110,18 @@ in
       description = "Log verbosity. Use `debug` to troubleshoot sync or migration issues.";
     };
 
+    trustedProxies = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "127.0.0.1" "::1" ];
+      description = ''
+        Reverse proxies whose `X-Forwarded-For` Nexorious believes, as
+        addresses or CIDR ranges (`TRUSTED_PROXIES`). Behind a proxy that is
+        not listed, every user shares the proxy's address for the login
+        attempt limit.
+      '';
+    };
+
     mcp.enable = mkOption {
       type = types.bool;
       default = true;
@@ -211,6 +223,9 @@ in
         LEGENDARY_WORK_DIR = "/var/lib/nexorious/legendary";
         # Searched before the package's own client on PATH (#1402).
         PG_CLIENT_PATH     = "${cfg.database.clientPackage}/bin";
+      }
+      // optionalAttrs (cfg.trustedProxies != [ ]) {
+        TRUSTED_PROXIES = lib.concatStringsSep "," cfg.trustedProxies;
       }
       // optionalAttrs cfg.database.createLocally {
         # bun's pgdriver uses the `host` value verbatim as the socket address (it
