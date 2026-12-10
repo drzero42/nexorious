@@ -294,8 +294,33 @@ func TestAdminUserPasswdSendsCorrectBody(t *testing.T) {
 	if gotBody["new_password"] != "pw" {
 		t.Errorf("new_password = %v, want pw", gotBody["new_password"])
 	}
+	if gotBody["revoke_api_keys"] != false {
+		t.Errorf("revoke_api_keys = %v, want false without --revoke-api-keys", gotBody["revoke_api_keys"])
+	}
 	if !strings.Contains(out, "password updated") {
 		t.Errorf("output = %q, want confirmation", out)
+	}
+}
+
+func TestAdminUserPasswdRevokeAPIKeys(t *testing.T) {
+	var gotBody map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/auth/admin/users/u-1/password", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	out, err := runAdmin(t, srv.URL, "", "admin", "user", "passwd", "u-1", "--password", "pw", "--revoke-api-keys")
+	if err != nil {
+		t.Fatalf("admin user passwd --revoke-api-keys: %v\n%s", err, out)
+	}
+	if gotBody["revoke_api_keys"] != true {
+		t.Errorf("revoke_api_keys = %v, want true", gotBody["revoke_api_keys"])
+	}
+	if !strings.Contains(out, "API keys revoked") {
+		t.Errorf("output = %q, want it to say the API keys were revoked", out)
 	}
 }
 

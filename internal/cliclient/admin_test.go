@@ -184,7 +184,7 @@ func TestResetUserPassword(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := New(srv.URL)
 
-	if err := c.ResetUserPassword(t.Context(), "k", "u-3", "newpass99"); err != nil {
+	if err := c.ResetUserPassword(t.Context(), "k", "u-3", "newpass99", false); err != nil {
 		t.Fatalf("ResetUserPassword: %v", err)
 	}
 }

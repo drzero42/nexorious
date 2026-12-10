@@ -142,6 +142,8 @@
     "showConfirm": "Mostrar la confirmación de contraseña",
     "hideConfirm": "Ocultar la confirmación de contraseña",
     "mismatch": "Las contraseñas no coinciden",
+    "revokeApiKeys": "Revocar también todas mis claves de API",
+    "revokeApiKeysHint": "Hazlo si otra persona ha podido acceder a tu cuenta. Los scripts y herramientas que usan una clave dejan de funcionar hasta que les des una nueva.",
     "change": "Cambiar contraseña",
     "changed": "¡Contraseña cambiada correctamente! Vuelve a iniciar sesión.",
     "changeFailed": "No se pudo cambiar la contraseña",

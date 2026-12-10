@@ -171,6 +171,9 @@ func (h *AuthHandler) HandleLogout(c *echo.Context) error {
 type changePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
 	NewPassword     string `json:"new_password"`
+	// RevokeAPIKeys also revokes all of the user's API keys, for when someone
+	// else may have had access to the account. Off by default.
+	RevokeAPIKeys bool `json:"revoke_api_keys"`
 }
 
 // HandleChangePassword handles PUT /api/auth/change-password.
@@ -213,11 +216,22 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		slog.ErrorContext(c.Request().Context(), "change password: bcrypt", logging.KeyErr, err)
 		return apierror.New(apierror.InternalError)
 	}
-	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
-		"UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?",
-		string(newHash), userID,
-	); err != nil {
-		slog.ErrorContext(c.Request().Context(), "change password: update hash", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	err = h.db.RunInTx(context.WithoutCancel(c.Request().Context()), nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?",
+			string(newHash), userID,
+		); err != nil {
+			return fmt.Errorf("update hash: %w", err)
+		}
+		if req.RevokeAPIKeys {
+			if err := revokeAllAPIKeys(ctx, tx, userID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "change password", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError)
 	}
 
@@ -230,6 +244,16 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, messageResponse{Message: "Password changed successfully."})
+}
+
+// revokeAllAPIKeys revokes every API key of userID that is not revoked yet.
+func revokeAllAPIKeys(ctx context.Context, db bun.IDB, userID string) error {
+	if _, err := db.NewRaw(
+		"UPDATE api_keys SET revoked_at = now() WHERE user_id = ? AND revoked_at IS NULL", userID,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("revoke api keys: %w", err)
+	}
+	return nil
 }
 
 // HandleGetMe handles GET /api/auth/me.

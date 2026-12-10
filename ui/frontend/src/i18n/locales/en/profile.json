@@ -140,6 +140,8 @@
     "showConfirm": "Show confirm password",
     "hideConfirm": "Hide confirm password",
     "mismatch": "Passwords do not match",
+    "revokeApiKeys": "Also revoke all my API keys",
+    "revokeApiKeysHint": "Do this if someone else may have had access to your account. Scripts and tools that use a key stop working until you give them a new one.",
     "change": "Change Password",
     "changed": "Password changed successfully! Please log in again.",
     "changeFailed": "Failed to change password",

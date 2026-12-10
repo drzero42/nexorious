@@ -42,6 +42,7 @@ export interface UpdateUserRequest {
 
 export interface ResetPasswordRequest {
   new_password: string;
+  revoke_api_keys: boolean;
 }
 
 export interface AdminStatistics {

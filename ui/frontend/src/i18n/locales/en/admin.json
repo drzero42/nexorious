@@ -148,6 +148,8 @@
     "resetPasswordHint": "Generate a new password for this user. They will need to log in again with the new password.",
     "newPassword": "New Password",
     "newPasswordPlaceholder": "Enter new password",
+    "revokeApiKeys": "Also revoke all of this user's API keys",
+    "revokeApiKeysHint": "Do this if someone else may have had access to the account. The user's scripts and tools stop working until they create new keys.",
     "deleteUser": "Delete User",
     "deleteUserHint": "Permanently delete this user account and all associated data. This action cannot be undone.",
     "notFoundDetail": "The user with ID \"{{id}}\" could not be found.",
