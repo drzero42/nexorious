@@ -149,6 +149,8 @@
     "resetPasswordHint": "Genera una contraseña nueva para este usuario. Tendrá que volver a iniciar sesión con la nueva contraseña.",
     "newPassword": "Nueva contraseña",
     "newPasswordPlaceholder": "Introduce la nueva contraseña",
+    "revokeApiKeys": "Revocar también todas las claves de API de este usuario",
+    "revokeApiKeysHint": "Hazlo si otra persona ha podido acceder a la cuenta. Los scripts y herramientas del usuario dejan de funcionar hasta que cree claves nuevas.",
     "deleteUser": "Eliminar usuario",
     "deleteUserHint": "Elimina de forma permanente esta cuenta de usuario y todos sus datos asociados. Esta acción no se puede deshacer.",
     "notFoundDetail": "No se encontró el usuario con ID \"{{id}}\".",

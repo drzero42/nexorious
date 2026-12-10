@@ -238,6 +238,7 @@ func newAdminUserSetAdminCmd() *cobra.Command {
 
 func newAdminUserPasswdCmd() *cobra.Command {
 	var passwordFlag string
+	var revokeKeysFlag bool
 	cmd := &cobra.Command{
 		Use:   "passwd <id>",
 		Short: "Reset a user's password",
@@ -260,14 +261,19 @@ func newAdminUserPasswdCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := cliclient.New(p.URL).ResetUserPassword(cmd.Context(), p.Key, args[0], password); err != nil {
+			if err := cliclient.New(p.URL).ResetUserPassword(cmd.Context(), p.Key, args[0], password, revokeKeysFlag); err != nil {
 				return fmt.Errorf("passwd: %w", err)
 			}
-			fmt.Fprintf(out, "password updated for user %s\n", args[0])
+			if revokeKeysFlag {
+				fmt.Fprintf(out, "password updated and API keys revoked for user %s\n", args[0])
+			} else {
+				fmt.Fprintf(out, "password updated for user %s\n", args[0])
+			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&passwordFlag, "password", "", "New password (prompted if omitted)")
+	cmd.Flags().BoolVar(&revokeKeysFlag, "revoke-api-keys", false, "Also revoke all of the user's API keys, when someone else may have had access to the account")
 	return cmd
 }
 

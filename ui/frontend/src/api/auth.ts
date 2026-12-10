@@ -40,10 +40,16 @@ export async function changeUsername(newUsername: string): Promise<User> {
   return transformUser(response);
 }
 
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+/** Change the signed-in user's password; revokeApiKeys also revokes all their API keys. */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  revokeApiKeys = false,
+): Promise<void> {
   await api.put('/auth/change-password', {
     current_password: currentPassword,
     new_password: newPassword,
+    revoke_api_keys: revokeApiKeys,
   });
 }
 

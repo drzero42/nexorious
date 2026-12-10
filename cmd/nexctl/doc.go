@@ -22,7 +22,7 @@
 //   - import: sources/nexorious/csv/run/review/resolve/skip.
 //   - export.
 //   - backup: list/create/rm/download/restore/schedule [set].
-//   - admin: user list/show/create/enable/disable/set-admin/passwd/rm, and reset.
+//   - admin: user list/show/create/enable/disable/set-admin/passwd [--revoke-api-keys]/rm, and reset.
 //   - config: get/set, and notify channel/sub/test-url/events.
 //   - mcp: config/serve.
 //   - doctor: library health (summary, --check, apply/ignore/restore/ignored).

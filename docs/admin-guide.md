@@ -441,7 +441,7 @@ Under **User Management** you can:
 
 - **Create users** with a username and password, optionally granting them the admin role.
 - **Edit a user** — change their username, toggle the admin role, or activate/deactivate the account. Deactivating blocks sign-in without deleting anything. You can't deactivate or remove your own account this way, so an instance can't lock itself out.
-- **Reset a password** for a user who's locked out.
+- **Reset a password** for a user who's locked out. It signs the user out everywhere. Their API keys keep working unless you tick **Also revoke all of this user's API keys**: tick it when someone else may have had access to the account, since anyone who got into it could have created a key.
 - **Delete a user**, which also removes their games and data. Because that's destructive, it tells you how much will be removed and asks you to type the username to confirm.
 
 The admin role is what unlocks this section, backups, the activity feed, maintenance, and the database reset — so grant it sparingly.
@@ -636,7 +636,7 @@ Two command groups are operator-only and require an **admin** user's key — not
 
 | Command | What it does |
 |---|---|
-| `nexctl admin user list \| show \| create \| enable \| disable \| set-admin \| passwd \| rm` | Manage users from the terminal — the same operations as the [User Management](#user-management) page. `user rm` shows the deletion impact before confirming. |
+| `nexctl admin user list \| show \| create \| enable \| disable \| set-admin \| passwd \| rm` | Manage users from the terminal — the same operations as the [User Management](#user-management) page. `user passwd --revoke-api-keys` also revokes the user's API keys. `user rm` shows the deletion impact before confirming. |
 | `nexctl admin reset` | The instance [database reset](#database-reset). The loudest confirmation in the client; mirrors the danger-zone action in the UI. |
 | `nexctl backup list \| create \| rm \| download \| restore \| schedule set` | Manage [backups](#backups-and-restore): create one synchronously (`create --download [--out PATH\|-]` also downloads it), download or remove backups, restore from a backup id or an uploaded file (a loud destructive confirm), and set the backup schedule. |
 

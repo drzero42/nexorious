@@ -75,8 +75,9 @@ func (c *Client) UpdateUser(ctx context.Context, key, id string, fields map[stri
 }
 
 // ResetUserPassword sets a new password for the user via PUT /api/auth/admin/users/:id/password.
-func (c *Client) ResetUserPassword(ctx context.Context, key, id, newPassword string) error {
-	body := map[string]any{"new_password": newPassword}
+// With revokeAPIKeys it also revokes all of the user's API keys.
+func (c *Client) ResetUserPassword(ctx context.Context, key, id, newPassword string, revokeAPIKeys bool) error {
+	body := map[string]any{"new_password": newPassword, "revoke_api_keys": revokeAPIKeys}
 	return c.doBearer(ctx, http.MethodPut, adminUsersPath+"/"+url.PathEscape(id)+"/password", key, body, nil)
 }
 

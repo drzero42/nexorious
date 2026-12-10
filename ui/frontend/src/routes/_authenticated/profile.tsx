@@ -8,6 +8,7 @@ import { useCollectionStats, clearLibraryViews } from '@/hooks';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -116,6 +117,7 @@ function ProfilePage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [revokeApiKeys, setRevokeApiKeys] = useState(false);
   const [passwordFailure, setPasswordFailure] = useState<PasswordFailure | null>(null);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
 
@@ -236,7 +238,7 @@ function ProfilePage() {
 
     setIsSubmittingPassword(true);
     try {
-      await authApi.changePassword(currentPassword, newPassword);
+      await authApi.changePassword(currentPassword, newPassword, revokeApiKeys);
       toast.success(t('password.changed'));
       setTimeout(() => {
         void logout();
@@ -252,6 +254,7 @@ function ProfilePage() {
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
+    setRevokeApiKeys(false);
     setPasswordFailure(null);
   };
 
@@ -465,6 +468,21 @@ function ProfilePage() {
                     {t('password.mismatch')}
                   </p>
                 )}
+              </div>
+
+              <div className="flex items-start space-x-3">
+                <Checkbox
+                  id="revokeApiKeys"
+                  checked={revokeApiKeys}
+                  onCheckedChange={(checked) => setRevokeApiKeys(checked === true)}
+                  className="mt-0.5"
+                />
+                <div className="space-y-1">
+                  <label htmlFor="revokeApiKeys" className="text-sm">
+                    {t('password.revokeApiKeys')}
+                  </label>
+                  <p className="text-xs text-muted-foreground">{t('password.revokeApiKeysHint')}</p>
+                </div>
               </div>
 
               {/* Error Message */}

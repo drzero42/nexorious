@@ -53,10 +53,14 @@ export async function updateUser(userId: string, data: UpdateUserRequest): Promi
 }
 
 /**
- * Reset a user's password (admin only)
+ * Reset a user's password (admin only); revokeApiKeys also revokes all their API keys.
  */
-export async function resetUserPassword(userId: string, newPassword: string): Promise<void> {
-  const data: ResetPasswordRequest = { new_password: newPassword };
+export async function resetUserPassword(
+  userId: string,
+  newPassword: string,
+  revokeApiKeys = false,
+): Promise<void> {
+  const data: ResetPasswordRequest = { new_password: newPassword, revoke_api_keys: revokeApiKeys };
   await api.put(`/auth/admin/users/${userId}/password`, data);
 }
 

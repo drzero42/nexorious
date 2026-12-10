@@ -144,6 +144,20 @@ describe('auth.ts', () => {
       await expect(changePassword('oldpass', 'newpass')).resolves.toBeUndefined();
     });
 
+    it('sends revoke_api_keys: false by default and true when asked', async () => {
+      const sent: unknown[] = [];
+      server.use(
+        http.put(`${API_URL}/auth/change-password`, async ({ request }) => {
+          sent.push(((await request.json()) as { revoke_api_keys?: unknown }).revoke_api_keys);
+          return HttpResponse.json({ message: 'Password changed successfully' });
+        }),
+      );
+
+      await changePassword('oldpass', 'newpass');
+      await changePassword('oldpass', 'newpass', true);
+      expect(sent).toEqual([false, true]);
+    });
+
     it('throws error on incorrect current password', async () => {
       server.use(
         http.put(`${API_URL}/auth/change-password`, () => {

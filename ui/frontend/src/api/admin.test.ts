@@ -277,6 +277,20 @@ describe('admin.ts', () => {
   });
 
   describe('resetUserPassword', () => {
+    it('sends revoke_api_keys: false by default and true when asked', async () => {
+      const sent: unknown[] = [];
+      server.use(
+        http.put(`${API_URL}/auth/admin/users/user-123/password`, async ({ request }) => {
+          sent.push(((await request.json()) as { revoke_api_keys?: unknown }).revoke_api_keys);
+          return HttpResponse.json({ message: 'ok' });
+        }),
+      );
+
+      await resetUserPassword('user-123', 'newpassword123');
+      await resetUserPassword('user-123', 'newpassword123', true);
+      expect(sent).toEqual([false, true]);
+    });
+
     it('resets password successfully', async () => {
       server.use(
         http.put(`${API_URL}/auth/admin/users/user-123/password`, async ({ request }) => {

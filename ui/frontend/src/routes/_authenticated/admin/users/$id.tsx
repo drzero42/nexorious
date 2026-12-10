@@ -134,6 +134,7 @@ function EditUserPage() {
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [revokeApiKeys, setRevokeApiKeys] = useState(false);
 
   // Delete state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -246,11 +247,12 @@ function EditUserPage() {
       setIsSaving(true);
       setError(null);
 
-      await adminApi.resetUserPassword(user.id, newPassword.trim());
+      await adminApi.resetUserPassword(user.id, newPassword.trim(), revokeApiKeys);
 
       setSuccessKey('editUser.passwordResetDetail');
       toast.success(t('editUser.passwordReset'));
       setNewPassword('');
+      setRevokeApiKeys(false);
       setShowPasswordReset(false);
 
       setTimeout(() => setSuccessKey(null), 5000);
@@ -501,6 +503,23 @@ function EditUserPage() {
                         </button>
                       </div>
                     </div>
+                    <div className="flex items-start space-x-3">
+                      <Checkbox
+                        id="revokeApiKeys"
+                        checked={revokeApiKeys}
+                        onCheckedChange={(checked) => setRevokeApiKeys(checked === true)}
+                        disabled={isSaving}
+                        className="mt-0.5"
+                      />
+                      <div className="space-y-1">
+                        <label htmlFor="revokeApiKeys" className="text-sm">
+                          {t('editUser.revokeApiKeys')}
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          {t('editUser.revokeApiKeysHint')}
+                        </p>
+                      </div>
+                    </div>
                     <div className="flex gap-3">
                       <Button
                         variant="secondary"
@@ -515,6 +534,7 @@ function EditUserPage() {
                         onClick={() => {
                           setShowPasswordReset(false);
                           setNewPassword('');
+                          setRevokeApiKeys(false);
                         }}
                         disabled={isSaving}
                       >

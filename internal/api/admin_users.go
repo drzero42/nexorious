@@ -61,6 +61,9 @@ type adminUpdateUserRequest struct {
 // adminResetPasswordRequest is the body for PUT /api/auth/admin/users/:id/password.
 type adminResetPasswordRequest struct {
 	NewPassword string `json:"new_password"`
+	// RevokeAPIKeys also revokes all of the user's API keys, for when someone
+	// else may have had access to the account. Off by default.
+	RevokeAPIKeys bool `json:"revoke_api_keys"`
 }
 
 // adminDeletionImpactResponse summarises the rows that will cascade-delete with a user.
@@ -293,7 +296,8 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 	return c.JSON(http.StatusOK, newAdminUserResponse(user))
 }
 
-// HandleResetPassword sets a new password and wipes all sessions for the target user.
+// HandleResetPassword sets a new password and wipes all sessions for the target
+// user, and with revoke_api_keys revokes all their API keys too.
 func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 	id := c.Param("id")
 	var req adminResetPasswordRequest
@@ -335,6 +339,11 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 			Where("user_id = ?", id).
 			Exec(ctx); err != nil {
 			return err
+		}
+		if req.RevokeAPIKeys {
+			if err := revokeAllAPIKeys(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
