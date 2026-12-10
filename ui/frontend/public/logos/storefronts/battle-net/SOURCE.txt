@@ -1,0 +1,15 @@
+Battle.net Logo
+===============
+
+Source: Simple Icons
+URL: https://simpleicons.org/?q=battledotnet
+File: https://github.com/simple-icons/simple-icons/blob/16.40.0/icons/battledotnet.svg
+Version: simple-icons 16.40.0
+License: CC0-1.0 (public domain dedication, no attribution required)
+Downloaded: 2026-12-10
+
+Description: Official Battle.net brand mark from the Simple Icons set
+(single-path monochrome). The upstream icon carries no fill, so the two
+variants here set it explicitly:
+- battle-net-icon-light.svg: black mark (#000000) for light backgrounds
+- battle-net-icon-dark.svg:  white mark (#ffffff) for dark backgrounds

@@ -238,12 +238,14 @@ func TestSyncConfig_Put_UnknownFrequencyRefused(t *testing.T) {
 	}
 }
 
+// battle-net is a real storefront with no sync adapter, so the route must
+// still refuse it (#1747).
 func TestSyncConfig_Put_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	_, token := setupTagUser(t, testDB, e, "cfg-invalid-1")
 
-	rec := putJSONAuth(t, e, "/api/sync/config/battlenet", map[string]any{"frequency": "daily"}, token)
+	rec := putJSONAuth(t, e, "/api/sync/config/battle-net", map[string]any{"frequency": "daily"}, token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -1182,12 +1184,14 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	}
 }
 
+// battle-net is a real storefront with no sync adapter, so the route must
+// still refuse it (#1747).
 func TestSyncGetConfig_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	_, token := setupTagUser(t, testDB, e, "getcfg-invalid")
 
-	rec := getAuth(t, e, "/api/sync/config/battlenet", token)
+	rec := getAuth(t, e, "/api/sync/config/battle-net", token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
