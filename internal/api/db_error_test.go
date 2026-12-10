@@ -3,6 +3,7 @@ package api_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -130,5 +131,43 @@ func TestDBErrorHandler_InjectsUnknownWhenNeverUnavailable(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, "unknown") {
 		t.Errorf("expected 'unknown' for never-unavailable timestamp, body: %s", body)
+	}
+}
+
+// A `from` that a browser reads as another host is not a local path: `//host`
+// is protocol-relative, and browsers treat `\` as `/`.
+func TestDBErrorPage_RedirectsOnlyToLocalPaths(t *testing.T) {
+	cases := map[string]string{
+		"//other.example":             "/",
+		"//other.example/path":        "/",
+		`/\other.example`:             "/",
+		`/\/other.example`:            "/",
+		"/games?sort=title&q=a%2Fb":   "/games?sort=title&q=a%2Fb",
+		"/games/1/../../other":        "/games/1/../../other",
+		"/\tother.example":            "/",
+		"other.example":               "/",
+		"javascript:alert(1)":         "/",
+		"/":                           "/",
+		"/login?next=//other.example": "/login?next=//other.example",
+	}
+	for from, want := range cases {
+		t.Run(from, func(t *testing.T) {
+			migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
+			dh := api.NewDBErrorHandler("postgres://user:pw@host/db", migrator)
+			e := echo.New()
+			req := httptest.NewRequest(http.MethodGet, "/db-error?from="+url.QueryEscape(from), nil)
+			rec := httptest.NewRecorder()
+			c := e.NewContext(req, rec)
+
+			if err := dh.HandleDBError(c); err != nil {
+				t.Fatalf("HandleDBError: %v", err)
+			}
+			if rec.Code != http.StatusFound {
+				t.Errorf("expected 302, got %d", rec.Code)
+			}
+			if loc := rec.Header().Get("Location"); loc != want {
+				t.Errorf("from=%q: Location = %q, want %q", from, loc, want)
+			}
+		})
 	}
 }

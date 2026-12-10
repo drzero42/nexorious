@@ -211,6 +211,22 @@ type poolMember struct {
 	Position   *int   `bun:"position"`
 }
 
+// loadPoolMembers returns the members of userID's pool poolID: queued first by
+// (position, created_at), then candidates by created_at. It names the owner
+// itself rather than trusting the caller's ownership check.
+func loadPoolMembers(ctx context.Context, db *bun.DB, poolID, userID string) ([]poolMember, error) {
+	var members []poolMember
+	err := db.NewRaw(`
+		SELECT pg.user_game_id, pg.position
+		FROM pool_games pg
+		JOIN pools p ON p.id = pg.pool_id AND p.user_id = ?
+		WHERE pg.pool_id = ?
+		ORDER BY (pg.position IS NULL), pg.position, pg.created_at`,
+		userID, poolID,
+	).Scan(ctx, &members)
+	return members, err
+}
+
 // HandleGetPool handles GET /api/pools/:id — pool meta + members inline.
 func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
@@ -234,16 +250,7 @@ func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 	}
 	pool.HasFilter = pool.Filter != nil
 
-	// Membership rows ordered: queued first by (position, created_at), then
-	// candidates by created_at.
-	var members []poolMember
-	err = h.db.NewRaw(`
-		SELECT user_game_id, position
-		FROM pool_games
-		WHERE pool_id = ?
-		ORDER BY (position IS NULL), position, created_at`,
-		poolID,
-	).Scan(ctx, &members)
+	members, err := loadPoolMembers(ctx, h.db, poolID, userID)
 	if err != nil {
 		return dbError(ctx, "get pool: query members", err)
 	}

@@ -791,12 +791,18 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 	}
 
 	ctx := logging.WithJobID(c.Request().Context(), jobID)
-	_, err = h.db.NewRaw(`DELETE FROM jobs WHERE id = ?`, jobID).Exec(context.WithoutCancel(ctx))
-	if err != nil {
+	if err := deleteJob(context.WithoutCancel(ctx), h.db, jobID, userID); err != nil {
 		return dbWriteError(ctx, "failed to delete job", "jobs: delete failed", err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
+}
+
+// deleteJob deletes userID's Job jobID. It names the owner itself rather than
+// trusting the caller's ownership check.
+func deleteJob(ctx context.Context, db *bun.DB, jobID, userID string) error {
+	_, err := db.NewRaw(`DELETE FROM jobs WHERE id = ? AND user_id = ?`, jobID, userID).Exec(ctx)
+	return err
 }
 
 // HandleRetryFailed handles POST /api/jobs/:id/retry-failed.

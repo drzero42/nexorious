@@ -1375,6 +1375,42 @@ func TestListExternalGames_IsolatedByUser(t *testing.T) {
 	}
 }
 
+// The list's lookup of library entries names the user itself: a link another
+// user's library entry holds to this user's external game is not reported.
+func TestListExternalGames_LibraryEntryLookupIsScopedToUser(t *testing.T) {
+	truncateAllTables(t)
+	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userA, tokenA := setupTagUser(t, testDB, e, "eg-scope-a")
+	userB, _ := setupTagUser(t, testDB, e, "eg-scope-b")
+	egtest.Insert(t, testDB, egtest.Game{ID: "eg-a1", UserID: userA, Storefront: "steam", ExternalID: "730", Title: "CS2"})
+	insertUserGameAndPlatform(t, testDB, "ug-b", userB, "730", "ugp-b", "eg-a1")
+
+	rec := getAuth(t, e, "/api/sync/steam/external-games", tokenA)
+	var resp []struct {
+		ID          string  `json:"id"`
+		HasUserGame bool    `json:"has_user_game"`
+		UserGameID  *string `json:"user_game_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v: %s", err, rec.Body.String())
+	}
+	if len(resp) != 1 {
+		t.Fatalf("user A should see 1 game, got %d", len(resp))
+	}
+	if resp[0].HasUserGame || resp[0].UserGameID != nil {
+		t.Errorf("another user's library entry reported: has_user_game=%v user_game_id=%v", resp[0].HasUserGame, resp[0].UserGameID)
+	}
+
+	insertUserGameAndPlatform(t, testDB, "ug-a", userA, "730", "ugp-a", "eg-a1")
+	rec = getAuth(t, e, "/api/sync/steam/external-games", tokenA)
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v: %s", err, rec.Body.String())
+	}
+	if len(resp) != 1 || !resp[0].HasUserGame || resp[0].UserGameID == nil || *resp[0].UserGameID != "ug-a" {
+		t.Errorf("want user A's own library entry ug-a, got %+v", resp)
+	}
+}
+
 func TestListExternalGames_OneEntryPerSetOfEditions(t *testing.T) {
 	// Two editions are one entry: the oldest.
 	truncateAllTables(t)

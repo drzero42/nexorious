@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -293,5 +294,45 @@ func TestExtractTarGz_DecompressionBomb(t *testing.T) {
 
 	if err := ExtractTarGz(archivePath, filepath.Join(tmpDir, "out")); err == nil {
 		t.Fatal("expected ExtractTarGz to reject a decompression bomb, got nil")
+	}
+}
+
+// TestExtractTarGz_TooManyEntries verifies extraction rejects an archive with
+// more entries than maxArchiveEntries. Empty files and directories write no
+// bytes, so the size limit alone does not stop them.
+func TestExtractTarGz_TooManyEntries(t *testing.T) {
+	orig := maxArchiveEntries
+	maxArchiveEntries = 3
+	defer func() { maxArchiveEntries = orig }()
+
+	write := func(t *testing.T, entries int) string {
+		t.Helper()
+		archivePath := filepath.Join(t.TempDir(), "entries.tar.gz")
+		f, err := os.Create(archivePath)
+		if err != nil {
+			t.Fatalf("create: %v", err)
+		}
+		gw := gzip.NewWriter(f)
+		tw := tar.NewWriter(gw)
+		for i := range entries {
+			hdr := &tar.Header{Typeflag: tar.TypeReg, Name: fmt.Sprintf("empty-%d", i), Mode: 0o600}
+			if i%2 == 1 {
+				hdr = &tar.Header{Typeflag: tar.TypeDir, Name: fmt.Sprintf("dir-%d/", i), Mode: 0o750}
+			}
+			if err := tw.WriteHeader(hdr); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_ = tw.Close()
+		_ = gw.Close()
+		_ = f.Close()
+		return archivePath
+	}
+
+	if err := ExtractTarGz(write(t, 3), t.TempDir()); err != nil {
+		t.Fatalf("archive at the limit: %v", err)
+	}
+	if err := ExtractTarGz(write(t, 4), t.TempDir()); err == nil {
+		t.Fatal("expected ExtractTarGz to reject an archive over the entry limit, got nil")
 	}
 }
