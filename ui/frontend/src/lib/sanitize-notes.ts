@@ -1,7 +1,8 @@
 import DOMPurify from 'dompurify';
 
-// The elements the notes editor (TipTap StarterKit) can produce. Notes also
-// arrive through the API and the imports unchecked, so anything else is dropped.
+// The elements the notes editor (TipTap StarterKit) produces, plus b, i and
+// h4-h6, which notes from the API and the imports may carry. Notes reach the
+// database unchecked, so anything else is dropped.
 const ALLOWED_TAGS = [
   'p',
   'br',
@@ -28,8 +29,27 @@ const ALLOWED_TAGS = [
 ];
 
 // href is checked against DOMPurify's URI allow-list, which rejects
-// javascript: and data: targets.
-const ALLOWED_ATTR = ['href', 'start'];
+// javascript: and data: targets. start and type number an ordered list.
+// target and rel are kept only to open links in a new tab: the hook below
+// rewrites both.
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'start', 'type'];
+
+// The editor's own link attributes. A link that opens a new tab always gets
+// this rel, so a note cannot drop noopener and hand the new page our window.
+const LINK_TARGET = '_blank';
+const LINK_REL = 'noopener noreferrer nofollow';
+
+// An instance of our own, so the hook does not change DOMPurify for other callers.
+const purify = DOMPurify();
+purify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.tagName !== 'A') return;
+  if (node.hasAttribute('target')) {
+    node.setAttribute('target', LINK_TARGET);
+    node.setAttribute('rel', LINK_REL);
+  } else {
+    node.removeAttribute('rel');
+  }
+});
 
 /**
  * Returns a game's personal notes as HTML that is safe to put in the page:
@@ -37,9 +57,10 @@ const ALLOWED_ATTR = ['href', 'start'];
  * unsafe link target survives.
  */
 export function sanitizeNotes(html: string): string {
-  return DOMPurify.sanitize(html, {
+  return purify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
+    // DOMPurify keeps data-* and aria-* attributes even with ALLOWED_ATTR set.
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });

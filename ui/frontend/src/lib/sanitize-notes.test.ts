@@ -1,15 +1,57 @@
 import { describe, it, expect } from 'vitest';
+import { generateHTML, type JSONContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
 import { sanitizeNotes } from './sanitize-notes';
 
+const text = (t: string, marks?: JSONContent['marks']): JSONContent => ({
+  type: 'text',
+  text: t,
+  marks,
+});
+const para = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content });
+const item = (t: string): JSONContent => ({ type: 'listItem', content: [para(text(t))] });
+
 describe('sanitizeNotes', () => {
-  it('keeps the formatting the notes editor produces', () => {
-    const html =
-      '<h1>A</h1><h2>B</h2><h3>C</h3>' +
-      '<p><strong>bold</strong> <em>italic</em> <s>struck</s> <u>under</u> <code>x</code><br>line</p>' +
-      '<ul><li><p>one</p></li></ul><ol start="3"><li><p>two</p></li></ol>' +
-      '<blockquote><p>quote</p></blockquote><pre><code>code</code></pre><hr>' +
-      '<p><a href="https://example.com/x">link</a> <a href="mailto:a@example.com">mail</a></p>';
+  it('keeps the HTML the notes editor produces', () => {
+    // Rendered by TipTap with the editor's extensions, so a change to what the
+    // editor writes (e.g. new link attributes) shows up here.
+    const html = generateHTML(
+      {
+        type: 'doc',
+        content: [
+          ...[1, 2, 3].map((level) => ({
+            type: 'heading',
+            attrs: { level },
+            content: [text(`H${level}`)],
+          })),
+          para(
+            text('bold', [{ type: 'bold' }]),
+            text(' italic', [{ type: 'italic' }]),
+            text(' struck', [{ type: 'strike' }]),
+            text(' under', [{ type: 'underline' }]),
+            text(' code', [{ type: 'code' }]),
+            { type: 'hardBreak' },
+            text('link', [{ type: 'link', attrs: { href: 'https://example.com/x' } }]),
+            text(' mail', [{ type: 'link', attrs: { href: 'mailto:a@example.com' } }]),
+          ),
+          { type: 'bulletList', content: [item('one')] },
+          { type: 'orderedList', attrs: { start: 3, type: 'a' }, content: [item('two')] },
+          { type: 'blockquote', content: [para(text('quote'))] },
+          { type: 'codeBlock', content: [text('code')] },
+          { type: 'horizontalRule' },
+        ],
+      },
+      [StarterKit.configure({ heading: { levels: [1, 2, 3] } })],
+    );
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('type="a"');
     expect(sanitizeNotes(html)).toBe(html);
+  });
+
+  it('gives a link that opens a new tab the editor target and rel', () => {
+    expect(sanitizeNotes('<a href="https://example.com" target="_top" rel="opener">l</a>')).toBe(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer nofollow">l</a>',
+    );
   });
 
   it('keeps plain text, escaping markup characters', () => {
@@ -39,8 +81,8 @@ describe('sanitizeNotes', () => {
   it('drops style, class, id and other attributes outside the allow-list', () => {
     expect(
       sanitizeNotes(
-        '<p style="position:fixed" class="x" id="y" data-x="1" title="t">text</p>' +
-          '<a href="https://example.com" target="_blank" onclick="alert(1)">l</a>',
+        '<p style="position:fixed" class="x" id="y" data-x="1" aria-label="a" title="t">text</p>' +
+          '<a href="https://example.com" rel="opener" onclick="alert(1)">l</a>',
       ),
     ).toBe('<p>text</p><a href="https://example.com">l</a>');
   });
