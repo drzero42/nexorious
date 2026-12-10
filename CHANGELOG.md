@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.108.0 (2026-12-10)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* fix: bound notification sends and block local destinations by @drzero42 in https://github.com/drzero42/nexorious/pull/1749
+### Features
+* feat: add Battle.net as a manual-only storefront by @drzero42 in https://github.com/drzero42/nexorious/pull/1748
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.107.0...v0.108.0
+
 ## 0.107.0 (2026-12-09)
 
 ### Summary
