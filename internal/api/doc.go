@@ -12,9 +12,11 @@
 //     /api/auth/setup and /api/migrate;
 //  4. maintenance mode during a restore (internal/middleware).
 //
-// /health, /metrics, /static/app.css and the brand icons pass every gate;
-// the script of each standalone page passes the gate that shows that page. An
-// API request a gate stops gets a JSON state answer instead of a redirect. The tests in router_test.go pin what each gate lets through.
+// /health, /metrics and /static/app.css pass every gate, and the brand icons
+// every gate but the first; the script of each standalone page passes the gate
+// that shows that page. An API request a gate stops gets a JSON state answer
+// instead of a redirect. The tests in router_test.go pin what each gate lets
+// through.
 //
 // registerRoutes then mounts the route zones:
 //
