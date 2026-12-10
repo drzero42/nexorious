@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.108.0 (2026-12-10)
+
+### Summary
+
+* **Security fix ([GHSA-9xpq-qmjr-w4xw](https://github.com/drzero42/nexorious/security/advisories/GHSA-9xpq-qmjr-w4xw)).** A signed-in user could make the server connect to addresses on its own machine or network through a notification channel, and could exhaust its memory with a channel that answers with endless data. Every send is now limited to 30 seconds and to a fixed amount of response data. Upgrade if anyone but you has an account on your instance. Thanks to @Jorgeproduba for reporting it.
+* **Notification channels can no longer send to the server's own machine or to link-local addresses.** A channel addressed as `localhost` or `127.0.0.1` stops working. If a notification service runs on the same machine as Nexorious, set `NOTIFY_BLOCKED_DESTINATIONS=none`. Set it to `private` to also block private network addresses. See the Admin Guide's "Monitoring and operations".
+* **Microsoft Teams channels in the old webhook format stop working.** Teams channels now need a Power Automate workflow URL; the User Guide explains how to create one.
+* **Two channel URL options changed.** A `timeout` longer than 30 seconds no longer extends a send, and `skiptlsverify` has no effect on web-based services such as Gotify (email channels still honour it).
+* **Battle.net is now a storefront** you can pick for a game, and the vglist and Darkadia imports recognise it.
+* Internal refactoring.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* fix: bound notification sends and block local destinations by @drzero42 in https://github.com/drzero42/nexorious/pull/1749
+### Features
+* feat: add Battle.net as a manual-only storefront by @drzero42 in https://github.com/drzero42/nexorious/pull/1748
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.107.0...v0.108.0
+
 ## 0.107.0 (2026-12-09)
 
 ### Summary
