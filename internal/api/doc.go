@@ -1,8 +1,9 @@
 // Package api is the HTTP layer: the Echo route handlers, one file and one
 // Handler type per domain, wired together in router.go.
 //
-// New builds the Echo instance. Requests pass the observability middleware,
-// then the request gates in order:
+// New builds the Echo instance. Every response first gets the security headers,
+// with no setting (security_headers.go); requests then pass the observability
+// middleware and the request gates in order:
 //
 //  1. database unavailable or restore failed: everything goes to /db-error;
 //  2. migrations pending: everything goes to /migrate, except /migrate and
@@ -11,9 +12,9 @@
 //     /api/auth/setup and /api/migrate;
 //  4. maintenance mode during a restore (internal/middleware).
 //
-// /health, /metrics and the static assets each page needs pass every gate,
-// and an API request a gate stops gets a JSON state answer instead of a
-// redirect. The tests in router_test.go pin what each gate lets through.
+// /health, /metrics, /static/app.css and the brand icons pass every gate;
+// the script of each standalone page passes the gate that shows that page. An
+// API request a gate stops gets a JSON state answer instead of a redirect. The tests in router_test.go pin what each gate lets through.
 //
 // registerRoutes then mounts the route zones:
 //
