@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.109.0 (2026-12-10)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: send security headers and a Content-Security-Policy by @drzero42 in https://github.com/drzero42/nexorious/pull/1756
+### Features
+* feat: option to revoke all API keys on a password change or reset by @drzero42 in https://github.com/drzero42/nexorious/pull/1757
+* feat: limit failed login attempts by @drzero42 in https://github.com/drzero42/nexorious/pull/1758
+### Bug fixes
+* fix: harden redirects, backups and ownership queries by @drzero42 in https://github.com/drzero42/nexorious/pull/1754
+* fix: sanitize personal notes before showing them by @drzero42 in https://github.com/drzero42/nexorious/pull/1761
+* fix: limit request body size and remove upload temp files by @drzero42 in https://github.com/drzero42/nexorious/pull/1763
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.108.0...v0.109.0
+
 ## 0.108.0 (2026-12-10)
 
 ### Summary
