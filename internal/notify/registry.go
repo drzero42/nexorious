@@ -1,4 +1,11 @@
 // Package notify implements user/admin notification emission and delivery.
+//
+// A channel is a URL a user typed, and delivering to it makes the server
+// connect to wherever it points. Every delivery therefore goes through a
+// ShoutrrrSender, whose DestinationPolicy (NOTIFY_BLOCKED_DESTINATIONS)
+// refuses blocked addresses and whose limits bound a send's time and how much
+// it reads. Code that sends to a channel uses the Sender it is given and never
+// opens a connection of its own.
 package notify
 
 // Scope constants for events.

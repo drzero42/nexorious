@@ -250,6 +250,15 @@ func TestLoad_NotifyBlockedDestinations(t *testing.T) {
 		t.Errorf("NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, notify.BlockPrivate)
 	}
 
+	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "none")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if cfg.NotifyBlockedDestinations != notify.BlockNone {
+		t.Errorf("NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, notify.BlockNone)
+	}
+
 	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "off")
 	if _, err := config.Load(); err == nil {
 		t.Error("Load() accepted NOTIFY_BLOCKED_DESTINATIONS=off")

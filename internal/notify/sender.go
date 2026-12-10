@@ -32,11 +32,11 @@ type ShoutrrrSender struct {
 // NewShoutrrrSender constructs a ShoutrrrSender that refuses the destinations
 // policy blocks.
 func NewShoutrrrSender(policy DestinationPolicy) *ShoutrrrSender {
-	return &ShoutrrrSender{opts: policy.senderOptions()}
+	return &ShoutrrrSender{opts: policy.senderOptions(sendTimeout)}
 }
 
 // Send delivers body (with title param) to the given Shoutrrr URL. The send
-// ends when ctx does.
+// ends when ctx does, and after sendTimeout at the latest.
 //
 // Its errors go through scrubSendError, which keeps the channel URL out.
 func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) error {

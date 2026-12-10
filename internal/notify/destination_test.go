@@ -30,9 +30,13 @@ func TestDestinationPolicyBlocks(t *testing.T) {
 		{"::", true, true},
 		{"169.254.169.254", true, true}, // cloud metadata
 		{"fe80::1", true, true},
-		{"64:ff9b::7f00:1", true, true},    // NAT64 form of 127.0.0.1
-		{"64:ff9b::a00:1", false, true},    // NAT64 form of 10.0.0.1
-		{"64:ff9b::808:808", false, false}, // NAT64 form of 8.8.8.8
+		{"64:ff9b::7f00:1", true, true},      // NAT64 form of 127.0.0.1
+		{"64:ff9b::a00:1", false, true},      // NAT64 form of 10.0.0.1
+		{"64:ff9b::808:808", false, false},   // NAT64 form of 8.8.8.8
+		{"64:ff9b:1:7f00:0:1::", true, true}, // local-use NAT64 form of 127.0.0.1
+		{"64:ff9b:1:a00:0:1::", false, true}, // local-use NAT64 form of 10.0.0.1
+		{"198.18.0.1", false, true},
+		{"fec0::1", false, true},
 		{"10.0.0.1", false, true},
 		{"172.16.5.4", false, true},
 		{"172.32.0.1", false, false},
@@ -87,6 +91,35 @@ func countingServer(t *testing.T, handler http.HandlerFunc) (*httptest.Server, *
 	return srv, &hits
 }
 
+// writeForever is a handler body that writes until the client stops reading.
+func writeForever(w io.Writer, written *atomic.Int64) {
+	chunk := []byte(strings.Repeat("A", 64<<10))
+	for {
+		n, err := w.Write(chunk)
+		if written != nil {
+			written.Add(int64(n))
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// assertBlocked fails unless err says the destination is blocked and the
+// server behind it received nothing.
+func assertBlocked(t *testing.T, err error, hits *atomic.Int32) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("a send to a blocked address succeeded")
+	}
+	if !strings.Contains(err.Error(), errDestinationBlocked.Error()) {
+		t.Errorf("error does not say the destination is blocked: %q", err)
+	}
+	if hits.Load() != 0 {
+		t.Errorf("the blocked server received %d requests", hits.Load())
+	}
+}
+
 // port returns the port of a test server's URL.
 func port(t *testing.T, srv *httptest.Server) string {
 	t.Helper()
@@ -101,15 +134,7 @@ func TestShoutrrrSenderRefusesBlockedAddress(t *testing.T) {
 	srv, hits := countingServer(t, nil)
 
 	err := NewShoutrrrSender(BlockLocal).Send(context.Background(), "generic+"+srv.URL+"/hook", "T", "B")
-	if err == nil {
-		t.Fatal("a send to a loopback address succeeded under the local policy")
-	}
-	if !strings.Contains(err.Error(), ErrDestinationBlocked.Error()) {
-		t.Errorf("error does not say the destination is blocked: %q", err)
-	}
-	if hits.Load() != 0 {
-		t.Errorf("the blocked server received %d requests", hits.Load())
-	}
+	assertBlocked(t, err, hits)
 
 	if err := NewShoutrrrSender(BlockNone).Send(context.Background(), "generic+"+srv.URL+"/hook", "T", "B"); err != nil {
 		t.Fatalf("send under the none policy: %v", err)
@@ -125,15 +150,7 @@ func TestShoutrrrSenderRefusesNameResolvingToBlockedAddress(t *testing.T) {
 	srv, hits := countingServer(t, nil)
 
 	err := NewShoutrrrSender(BlockLocal).Send(context.Background(), "generic+http://localhost:"+port(t, srv)+"/hook", "T", "B")
-	if err == nil {
-		t.Fatal("a send to a name resolving to loopback succeeded under the local policy")
-	}
-	if !strings.Contains(err.Error(), ErrDestinationBlocked.Error()) {
-		t.Errorf("error does not say the destination is blocked: %q", err)
-	}
-	if hits.Load() != 0 {
-		t.Errorf("the blocked server received %d requests", hits.Load())
-	}
+	assertBlocked(t, err, hits)
 }
 
 // A redirect to another host would hand the channel's request, and any
@@ -165,20 +182,13 @@ func TestShoutrrrSenderStopsReadingAnEndlessResponse(t *testing.T) {
 	done := make(chan struct{})
 	srv, _ := countingServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		defer close(done)
-		chunk := []byte(strings.Repeat("A", 64<<10))
-		for {
-			n, err := w.Write(chunk)
-			written.Add(int64(n))
-			if err != nil {
-				return
-			}
-		}
+		writeForever(w, &written)
 	})
 
 	start := time.Now()
 	// The send's outcome is the service's business; what matters is that it ends.
 	_ = NewShoutrrrSender(BlockNone).Send(context.Background(), "generic+"+srv.URL+"/hook", "T", "B")
-	if took := time.Since(start); took > requestTimeout {
+	if took := time.Since(start); took > sendTimeout {
 		t.Errorf("Send took %v, longer than one request may", took)
 	}
 
@@ -199,19 +209,12 @@ func TestShoutrrrSenderStopsReadingAnEndlessResponse(t *testing.T) {
 // The generic webhook bounds its own read; other services may not. The injected
 // client bounds the body for all of them.
 func TestSenderClientCapsEveryResponseBody(t *testing.T) {
-	srv, _ := countingServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		chunk := []byte(strings.Repeat("A", 64<<10))
-		for {
-			if _, err := w.Write(chunk); err != nil {
-				return
-			}
-		}
-	})
+	srv, _ := countingServer(t, func(w http.ResponseWriter, _ *http.Request) { writeForever(w, nil) })
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
-	res, err := BlockNone.senderOptions().HTTPClient.Do(req)
+	res, err := BlockNone.senderOptions(sendTimeout).HTTPClient.Do(req)
 	if err != nil {
 		t.Fatalf("do: %v", err)
 	}
@@ -243,12 +246,114 @@ func TestShoutrrrSenderEndsWithItsContext(t *testing.T) {
 	}
 }
 
+// tcpServer is a loopback TCP server that hands its first connection to serve.
+func tcpServer(t *testing.T, serve func(net.Conn)) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		conn, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		serve(conn)
+	}()
+	return l.Addr().String()
+}
+
+// SMTP, MQTT and XMPP read from a connection they dial themselves, not through
+// the HTTP client, and Go's SMTP reader takes a line of any length. A server
+// that never ends its greeting must not be read without limit.
+func TestShoutrrrSenderStopsReadingAnEndlessSMTPGreeting(t *testing.T) {
+	var written atomic.Int64
+	done := make(chan struct{})
+	addr := tcpServer(t, func(conn net.Conn) {
+		defer close(done)
+		writeForever(conn, &written)
+	})
+
+	start := time.Now()
+	err := NewShoutrrrSender(BlockNone).Send(context.Background(), "smtp://"+addr+"/?fromaddress=a@example.com&toaddresses=b@example.com", "T", "B")
+	if err == nil {
+		t.Fatal("a send to a server that never ends its greeting succeeded")
+	}
+	// The read cap ends the send; it must not wait for the timeout.
+	if took := time.Since(start); took > sendTimeout/2 {
+		t.Errorf("Send took %v", took)
+	}
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the connection was still being read 10s after Send returned")
+	}
+	// Loose for the same reason as the HTTP test: socket buffers.
+	if got := written.Load(); got > 64<<20 {
+		t.Errorf("server wrote %d MiB before the sender stopped reading, want about %d MiB", got>>20, maxResponseBytes>>20)
+	}
+}
+
+// SMTP takes its timeout from the channel URL. The user writes that URL, so
+// it must not be able to extend a send.
+func TestShoutrrrSenderIgnoresATimeoutInTheChannelURL(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+	addr := tcpServer(t, func(net.Conn) { <-release }) // accepts, then says nothing
+
+	const timeout = 300 * time.Millisecond
+	sender := &ShoutrrrSender{opts: BlockNone.senderOptions(timeout)}
+
+	start := time.Now()
+	err := sender.Send(context.Background(), "smtp://"+addr+"/?fromaddress=a@example.com&toaddresses=b@example.com&timeout=1h", "T", "B")
+	if err == nil {
+		t.Fatal("a send to a silent server succeeded")
+	}
+	if took := time.Since(start); took > 20*timeout {
+		t.Errorf("Send took %v with a %v limit: the URL's timeout extended it", took, timeout)
+	}
+}
+
+// A redirect from HTTPS to HTTP on the same host would repeat the request,
+// credentials included, unencrypted.
+func TestCheckRedirect(t *testing.T) {
+	get := func(rawURL string) *http.Request {
+		req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+		if err != nil {
+			t.Fatalf("new request: %v", err)
+		}
+		return req
+	}
+	tests := []struct {
+		name    string
+		from    string
+		to      string
+		refused bool
+	}{
+		{"same host", "https://hooks.example.com/a", "https://hooks.example.com/b", false},
+		{"http to https on the same host", "http://hooks.example.com/a", "https://hooks.example.com/a", false},
+		{"another host", "https://hooks.example.com/a", "https://other.example.com/a", true},
+		{"another port", "https://hooks.example.com/a", "https://hooks.example.com:8443/a", true},
+		{"https to http", "https://hooks.example.com:8443/a", "http://hooks.example.com:8443/a", true},
+	}
+	for _, tt := range tests {
+		err := checkRedirect(get(tt.to), []*http.Request{get(tt.from)})
+		if (err != nil) != tt.refused {
+			t.Errorf("%s: checkRedirect = %v, want refused=%v", tt.name, err, tt.refused)
+		}
+	}
+}
+
 // networkFreeServices are the shoutrrr services that open no connection.
 var networkFreeServices = map[string]bool{"logger": true}
 
 // The policy and the limits reach a service only through the HTTP client or
 // the dial function the sender injects. A service that accepts neither would
 // connect on its own, past both, so a shoutrrr upgrade that adds one fails here.
+// It cannot see a service that accepts one and also connects on its own: none
+// does in v0.26.0, and an upgrade's new services are worth reading for it.
 func TestEveryShoutrrrServiceTakesTheGuardedConnection(t *testing.T) {
 	r := &router.ServiceRouter{}
 	schemes := r.ListServices()
