@@ -12,7 +12,7 @@ runs:
   using: composite
   steps:
     - name: Set up Go
-      uses: actions/setup-go@v7
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
 
@@ -39,7 +39,7 @@ runs:
     - name: Cache PostgreSQL 19 client packages
       id: pgclient-cache
       if: steps.pgclient.outputs.present != 'true'
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/apt-archives
         key: apt-pgclient19-v2-${{ runner.os }}-${{ steps.week.outputs.week }}
@@ -115,7 +115,7 @@ runs:
     # No restore-keys: a stale tar would always load and the fresh pull below
     # would never run, defeating the weekly refresh.
     - name: Cache Postgres test image
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.docker-cache/postgres-19-alpine.tar
         key: docker-postgres-19-alpine-${{ steps.week.outputs.week }}
