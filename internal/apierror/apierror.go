@@ -70,6 +70,7 @@ var (
 	InvalidBody        = define("invalid_body", http.StatusBadRequest, "invalid body")
 	InvalidRequestBody = define("invalid_body", http.StatusBadRequest, "invalid request body")
 	InvalidJSONBody    = define("invalid_body", http.StatusBadRequest, "invalid JSON body")
+	RequestTooLarge    = define("request_too_large", http.StatusRequestEntityTooLarge, "request body exceeds {{size}} limit")
 	InternalError      = define("internal_error", http.StatusInternalServerError, "internal server error")
 	DatabaseError      = define("database_error", http.StatusInternalServerError, "database error")
 )

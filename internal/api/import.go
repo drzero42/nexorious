@@ -30,6 +30,11 @@ const (
 	maxImportBodyLabel = "50 MB"
 )
 
+// errImportTooLarge refuses an import file over maxImportBodyBytes.
+func errImportTooLarge() error {
+	return apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
+}
+
 // readUploadFile parses the multipart form and reads the "file" field, enforcing
 // the 50 MB limit. Returns the bytes or an *echo.HTTPError. Shared by every
 // import upload handler so they read identically.
@@ -49,7 +54,7 @@ func (h *ImportHandler) readUploadFile(c *echo.Context) ([]byte, error) {
 		return nil, echo.NewHTTPError(http.StatusInternalServerError, "failed to read file")
 	}
 	if len(body) > maxImportBodyBytes {
-		return nil, apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
+		return nil, errImportTooLarge()
 	}
 	return body, nil
 }

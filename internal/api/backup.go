@@ -67,6 +67,11 @@ const (
 	maxRestoreUploadLabel = "2GB"
 )
 
+// errRestoreTooLarge refuses an uploaded backup archive over maxRestoreUpload.
+func errRestoreTooLarge() error {
+	return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
+}
+
 // buildCronFromSchedule converts the frontend-friendly schedule/time/day into a cron expression.
 func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (string, error) {
 	if schedule == "manual" {
@@ -278,7 +283,7 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 		return apierror.New(apierror.RestoreFileRequired).InErrorField()
 	}
 	if file.Size > maxRestoreUpload {
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
+		return errRestoreTooLarge()
 	}
 
 	src, err := file.Open()
@@ -305,7 +310,7 @@ func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	_ = tmp.Close()
 	if n > maxRestoreUpload {
 		_ = os.Remove(tmpPath)
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
+		return errRestoreTooLarge()
 	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{})
@@ -379,7 +384,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 		return apierror.New(apierror.RestoreFileRequired).InErrorField()
 	}
 	if file.Size > maxRestoreUpload {
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
+		return errRestoreTooLarge()
 	}
 
 	src, err := file.Open()
@@ -406,7 +411,7 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 	_ = tmp.Close()
 	if n > maxRestoreUpload {
 		_ = os.Remove(tmpPath)
-		return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
+		return errRestoreTooLarge()
 	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{SetupZone: true})
