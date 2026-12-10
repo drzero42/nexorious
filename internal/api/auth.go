@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,17 +20,29 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/loginlimit"
 )
 
 // AuthHandler handles authentication endpoints.
 type AuthHandler struct {
 	db  *bun.DB
 	cfg *config.Config
+	// noUserHash is checked against the password when no user has the
+	// submitted username, so that answer takes as long as a wrong password.
+	noUserHash []byte
 }
 
 // NewAuthHandler returns a new AuthHandler.
 func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
-	return &AuthHandler{db: db, cfg: cfg}
+	h := &AuthHandler{db: db, cfg: cfg}
+	hash, err := bcrypt.GenerateFromPassword([]byte("no user has this username"), auth.BcryptCost)
+	if err != nil {
+		// Only an out-of-range cost fails; login then answers an unknown
+		// username faster than a wrong password.
+		slog.Error("auth: hash for unknown usernames", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
+	}
+	h.noUserHash = hash
+	return h
 }
 
 // The length limits for a new password and a username, in bytes.
@@ -118,20 +132,42 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 
+	ctx := c.Request().Context()
+	addr := c.RealIP()
+	wait, err := loginlimit.Begin(ctx, h.db, addr, req.Username)
+	if err != nil {
+		return dbError(ctx, "login: count attempt", err)
+	}
+	if wait > 0 {
+		c.Response().Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+		return apierror.New(apierror.TooManyLoginAttempts, apierror.P("minutes", int(math.Ceil(wait.Minutes()))))
+	}
+	// The attempt is counted as a failure; any answer but a wrong password
+	// takes it back.
+	wrongPassword := false
+	defer func() {
+		if !wrongPassword {
+			h.forgiveLoginAttempt(ctx, addr, req.Username)
+		}
+	}()
+
 	var userID, passwordHash string
 	var isActive bool
-	err := h.db.QueryRowContext(c.Request().Context(),
+	err = h.db.QueryRowContext(ctx,
 		"SELECT id, password_hash, is_active FROM users WHERE username = ?",
 		req.Username,
 	).Scan(&userID, &passwordHash, &isActive)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
+			_ = bcrypt.CompareHashAndPassword(h.noUserHash, []byte(req.Password)) //nolint:errcheck // only spends the time a wrong password takes
+			wrongPassword = true
 			return apierror.New(apierror.InvalidCredentials)
 		}
-		return dbError(c.Request().Context(), "login: query user", err)
+		return dbError(ctx, "login: query user", err)
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(req.Password)); err != nil {
+		wrongPassword = true
 		return apierror.New(apierror.InvalidCredentials)
 	}
 	if !isActive {
@@ -151,6 +187,14 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 		return dbError(c.Request().Context(), "login: load user", err)
 	}
 	return c.JSON(http.StatusOK, resp)
+}
+
+// forgiveLoginAttempt takes back the count of a login attempt that was not a
+// wrong password. A failure to take it back is logged; the answer stands.
+func (h *AuthHandler) forgiveLoginAttempt(ctx context.Context, addr, username string) {
+	if err := loginlimit.Forgive(context.WithoutCancel(ctx), h.db, addr, username); err != nil {
+		slog.ErrorContext(ctx, "login: take back attempt count", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	}
 }
 
 // HandleLogout handles POST /api/auth/logout.

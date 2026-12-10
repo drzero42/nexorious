@@ -554,6 +554,11 @@ controllers:
           # MCP for AI agents at POST /api/mcp (Bearer API key only). Set
           # "false" to turn it off; the endpoint is then not registered.
           MCP_ENABLED: "true"
+          # Reverse proxies whose X-Forwarded-For is believed, as addresses or
+          # CIDR ranges. Set it to your ingress controller's pod network, or
+          # every user shares the controller's address for the login attempt
+          # limit (see the admin guide's "Behind a reverse proxy").
+          # TRUSTED_PROXIES: "10.42.0.0/16"
           # Addresses a user's notification channel may not send to: "local"
           # (loopback and link-local), "private" (those and the private network
           # ranges, so in-cluster and LAN services too) or "none".

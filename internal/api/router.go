@@ -136,7 +136,10 @@ func newDefaultLifecycle(db *bun.DB) *joblifecycle.Module {
 func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migrator, db *bun.DB, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, opts ...Option) *echo.Echo {
 	// Echo v5.3 groups auto-register catch-all 404 routes that run the group's
 	// middleware; the empty-prefix admin group would then auth-gate "/" (the SPA).
-	e := echo.NewWithConfig(echo.Config{NoGroupAutoRegister404Routes: true})
+	e := echo.NewWithConfig(echo.Config{
+		NoGroupAutoRegister404Routes: true,
+		IPExtractor:                  clientAddressExtractor(cfg.TrustedProxies),
+	})
 
 	var o options
 	for _, opt := range opts {

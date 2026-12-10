@@ -14,6 +14,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/loginlimit"
 	"github.com/drzero42/nexorious/internal/scheduler"
 )
 
@@ -87,6 +88,32 @@ func TestCleanupOldJobs_DeletesExpiredJobs(t *testing.T) {
 // ---------------------------------------------------------------------------
 // CleanupExpiredSessions
 // ---------------------------------------------------------------------------
+
+// The expired-session cleanup also deletes the login attempt counts whose
+// window has passed, and keeps the counts still in their window.
+func TestCleanupExpiredSessions_DeletesExpiredLoginFailures(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	if _, err := loginlimit.Begin(ctx, testDB, "203.0.113.1", "old-user"); err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+	if _, err := testDB.NewRaw(`UPDATE login_failures SET window_start = now() - interval '16 minutes'`).Exec(ctx); err != nil {
+		t.Fatalf("age the counts: %v", err)
+	}
+	if _, err := loginlimit.Begin(ctx, testDB, "203.0.113.2", "new-user"); err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+
+	scheduler.CleanupExpiredSessions(ctx, testDB)
+
+	var keys []string
+	if err := testDB.NewRaw(`SELECT key FROM login_failures WHERE kind = 'address'`).Scan(ctx, &keys); err != nil {
+		t.Fatalf("read counts: %v", err)
+	}
+	if len(keys) != 1 || keys[0] != "203.0.113.2" {
+		t.Errorf("address counts left = %v, want only the one still in its window", keys)
+	}
+}
 
 func TestCleanupExpiredSessions_DeletesExpiredSessions(t *testing.T) {
 	truncateAllTables(t)
