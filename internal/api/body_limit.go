@@ -36,16 +36,15 @@ type bodyLimit struct {
 // pattern. The upload routes refuse with their own too-large error, so the
 // user is told the file limit whether the file was refused here or by the
 // handler.
+//
+// A new route that takes an upload must be listed here, or it gets the
+// default limit and refuses any file over 1 MB.
 func bodyLimitFor(route string) bodyLimit {
 	switch {
 	case route == "/api/admin/backups/restore/upload" || route == "/api/auth/setup/restore":
-		return bodyLimit{maxRestoreUpload + multipartOverhead, func() error {
-			return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
-		}}
+		return bodyLimit{maxRestoreUpload + multipartOverhead, errRestoreTooLarge}
 	case strings.HasPrefix(route, "/api/import/"):
-		return bodyLimit{maxImportBodyBytes + multipartOverhead, func() error {
-			return apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
-		}}
+		return bodyLimit{maxImportBodyBytes + multipartOverhead, errImportTooLarge}
 	default:
 		return bodyLimit{maxRequestBody, func() error {
 			return apierror.New(apierror.RequestTooLarge, apierror.P("size", maxRequestBodyLabel))
@@ -70,6 +69,20 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// serverWriter returns the http.ResponseWriter net/http handed to the server,
+// under Echo's and any other wrappers. http.MaxBytesReader tells the server to
+// close the connection once the limit is hit only when it is given that
+// writer; with a wrapper the server would go on reading the rest of the body.
+func serverWriter(w http.ResponseWriter) http.ResponseWriter {
+	for {
+		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return w
+		}
+		w = u.Unwrap()
+	}
+}
+
 // bodyLimitMiddleware limits the size of every request body
 // (GHSA-662j-qq4c-wrpj). A body announced as larger than the route's limit is
 // refused before any of it is read; a body sent without a length is read up
@@ -87,7 +100,7 @@ func bodyLimitMiddleware() echo.MiddlewareFunc {
 			if req.ContentLength > limit.bytes {
 				return limit.tooLarge()
 			}
-			body := &limitedBody{ReadCloser: http.MaxBytesReader(c.Response(), req.Body, limit.bytes)}
+			body := &limitedBody{ReadCloser: http.MaxBytesReader(serverWriter(c.Response()), req.Body, limit.bytes)}
 			req.Body = body
 
 			err := next(c)

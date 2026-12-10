@@ -16,9 +16,10 @@ import (
 const (
 	mib = 1 << 20
 	// The limits the server enforces, as the tests expect them.
-	wantJSONLimit    = 1 * mib
-	wantImportLimit  = 50*mib + 1*mib
-	wantRestoreLimit = 2<<30 + 1*mib
+	wantJSONLimit       = 1 * mib
+	wantImportFileLimit = 50 * mib
+	wantImportLimit     = wantImportFileLimit + 1*mib
+	wantRestoreLimit    = 2<<30 + 1*mib
 )
 
 // zeroReader yields an endless run of zero bytes.
@@ -199,7 +200,7 @@ func TestBodyLimit_RemovesUploadTempFiles(t *testing.T) {
 
 		// Within the route's limit but over the import's 50 MB file limit,
 		// so the form is spooled to disk and then refused.
-		body, contentType, length := streamedUpload(t, 50*mib+100*1024)
+		body, contentType, length := streamedUpload(t, wantImportFileLimit+100*1024)
 		req := httptest.NewRequest(http.MethodPost, "/api/import/nexorious", body)
 		req.Header.Set("Content-Type", contentType)
 		req.ContentLength = length
@@ -235,4 +236,33 @@ func TestBodyLimit_RemovesUploadTempFiles(t *testing.T) {
 		assertCode(t, rec, "backup_damaged")
 		assertEmptyDir(t, tmp)
 	})
+}
+
+// Once a body sent without a length hits the limit, the server closes the
+// connection rather than reading the rest of the body.
+func TestBodyLimit_ClosesConnectionAtLimit(t *testing.T) {
+	truncateAllTables(t)
+	srv := httptest.NewServer(newTestEcho(t, testDB, testCfg()))
+	defer srv.Close()
+
+	body := io.MultiReader(strings.NewReader(`{"username":"a","password":"`),
+		io.LimitReader(zeroReader{}, wantJSONLimit+64*1024), strings.NewReader(`"}`))
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/auth/login", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.ContentLength = -1
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", resp.StatusCode)
+	}
+	if !resp.Close {
+		t.Error("the server kept the connection open after the body hit the limit")
+	}
 }
