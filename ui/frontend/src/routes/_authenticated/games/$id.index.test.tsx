@@ -324,3 +324,54 @@ describe('GameDetailPage — IGDB rating display', () => {
     expect(screen.queryByText('IGDB')).not.toBeInTheDocument();
   });
 });
+
+describe('GameDetailPage — personal notes', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+
+    vi.spyOn(Route, 'useParams').mockReturnValue({ id: 'game-123' });
+
+    const { useDeleteUserGame, useSettings, useMoveToLibrary, useAllPlatforms } = vi.mocked(
+      await import('@/hooks'),
+    );
+    useDeleteUserGame.mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof useDeleteUserGame>);
+    useSettings.mockReturnValue({
+      data: { dealRegion: 'us', dateFormat: 'auto' },
+    } as unknown as ReturnType<typeof useSettings>);
+    useMoveToLibrary.mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue(undefined),
+      isPending: false,
+      error: null,
+    } as unknown as ReturnType<typeof useMoveToLibrary>);
+    useAllPlatforms.mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof useAllPlatforms>);
+  });
+
+  // Regression: notes were put in the page as raw HTML, so a note from an
+  // import or the API could run script in the viewer's session.
+  it('shows the formatting but strips script from the notes', async () => {
+    const { useUserGame } = vi.mocked(await import('@/hooks'));
+    useUserGame.mockReturnValue({
+      data: {
+        ...mockGame,
+        personal_notes:
+          '<p><strong>Great</strong> game</p><img src=x onerror="alert(1)">' +
+          '<a href="javascript:alert(1)">click</a>',
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useUserGame>);
+
+    const { GameDetailPage } = await import('./$id.index');
+    const { container } = render(<GameDetailPage />);
+
+    expect(screen.getByText('Great').tagName).toBe('STRONG');
+    expect(container.querySelector('img[onerror]')).toBeNull();
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(screen.getByText('click')).toBeInTheDocument();
+  });
+});
