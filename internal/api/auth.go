@@ -39,7 +39,7 @@ func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
 	if err != nil {
 		// Only an out-of-range cost fails; login then answers an unknown
 		// username faster than a wrong password.
-		slog.Error("auth: hash for unknown usernames", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
+		slog.Warn("auth: hash for unknown usernames", logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
 	}
 	h.noUserHash = hash
 	return h
@@ -193,7 +193,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 // wrong password. A failure to take it back is logged; the answer stands.
 func (h *AuthHandler) forgiveLoginAttempt(ctx context.Context, addr, username string) {
 	if err := loginlimit.Forgive(context.WithoutCancel(ctx), h.db, addr, username); err != nil {
-		slog.ErrorContext(ctx, "login: take back attempt count", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.WarnContext(ctx, "login: take back attempt count", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 }
 

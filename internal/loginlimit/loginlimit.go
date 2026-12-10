@@ -101,7 +101,7 @@ func Begin(ctx context.Context, db bun.IDB, addr, username string) (time.Duratio
 	if !blocked {
 		return 0, nil
 	}
-	if err := Forgive(ctx, db, addr, username); err != nil {
+	if err := Forgive(context.WithoutCancel(ctx), db, addr, username); err != nil {
 		return 0, err
 	}
 	// A block refuses for at least a second, even at the end of its window.
