@@ -886,7 +886,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 	// One entry per set of editions (#1449), from externalGameListQuery.
 	var games []externalGameResponse
 	err = h.db.NewRaw(externalGameListQuery,
-		userID, sf,
+		userID, sf, userID,
 	).Scan(ctx, &games)
 	if err != nil {
 		return dbError(ctx, "sync: list external games", err)
@@ -923,7 +923,8 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 }
 
 // externalGameListQuery lists a storefront's External games, one entry per set
-// of editions (externalgame.EditionKey). Parameters: user id, storefront.
+// of editions (externalgame.EditionKey). Parameters: user id, storefront, and
+// the user id again for the library entries.
 //
 // The sets come from syncEditionSets, shared with the review badge. The entry
 // is the set's representative; a set with an edition in flight is hidden. Its
@@ -936,6 +937,8 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 // edition, "other" meaning outside the set; with the set on several user
 // games, the smallest count among them (zero: at least one would be orphaned),
 // and the user game the representative's own links are on, else the lowest id.
+// The links are the user's own: the lookup names the user rather than trusting
+// that only their library entries link to their External games.
 var externalGameListQuery = syncEditionSets(`eg.user_id = ? AND eg.storefront = ?`) + `
 	SELECT r.id, r.storefront, r.external_id, r.title, r.resolved_igdb_id, r.is_skipped,
 	       s.is_available, r.is_subscription,
@@ -983,6 +986,7 @@ var externalGameListQuery = syncEditionSets(`eg.user_id = ? AND eg.storefront = 
 			          AND (o.external_game_id IS NULL OR o.external_game_id <> ALL(s.ids))
 			       ) AS others
 			FROM user_game_platforms l
+			JOIN user_games ug ON ug.id = l.user_game_id AND ug.user_id = ?
 			WHERE l.external_game_id = ANY(s.ids)
 			GROUP BY l.user_game_id
 		) per_user_game

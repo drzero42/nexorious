@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1127,5 +1128,71 @@ func mustChtime(t *testing.T, path string, mtime time.Time) {
 	t.Helper()
 	if err := os.Chtimes(path, mtime, mtime); err != nil {
 		t.Fatalf("chtimes %s: %v", path, err)
+	}
+}
+
+// A symbolic link in cover_art is skipped: a link to a file must not pull the
+// file it points at into the backup, and a link to a directory must not fail it.
+func TestCreateBackup_SkipsSymlinksInCoverArt(t *testing.T) {
+	requireClient(t)
+
+	truncateAllTables(t)
+	backupDir := t.TempDir()
+	storageDir := t.TempDir()
+	outside := t.TempDir()
+
+	coverDir := filepath.Join(storageDir, "cover_art")
+	if err := os.MkdirAll(filepath.Join(coverDir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(coverDir, "sub", "real.jpg"), []byte("fake image"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	secret := filepath.Join(outside, "secret.txt")
+	if err := os.WriteFile(secret, []byte("not cover art"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(coverDir, "link-to-file.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(coverDir, "link-to-dir")); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := backup.NewService(testDB, testDSN, backupDir, storageDir, "0.1.0")
+	id, err := svc.CreateBackup(context.Background(), "manual")
+	if err != nil {
+		t.Fatalf("CreateBackup: %v", err)
+	}
+	archivePath, err := svc.GetBackupPath(id)
+	if err != nil {
+		t.Fatalf("GetBackupPath(%q): %v", id, err)
+	}
+	extracted := t.TempDir()
+	if err := backup.ExtractTarGz(archivePath, extracted); err != nil {
+		t.Fatalf("ExtractTarGz: %v", err)
+	}
+	var got []string
+	roots, err := filepath.Glob(filepath.Join(extracted, "*", "cover_art"))
+	if err != nil || len(roots) != 1 {
+		t.Fatalf("cover_art dirs in archive = %v (err %v), want one", roots, err)
+	}
+	root := roots[0]
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			rel, _ := filepath.Rel(root, path)
+			got = append(got, rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk extracted cover_art: %v", err)
+	}
+	want := []string{filepath.Join("sub", "real.jpg")}
+	if !slices.Equal(got, want) {
+		t.Errorf("backed-up cover art = %v, want %v", got, want)
 	}
 }

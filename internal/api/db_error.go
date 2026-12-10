@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/labstack/echo/v5"
 
@@ -37,7 +38,7 @@ func (h *DBErrorHandler) HandleDBError(c *echo.Context) error {
 	state := h.migrator.State()
 	if !state.StopsAtDBError() {
 		from := c.QueryParam("from")
-		if from == "" || !strings.HasPrefix(from, "/") {
+		if !isLocalPath(from) {
 			from = "/"
 		}
 		return c.Redirect(http.StatusFound, from)
@@ -80,6 +81,19 @@ func (h *DBErrorHandler) HandleDBError(c *echo.Context) error {
 
 	c.Response().Header().Set("Content-Type", "text/html; charset=utf-8")
 	return h.tmpl.Execute(c.Response(), data)
+}
+
+// isLocalPath reports whether a redirect to target stays on this server. A
+// target a browser reads as another host is not local: //host is
+// protocol-relative, a backslash counts as a slash, and tabs and newlines are
+// dropped before the URL is parsed.
+func isLocalPath(target string) bool {
+	if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") {
+		return false
+	}
+	return !strings.ContainsFunc(target, func(r rune) bool {
+		return r == '\\' || unicode.IsControl(r)
+	})
 }
 
 // redactDSN replaces the password in a postgres DSN and scrubs password-like query params.

@@ -603,6 +603,9 @@ func checksumDir(dir string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// copyDir copies the regular files and directories under src to dst and
+// reports how many files and bytes it copied. Anything else is skipped: a
+// symbolic link would bring a file from outside src into the backup.
 func copyDir(src, dst string) (fileCount int, totalSize int64, err error) {
 	if err := os.MkdirAll(dst, 0o750); err != nil {
 		return 0, 0, err
@@ -618,6 +621,12 @@ func copyDir(src, dst string) (fileCount int, totalSize int64, err error) {
 		dstPath := filepath.Join(dst, relPath)
 		if d.IsDir() {
 			return os.MkdirAll(dstPath, 0o750)
+		}
+		if !d.Type().IsRegular() {
+			if path == src {
+				return fmt.Errorf("%s is not a directory", src)
+			}
+			return nil
 		}
 		data, err := os.ReadFile(path) //nolint:gosec // path comes from WalkDir over an internal source dir, not user input
 		if err != nil {
@@ -786,9 +795,14 @@ func verifyExtracted(backupDir string, manifest *Manifest) error {
 // expands to exhaust disk. It is a var so tests can lower it.
 var maxDecompressedBytes int64 = 20 << 30 // 20 GiB
 
+// maxArchiveEntries caps the number of entries ExtractTarGz will read. Empty
+// files and directories write no bytes, so maxDecompressedBytes does not stop
+// an archive of millions of them. It is a var so tests can lower it.
+var maxArchiveEntries = 500_000
+
 // ExtractTarGz extracts a .tar.gz archive to destDir. It rejects entries whose
 // path would escape destDir and aborts if the total decompressed size exceeds
-// maxDecompressedBytes.
+// maxDecompressedBytes or the archive holds more than maxArchiveEntries entries.
 func ExtractTarGz(archivePath, destDir string) error {
 	f, err := os.Open(archivePath) //nolint:gosec // archivePath is validated against traversal by GetBackupPath / the setup handler, or is an internal temp file
 	if err != nil {
@@ -802,6 +816,7 @@ func ExtractTarGz(archivePath, destDir string) error {
 	defer func() { _ = gr.Close() }()
 	tr := tar.NewReader(gr)
 	var totalWritten int64
+	var entries int
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -809,6 +824,10 @@ func ExtractTarGz(archivePath, destDir string) error {
 		}
 		if err != nil {
 			return err
+		}
+		entries++
+		if entries > maxArchiveEntries {
+			return fmt.Errorf("archive exceeds maximum of %d entries", maxArchiveEntries)
 		}
 		target := filepath.Join(destDir, hdr.Name) //nolint:gosec // guarded immediately below: rejected unless the cleaned target stays within destDir
 		cleanDest := filepath.Clean(destDir) + string(os.PathSeparator)
