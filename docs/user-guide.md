@@ -378,6 +378,6 @@ The same pattern works for other services: run `docker run --rm -it nickfedor/sh
 A few things to know about where a channel can send:
 
 - **Some addresses are off limits.** By default a channel can't send to the server's own machine (`localhost`) or to link-local addresses, and the person running your instance may also have blocked private network addresses. A test send to a blocked address fails with a message saying so; ask your admin if you need it allowed.
-- **Certificates are always checked.** A channel URL's `skiptlsverify` option has no effect.
+- **Web-based services always check certificates.** For a service reached over HTTPS, such as Gotify or a webhook, a channel URL's `skiptlsverify` option has no effect. Email (SMTP), MQTT and XMPP channels still honour it.
 - **A send has 30 seconds.** A `timeout` option in a channel URL can't extend that.
 - **Microsoft Teams** channels need a Power Automate workflow webhook URL. The older Office 365 connector URLs are no longer accepted, so a Teams channel saved in that form has to be [set up again](https://shoutrrr.nickfedor.com/latest/services/chat/teams/).

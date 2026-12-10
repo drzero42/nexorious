@@ -24,7 +24,8 @@ const (
 	// addresses) and unspecified addresses. It is the default.
 	BlockLocal DestinationPolicy = "local"
 	// BlockPrivate refuses what BlockLocal does, and the private ranges: RFC
-	// 1918, IPv6 unique-local and carrier-grade NAT.
+	// 1918, carrier-grade NAT, the benchmarking range, IPv6 unique-local and
+	// the deprecated IPv6 site-local range.
 	BlockPrivate DestinationPolicy = "private"
 	// BlockNone refuses nothing.
 	BlockNone DestinationPolicy = "none"
@@ -147,7 +148,9 @@ const (
 //
 // The client is ours rather than shoutrrr's default so that the limits are the
 // same for every service. A service uses it unchanged, which means a channel
-// URL's skiptlsverify option has no effect: certificates are always verified.
+// URL's skiptlsverify option has no effect on an HTTP service: its
+// certificates are always verified. SMTP, MQTT and XMPP build their own TLS
+// configuration on the dialled connection and still honour the option.
 //
 // The dial function serves the services that speak their own protocol over
 // TCP (SMTP, MQTT, XMPP). Its connections end after maxResponseBytes read and

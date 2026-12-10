@@ -330,7 +330,7 @@ All variables, grouped by area. Anything without a default is unset unless you p
 | `STALE_JOB_THRESHOLD` | — | Removed. It is ignored if still set: interrupted Jobs of every kind, syncs included, are now recovered without a time limit. |
 | `SYNC_HISTORY_RETENTION_DAYS` | `90` | How long sync-history entries are kept before nightly pruning. |
 | `NOTIFY_EVENTS_RETENTION_DAYS` | `90` | How long notification events are kept. |
-| `NOTIFY_BLOCKED_DESTINATIONS` | `local` | Which addresses a user's notification channel may not send to. `local` blocks the server's own machine (loopback) and link-local addresses, which include cloud metadata endpoints. `private` also blocks private network ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`). `none` blocks nothing. Any other value stops the server at startup. See [Monitoring and operations](#monitoring-and-operations) for how to choose. |
+| `NOTIFY_BLOCKED_DESTINATIONS` | `local` | Which addresses a user's notification channel may not send to. `local` blocks the server's own machine (loopback) and link-local addresses, which include cloud metadata endpoints. `private` also blocks private network ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `198.18.0.0/15`, `fc00::/7`, `fec0::/10`). `none` blocks nothing. Any other value stops the server at startup. See [Monitoring and operations](#monitoring-and-operations) for how to choose. |
 | `RATE_LIMITER_BACKEND` | `local` | `local` for a single instance, or `postgres` to share rate-limit state across multiple instances. |
 
 **Epic Games Store**
