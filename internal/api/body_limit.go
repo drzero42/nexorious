@@ -83,10 +83,10 @@ func serverWriter(w http.ResponseWriter) http.ResponseWriter {
 	}
 }
 
-// bodyLimitMiddleware limits the size of every request body
-// (GHSA-662j-qq4c-wrpj). A body announced as larger than the route's limit is
-// refused before any of it is read; a body sent without a length is read up
-// to the limit and no further.
+// bodyLimitMiddleware limits the size of every request body, so no request
+// can exhaust the server's memory or disk. A body announced as larger than the
+// route's limit is refused before any of it is read; a body sent without a
+// length is read up to the limit and no further.
 //
 // It also removes the temporary files an upload was spooled to. net/http
 // removes them only for the request it handed to the server's handler, and

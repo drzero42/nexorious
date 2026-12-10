@@ -68,7 +68,7 @@ func assertEmptyDir(t *testing.T, dir string) {
 }
 
 // A JSON body over the limit is refused, whether its size is announced in
-// Content-Length or only found out while reading it (GHSA-662j-qq4c-wrpj).
+// Content-Length or only found out while reading it.
 func TestBodyLimit_RefusesOversizedJSON(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
