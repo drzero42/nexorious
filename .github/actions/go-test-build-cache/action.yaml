@@ -43,7 +43,7 @@ runs:
     - name: Restore Go test build cache
       id: restore
       if: inputs.mode == 'restore'
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.cache.outputs.dir }}
         key: ${{ steps.cache.outputs.gosum-prefix }}
@@ -69,7 +69,7 @@ runs:
 
     - name: Save Go test build cache
       if: inputs.mode == 'save'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.cache.outputs.dir }}
         key: ${{ steps.cache.outputs.key }}

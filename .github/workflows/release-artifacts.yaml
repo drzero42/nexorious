@@ -26,25 +26,23 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
-      attestations: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: >-
             ${{ github.event_name == 'release'
                 && github.event.release.tag_name || github.sha }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
           cache: npm
           cache-dependency-path: ui/frontend/package-lock.json
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
@@ -123,7 +121,7 @@ jobs:
           done
 
       - name: Generate source SBOM (Go + npm)
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
           format: spdx-json
@@ -133,25 +131,42 @@ jobs:
       - name: Checksums over all artifacts
         run: cd dist && sha256sum nexorious* nexctl* > sha256sums.txt
 
-      - name: Attest build provenance (binaries, packages, source SBOM)
-        if: github.event_name == 'release'
-        uses: actions/attest@v4
-        with:
-          subject-path: |
-            dist/nexorious*
-            dist/nexctl*
-
       - name: Upload dist artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
 
       - name: Upload ci-binaries artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-binaries
           path: ci-binaries/
+
+  # Only jobs that run on a release hold id-token and attestations write, so
+  # the build, which also runs on pull requests, attests nothing itself.
+  attest-artifacts:
+    name: Attest build provenance
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download dist artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Attest build provenance (binaries, packages, source SBOM)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/nexorious*
+            dist/nexctl*
 
   smoke-test:
     name: Smoke ${{ matrix.bin }} ${{ matrix.target.pkg }} on ${{ matrix.target.image }} (${{ matrix.target.arch }})
@@ -182,14 +197,14 @@ jobs:
           fi
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: >-
             ${{ github.event_name == 'release'
                 && github.event.release.tag_name || github.sha }}
 
       - name: Download dist artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
@@ -213,60 +228,30 @@ jobs:
           esac
           bash "$SCRIPT" "$PKG_TYPE" "$PKG"
 
-  image:
-    name: Container image
+  image-check:
+    name: Container image (PR checks)
     needs: smoke-test
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: >-
-            ${{ github.event_name == 'release'
-                && github.event.release.tag_name || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Download ci-binaries artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-binaries
           path: ci-binaries
 
-      - name: Compute version
-        id: v
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          TAG: ${{ github.event.release.tag_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [[ "$EVENT_NAME" == "release" ]]; then
-            echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=0.0.0-pr${PR_NUMBER}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Set up QEMU
-        if: github.event_name == 'release'
-        uses: docker/setup-qemu-action@v4
-
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Log in to ghcr.io
-        if: github.event_name == 'release'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build image (PR — amd64, load for smoke run)
-        if: github.event_name != 'release'
-        uses: docker/build-push-action@v7
+      - name: Build image (amd64, load for smoke run)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           build-contexts: |
@@ -280,15 +265,13 @@ jobs:
       # Regression guard: actually execute the binary in the built image. The
       # binary arrives via an artifact round-trip that strips the +x bit; if the
       # Dockerfile fails to restore it (--chmod), this exits 126 instead of 0.
-      - name: Verify the image binary executes (PR)
-        if: github.event_name != 'release'
+      - name: Verify the image binary executes
         run: docker run --rm nexorious:pr-test version
 
       # The storefront CLIs are Python installed with --no-deps, so a dependency
       # a new legendary or nile release adds is missing until the image's apk
       # list names it. Starting each one fails the PR instead of the first sync.
-      - name: Verify the storefront CLIs start in the image (PR)
-        if: github.event_name != 'release'
+      - name: Verify the storefront CLIs start in the image
         run: |
           docker run --rm --entrypoint legendary nexorious:pr-test --version
           docker run --rm --entrypoint nile nexorious:pr-test --version
@@ -300,8 +283,7 @@ jobs:
       # does and fails on any zombie. It then checks that docker stop ends the
       # server through its own shutdown, River drain included, before the kill
       # timeout (above the server's 20s drain budget).
-      - name: Verify the image reaps orphaned processes (PR)
-        if: github.event_name != 'release'
+      - name: Verify the image reaps orphaned processes
         run: |
           set -euo pipefail
           STOP_TIMEOUT=30
@@ -353,10 +335,50 @@ jobs:
             echo "::error::The server did not shut down on SIGTERM"; exit 1
           fi
 
-      - name: Build and push image (release — multi-arch)
+  image:
+    name: Container image
+    needs: smoke-test
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Download ci-binaries artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-binaries
+          path: ci-binaries
+
+      - name: Compute version
+        id: v
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image (multi-arch)
         id: build
-        if: github.event_name == 'release'
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           build-contexts: |
@@ -369,8 +391,7 @@ jobs:
             ghcr.io/drzero42/nexorious:latest
 
       - name: Attest image provenance
-        if: github.event_name == 'release'
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/drzero42/nexorious
           subject-digest: ${{ steps.build.outputs.digest }}
@@ -383,8 +404,7 @@ jobs:
       # compiled bytes differ. Revisit per-arch SBOMs only if the arches ever
       # diverge in their dependency set.
       - name: Generate image SBOM
-        if: github.event_name == 'release'
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ghcr.io/drzero42/nexorious@${{ steps.build.outputs.digest }}
           format: spdx-json
@@ -392,8 +412,7 @@ jobs:
           upload-artifact: false
 
       - name: Attest image SBOM
-        if: github.event_name == 'release'
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/drzero42/nexorious
           subject-digest: ${{ steps.build.outputs.digest }}
@@ -409,7 +428,7 @@ jobs:
       contents: write
     steps:
       - name: Download dist artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
@@ -433,7 +452,7 @@ jobs:
       attestations: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.release.tag_name }}
 
@@ -475,7 +494,7 @@ jobs:
       # action below cannot read. It pushes the attestation manifest via an
       # OCI client that reads ~/.docker/config.json, so it needs a Docker login.
       - name: Log in to ghcr.io (Docker, for attestation)
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -497,7 +516,7 @@ jobs:
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
       - name: Attest chart provenance
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/drzero42/charts/nexorious
           subject-digest: ${{ steps.push.outputs.digest }}
@@ -556,7 +575,7 @@ jobs:
 
   verify-attestations:
     name: Verify attestations
-    needs: [image, upload, chart]
+    needs: [attest-artifacts, image, upload, chart]
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
@@ -577,7 +596,7 @@ jobs:
             docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Download dist artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
