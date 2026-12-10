@@ -531,7 +531,7 @@ func TestTestURLReturns502OnSendError(t *testing.T) {
 // token in it (#1630).
 func TestTestChannelSendErrorHidesURL(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewShoutrrrSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewShoutrrrSender(notify.BlockNone))
 
 	userID := "u-notif-test-leak"
 	insertAuthTestUser(t, testDB, userID, "notif-test-leak", "pass123", true, false)

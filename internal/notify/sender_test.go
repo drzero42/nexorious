@@ -34,7 +34,7 @@ func TestRecorderSenderReturnsErr(t *testing.T) {
 }
 
 func TestShoutrrrSenderInvalidURL(t *testing.T) {
-	s := NewShoutrrrSender()
+	s := NewShoutrrrSender(BlockNone)
 	if err := s.Send(context.Background(), "this-is-not-a-valid-shoutrrr-url", "T", "B"); err == nil {
 		t.Error("expected error for invalid shoutrrr URL, got nil")
 	}
@@ -63,7 +63,7 @@ func TestShoutrrrSenderErrorHidesURL(t *testing.T) {
 	const token = "s3cr3tWebhookToken"
 	channelURL := "generic://127.0.0.1:" + closedLocalPort(t) + "/hooks/" + token + "?disabletls=yes"
 
-	err := NewShoutrrrSender().Send(context.Background(), channelURL, "T", "B")
+	err := NewShoutrrrSender(BlockNone).Send(context.Background(), channelURL, "T", "B")
 	if err == nil {
 		t.Fatal("expected a send error to a closed port, got nil")
 	}
@@ -79,7 +79,7 @@ func TestShoutrrrSenderErrorHidesURL(t *testing.T) {
 // An invalid Telegram token (its bot id is not numeric, so no request is made)
 // is quoted in shoutrrr's config error with no URL around it.
 func TestShoutrrrSenderErrorHidesBareToken(t *testing.T) {
-	err := NewShoutrrrSender().Send(context.Background(), "telegram://botABCDEFGH:notAValidTokenAtAll@telegram?chats=1", "T", "B")
+	err := NewShoutrrrSender(BlockNone).Send(context.Background(), "telegram://botABCDEFGH:notAValidTokenAtAll@telegram?chats=1", "T", "B")
 	if err == nil {
 		t.Fatal("expected an invalid-token error, got nil")
 	}

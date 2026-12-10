@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/containrrr/shoutrrr"
-	"github.com/containrrr/shoutrrr/pkg/types"
+	"github.com/nicholas-fedor/shoutrrr"
+	"github.com/nicholas-fedor/shoutrrr/pkg/types"
 )
 
 // Sender delivers a single rendered notification to one channel URL.
@@ -21,24 +21,34 @@ type Sender interface {
 	Send(ctx context.Context, url, title, body string) error
 }
 
-// ShoutrrrSender is the production Sender backed by github.com/containrrr/shoutrrr.
-type ShoutrrrSender struct{}
+// ShoutrrrSender is the production Sender backed by
+// github.com/nicholas-fedor/shoutrrr. Every connection a send makes goes
+// through the options of its DestinationPolicy (see senderOptions), which
+// bound its time and its response size and refuse blocked addresses.
+type ShoutrrrSender struct {
+	opts types.SenderOptions
+}
 
-// NewShoutrrrSender constructs a ShoutrrrSender.
-func NewShoutrrrSender() *ShoutrrrSender { return &ShoutrrrSender{} }
+// NewShoutrrrSender constructs a ShoutrrrSender that refuses the destinations
+// policy blocks.
+func NewShoutrrrSender(policy DestinationPolicy) *ShoutrrrSender {
+	return &ShoutrrrSender{opts: policy.senderOptions(sendTimeout)}
+}
 
-// Send delivers body (with title param) to the given Shoutrrr URL.
-// ctx is accepted for interface compatibility; shoutrrr v0.8.0 has no context support.
+// Send delivers body (with title param) to the given Shoutrrr URL. The send
+// ends when ctx does, and after sendTimeout at the latest.
 //
 // Its errors go through scrubSendError, which keeps the channel URL out.
-func (s *ShoutrrrSender) Send(_ context.Context, url, title, body string) error {
-	sender, err := shoutrrr.CreateSender(url)
+func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) error {
+	sender, err := shoutrrr.CreateSenderWithOptions(s.opts, url)
 	if err != nil {
 		return scrubSendError("notify: create sender", err, url)
 	}
+	defer sender.Close() //nolint:errcheck // nothing to do about a failed close after the send
+
 	params := types.Params{}
 	params.SetTitle(title)
-	for _, e := range sender.Send(body, &params) {
+	for _, e := range sender.SendContext(ctx, body, &params) {
 		if e != nil {
 			return scrubSendError("notify: send", e, url)
 		}

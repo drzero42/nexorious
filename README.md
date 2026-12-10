@@ -56,7 +56,7 @@ It is **not** a launcher or a library manager. Nexorious never installs, downloa
 - **Tags**: Your own coloured labels for organising games, usable in library filters
 - **Planning**: Pools of games you plan to play, ordered into queues, with filter-driven suggestions; wishlisted games sit alongside owned ones, and finished games drop out automatically
 - **Library Health**: Checks that flag inconsistent or out-of-date data in your collection, with one-click fixes
-- **Notifications**: Hear about failing syncs, expired storefront sign-ins, finished jobs and more on any service [Shoutrrr](https://containrrr.dev/shoutrrr/) supports — Telegram, Discord, Slack, Matrix, email, webhooks
+- **Notifications**: Hear about failing syncs, expired storefront sign-ins, finished jobs and more on any service [Shoutrrr](https://shoutrrr.nickfedor.com/latest/) supports — Telegram, Discord, Slack, Matrix, email, webhooks
 - **Import & Export**: Export your collection to JSON or CSV; import from Nexorious's own JSON or CSV, a vglist JSON export, a Darkadia, Grouvee, or Completionator CSV, or any other tracker's CSV via column mapping
 - **Command-line client**: `nexctl`, a separate optional download, covers cataloguing, pools, tags, syncs, import/export, and administration — handy for scripting and bulk edits
 - **AI agent access (MCP)**: AI chats and agents connect with a read- or write-scoped API key to look up, add, and edit games, plan pools, review sync matches, and fix library issues
