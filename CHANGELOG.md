@@ -2,6 +2,17 @@
 
 ## 0.109.0 (2026-12-10)
 
+### Summary
+
+* **Security fix ([GHSA-2ffc-6jx2-342g](https://github.com/drzero42/nexorious/security/advisories/GHSA-2ffc-6jx2-342g)).** A game's personal notes were shown as raw HTML, so script in a note ran in the browser of whoever opened the game. A note could get there through an imported file someone else prepared, or through a tool holding a write-scoped API key. The game page now keeps only the formatting the notes editor produces; formatting it does not make, such as images, tables or styles from an import, is no longer shown. Upgrade if you import files you did not create, or give write-scoped API keys to tools. Thanks to @Jorgeproduba for reporting it.
+* **Security fix ([GHSA-662j-qq4c-wrpj](https://github.com/drzero42/nexorious/security/advisories/GHSA-662j-qq4c-wrpj)).** Requests had no size limit, so anyone who could reach the server, without an account, could exhaust its memory, and an upload could fill its temporary directory. Request bodies are now limited to 1 MB, 50 MB for imports and 2 GB for restoring a backup, and uploads no longer leave temporary files behind. You can delete the `multipart-*` files earlier uploads left in the server's temporary directory. A script that sends more than 1 MB in one API request now gets 413. Upgrade if your instance is reachable by people you do not trust. Thanks to @Jorgeproduba for reporting it.
+* **Failed logins are now limited:** 20 per client address and 50 per username in 15 minutes, after which logins are refused until the 15 minutes have passed. **Behind a reverse proxy, set `TRUSTED_PROXIES`** to the proxy's address (`127.0.0.1,::1` for a proxy on the same machine). Without it every user shares the proxy's limit of 20, so one person mistyping can lock everyone out. See the Admin Guide's "Behind a reverse proxy".
+* **Nexorious can no longer be shown in an iframe.** Every response now carries security headers and a Content-Security-Policy, so a dashboard that embeds Nexorious stops showing it. A reverse proxy in front of Nexorious can replace the headers to allow it.
+* **A password change or reset can revoke all API keys:** a checkbox on Profile and on the admin user page, and `nexctl admin user passwd --revoke-api-keys`. Use it when someone else may have had access to the account.
+* **Smaller security fixes:** the database error page no longer redirects to another site, a backup skips symbolic links in the cover art folder, a restore refuses an archive with more than 500,000 entries, and deleting a job, listing a pool's games and the sync page's library lookups now always check the owner.
+* The login limit, the security headers, revoking API keys and the smaller fixes above all come from a security review by @Jorgeproduba. Thanks!
+* Plus CI updates.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
