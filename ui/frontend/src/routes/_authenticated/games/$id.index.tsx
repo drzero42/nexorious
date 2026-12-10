@@ -59,6 +59,7 @@ import {
 } from '@/components/games/platform-detail-fields';
 import { useAllPlatforms, useSettings, useDateFormat } from '@/hooks';
 import { buildDealLinks } from '@/lib/deal-links';
+import { sanitizeNotes } from '@/lib/sanitize-notes';
 import { navigateToGameReturn, useGameReturnBackText } from '@/lib/game-return';
 import { errorText } from '@/api/error-text';
 import type { UserGamePlatformData } from '@/api/games';
@@ -651,7 +652,7 @@ export function GameDetailPage() {
               </h4>
               <div
                 className="prose prose-sm dark:prose-invert max-w-none bg-muted/50 p-4 rounded-lg"
-                dangerouslySetInnerHTML={{ __html: game.personal_notes }}
+                dangerouslySetInnerHTML={{ __html: sanitizeNotes(game.personal_notes) }}
               />
             </div>
           )}
