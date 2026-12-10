@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -321,5 +322,27 @@ func TestMigration_PlatformStorefrontSeedData(t *testing.T) {
 	}
 	if telltaleAssoc != 1 {
 		t.Errorf("expected telltale<->pc-windows association, got %d rows", telltaleAssoc)
+	}
+
+	// Battle.net: manual-only storefront on exactly pc-windows and mac (#1747).
+	rows, err := testDB.QueryContext(context.Background(),
+		"SELECT platform FROM platform_storefronts WHERE storefront = 'battle-net' ORDER BY platform")
+	if err != nil {
+		t.Fatalf("query battle-net associations: %v", err)
+	}
+	defer rows.Close()
+	var battleNet []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			t.Fatalf("scan battle-net association: %v", err)
+		}
+		battleNet = append(battleNet, p)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate battle-net associations: %v", err)
+	}
+	if strings.Join(battleNet, ",") != "mac,pc-windows" {
+		t.Errorf("battle-net associations = %v, want [mac pc-windows]", battleNet)
 	}
 }

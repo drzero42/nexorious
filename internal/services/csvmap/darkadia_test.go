@@ -283,6 +283,22 @@ func TestDarkadia_StorefrontRules(t *testing.T) {
 	}
 }
 
+func TestDarkadia_BattleNetSpellings(t *testing.T) {
+	for _, src := range []string{"Battle.net", "BATTLE.NET", "battlenet", "BattleNet", "Blizzard Battle.net", "blizzard battle.NET", "Blizzard", "BLIZZARD"} {
+		row := dkRow(dkHeader, "BN", map[string]string{
+			"Owned": "1", "Platforms": "PC", "Copy platform": "PC", "Copy media": "Digital",
+			"Copy source": "Other", "Copy source other": src,
+		})
+		g := parseDK(t, dkCSV(dkHeader, row))[0]
+		if g.Platforms[0].Storefront == nil || *g.Platforms[0].Storefront != "battle-net" {
+			t.Errorf("%q: storefront = %v, want battle-net", src, g.Platforms[0].Storefront)
+		}
+		if g.PersonalNotes != nil {
+			t.Errorf("%q: unexpected provenance note %q", src, *g.PersonalNotes)
+		}
+	}
+}
+
 func TestDarkadia_UnmappedPlatformGoesToNotes(t *testing.T) {
 	row := dkRow(dkHeader, "Weird", map[string]string{"Owned": "1", "Platforms": "Sega Saturn"})
 	g := parseDK(t, dkCSV(dkHeader, row))[0]

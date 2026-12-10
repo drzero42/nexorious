@@ -260,6 +260,7 @@ The source string is taken from `Copy source`, except when that is the literal `
    | `GamersGate` | `gamersgate` |
    | `Google Play` | `google-play-store` |
    | `Uplay` / `Ubisoft Club` | `uplay` |
+   | `Battle.net` / `Battlenet` / `Blizzard Battle.net` / `Blizzard` | `battle-net` |
 
    Recognition tolerates the spelling variants observed in the reference export: Epic appears as `Epic`, `Epic Games Store`, `Epic Game Store`, and `Epic Gamestore` (and via `Copy source other`); Ubisoft as `Uplay` and `Ubisoft Club`. A recognized source that carries **extra free text** (only `Uplay (coupon w/ GTX 970)` in the reference export) still maps to its slug; the parenthetical annotation is a **deliberate, documented drop** — preserving such one-off annotations is not worth a special case.
 

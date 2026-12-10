@@ -81,32 +81,39 @@ type storeMapping struct {
 
 var pcPlatforms = []string{"pc-windows", "pc-linux", "mac"}
 
+// battleNetPlatforms is where Battle.net runs: Windows and Mac, not Linux.
+var battleNetPlatforms = []string{"pc-windows", "mac"}
+
 // storeTable maps a normalized vglist store name (an arbitrary admin-entered
 // string) to its mapping. Keys are lowercased; see normalizeKey.
 var storeTable = map[string]storeMapping{
-	"steam":             {storefront: "steam", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"gog":               {storefront: "gog", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"gog.com":           {storefront: "gog", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"good old games":    {storefront: "gog", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"epic games store":  {storefront: "epic-games-store", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"epic games":        {storefront: "epic-games-store", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"epic":              {storefront: "epic-games-store", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"humble":            {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"humble store":      {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"humble bundle":     {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"itch.io":           {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"itch":              {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"origin":            {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"ea app":            {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"ea desktop":        {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"uplay":             {storefront: "uplay", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"ubisoft connect":   {storefront: "uplay", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"ubisoft store":     {storefront: "uplay", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"gamersgate":        {storefront: "gamersgate", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
-	"google play":       {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
-	"google play store": {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
-	"app store":         {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac"}},
-	"apple app store":   {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac"}},
+	"steam":               {storefront: "steam", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"gog":                 {storefront: "gog", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"gog.com":             {storefront: "gog", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"good old games":      {storefront: "gog", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"epic games store":    {storefront: "epic-games-store", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"epic games":          {storefront: "epic-games-store", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"epic":                {storefront: "epic-games-store", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"humble":              {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"humble store":        {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"humble bundle":       {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"itch.io":             {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"itch":                {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"origin":              {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"ea app":              {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"ea desktop":          {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"uplay":               {storefront: "uplay", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"ubisoft connect":     {storefront: "uplay", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"ubisoft store":       {storefront: "uplay", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"gamersgate":          {storefront: "gamersgate", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
+	"battle.net":          {storefront: "battle-net", defaultPlatform: "pc-windows", compatible: battleNetPlatforms},
+	"battlenet":           {storefront: "battle-net", defaultPlatform: "pc-windows", compatible: battleNetPlatforms},
+	"blizzard battle.net": {storefront: "battle-net", defaultPlatform: "pc-windows", compatible: battleNetPlatforms},
+	"blizzard":            {storefront: "battle-net", defaultPlatform: "pc-windows", compatible: battleNetPlatforms},
+	"google play":         {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
+	"google play store":   {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
+	"app store":           {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac"}},
+	"apple app store":     {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac"}},
 
 	// Console stores: no default platform — attach only to a compatible game
 	// platform, else preserve as a note.

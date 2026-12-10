@@ -323,9 +323,56 @@ func TestStore_MultipleStoresOnOnePlatformYieldTwoEntries(t *testing.T) {
 }
 
 func TestStore_UnmappedStoreGoesToNote(t *testing.T) {
-	g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Windows"}],"stores":[{"name":"Battle.net"}]}`)
-	if g.PersonalNotes == nil || !strings.Contains(*g.PersonalNotes, "Battle.net") {
+	g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Windows"}],"stores":[{"name":"Fanatical"}]}`)
+	if g.PersonalNotes == nil || !strings.Contains(*g.PersonalNotes, "Fanatical") {
 		t.Errorf("unmapped store not in notes: %v", g.PersonalNotes)
+	}
+}
+
+// Battle.net sits on Windows and Mac only (#1747): it pairs with either, and a
+// console-only entry gets a synthesized Windows copy like the other PC stores.
+func TestStore_BattleNet(t *testing.T) {
+	cases := []struct {
+		name     string
+		platform string
+		want     map[string]string // platform -> storefront ("" = bare)
+	}{
+		{"windows", "Microsoft Windows", map[string]string{"pc-windows": "battle-net"}},
+		{"mac", "macOS", map[string]string{"mac": "battle-net"}},
+		{"console only", "PlayStation 4", map[string]string{"playstation-4": "", "pc-windows": "battle-net"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"`+tc.platform+`"}],"stores":[{"name":"Battle.net"}]}`)
+			got := map[string]string{}
+			for _, p := range g.Platforms {
+				sf := ""
+				if p.Storefront != nil {
+					sf = *p.Storefront
+				}
+				got[p.Platform] = sf
+			}
+			if len(got) != len(tc.want) {
+				t.Fatalf("platforms = %v, want %v", got, tc.want)
+			}
+			for pl, sf := range tc.want {
+				if gotSF, ok := got[pl]; !ok || gotSF != sf {
+					t.Errorf("%s storefront = %q (present %v), want %q", pl, gotSF, ok, sf)
+				}
+			}
+			if g.PersonalNotes != nil && strings.Contains(*g.PersonalNotes, "Store:") {
+				t.Errorf("unexpected store note: %q", *g.PersonalNotes)
+			}
+		})
+	}
+}
+
+func TestStore_BattleNetSpellings(t *testing.T) {
+	for _, name := range []string{"Battle.net", "BATTLE.NET", "battlenet", "BattleNet", "Blizzard Battle.net", "blizzard battle.NET", "Blizzard", "BLIZZARD"} {
+		g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Windows"}],"stores":[{"name":"`+name+`"}]}`)
+		if sf, ok := platMap(g)["pc-windows"]; !ok || sf == nil || *sf != "battle-net" {
+			t.Errorf("%q: pc-windows storefront = %v, want battle-net", name, sf)
+		}
 	}
 }
 
