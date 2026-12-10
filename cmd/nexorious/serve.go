@@ -297,7 +297,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, &scheduler.CleanupSyncChangesWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckPendingSyncsWorker{DB: db, LC: lifecycle, Connections: connections})
 	river.AddWorker(workers, &scheduler.CheckScheduledBackupWorker{DB: db, BackupSvc: backupSvc})
-	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notify.NewShoutrrrSender()})
+	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notify.NewShoutrrrSender(cfg.NotifyBlockedDestinations)})
 	river.AddWorker(workers, &notify.PruneEventsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckForUpdatesWorker{
 		DB:             db,

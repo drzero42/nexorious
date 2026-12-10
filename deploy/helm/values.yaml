@@ -554,6 +554,10 @@ controllers:
           # MCP for AI agents at POST /api/mcp (Bearer API key only). Set
           # "false" to turn it off; the endpoint is then not registered.
           MCP_ENABLED: "true"
+          # Addresses a user's notification channel may not send to: "local"
+          # (loopback and link-local), "private" (those and the private network
+          # ranges, so in-cluster and LAN services too) or "none".
+          NOTIFY_BLOCKED_DESTINATIONS: local
           # Observability. Prometheus metrics are exposed at /metrics (on by
           # default; see the ServiceMonitor work in #912). pprof stays off and
           # would only ever bind loopback — never expose it via a Service.
