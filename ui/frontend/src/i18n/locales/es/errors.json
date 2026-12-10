@@ -3,6 +3,7 @@
   "forbidden": "Solo un administrador puede hacer esto.",
   "not_found": "No se ha encontrado. Puede que se haya eliminado.",
   "invalid_body": "La solicitud no era válida. Recarga la página y vuelve a intentarlo.",
+  "request_too_large": "La solicitud es demasiado grande (máximo {{size}}).",
   "internal_error": "Algo ha fallado en el servidor. Inténtalo más tarde.",
   "database_error": "La base de datos no pudo completar la solicitud. Inténtalo más tarde.",
   "invalid_credentials": "Nombre de usuario o contraseña incorrectos.",

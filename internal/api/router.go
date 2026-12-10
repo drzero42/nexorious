@@ -154,6 +154,8 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	// Before every gate, so a redirect or an error carries the headers too.
 	e.Pre(securityHeaders())
 	registerObservabilityMiddleware(e)
+	// Before every gate and handler, so no body is read past its limit.
+	e.Use(bodyLimitMiddleware())
 
 	// Gate 1: DB unavailable, a restore that did not finish or a database
 	// server too old to run on — redirect everything except /db-error and its
