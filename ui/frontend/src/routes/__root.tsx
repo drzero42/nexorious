@@ -32,8 +32,9 @@ function RootComponent() {
       {/* next-themes always renders an inline <script> meant for server
           rendering; React never runs it in this client-only SPA and logs an
           error for it. A non-JavaScript type makes it an inert data block.
-          index.html applies the stored theme before the bundle loads and
-          repeats attribute, storageKey and defaultTheme: change them together. */}
+          public/theme-init.js applies the stored theme before the bundle
+          loads and repeats attribute, storageKey and defaultTheme: change
+          them together. */}
       <ThemeProvider
         attribute="class"
         storageKey="theme"

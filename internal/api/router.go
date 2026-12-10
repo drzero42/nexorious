@@ -148,11 +148,13 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		lifecycle = newDefaultLifecycle(db)
 	}
 
+	// Before every gate, so a redirect or an error carries the headers too.
+	e.Pre(securityHeaders())
 	registerObservabilityMiddleware(e)
 
 	// Gate 1: DB unavailable, a restore that did not finish or a database
-	// server too old to run on — redirect everything except /db-error,
-	// /health, /metrics, and /static/app.css. Restore-failed and
+	// server too old to run on — redirect everything except /db-error and its
+	// script, /health, /metrics, and /static/app.css. Restore-failed and
 	// version-unsupported must be here, not in Gate 2, which lets /migrate
 	// through.
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -160,7 +162,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 			state := migrator.State()
 			if state.StopsAtDBError() {
 				path := c.Request().URL.Path
-				if path == "/db-error" || path == "/health" || path == "/metrics" || path == "/static/app.css" {
+				if path == "/db-error" || path == dbErrorScriptPath || path == "/health" || path == "/metrics" || path == "/static/app.css" {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -173,13 +175,13 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 2: migrations pending — redirect everything except /migrate*, /api/migrate*, /health, /metrics, /static/app.css, brand icon assets
+	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand icon assets
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			state := migrator.State()
 			if state != migrate.AppStateReady && !state.StopsAtDBError() {
 				path := c.Request().URL.Path
-				if strings.HasPrefix(path, "/migrate") || strings.HasPrefix(path, "/api/migrate") ||
+				if strings.HasPrefix(path, "/migrate") || path == migrateScriptPath || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/health" || path == "/metrics" || path == "/static/app.css" ||
 					path == "/logo.svg" || path == "/favicon.svg" ||
 					path == "/favicon.ico" || path == "/apple-touch-icon.png" {
@@ -194,12 +196,12 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 3: setup required — redirect everything except /setup, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand icon assets
+	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand icon assets
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if migrator.NeedsSetup() {
 				path := c.Request().URL.Path
-				if path == "/setup" || strings.HasPrefix(path, "/api/auth/setup") ||
+				if path == "/setup" || path == setupScriptPath || strings.HasPrefix(path, "/api/auth/setup") ||
 					path == "/health" || path == "/metrics" || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/static/app.css" ||
 					path == "/logo.svg" || path == "/favicon.svg" ||
@@ -295,6 +297,13 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		c.Response().Header().Set("Cache-Control", "public, max-age=3600")
 		return c.Stream(http.StatusOK, "text/css; charset=utf-8", f)
 	})
+
+	// The standalone pages' scripts, each let through by the gate that shows
+	// its page. They are files because the Content-Security-Policy allows no
+	// inline script.
+	e.GET(dbErrorScriptPath, serveScript(ui.DBErrorBox, "db-error/db-error.js"))
+	e.GET(migrateScriptPath, serveScript(ui.MigrateBox, "migrate/migrate.js"))
+	e.GET(setupScriptPath, serveScript(ui.SetupBox, "setup/setup.js"))
 
 	// Setup page (bypassed by Gate 3)
 	e.GET("/setup", func(c *echo.Context) error {
@@ -578,6 +587,26 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 
 	// SPA catch-all — serves ui.UIBox; falls back to index.html
 	e.GET("/*", spaHandler())
+}
+
+// The paths the standalone pages load their scripts from.
+const (
+	dbErrorScriptPath = "/static/db-error.js"
+	migrateScriptPath = "/static/migrate.js"
+	setupScriptPath   = "/static/setup.js"
+)
+
+// serveScript serves the embedded JavaScript file name from box.
+func serveScript(box fs.FS, name string) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		f, err := box.Open(name)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		c.Response().Header().Set("Cache-Control", "no-cache")
+		return c.Stream(http.StatusOK, "text/javascript; charset=utf-8", f)
+	}
 }
 
 func spaHandler() echo.HandlerFunc {

@@ -60,7 +60,7 @@
     {{end}}
   </div>
   {{if not (or .RestoreFailed .VersionUnsupported)}}
-  <script>setTimeout(() => location.reload(), 5000)</script>
+  <script src="/static/db-error.js"></script>
   {{end}}
 </body>
 </html>
