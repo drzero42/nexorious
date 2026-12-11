@@ -28,6 +28,12 @@
   },
   "packageRules": [
     {
+      "description": "Hold every npm release back until it is 3 days old. A hijacked maintainer account or publishing pipeline can push a malicious version (e.g. the TanStack compromise of May 2026, CVE-2026-45321), and such versions are usually pulled within hours. Without the hold, Renovate would open a PR on the new version and CI's npm ci would run its install scripts. internalChecksFilter strict (the default, stated so it does not drift) leaves a version that is still too young out of the update, so no branch is created for it.",
+      "matchDatasources": ["npm"],
+      "minimumReleaseAge": "3 days",
+      "internalChecksFilter": "strict"
+    },
+    {
       "description": "Group all non-major npm updates into a single PR (they share package-lock.json, so separate PRs conflict).",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
