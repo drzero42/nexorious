@@ -25,7 +25,7 @@ export function MobileNav() {
   };
 
   return (
-    <div className="dark flex md:hidden items-center justify-between border-b border-sidebar-border bg-sidebar px-3 py-2 text-sidebar-foreground [--ring:var(--sidebar-ring)]">
+    <div className="dark flex md:hidden items-center justify-between border-b border-sidebar-border bg-sidebar px-3 py-2 text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
       {/* Hamburger and Logo */}
       <div className="flex items-center gap-3">
         <Sheet open={open} onOpenChange={setOpen}>
@@ -37,7 +37,7 @@ export function MobileNav() {
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="dark flex w-72 flex-col gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [--ring:var(--sidebar-ring)]"
+            className="dark flex w-72 flex-col gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!"
           >
             <SheetHeader className="p-4">
               <SheetTitle>

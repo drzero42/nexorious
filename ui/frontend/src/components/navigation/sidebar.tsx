@@ -19,10 +19,11 @@ export function Sidebar() {
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
   return (
-    // The rail is night in both themes: `dark` gives everything inside it
-    // (ghost buttons, muted text, the focus ring) its night tokens.
+    // The rail is violet in daylight and night in the night theme (its
+    // tokens, globals.css). `dark` gives everything inside it light text;
+    // --accent and --ring follow the rail so ghost buttons and focus match it.
     // From md to lg it is a 72px icon rail; from lg the full 256px rail.
-    <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 md:w-[72px] lg:w-64 flex-col h-screen border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--ring:var(--sidebar-ring)]">
+    <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 md:w-[72px] lg:w-64 flex-col h-screen border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
       {/* Logo: a brand mark, not a heading (each page has its own h1) */}
       <div className="px-4 py-4 md:max-lg:px-0 md:max-lg:flex md:max-lg:justify-center">
         <Link to="/games" className="flex items-center gap-2.5 rounded-md">

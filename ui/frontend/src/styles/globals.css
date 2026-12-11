@@ -67,8 +67,10 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-/* Night shelf. Daylight is :root, night is .dark; the rail, the no-cover
-   tile and the sidebar tokens are the same in both. */
+/* Night shelf. Daylight is :root, night is .dark; the no-cover tile is the
+   same in both. The rail is violet in daylight and night in the night theme:
+   its tokens live on :root and html.dark (not .dark), so the `dark` class the
+   rail carries for its contents does not reset them. */
 :root {
   --font-geist-sans: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
   --font-geist-mono: 'Geist Mono', ui-monospace, monospace;
@@ -116,13 +118,23 @@
 
   --tile: #1d1840;
   --tile-foreground: #d9d3f5;
-  --sidebar: #0c0a1c;
+  --sidebar: #4c1d95;
   --sidebar-foreground: #f1eefc;
+  --sidebar-muted-foreground: #d4c9f5;
+  --sidebar-primary: #ddd6fe;
+  --sidebar-primary-foreground: #1a1040;
+  --sidebar-accent: #5e2db4;
+  --sidebar-accent-foreground: #f1eefc;
+  --sidebar-border: #3b1a7a;
+  --sidebar-ring: #ddd6fe;
+  --sidebar-count: #6a3bc2;
+}
+
+html.dark {
+  --sidebar: #0c0a1c;
   --sidebar-muted-foreground: #a9a3c9;
   --sidebar-primary: #c4b5fd;
-  --sidebar-primary-foreground: #1a1040;
   --sidebar-accent: #1f1a3d;
-  --sidebar-accent-foreground: #f1eefc;
   --sidebar-border: #1f1b3d;
   --sidebar-ring: #c4b5fd;
   --sidebar-count: #2f2a55;
