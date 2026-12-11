@@ -7,6 +7,11 @@
 // on the context for handlers to read. Sessions and keys are stored only as
 // SHA-256 hashes; passwords are bcrypt at BcryptCost.
 //
+// The package also owns the password length rule: at least MinPasswordLen
+// characters and at most MaxPasswordLen bytes, bcrypt's limit. Every path that
+// sets a password checks it with CheckPasswordLen and maps the result to its
+// own error code.
+//
 // An API key is read- or write-scoped; a session is always write. A read-scoped
 // key may only use non-mutating methods, except for the routes listed in
 // scope.go (a POST that only reads, a route whose handler checks the scope

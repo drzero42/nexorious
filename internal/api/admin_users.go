@@ -109,11 +109,8 @@ func (h *AdminUsersHandler) RegisterRoutes(g *echo.Group) {
 	g.DELETE("/api/auth/admin/users/:id", h.HandleDelete)
 }
 
-// The shortest username and password an admin may give a user.
-const (
-	minAdminUsernameLen = 3
-	minAdminPasswordLen = 8
-)
+// The shortest username an admin may give a user.
+const minAdminUsernameLen = 3
 
 // HandleCreate creates a new user. Admin-only.
 func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
@@ -132,8 +129,11 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 	if req.Password == "" {
 		return apierror.New(apierror.PasswordRequired).InErrorField()
 	}
-	if len(req.Password) < minAdminPasswordLen {
-		return apierror.New(apierror.PasswordTooShort, apierror.P("min", minAdminPasswordLen)).InErrorField()
+	switch err := auth.CheckPasswordLen(req.Password); {
+	case errors.Is(err, auth.ErrPasswordTooShort):
+		return apierror.New(apierror.PasswordTooShort, apierror.P("min", auth.MinPasswordLen)).InErrorField()
+	case errors.Is(err, auth.ErrPasswordTooLong):
+		return apierror.New(apierror.PasswordTooLong, apierror.P("max", auth.MaxPasswordLen)).InErrorField()
 	}
 
 	ctx := c.Request().Context()
@@ -309,8 +309,11 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 	if req.NewPassword == "" {
 		return apierror.New(apierror.NewPasswordRequired).InErrorField()
 	}
-	if len(req.NewPassword) < minAdminPasswordLen {
-		return apierror.New(apierror.NewPasswordTooShort, apierror.P("min", minAdminPasswordLen)).InErrorField()
+	switch err := auth.CheckPasswordLen(req.NewPassword); {
+	case errors.Is(err, auth.ErrPasswordTooShort):
+		return apierror.New(apierror.NewPasswordTooShort, apierror.P("min", auth.MinPasswordLen)).InErrorField()
+	case errors.Is(err, auth.ErrPasswordTooLong):
+		return apierror.New(apierror.NewPasswordTooLong, apierror.P("max", auth.MaxPasswordLen)).InErrorField()
 	}
 
 	ctx := c.Request().Context()

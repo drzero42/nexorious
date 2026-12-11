@@ -14,6 +14,8 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/drzero42/nexorious/internal/api"
+	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/migrate"
 )
 
@@ -130,7 +132,6 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 		{"missing username", map[string]string{"password": "supersecret"}, http.StatusBadRequest},
 		{"missing password", map[string]string{"username": "admin"}, http.StatusBadRequest},
 		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, http.StatusBadRequest},
-		{"short password", map[string]string{"username": "admin", "password": "short"}, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, _ := json.Marshal(tc.body)
@@ -148,6 +149,45 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 			}
 			if he.Code != tc.want {
 				t.Errorf("expected %d, got %d", tc.want, he.Code)
+			}
+		})
+	}
+}
+
+func TestSetupAdmin_PasswordLength(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		password string
+		want     apierror.Code
+		message  string
+	}{
+		{"too short", "short", apierror.PasswordTooShort, "password must be at least 8 characters"},
+		{"too long", strings.Repeat("a", auth.MaxPasswordLen+1), apierror.PasswordTooLong, "password must be at most 72 bytes; accented and non-Latin characters count as more than one"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			cfg := testCfg()
+			migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
+			sh := api.NewSetupHandler(testDB, cfg, migrator)
+			e := echo.New()
+
+			body, _ := json.Marshal(map[string]string{"username": "admin", "password": tc.password})
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			c := e.NewContext(req, rec)
+
+			err := sh.HandleSetupAdmin(c)
+			var apiErr *apierror.Error
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
+			}
+			if apiErr.Code() != tc.want {
+				t.Errorf("code = %s, want %s", apiErr.Code().ID(), tc.want.ID())
+			}
+			// The setup page reads only error, so the message must be there.
+			if got := apiErr.Body()["error"]; got != tc.message {
+				t.Errorf("body error = %v, want %q", got, tc.message)
 			}
 		})
 	}

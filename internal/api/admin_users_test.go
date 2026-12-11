@@ -10,6 +10,8 @@ import (
 	"github.com/uptrace/bun"
 	"golang.org/x/crypto/bcrypt"
 
+	"strings"
+
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 )
@@ -168,6 +170,26 @@ func TestAdminCreateUser_ShortPassword(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp["error"] != "password must be at least 8 characters" {
 		t.Errorf("error = %q, want %q", resp["error"], "password must be at least 8 characters")
+	}
+}
+
+func TestAdminCreateUser_PasswordTooLong(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	_, adminTok := setupAdminUser(t, testDB, e, "create-longpw")
+
+	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+		"username": "validuser",
+		"password": strings.Repeat("a", auth.MaxPasswordLen+1),
+	}, adminTok)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp["error"] != "password must be at most 72 bytes; accented and non-Latin characters count as more than one" {
+		t.Errorf("error = %q", resp["error"])
 	}
 }
 
@@ -590,6 +612,26 @@ func TestAdminResetPassword_ShortPassword(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp["error"] != "new password must be at least 8 characters" {
 		t.Errorf("error = %q, want %q", resp["error"], "new password must be at least 8 characters")
+	}
+}
+
+func TestAdminResetPassword_PasswordTooLong(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	_, adminTok := setupAdminUser(t, testDB, e, "rp-long")
+	insertAuthTestUser(t, testDB, "u-rp-long", "rplong", "pw123456", true, false)
+
+	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-long/password", map[string]any{
+		"new_password": strings.Repeat("a", auth.MaxPasswordLen+1),
+	}, adminTok)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if want := "new password must be at most 72 bytes; accented and non-Latin characters count as more than one"; resp["error"] != want {
+		t.Errorf("error = %q, want %q", resp["error"], want)
 	}
 }
 

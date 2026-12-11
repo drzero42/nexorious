@@ -43,7 +43,6 @@ type FormError =
 function calculatePasswordStrength(password: string): PasswordStrength {
   let score = 0;
 
-  if (password.length >= 6) score += 1;
   if (password.length >= 8) score += 1;
   if (password.length >= 12) score += 1;
   if (/[A-Z]/.test(password)) score += 1;
@@ -106,7 +105,7 @@ function CreateUserPage() {
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       setError({ kind: 'invalid', key: 'newUser.passwordTooShort' });
       return;
     }
@@ -134,7 +133,7 @@ function CreateUserPage() {
   }
 
   const canSubmit =
-    username.trim().length >= 3 && password.length >= 6 && passwordsMatch && !isLoading;
+    username.trim().length >= 3 && password.length >= 8 && passwordsMatch && !isLoading;
 
   return (
     <div className="space-y-6">
