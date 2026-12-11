@@ -30,7 +30,7 @@ export function GameEditPage() {
     return (
       <div className="text-center py-12">
         <div className="mx-auto max-w-md">
-          <h3 className="mt-4 text-lg font-medium">{t('notFound.title')}</h3>
+          <h1 className="mt-4 text-heading-lg">{t('notFound.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
@@ -49,21 +49,14 @@ export function GameEditPage() {
 function GameEditSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-10 w-24" />
-        <Skeleton className="h-10 w-32" />
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-24" />
+        <div className="flex items-center justify-between gap-3">
+          <Skeleton className="h-9 w-64" />
+          <Skeleton className="h-9 w-36" />
+        </div>
+        <Skeleton className="h-4 w-32" />
       </div>
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-start gap-4">
-            <Skeleton className="w-20 h-28 rounded-md" />
-            <div className="space-y-2">
-              <Skeleton className="h-8 w-48" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
       <Card>
         <CardContent className="p-6">
           <Skeleton className="h-6 w-32 mb-4" />

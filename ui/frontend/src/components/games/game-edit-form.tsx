@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -24,13 +24,14 @@ import {
   useSyncConfig,
 } from '@/hooks';
 import { SyncStorefront, SyncFrequency } from '@/types/sync';
-import { formatHoursPlayed, resolveImageUrl, toDateInputValue } from '@/lib/game-utils';
+import { formatHoursPlayed, toDateInputValue } from '@/lib/game-utils';
 import { planPlatformChanges, type PlatformDetailState } from './platform-reconcile';
 import { PlatformDetailFields } from './platform-detail-fields';
 import { PlayStatusSelectItems } from '@/components/status-select-items';
 import { PlayStatus, OwnershipStatus } from '@/types';
 import type { Tag, UserGame } from '@/types';
 import { ArrowLeft, Save, Loader2, Heart } from 'lucide-react';
+import { PageHeader } from '@/components/layout/page-header';
 
 export interface GameEditFormProps {
   game: UserGame;
@@ -232,62 +233,38 @@ export function GameEditForm({ game }: GameEditFormProps) {
     navigate({ to: `/games/${game.id}` });
   };
 
-  const coverArtUrl = resolveImageUrl(game.game.cover_art_url);
-
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={handleCancel}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t('cancel', { ns: 'common' })}
-        </Button>
-        <Button onClick={handleSave} disabled={isSaving}>
-          {isSaving ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Save className="mr-2 h-4 w-4" />
-          )}
-          {t('edit.save')}
-        </Button>
-      </div>
-
-      {/* Game Info Header */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-start gap-4">
-            {/* Cover Art Thumbnail */}
-            <div className="w-20 h-28 flex-shrink-0 overflow-hidden rounded-md bg-muted relative">
-              {coverArtUrl ? (
-                <img
-                  src={coverArtUrl}
-                  alt={game.game.title}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  loading="lazy"
-                />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center text-2xl">🎮</div>
-              )}
-            </div>
-            <div>
-              <h1 className="text-heading-xl">{game.game.title}</h1>
-              {game.game.developer && (
-                <p className="text-muted-foreground">{game.game.developer}</p>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <PageHeader
+        title={game.game.title}
+        description={game.game.developer || undefined}
+        back={
+          <Button variant="ghost" size="sm" onClick={handleCancel}>
+            <ArrowLeft className="h-4 w-4" />
+            {t('cancel', { ns: 'common' })}
+          </Button>
+        }
+        actions={
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
+            {t('edit.save')}
+          </Button>
+        }
+      />
 
       {/* Status & Rating */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('edit.statusAndRating')}</CardTitle>
+          <h2 className="text-heading-md">{t('edit.statusAndRating')}</h2>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
             {/* Play Status */}
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="play-status">{t('edit.playStatus')}</Label>
               <Select value={playStatus} onValueChange={(v) => setPlayStatus(v as PlayStatus)}>
                 <SelectTrigger id="play-status">
@@ -300,15 +277,22 @@ export function GameEditForm({ game }: GameEditFormProps) {
             </div>
 
             {/* Personal Rating */}
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label>{t('edit.personalRating')}</Label>
-              <StarRating value={personalRating} onChange={setPersonalRating} clearable size="lg" />
+              <div className="flex h-9 items-center">
+                <StarRating
+                  value={personalRating}
+                  onChange={setPersonalRating}
+                  clearable
+                  size="lg"
+                />
+              </div>
             </div>
 
             {/* Is Loved */}
-            <div className="space-y-2">
-              <Label>{t('edit.loved')}</Label>
-              <div className="flex items-center gap-2 pt-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="is-loved">{t('edit.loved')}</Label>
+              <div className="flex h-9 items-center gap-2">
                 <Checkbox
                   id="is-loved"
                   checked={isLoved}
@@ -318,7 +302,10 @@ export function GameEditForm({ game }: GameEditFormProps) {
                   htmlFor="is-loved"
                   className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center gap-1"
                 >
-                  <Heart className={`h-4 w-4 ${isLoved ? 'text-red-500 fill-red-500' : ''}`} />
+                  <Heart
+                    className={`h-4 w-4 ${isLoved ? 'fill-current text-destructive' : ''}`}
+                    aria-hidden="true"
+                  />
                   {t('edit.markAsLoved')}
                 </label>
               </div>
@@ -330,14 +317,14 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Progress */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('edit.progress')}</CardTitle>
+          <h2 className="text-heading-md">{t('edit.progress')}</h2>
         </CardHeader>
         <CardContent>
           {/* Hours Played - now per-platform */}
           <div className="space-y-2">
-            <Label>{t('edit.totalHours')}</Label>
+            <p className="text-sm font-medium">{t('edit.totalHours')}</p>
             <p className="text-sm text-muted-foreground">{t('edit.perPlatformHint')}</p>
-            <p className="text-lg font-medium">
+            <p className="text-heading-lg tabular-nums">
               {t('edit.hoursTotal', { hours: formatHoursPlayed(totalHoursPlayed) })}
             </p>
           </div>
@@ -347,7 +334,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Copies */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('edit.copies')}</CardTitle>
+          <h2 className="text-heading-md">{t('edit.copies')}</h2>
         </CardHeader>
         <CardContent className="space-y-4">
           {platformsLoading ? (
@@ -411,7 +398,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Tags */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('edit.tags')}</CardTitle>
+          <h2 className="text-heading-md">{t('edit.tags')}</h2>
         </CardHeader>
         <CardContent>
           {tagsLoading ? (
@@ -432,7 +419,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
       {/* Personal Notes */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('edit.notes')}</CardTitle>
+          <h2 className="text-heading-md">{t('edit.notes')}</h2>
         </CardHeader>
         <CardContent>
           <NotesEditor
