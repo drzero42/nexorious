@@ -628,7 +628,7 @@ function ProfilePage() {
               {t('cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               disabled={clearConfirmText !== CLEAR_CONFIRM_WORD || isClearing}
               onClick={handleClearLibrary}
             >

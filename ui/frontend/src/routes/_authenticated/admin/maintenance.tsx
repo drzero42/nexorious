@@ -376,7 +376,7 @@ export function MaintenancePage() {
               {t('cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               disabled={resetConfirmText !== RESET_WORD || isResetting}
               onClick={handleReset}
             >

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -201,7 +201,11 @@ export function BulkActions({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete} disabled={bulkDelete.isPending}>
+                <AlertDialogAction
+                  onClick={handleDelete}
+                  disabled={bulkDelete.isPending}
+                  className={buttonVariants({ variant: 'destructive-solid' })}
+                >
                   {t('remove', { ns: 'common' })}
                 </AlertDialogAction>
               </AlertDialogFooter>

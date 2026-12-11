@@ -657,7 +657,7 @@ function EditUserPage() {
                   {t('cancel', { ns: 'common' })}
                 </AlertDialogCancel>
                 <Button
-                  variant="destructive"
+                  variant="destructive-solid"
                   onClick={() => setDeletionStep(2)}
                   disabled={isDeletionImpactLoading || !deletionImpact}
                 >

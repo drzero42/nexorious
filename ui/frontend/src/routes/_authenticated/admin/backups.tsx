@@ -745,7 +745,7 @@ export function BackupPage() {
               {t('cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               onClick={handleRestore}
               disabled={!restoreConfirmed || isRestoring}
             >
@@ -838,7 +838,7 @@ export function BackupPage() {
               {t('cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               onClick={handleUploadRestore}
               disabled={!uploadFile || !uploadConfirmed || isRestoring}
             >
