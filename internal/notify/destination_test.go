@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -112,7 +113,12 @@ func assertBlocked(t *testing.T, err error, hits *atomic.Int32) {
 	if err == nil {
 		t.Fatal("a send to a blocked address succeeded")
 	}
-	if !strings.Contains(err.Error(), errDestinationBlocked.Error()) {
+	// shoutrrr flattens the dial error into its own text, so only the send
+	// knowing its policy refused a dial makes the refusal recognisable.
+	if !errors.Is(err, ErrDestinationBlocked) {
+		t.Errorf("error is not recognisable as a refusal: %q", err)
+	}
+	if !strings.Contains(err.Error(), ErrDestinationBlocked.Error()) {
 		t.Errorf("error does not say the destination is blocked: %q", err)
 	}
 	if hits.Load() != 0 {
@@ -214,7 +220,7 @@ func TestSenderClientCapsEveryResponseBody(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
-	res, err := BlockNone.senderOptions(sendTimeout).HTTPClient.Do(req)
+	res, err := BlockNone.senderOptions(sendTimeout, new(atomic.Bool)).HTTPClient.Do(req)
 	if err != nil {
 		t.Fatalf("do: %v", err)
 	}
@@ -265,6 +271,37 @@ func tcpServer(t *testing.T, serve func(net.Conn)) string {
 	return l.Addr().String()
 }
 
+// SMTP dials through the sender's own dial function rather than the HTTP
+// client, and formats the dial error into its own: the refusal must still be
+// recognisable from Send's error.
+func TestShoutrrrSenderRefusesBlockedSMTPAddress(t *testing.T) {
+	var hits atomic.Int32
+	addr := tcpServer(t, func(net.Conn) { hits.Add(1) })
+
+	err := NewShoutrrrSender(BlockLocal).Send(context.Background(), "smtp://"+addr+"/?fromaddress=a@example.com&toaddresses=b@example.com", "T", "B")
+	assertBlocked(t, err, &hits)
+}
+
+// A send that fails for any other reason is not a refusal.
+func TestShoutrrrSenderOtherFailureIsNotARefusal(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := l.Addr().String()
+	if err := l.Close(); err != nil {
+		t.Fatalf("close listener: %v", err)
+	}
+
+	err = NewShoutrrrSender(BlockNone).Send(context.Background(), "generic://"+addr+"/hook?disabletls=yes", "T", "B")
+	if err == nil {
+		t.Fatal("a send to a closed port succeeded")
+	}
+	if errors.Is(err, ErrDestinationBlocked) {
+		t.Errorf("a connection refused by the server reads as a policy refusal: %q", err)
+	}
+}
+
 // SMTP, MQTT and XMPP read from a connection they dial themselves, not through
 // the HTTP client, and Go's SMTP reader takes a line of any length. A server
 // that never ends its greeting must not be read without limit.
@@ -304,7 +341,7 @@ func TestShoutrrrSenderIgnoresATimeoutInTheChannelURL(t *testing.T) {
 	addr := tcpServer(t, func(net.Conn) { <-release }) // accepts, then says nothing
 
 	const timeout = 300 * time.Millisecond
-	sender := &ShoutrrrSender{opts: BlockNone.senderOptions(timeout)}
+	sender := &ShoutrrrSender{policy: BlockNone, timeout: timeout}
 
 	start := time.Now()
 	err := sender.Send(context.Background(), "smtp://"+addr+"/?fromaddress=a@example.com&toaddresses=b@example.com&timeout=1h", "T", "B")

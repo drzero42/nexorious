@@ -210,9 +210,18 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	}
 	title, body := notify.TestNotification(c.QueryParam("lang"))
 	if err := h.sender.Send(c.Request().Context(), string(plain), title, body); err != nil {
-		return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
+		return testSendError(err)
 	}
 	return c.NoContent(http.StatusNoContent)
+}
+
+// testSendError is the answer to a failed test send: its own code when the
+// destination policy refused the address, the send's scrubbed reason otherwise.
+func testSendError(err error) error {
+	if errors.Is(err, notify.ErrDestinationBlocked) {
+		return apierror.New(apierror.NotificationDestinationBlocked)
+	}
+	return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
 }
 
 type testURLRequest struct {
@@ -238,7 +247,7 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 	}
 	title, body := notify.TestNotification(c.QueryParam("lang"))
 	if err := h.sender.Send(c.Request().Context(), req.URL, title, body); err != nil {
-		return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
+		return testSendError(err)
 	}
 	return c.NoContent(http.StatusNoContent)
 }

@@ -116,6 +116,7 @@
   "restore_background_busy": "El trabajo en segundo plano no se detuvo a tiempo, así que no se restauró nada. El servidor se está reiniciando; inténtalo de nuevo cuando vuelva.",
   "url_required": "Introduce una URL.",
   "test_send_failed": "No se pudo enviar la notificación de prueba: {{error}}",
+  "notification_destination_blocked": "Este servidor no envía notificaciones a esa dirección. Un administrador puede permitirlo.",
   "invalid_schedule_time": "Introduce una hora válida para la programación de copias de seguridad.",
   "no_usable_games": "El archivo no tiene registros de juegos que se puedan importar.",
   "backup_damaged_detail": "El archivo de copia de seguridad está dañado o incompleto ({{detail}}).",

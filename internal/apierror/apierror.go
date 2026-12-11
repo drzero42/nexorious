@@ -244,7 +244,11 @@ var (
 	URLEmpty                 = define("url_required", http.StatusBadRequest, "url cannot be empty")
 	ChannelNameTaken         = define("name_taken", http.StatusConflict, "a channel with that name already exists")
 	TestSendFailed           = define("test_send_failed", http.StatusBadGateway, "test send failed: {{error}}")
-	DocNotFound              = define("not_found", http.StatusNotFound, "doc not found")
+	// NotificationDestinationBlocked is a test send NOTIFY_BLOCKED_DESTINATIONS
+	// refused. Its message is worded apart from notify.ErrDestinationBlocked,
+	// which the message guard would otherwise flag as written outside this package.
+	NotificationDestinationBlocked = define("notification_destination_blocked", http.StatusUnprocessableEntity, "notifications are not sent to that address from this server; an admin can allow it")
+	DocNotFound                    = define("not_found", http.StatusNotFound, "doc not found")
 )
 
 // Codes returns the distinct code ids declared in this package, sorted.
