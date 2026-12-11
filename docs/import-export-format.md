@@ -174,7 +174,9 @@ Removed from the previous (`1.2`) platform entry and **not** present in `2.0`:
 | `color` | string \| null | no       | Hex color (e.g. `#7C3AED`).                    |
 
 On import, tags are **found-or-created per importing user**, matched
-case-insensitively by `name`. The `color` is applied only when a new tag is
+case-insensitively by `name` after surrounding whitespace is trimmed. A name
+that is empty after trimming or longer than 100 characters is skipped; the rest
+of the game still imports. The `color` is applied only when a new tag is
 created; an existing tag's color is left untouched.
 
 ## Enumerations

@@ -423,7 +423,7 @@ func reconcileTags(ctx context.Context, tx bun.IDB, ugID, userID string, tags []
 	}
 	added := 0
 	// TagMerge: resolve/create each tag and insert the link if absent.
-	for _, t := range tags {
+	for _, t := range normalizeTagInputs(tags) {
 		tagID, err := ResolveOrCreateTag(ctx, tx, userID, t.Name, t.Color)
 		if err != nil {
 			return 0, err

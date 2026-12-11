@@ -3,6 +3,13 @@
 // recording progress, deleting a game and clearing the library. The API, sync
 // and import all go through it.
 //
+// It also owns tag definitions, because a user game's tags are resolved by
+// name inside those operations: the one tag-name rule (NormalizeTagName:
+// trimmed, 1–MaxTagNameLen characters, unique per user ignoring case through
+// the tags_user_id_lower_name_key index), and creating, renaming, recolouring
+// and deleting a tag (CreateTag, UpdateTag, DeleteTag). These are single
+// statements on the database they are given rather than RunInTx operations.
+//
 // Each operation is a free function that runs in a transaction (RunInTx on the
 // database or transaction it is given), so the invariant tail (clear the
 // wishlist flag, promote a played game, take a game that becomes Finished out

@@ -269,6 +269,26 @@ func TestCreateTag(t *testing.T) {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
+
+	// #1744: names are unique per user ignoring case.
+	t.Run("case variant of an existing name", func(t *testing.T) {
+		rec := postJSONAuth(t, e, "/api/tags", map[string]any{"name": "my tag"}, token)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// #1744: the length limit counts characters, not bytes.
+	t.Run("100 non-ASCII characters accepted, 101 rejected", func(t *testing.T) {
+		rec := postJSONAuth(t, e, "/api/tags", map[string]any{"name": strings.Repeat("å", 100)}, token)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("100 characters: expected 201, got %d: %s", rec.Code, rec.Body.String())
+		}
+		rec = postJSONAuth(t, e, "/api/tags", map[string]any{"name": strings.Repeat("ø", 101)}, token)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("101 characters: expected 400, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
 }
 
 // ─── TestUpdateTag ────────────────────────────────────────────────────────────
@@ -345,6 +365,21 @@ func TestUpdateTag(t *testing.T) {
 		}, token)
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// #1744: a case variant of another tag's name is taken; of its own is not.
+	t.Run("case variant of another tag's name", func(t *testing.T) {
+		rec := putJSONAuth(t, e, "/api/tags/tag-upd-1", map[string]any{"name": "OTHER"}, token)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("case variant of its own name", func(t *testing.T) {
+		rec := putJSONAuth(t, e, "/api/tags/tag-upd-2", map[string]any{"name": "other"}, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 }
