@@ -1,8 +1,8 @@
 // Package repotest holds helpers for the guard tests that check a rule across
 // the repository: finding the go toolchain and the module root, checking that
 // only tests import a package (OnlyTestsImport), scanning Go source for writes
-// to a table (WriteScanner), and reading the SPA's English translation
-// catalogs. Only tests import it.
+// to a table (WriteScanner) and for string literals (StringLiterals), and
+// reading the SPA's English translation catalogs. Only tests import it.
 package repotest
 
 import (

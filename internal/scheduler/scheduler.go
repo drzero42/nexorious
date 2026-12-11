@@ -157,21 +157,23 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 	return nil
 }
 
-// ── CleanupSyncChanges ────────────────────────────────────────────────────────
+// ── CleanupDiff ──────────────────────────────────────────────────────────────
 
-type CleanupSyncChangesArgs struct {
+type CleanupDiffArgs struct {
 	RetentionDays int `json:"retention_days"`
 }
 
-func (CleanupSyncChangesArgs) Kind() string { return "cleanup_changes" }
+// Kind is the name River stores queued jobs under; changing it would leave
+// jobs queued under the old name without a worker.
+func (CleanupDiffArgs) Kind() string { return "cleanup_changes" }
 
-type CleanupSyncChangesWorker struct {
-	river.WorkerDefaults[CleanupSyncChangesArgs]
+type CleanupDiffWorker struct {
+	river.WorkerDefaults[CleanupDiffArgs]
 	DB *bun.DB
 }
 
 // Work deletes the Diff rows older than the retention period.
-func (w *CleanupSyncChangesWorker) Work(ctx context.Context, job *river.Job[CleanupSyncChangesArgs]) error {
+func (w *CleanupDiffWorker) Work(ctx context.Context, job *river.Job[CleanupDiffArgs]) error {
 	n, err := jobdiff.DeleteOlderThan(ctx, w.DB, job.Args.RetentionDays)
 	if err != nil {
 		slog.ErrorContext(ctx, "cleanup: failed to delete old diff rows", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
@@ -207,7 +209,7 @@ func MaintenanceJobKinds() []string {
 		CleanupUnreferencedGamesArgs{}.Kind(),
 		CleanupExpiredSessionsArgs{}.Kind(),
 		CheckPendingSyncsArgs{}.Kind(),
-		CleanupSyncChangesArgs{}.Kind(),
+		CleanupDiffArgs{}.Kind(),
 		joblifecycle.RecoveryArgs{}.Kind(),
 	}
 }
@@ -258,7 +260,7 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 		river.NewPeriodicJob(
 			mustCron("0 2 * * *"),
 			func() (river.JobArgs, *river.InsertOpts) {
-				return CleanupSyncChangesArgs{RetentionDays: cfg.SyncHistoryRetentionDays}, nil
+				return CleanupDiffArgs{RetentionDays: cfg.SyncHistoryRetentionDays}, nil
 			},
 			&river.PeriodicJobOpts{RunOnStart: false},
 		),

@@ -1,12 +1,9 @@
 package jobdiff
 
 import (
-	"go/ast"
-	"go/parser"
 	"go/token"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -41,35 +38,6 @@ func namesTable(s string) bool {
 	return changesTable.MatchString(s) || tableArg.MatchString(s)
 }
 
-// tableLiterals returns the position of each string literal in the Go source
-// src that names the changes table. Struct tags are skipped.
-func tableLiterals(t *testing.T, fset *token.FileSet, name string, src any) []string {
-	t.Helper()
-	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatalf("parse %s: %v", name, err)
-	}
-	tags := map[*ast.BasicLit]bool{}
-	ast.Inspect(f, func(n ast.Node) bool {
-		if field, ok := n.(*ast.Field); ok && field.Tag != nil {
-			tags[field.Tag] = true
-		}
-		return true
-	})
-	var found []string
-	ast.Inspect(f, func(n ast.Node) bool {
-		lit, ok := n.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING || tags[lit] {
-			return true
-		}
-		if s, err := strconv.Unquote(lit.Value); err == nil && namesTable(s) {
-			found = append(found, fset.Position(lit.Pos()).String())
-		}
-		return true
-	})
-	return found
-}
-
 // TestOnlyThisPackageNamesTheChangesTable is the ownership guard: no non-test
 // Go file outside this package has a string literal that is SQL naming the
 // changes table. It reads source, not running queries, so it misses a table
@@ -85,8 +53,8 @@ func TestOnlyThisPackageNamesTheChangesTable(t *testing.T) {
 			continue
 		}
 		scanned++
-		for _, pos := range tableLiterals(t, fset, file.Path, nil) {
-			t.Errorf("%s: names the changes table; read and write a Job's Diff through internal/jobdiff", pos)
+		for _, lit := range repotest.StringLiterals(t, fset, file.Path, nil, namesTable) {
+			t.Errorf("%s: names the changes table; read and write a Job's Diff through internal/jobdiff", lit.Pos)
 		}
 	}
 	if scanned < 100 {
@@ -123,7 +91,7 @@ func TestTableScan(t *testing.T) {
 		{"another table", `func f() { db.NewRaw("SELECT 1 FROM job_items") }`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := tableLiterals(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n")
+			got := repotest.StringLiterals(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n", namesTable)
 			if (len(got) > 0) != tc.want {
 				t.Errorf("found %v, want a use: %v", got, tc.want)
 			}

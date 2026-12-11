@@ -377,11 +377,11 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 	})
 }
 
-// syncChangeItem is one line of a Job's Diff for the recent jobs endpoint.
+// diffLineItem is one line of a Job's Diff for the recent jobs endpoint.
 // UserGameID is populated for a line of a library entry (added, updated,
 // status_changed, already_in_library); the frontend renders the title as a
 // link to /games/$id when present and as plain text otherwise.
-type syncChangeItem struct {
+type diffLineItem struct {
 	Title      string                `json:"title"`
 	UserGameID *string               `json:"user_game_id,omitempty"`
 	OldStatus  *enum.OwnershipStatus `json:"old_status,omitempty"`
@@ -390,16 +390,16 @@ type syncChangeItem struct {
 
 // changeLists are a Job's Diff lines, one list per heading of the UI.
 type changeLists struct {
-	added, updated, removed, statusChanged, skipped, alreadyInLibrary []syncChangeItem
+	added, updated, removed, statusChanged, skipped, alreadyInLibrary []diffLineItem
 }
 
 // groupLines sorts a Job's Diff lines, in order, into its change lists.
 func groupLines(lines []jobdiff.Line) changeLists {
 	l := changeLists{
-		added: []syncChangeItem{}, updated: []syncChangeItem{}, removed: []syncChangeItem{},
-		statusChanged: []syncChangeItem{}, skipped: []syncChangeItem{}, alreadyInLibrary: []syncChangeItem{},
+		added: []diffLineItem{}, updated: []diffLineItem{}, removed: []diffLineItem{},
+		statusChanged: []diffLineItem{}, skipped: []diffLineItem{}, alreadyInLibrary: []diffLineItem{},
 	}
-	lists := map[enum.ChangeType]*[]syncChangeItem{
+	lists := map[enum.ChangeType]*[]diffLineItem{
 		enum.ChangeAdded:            &l.added,
 		enum.ChangeUpdated:          &l.updated,
 		enum.ChangeRemoved:          &l.removed,
@@ -409,7 +409,7 @@ func groupLines(lines []jobdiff.Line) changeLists {
 	}
 	for _, ln := range lines {
 		if list, ok := lists[ln.List]; ok {
-			*list = append(*list, syncChangeItem{
+			*list = append(*list, diffLineItem{
 				Title: ln.Title, UserGameID: ln.UserGameID, OldStatus: ln.OldStatus, NewStatus: ln.NewStatus,
 			})
 		}
@@ -475,13 +475,13 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 
 	type jobWithChanges struct {
 		models.Job
-		Progress              map[string]any   `json:"progress"`
-		AddedItems            []syncChangeItem `json:"added_items"`
-		UpdatedItems          []syncChangeItem `json:"updated_items"`
-		RemovedItems          []syncChangeItem `json:"removed_items"`
-		StatusChangedItems    []syncChangeItem `json:"status_changed_items"`
-		SkippedItems          []syncChangeItem `json:"skipped_items"`
-		AlreadyInLibraryItems []syncChangeItem `json:"already_in_library_items"`
+		Progress              map[string]any `json:"progress"`
+		AddedItems            []diffLineItem `json:"added_items"`
+		UpdatedItems          []diffLineItem `json:"updated_items"`
+		RemovedItems          []diffLineItem `json:"removed_items"`
+		StatusChangedItems    []diffLineItem `json:"status_changed_items"`
+		SkippedItems          []diffLineItem `json:"skipped_items"`
+		AlreadyInLibraryItems []diffLineItem `json:"already_in_library_items"`
 	}
 
 	result := make([]jobWithChanges, 0, len(jobs))

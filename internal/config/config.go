@@ -128,7 +128,7 @@ type Config struct {
 	MetadataRefreshMinAge string `env:"METADATA_REFRESH_MIN_AGE" envDefault:"23h"`
 
 	// SyncHistoryRetentionDays is the number of days changes rows are kept.
-	// Rows older than this are deleted by the nightly cleanup worker (CleanupSyncChangesWorker).
+	// Rows older than this are deleted by the nightly cleanup worker (CleanupDiffWorker).
 	SyncHistoryRetentionDays int `env:"SYNC_HISTORY_RETENTION_DAYS" envDefault:"90"`
 
 	NotifyEventsRetentionDays int `env:"NOTIFY_EVENTS_RETENTION_DAYS" envDefault:"90"`

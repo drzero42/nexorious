@@ -1,12 +1,9 @@
 package storefront
 
 import (
-	"go/ast"
-	"go/parser"
 	"go/token"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -40,56 +37,11 @@ func healthLiteral(s string) bool {
 }
 
 // columnLiterals returns each string literal in the Go source src that names
-// the stored sign-in's column, with the function it is in ("" at package
-// level). Struct tags are skipped: they name the model field, which is not
-// guarded.
-func columnLiterals(t *testing.T, fset *token.FileSet, name string, src any) []columnUse {
+// the stored sign-in's column. Struct tags are skipped: they name the model
+// field, which is not guarded.
+func columnLiterals(t *testing.T, fset *token.FileSet, name string, src any) []repotest.Literal {
 	t.Helper()
-	return matchingLiterals(t, fset, name, src, credentialsColumn.MatchString)
-}
-
-// matchingLiterals returns each string literal in the Go source src for which
-// match is true, with the function it is in ("" at package level), skipping
-// struct tags.
-func matchingLiterals(t *testing.T, fset *token.FileSet, name string, src any, match func(string) bool) []columnUse {
-	t.Helper()
-	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatalf("parse %s: %v", name, err)
-	}
-	tags := map[*ast.BasicLit]bool{}
-	ast.Inspect(f, func(n ast.Node) bool {
-		if field, ok := n.(*ast.Field); ok && field.Tag != nil {
-			tags[field.Tag] = true
-		}
-		return true
-	})
-	var found []columnUse
-	scan := func(fn string, root ast.Node) {
-		ast.Inspect(root, func(n ast.Node) bool {
-			lit, ok := n.(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING || tags[lit] {
-				return true
-			}
-			if s, err := strconv.Unquote(lit.Value); err == nil && match(s) {
-				found = append(found, columnUse{pos: fset.Position(lit.Pos()).String(), fn: fn})
-			}
-			return true
-		})
-	}
-	for _, decl := range f.Decls {
-		fn := ""
-		if d, ok := decl.(*ast.FuncDecl); ok {
-			fn = d.Name.Name
-		}
-		scan(fn, decl)
-	}
-	return found
-}
-
-type columnUse struct {
-	pos string
-	fn  string
+	return repotest.StringLiterals(t, fset, name, src, credentialsColumn.MatchString)
 }
 
 // TestOnlyThisPackageNamesTheCredentialsColumn is the ownership guard: no
@@ -110,12 +62,12 @@ func TestOnlyThisPackageNamesTheCredentialsColumn(t *testing.T) {
 		}
 		scanned++
 		for _, use := range columnLiterals(t, fset, file.Path, nil) {
-			key := [2]string{file.ImportPath, use.fn}
+			key := [2]string{file.ImportPath, use.Func}
 			if columnExceptions[key] {
 				usedExceptions[key] = true
 				continue
 			}
-			t.Errorf("%s: names storefront_credentials; read and write the stored sign-in through internal/storefront (ADR 0010)", use.pos)
+			t.Errorf("%s: names storefront_credentials; read and write the stored sign-in through internal/storefront (ADR 0010)", use.Pos)
 		}
 	}
 	if scanned < 100 {
@@ -141,8 +93,8 @@ func TestOnlyThisPackageWritesHealth(t *testing.T) {
 			continue
 		}
 		scanned++
-		for _, use := range matchingLiterals(t, fset, file.Path, nil, healthLiteral) {
-			t.Errorf("%s: names a Connection health column; record health through internal/storefront (health.go)", use.pos)
+		for _, use := range repotest.StringLiterals(t, fset, file.Path, nil, healthLiteral) {
+			t.Errorf("%s: names a Connection health column; record health through internal/storefront (health.go)", use.Pos)
 		}
 	}
 	if scanned < 100 {
@@ -165,8 +117,8 @@ func TestOnlyThisPackageNamesTheEpicMetadataCache(t *testing.T) {
 			continue
 		}
 		scanned++
-		for _, use := range matchingLiterals(t, fset, file.Path, nil, epicCacheTable.MatchString) {
-			t.Errorf("%s: names epic_metadata_cache; read and write the Epic metadata cache through internal/storefront", use.pos)
+		for _, use := range repotest.StringLiterals(t, fset, file.Path, nil, epicCacheTable.MatchString) {
+			t.Errorf("%s: names epic_metadata_cache; read and write the Epic metadata cache through internal/storefront", use.Pos)
 		}
 	}
 	if scanned < 100 {
@@ -191,8 +143,8 @@ func TestHealthScan(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []string
-			for _, use := range matchingLiterals(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n", healthLiteral) {
-				got = append(got, use.fn)
+			for _, use := range repotest.StringLiterals(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n", healthLiteral) {
+				got = append(got, use.Func)
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("uses in %v, want %v", got, tc.want)
@@ -220,7 +172,7 @@ func TestColumnScan(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []string
 			for _, use := range columnLiterals(t, token.NewFileSet(), "x.go", "package p\n\n"+tc.src+"\n") {
-				got = append(got, use.fn)
+				got = append(got, use.Func)
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("uses in %v, want %v", got, tc.want)
