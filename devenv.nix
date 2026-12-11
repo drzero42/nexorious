@@ -130,6 +130,14 @@ in
 
   # https://devenv.sh/tasks/
   tasks = {
+    # Every worktree shares .git/hooks, and the installed hooks name the
+    # installing root's .pre-commit-config.yaml. A worktree installing them
+    # would leave every push failing once it is removed, so only the main
+    # checkout installs them; a push from a worktree runs those.
+    "devenv:git-hooks:install".exec = lib.mkIf inWorktree (lib.mkForce ''
+      echo "git hooks: not installed from a worktree; the main checkout's devenv shell installs them for all worktrees"
+    '');
+
     "db:stop" = {
       description = "Stop PostgreSQL without wiping data (workaround for devenv not killing postgres on Ctrl+C)";
       exec = ''
