@@ -143,12 +143,7 @@ export function StarRating({
         onFocus={handleFocus}
         onBlur={handleBlur}
         onMouseLeave={() => isInteractive && setHoveredStar(null)}
-        className={cn(
-          'inline-flex items-center',
-          config.gap,
-          isInteractive &&
-            'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 rounded-sm',
-        )}
+        className={cn('inline-flex items-center', config.gap, isInteractive && 'rounded-sm')}
       >
         {stars.map((star) => {
           const isFilled = currentRating !== null && star <= currentRating;
@@ -167,17 +162,15 @@ export function StarRating({
               className={cn(
                 'transition-all duration-150 ease-in-out',
                 config.star,
-                isInteractive && 'cursor-pointer hover:scale-110',
+                isInteractive && 'cursor-pointer',
                 !isInteractive && 'cursor-default',
               )}
             >
               <Star
                 className={cn(
                   'w-full h-full transition-colors',
-                  isFilled || isHovered
-                    ? 'fill-yellow-400 text-yellow-400'
-                    : 'fill-transparent text-muted-foreground/40',
-                  isInteractive && !isFilled && !isHovered && 'hover:text-yellow-300',
+                  isFilled || isHovered ? 'fill-star text-star' : 'fill-transparent text-star-off',
+                  isInteractive && !isFilled && !isHovered && 'hover:text-star',
                   disabled && 'opacity-50',
                 )}
               />

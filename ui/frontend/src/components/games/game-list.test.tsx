@@ -282,29 +282,26 @@ describe('GameList', () => {
     const statusTestCases: Array<{
       status: PlayStatus;
       label: string;
-      color: string;
+      token: string;
     }> = [
-      { status: PlayStatus.NOT_STARTED, label: 'Not Started', color: 'bg-gray-500' },
-      { status: PlayStatus.IN_PROGRESS, label: 'In Progress', color: 'bg-blue-500' },
-      { status: PlayStatus.COMPLETED, label: 'Completed', color: 'bg-green-500' },
-      { status: PlayStatus.MASTERED, label: 'Mastered', color: 'bg-purple-500' },
-      { status: PlayStatus.DOMINATED, label: 'Dominated', color: 'bg-yellow-500' },
-      { status: PlayStatus.SHELVED, label: 'Shelved', color: 'bg-orange-500' },
-      { status: PlayStatus.DROPPED, label: 'Dropped', color: 'bg-red-500' },
-      { status: PlayStatus.REPLAY, label: 'Replay', color: 'bg-cyan-500' },
+      { status: PlayStatus.NOT_STARTED, label: 'Not Started', token: 'status-not-started' },
+      { status: PlayStatus.IN_PROGRESS, label: 'In Progress', token: 'status-in-progress' },
+      { status: PlayStatus.COMPLETED, label: 'Completed', token: 'status-completed' },
+      { status: PlayStatus.MASTERED, label: 'Mastered', token: 'status-mastered' },
+      { status: PlayStatus.DOMINATED, label: 'Dominated', token: 'status-dominated' },
+      { status: PlayStatus.SHELVED, label: 'Shelved', token: 'status-shelved' },
+      { status: PlayStatus.DROPPED, label: 'Dropped', token: 'status-dropped' },
+      { status: PlayStatus.REPLAY, label: 'Replay', token: 'status-replay' },
     ];
 
     it.each(statusTestCases)(
-      'renders "$label" badge for $status status with $color color',
-      ({ status, label, color }) => {
+      'renders "$label" label for $status status in the $token colour',
+      ({ status, label, token }) => {
         const games = [createMockGame({ play_status: status })];
-        const { container } = render(<GameList games={games} />);
+        render(<GameList games={games} />);
 
-        expect(screen.getByText(label)).toBeInTheDocument();
-
-        // Check for the color class
-        const badge = container.querySelector(`.${color}`);
-        expect(badge).toBeInTheDocument();
+        const badge = screen.getByText(label);
+        expect(badge.getAttribute('style')).toContain(`color: var(--${token})`);
       },
     );
   });
@@ -710,7 +707,7 @@ describe('GameList', () => {
       expect(getGameReturn().to).toBe('/games');
     });
 
-    it('applies bg-muted style to selected row', () => {
+    it('applies the accent style to a selected row', () => {
       const games = [createMockGame({ id: 'game-1' as UserGameId })];
       const selectedIds = new Set(['game-1']);
       const onSelectGame = vi.fn();
@@ -718,8 +715,8 @@ describe('GameList', () => {
         <GameList games={games} selectedIds={selectedIds} onSelectGame={onSelectGame} />,
       );
 
-      // Find the data row (not header row) with bg-muted
-      const row = container.querySelector('tbody tr.bg-muted');
+      // Find the data row (not header row) with bg-accent
+      const row = container.querySelector('tbody tr.bg-accent');
       expect(row).toBeInTheDocument();
     });
   });

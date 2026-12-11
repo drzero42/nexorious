@@ -158,12 +158,10 @@
     }
   },
   "requirements": {
-    "username": "Username Requirements",
     "usernameLength": "3-100 characters long",
     "usernameCharacters": "Letters, numbers, underscore only",
     "usernameNoSpaces": "No spaces or special characters",
     "usernameUnique": "Must be unique",
-    "password": "Password Requirements",
     "passwordLength": "Minimum 8 characters",
     "passwordUppercase": "At least one uppercase letter",
     "passwordNumber": "At least one number",

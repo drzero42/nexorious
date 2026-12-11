@@ -569,7 +569,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                 {t('cancel', { ns: 'common' })}
               </AlertDialogCancel>
               <AlertDialogAction
-                className="border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground"
+                variant="outline"
                 onClick={() => {
                   sendRematch(pendingRematch, 'keep');
                   setPendingRematch(null);
@@ -578,7 +578,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                 {t('externalGames.orphan.keep')}
               </AlertDialogAction>
               <AlertDialogAction
-                className="bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"
+                variant="destructive-solid"
                 onClick={() => {
                   sendRematch(pendingRematch, 'remove');
                   setPendingRematch(null);

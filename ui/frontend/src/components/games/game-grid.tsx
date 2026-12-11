@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { UserGame } from '@/types';
 import type { GameReturn } from '@/lib/game-return';
 
-const gridClasses = 'grid grid-cols-[repeat(auto-fill,minmax(min(180px,45%),1fr))] gap-4';
+const gridClasses =
+  'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-x-4 sm:gap-y-6';
 
 export interface GameGridProps {
   games: UserGame[];

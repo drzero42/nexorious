@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/test-utils';
 import { PlayStatus, OwnershipStatus } from '@/types';
 import { ProgressStatistics } from './progress-statistics';
+import { statusTokens } from '@/lib/play-status';
 
 const createMockStats = (overrides = {}) => ({
   totalGames: 100,
@@ -39,7 +40,7 @@ const createMockStats = (overrides = {}) => ({
 });
 
 describe('ProgressStatistics', () => {
-  describe('Overview Stats', () => {
+  describe('Figures', () => {
     it('displays total games count', () => {
       render(<ProgressStatistics stats={createMockStats()} />);
 
@@ -58,7 +59,7 @@ describe('ProgressStatistics', () => {
       render(<ProgressStatistics stats={createMockStats()} />);
 
       expect(screen.getByText('Total Hours')).toBeInTheDocument();
-      // toLocaleString may format differently in test environment, and value appears in two places
+      // toLocaleString may format differently in test environment
       expect(screen.getAllByText(/1[,.]?500/).length).toBeGreaterThanOrEqual(1);
     });
 
@@ -70,48 +71,67 @@ describe('ProgressStatistics', () => {
       expect(screen.getByText('17')).toBeInTheDocument();
     });
 
-    it('displays pile of shame as a prominent overview stat', () => {
+    it('displays pile of shame as a figure', () => {
       render(<ProgressStatistics stats={createMockStats({ pileOfShame: 42 })} />);
 
       expect(screen.getByText('Pile of Shame')).toBeInTheDocument();
       expect(screen.getByText('42')).toBeInTheDocument();
     });
-  });
 
-  describe('Progress Breakdown', () => {
-    it('displays game counts for each status', () => {
+    it('pairs each figure with its label', () => {
       render(<ProgressStatistics stats={createMockStats()} />);
 
-      expect(screen.getByText('(30 games)')).toBeInTheDocument(); // not_started
-      expect(screen.getByText('(15 games)')).toBeInTheDocument(); // in_progress
-      expect(screen.getByText('(25 games)')).toBeInTheDocument(); // completed
+      const term = screen.getByText('Total Games');
+      expect(term.tagName).toBe('DT');
+      expect(term.parentElement).toHaveTextContent('100');
     });
   });
 
-  describe('Completion Journey', () => {
-    it('shows journey milestone descriptions', () => {
+  describe('Status breakdown', () => {
+    it('names every status with its count in the bar', () => {
       render(<ProgressStatistics stats={createMockStats()} />);
 
-      expect(screen.getByText('30 games waiting')).toBeInTheDocument();
-      expect(screen.getByText('15 games active')).toBeInTheDocument();
-      expect(screen.getByText('25 main stories finished')).toBeInTheDocument();
-      expect(screen.getByText('10 games fully explored')).toBeInTheDocument();
-      expect(screen.getByText('5 games at 100%')).toBeInTheDocument();
-    });
-  });
-
-  describe('Time Investment', () => {
-    it('does not display time investment when hours is 0', () => {
-      render(<ProgressStatistics stats={createMockStats({ totalHoursPlayed: 0 })} />);
-
-      expect(screen.queryByText('Time Investment')).not.toBeInTheDocument();
+      const bar = screen.getByRole('img', { name: /^Games by status:/ });
+      const name = bar.getAttribute('aria-label');
+      expect(name).toContain('Not Started 30');
+      expect(name).toContain('In Progress 15');
+      expect(name).toContain('Completed 25');
+      expect(name).toContain('Mastered 10');
+      expect(name).toContain('Dominated 5');
+      expect(name).toContain('Shelved 8');
+      expect(name).toContain('Dropped 5');
+      expect(name).toContain('Replay 2');
     });
 
-    it('calculates average hours per game correctly', () => {
+    it('draws one segment per status with games', () => {
+      const stats = createMockStats({
+        completionStats: {
+          [PlayStatus.IN_PROGRESS]: 5,
+          [PlayStatus.COMPLETED]: 3,
+        } as Record<PlayStatus, number>,
+      });
+      render(<ProgressStatistics stats={stats} />);
+
+      const bar = screen.getByRole('img', { name: /^Games by status:/ });
+      expect(bar.children).toHaveLength(2);
+      expect((bar.children[0] as HTMLElement).style.backgroundColor).toBe(
+        'var(--status-in-progress)',
+      );
+    });
+
+    it('lists every status in the legend with its count and share', () => {
       render(<ProgressStatistics stats={createMockStats()} />);
 
-      // 1500 hours / 100 games = 15.0
-      expect(screen.getByText('15.0')).toBeInTheDocument();
+      expect(screen.getByText('30 games, 30.0%')).toBeInTheDocument(); // not_started
+      expect(screen.getByText('25 games, 25.0%')).toBeInTheDocument(); // completed
+      expect(screen.getByText('2 games, 2.0%')).toBeInTheDocument(); // replay
+      expect(screen.getAllByRole('listitem')).toHaveLength(Object.values(PlayStatus).length);
+    });
+
+    it('has a colour token for every play status', () => {
+      Object.values(PlayStatus).forEach((status) => {
+        expect(statusTokens[status]).toMatch(/^status-/);
+      });
     });
   });
 
@@ -134,7 +154,7 @@ describe('ProgressStatistics', () => {
       });
       const { unmount } = render(<ProgressStatistics stats={emptyStats} />);
       expect(screen.getByText('Total Games')).toBeInTheDocument();
-      expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('0 games, 0.0%')).toHaveLength(8);
       unmount();
 
       // Sparse completionStats with most status keys missing.
@@ -144,8 +164,7 @@ describe('ProgressStatistics', () => {
         } as Record<PlayStatus, number>,
       });
       render(<ProgressStatistics stats={partialStats} />);
-      // In Progress appears in both progress breakdown and journey.
-      expect(screen.getAllByText('In Progress').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('In Progress')).toBeInTheDocument();
     });
 
     it('applies custom className', () => {

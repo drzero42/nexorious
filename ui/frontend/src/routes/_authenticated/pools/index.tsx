@@ -14,6 +14,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/layout/page-header';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -98,8 +99,8 @@ function PoolsIndexPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-48" />
+      <div>
+        <PageHeader title={t('pools.heading')} description={t('pools.subtitle')} />
         <Skeleton className="h-64 w-full" />
       </div>
     );
@@ -107,13 +108,16 @@ function PoolsIndexPage() {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center py-12">
-        <XCircle className="h-12 w-12 text-destructive" />
-        <h2 className="mt-4 text-lg font-semibold">{t('pools.loadFailed')}</h2>
-        <p className="text-muted-foreground">{errorText(error, t('loadFailedHint'))}</p>
-        <Button onClick={() => refetch()} className="mt-4">
-          {t('tryAgain')}
-        </Button>
+      <div>
+        <PageHeader title={t('pools.heading')} />
+        <div className="flex flex-col items-center justify-center py-12">
+          <XCircle className="h-12 w-12 text-destructive" />
+          <h2 className="mt-4 text-lg font-semibold">{t('pools.loadFailed')}</h2>
+          <p className="text-muted-foreground">{errorText(error, t('loadFailedHint'))}</p>
+          <Button onClick={() => refetch()} className="mt-4">
+            {t('tryAgain')}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -122,24 +126,21 @@ function PoolsIndexPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <ListChecks className="h-6 w-6" />
-            {t('pools.heading')}
-          </h1>
-          <p className="text-muted-foreground">{t('pools.subtitle')}</p>
-        </div>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setShowForm(true);
-          }}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t('pools.create')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('pools.heading')}
+        description={t('pools.subtitle')}
+        actions={
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t('pools.create')}
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -198,10 +199,7 @@ function PoolsIndexPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+            <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
               {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>

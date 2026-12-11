@@ -108,11 +108,14 @@ function StorefrontSelector({
               : t('platformSelector.selectStorefront')
           }
           disabled={disabled}
-          className={cn('h-8 w-full justify-between text-xs', !selected && 'text-muted-foreground')}
+          className={cn(
+            'h-auto min-h-9 w-full justify-between whitespace-normal py-1.5 text-left text-sm',
+            !selected && 'text-muted-foreground',
+          )}
         >
           <span className="flex items-center gap-1.5 min-w-0">
             {selected && <StorefrontIcon storefront={selected} size="sm" decorative />}
-            <span className="truncate">
+            <span className="break-words">
               {selected?.display_name ?? t('platformSelector.selectStorefront')}
             </span>
           </span>
@@ -302,7 +305,7 @@ function PlatformRowEditor({
       </Popover>
 
       {hasStorefronts && platform && (
-        <div className="w-40 shrink-0">
+        <div className="w-44 shrink-0">
           <StorefrontSelector
             storefronts={availableStorefronts(platform, allRows, selection.key)}
             allowNone={!usedStorefronts(allRows, platform.name, selection.key).has(undefined)}
@@ -315,10 +318,10 @@ function PlatformRowEditor({
 
       <Button
         variant="ghost"
-        size="sm"
+        size="icon"
         onClick={() => onRemove(selection.key)}
         disabled={disabled}
-        className="shrink-0 h-8 w-8 p-0"
+        className="shrink-0"
       >
         <X className="h-4 w-4" />
         <span className="sr-only">{removeLabel(t, platform, selection.storefront)}</span>

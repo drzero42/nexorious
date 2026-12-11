@@ -181,7 +181,7 @@ export function SteamConnectionCard({
                       />
                     </li>
                   </ol>
-                  <div className="mt-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
+                  <div className="mt-2 rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">
                     <Trans t={t} i18nKey="cards.steam.publicRequired" components={markup} />
                     <ol className="ml-4 mt-1 list-outside list-decimal pl-5">
                       <li>{t('cards.steam.privacySettings')}</li>

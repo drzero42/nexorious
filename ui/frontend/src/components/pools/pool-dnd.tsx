@@ -77,7 +77,7 @@ export function SortablePoolCard({
             {...attributes}
             onKeyDown={handleKeyDown}
             aria-label={t('poolDetail.moveGame', { title })}
-            className="flex h-7 w-7 cursor-grab items-center justify-center rounded-md bg-background/80 text-foreground backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+            className="flex h-7 w-7 cursor-grab items-center justify-center rounded-md bg-background/80 text-foreground backdrop-blur-sm active:cursor-grabbing"
           >
             <GripVertical className="h-4 w-4" />
           </button>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PageHeader } from '@/components/layout/page-header';
 import { Users, UserPlus, Shield, Gamepad2, CheckCircle, AlertCircle } from 'lucide-react';
 import * as adminApi from '@/api/admin';
 import type { AdminStatistics } from '@/types';
@@ -84,11 +85,7 @@ function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="border-b pb-5">
-        <h1 className="text-3xl font-bold">{t('dashboard.title')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('dashboard.subtitle')}</p>
-      </div>
+      <PageHeader title={t('dashboard.title')} description={t('dashboard.subtitle')} />
 
       {/* Error Alert */}
       {error != null && (
@@ -111,12 +108,12 @@ function AdminDashboardPage() {
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-4">
-                  <div className="rounded-lg bg-blue-100 p-3 dark:bg-blue-900/30">
-                    <Users className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                  <div className="rounded-md bg-muted p-3">
+                    <Users className="h-6 w-6 text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('dashboard.totalUsers')}</p>
-                    <p className="text-3xl font-bold">{statistics.totalUsers}</p>
+                    <p className="text-display tabular-nums">{statistics.totalUsers}</p>
                   </div>
                 </div>
               </CardContent>
@@ -125,12 +122,12 @@ function AdminDashboardPage() {
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-4">
-                  <div className="rounded-lg bg-purple-100 p-3 dark:bg-purple-900/30">
-                    <Shield className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                  <div className="rounded-md bg-muted p-3">
+                    <Shield className="h-6 w-6 text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('dashboard.adminUsers')}</p>
-                    <p className="text-3xl font-bold">{statistics.totalAdmins}</p>
+                    <p className="text-display tabular-nums">{statistics.totalAdmins}</p>
                   </div>
                 </div>
               </CardContent>
@@ -139,12 +136,12 @@ function AdminDashboardPage() {
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-4">
-                  <div className="rounded-lg bg-green-100 p-3 dark:bg-green-900/30">
-                    <Gamepad2 className="h-6 w-6 text-green-600 dark:text-green-400" />
+                  <div className="rounded-md bg-muted p-3">
+                    <Gamepad2 className="h-6 w-6 text-muted-foreground" />
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('dashboard.totalGames')}</p>
-                    <p className="text-3xl font-bold">
+                    <p className="text-display tabular-nums">
                       {statistics.totalGames > 0
                         ? statistics.totalGames
                         : t('dashboard.notAvailable')}
@@ -157,14 +154,12 @@ function AdminDashboardPage() {
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-4">
-                  <div className="rounded-lg bg-emerald-100 p-3 dark:bg-emerald-900/30">
-                    <CheckCircle className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                  <div className="rounded-md bg-success-muted p-3">
+                    <CheckCircle className="h-6 w-6 text-success" />
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('dashboard.systemStatus')}</p>
-                    <p className="text-xl font-bold text-green-600 dark:text-green-400">
-                      {t('dashboard.healthy')}
-                    </p>
+                    <p className="text-heading-lg text-success">{t('dashboard.healthy')}</p>
                   </div>
                 </div>
               </CardContent>
@@ -183,7 +178,7 @@ function AdminDashboardPage() {
                   {statistics.recentUsers.map((user) => (
                     <div
                       key={user.id}
-                      className="flex items-center justify-between rounded-lg border p-4"
+                      className="flex items-center justify-between rounded-md border p-4"
                     >
                       <div className="flex items-center gap-4">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
@@ -194,11 +189,7 @@ function AdminDashboardPage() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-medium">{user.username}</span>
-                            {user.isAdmin && (
-                              <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300">
-                                {t('role.admin')}
-                              </Badge>
-                            )}
+                            {user.isAdmin && <Badge variant="secondary">{t('role.admin')}</Badge>}
                             {!user.isActive && (
                               <Badge variant="destructive">{t('role.inactive')}</Badge>
                             )}

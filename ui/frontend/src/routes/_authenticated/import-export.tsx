@@ -19,6 +19,7 @@ import { ExportFormat, JobType, JobStatus } from '@/types';
 import type { ImportSourceInfo, CsvInspectResponse, CsvMapping } from '@/types';
 import { useImportSourceText } from '@/hooks/use-import-source-text';
 import { CsvMappingDialog } from '@/components/import/csv-mapping-dialog';
+import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -91,12 +92,10 @@ function ImportCard({
   const isDisabled = disabled || isUploading;
 
   return (
-    <Card
-      className={`bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800 border-2 transition-all ${!isDisabled ? 'hover:border-indigo-400 dark:hover:border-indigo-600' : 'opacity-60'}`}
-    >
+    <Card className={`transition-colors ${!isDisabled ? 'hover:border-primary/50' : 'opacity-60'}`}>
       <CardContent className="pb-2 pt-6">
         <div className="flex items-center gap-3 mb-2">
-          <h3 className="text-lg font-semibold">{title}</h3>
+          <h3 className="text-heading-md">{title}</h3>
         </div>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">{description}</p>
@@ -104,7 +103,7 @@ function ImportCard({
           <ul className="space-y-2">
             {features.map((feature) => (
               <li key={feature} className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                <Check className="h-4 w-4 text-success flex-shrink-0" />
                 {feature}
               </li>
             ))}
@@ -167,17 +166,13 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
   const isDisabled = disabled || isExporting;
 
   return (
-    <Card
-      className={`bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 border-2 transition-all ${!isDisabled ? 'hover:border-green-400 dark:hover:border-green-600' : 'opacity-60'}`}
-    >
+    <Card className={`transition-colors ${!isDisabled ? 'hover:border-primary/50' : 'opacity-60'}`}>
       <CardContent className="pb-2 pt-6">
         <div className="flex items-center gap-3 mb-2">
-          <div className="bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 rounded-lg p-3">
+          <div className="rounded-lg bg-muted p-3 text-foreground">
             <Icon className="h-6 w-6" />
           </div>
-          <h3 className="text-lg font-semibold">
-            {t(`importExport.exportFormats.${format}.title`)}
-          </h3>
+          <h3 className="text-heading-md">{t(`importExport.exportFormats.${format}.title`)}</h3>
         </div>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -187,17 +182,13 @@ function ExportCard({ format, onExport, isExporting, disabled }: ExportCardProps
           <ul className="space-y-2">
             {features.map((feature) => (
               <li key={feature} className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                <Check className="h-4 w-4 text-success flex-shrink-0" />
                 {feature}
               </li>
             ))}
           </ul>
 
-          <Button
-            onClick={onExport}
-            disabled={isDisabled}
-            className="w-full bg-green-600 hover:bg-green-700"
-          >
+          <Button onClick={onExport} disabled={isDisabled} className="w-full">
             {isExporting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -338,18 +329,19 @@ export function ImportExportPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6">
-        <nav className="mb-2 flex items-center text-sm text-muted-foreground">
-          <Link to="/dashboard" className="hover:text-foreground">
-            {t('nav.dashboard', { ns: 'shell' })}
-          </Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{t('importExport.heading')}</span>
-        </nav>
-        <h1 className="text-2xl font-bold">{t('importExport.heading')}</h1>
-        <p className="text-muted-foreground">{t('importExport.intro')}</p>
-      </div>
+      <PageHeader
+        back={
+          <nav className="ml-1 flex items-center text-sm text-muted-foreground">
+            <Link to="/dashboard" className="hover:text-foreground">
+              {t('nav.dashboard', { ns: 'shell' })}
+            </Link>
+            <span className="mx-2">/</span>
+            <span className="text-foreground">{t('importExport.heading')}</span>
+          </nav>
+        }
+        title={t('importExport.heading')}
+        description={t('importExport.intro')}
+      />
 
       {/* Active Job Progress View */}
       {activeJob && (
@@ -394,11 +386,7 @@ export function ImportExportPage() {
 
               {/* Download button for completed exports */}
               {isActiveJobCompletedExport && (
-                <Button
-                  onClick={handleDownloadExport}
-                  disabled={isDownloading}
-                  className="bg-green-600 hover:bg-green-700"
-                >
+                <Button onClick={handleDownloadExport} disabled={isDownloading}>
                   {isDownloading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -426,7 +414,7 @@ export function ImportExportPage() {
       {/* Import Section - hidden only when job is in progress */}
       {!hasActiveJob && (
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">{t('importExport.importHeading')}</h2>
+          <h2 className="mb-4 text-heading-lg">{t('importExport.importHeading')}</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Nexorious JSON — separate, non-registry path */}
             <ImportCard
@@ -474,7 +462,7 @@ export function ImportExportPage() {
       {/* Export Section - hidden only when job is in progress */}
       {!hasActiveJob && (
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">{t('importExport.exportHeading')}</h2>
+          <h2 className="mb-4 text-heading-lg">{t('importExport.exportHeading')}</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <ExportCard
               format={ExportFormat.JSON}

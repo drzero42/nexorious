@@ -66,8 +66,8 @@ describe('NavLink', () => {
       atPath(pathname);
       render(<NavLink {...defaultProps} href={href} />);
       const link = screen.getByRole('link');
-      if (active) expect(link).toHaveClass('bg-primary');
-      else expect(link).not.toHaveClass('bg-primary');
+      if (active) expect(link).toHaveAttribute('aria-current', 'page');
+      else expect(link).not.toHaveAttribute('aria-current');
     });
   });
 
@@ -85,7 +85,8 @@ describe('NavLink', () => {
     atPath('/games');
     render(<NavLink {...defaultProps} />);
     const link = screen.getByRole('link');
-    expect(link).toHaveClass('bg-primary');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveClass('bg-sidebar-accent');
   });
 
   it('calls onNavigate when clicked', async () => {

@@ -4,12 +4,24 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGames } from '@/hooks';
 import { GameGrid } from '@/components/games';
-import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
+import { PageHeader, PageHeaderLinkAction } from '@/components/layout/page-header';
 
 export const Route = createFileRoute('/_authenticated/wishlist')({
   head: () => ({ meta: [{ title: i18n.t('wishlist.pageTitle', { ns: 'games' }) }] }),
   component: WishlistPage,
 });
+
+function WishlistAddAction() {
+  const { t } = useTranslation('games');
+  return (
+    <PageHeaderLinkAction
+      to="/games/add"
+      icon={<Plus className="h-4 w-4" />}
+      label={t('wishlist.addGame')}
+    />
+  );
+}
 
 function WishlistPageContent() {
   const { t } = useTranslation('games');
@@ -18,19 +30,11 @@ function WishlistPageContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">{t('wishlist.title')}</h1>
-          {data && (
-            <span className="text-muted-foreground">
-              {t('wishlist.count', { count: data.total })}
-            </span>
-          )}
-        </div>
-        <Button asChild>
-          <Link to="/games/add">{t('wishlist.addGame')}</Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={t('wishlist.title')}
+        count={data ? t('wishlist.count', { count: data.total }) : undefined}
+        actions={<WishlistAddAction />}
+      />
 
       {!isLoading && games.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
@@ -61,12 +65,7 @@ function WishlistPageLoading() {
   const { t } = useTranslation('games');
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t('wishlist.title')}</h1>
-        <Button asChild>
-          <Link to="/games/add">{t('wishlist.addGame')}</Link>
-        </Button>
-      </div>
+      <PageHeader title={t('wishlist.title')} actions={<WishlistAddAction />} />
       <div className="text-muted-foreground">{t('loading', { ns: 'common' })}</div>
     </div>
   );

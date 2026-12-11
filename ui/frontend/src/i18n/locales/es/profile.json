@@ -160,12 +160,10 @@
     }
   },
   "requirements": {
-    "username": "Requisitos del nombre de usuario",
     "usernameLength": "Entre 3 y 100 caracteres",
     "usernameCharacters": "Solo letras, números y guion bajo",
     "usernameNoSpaces": "Sin espacios ni caracteres especiales",
     "usernameUnique": "Debe ser único",
-    "password": "Requisitos de la contraseña",
     "passwordLength": "Mínimo 8 caracteres",
     "passwordUppercase": "Al menos una letra mayúscula",
     "passwordNumber": "Al menos un número",

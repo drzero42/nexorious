@@ -519,7 +519,7 @@ export function TagSelectorCompact({
           {selectedTags.length > 0 && (
             <div>
               <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
-                <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
+                <Check className="w-4 h-4 text-success" />
                 {t('tagSelector.selectedHeading', { count: selectedTags.length })}
               </h4>
               <div className="space-y-2">
@@ -576,7 +576,7 @@ function TagListItem({ tag, isSelected, disabled, onToggle }: TagListItemProps) 
       className={cn(
         'flex items-center gap-3 p-2 rounded-lg border transition-colors cursor-pointer',
         isSelected
-          ? 'bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-800'
+          ? 'bg-success-muted border-success/40'
           : 'bg-background border-border hover:bg-accent',
         disabled && 'opacity-50 cursor-not-allowed',
       )}

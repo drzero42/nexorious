@@ -18,9 +18,10 @@
   },
   "card": {
     "coverAlt": "Game cover",
-    "noCover": "No Cover",
     "wishlisted": "Wishlisted",
-    "select": "Select {{title}}"
+    "select": "Select {{title}}",
+    "favouriteName": "{{title}}, favourite",
+    "notRated": "Not rated"
   },
   "grid": {
     "empty": "No games found",
@@ -73,9 +74,7 @@
     "hoursUnit": "hrs"
   },
   "filters": {
-    "sortBy": "Sort by:",
     "sortByPlaceholder": "Sort by",
-    "filters": "Filters:",
     "searchPlaceholder": "Search games...",
     "playStatus": "Play Status",
     "ownershipPlaceholder": "Ownership",
@@ -85,7 +84,6 @@
     "lovedOnly": "Loved only",
     "notLoved": "Not loved",
     "platforms": "Platforms",
-    "moreFilters": "More filters",
     "storefronts": "Storefronts",
     "genres": "Genres",
     "gameModes": "Game Modes",
@@ -93,7 +91,11 @@
     "perspectives": "Perspectives",
     "tags": "Tags",
     "gridView": "Grid view",
-    "listView": "List view"
+    "listView": "List view",
+    "button": "Filters",
+    "buttonCount": "Filters ({{count}})",
+    "removeChip": "Remove filter: {{name}}",
+    "clearAll": "Clear all"
   },
   "igdbSearch": {
     "coverAlt": "{{title}} cover",
@@ -136,18 +138,6 @@
     "notesPlaceholder": "Add your personal notes about this game..."
   },
   "dashboard": {
-    "statusDescription": {
-      "not_started": "Games waiting to be played",
-      "in_progress": "Currently playing",
-      "completed": "Main story finished",
-      "mastered": "Main story and all side quests finished",
-      "dominated": "Everything done, including all trophies/achievements (100%)",
-      "shelved": "On hold for later",
-      "dropped": "No longer playing",
-      "replay": "Want to replay"
-    },
-    "statusCount_one": "({{count}} game)",
-    "statusCount_other": "({{count}} games)",
     "percent": "{{value}}%",
     "totalGames": "Total Games",
     "completionRate": "Completion Rate",
@@ -155,25 +145,9 @@
     "activeGames": "Active Games",
     "pileOfShame": "Pile of Shame",
     "progressBreakdown": "Progress Breakdown",
-    "completionJourney": "Completion Journey",
-    "journey": {
-      "not_started_one": "{{count}} game waiting",
-      "not_started_other": "{{count}} games waiting",
-      "in_progress_one": "{{count}} game active",
-      "in_progress_other": "{{count}} games active",
-      "completed_one": "{{count}} main story finished",
-      "completed_other": "{{count}} main stories finished",
-      "mastered_one": "{{count}} game fully explored",
-      "mastered_other": "{{count}} games fully explored",
-      "dominated_one": "{{count}} game at 100%",
-      "dominated_other": "{{count}} games at 100%"
-    },
-    "timeInvestment": "Time Investment",
-    "totalHoursPlayed": "Total Hours Played",
     "averageHoursPerGame": "Average Hours per Game",
     "averageCompletionTime": "Average Completion Time",
     "currentlyPlaying": "Currently Playing",
-    "unknownPlatform": "Unknown Platform",
     "pageTitle": "Dashboard | Nexorious",
     "title": "Dashboard",
     "subtitle": "Your gaming statistics and insights",
@@ -188,8 +162,10 @@
     "notAvailable": "N/A",
     "averageHoursValue": "{{hours}}h",
     "gamesFinished": "Games Finished",
-    "morePlatforms_one": "+{{count}} more",
-    "morePlatforms_other": "+{{count}} more"
+    "statusBarLabel": "Games by status: {{list}}",
+    "statusBarItem": "{{status}} {{count}}",
+    "statusShare_one": "{{count}} game, {{percent}}%",
+    "statusShare_other": "{{count}} games, {{percent}}%"
   },
   "returnLabel": {
     "games": "Games",
@@ -266,7 +242,8 @@
     "rating": "Rating",
     "hoursPlayed": "Hours Played",
     "tags": "Tags",
-    "personalNotes": "Personal Notes"
+    "personalNotes": "Personal Notes",
+    "about": "About"
   },
   "confirm": {
     "main": "Main:",

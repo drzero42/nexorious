@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { ThemeSync } from '@/components/theme/theme-sync';
 import { LanguageSync } from '@/i18n/language-sync';
@@ -25,6 +26,20 @@ function useWatchLibraryJobs() {
 // The markup the warning banners' catalog text may use.
 const bannerMarkup = { strong: <strong />, code: <code className="font-mono" /> };
 
+// A warning strip across the top of the page, in the warning tokens (the same
+// palette as `Alert variant="warning"`); its text wraps on narrow screens.
+function ShellBanner({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 border-b border-warning/40 bg-warning-muted px-4 py-3 text-sm text-foreground sm:px-6"
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+      <p className="min-w-0 break-words">{children}</p>
+    </div>
+  );
+}
+
 /**
  * The signed-in app shell: navigation, warning banners and the page. The page
  * is the matched child route, or `children` where the router renders one
@@ -46,28 +61,19 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
       <div className="flex h-screen flex-col md:flex-row">
         <MobileNav />
         <Sidebar />
-        <div className="flex-1 flex flex-col md:ml-64 min-h-0 min-w-0">
+        <div className="flex-1 flex flex-col md:ml-[72px] lg:ml-64 min-h-0 min-w-0">
           {health?.igdb_status === 'not_configured' && (
-            <div
-              role="alert"
-              className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
-            >
+            <ShellBanner>
               <Trans t={t} i18nKey="banners.igdbNotConfigured" components={bannerMarkup} />
-            </div>
+            </ShellBanner>
           )}
           {health?.igdb_status === 'invalid_credentials' && (
-            <div
-              role="alert"
-              className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
-            >
+            <ShellBanner>
               <Trans t={t} i18nKey="banners.igdbInvalidCredentials" components={bannerMarkup} />
-            </div>
+            </ShellBanner>
           )}
           {privilegedDbRole && (
-            <div
-              role="alert"
-              className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
-            >
+            <ShellBanner>
               <Trans
                 t={t}
                 i18nKey="banners.dbRolePrivileged"
@@ -84,13 +90,10 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
                   ),
                 }}
               />
-            </div>
+            </ShellBanner>
           )}
           {pgClientUnavailable && (
-            <div
-              role="alert"
-              className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
-            >
+            <ShellBanner>
               <Trans
                 t={t}
                 i18nKey="banners.pgClientUnavailable"
@@ -111,7 +114,7 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
                   ),
                 }}
               />
-            </div>
+            </ShellBanner>
           )}
           <main className="flex-1 p-6 overflow-auto min-h-0 min-w-0">{children ?? <Outlet />}</main>
         </div>

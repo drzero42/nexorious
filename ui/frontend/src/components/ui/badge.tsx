@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-xs font-medium tabular-nums transition-colors',
   {
     variants: {
       variant: {
@@ -14,9 +14,7 @@ const badgeVariants = cva(
         destructive:
           'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline: 'text-foreground',
-        // Muted text darkened in the light theme: --muted-foreground on
-        // --muted measures 4.39:1, short of WCAG AA for text this small.
-        muted: 'bg-muted text-zinc-600 dark:text-muted-foreground',
+        muted: 'border-transparent bg-muted text-muted-foreground',
       },
     },
     defaultVariants: {

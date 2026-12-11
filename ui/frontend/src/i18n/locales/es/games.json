@@ -20,9 +20,10 @@
   },
   "card": {
     "coverAlt": "Portada del juego",
-    "noCover": "Sin portada",
     "wishlisted": "En la lista de deseos",
-    "select": "Seleccionar {{title}}"
+    "select": "Seleccionar {{title}}",
+    "favouriteName": "{{title}}, favorito",
+    "notRated": "Sin valorar"
   },
   "grid": {
     "empty": "No se encontraron juegos",
@@ -81,9 +82,7 @@
     "hoursUnit": "h"
   },
   "filters": {
-    "sortBy": "Ordenar por:",
     "sortByPlaceholder": "Ordenar por",
-    "filters": "Filtros:",
     "searchPlaceholder": "Buscar juegos...",
     "playStatus": "Estado de juego",
     "ownershipPlaceholder": "Propiedad",
@@ -93,7 +92,6 @@
     "lovedOnly": "Solo favoritos",
     "notLoved": "No favoritos",
     "platforms": "Plataformas",
-    "moreFilters": "Más filtros",
     "storefronts": "Tiendas",
     "genres": "Géneros",
     "gameModes": "Modos de juego",
@@ -101,7 +99,11 @@
     "perspectives": "Perspectivas",
     "tags": "Etiquetas",
     "gridView": "Vista de cuadrícula",
-    "listView": "Vista de lista"
+    "listView": "Vista de lista",
+    "button": "Filtros",
+    "buttonCount": "Filtros ({{count}})",
+    "removeChip": "Quitar filtro: {{name}}",
+    "clearAll": "Borrar todo"
   },
   "igdbSearch": {
     "coverAlt": "Portada de {{title}}",
@@ -146,19 +148,6 @@
     "notesPlaceholder": "Añade tus notas personales sobre este juego..."
   },
   "dashboard": {
-    "statusDescription": {
-      "not_started": "Juegos a la espera de jugarse",
-      "in_progress": "Jugando ahora",
-      "completed": "Historia principal terminada",
-      "mastered": "Historia principal y todas las misiones secundarias terminadas",
-      "dominated": "Todo hecho, incluidos todos los trofeos/logros (100 %)",
-      "shelved": "En pausa para más adelante",
-      "dropped": "Ya no se juega",
-      "replay": "Quiero volver a jugarlo"
-    },
-    "statusCount_one": "({{count}} juego)",
-    "statusCount_many": "({{count}} juegos)",
-    "statusCount_other": "({{count}} juegos)",
     "percent": "{{value}} %",
     "totalGames": "Total de juegos",
     "completionRate": "Tasa de finalización",
@@ -166,30 +155,9 @@
     "activeGames": "Juegos activos",
     "pileOfShame": "Pila de la vergüenza",
     "progressBreakdown": "Desglose del progreso",
-    "completionJourney": "Recorrido de finalización",
-    "journey": {
-      "not_started_one": "{{count}} juego en espera",
-      "not_started_many": "{{count}} juegos en espera",
-      "not_started_other": "{{count}} juegos en espera",
-      "in_progress_one": "{{count}} juego activo",
-      "in_progress_many": "{{count}} juegos activos",
-      "in_progress_other": "{{count}} juegos activos",
-      "completed_one": "{{count}} historia principal terminada",
-      "completed_many": "{{count}} historias principales terminadas",
-      "completed_other": "{{count}} historias principales terminadas",
-      "mastered_one": "{{count}} juego explorado por completo",
-      "mastered_many": "{{count}} juegos explorados por completo",
-      "mastered_other": "{{count}} juegos explorados por completo",
-      "dominated_one": "{{count}} juego al 100 %",
-      "dominated_many": "{{count}} juegos al 100 %",
-      "dominated_other": "{{count}} juegos al 100 %"
-    },
-    "timeInvestment": "Tiempo invertido",
-    "totalHoursPlayed": "Total de horas jugadas",
     "averageHoursPerGame": "Media de horas por juego",
     "averageCompletionTime": "Tiempo medio para completar",
     "currentlyPlaying": "Jugando ahora",
-    "unknownPlatform": "Plataforma desconocida",
     "pageTitle": "Panel | Nexorious",
     "title": "Panel",
     "subtitle": "Tus estadísticas y datos de juego",
@@ -204,9 +172,11 @@
     "notAvailable": "N/D",
     "averageHoursValue": "{{hours}} h",
     "gamesFinished": "Juegos terminados",
-    "morePlatforms_one": "+{{count}} más",
-    "morePlatforms_many": "+{{count}} más",
-    "morePlatforms_other": "+{{count}} más"
+    "statusBarLabel": "Juegos por estado: {{list}}",
+    "statusBarItem": "{{status}} {{count}}",
+    "statusShare_one": "{{count}} juego, {{percent}} %",
+    "statusShare_many": "{{count}} juegos, {{percent}} %",
+    "statusShare_other": "{{count}} juegos, {{percent}} %"
   },
   "returnLabel": {
     "games": "Juegos",
@@ -285,7 +255,8 @@
     "rating": "Valoración",
     "hoursPlayed": "Horas jugadas",
     "tags": "Etiquetas",
-    "personalNotes": "Notas personales"
+    "personalNotes": "Notas personales",
+    "about": "Acerca del juego"
   },
   "confirm": {
     "main": "Principal:",

@@ -25,7 +25,7 @@ export function MobileNav() {
   };
 
   return (
-    <div className="flex md:hidden items-center justify-between p-4 border-b bg-card">
+    <div className="dark flex md:hidden items-center justify-between border-b border-sidebar-border bg-sidebar px-3 py-2 text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
       {/* Hamburger and Logo */}
       <div className="flex items-center gap-3">
         <Sheet open={open} onOpenChange={setOpen}>
@@ -35,8 +35,11 @@ export function MobileNav() {
               <span className="sr-only">{t('mobileNav.toggleMenu')}</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="flex w-72 flex-col gap-0 p-0">
-            <SheetHeader className="p-4 border-b">
+          <SheetContent
+            side="left"
+            className="dark flex w-72 flex-col gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!"
+          >
+            <SheetHeader className="p-4">
               <SheetTitle>
                 <Link to="/games" onClick={handleNavigate} className="flex items-center gap-2">
                   <img src="/logo.svg" alt="" className="h-7 w-7" />
@@ -45,7 +48,7 @@ export function MobileNav() {
               </SheetTitle>
             </SheetHeader>
 
-            <nav className="min-h-0 flex-1 p-4 overflow-y-auto">
+            <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
               {/* Main navigation items */}
               <ul className="space-y-1">
                 {mainItems.map((item) => (
@@ -67,8 +70,8 @@ export function MobileNav() {
               )}
 
               {/* Account section */}
-              <div className="mt-6 pt-4 border-t">
-                <p className="px-3 mb-2 text-xs font-semibold uppercase text-muted-foreground">
+              <div className="mt-6 border-t border-sidebar-border pt-4">
+                <p className="mb-2 px-3 text-sm font-medium text-sidebar-muted-foreground">
                   {t('account.heading')}
                 </p>
                 <ul className="space-y-1">
@@ -76,7 +79,7 @@ export function MobileNav() {
                     <Link
                       to="/profile"
                       onClick={handleNavigate}
-                      className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-muted transition-colors"
+                      className="flex h-9 items-center gap-2 rounded-md px-3 text-sm transition-colors hover:bg-sidebar-accent/70"
                     >
                       <Avatar className="h-6 w-6">
                         <AvatarFallback className="text-xs">
@@ -89,7 +92,7 @@ export function MobileNav() {
                   <li>
                     <button
                       onClick={handleLogout}
-                      className="flex w-full items-center gap-2 px-3 py-2 rounded-md hover:bg-muted transition-colors text-left"
+                      className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-left text-sm transition-colors hover:bg-sidebar-accent/70"
                     >
                       <LogOut className="h-4 w-4" />
                       <span>{t('account.signOut')}</span>
@@ -101,7 +104,7 @@ export function MobileNav() {
           </SheetContent>
         </Sheet>
 
-        <Link to="/games" className="flex items-center gap-2 font-bold text-lg">
+        <Link to="/games" className="flex items-center gap-2 rounded-md text-base font-semibold">
           <img src="/logo.svg" alt="" className="h-7 w-7" />
           {t('appName')}
         </Link>

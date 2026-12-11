@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/page-header';
 import { IGDBSearch } from '@/components/games/igdb-search';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useHealthStatus } from '@/hooks/use-health-status';
@@ -50,18 +51,18 @@ export function AddGamePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" asChild>
-          <Link to="/games">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">{t('add.backToLibrary')}</span>
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">{t('add.title')}</h1>
-          <p className="text-muted-foreground">{t('add.subtitle')}</p>
-        </div>
-      </div>
+      <PageHeader
+        back={
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/games">
+              <ArrowLeft className="h-4 w-4" />
+              {t('add.backToLibrary')}
+            </Link>
+          </Button>
+        }
+        title={t('add.title')}
+        description={t('add.subtitle')}
+      />
 
       <div className="max-w-2xl">
         {igdbUnavailable ? (

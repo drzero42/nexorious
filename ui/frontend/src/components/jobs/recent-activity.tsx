@@ -119,12 +119,12 @@ function ChangeBreakdown({ job }: { job: RecentJobDetail }) {
       <ChangeList
         items={job.addedItems}
         label={t('jobs.recentActivity.added')}
-        icon={<CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />}
+        icon={<CheckCircle className="h-4 w-4 text-success" />}
       />
       <ChangeList
         items={job.updatedItems}
         label={t('jobs.recentActivity.updated')}
-        icon={<RefreshCw className="h-4 w-4 text-blue-500" />}
+        icon={<RefreshCw className="h-4 w-4 text-info" />}
       />
       <ChangeList
         items={job.removedItems}
@@ -134,7 +134,7 @@ function ChangeBreakdown({ job }: { job: RecentJobDetail }) {
       <ChangeList
         items={job.statusChangedItems}
         label={t('jobs.recentActivity.statusChanged')}
-        icon={<ArrowRight className="h-4 w-4 text-blue-500" />}
+        icon={<ArrowRight className="h-4 w-4 text-info" />}
       />
       <ChangeList
         items={job.alreadyInLibraryItems}
@@ -170,7 +170,6 @@ function ExportDownloadButton({ jobId }: { jobId: string }) {
       }
       disabled={isPending}
       size="sm"
-      className="bg-green-600 hover:bg-green-700"
     >
       {isPending ? (
         <>
@@ -226,16 +225,16 @@ function JobActivityItem({
                 {job.jobType === JobType.EXPORT ? (
                   // Export jobs create no job_items, so a "completed" count is
                   // always 0; show the number of games exported instead.
-                  <span className="text-green-600 dark:text-green-400">
+                  <span className="text-success">
                     {t('jobs.recentActivity.games', { count: job.totalItems })}
                   </span>
                 ) : (
                   <>
-                    <span className="text-green-600 dark:text-green-400">
+                    <span className="text-success">
                       {t('jobs.recentActivity.completed', { count: job.completedCount })}
                     </span>
                     {job.failedCount > 0 && (
-                      <span className="text-red-600 dark:text-red-400">
+                      <span className="text-destructive">
                         {t('jobs.recentActivity.failed', { count: job.failedCount })}
                       </span>
                     )}
@@ -256,7 +255,7 @@ function JobActivityItem({
         <CollapsibleContent>
           <div className="border-t p-3 bg-muted/30">
             {job.errorMessage && (
-              <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive mb-3">
+              <div className="rounded-md bg-destructive-muted p-3 text-sm text-destructive mb-3">
                 {failureText(job)}
               </div>
             )}

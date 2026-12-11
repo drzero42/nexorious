@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlatformSelectorCompact } from '@/components/ui/platform-selector';
@@ -271,7 +272,7 @@ function PlatformSelectionSection({
       <CardContent className="space-y-6">
         {/* IGDB Platforms - Available for this game */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
+          <div className="flex items-center gap-2 text-sm font-medium text-success">
             <Gamepad2 className="h-4 w-4" />
             <span>{t('confirm.availableOn')}</span>
           </div>
@@ -449,10 +450,11 @@ function ConfirmPageSkeleton() {
 function ErrorState({ message, onBack }: { message: string; onBack: () => void }) {
   const { t } = useTranslation('games');
   return (
-    <div className="text-center py-12">
-      <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title={t('confirm.title')} />
+      <div className="mx-auto max-w-md py-12 text-center">
         <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
-        <h3 className="mt-4 text-lg font-medium">{t('confirm.loadFailedTitle')}</h3>
+        <h2 className="mt-4 text-lg font-medium">{t('confirm.loadFailedTitle')}</h2>
         <p className="mt-2 text-sm text-muted-foreground">{message}</p>
         <div className="mt-6">
           <Button onClick={onBack}>
@@ -611,22 +613,20 @@ function GameConfirmPage() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       {/* Page header with back button */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" asChild>
-          <Link to="/games/add">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">{t('confirm.backToSearchLabel')}</span>
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">{t('confirm.title')}</h1>
-          <p className="text-muted-foreground">
-            {destination === 'library'
-              ? t('confirm.subtitleLibrary')
-              : t('confirm.subtitleWishlist')}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        back={
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/games/add">
+              <ArrowLeft className="h-4 w-4" />
+              {t('confirm.backToSearchLabel')}
+            </Link>
+          </Button>
+        }
+        title={t('confirm.title')}
+        description={
+          destination === 'library' ? t('confirm.subtitleLibrary') : t('confirm.subtitleWishlist')
+        }
+      />
 
       {/* Game Preview Card */}
       <GamePreviewCard game={resolvedGame} />

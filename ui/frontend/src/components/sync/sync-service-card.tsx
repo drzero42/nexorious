@@ -87,10 +87,7 @@ export function SyncServiceCard({
             ) : credentialsError ? (
               <Badge variant="destructive">{t('serviceCard.credentialsError')}</Badge>
             ) : config.connected ? (
-              <Badge
-                variant="outline"
-                className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-              >
+              <Badge variant="outline" className="border-success/40 bg-success-muted text-success">
                 {t('connection.connected')}
               </Badge>
             ) : (

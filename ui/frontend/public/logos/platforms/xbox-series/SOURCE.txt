@@ -15,3 +15,5 @@ Files:
 - xbox-series.svg: Original Xbox Series logo
 - xbox-series-icon-light.svg: Light variant (black) for light backgrounds
 - xbox-series-icon-dark.svg: Dark variant (white) for dark backgrounds
+Modified 2026-12-11: the light and dark variants add a 7-unit stroke to every
+path so the 1-unit outlines stay visible at 16-24px (WCAG 1.4.11).

@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -64,17 +65,11 @@ function UserStatusBadges({ user }: { user: AdminUser }) {
   const { t } = useTranslation('admin');
   return (
     <div className="flex flex-wrap gap-1">
-      {user.isAdmin && (
-        <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50">
-          {t('role.admin')}
-        </Badge>
-      )}
+      {user.isAdmin && <Badge variant="secondary">{t('role.admin')}</Badge>}
       {!user.isActive ? (
         <Badge variant="destructive">{t('role.inactive')}</Badge>
       ) : !user.isAdmin ? (
-        <Badge className="bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50">
-          {t('role.user')}
-        </Badge>
+        <Badge variant="outline">{t('role.user')}</Badge>
       ) : null}
     </div>
   );
@@ -321,27 +316,27 @@ function EditUserPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" asChild>
-          <Link to="/admin/users" aria-label={t('backToUsersLabel')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">
-            {user ? t('editUser.title', { username: user.username }) : t('editUser.notFound')}
-          </h1>
-          {user && (
-            <p className="text-muted-foreground">
+      <PageHeader
+        back={
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/admin/users">
+              <ArrowLeft className="h-4 w-4" />
+              {t('backToUsersLabel')}
+            </Link>
+          </Button>
+        }
+        title={user ? t('editUser.title', { username: user.username }) : t('editUser.notFound')}
+        description={
+          user && (
+            <>
               {t('editUser.idAndCreated', { id: user.id, date: formatDateTime(user.createdAt) })}
               {isEditingSelf && (
                 <span className="ml-2 text-primary font-medium">{t('editUser.thisIsYou')}</span>
               )}
-            </p>
-          )}
-        </div>
-      </div>
+            </>
+          )
+        }
+      />
 
       {/* Error Alert */}
       {error && (
@@ -360,7 +355,7 @@ function EditUserPage() {
 
       {/* Success Alert */}
       {successKey && (
-        <Alert className="border-green-500 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/30 dark:text-green-300">
+        <Alert variant="success">
           <Check className="h-4 w-4" />
           <AlertDescription>{t(successKey)}</AlertDescription>
         </Alert>
@@ -471,7 +466,7 @@ function EditUserPage() {
             <CardContent className="space-y-6">
               {/* Password Reset */}
               <div className="border rounded-lg p-4">
-                <h4 className="font-medium mb-2">{t('editUser.resetPassword')}</h4>
+                <h2 className="font-medium mb-2">{t('editUser.resetPassword')}</h2>
                 <p className="text-sm text-muted-foreground mb-4">
                   {t('editUser.resetPasswordHint')}
                 </p>
@@ -552,8 +547,10 @@ function EditUserPage() {
               {/* Delete User */}
               {!isEditingSelf && (
                 <div className="border border-destructive/50 rounded-lg p-4">
-                  <h4 className="font-medium text-destructive mb-2">{t('editUser.deleteUser')}</h4>
-                  <p className="text-sm text-destructive/80 mb-4">{t('editUser.deleteUserHint')}</p>
+                  <h2 className="font-medium text-destructive mb-2">{t('editUser.deleteUser')}</h2>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    {t('editUser.deleteUserHint')}
+                  </p>
                   <Button variant="destructive" onClick={startDeletion} disabled={isSaving}>
                     <Trash2 className="mr-2 h-4 w-4" />
                     {t('editUser.deleteUser')}
@@ -568,7 +565,7 @@ function EditUserPage() {
         <Card className="max-w-md">
           <CardContent className="pt-6">
             <div className="text-center py-12">
-              <h3 className="text-lg font-medium mb-2">{t('editUser.notFound')}</h3>
+              <h2 className="text-lg font-medium mb-2">{t('editUser.notFound')}</h2>
               <p className="text-muted-foreground mb-4">
                 {t('editUser.notFoundDetail', { id: userId })}
               </p>
@@ -599,51 +596,51 @@ function EditUserPage() {
                     ) : deletionImpact ? (
                       <>
                         <p>{t('editUser.deleteIntro')}</p>
-                        <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 space-y-2 text-sm">
+                        <div className="bg-destructive-muted border border-destructive/40 rounded-md p-4 space-y-2 text-sm text-foreground">
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.games')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_games}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.tags')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_tags}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.importJobs')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_import_jobs}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.exportJobs')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_export_jobs}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.syncJobs')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_sync_jobs}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.syncConfigs')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_sync_configs}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>{t('editUser.impact.sessions')}</span>
-                            <span className="font-medium text-destructive">
+                            <span className="font-medium text-destructive tabular-nums">
                               {deletionImpact.total_sessions}
                             </span>
                           </div>
                         </div>
-                        <Alert>
+                        <Alert variant="warning">
                           <AlertTriangle className="h-4 w-4" />
                           <AlertDescription>{t('editUser.impact.warning')}</AlertDescription>
                         </Alert>
@@ -657,7 +654,7 @@ function EditUserPage() {
                   {t('cancel', { ns: 'common' })}
                 </AlertDialogCancel>
                 <Button
-                  variant="destructive"
+                  variant="destructive-solid"
                   onClick={() => setDeletionStep(2)}
                   disabled={isDeletionImpactLoading || !deletionImpact}
                 >
@@ -698,7 +695,7 @@ function EditUserPage() {
                 <AlertDialogAction
                   onClick={confirmDeletion}
                   disabled={isSaving || usernameConfirmation !== user?.username}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  variant="destructive-solid"
                 >
                   {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {t('editUser.deleteUser')}

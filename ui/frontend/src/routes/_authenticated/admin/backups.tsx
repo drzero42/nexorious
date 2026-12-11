@@ -3,6 +3,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PageHeader } from '@/components/layout/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -122,7 +124,7 @@ function BackupTypeBadge({ type }: { type: string }) {
       return <Badge variant="secondary">{label}</Badge>;
     case 'pre_restore':
       return (
-        <Badge variant="outline" className="border-orange-500 text-orange-600 dark:text-orange-400">
+        <Badge variant="outline" className="border-warning text-warning">
           {label}
         </Badge>
       );
@@ -399,22 +401,23 @@ export function BackupPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="border-b pb-5">
-        <nav className="mb-2 flex items-center text-sm text-muted-foreground">
-          <Link to="/dashboard" className="hover:text-foreground">
-            {t('breadcrumb.dashboard')}
-          </Link>
-          <span className="mx-2">/</span>
-          <Link to="/admin" className="hover:text-foreground">
-            {t('breadcrumb.admin')}
-          </Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{t('backups.title')}</span>
-        </nav>
-        <h1 className="text-3xl font-bold">{t('backups.title')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('backups.subtitle')}</p>
-      </div>
+      <PageHeader
+        back={
+          <nav className="ml-1 flex items-center text-sm text-muted-foreground">
+            <Link to="/dashboard" className="hover:text-foreground">
+              {t('breadcrumb.dashboard')}
+            </Link>
+            <span className="mx-2">/</span>
+            <Link to="/admin" className="hover:text-foreground">
+              {t('breadcrumb.admin')}
+            </Link>
+            <span className="mx-2">/</span>
+            <span className="text-foreground">{t('backups.title')}</span>
+          </nav>
+        }
+        title={t('backups.title')}
+        description={t('backups.subtitle')}
+      />
 
       {/* Configuration and Actions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -682,7 +685,7 @@ export function BackupPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-orange-500" />
+              <AlertTriangle className="h-5 w-5 text-warning" />
               {t('backups.restoreTitle')}
             </DialogTitle>
             <DialogDescription>{t('backups.restoreDescription')}</DialogDescription>
@@ -719,15 +722,18 @@ export function BackupPage() {
                   />
                 </p>
               </div>
-              <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200">
-                <p className="font-medium">{t('backups.warning')}</p>
-                <ul className="mt-1 list-inside list-disc">
-                  <li>{t('backups.warnings.replaced')}</li>
-                  <li>{t('backups.warnings.preRestore')}</li>
-                  <li>{t('backups.warnings.cancelled')}</li>
-                  <li>{t('backups.warnings.restart')}</li>
-                </ul>
-              </div>
+              <Alert variant="warning">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>{t('backups.warning')}</AlertTitle>
+                <AlertDescription>
+                  <ul className="list-inside list-disc">
+                    <li>{t('backups.warnings.replaced')}</li>
+                    <li>{t('backups.warnings.preRestore')}</li>
+                    <li>{t('backups.warnings.cancelled')}</li>
+                    <li>{t('backups.warnings.restart')}</li>
+                  </ul>
+                </AlertDescription>
+              </Alert>
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id="restore-confirm"
@@ -745,7 +751,7 @@ export function BackupPage() {
               {t('cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               onClick={handleRestore}
               disabled={!restoreConfirmed || isRestoring}
             >
@@ -810,16 +816,19 @@ export function BackupPage() {
                     />
                   </p>
                 </div>
-                <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200">
-                  <p className="font-medium">{t('backups.warning')}</p>
-                  <ul className="mt-1 list-inside list-disc">
-                    <li>{t('backups.warnings.replaced')}</li>
-                    <li>{t('backups.warnings.preRestore')}</li>
-                    <li>{t('backups.warnings.validated')}</li>
-                    <li>{t('backups.warnings.cancelled')}</li>
-                    <li>{t('backups.warnings.restart')}</li>
-                  </ul>
-                </div>
+                <Alert variant="warning">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTitle>{t('backups.warning')}</AlertTitle>
+                  <AlertDescription>
+                    <ul className="list-inside list-disc">
+                      <li>{t('backups.warnings.replaced')}</li>
+                      <li>{t('backups.warnings.preRestore')}</li>
+                      <li>{t('backups.warnings.validated')}</li>
+                      <li>{t('backups.warnings.cancelled')}</li>
+                      <li>{t('backups.warnings.restart')}</li>
+                    </ul>
+                  </AlertDescription>
+                </Alert>
                 <div className="flex items-center space-x-2">
                   <Checkbox
                     id="upload-confirm"
@@ -838,7 +847,7 @@ export function BackupPage() {
               {t('cancel', { ns: 'common' })}
             </Button>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               onClick={handleUploadRestore}
               disabled={!uploadFile || !uploadConfirmed || isRestoring}
             >
@@ -894,10 +903,7 @@ export function BackupPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+            <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
               {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>

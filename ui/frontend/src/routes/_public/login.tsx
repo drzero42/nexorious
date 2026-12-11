@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/providers';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -62,9 +62,9 @@ function LoginPage() {
 
   return (
     <Card className="w-full max-w-sm">
-      <CardHeader className="space-y-2 text-center">
-        <img src="/logo.svg" alt="" className="mx-auto h-14 w-14" />
-        <CardTitle className="text-2xl font-bold">{t('appName')}</CardTitle>
+      <CardHeader className="items-center space-y-2 text-center">
+        <img src="/logo.svg" alt="" className="h-14 w-14" />
+        <h1 className="text-heading-xl">{t('appName')}</h1>
         <CardDescription>{t('login.description')}</CardDescription>
       </CardHeader>
       <CardContent>

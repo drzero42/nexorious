@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StatusLabel } from '@/components/games/status-label';
+import { statusColor } from '@/lib/play-status';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -50,7 +52,7 @@ import {
   formatPlatformLabel,
   resolveImageUrl,
 } from '@/lib/game-utils';
-import { OwnershipStatus, type PlayStatus } from '@/types';
+import { OwnershipStatus } from '@/types';
 import { PlatformSelector, type PlatformSelection } from '@/components/ui/platform-selector';
 import { TagBadge } from '@/components/ui/tag-selector';
 import {
@@ -72,21 +74,6 @@ export const Route = createFileRoute('/_authenticated/games/$id/')({
 // Deal sites' names: proper nouns, not translated.
 const ITAD_NAME = 'IsThereAnyDeal';
 const PSPRICES_NAME = 'PSprices';
-
-// Get status color classes
-function getStatusColor(status: PlayStatus): string {
-  const colors: Record<PlayStatus, string> = {
-    not_started: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
-    in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
-    completed: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
-    mastered: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200',
-    dominated: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200',
-    shelved: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200',
-    dropped: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
-    replay: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200',
-  };
-  return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200';
-}
 
 // ============================================================================
 // Move to Library dialog
@@ -208,7 +195,7 @@ function MoveToLibraryDialog({
 
 export function GameDetailPage() {
   const { t } = useTranslation('games');
-  const { playStatusLabel, ownershipStatusLabel } = useStatusLabels();
+  const { ownershipStatusLabel } = useStatusLabels();
   const { id: gameId } = Route.useParams();
   const navigate = useNavigate();
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
@@ -234,7 +221,7 @@ export function GameDetailPage() {
     return (
       <div className="text-center py-12">
         <div className="mx-auto max-w-md">
-          <h3 className="mt-4 text-lg font-medium">{t('notFound.title')}</h3>
+          <h1 className="mt-4 text-heading-lg">{t('notFound.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
             <Button onClick={() => navigateToGameReturn(navigate)}>
@@ -248,450 +235,521 @@ export function GameDetailPage() {
   }
 
   const dealLinks = buildDealLinks(game.game.title, settings?.dealRegion ?? 'us');
+  const coverUrl = game.game.cover_art_url ? resolveImageUrl(game.game.cover_art_url) : null;
+
+  const hasTtb = Boolean(
+    game.game.howlongtobeat_main ||
+    game.game.howlongtobeat_extra ||
+    game.game.howlongtobeat_completionist,
+  );
+  const hasLeftColumn = Boolean(game.game.description) || hasTtb;
+
+  const aboutItems: { key: string; label: string; value: React.ReactNode }[] = [];
+  if (game.game.publisher) {
+    aboutItems.push({
+      key: 'publisher',
+      label: t('detail.publisher'),
+      value: game.game.publisher,
+    });
+  }
+  if (game.game.genre) {
+    aboutItems.push({ key: 'genre', label: t('detail.genre'), value: game.game.genre });
+  }
+  if (game.game.release_date) {
+    aboutItems.push({
+      key: 'releaseDate',
+      label: t('detail.releaseDate'),
+      value: formatDate(game.game.release_date),
+    });
+  }
+  if (game.game.game_modes) {
+    aboutItems.push({
+      key: 'gameModes',
+      label: t('detail.gameModes'),
+      value: game.game.game_modes,
+    });
+  }
+  if (game.game.themes) {
+    aboutItems.push({ key: 'themes', label: t('detail.themes'), value: game.game.themes });
+  }
+  if (game.game.player_perspectives) {
+    aboutItems.push({
+      key: 'perspectives',
+      label: t('detail.perspectives'),
+      value: game.game.player_perspectives,
+    });
+  }
+  if (game.game.igdb_slug) {
+    aboutItems.push({
+      key: 'igdb',
+      label: t('detail.igdb'),
+      value: (
+        <a
+          href={`https://www.igdb.com/games/${game.game.igdb_slug}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+        >
+          {t('detail.view')}
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+      ),
+    });
+  }
+
+  const descriptionPanel = game.game.description && (
+    <Card>
+      <CardHeader>
+        <h2 className="text-heading-md">{t('detail.description')}</h2>
+      </CardHeader>
+      <CardContent>
+        <p className="max-w-[70ch] text-sm leading-relaxed whitespace-pre-line">
+          {game.game.description}
+        </p>
+      </CardContent>
+    </Card>
+  );
+
+  const ttbPanel = hasTtb && (
+    <Card>
+      <CardHeader>
+        <h2 className="text-heading-md">{t('detail.howLongToBeat')}</h2>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-3 gap-2">
+          {game.game.howlongtobeat_main && (
+            <div className="rounded-md bg-muted p-3 text-center">
+              <dt className="text-caption text-muted-foreground">{t('detail.mainStory')}</dt>
+              <dd className="mt-1 text-heading-lg tabular-nums">
+                {formatTtb(game.game.howlongtobeat_main)}
+              </dd>
+            </div>
+          )}
+          {game.game.howlongtobeat_extra && (
+            <div className="rounded-md bg-muted p-3 text-center">
+              <dt className="text-caption text-muted-foreground">{t('detail.mainExtra')}</dt>
+              <dd className="mt-1 text-heading-lg tabular-nums">
+                {formatTtb(game.game.howlongtobeat_extra)}
+              </dd>
+            </div>
+          )}
+          {game.game.howlongtobeat_completionist && (
+            <div className="rounded-md bg-muted p-3 text-center">
+              <dt className="text-caption text-muted-foreground">{t('detail.completionist')}</dt>
+              <dd className="mt-1 text-heading-lg tabular-nums">
+                {formatTtb(game.game.howlongtobeat_completionist)}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+
+  const yourInformationPanel = (
+    <Card>
+      <CardHeader>
+        <h2 className="text-heading-md">{t('detail.yourInformation')}</h2>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl className="divide-y divide-border text-sm">
+          <div className="flex items-center justify-between gap-4 pb-2">
+            <dt className="text-muted-foreground">{t('detail.status')}</dt>
+            <dd>
+              <StatusLabel status={game.play_status} />
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-muted-foreground">{t('detail.rating')}</dt>
+            <dd>
+              <StarRating value={game.personal_rating} readonly size="sm" />
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 pt-2">
+            <dt className="flex items-center gap-1 text-muted-foreground">
+              <Clock className="h-4 w-4" aria-hidden="true" /> {t('detail.hoursPlayed')}
+            </dt>
+            <dd className="font-medium tabular-nums">{formatHoursPlayed(game.hours_played)}</dd>
+            {/* Playtime breakdown by storefront */}
+            {game.platforms.some((p) => p.hours_played > 0) && (
+              <dd className="mt-2 basis-full space-y-1 text-caption text-muted-foreground">
+                {game.platforms
+                  .filter((p) => p.hours_played > 0)
+                  .map((p) => (
+                    <div key={p.id} className="flex justify-between gap-4">
+                      <span>{formatPlatformLabel(p)}</span>
+                      <span className="tabular-nums">{formatHoursPlayed(p.hours_played)}</span>
+                    </div>
+                  ))}
+              </dd>
+            )}
+          </div>
+        </dl>
+
+        {game.tags && game.tags.length > 0 && (
+          <div className="border-t pt-4">
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">{t('detail.tags')}</h3>
+            <div className="flex flex-wrap gap-2">
+              {game.tags.map((tag) => (
+                <TagBadge key={tag.id} tag={tag} size="sm" />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {game.personal_notes && (
+          <div className="border-t pt-4">
+            <h3 className="mb-2 text-sm font-medium text-muted-foreground">
+              {t('detail.personalNotes')}
+            </h3>
+            <div
+              className="prose prose-sm dark:prose-invert max-w-none"
+              dangerouslySetInnerHTML={{ __html: sanitizeNotes(game.personal_notes) }}
+            />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  // Wishlist panel — shown instead of the copies when wishlisted
+  const wishlistPanel = (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <h2 className="text-heading-md">{t('detail.wishlist')}</h2>
+        <Button size="sm" onClick={() => setMoveDialogOpen(true)}>
+          <Library className="mr-2 h-4 w-4" />
+          {t('detail.moveToLibrary')}
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {/* Move-to-library dialog — remounts on each open so state is always fresh */}
+        <MoveToLibraryDialog
+          key={String(moveDialogOpen)}
+          userGameId={game.id}
+          open={moveDialogOpen}
+          onOpenChange={setMoveDialogOpen}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <a
+            href={dealLinks.itad}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('detail.itadLabel', {
+              title: game.game?.title ?? t('detail.thisGame'),
+            })}
+            className="flex items-center gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-tile">
+              <img
+                src="/logos/deals/isthereanydeal/isthereanydeal-icon.svg"
+                alt=""
+                className="h-6 w-6"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">{ITAD_NAME}</div>
+              <div className="text-caption text-muted-foreground">{t('detail.pcDeals')}</div>
+            </div>
+            <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </a>
+          <a
+            href={dealLinks.psprices}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('detail.pspricesLabel', {
+              title: game.game?.title ?? t('detail.thisGame'),
+            })}
+            className="flex items-center gap-3 rounded-md border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md">
+              <img
+                src="/logos/deals/psprices/psprices-icon.svg"
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">{PSPRICES_NAME}</div>
+              <div className="text-caption text-muted-foreground">{t('detail.consoleDeals')}</div>
+            </div>
+            <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </a>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  // Copies — shown only for library entries
+  const copiesPanel = game.platforms && game.platforms.length > 0 && (
+    <Card>
+      <CardHeader>
+        <h2 className="text-heading-md">{t('detail.copies')}</h2>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y divide-border">
+          {game.platforms.map((p) => (
+            <li
+              key={p.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  {p.platform_details && (
+                    <PlatformIcon platform={p.platform_details} size="sm" decorative />
+                  )}
+                  {p.platform_details?.display_name || p.platform || t('unknown', { ns: 'common' })}
+                </span>
+                {p.storefront_details && (
+                  <StorefrontLabel storefront={p.storefront_details} storeUrl={p.store_url} />
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {p.achievements_total != null && p.achievements_total > 0 && (
+                  <span className="flex items-center gap-1 text-caption text-muted-foreground tabular-nums">
+                    <Trophy className="h-3 w-3" aria-hidden="true" />
+                    {t('detail.achievements', {
+                      unlocked: p.achievements_unlocked ?? 0,
+                      total: p.achievements_total,
+                    })}
+                  </span>
+                )}
+                <Badge variant="outline">
+                  {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
+                </Badge>
+                {p.acquired_date && (
+                  <span className="text-caption text-muted-foreground">
+                    {formatDate(p.acquired_date)}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+
+  const aboutPanel = aboutItems.length > 0 && (
+    <Card>
+      <CardHeader>
+        <h2 className="text-heading-md">{t('detail.about')}</h2>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+          {aboutItems.map((item) => (
+            <div key={item.key} className="min-w-0">
+              <dt className="text-muted-foreground">{item.label}</dt>
+              <dd className="mt-0.5 break-words">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Header — labels collapse to icons below sm: so the row never overflows on mobile */}
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-4">
+      {/* Back to where the game was opened from */}
+      <div className="-ml-1">
         <Button
-          variant="outline"
+          variant="ghost"
+          size="sm"
           aria-label={backLabel}
           onClick={() => navigateToGameReturn(navigate)}
         >
-          <ArrowLeft className="h-4 w-4 sm:mr-2" />
-          <span className="hidden sm:inline">{backLabel}</span>
+          <ArrowLeft className="h-4 w-4" />
+          {backLabel}
         </Button>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            aria-label={t('detail.addToPool')}
-            onClick={() => setShowPoolDialog(true)}
-          >
-            <ListPlus className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">{t('detail.addToPool')}</span>
-          </Button>
-          <Button
-            variant="outline"
-            aria-label={t('edit', { ns: 'common' })}
-            onClick={() => navigate({ to: '/games/$id/edit', params: { id: gameId } })}
-          >
-            <Edit className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">{t('edit', { ns: 'common' })}</span>
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="destructive" aria-label={t('remove', { ns: 'common' })}>
-                <Trash2 className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t('remove', { ns: 'common' })}</span>
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t('detail.removeTitle')}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {t('detail.removeDescription', { title: game.game.title })}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>
-                  {t('remove', { ns: 'common' })}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
       </div>
+
+      {/* Header band: drawn with the night tokens (`dark`) in both themes, and
+          remapped to the rail's violet in daylight (`detail-band`, globals.css).
+          In the night theme, from md, the cover is blurred behind a solid scrim. */}
+      <section className="detail-band dark relative isolate overflow-hidden rounded-lg bg-background text-foreground md:min-h-[240px]">
+        {coverUrl && (
+          <img
+            src={coverUrl}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 hidden h-full w-full scale-110 object-cover blur-[24px] md:block"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 hidden bg-background/78 md:block [html:not(.dark)_&]:bg-background/85"
+        />
+
+        <div className="flex flex-col gap-4 p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
+          <div className="flex min-w-0 flex-1 items-start gap-4 md:items-end md:gap-6">
+            {/* Sharp cover, with the play-status spine on its left edge */}
+            <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)] md:w-40">
+              {coverUrl ? (
+                <img
+                  src={coverUrl}
+                  alt={game.game.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover object-center"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
+                  <Gamepad2 className="h-6 w-6 md:h-8 md:w-8" aria-hidden="true" />
+                  <p className="text-caption">{t('detail.noCover')}</p>
+                </div>
+              )}
+              {!game.is_wishlisted && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-[5px]"
+                  style={{ backgroundColor: statusColor(game.play_status) }}
+                />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2 md:space-y-3">
+              <div>
+                <div className="flex items-start gap-2">
+                  <h1 className="min-w-0 break-words text-heading-xl">{game.game.title}</h1>
+                  {game.is_loved && (
+                    <Heart
+                      className="mt-1 h-5 w-5 shrink-0 fill-current text-destructive md:h-6 md:w-6"
+                      role="img"
+                      aria-label={t('edit.loved')}
+                    />
+                  )}
+                </div>
+                {game.game.developer && (
+                  <p className="mt-1 text-sm text-foreground/85">{game.game.developer}</p>
+                )}
+              </div>
+
+              {/* Quick stats */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <StatusLabel
+                  status={game.play_status}
+                  className="[html:not(.dark)_&]:text-foreground!"
+                />
+                <StarRating
+                  value={game.personal_rating}
+                  readonly
+                  size="sm"
+                  showLabel
+                  className="[&>span]:text-foreground/85"
+                />
+                {game.game.rating_average != null && (
+                  <div className="flex items-center gap-1">
+                    <Gamepad2 className="h-4 w-4 text-foreground/85" aria-hidden="true" />
+                    <span className="font-medium tabular-nums">
+                      {formatIgdbRating(game.game.rating_average)}
+                    </span>
+                    <span className="text-foreground/85">{t('detail.igdb')}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-1">
+                  <Clock className="h-4 w-4 text-foreground/85" aria-hidden="true" />
+                  <span className="font-medium tabular-nums">
+                    {formatHoursPlayed(game.hours_played)}
+                  </span>
+                  <span className="sr-only">{t('detail.hoursPlayed')}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:self-start">
+            <Button variant="outline" onClick={() => setShowPoolDialog(true)}>
+              <ListPlus className="h-4 w-4" />
+              {t('detail.addToPool')}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => navigate({ to: '/games/$id/edit', params: { id: gameId } })}
+            >
+              <Edit className="h-4 w-4" />
+              {t('edit', { ns: 'common' })}
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="[html:not(.dark)_&]:text-foreground">
+                  <Trash2 className="h-4 w-4" />
+                  {t('remove', { ns: 'common' })}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('detail.removeTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t('detail.removeDescription', { title: game.game.title })}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
+                    {t('remove', { ns: 'common' })}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        </div>
+      </section>
       <AddToPoolDialog
         userGameId={game.id}
         open={showPoolDialog}
         onOpenChange={setShowPoolDialog}
       />
 
-      {/* Main Content */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="lg:grid lg:grid-cols-3 lg:gap-8">
-            {/* Cover Art */}
-            <div className="lg:col-span-1">
-              <div className="aspect-[3/4] overflow-hidden rounded-lg bg-muted shadow-lg relative">
-                {game.game.cover_art_url ? (
-                  <img
-                    src={resolveImageUrl(game.game.cover_art_url)}
-                    alt={game.game.title}
-                    loading="lazy"
-                    className="object-cover object-center w-full h-full"
-                  />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center text-muted-foreground">
-                    <div className="text-center">
-                      <div className="text-4xl mb-2">🎮</div>
-                      <p className="text-sm">{t('detail.noCover')}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Game Info */}
-            <div className="lg:col-span-2 mt-6 lg:mt-0 space-y-6">
-              {/* Title and Love */}
-              <div className="flex items-start justify-between">
-                <div>
-                  <h1 className="text-3xl font-bold">{game.game.title}</h1>
-                  {game.game.developer && (
-                    <p className="text-muted-foreground mt-1">{game.game.developer}</p>
-                  )}
-                </div>
-                {game.is_loved && <Heart className="h-8 w-8 text-red-500 fill-red-500" />}
-              </div>
-
-              {/* Quick Stats */}
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge className={getStatusColor(game.play_status)}>
-                  {playStatusLabel(game.play_status)}
-                </Badge>
-                <StarRating value={game.personal_rating} readonly size="md" showLabel />
-                {game.game.rating_average != null && (
-                  <div className="flex items-center gap-1">
-                    <Gamepad2 className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">
-                      {formatIgdbRating(game.game.rating_average)}
-                    </span>
-                    <span className="text-sm text-muted-foreground">{t('detail.igdb')}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Game Metadata Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
-                {game.game.publisher && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">{t('detail.publisher')}</dt>
-                    <dd className="mt-1">{game.game.publisher}</dd>
-                  </div>
-                )}
-                {game.game.genre && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">{t('detail.genre')}</dt>
-                    <dd className="mt-1">{game.game.genre}</dd>
-                  </div>
-                )}
-                {game.game.release_date && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">{t('detail.releaseDate')}</dt>
-                    <dd className="mt-1">{formatDate(game.game.release_date)}</dd>
-                  </div>
-                )}
-                {game.game.game_modes && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">{t('detail.gameModes')}</dt>
-                    <dd className="mt-1">{game.game.game_modes}</dd>
-                  </div>
-                )}
-                {game.game.themes && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">{t('detail.themes')}</dt>
-                    <dd className="mt-1">{game.game.themes}</dd>
-                  </div>
-                )}
-                {game.game.player_perspectives && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">
-                      {t('detail.perspectives')}
-                    </dt>
-                    <dd className="mt-1">{game.game.player_perspectives}</dd>
-                  </div>
-                )}
-                {game.game.igdb_slug && (
-                  <div>
-                    <dt className="font-medium text-muted-foreground">{t('detail.igdb')}</dt>
-                    <dd className="mt-1">
-                      <a
-                        href={`https://www.igdb.com/games/${game.game.igdb_slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 inline-flex items-center gap-1"
-                      >
-                        {t('detail.view')}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </dd>
-                  </div>
-                )}
-              </div>
-
-              {/* Wishlist section — shown instead of platform attachment when wishlisted */}
-              {game.is_wishlisted ? (
-                <div className="space-y-4 p-4 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
-                  {/* Move-to-library dialog — remounts on each open so state is always fresh */}
-                  <MoveToLibraryDialog
-                    key={String(moveDialogOpen)}
-                    userGameId={game.id}
-                    open={moveDialogOpen}
-                    onOpenChange={setMoveDialogOpen}
-                  />
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-medium">{t('detail.wishlist')}</h3>
-                    <Button size="sm" onClick={() => setMoveDialogOpen(true)}>
-                      <Library className="mr-2 h-4 w-4" />
-                      {t('detail.moveToLibrary')}
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <a
-                      href={dealLinks.itad}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={t('detail.itadLabel', {
-                        title: game.game?.title ?? t('detail.thisGame'),
-                      })}
-                      className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#2f2e35]">
-                        <img
-                          src="/logos/deals/isthereanydeal/isthereanydeal-icon.svg"
-                          alt=""
-                          className="h-6 w-6"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium">{ITAD_NAME}</div>
-                        <div className="text-xs text-muted-foreground">{t('detail.pcDeals')}</div>
-                      </div>
-                      <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </a>
-                    <a
-                      href={dealLinks.psprices}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={t('detail.pspricesLabel', {
-                        title: game.game?.title ?? t('detail.thisGame'),
-                      })}
-                      className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md">
-                        <img
-                          src="/logos/deals/psprices/psprices-icon.svg"
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium">{PSPRICES_NAME}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {t('detail.consoleDeals')}
-                        </div>
-                      </div>
-                      <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                /* Copies — shown only for library entries */
-                game.platforms &&
-                game.platforms.length > 0 && (
-                  <div>
-                    <h3 className="font-medium mb-2">{t('detail.copies')}</h3>
-                    <div className="space-y-2">
-                      {game.platforms.map((p) => (
-                        <div
-                          key={p.id}
-                          className="flex items-center justify-between bg-muted/50 px-3 py-2 rounded-lg"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-medium">
-                              {p.platform_details && (
-                                <PlatformIcon platform={p.platform_details} size="sm" decorative />
-                              )}
-                              {p.platform_details?.display_name ||
-                                p.platform ||
-                                t('unknown', { ns: 'common' })}
-                            </span>
-                            {p.storefront_details && (
-                              <StorefrontLabel
-                                storefront={p.storefront_details}
-                                storeUrl={p.store_url}
-                              />
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {p.achievements_total != null && p.achievements_total > 0 && (
-                              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                <Trophy className="h-3 w-3" />
-                                {t('detail.achievements', {
-                                  unlocked: p.achievements_unlocked ?? 0,
-                                  total: p.achievements_total,
-                                })}
-                              </span>
-                            )}
-                            <Badge variant="outline">
-                              {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
-                            </Badge>
-                            {p.acquired_date && (
-                              <span className="text-xs text-muted-foreground">
-                                {formatDate(p.acquired_date)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )
-              )}
-
-              {/* How Long to Beat */}
-              {(game.game.howlongtobeat_main ||
-                game.game.howlongtobeat_extra ||
-                game.game.howlongtobeat_completionist) && (
-                <div>
-                  <h3 className="font-medium mb-2">{t('detail.howLongToBeat')}</h3>
-                  <div className="grid grid-cols-3 gap-2">
-                    {game.game.howlongtobeat_main && (
-                      <div className="bg-blue-50 dark:bg-blue-950 p-3 rounded-lg text-center">
-                        <div className="text-xs text-muted-foreground">{t('detail.mainStory')}</div>
-                        <div className="font-bold text-blue-700 dark:text-blue-300">
-                          {formatTtb(game.game.howlongtobeat_main)}
-                        </div>
-                      </div>
-                    )}
-                    {game.game.howlongtobeat_extra && (
-                      <div className="bg-green-50 dark:bg-green-950 p-3 rounded-lg text-center">
-                        <div className="text-xs text-muted-foreground">{t('detail.mainExtra')}</div>
-                        <div className="font-bold text-green-700 dark:text-green-300">
-                          {formatTtb(game.game.howlongtobeat_extra)}
-                        </div>
-                      </div>
-                    )}
-                    {game.game.howlongtobeat_completionist && (
-                      <div className="bg-purple-50 dark:bg-purple-950 p-3 rounded-lg text-center">
-                        <div className="text-xs text-muted-foreground">
-                          {t('detail.completionist')}
-                        </div>
-                        <div className="font-bold text-purple-700 dark:text-purple-300">
-                          {formatTtb(game.game.howlongtobeat_completionist)}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Description */}
-              {game.game.description && (
-                <div>
-                  <h3 className="font-medium mb-2">{t('detail.description')}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {game.game.description}
-                  </p>
-                </div>
-              )}
-            </div>
+      {/* Body: two columns from lg, one below */}
+      <div
+        className={
+          hasLeftColumn
+            ? 'grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+            : 'grid grid-cols-1 gap-4'
+        }
+      >
+        {hasLeftColumn && (
+          <div className="flex min-w-0 flex-col gap-4">
+            {descriptionPanel}
+            {ttbPanel}
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Personal Information Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('detail.yourInformation')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div className="bg-muted/50 p-4 rounded-lg">
-              <dt className="text-sm text-muted-foreground">{t('detail.status')}</dt>
-              <dd className="mt-1">
-                <Badge className={getStatusColor(game.play_status)}>
-                  {playStatusLabel(game.play_status)}
-                </Badge>
-              </dd>
-            </div>
-            <div className="bg-muted/50 p-4 rounded-lg">
-              <dt className="text-sm text-muted-foreground mb-1">{t('detail.rating')}</dt>
-              <dd>
-                <StarRating value={game.personal_rating} readonly size="sm" />
-              </dd>
-            </div>
-            <div className="bg-muted/50 p-4 rounded-lg">
-              <dt className="text-sm text-muted-foreground flex items-center gap-1">
-                <Clock className="h-4 w-4" /> {t('detail.hoursPlayed')}
-              </dt>
-              <dd className="mt-1 font-medium">{formatHoursPlayed(game.hours_played)}</dd>
-              {/* Playtime breakdown by storefront */}
-              {game.platforms.some((p) => p.hours_played > 0) && (
-                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-                  {game.platforms
-                    .filter((p) => p.hours_played > 0)
-                    .map((p) => (
-                      <div key={p.id} className="flex justify-between">
-                        <span>{formatPlatformLabel(p)}</span>
-                        <span>{formatHoursPlayed(p.hours_played)}</span>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {game.tags && game.tags.length > 0 && (
-            <div className="mt-4">
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">{t('detail.tags')}</h4>
-              <div className="flex flex-wrap gap-2">
-                {game.tags.map((tag) => (
-                  <TagBadge key={tag.id} tag={tag} size="sm" />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {game.personal_notes && (
-            <div className="mt-4">
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">
-                {t('detail.personalNotes')}
-              </h4>
-              <div
-                className="prose prose-sm dark:prose-invert max-w-none bg-muted/50 p-4 rounded-lg"
-                dangerouslySetInnerHTML={{ __html: sanitizeNotes(game.personal_notes) }}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        )}
+        <div className="flex min-w-0 flex-col gap-4">
+          {yourInformationPanel}
+          {game.is_wishlisted ? wishlistPanel : copiesPanel}
+          {aboutPanel}
+        </div>
+      </div>
     </div>
   );
 }
 
 function GameDetailSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-10 w-32" />
-        <div className="flex gap-2">
-          <Skeleton className="h-10 w-20" />
-          <Skeleton className="h-10 w-24" />
-        </div>
-      </div>
-      <Card>
-        <CardContent className="p-6">
-          <div className="lg:grid lg:grid-cols-3 lg:gap-8">
-            <Skeleton className="aspect-[3/4] rounded-lg" />
-            <div className="lg:col-span-2 mt-6 lg:mt-0 space-y-4">
-              <Skeleton className="h-10 w-3/4" />
-              <Skeleton className="h-6 w-1/2" />
-              <div className="flex gap-2">
-                <Skeleton className="h-6 w-24" />
-                <Skeleton className="h-6 w-20" />
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <Skeleton className="h-16" />
-                <Skeleton className="h-16" />
-                <Skeleton className="h-16" />
-              </div>
+    <div className="space-y-4">
+      <Skeleton className="h-8 w-32" />
+      <div className="flex flex-col gap-4 rounded-lg border p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
+        <div className="flex flex-1 items-start gap-4 md:items-end md:gap-6">
+          <Skeleton className="aspect-[3/4] w-24 shrink-0 rounded-md md:w-40" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-9 w-3/4" />
+            <Skeleton className="h-4 w-1/3" />
+            <div className="flex gap-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-20" />
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-9 w-24" />
+          <Skeleton className="h-9 w-20" />
+          <Skeleton className="h-9 w-24" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Skeleton className="h-48 rounded-lg" />
+        <Skeleton className="h-48 rounded-lg" />
+      </div>
     </div>
   );
 }

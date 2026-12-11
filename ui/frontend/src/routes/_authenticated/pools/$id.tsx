@@ -16,6 +16,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/layout/page-header';
 import { ArrowLeft, Filter, XCircle } from 'lucide-react';
 import { GameCard } from '@/components/games/game-card';
 import * as poolsApi from '@/api/pools';
@@ -323,31 +324,32 @@ function PoolDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate({ to: '/pools' })}
-            aria-label={t('poolDetail.back')}
-          >
+      <PageHeader
+        back={
+          <Button variant="ghost" size="sm" onClick={() => navigate({ to: '/pools' })}>
             <ArrowLeft className="h-4 w-4" />
+            {t('poolDetail.back')}
           </Button>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+        }
+        title={
+          <span className="inline-flex items-center gap-2">
             {pool.color && (
               <span
-                className="h-4 w-4 rounded-full border"
+                className="h-3 w-3 shrink-0 rounded-full border"
                 style={{ backgroundColor: pool.color }}
+                aria-hidden
               />
             )}
             {pool.name}
-          </h1>
-        </div>
-        <Button variant="outline" onClick={() => setShowFilter(true)}>
-          <Filter className="mr-2 h-4 w-4" />
-          {pool.has_filter ? t('poolDetail.editFilter') : t('poolDetail.addFilter')}
-        </Button>
-      </div>
+          </span>
+        }
+        actions={
+          <Button variant="outline" onClick={() => setShowFilter(true)}>
+            <Filter className="mr-2 h-4 w-4" />
+            {pool.has_filter ? t('poolDetail.editFilter') : t('poolDetail.addFilter')}
+          </Button>
+        }
+      />
 
       <DndContext
         sensors={sensors}

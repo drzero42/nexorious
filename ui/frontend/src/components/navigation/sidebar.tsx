@@ -12,50 +12,62 @@ import { useAuth } from '@/providers';
 import { useNavItems, NavLink, NavSectionCollapsible } from './index';
 import { VersionFooter } from './version-footer';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 export function Sidebar() {
   const { t } = useTranslation('shell');
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
   return (
-    <aside className="hidden md:flex md:fixed md:left-0 md:top-0 w-64 bg-card border-r flex-col h-screen">
-      {/* Logo */}
-      <div className="p-4 border-b">
-        <Link to="/games" className="flex items-center gap-2">
+    // The rail is violet in daylight and night in the night theme (its
+    // tokens, globals.css). `dark` gives everything inside it light text;
+    // --accent and --ring follow the rail so ghost buttons and focus match it.
+    // From md to lg it is a 72px icon rail; from lg the full 256px rail.
+    <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 md:w-[72px] lg:w-64 flex-col h-screen border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
+      {/* Logo: a brand mark, not a heading (each page has its own h1) */}
+      <div className="px-4 py-4 md:max-lg:px-0 md:max-lg:flex md:max-lg:justify-center">
+        <Link to="/games" className="flex items-center gap-2.5 rounded-md">
           <img src="/logo.svg" alt="" className="h-8 w-8" />
-          <h1 className="text-xl font-bold">{t('appName')}</h1>
+          <span className="text-base font-semibold leading-[22px] md:max-lg:sr-only">
+            {t('appName')}
+          </span>
         </Link>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-4 overflow-y-auto">
-        {/* Main navigation items */}
-        <ul className="space-y-1">
-          {mainItems.map((item) => (
-            <li key={item.href}>
-              <NavLink {...item} navHrefs={navHrefs} />
-            </li>
-          ))}
-        </ul>
+      <TooltipProvider delayDuration={200}>
+        <nav className="flex-1 overflow-y-auto px-3 pb-4 md:max-lg:px-2">
+          {/* Main navigation items */}
+          <ul className="space-y-0.5">
+            {mainItems.map((item) => (
+              <li key={item.href}>
+                <NavLink {...item} navHrefs={navHrefs} rail />
+              </li>
+            ))}
+          </ul>
 
-        {/* Admin section (admin only) */}
-        {user?.isAdmin && (
-          <div className="mt-6">
-            <NavSectionCollapsible {...adminSection} navHrefs={navHrefs} />
-          </div>
-        )}
-      </nav>
+          {/* Admin section (admin only) */}
+          {user?.isAdmin && (
+            <div className="mt-6">
+              <NavSectionCollapsible {...adminSection} navHrefs={navHrefs} rail />
+            </div>
+          )}
+        </nav>
+      </TooltipProvider>
 
       {/* User menu at bottom */}
-      <div className="p-4 border-t flex items-center gap-2">
+      <div className="flex items-center gap-2 border-t border-sidebar-border p-3 md:max-lg:flex-col md:max-lg:px-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="flex-1 justify-between">
+            <Button
+              variant="ghost"
+              className="flex-1 justify-between md:max-lg:w-9 md:max-lg:flex-none md:max-lg:justify-center md:max-lg:px-0"
+            >
               <span className="flex items-center gap-2">
                 <User className="h-4 w-4" />
-                <span className="truncate">{user?.username}</span>
+                <span className="truncate md:max-lg:sr-only">{user?.username}</span>
               </span>
-              <ChevronDown className="h-4 w-4 opacity-50" />
+              <ChevronDown className="h-4 w-4 opacity-50 md:max-lg:hidden" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
@@ -75,7 +87,9 @@ export function Sidebar() {
       </div>
 
       {/* Version */}
-      <VersionFooter />
+      <div className="md:max-lg:hidden">
+        <VersionFooter />
+      </div>
     </aside>
   );
 }

@@ -201,7 +201,11 @@ export function BulkActions({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete} disabled={bulkDelete.isPending}>
+                <AlertDialogAction
+                  onClick={handleDelete}
+                  disabled={bulkDelete.isPending}
+                  variant="destructive-solid"
+                >
                   {t('remove', { ns: 'common' })}
                 </AlertDialogAction>
               </AlertDialogFooter>

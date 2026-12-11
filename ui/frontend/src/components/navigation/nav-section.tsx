@@ -9,6 +9,8 @@ interface NavSectionCollapsibleProps extends NavSection {
   /** Every href in the navigation; see NavLink. */
   navHrefs: readonly string[];
   onNavigate?: () => void;
+  /** See NavLink: an icon rail between md and lg. */
+  rail?: boolean;
 }
 
 export function NavSectionCollapsible({
@@ -19,6 +21,7 @@ export function NavSectionCollapsible({
   needsAttention = false,
   navHrefs,
   onNavigate,
+  rail = false,
 }: NavSectionCollapsibleProps) {
   // Track if the user has manually closed the section
   const [userClosed, setUserClosed] = useState(false);
@@ -40,23 +43,34 @@ export function NavSectionCollapsible({
 
   return (
     <Collapsible open={finalIsOpen} onOpenChange={handleOpenChange}>
-      <CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 rounded-md hover:bg-muted transition-colors">
-        <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <CollapsibleTrigger
+        className={cn(
+          'flex h-9 w-full items-center justify-between rounded-md px-3 transition-colors hover:bg-sidebar-accent/70',
+          rail && 'md:max-lg:justify-center md:max-lg:gap-0.5 md:max-lg:px-0',
+        )}
+      >
+        <span className="flex items-center gap-2.5 text-sm font-medium text-sidebar-muted-foreground">
           {icon}
-          <span>{label}</span>
+          <span className={cn(rail && 'md:max-lg:sr-only')}>{label}</span>
         </span>
         <ChevronDown
           className={cn(
-            'h-4 w-4 text-muted-foreground transition-transform',
+            'h-4 w-4 text-sidebar-muted-foreground transition-transform',
             isOpen && 'rotate-180',
           )}
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ul className="mt-1 ml-4 space-y-1 border-l pl-2">
+        <ul
+          className={cn(
+            'mt-1 ml-4 space-y-0.5 border-l border-sidebar-border pl-2',
+            rail &&
+              'md:max-lg:ml-0 md:max-lg:border-l-0 md:max-lg:border-t md:max-lg:pl-0 md:max-lg:pt-1',
+          )}
+        >
           {items.map((item) => (
             <li key={item.href}>
-              <NavLink {...item} navHrefs={navHrefs} onNavigate={onNavigate} />
+              <NavLink {...item} navHrefs={navHrefs} onNavigate={onNavigate} rail={rail} />
             </li>
           ))}
         </ul>

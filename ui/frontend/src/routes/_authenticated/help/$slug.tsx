@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiErrorException } from '@/api/client';
 import { i18n } from '@/i18n';
 import { useDocumentTitleOverride } from '@/lib/document-title';
+import { PageHeader } from '@/components/layout/page-header';
 
 // Lazy-load the renderer so the heavy markdown stack (react-markdown + the
 // micromark/mdast/hast ecosystem) is code-split into its own chunk, fetched
@@ -19,10 +20,17 @@ export const Route = createFileRoute('/_authenticated/help/$slug')({
   component: HelpDocPage,
 });
 
+const titleHeading = /^# +(.+?)\s*#*\s*$/m;
+
 /** The guide's title: the text of its first level-one heading. */
 function guideTitle(markdown: string | undefined): string | undefined {
-  const heading = markdown?.match(/^# +(.+?)\s*#*\s*$/m);
+  const heading = markdown?.match(titleHeading);
   return heading?.[1];
+}
+
+/** The guide without its title heading, which the page header shows instead. */
+function guideBody(markdown: string | undefined): string {
+  return (markdown ?? '').replace(titleHeading, '');
 }
 
 function DocSkeleton() {
@@ -57,15 +65,16 @@ function HelpDocPage() {
           : t('help.loadFailed');
     return (
       <div className="mx-auto max-w-5xl p-6">
-        <p className="text-muted-foreground">{message}</p>
+        <PageHeader title={t('nav.help')} description={message} />
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-5xl p-6">
+      {title && <PageHeader title={title} />}
       <Suspense fallback={<DocSkeleton />}>
-        <MarkdownDoc slug={slug} markdown={data ?? ''} />
+        <MarkdownDoc slug={slug} markdown={title ? guideBody(data) : (data ?? '')} />
       </Suspense>
     </div>
   );

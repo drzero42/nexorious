@@ -16,6 +16,7 @@ vi.mock('@/hooks', () => ({
 
 // Mock lucide-react icons
 vi.mock('lucide-react', () => ({
+  SlidersHorizontal: () => null,
   Grid: ({ className }: { className?: string }) => (
     <div data-testid="grid-icon" className={className}>
       Grid
@@ -156,6 +157,11 @@ const mockFilterOptions = {
   playerPerspectives: ['First person', 'Third person', 'Isometric'],
 };
 
+// The filter controls live in a sheet opened by the "Filters" button.
+async function openFilters(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+}
+
 describe('GameFilters', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -207,26 +213,15 @@ describe('GameFilters', () => {
       expect(screen.getByRole('button', { name: 'Sort order: descending' })).toBeInTheDocument();
     });
 
-    it('names the sort, ownership and loved dropdowns', () => {
+    it('names the sort, ownership and loved dropdowns', async () => {
+      const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeInTheDocument();
 
-      for (const name of ['Sort by', 'Ownership', 'Loved']) {
+      await openFilters(user);
+      for (const name of ['Ownership', 'Loved']) {
         expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
       }
-    });
-  });
-
-  describe('layout', () => {
-    it('renders sort row before filters row', () => {
-      render(<GameFilters {...defaultProps} />);
-
-      const sortLabel = screen.getByText('Sort by:');
-      const filtersLabel = screen.getByText('Filters:');
-
-      // Sort row should come before filters row in the DOM
-      expect(sortLabel.compareDocumentPosition(filtersLabel)).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
     });
   });
 
@@ -292,6 +287,7 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+      await openFilters(user);
 
       const statusButton = screen.getByText('Play Status').closest('button')!;
       await user.click(statusButton);
@@ -315,6 +311,7 @@ describe('GameFilters', () => {
           onFiltersChange={onFiltersChange}
         />,
       );
+      await openFilters(user);
 
       const statusButton = screen.getByText('Play Status (1)').closest('button')!;
       await user.click(statusButton);
@@ -338,11 +335,13 @@ describe('GameFilters', () => {
           onFiltersChange={onFiltersChange}
         />,
       );
+      await openFilters(user);
 
       const statusButton = screen.getByText('Play Status (1)').closest('button')!;
       await user.click(statusButton);
 
-      const completedLabel = screen.getByText('Completed');
+      // "Completed" shows as an active-filter chip too; click the option.
+      const completedLabel = screen.getAllByText('Completed').find((el) => el.closest('label'))!;
       await user.click(completedLabel);
 
       expect(onFiltersChange).toHaveBeenCalledWith({
@@ -354,6 +353,7 @@ describe('GameFilters', () => {
     it('renders all PlayStatus options', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
 
       const statusButton = screen.getByText('Play Status').closest('button')!;
       await user.click(statusButton);
@@ -381,6 +381,7 @@ describe('GameFilters', () => {
           onFiltersChange={onFiltersChange}
         />,
       );
+      await openFilters(user);
 
       const statusButton = screen.getByText('Play Status').closest('button')!;
       await user.click(statusButton);
@@ -397,8 +398,10 @@ describe('GameFilters', () => {
   });
 
   describe('platform filter (multi-select)', () => {
-    it('renders platforms multi-select button', () => {
+    it('renders platforms multi-select button', async () => {
       render(<GameFilters {...defaultProps} />);
+      const user = userEvent.setup();
+      await openFilters(user);
 
       // MultiSelectFilter button contains the label text "Platforms"
       // The button has role="combobox" so find by text
@@ -408,6 +411,7 @@ describe('GameFilters', () => {
     it('displays platforms from useAllPlatforms hook', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -428,6 +432,7 @@ describe('GameFilters', () => {
 
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -446,6 +451,7 @@ describe('GameFilters', () => {
 
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -458,12 +464,14 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
 
       // Click on PlayStation 5 checkbox
-      const ps5Label = screen.getByText('PlayStation 5');
+      // It shows as an active-filter chip too; click the option.
+      const ps5Label = screen.getAllByText('PlayStation 5').find((el) => el.closest('label'))!;
       await user.click(ps5Label);
 
       expect(onFiltersChange).toHaveBeenCalledWith({
@@ -485,12 +493,14 @@ describe('GameFilters', () => {
           onFiltersChange={onFiltersChange}
         />,
       );
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms (1)').closest('button')!;
       await user.click(platformsButton);
 
       // Click on PlayStation 5 checkbox to deselect
-      const ps5Label = screen.getByText('PlayStation 5');
+      // It shows as an active-filter chip too; click the option.
+      const ps5Label = screen.getAllByText('PlayStation 5').find((el) => el.closest('label'))!;
       await user.click(ps5Label);
 
       expect(onFiltersChange).toHaveBeenCalledWith({
@@ -512,6 +522,7 @@ describe('GameFilters', () => {
           onFiltersChange={onFiltersChange}
         />,
       );
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -526,7 +537,7 @@ describe('GameFilters', () => {
       });
     });
 
-    it('shows selected count in button label', () => {
+    it('shows selected count in button label', async () => {
       render(
         <GameFilters
           {...defaultProps}
@@ -536,6 +547,8 @@ describe('GameFilters', () => {
           }}
         />,
       );
+      const user = userEvent.setup();
+      await openFilters(user);
 
       expect(screen.getByText('Platforms (2)')).toBeInTheDocument();
     });
@@ -545,10 +558,7 @@ describe('GameFilters', () => {
     it('renders storefronts multi-select button in expanded section', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       expect(screen.getByText('Storefronts')).toBeInTheDocument();
     });
@@ -556,10 +566,7 @@ describe('GameFilters', () => {
     it('displays storefronts from useAllStorefronts hook', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const storefrontsButton = screen.getByText('Storefronts').closest('button')!;
       await user.click(storefrontsButton);
@@ -572,10 +579,7 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const storefrontsButton = screen.getByText('Storefronts').closest('button')!;
       await user.click(storefrontsButton);
@@ -594,10 +598,7 @@ describe('GameFilters', () => {
     it('renders genres multi-select button in expanded section', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       expect(screen.getByText('Genres')).toBeInTheDocument();
     });
@@ -605,10 +606,7 @@ describe('GameFilters', () => {
     it('displays genres from useFilterOptions hook', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const genresButton = screen.getByText('Genres').closest('button')!;
       await user.click(genresButton);
@@ -622,10 +620,7 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const genresButton = screen.getByText('Genres').closest('button')!;
       await user.click(genresButton);
@@ -644,10 +639,7 @@ describe('GameFilters', () => {
     it('renders tags multi-select button in expanded section', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       expect(screen.getByText('Tags')).toBeInTheDocument();
     });
@@ -655,10 +647,7 @@ describe('GameFilters', () => {
     it('displays tags from useAllTags hook', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const tagsButton = screen.getByText('Tags').closest('button')!;
       await user.click(tagsButton);
@@ -671,10 +660,7 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const tagsButton = screen.getByText('Tags').closest('button')!;
       await user.click(tagsButton);
@@ -689,84 +675,79 @@ describe('GameFilters', () => {
     });
   });
 
-  describe('more filters disclosure', () => {
-    it('renders "More filters" button', () => {
+  describe('filters button', () => {
+    it('reads "Filters" with no active filter', () => {
       render(<GameFilters {...defaultProps} />);
 
-      expect(screen.getByRole('button', { name: /more filters/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
     });
 
-    it('shows count badge when secondary filters are active', () => {
+    it('counts the active filters and shows one chip per value', () => {
       render(
         <GameFilters
           {...defaultProps}
-          filters={{
-            search: '',
-            storefronts: ['steam'],
-            genres: ['RPG'],
-          }}
+          filters={{ search: '', storefronts: ['steam'], genres: ['RPG'] }}
         />,
       );
 
-      // Should show badge with count of 2 (storefronts + genres)
-      expect(screen.getByText('2')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remove filter: Steam' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remove filter: RPG' })).toBeInTheDocument();
     });
 
-    it('toggles expanded section when clicked', async () => {
+    it('opens every filter control in a sheet', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Initially, secondary filters should not be visible
       expect(screen.queryByText('Storefronts')).not.toBeInTheDocument();
 
-      // Click to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
-      // Now secondary filters should be visible
-      expect(screen.getByText('Storefronts')).toBeInTheDocument();
-      expect(screen.getByText('Genres')).toBeInTheDocument();
-      expect(screen.getByText('Game Modes')).toBeInTheDocument();
+      for (const name of ['Play Status', 'Platforms', 'Storefronts', 'Genres', 'Game Modes']) {
+        expect(screen.getByText(name)).toBeInTheDocument();
+      }
       expect(screen.getByText('Themes')).toBeInTheDocument();
       expect(screen.getByText('Perspectives')).toBeInTheDocument();
       expect(screen.getByText('Tags')).toBeInTheDocument();
-
-      // Click again to collapse
-      await user.click(moreFiltersButton);
-
-      // Secondary filters should be hidden again
-      expect(screen.queryByText('Storefronts')).not.toBeInTheDocument();
     });
   });
 
-  describe('clear filters button', () => {
-    it('does not show clear button when no filters are active', () => {
-      render(<GameFilters {...defaultProps} filters={{ search: '' }} />);
+  describe('active filter chips', () => {
+    it('shows no chips and no "Clear all" when no filter is active', () => {
+      render(<GameFilters {...defaultProps} filters={{ search: 'Test' }} />);
 
-      expect(screen.queryByRole('button', { name: /clear/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Remove filter/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
     });
 
-    it.each<{ name: string; filters: GameFiltersProps['filters'] }>([
-      { name: 'search', filters: { search: 'Test' } },
-      { name: 'status', filters: { search: '', status: [PlayStatus.COMPLETED] } },
-      { name: 'platform (legacy platformId)', filters: { search: '', platformId: 'platform-1' } },
-      { name: 'platforms multi-select', filters: { search: '', platforms: ['pc'] } },
-      { name: 'storefronts', filters: { search: '', storefronts: ['steam'] } },
-      { name: 'genres', filters: { search: '', genres: ['RPG'] } },
-      { name: 'tags', filters: { search: '', tags: ['Favorite'] } },
-      {
-        name: 'multiple filters',
-        filters: {
-          search: 'Test',
-          status: [PlayStatus.IN_PROGRESS],
-          platforms: ['pc'],
-          storefronts: ['steam'],
-        },
-      },
-    ])('shows clear button when $name filter is active', ({ filters }) => {
-      render(<GameFilters {...defaultProps} filters={filters} />);
+    it('removes one value when its chip is removed', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', genres: ['RPG', 'Action'] }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
 
-      expect(screen.getByRole('button', { name: /clear/i })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Remove filter: RPG' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', genres: ['Action'] });
+    });
+
+    it('shows "Clear all" only with more than one chip', () => {
+      const { rerender } = render(
+        <GameFilters {...defaultProps} filters={{ search: '', genres: ['RPG'] }} />,
+      );
+      expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+
+      rerender(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', status: [PlayStatus.IN_PROGRESS], platforms: ['pc'] }}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
     });
 
     it('calls onFiltersChange with cleared filters when clicked', async () => {
@@ -790,8 +771,7 @@ describe('GameFilters', () => {
         />,
       );
 
-      const clearButton = screen.getByRole('button', { name: /clear/i });
-      await user.click(clearButton);
+      await user.click(screen.getByRole('button', { name: 'Clear all' }));
 
       expect(onFiltersChange).toHaveBeenCalledWith({
         search: '',
@@ -867,6 +847,7 @@ describe('GameFilters', () => {
       const searchInput = screen.getByPlaceholderText('Search games...');
       await user.type(searchInput, 'T');
       expect(onFiltersChange).toHaveBeenLastCalledWith({ search: 'T' });
+      await openFilters(user);
 
       // Rerender with updated search filter
       rerender(
@@ -941,6 +922,7 @@ describe('GameFilters', () => {
     it('includes Unknown option in platform filter', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -952,10 +934,7 @@ describe('GameFilters', () => {
     it('includes Unknown option in storefront filter', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const storefrontsButton = screen.getByText('Storefronts').closest('button')!;
       await user.click(storefrontsButton);
@@ -967,6 +946,7 @@ describe('GameFilters', () => {
     it('sorts platform options alphabetically including Unknown', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -986,10 +966,7 @@ describe('GameFilters', () => {
     it('sorts storefront options alphabetically including Unknown', async () => {
       const user = userEvent.setup();
       render(<GameFilters {...defaultProps} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const storefrontsButton = screen.getByText('Storefronts').closest('button')!;
       await user.click(storefrontsButton);
@@ -1010,6 +987,7 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+      await openFilters(user);
 
       const platformsButton = screen.getByText('Platforms').closest('button')!;
       await user.click(platformsButton);
@@ -1027,10 +1005,7 @@ describe('GameFilters', () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
       render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
-
-      // Click "More filters" to expand
-      const moreFiltersButton = screen.getByRole('button', { name: /more filters/i });
-      await user.click(moreFiltersButton);
+      await openFilters(user);
 
       const storefrontsButton = screen.getByText('Storefronts').closest('button')!;
       await user.click(storefrontsButton);

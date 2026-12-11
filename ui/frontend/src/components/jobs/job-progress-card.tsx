@@ -82,35 +82,35 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
             <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
               <div>
                 <div className="text-muted-foreground">{t('jobs.progress.matched')}</div>
-                <div className="text-lg font-semibold text-green-700 dark:text-green-400">
+                <div className="text-lg font-semibold tabular-nums text-success">
                   {job.progress.completed}
                 </div>
               </div>
               <div>
                 <div className="text-muted-foreground">{t('jobs.progress.pendingReview')}</div>
-                <div className="text-lg font-semibold text-yellow-700 dark:text-yellow-400">
+                <div className="text-lg font-semibold tabular-nums text-warning">
                   {job.progress.pendingReview}
                 </div>
               </div>
               <div>
                 <div className="text-muted-foreground">{t('jobs.progress.skipped')}</div>
-                <div className="text-lg font-semibold">{job.progress.skipped}</div>
+                <div className="text-lg font-semibold tabular-nums">{job.progress.skipped}</div>
               </div>
               <div>
                 <div className="text-muted-foreground">{t('jobs.progress.failed')}</div>
-                <div className="text-lg font-semibold text-red-600 dark:text-red-400">
+                <div className="text-lg font-semibold tabular-nums text-destructive">
                   {job.progress.failed}
                 </div>
               </div>
               <div>
                 <div className="text-muted-foreground">{t('jobs.progress.pending')}</div>
-                <div className="text-lg font-semibold">{job.progress.pending}</div>
+                <div className="text-lg font-semibold tabular-nums">{job.progress.pending}</div>
               </div>
             </div>
           )}
 
           {job.errorMessage && (
-            <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="rounded-md bg-destructive-muted p-3 text-sm text-destructive">
               {failureText(job)}
             </div>
           )}
@@ -122,7 +122,7 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
                 size="sm"
                 onClick={() => setConfirmCancel(true)}
                 disabled={isCancelling}
-                className="text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950 dark:hover:text-amber-300"
+                className="text-warning hover:bg-warning-muted hover:text-warning"
               >
                 {isCancelling ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -144,11 +144,7 @@ export function JobProgressCard({ job, onCancel, isCancelling }: JobProgressCard
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('jobs.progress.keepRunning')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleCancel}
-              disabled={isCancelling}
-              className="bg-amber-600 hover:bg-amber-700"
-            >
+            <AlertDialogAction onClick={handleCancel} disabled={isCancelling}>
               {isCancelling && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t('jobs.progress.confirmCancel')}
             </AlertDialogAction>
