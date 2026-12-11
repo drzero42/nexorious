@@ -437,6 +437,23 @@ func TestHandleChangePassword_TooShort(t *testing.T) {
 		map[string]any{"min": float64(8), "max": float64(72)})
 }
 
+func TestHandleChangePassword_TooLong(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-cp-005", "pwduser5", "oldpass123", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-cp-005")
+
+	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+		"current_password": "oldpass123",
+		"new_password":     strings.Repeat("a", auth.MaxPasswordLen+1),
+	}, sessionID)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", rec.Code, rec.Body)
+	}
+	assertErrorBody(t, rec, "password_length", "new password must be at least 8 characters and at most 72 bytes",
+		map[string]any{"min": float64(8), "max": float64(72)})
+}
+
 // assertErrorBody fails unless the response body is a coded error with the
 // given code, English message and params.
 func assertErrorBody(t *testing.T, rec *httptest.ResponseRecorder, code, message string, params map[string]any) {

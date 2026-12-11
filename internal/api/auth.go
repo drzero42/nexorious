@@ -45,10 +45,8 @@ func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
 	return h
 }
 
-// The length limits for a new password and a username, in bytes.
+// The length limits for a username, in bytes.
 const (
-	minPasswordLen = auth.MinPasswordLen
-	maxPasswordLen = auth.MaxPasswordLen
 	minUsernameLen = 3
 	maxUsernameLen = 100
 )
@@ -234,8 +232,8 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	if req.CurrentPassword == "" {
 		return apierror.New(apierror.CurrentPasswordRequired)
 	}
-	if len(req.NewPassword) < minPasswordLen || len(req.NewPassword) > maxPasswordLen {
-		return apierror.New(apierror.PasswordLength, apierror.P("min", minPasswordLen), apierror.P("max", maxPasswordLen))
+	if err := auth.CheckPasswordLen(req.NewPassword); err != nil {
+		return apierror.New(apierror.PasswordLength, apierror.P("min", auth.MinPasswordLen), apierror.P("max", auth.MaxPasswordLen))
 	}
 	if req.CurrentPassword == req.NewPassword {
 		return apierror.New(apierror.PasswordUnchanged)

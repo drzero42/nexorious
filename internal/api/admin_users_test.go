@@ -615,6 +615,26 @@ func TestAdminResetPassword_ShortPassword(t *testing.T) {
 	}
 }
 
+func TestAdminResetPassword_PasswordTooLong(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	_, adminTok := setupAdminUser(t, testDB, e, "rp-long")
+	insertAuthTestUser(t, testDB, "u-rp-long", "rplong", "pw123456", true, false)
+
+	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-long/password", map[string]any{
+		"new_password": strings.Repeat("a", auth.MaxPasswordLen+1),
+	}, adminTok)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if want := "new password must be at most 72 bytes; accented and non-Latin characters count as more than one"; resp["error"] != want {
+		t.Errorf("error = %q, want %q", resp["error"], want)
+	}
+}
+
 func TestAdminResetPassword_EmptyPassword(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()

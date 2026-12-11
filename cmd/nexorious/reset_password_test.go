@@ -95,6 +95,9 @@ func TestResetUserPassword_TooLong(t *testing.T) {
 		"SELECT password_hash FROM users WHERE id = ?", id).Scan(&hash); err != nil {
 		t.Fatalf("select hash: %v", err)
 	}
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte("oldpassword")); err != nil {
+		t.Errorf("the refused password changed the stored hash: %v", err)
+	}
 }
 
 func TestResetUserPassword_UnknownUser(t *testing.T) {
