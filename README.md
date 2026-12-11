@@ -68,6 +68,7 @@ It is **not** a launcher or a library manager. Nexorious never installs, downloa
 - **[User Guide](docs/user-guide.md)** — using Nexorious day to day: adding and tracking games, finding things in your library, syncing your storefronts, and importing or exporting your collection.
 - **[Admin Guide](docs/admin-guide.md)** — running a server: deployment (Docker, Helm, NixOS, single binary), configuration, IGDB setup, user management, backups, maintenance, the command-line tools, and upgrades.
 - **[Development Guide](DEV.md)** — for contributors: building from source, the development environment, and the project layout.
+- **[Contributing](CONTRIBUTING.md)** — before you start on an issue: how to check it is free and claim it with `/assign`, and what a pull request needs.
 
 ## AI-Assisted Development
 

@@ -1,0 +1,135 @@
+---
+# Issue claims (CONTRIBUTING.md#claiming-an-issue): an issue is taken when it
+# has an assignee or an open PR that closes it. The rules live in
+# .github/scripts/issue-claims.mjs:
+#
+# - command:  `/assign` / `/unassign` comments claim and release an issue, so
+#             contributors without write access can assign themselves.
+# - expire:   daily, remind and then release claims with no open PR.
+# - check-pr: warn on a PR that closes an issue someone else has claimed.
+# - test:     the rule tests, on PRs that change them.
+#
+# issue_comment, schedule and pull_request_target all run the script from the
+# default branch and never check out or run PR code; comment text reaches the
+# script only through env. Comments the workflow posts don't trigger it again
+# (GITHUB_TOKEN events start no workflows).
+name: Issue Claims
+
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: "17 5 * * *" # 05:17 UTC = 06:17 CET / 07:17 CEST
+  workflow_dispatch:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, reopened]
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/scripts/issue-claims*
+      - .github/workflows/issue-claims.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  command:
+    name: Handle claim command
+    if: >-
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      (contains(github.event.comment.body, '/assign') || contains(github.event.comment.body, '/unassign'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    # One command per issue at a time, so two `/assign`s can't both win.
+    concurrency:
+      group: ${{ github.workflow }}-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Claim or release the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          COMMENT_AUTHOR_TYPE: ${{ github.event.comment.user.type }}
+        run: node .github/scripts/issue-claims.mjs command
+
+  expire:
+    name: Remind and release stale claims
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    concurrency:
+      group: ${{ github.workflow }}-expire
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Expire claims
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node .github/scripts/issue-claims.mjs expire
+
+  check-pr:
+    name: Check claimed issues
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    concurrency:
+      group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    steps:
+      # pull_request_target checks out the base branch, not the PR.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Warn if the PR closes an issue someone else claimed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: node .github/scripts/issue-claims.mjs check-pr
+
+  test:
+    name: Test claim rules
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's preinstalled Node is enough for node:test, so no setup-node.
+      - name: Run tests
+        run: node --test .github/scripts/issue-claims.test.mjs
