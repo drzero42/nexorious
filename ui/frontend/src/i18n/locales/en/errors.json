@@ -4,6 +4,7 @@
   "not_found": "It could not be found. It may have been deleted.",
   "invalid_body": "The request was not valid. Reload the page and try again.",
   "request_too_large": "The request is too large (max {{size}}).",
+  "upload_timeout": "The upload took too long. Check your connection and try again.",
   "internal_error": "Something went wrong on the server. Try again later.",
   "database_error": "The database could not complete the request. Try again later.",
   "invalid_credentials": "Incorrect username or password.",

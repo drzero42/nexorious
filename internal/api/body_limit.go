@@ -5,7 +5,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
@@ -25,11 +27,20 @@ const (
 // file itself against the file limit.
 const multipartOverhead = 1 << 20
 
+// uploadReadTimeout is how long the body of an upload may take to arrive. It
+// replaces the server's read deadline (ReadTimeout, 30 seconds) only on the
+// upload routes, and only once the handler starts reading the body. A
+// variable so tests can shorten it.
+var uploadReadTimeout = 10 * time.Minute
+
 // bodyLimit is the largest body a route accepts and the error that refuses a
-// larger one.
+// larger one. On an upload route it also holds the error that answers an
+// upload whose body did not arrive within uploadReadTimeout; timedOut is nil
+// on every other route, which keeps the server's read deadline.
 type bodyLimit struct {
 	bytes    int64
 	tooLarge func() error
+	timedOut func() error
 }
 
 // bodyLimitFor returns the body limit of the route with the given path
@@ -38,35 +49,66 @@ type bodyLimit struct {
 // handler.
 //
 // A new route that takes an upload must be listed here, or it gets the
-// default limit and refuses any file over 1 MB.
+// default limit and refuses any file over 1 MB, and the server's read
+// deadline cuts off any upload that takes longer than 30 seconds.
 func bodyLimitFor(route string) bodyLimit {
 	switch {
 	case route == "/api/admin/backups/restore/upload" || route == "/api/auth/setup/restore":
-		return bodyLimit{maxRestoreUpload + multipartOverhead, errRestoreTooLarge}
+		return bodyLimit{maxRestoreUpload + multipartOverhead, errRestoreTooLarge, func() error {
+			return apierror.New(apierror.UploadTimeout).InErrorField()
+		}}
 	case strings.HasPrefix(route, "/api/import/"):
-		return bodyLimit{maxImportBodyBytes + multipartOverhead, errImportTooLarge}
+		return bodyLimit{maxImportBodyBytes + multipartOverhead, errImportTooLarge, func() error {
+			return apierror.New(apierror.UploadTimeout)
+		}}
 	default:
 		return bodyLimit{maxRequestBody, func() error {
 			return apierror.New(apierror.RequestTooLarge, apierror.P("size", maxRequestBodyLabel))
-		}}
+		}, nil}
 	}
 }
 
 // limitedBody is a request body cut off at the route's limit. It records
 // whether the limit was hit, so the middleware can answer with the route's
-// too-large error whatever the handler made of the cut-off body.
+// too-large error whatever the handler made of the cut-off body, and likewise
+// whether the read deadline cut it off.
+//
+// On an upload route it extends the read deadline on its first read. Only the
+// handler reads the body, so a request the authentication and app-state gates
+// refuse, or a handler refuses before reading, never gets the longer deadline.
 type limitedBody struct {
 	io.ReadCloser
 	exceeded bool
+	timedOut bool
+	// extendDeadline is called on the first read, and nil from then on.
+	extendDeadline func()
 }
 
 func (b *limitedBody) Read(p []byte) (int, error) {
+	if b.extendDeadline != nil {
+		b.extendDeadline()
+		b.extendDeadline = nil
+	}
 	n, err := b.ReadCloser.Read(p)
 	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
+	switch {
+	case errors.As(err, &tooLarge):
 		b.exceeded = true
+	case errors.Is(err, os.ErrDeadlineExceeded):
+		b.timedOut = true
 	}
 	return n, err
+}
+
+// extendReadDeadline gives the request in c uploadReadTimeout from now for the
+// rest of its body to arrive. When the server cannot extend it, the request
+// keeps the server's read deadline.
+func extendReadDeadline(c *echo.Context) {
+	rc := http.NewResponseController(serverWriter(c.Response()))
+	if err := rc.SetReadDeadline(time.Now().Add(uploadReadTimeout)); err != nil {
+		slog.WarnContext(c.Request().Context(), "extending an upload's read deadline failed; the server's read deadline applies",
+			logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
+	}
 }
 
 // serverWriter returns the http.ResponseWriter net/http handed to the server,
@@ -101,6 +143,9 @@ func bodyLimitMiddleware() echo.MiddlewareFunc {
 				return limit.tooLarge()
 			}
 			body := &limitedBody{ReadCloser: http.MaxBytesReader(serverWriter(c.Response()), req.Body, limit.bytes)}
+			if limit.timedOut != nil {
+				body.extendDeadline = func() { extendReadDeadline(c) }
+			}
 			req.Body = body
 
 			err := next(c)
@@ -114,6 +159,16 @@ func bodyLimitMiddleware() echo.MiddlewareFunc {
 			if body.exceeded {
 				if res, uerr := echo.UnwrapResponse(c.Response()); uerr == nil && !res.Committed {
 					return limit.tooLarge()
+				}
+			}
+			// Whatever the handler made of the cut-off body (a missing file,
+			// an unparseable form), the upload took too long.
+			if body.timedOut && limit.timedOut != nil {
+				slog.WarnContext(c.Request().Context(), "upload cut off by the read deadline",
+					"read_deadline", uploadReadTimeout.String(), logging.KeyErr, err,
+					logging.Cat(logging.CategoryValidation))
+				if res, uerr := echo.UnwrapResponse(c.Response()); uerr == nil && !res.Committed {
+					return limit.timedOut()
 				}
 			}
 			return err
