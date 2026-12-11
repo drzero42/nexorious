@@ -159,7 +159,7 @@ export function BulkActions({
             onValueChange={(value) => handleStatusChange(value as PlayStatus)}
             disabled={isLoading}
           >
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-40" aria-label={t('bulk.changeStatus')}>
               <SelectValue placeholder={t('bulk.changeStatus')} />
             </SelectTrigger>
             <SelectContent>
@@ -170,7 +170,7 @@ export function BulkActions({
           {/* Bulk add to pool (only when the user has pools) */}
           {pools && pools.length > 0 && (
             <Select onValueChange={handleAddToPool} disabled={isLoading}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger className="w-40" aria-label={t('bulk.addToPool')}>
                 <ListPlus className="h-4 w-4" />
                 <SelectValue placeholder={t('bulk.addToPool')} />
               </SelectTrigger>

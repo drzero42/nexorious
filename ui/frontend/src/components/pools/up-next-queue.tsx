@@ -6,6 +6,7 @@ import { SortablePoolCard, ZoneDroppable } from './pool-dnd';
 import { ZONE_DROPPABLE_ID } from '@/lib/pool-dnd';
 import { demoteFromQueue, setOnDeck } from '@/lib/pool-queue';
 import type { UserGame } from '@/types';
+import type { GameReturn } from '@/lib/game-return';
 
 interface UpNextQueueProps {
   queue: UserGame[];
@@ -13,11 +14,11 @@ interface UpNextQueueProps {
   onSetQueue: (ids: string[]) => void;
   /** Remove from the pool entirely (calls removePoolGame, not setQueue). */
   onRemove: (userGameId: string) => void;
-  /** Open the game's detail page. */
-  onOpen: (userGameId: string) => void;
+  /** Where an opened game's Back button leads. */
+  gameReturn: GameReturn;
 }
 
-export function UpNextQueue({ queue, onSetQueue, onRemove, onOpen }: UpNextQueueProps) {
+export function UpNextQueue({ queue, onSetQueue, onRemove, gameReturn }: UpNextQueueProps) {
   const { t } = useTranslation('collections');
   const ids = queue.map((g) => g.id);
 
@@ -32,7 +33,7 @@ export function UpNextQueue({ queue, onSetQueue, onRemove, onOpen }: UpNextQueue
               <SortablePoolCard
                 key={game.id}
                 game={game}
-                onOpen={onOpen}
+                gameReturn={gameReturn}
                 playNext={i === 0}
                 className="w-40 shrink-0"
                 actions={

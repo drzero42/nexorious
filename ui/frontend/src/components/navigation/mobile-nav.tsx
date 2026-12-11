@@ -13,7 +13,7 @@ export function MobileNav() {
   const { t } = useTranslation('shell');
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
-  const { mainItems, adminSection } = useNavItems();
+  const { mainItems, adminSection, navHrefs } = useNavItems();
 
   const handleNavigate = () => {
     setOpen(false);
@@ -50,7 +50,7 @@ export function MobileNav() {
               <ul className="space-y-1">
                 {mainItems.map((item) => (
                   <li key={item.href}>
-                    <NavLink {...item} onNavigate={handleNavigate} />
+                    <NavLink {...item} navHrefs={navHrefs} onNavigate={handleNavigate} />
                   </li>
                 ))}
               </ul>
@@ -58,7 +58,11 @@ export function MobileNav() {
               {/* Admin section (admin only) */}
               {user?.isAdmin && (
                 <div className="mt-6">
-                  <NavSectionCollapsible {...adminSection} onNavigate={handleNavigate} />
+                  <NavSectionCollapsible
+                    {...adminSection}
+                    navHrefs={navHrefs}
+                    onNavigate={handleNavigate}
+                  />
                 </div>
               )}
 

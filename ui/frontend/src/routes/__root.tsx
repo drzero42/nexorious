@@ -7,6 +7,8 @@ import { QueryProvider, AuthProvider } from '@/providers';
 import { DocumentTitle, DocumentTitleProvider } from '@/lib/document-title';
 import { takeRestoreOutcome } from '@/lib/server-restart';
 import { i18n } from '@/i18n';
+import { NotFoundPage } from '@/components/not-found/not-found-page';
+import { AuthenticatedLayout } from './_authenticated';
 import '@fontsource/geist-sans/400.css';
 import '@fontsource/geist-sans/700.css';
 import '@fontsource/geist-mono/400.css';
@@ -17,6 +19,13 @@ export const Route = createRootRoute({
     meta: [{ title: i18n.t('appName', { ns: 'shell' }) }],
   }),
   component: RootComponent,
+  // An unknown URL: the root stays (its providers are needed) and this takes
+  // the place of its Outlet, inside the signed-in app shell.
+  notFoundComponent: () => (
+    <AuthenticatedLayout>
+      <NotFoundPage />
+    </AuthenticatedLayout>
+  ),
 });
 
 function RootComponent() {

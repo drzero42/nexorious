@@ -11,12 +11,12 @@ vi.mock('./game-card', () => ({
     game,
     selected,
     onSelect,
-    onClick,
+    gameReturn,
   }: {
     game: UserGame;
     selected?: boolean;
     onSelect?: (id: string) => void;
-    onClick?: () => void;
+    gameReturn?: { to: string };
   }) => (
     <div data-testid={`game-card-${game.id}`}>
       <span>{game.game?.title || 'Unknown Game'}</span>
@@ -28,9 +28,7 @@ vi.mock('./game-card', () => ({
           data-testid={`checkbox-${game.id}`}
         />
       )}
-      <button onClick={onClick} data-testid={`click-${game.id}`}>
-        Click Game
-      </button>
+      <span data-testid={`return-${game.id}`}>{gameReturn?.to}</span>
     </div>
   ),
 }));
@@ -248,32 +246,17 @@ describe('GameGrid', () => {
     });
   });
 
-  describe('click handling', () => {
-    it('calls onClickGame with game object when card is clicked', async () => {
-      const user = userEvent.setup();
-      const game = createMockGame({ id: 'game-1' as UserGameId });
-      const onClickGame = vi.fn();
+  describe('opening a game', () => {
+    it('hands every card the place its game page returns to', () => {
+      const games = [
+        createMockGame({ id: 'game-1' as UserGameId }),
+        createMockGame({ id: 'game-2' as UserGameId }),
+      ];
 
-      render(<GameGrid games={[game]} onClickGame={onClickGame} />);
+      render(<GameGrid games={games} gameReturn={{ to: '/wishlist', label: 'wishlist' }} />);
 
-      await user.click(screen.getByTestId('click-game-1'));
-
-      expect(onClickGame).toHaveBeenCalledWith(game);
-      expect(onClickGame).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls onClickGame for correct game when multiple games are present', async () => {
-      const user = userEvent.setup();
-      const game1 = createMockGame({ id: 'game-1' as UserGameId });
-      const game2 = createMockGame({ id: 'game-2' as UserGameId });
-      const onClickGame = vi.fn();
-
-      render(<GameGrid games={[game1, game2]} onClickGame={onClickGame} />);
-
-      await user.click(screen.getByTestId('click-game-2'));
-
-      expect(onClickGame).toHaveBeenCalledWith(game2);
-      expect(onClickGame).not.toHaveBeenCalledWith(game1);
+      expect(screen.getByTestId('return-game-1')).toHaveTextContent('/wishlist');
+      expect(screen.getByTestId('return-game-2')).toHaveTextContent('/wishlist');
     });
   });
 
@@ -290,23 +273,6 @@ describe('GameGrid', () => {
   });
 
   describe('integration scenarios', () => {
-    it('handles combined selection and click callbacks', async () => {
-      const user = userEvent.setup();
-      const game = createMockGame({ id: 'game-1' as UserGameId });
-      const onSelectGame = vi.fn();
-      const onClickGame = vi.fn();
-
-      render(<GameGrid games={[game]} onSelectGame={onSelectGame} onClickGame={onClickGame} />);
-
-      // Click checkbox
-      await user.click(screen.getByTestId('checkbox-game-1'));
-      expect(onSelectGame).toHaveBeenCalledWith('game-1');
-
-      // Click game
-      await user.click(screen.getByTestId('click-game-1'));
-      expect(onClickGame).toHaveBeenCalledWith(game);
-    });
-
     it('transitions from loading to showing games', () => {
       const games = [createMockGame()];
       const { rerender } = render(<GameGrid games={[]} isLoading={true} />);

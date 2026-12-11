@@ -34,7 +34,10 @@
     "hours_played": "Horas jugadas",
     "rating_average": "Valoración de IGDB",
     "ascending": "Ascendente",
-    "descending": "Descendente"
+    "descending": "Descendente",
+    "sortBy": "Ordenar por",
+    "orderAscending": "Orden: ascendente",
+    "orderDescending": "Orden: descendente"
   },
   "cancel": "Cancelar",
   "clear": "Borrar",

@@ -1,15 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { i18n } from '@/i18n';
 import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
   pointerWithin,
   closestCorners,
   type CollisionDetection,
@@ -33,10 +30,12 @@ import {
 import { UpNextQueue } from '@/components/pools/up-next-queue';
 import { CandidatesGrid } from '@/components/pools/candidates-grid';
 import { SuggestionsGrid } from '@/components/pools/suggestions-grid';
+import { usePoolDragSensors } from '@/components/pools/use-pool-drag-sensors';
 import { PoolSortControl } from '@/components/pools/pool-sort-control';
 import { PoolFilterEditor } from '@/components/pools/pool-filter-editor';
 import { promoteToQueue, reorderQueue } from '@/lib/pool-queue';
-import { setGameReturn } from '@/lib/game-return';
+import type { GameReturn } from '@/lib/game-return';
+import { useDocumentTitleOverride } from '@/lib/document-title';
 import { resolveZone, planTransition, type PoolZone } from '@/lib/pool-dnd';
 import {
   applyQueueOrder,
@@ -50,18 +49,11 @@ import type { PoolDetail } from '@/types';
 import type { UserGamesListResponse } from '@/api/games';
 
 export const Route = createFileRoute('/_authenticated/pools/$id')({
+  head: () => ({ meta: [{ title: i18n.t('poolDetail.pageTitle', { ns: 'collections' }) }] }),
   component: PoolDetailPage,
 });
 
 const SUGGESTIONS_PER_PAGE = 24;
-
-// Pointer needs a small move to start a drag (so clicks still open the game);
-// touch needs a brief press-and-hold (so a quick swipe still scrolls the page).
-const useDragSensors = () =>
-  useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
-  );
 
 // Prefer the droppable directly under the pointer; fall back to nearest corners
 // when the pointer is outside every zone (e.g. mid-flight between zones).
@@ -78,7 +70,7 @@ function PoolDetailPage() {
   const setQueue = useSetQueue();
   const addGame = useAddPoolGame();
   const removeGame = useRemovePoolGame();
-  const sensors = useDragSensors();
+  const sensors = usePoolDragSensors();
   const qc = useQueryClient();
 
   const [candSort, setCandSort] = useState<SortField>('title');
@@ -126,10 +118,9 @@ function PoolDetailPage() {
     }
   }, [isLoading, error, pool, navigate, t]);
 
-  const openGame = (userGameId: string) => {
-    setGameReturn({ to: '/pools/$id', params: { id }, label: 'pool' });
-    navigate({ to: '/games/$id', params: { id: userGameId } });
-  };
+  const gameReturn: GameReturn = { to: '/pools/$id', params: { id }, label: 'pool' };
+
+  useDocumentTitleOverride(pool ? t('poolDetail.pageTitleNamed', { name: pool.name }) : undefined);
 
   // --- Optimistic cache helpers -------------------------------------------
   // Each handler edits the React Query cache immediately so a drag/button feels
@@ -334,7 +325,12 @@ function PoolDetailPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate({ to: '/pools' })}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate({ to: '/pools' })}
+            aria-label={t('poolDetail.back')}
+          >
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -370,7 +366,7 @@ function PoolDetailPage() {
                 queue={pool.queue}
                 onSetQueue={handleSetQueue}
                 onRemove={handleRemove}
-                onOpen={openGame}
+                gameReturn={gameReturn}
               />
             </CardContent>
           </Card>
@@ -392,7 +388,7 @@ function PoolDetailPage() {
                 sortOrder={candOrder}
                 onPromote={handlePromote}
                 onRemove={handleRemove}
-                onOpen={openGame}
+                gameReturn={gameReturn}
               />
             </CardContent>
           </Card>
@@ -422,7 +418,7 @@ function PoolDetailPage() {
                 pages={sugData?.pages ?? 1}
                 onPageChange={setSugPage}
                 onAdd={handleAdd}
-                onOpen={openGame}
+                gameReturn={gameReturn}
               />
             </CardContent>
           </Card>
@@ -431,7 +427,7 @@ function PoolDetailPage() {
         <DragOverlay dropAnimation={null}>
           {activeGame ? (
             <div className="w-40">
-              <GameCard game={activeGame} />
+              <GameCard game={activeGame} preview />
             </div>
           ) : null}
         </DragOverlay>

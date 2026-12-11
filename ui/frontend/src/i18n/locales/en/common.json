@@ -34,7 +34,10 @@
     "hours_played": "Hours Played",
     "rating_average": "IGDB Rating",
     "ascending": "Ascending",
-    "descending": "Descending"
+    "descending": "Descending",
+    "sortBy": "Sort by",
+    "orderAscending": "Sort order: ascending",
+    "orderDescending": "Sort order: descending"
   },
   "cancel": "Cancel",
   "clear": "Clear",

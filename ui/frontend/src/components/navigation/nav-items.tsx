@@ -133,5 +133,8 @@ export function useNavItems() {
     defaultOpen: false,
   };
 
-  return { mainItems, adminSection };
+  // Every href in the navigation, so a link can tell whether a longer one wins.
+  const navHrefs = [...mainItems, ...adminSection.items].map((item) => item.href);
+
+  return { mainItems, adminSection, navHrefs };
 }

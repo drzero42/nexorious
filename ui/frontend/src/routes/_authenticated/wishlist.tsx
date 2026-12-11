@@ -1,12 +1,10 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGames } from '@/hooks';
 import { GameGrid } from '@/components/games';
 import { Button } from '@/components/ui/button';
-import { setGameReturn } from '@/lib/game-return';
-import type { UserGame } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/wishlist')({
   head: () => ({ meta: [{ title: i18n.t('wishlist.pageTitle', { ns: 'games' }) }] }),
@@ -15,14 +13,8 @@ export const Route = createFileRoute('/_authenticated/wishlist')({
 
 function WishlistPageContent() {
   const { t } = useTranslation('games');
-  const navigate = useNavigate();
   const { data, isLoading } = useUserGames({ wishlist: true });
   const games = data?.items ?? [];
-
-  const handleClickGame = (game: UserGame) => {
-    setGameReturn({ to: '/wishlist', label: 'wishlist' });
-    navigate({ to: '/games/$id', params: { id: game.id } });
-  };
 
   return (
     <div className="space-y-6">
@@ -57,7 +49,7 @@ function WishlistPageContent() {
         <GameGrid
           games={games}
           isLoading={isLoading}
-          onClickGame={handleClickGame}
+          gameReturn={{ to: '/wishlist', label: 'wishlist' }}
           hideWishlistBadge
         />
       )}

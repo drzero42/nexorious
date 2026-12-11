@@ -12,6 +12,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlatformIconList } from '@/components/ui/platform-icon';
 import type { UserGame } from '@/types';
+import { Link } from '@tanstack/react-router';
+import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { cn } from '@/lib/utils';
 import { Timer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +34,57 @@ export interface GameListProps {
   isLoading?: boolean;
   selectedIds?: Set<string>;
   onSelectGame?: (id: string) => void;
-  onClickGame?: (game: UserGame) => void;
+  /** Where the game page's Back button leads; recorded when a game is opened. */
+  gameReturn?: GameReturn;
+}
+
+/**
+ * The game's title as its link. The link's ::after stretches over the nearest
+ * positioned ancestor (the card or the row), so a click anywhere on it opens
+ * the game; the checkbox sits above it (relative z-10) as a sibling.
+ */
+function GameTitleLink({
+  game,
+  gameReturn,
+  className,
+}: {
+  game: UserGame;
+  gameReturn?: GameReturn;
+  className?: string;
+}) {
+  const { t } = useTranslation('games');
+  return (
+    <Link
+      to="/games/$id"
+      params={{ id: game.id }}
+      onClick={() => {
+        if (gameReturn) setGameReturn(gameReturn);
+      }}
+      className={cn('font-medium truncate outline-none after:absolute after:inset-0', className)}
+    >
+      {game.game?.title ?? t('unknownGame')}
+    </Link>
+  );
+}
+
+function SelectCheckbox({
+  game,
+  checked,
+  onSelect,
+}: {
+  game: UserGame;
+  checked?: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const { t } = useTranslation('games');
+  return (
+    <Checkbox
+      checked={checked}
+      onCheckedChange={() => onSelect(game.id)}
+      aria-label={t('card.select', { title: game.game?.title ?? t('unknownGame') })}
+      className="relative z-10"
+    />
+  );
 }
 
 function GameCover({ game, className }: { game: UserGame; className?: string }) {
@@ -139,32 +191,30 @@ function GameCard({
   game,
   isSelected,
   onSelectGame,
-  onClickGame,
+  gameReturn,
 }: {
   game: UserGame;
   isSelected?: boolean;
   onSelectGame?: (id: string) => void;
-  onClickGame?: (game: UserGame) => void;
+  gameReturn?: GameReturn;
 }) {
-  const { t } = useTranslation('games');
   const { playStatusLabel } = useStatusLabels();
   return (
     <div
       className={cn(
-        'flex gap-3 rounded-lg border p-3 cursor-pointer transition-colors hover:bg-muted/50',
+        'relative flex gap-3 rounded-lg border p-3 cursor-pointer transition-colors hover:bg-muted/50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
         isSelected && 'bg-muted',
       )}
-      onClick={() => onClickGame?.(game)}
     >
       {onSelectGame && (
-        <div className="flex items-start pt-0.5" onClick={(e) => e.stopPropagation()}>
-          <Checkbox checked={isSelected} onCheckedChange={() => onSelectGame(game.id)} />
+        <div className="flex items-start pt-0.5">
+          <SelectCheckbox game={game} checked={isSelected} onSelect={onSelectGame} />
         </div>
       )}
       <GameCover game={game} className="h-16 w-12 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
-          <span className="font-medium truncate">{game.game?.title ?? t('unknownGame')}</span>
+          <GameTitleLink game={game} gameReturn={gameReturn} />
           {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -179,7 +229,7 @@ function GameCard({
   );
 }
 
-function GameCardList({ games, selectedIds, onSelectGame, onClickGame }: GameListProps) {
+function GameCardList({ games, selectedIds, onSelectGame, gameReturn }: GameListProps) {
   return (
     <div className="space-y-3">
       {games.map((game) => (
@@ -188,14 +238,14 @@ function GameCardList({ games, selectedIds, onSelectGame, onClickGame }: GameLis
           game={game}
           isSelected={selectedIds?.has(game.id)}
           onSelectGame={onSelectGame}
-          onClickGame={onClickGame}
+          gameReturn={gameReturn}
         />
       ))}
     </div>
   );
 }
 
-function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }: GameListProps) {
+function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: GameListProps) {
   const { t } = useTranslation('games');
   const { playStatusLabel } = useStatusLabels();
   return (
@@ -224,12 +274,14 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
             return (
               <TableRow
                 key={game.id}
-                className={cn('cursor-pointer', isSelected && 'bg-muted')}
-                onClick={() => onClickGame?.(game)}
+                className={cn(
+                  'relative cursor-pointer has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring',
+                  isSelected && 'bg-muted',
+                )}
               >
                 {onSelectGame && (
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox checked={isSelected} onCheckedChange={() => onSelectGame(game.id)} />
+                  <TableCell>
+                    <SelectCheckbox game={game} checked={isSelected} onSelect={onSelectGame} />
                   </TableCell>
                 )}
                 <TableCell>
@@ -237,9 +289,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, onClickGame }:
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium truncate max-w-xs">
-                      {game.game?.title ?? t('unknownGame')}
-                    </span>
+                    <GameTitleLink game={game} gameReturn={gameReturn} className="max-w-xs" />
                     {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
                   </div>
                 </TableCell>
@@ -291,7 +341,7 @@ export function GameList({
   isLoading,
   selectedIds,
   onSelectGame,
-  onClickGame,
+  gameReturn,
 }: GameListProps) {
   const { t } = useTranslation('games');
   const isCompact = useMediaQuery(COMPACT_QUERY);
@@ -314,7 +364,7 @@ export function GameList({
         games={games}
         selectedIds={selectedIds}
         onSelectGame={onSelectGame}
-        onClickGame={onClickGame}
+        gameReturn={gameReturn}
       />
     );
   }
@@ -325,7 +375,7 @@ export function GameList({
       isLoading={isLoading}
       selectedIds={selectedIds}
       onSelectGame={onSelectGame}
-      onClickGame={onClickGame}
+      gameReturn={gameReturn}
     />
   );
 }

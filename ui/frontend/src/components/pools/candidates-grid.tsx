@@ -6,6 +6,7 @@ import { ArrowUpToLine, X } from 'lucide-react';
 import { SortablePoolCard, ZoneDroppable } from './pool-dnd';
 import { ZONE_DROPPABLE_ID } from '@/lib/pool-dnd';
 import type { UserGame } from '@/types';
+import type { GameReturn } from '@/lib/game-return';
 import type { SortField, SortOrder } from '@/lib/sort-options';
 
 interface CandidatesGridProps {
@@ -14,7 +15,8 @@ interface CandidatesGridProps {
   sortOrder: SortOrder;
   onPromote: (userGameId: string) => void;
   onRemove: (userGameId: string) => void;
-  onOpen: (userGameId: string) => void;
+  /** Where an opened game's Back button leads. */
+  gameReturn: GameReturn;
 }
 
 /** Mirror the library's field semantics for the client-side sort. */
@@ -46,7 +48,7 @@ export function CandidatesGrid({
   sortOrder,
   onPromote,
   onRemove,
-  onOpen,
+  gameReturn,
 }: CandidatesGridProps) {
   const { t } = useTranslation('collections');
   const sorted = useMemo(() => {
@@ -69,7 +71,7 @@ export function CandidatesGrid({
               <SortablePoolCard
                 key={game.id}
                 game={game}
-                onOpen={onOpen}
+                gameReturn={gameReturn}
                 actions={
                   <div className="flex items-center justify-between">
                     <Button

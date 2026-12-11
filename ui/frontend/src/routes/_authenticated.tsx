@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { RouteGuard } from '@/components/route-guard';
 import { ThemeSync } from '@/components/theme/theme-sync';
@@ -24,7 +25,12 @@ function useWatchLibraryJobs() {
 // The markup the warning banners' catalog text may use.
 const bannerMarkup = { strong: <strong />, code: <code className="font-mono" /> };
 
-export function AuthenticatedLayout() {
+/**
+ * The signed-in app shell: navigation, warning banners and the page. The page
+ * is the matched child route, or `children` where the router renders one
+ * itself (the not-found view).
+ */
+export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
   const { t } = useTranslation('shell');
   useWatchLibraryJobs();
   const { data: health } = useHealthStatus();
@@ -107,9 +113,7 @@ export function AuthenticatedLayout() {
               />
             </div>
           )}
-          <main className="flex-1 p-6 overflow-auto min-h-0 min-w-0">
-            <Outlet />
-          </main>
+          <main className="flex-1 p-6 overflow-auto min-h-0 min-w-0">{children ?? <Outlet />}</main>
         </div>
       </div>
     </RouteGuard>

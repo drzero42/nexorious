@@ -32,10 +32,11 @@ export function DocumentTitleProvider({ children }: { children: ReactNode }) {
 /**
  * Let the active route supply a dynamic document title (e.g. one that reflects
  * the current library filters). The override is cleared when the route unmounts,
- * falling back to the route's static `head()` title.
+ * falling back to the route's static `head()` title. Pass `undefined` while the
+ * title is not known yet (e.g. its data is loading) to keep that fallback.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useDocumentTitleOverride(title: string) {
+export function useDocumentTitleOverride(title: string | undefined) {
   const { setOverride } = useContext(TitleOverrideContext);
   useEffect(() => {
     setOverride(title);

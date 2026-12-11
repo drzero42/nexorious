@@ -150,7 +150,7 @@ export function GameFilters({
 
         {/* Sort dropdown */}
         <Select value={sortBy} onValueChange={(value) => onSortByChange(value as SortField)}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40" aria-label={t('sort.sortBy', { ns: 'common' })}>
             <SelectValue placeholder={t('filters.sortByPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
@@ -167,6 +167,11 @@ export function GameFilters({
           variant="outline"
           size="icon"
           onClick={onSortOrderToggle}
+          aria-label={
+            sortOrder === 'asc'
+              ? t('sort.orderAscending', { ns: 'common' })
+              : t('sort.orderDescending', { ns: 'common' })
+          }
           title={
             sortOrder === 'asc'
               ? t('sort.ascending', { ns: 'common' })
@@ -195,6 +200,8 @@ export function GameFilters({
             variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
             size="sm"
             onClick={() => onViewModeChange('grid')}
+            aria-label={t('filters.gridView')}
+            aria-pressed={viewMode === 'grid'}
           >
             <Grid className="h-4 w-4" />
           </Button>
@@ -202,6 +209,8 @@ export function GameFilters({
             variant={viewMode === 'list' ? 'secondary' : 'ghost'}
             size="sm"
             onClick={() => onViewModeChange('list')}
+            aria-label={t('filters.listView')}
+            aria-pressed={viewMode === 'list'}
           >
             <List className="h-4 w-4" />
           </Button>
@@ -218,6 +227,7 @@ export function GameFilters({
           placeholder={t('filters.searchPlaceholder')}
           value={filters.search}
           onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
+          aria-label={t('filters.searchPlaceholder')}
           className="w-full sm:w-64"
         />
 
@@ -239,7 +249,7 @@ export function GameFilters({
             })
           }
         >
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44" aria-label={t('filters.ownershipPlaceholder')}>
             <SelectValue placeholder={t('filters.ownershipPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
@@ -258,7 +268,7 @@ export function GameFilters({
             })
           }
         >
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-36" aria-label={t('filters.lovedPlaceholder')}>
             <SelectValue placeholder={t('filters.lovedPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
