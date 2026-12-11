@@ -305,7 +305,10 @@ export function GameFilters({
 
         {/* Sort */}
         <Select value={sortBy} onValueChange={(value) => onSortByChange(value as SortField)}>
-          <SelectTrigger className="w-40" aria-label={t('sort.sortBy', { ns: 'common' })}>
+          <SelectTrigger
+            className="w-auto min-w-0 flex-1 sm:w-40 sm:flex-none"
+            aria-label={t('sort.sortBy', { ns: 'common' })}
+          >
             <SelectValue placeholder={t('filters.sortByPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
