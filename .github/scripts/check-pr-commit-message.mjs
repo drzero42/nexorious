@@ -8,13 +8,16 @@
 // non-empty BEGIN_COMMIT_OVERRIDE … END_COMMIT_OVERRIDE block, which it reads
 // from the PR (not the commit) and uses instead.
 //
-// Two ways this can go wrong silently, both caught here:
+// Three ways this can go wrong silently, all caught here:
 //
-// 1. The message doesn't parse. release-please 17.x uses the strict
+// 1. The title has no Conventional Commit type and no override replaces it.
+//    release-please sees no type, so the change never reaches a release
+//    (#1810).
+// 2. The message doesn't parse. release-please 17.x uses the strict
 //    @conventional-commits parser; when it throws, release-please logs "commit
 //    could not be parsed" and drops the commit from the changelog while its own
 //    run stays green (#985, upstream googleapis/release-please#2564, open).
-// 2. A Release-As: or BREAKING CHANGE: line sits in the PR description outside
+// 3. A Release-As: or BREAKING CHANGE: line sits in the PR description outside
 //    an override block. With a BLANK squash body it never reaches the commit,
 //    so it has no effect.
 import { parser } from '@conventional-commits/parser';
@@ -39,6 +42,14 @@ export function strandedTrailers(body) {
     ? body.replace(/BEGIN_COMMIT_OVERRIDE[\s\S]*?END_COMMIT_OVERRIDE/, '')
     : body;
   return outside.match(/^(BREAKING[ -]CHANGE|Release-As):.*$/gim) ?? [];
+}
+
+// Whether the title lacks a Conventional Commit type and no override replaces
+// it. release-please finds no type in such a commit, so it never reaches a
+// changelog or a version bump, whatever the change is. Any `<type>(<scope>)?!?:`
+// counts as typed; there is no allow-list.
+export function missingCommitType(title, body) {
+  return commitOverride(body) === '' && !/^\w+(\(.*?\))?!?:/.test(title);
 }
 
 // Whether release-please dropping this commit would change a release. With the
@@ -70,6 +81,16 @@ if (import.meta.main) {
         'title for a breaking change.',
     );
     for (const line of stranded) console.error(`  ${line}`);
+    process.exit(1);
+  }
+
+  if (missingCommitType(title, body)) {
+    console.error(
+      '::error::The PR title has no Conventional Commit type, so release-please would leave ' +
+        'this PR out of the changelog and the version bump. Title it as a Conventional Commit ' +
+        '(e.g. `fix: …`, `feat: …`, `chore: …`); see CONTRIBUTING.md.',
+    );
+    console.error(`  Title: ${title}`);
     process.exit(1);
   }
 
