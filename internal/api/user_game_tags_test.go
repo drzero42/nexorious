@@ -116,6 +116,25 @@ func TestReplaceUserGameTags(t *testing.T) {
 		}
 	})
 
+	// #1744: the length limit counts characters, not bytes.
+	t.Run("100 non-ASCII characters accepted", func(t *testing.T) {
+		newUG(t, "ug-rt-8", "RT Game 8")
+		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-8/tags",
+			map[string]any{"tags": []string{strings.Repeat("é", 100)}}, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("101 non-ASCII characters rejected", func(t *testing.T) {
+		newUG(t, "ug-rt-9", "RT Game 9")
+		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-9/tags",
+			map[string]any{"tags": []string{strings.Repeat("é", 101)}}, token)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d", rec.Code)
+		}
+	})
+
 	t.Run("unknown user game returns 404", func(t *testing.T) {
 		rec := putJSONAuth(t, e, "/api/user-games/does-not-exist/tags", map[string]any{"tags": []string{"A"}}, token)
 		if rec.Code != http.StatusNotFound {

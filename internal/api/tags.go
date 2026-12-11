@@ -2,23 +2,21 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
-	"github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/usergame"
 )
 
-// TagsHandler handles tag CRUD endpoints.
+// TagsHandler handles tag CRUD endpoints. It only translates HTTP: the tag
+// operations and the name rule are internal/usergame's.
 type TagsHandler struct {
 	db *bun.DB
 }
@@ -97,6 +95,15 @@ type createTagRequest struct {
 	Color *string `json:"color"`
 }
 
+// tagWriteError answers a failed tag operation: the coded error usergame
+// chose (name rules, taken, not found) as it is, anything else a logged 500.
+func tagWriteError(c *echo.Context, msg, logMsg string, err error) error {
+	if coded := codedError(err); coded != nil {
+		return coded
+	}
+	return dbWriteError(c.Request().Context(), msg, logMsg, err)
+}
+
 // HandleCreateTag handles POST /api/tags.
 func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
@@ -109,30 +116,11 @@ func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 
-	name, err := validateName(req.Name, 100)
+	tag, err := usergame.CreateTag(context.WithoutCancel(c.Request().Context()), h.db, userID, req.Name, req.Color)
 	if err != nil {
-		return err
+		return tagWriteError(c, "failed to create tag", "tags: create failed", err)
 	}
-	req.Name = name
-
-	now := time.Now().UTC()
-	id := uuid.NewString()
-
-	var tag tagResponse
-	err = h.db.NewRaw(`
-		INSERT INTO tags (id, user_id, name, color, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
-		RETURNING id, user_id, name, color, created_at, updated_at`,
-		id, userID, req.Name, req.Color, now, now,
-	).Scan(context.WithoutCancel(c.Request().Context()), &tag)
-	if err != nil {
-		if db.IsUniqueViolation(err) {
-			return apierror.New(apierror.TagNameTaken)
-		}
-		return dbWriteError(c.Request().Context(), "failed to create tag", "tags: create failed", err)
-	}
-
-	return c.JSON(http.StatusCreated, tag)
+	return c.JSON(http.StatusCreated, toTagResponse(tag))
 }
 
 // HandleUpdateTag handles PUT /api/tags/:id.
@@ -151,53 +139,31 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 
-	// Build dynamic SET clause.
-	q := h.db.NewUpdate().
-		TableExpr("tags").
-		Set("updated_at = ?", time.Now().UTC())
-	hasFields := false
-
+	var upd usergame.TagUpdate
 	if nameRaw, ok := raw["name"]; ok {
-		var nameStr string
-		if err := json.Unmarshal(nameRaw, &nameStr); err != nil {
+		var name string
+		if err := json.Unmarshal(nameRaw, &name); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid name")
 		}
-		name, err := validateName(nameStr, 100)
-		if err != nil {
-			return err
-		}
-		q = q.Set("name = ?", name)
-		hasFields = true
+		upd.Name = &name
 	}
 	if colorRaw, ok := raw["color"]; ok {
 		var color *string
 		if err := json.Unmarshal(colorRaw, &color); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid color")
 		}
-		q = q.Set("color = ?", color)
-		hasFields = true
+		upd.Color = color
+		upd.ClearColor = color == nil
 	}
-
-	if !hasFields {
+	if upd.Name == nil && upd.Color == nil && !upd.ClearColor {
 		return errNoFieldsToUpdate()
 	}
 
-	var tag tagResponse
-	err := q.
-		Where("id = ? AND user_id = ?", tagID, userID).
-		Returning("id, user_id, name, color, created_at, updated_at").
-		Scan(context.WithoutCancel(c.Request().Context()), &tag)
+	tag, err := usergame.UpdateTag(context.WithoutCancel(c.Request().Context()), h.db, userID, tagID, upd)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return apierror.New(apierror.NotFound)
-		}
-		if db.IsUniqueViolation(err) {
-			return apierror.New(apierror.TagNameTaken)
-		}
-		return dbWriteError(c.Request().Context(), "failed to update tag", "tags: update failed", err)
+		return tagWriteError(c, "failed to update tag", "tags: update failed", err)
 	}
-
-	return c.JSON(http.StatusOK, tag)
+	return c.JSON(http.StatusOK, toTagResponse(tag))
 }
 
 // HandleDeleteTag handles DELETE /api/tags/:id.
@@ -207,23 +173,8 @@ func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 		return apierror.New(apierror.Unauthorized)
 	}
 
-	tagID := c.Param("id")
-
-	result, err := h.db.NewRaw(
-		`DELETE FROM tags WHERE id = ? AND user_id = ?`,
-		tagID, userID,
-	).Exec(context.WithoutCancel(c.Request().Context()))
-	if err != nil {
-		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete failed", err)
+	if err := usergame.DeleteTag(context.WithoutCancel(c.Request().Context()), h.db, userID, c.Param("id")); err != nil {
+		return tagWriteError(c, "failed to delete tag", "tags: delete failed", err)
 	}
-
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return dbWriteError(c.Request().Context(), "failed to delete tag", "tags: delete: rows affected failed", err)
-	}
-	if rows == 0 {
-		return apierror.New(apierror.NotFound)
-	}
-
 	return c.NoContent(http.StatusNoContent)
 }

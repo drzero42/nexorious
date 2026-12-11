@@ -651,11 +651,8 @@ type replaceTagsRequest struct {
 	Tags []string `json:"tags"`
 }
 
-// maxTagNameLen is the longest tag name, in bytes.
-const maxTagNameLen = 100
-
-// HandleReplaceTags handles PUT /api/user-games/:id/tags. It validates the
-// supplied tag names, then within one transaction verifies ownership of the
+// HandleReplaceTags handles PUT /api/user-games/:id/tags. It rejects an
+// invalid tag name (usergame.NormalizeTagName), then within one transaction verifies ownership of the
 // user game and reconciles its tag set via usergame.ReplaceTags (resolving or
 // creating each name within the caller's own tags). An empty or absent "tags"
 // clears all tags. Returns the updated user game with its Tags relation.
@@ -673,12 +670,10 @@ func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 
 	names := make([]string, 0, len(req.Tags))
 	for _, raw := range req.Tags {
-		name := strings.TrimSpace(raw)
-		if name == "" {
-			return apierror.New(apierror.TagNameRequired)
-		}
-		if len(name) > maxTagNameLen {
-			return apierror.New(apierror.TagNameTooLong, apierror.P("max", maxTagNameLen))
+		// Reject an invalid name up front; usergame.ReplaceTags would skip it.
+		name, err := usergame.NormalizeTagName(raw)
+		if err != nil {
+			return err
 		}
 		names = append(names, name)
 	}
