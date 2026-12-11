@@ -290,7 +290,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, storeLinkItemWorker)
 	river.AddWorker(workers, &tasks.MetadataRefreshItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &igdbgame.FetchWorker{DB: db, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
-	river.AddWorker(workers, &scheduler.CleanupOldJobsWorker{DB: db})
+	river.AddWorker(workers, &scheduler.CleanupOldJobsWorker{LC: lifecycle})
 	river.AddWorker(workers, &scheduler.CleanupExportsWorker{DB: db, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &scheduler.CleanupUnreferencedGamesWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CleanupExpiredSessionsWorker{DB: db})

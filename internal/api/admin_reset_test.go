@@ -31,7 +31,7 @@ func TestHandleAdminReset(t *testing.T) {
 	// Seed jobs + job items + river jobs.
 	insertJob(t, testDB, "job-r-admin", adminID, "sync", "steam", "processing")
 	insertJobItem(t, testDB, "ji-r-admin", "job-r-admin", adminID, "k1", "t1", "pending")
-	riverID := insertRiverJob(t, testDB, "sync_item", "available", "ji-r-admin")
+	riverID := insertRiverJob(t, testDB, "igdb_match", "available", "ji-r-admin")
 
 	insertJob(t, testDB, "job-r-u1", user1ID, "import", "csv", "completed")
 

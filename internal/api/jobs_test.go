@@ -393,6 +393,29 @@ func TestDeleteJob_ActiveReturns409(t *testing.T) {
 	}
 }
 
+// Another user's Job answers as a missing one, and is kept.
+func TestDeleteJob_AnotherUsersJobReturns404(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEchoWithPool(t, testDB)
+	owner, _ := setupTagUser(t, testDB, e, "jobs-del-owner")
+	_, otherToken := setupTagUser(t, testDB, e, "jobs-del-other")
+	insertJob(t, testDB, "job-del-owned", owner, "import", "steam", "completed")
+
+	rec := deleteAuth(t, e, "/api/jobs/job-del-owned", otherToken)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var count int
+	if err := testDB.QueryRowContext(context.Background(),
+		"SELECT COUNT(*) FROM jobs WHERE id = 'job-del-owned'",
+	).Scan(&count); err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("another user's delete removed the job (count=%d)", count)
+	}
+}
+
 // ─── TestJobsSummary ──────────────────────────────────────────────────────────
 
 func TestJobsSummary(t *testing.T) {

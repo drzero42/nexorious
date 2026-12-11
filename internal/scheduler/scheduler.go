@@ -34,11 +34,11 @@ func (CleanupOldJobsArgs) Kind() string { return "cleanup_old_jobs" }
 
 type CleanupOldJobsWorker struct {
 	river.WorkerDefaults[CleanupOldJobsArgs]
-	DB *bun.DB
+	LC *joblifecycle.Module
 }
 
 func (w *CleanupOldJobsWorker) Work(ctx context.Context, _ *river.Job[CleanupOldJobsArgs]) error {
-	CleanupOldJobs(ctx, w.DB)
+	CleanupOldJobs(ctx, w.LC)
 	return nil
 }
 
@@ -299,19 +299,17 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 
 // ── Standalone worker functions ────────────────────────────────────────────────
 
-// CleanupOldJobs deletes terminal jobs older than 30 days and their items (CASCADE).
-func CleanupOldJobs(ctx context.Context, db *bun.DB) {
-	result, err := db.NewRaw(
-		`DELETE FROM jobs
-		 WHERE status IN (?)
-		   AND completed_at < now() - interval '30 days'`,
-		bun.List(models.EndedJobStatuses()),
-	).Exec(ctx)
+// jobRetention is how long an ended Job is kept after it completed.
+const jobRetention = 30 * 24 * time.Hour
+
+// CleanupOldJobs deletes ended Jobs completed more than 30 days ago, through
+// the lifecycle module (items and changes go by CASCADE).
+func CleanupOldJobs(ctx context.Context, lc *joblifecycle.Module) {
+	rows, err := lc.DeleteEndedBefore(ctx, time.Now().Add(-jobRetention))
 	if err != nil {
 		slog.ErrorContext(ctx, "cleanup: failed to delete old jobs", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
 		return
 	}
-	rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pq driver; count is advisory
 	if rows > 0 {
 		slog.InfoContext(ctx, "cleanup: deleted old jobs", "count", rows)
 	}

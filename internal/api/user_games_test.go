@@ -2255,7 +2255,7 @@ func TestHandleClearLibrary(t *testing.T) {
 	// Seed a job + job item + active river job.
 	insertJob(t, testDB, "job-cl-1", userID, "sync", "steam", "processing")
 	insertJobItem(t, testDB, "ji-cl-1", "job-cl-1", userID, "key-1", "Game 1", "pending")
-	riverID := insertRiverJob(t, testDB, "sync_item", "available", "ji-cl-1")
+	riverID := insertRiverJob(t, testDB, "igdb_match", "available", "ji-cl-1")
 
 	// Seed a sync config.
 	_, err := testDB.ExecContext(context.Background(),

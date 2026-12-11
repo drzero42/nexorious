@@ -280,10 +280,10 @@ func TestStoreLinkRefreshItem_TimeoutIsGenerous(t *testing.T) {
 	}
 }
 
-// Clearing a user's library cancels the queued River jobs of that user's
-// items. In an admin-triggered refresh the Job is the admin's and survives, so
-// its item is left pending with a cancelled owner: recovery queues it again.
-func TestStoreLinkRefreshItem_CancelledByClearLibraryIsRequeued(t *testing.T) {
+// Clearing a user's library deletes that user's Jobs only. In an
+// admin-triggered refresh the Job is the admin's, so it survives with its
+// item for the user still queued.
+func TestStoreLinkRefreshItem_ClearLibraryLeavesTheAdminsJobAlone(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	adminID := insertMetaRefreshAdminUser(t)
@@ -299,21 +299,18 @@ func TestStoreLinkRefreshItem_CancelledByClearLibraryIsRequeued(t *testing.T) {
 	}
 	owner := itemOwner(t, itemID)
 
-	if _, err := usergame.ClearLibrary(ctx, testDB, userID); err != nil {
+	if _, err := usergame.ClearLibrary(ctx, testDB, lc, userID); err != nil {
 		t.Fatal(err)
 	}
 	var state string
-	_ = testDB.NewRaw(`SELECT state FROM river_job WHERE id = ?`, owner).Scan(ctx, &state)
-	if state != "cancelled" {
-		t.Fatalf("ClearLibrary left the item's river job %s", state)
+	if err := testDB.NewRaw(`SELECT state FROM river_job WHERE id = ?`, owner).Scan(ctx, &state); err != nil {
+		t.Fatal(err)
 	}
-
-	res, err := lc.Recover(ctx)
-	if err != nil || res.Requeued != 1 {
-		t.Fatalf("recover = %+v %v", res, err)
+	if state != "available" {
+		t.Fatalf("ClearLibrary touched the admin's item river job: %s", state)
 	}
-	if got := itemOwner(t, itemID); got == owner {
-		t.Fatal("item not given a new river job")
+	if got := itemOwner(t, itemID); got != owner {
+		t.Fatalf("item owner = %d, want %d", got, owner)
 	}
 }
 
