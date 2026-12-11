@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Stethoscope, RefreshCw } from 'lucide-react';
+import { PartyPopper, RefreshCw } from 'lucide-react';
 import { Accordion } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/layout/page-header';
 import { useSmellSummary, smellKeys } from '@/hooks';
 import { setGameReturn } from '@/lib/game-return';
 import type { SmellSummaryItem, CheckTier } from '@/api/library-health';
@@ -54,7 +55,7 @@ function TierBlock({
   return (
     <section className="space-y-2">
       <div>
-        <h2 className="text-lg font-semibold">{t(`libraryHealth.tier.${tier}.label`)}</h2>
+        <h2 className="text-heading-lg">{t(`libraryHealth.tier.${tier}.label`)}</h2>
         <p className="text-sm text-muted-foreground">{t(`libraryHealth.tier.${tier}.blurb`)}</p>
       </div>
       <Accordion
@@ -112,19 +113,17 @@ export function LibraryHealthPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-heading-xl">
-            <Stethoscope className="h-6 w-6" />
-            {t('libraryHealth.heading')}
-          </h1>
-          <p className="text-muted-foreground">{t('libraryHealth.subtitle')}</p>
-        </div>
-        <Button variant="outline" onClick={handleRefresh} disabled={isFetching}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-          {t('libraryHealth.refresh')}
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('libraryHealth.heading')}
+        description={t('libraryHealth.subtitle')}
+        actions={
+          <Button variant="outline" onClick={handleRefresh} disabled={isFetching}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            {t('libraryHealth.refresh')}
+          </Button>
+        }
+      />
 
       {isLoading && (
         <div className="space-y-2">
@@ -149,7 +148,7 @@ export function LibraryHealthPage() {
           {data.every((c) => c.count === 0) && (
             <Card>
               <CardContent className="py-10 text-center">
-                <div className="mb-2 text-4xl">🎉</div>
+                <PartyPopper className="mx-auto mb-2 h-10 w-10 text-success" aria-hidden />
                 <p className="font-semibold">{t('libraryHealth.allGood')}</p>
                 <p className="text-sm text-muted-foreground">{t('libraryHealth.allGoodHint')}</p>
               </CardContent>

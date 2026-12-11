@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,7 +50,7 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
     return (
       <div className="flex items-center justify-between rounded-md border border-dashed px-4 py-3 text-muted-foreground">
         <span className="flex items-center gap-2">
-          <Check className="h-4 w-4 text-green-600 dark:text-green-400" aria-hidden />
+          <Check className="h-4 w-4 text-success" aria-hidden />
           {title}
         </span>
         <span className="text-sm">{t('libraryHealth.check.allClear')}</span>
@@ -187,7 +187,7 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className={buttonVariants({ variant: 'destructive-solid' })}
               onClick={handleApplyAll}
             >
               {t('libraryHealth.check.confirm')}
