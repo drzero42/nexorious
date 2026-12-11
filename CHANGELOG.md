@@ -2,6 +2,18 @@
 
 ## 0.110.0 (2026-12-11)
 
+### Summary
+
+* **New look: Night shelf.** Nexorious has traded its plain grey for a deep blue-violet night theme and a pale lavender daylight theme, the kind of shelf you'd want to show off. Every screen got the makeover. Play-status labels and muted text now have enough contrast to read without squinting, and gold is saved for ratings, so stars actually stand out. In the library, the filters have moved into a sheet so your games stop hiding below the fold. Between tablet and desktop widths the sidebar shrinks to an icon rail. Bookmarked URLs and saved filters keep working; only the clothes changed.
+* **Tags that differ only in case are merged.** Tag names are now unique per user regardless of case, so "RPG" and "rpg" are the same tag. When you upgrade, each user's case-variant duplicates are merged into the oldest one, which keeps its name and colour. Downgrading does not split them again. Tag names can now be 100 characters long even with non-ASCII characters (the limit used to count bytes).
+* **Large uploads on slow connections work.** Imports and backup restores now have 10 minutes for the file to arrive, up from 30 seconds, so a 2 GB restore through a browser no longer fails unless you are on a fast local network. If an upload still runs out of time, it now says so instead of failing with a confusing error.
+* **Keyboard and screen-reader fixes.** You can open games in the library and in pools with the keyboard, and they are real links you can open in a new tab. Only one sidebar item is highlighted at a time, an unknown URL shows a "Page not found" page inside the app, pool and help pages have proper titles, and controls that had no label now have one.
+* **Passwords are limited to 72 bytes.** A longer password used to fail with a server error, and is now refused with a clear message. This applies to setup, creating and resetting users, changing your password, and `nexorious reset-password`. Characters outside ASCII take more than one byte. The admin new-user form now asks for at least 8 characters, matching what the server already required.
+* **A notification channel blocked by `NOTIFY_BLOCKED_DESTINATIONS`** now gets its own translated error when you send a test, instead of an English sentence inside a generic failure.
+* **Helm:** the install notes now show the resource names the chart actually created, and the misleading note saying the release must be named `nexorious` is gone. Any release name works.
+* Thanks to @suirindo for fixing the Helm install notes, and to @IzonIcy for the password length fix, their first contribution. Welcome!
+* Plus Job-deletion fixes (clearing a library, deleting a user or an admin reset now also stop the deleted Jobs' background tasks), CI fixes and dependency updates.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
