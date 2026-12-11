@@ -12,10 +12,19 @@
 // River job that owns a pending item or a dispatch that is not done is
 // recorded on the row (river_job_id).
 //
-// The module also writes river_job directly in two places: Cancel and Fail
-// cancel a Job's queued River jobs with one set-based UPDATE before signalling
-// the running ones through River, and the startup step ReclaimRunning moves
-// River jobs a dead process left running back to a state River acts on.
+// The module also writes river_job directly in two places: Cancel, Fail and
+// the delete operations cancel their Jobs' queued River jobs with one
+// set-based UPDATE before signalling the running ones through River, and the
+// startup step ReclaimRunning moves River jobs a dead process left running
+// back to a state River acts on.
+//
+// It is also the only deleter of Jobs. Delete removes one ended Job of a user
+// and DeleteEndedBefore the ended Jobs completed before a cutoff, each in its
+// own transaction; DeleteForUser and DeleteAll run in the caller's. Each
+// cancels the dispatch and item River jobs of the Jobs it deletes, leaves
+// ending-effects River jobs alone, and queues no ending effects. guard_test.go
+// fails on a jobs delete, a raw river_job write or a raw jobs.status write
+// outside the module, internal/restoremarker and internal/backup.
 //
 // Some operations belong to one caller. StartDispatch, AddItems, AddNewItems
 // and MarkDispatched are for the dispatch owner; Owns, EndItem, NextStage and
@@ -67,6 +76,7 @@ var (
 	ErrDuplicateActive = errors.New("joblifecycle: an equivalent job is already active")
 	ErrUnknownKind     = errors.New("joblifecycle: job kind is not on the module")
 	ErrNotInReview     = errors.New("joblifecycle: item is not in pending review")
+	ErrJobActive       = errors.New("joblifecycle: job is still active")
 )
 
 // IsRefusal reports whether err means the caller no longer has anything to do:
@@ -260,7 +270,8 @@ func (m *Module) run(ctx context.Context, op string, fn func(ctx context.Context
 		var ab abortError
 		switch {
 		case IsRefusal(err), errors.Is(err, ErrNotRetryable), errors.Is(err, ErrDuplicateActive),
-			errors.Is(err, ErrUnknownKind), errors.Is(err, ErrNotInReview), errors.As(err, &ab):
+			errors.Is(err, ErrUnknownKind), errors.Is(err, ErrNotInReview), errors.Is(err, ErrJobActive),
+			errors.As(err, &ab):
 		case ctx.Err() != nil:
 			slog.InfoContext(ctx, "job lifecycle: transition interrupted", logging.KeyOperation, op, logging.KeyErr, err)
 		default:

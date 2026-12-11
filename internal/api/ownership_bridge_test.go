@@ -9,11 +9,6 @@ import (
 // The queries below sit behind a handler's own ownership check, so a request
 // cannot show whether they name the owner. These let the tests run them alone.
 
-// DeleteJobForTest exposes deleteJob for cross-package tests.
-func DeleteJobForTest(ctx context.Context, db *bun.DB, jobID, userID string) error {
-	return deleteJob(ctx, db, jobID, userID)
-}
-
 // PoolMemberIDsForTest exposes loadPoolMembers for cross-package tests,
 // returning the members' user game ids.
 func PoolMemberIDsForTest(ctx context.Context, db *bun.DB, poolID, userID string) ([]string, error) {

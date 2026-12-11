@@ -84,28 +84,22 @@ func DeleteBulk(ctx context.Context, db *bun.DB, p BulkDeleteParams) (int, error
 	return int(deleted), nil
 }
 
-// ClearLibrary deletes all user_games for the given user, along with their
-// active River jobs and job records. Mirrors HandleClearLibrary exactly:
-// cancels pending River job args referencing this user's job_items, deletes
-// jobs (cascades job_items + changes), then deletes all user_games (cascades
-// user_game_platforms + user_game_tags). Returns the number of user_game rows
-// deleted.
-func ClearLibrary(ctx context.Context, db *bun.DB, userID string) (int, error) {
+// JobDeleter deletes a user's Jobs in the caller's transaction. It is the
+// Job lifecycle module (internal/joblifecycle). This package does not import
+// it: internal/externalgame and internal/jobdiff link this package, and their
+// guards forbid them to link the Job lifecycle.
+type JobDeleter interface {
+	DeleteForUser(ctx context.Context, tx bun.Tx, userID string) error
+}
+
+// ClearLibrary deletes all user_games for the given user, and all their Jobs,
+// in one transaction: the Jobs through jobs (which cancels their River jobs),
+// then the user_games (cascades user_game_platforms + user_game_tags).
+// Returns the number of user_game rows deleted.
+func ClearLibrary(ctx context.Context, db *bun.DB, jobs JobDeleter, userID string) (int, error) {
 	var deleted int64
 	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		// Cancel active River jobs whose items belong to this user.
-		if _, err := tx.NewRaw(`
-			UPDATE river_job
-			SET state = 'cancelled', finalized_at = NOW()
-			WHERE state IN ('available', 'scheduled', 'retryable', 'pending')
-			  AND args->>'job_item_id' IN (SELECT id FROM job_items WHERE user_id = ?)`,
-			userID,
-		).Exec(ctx); err != nil {
-			return fmt.Errorf("cancel river jobs: %w", err)
-		}
-		// Delete jobs (cascades job_items + changes).
-		if _, err := tx.NewDelete().Model((*models.Job)(nil)).
-			Where("user_id = ?", userID).Exec(ctx); err != nil {
+		if err := jobs.DeleteForUser(ctx, tx, userID); err != nil {
 			return fmt.Errorf("delete jobs: %w", err)
 		}
 		// Delete user games (cascades user_game_platforms + user_game_tags).

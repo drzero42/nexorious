@@ -23,6 +23,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/usergame"
@@ -32,11 +33,12 @@ import (
 type UserGamesHandler struct {
 	db  *bun.DB
 	cfg *config.Config
+	lc  *joblifecycle.Module
 }
 
 // NewUserGamesHandler creates a UserGamesHandler.
-func NewUserGamesHandler(db *bun.DB, cfg *config.Config) *UserGamesHandler {
-	return &UserGamesHandler{db: db, cfg: cfg}
+func NewUserGamesHandler(db *bun.DB, cfg *config.Config, lc *joblifecycle.Module) *UserGamesHandler {
+	return &UserGamesHandler{db: db, cfg: cfg, lc: lc}
 }
 
 // createUserGameRequest is the body for POST /api/user-games.
@@ -1267,7 +1269,7 @@ func (h *UserGamesHandler) HandleClearLibrary(c *echo.Context) error {
 	}
 
 	ctx := context.WithoutCancel(c.Request().Context())
-	deleted, err := usergame.ClearLibrary(ctx, h.db, userID)
+	deleted, err := usergame.ClearLibrary(ctx, h.db, h.lc, userID)
 	if err != nil {
 		return h.httpError(c, err)
 	}

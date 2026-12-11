@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/drzero42/nexorious/internal/joblifecycle"
 )
 
 // ---------------------------------------------------------------------------
@@ -123,7 +125,7 @@ func TestClearLibrary_RemovesAllUserRows(t *testing.T) {
 	seedUserGame(t, caller, 3002)
 	otherID := seedUserGame(t, other, 3003)
 
-	deleted, err := ClearLibrary(context.Background(), testDB, caller)
+	deleted, err := ClearLibrary(context.Background(), testDB, joblifecycle.New(testDB, nil), caller)
 	if err != nil {
 		t.Fatalf("ClearLibrary: %v", err)
 	}
@@ -150,7 +152,7 @@ func TestClearLibrary_ReturnsZeroWhenEmpty(t *testing.T) {
 	truncateAllTables(t)
 	caller := seedUser(t)
 
-	deleted, err := ClearLibrary(context.Background(), testDB, caller)
+	deleted, err := ClearLibrary(context.Background(), testDB, joblifecycle.New(testDB, nil), caller)
 	if err != nil {
 		t.Fatalf("ClearLibrary on empty library: %v", err)
 	}

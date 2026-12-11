@@ -448,7 +448,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.GET("/:id", gh.HandleGetGame)
 
 		// User Games routes (all auth-protected)
-		ugh := NewUserGamesHandler(db, cfg)
+		ugh := NewUserGamesHandler(db, cfg, lifecycle)
 		userGamesGroup := e.Group("/api/user-games", auth.AuthMiddleware(db))
 		userGamesGroup.GET("", ugh.HandleListUserGames)
 		userGamesGroup.POST("", ugh.HandleCreateUserGame)
@@ -525,10 +525,10 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		adminBackups.POST("/restore/upload", bh.HandleRestoreUpload)
 
 		// Admin user management routes (auth + admin required)
-		auh := NewAdminUsersHandler(db)
+		auh := NewAdminUsersHandler(db, lifecycle)
 		auh.RegisterRoutes(adminGroup)
 
-		arh := NewAdminResetHandler(db)
+		arh := NewAdminResetHandler(db, lifecycle)
 		adminGroup.POST("/api/auth/admin/reset", arh.HandleReset)
 
 		// Admin activity / events feed (auth + admin required)

@@ -153,32 +153,42 @@ func (m *Module) queueItem(ctx context.Context, tx bun.Tx, k *Kind, job *models.
 	return nil
 }
 
-// jobRiverPredicate selects every River job of the Job: the recorded dispatch
-// owner, the recorded owners of its items, and any other River job of the
-// kind's River kinds that names the Job or one of its items in its args (rows
-// queued before the upgrade and not yet adopted). except is left out.
-const jobRiverPredicate = `kind IN (?) AND id <> ? AND (
-	id IN (SELECT river_job_id FROM jobs WHERE id = ? AND river_job_id IS NOT NULL)
-	OR id IN (SELECT river_job_id FROM job_items WHERE job_id = ? AND river_job_id IS NOT NULL)
-	OR args->>'job_id' = ?
-	OR args->>'job_item_id' IN (SELECT id FROM job_items WHERE job_id = ?))`
+// jobsRiverPredicate selects every River job of a set of Jobs, among the
+// River kinds given: the recorded dispatch owners, the recorded owners of
+// their items, and any other River job of those kinds that names one of the
+// Jobs or their items in its args (rows queued before the upgrade and not yet
+// adopted). except is left out.
+const jobsRiverPredicate = `kind IN (?) AND id <> ? AND (
+	id IN (SELECT river_job_id FROM jobs WHERE id IN (?) AND river_job_id IS NOT NULL)
+	OR id IN (SELECT river_job_id FROM job_items WHERE job_id IN (?) AND river_job_id IS NOT NULL)
+	OR args->>'job_id' IN (?)
+	OR args->>'job_item_id' IN (SELECT id FROM job_items WHERE job_id IN (?)))`
 
-// cancelJobRiverJobs cancels the Job's queued River jobs with one set-based
-// UPDATE, then signals whatever is still live (the running ones) through
-// River. except is the calling River job, which must not signal itself.
+// cancelJobRiverJobs cancels the Job's River jobs of its kind's River kinds.
+// except is the calling River job, which must not signal itself.
 func (m *Module) cancelJobRiverJobs(ctx context.Context, tx bun.Tx, k *Kind, jobID string, except int64) error {
-	kinds := bun.List(k.riverKinds())
+	return m.cancelRiverJobsOf(ctx, tx, k.riverKinds(), []string{jobID}, except)
+}
+
+// cancelRiverJobsOf cancels the queued River jobs of the Jobs with one
+// set-based UPDATE, then signals whatever is still live (the running ones)
+// through River. Only River jobs of the given kinds are touched.
+func (m *Module) cancelRiverJobsOf(ctx context.Context, tx bun.Tx, riverKinds, jobIDs []string, except int64) error {
+	if len(riverKinds) == 0 || len(jobIDs) == 0 {
+		return nil
+	}
+	kinds, ids := bun.List(riverKinds), bun.List(jobIDs)
 	if _, err := tx.NewRaw(
 		`UPDATE river_job SET state = 'cancelled', finalized_at = now()
-		 WHERE state IN (?) AND `+jobRiverPredicate,
-		bun.List(queuedRiverStates), kinds, except, jobID, jobID, jobID, jobID,
+		 WHERE state IN (?) AND `+jobsRiverPredicate,
+		bun.List(queuedRiverStates), kinds, except, ids, ids, ids, ids,
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("cancel queued river jobs: %w", err)
 	}
 	var live []int64
 	if err := tx.NewRaw(
-		`SELECT id FROM river_job WHERE state IN (?) AND `+jobRiverPredicate,
-		bun.List(liveRiverStates), kinds, except, jobID, jobID, jobID, jobID,
+		`SELECT id FROM river_job WHERE state IN (?) AND `+jobsRiverPredicate,
+		bun.List(liveRiverStates), kinds, except, ids, ids, ids, ids,
 	).Scan(ctx, &live); err != nil {
 		return fmt.Errorf("list live river jobs: %w", err)
 	}

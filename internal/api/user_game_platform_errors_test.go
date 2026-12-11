@@ -164,7 +164,7 @@ func TestPlatformHandlers_DBFailureIs500(t *testing.T) {
 	if err := closedDB.Close(); err != nil {
 		t.Fatalf("close db: %v", err)
 	}
-	h := api.NewUserGamesHandler(closedDB, testCfg())
+	h := api.NewUserGamesHandler(closedDB, testCfg(), nil)
 
 	newCtx := func(method string, body string, params echo.PathValues) *echo.Context {
 		req := httptest.NewRequest(method, "/", strings.NewReader(body))

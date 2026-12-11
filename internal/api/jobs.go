@@ -46,6 +46,8 @@ func lifecycleHTTPError(ctx context.Context, err error, what string) error {
 		return apierror.New(apierror.NotFound)
 	case errors.Is(err, joblifecycle.ErrJobNotActive):
 		return apierror.New(apierror.JobFinished)
+	case errors.Is(err, joblifecycle.ErrJobActive):
+		return apierror.New(apierror.JobActive)
 	case errors.Is(err, joblifecycle.ErrNotRetryable):
 		return apierror.New(apierror.JobNotRetryable)
 	case errors.Is(err, joblifecycle.ErrDuplicateActive):
@@ -673,34 +675,12 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 	}
 
 	jobID := c.Param("id")
-
-	var job models.Job
-	err := h.db.NewRaw(`SELECT * FROM jobs WHERE id = ? AND user_id = ?`, jobID, userID).
-		Scan(c.Request().Context(), &job)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return apierror.New(apierror.NotFound)
-		}
-		return dbError(c.Request().Context(), "jobs: get job", err)
-	}
-
-	if job.IsActive() {
-		return apierror.New(apierror.JobActive)
-	}
-
 	ctx := logging.WithJobID(c.Request().Context(), jobID)
-	if err := deleteJob(context.WithoutCancel(ctx), h.db, jobID, userID); err != nil {
-		return dbWriteError(ctx, "failed to delete job", "jobs: delete failed", err)
+	if err := h.lc.Delete(context.WithoutCancel(ctx), jobID, userID); err != nil {
+		return lifecycleHTTPError(ctx, err, "delete job")
 	}
 
 	return c.NoContent(http.StatusNoContent)
-}
-
-// deleteJob deletes userID's Job jobID. It names the owner itself rather than
-// trusting the caller's ownership check.
-func deleteJob(ctx context.Context, db *bun.DB, jobID, userID string) error {
-	_, err := db.NewRaw(`DELETE FROM jobs WHERE id = ? AND user_id = ?`, jobID, userID).Exec(ctx)
-	return err
 }
 
 // HandleRetryFailed handles POST /api/jobs/:id/retry-failed.

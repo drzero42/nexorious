@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/notify"
 )
@@ -88,11 +89,12 @@ type adminSuccessResponse struct {
 // AdminUsersHandler exposes the seven /api/auth/admin/users/* endpoints.
 type AdminUsersHandler struct {
 	db *bun.DB
+	lc *joblifecycle.Module
 }
 
 // NewAdminUsersHandler constructs an AdminUsersHandler.
-func NewAdminUsersHandler(db *bun.DB) *AdminUsersHandler {
-	return &AdminUsersHandler{db: db}
+func NewAdminUsersHandler(db *bun.DB, lc *joblifecycle.Module) *AdminUsersHandler {
+	return &AdminUsersHandler{db: db, lc: lc}
 }
 
 // RegisterRoutes registers all admin user management routes on the given group.
@@ -413,7 +415,9 @@ func (h *AdminUsersHandler) HandleDeletionImpact(c *echo.Context) error {
 	})
 }
 
-// HandleDelete removes a user (FK ON DELETE CASCADE wipes all related rows).
+// HandleDelete removes a user in one transaction: the user's Jobs through the
+// lifecycle module (which cancels their River jobs), then the user row, whose
+// FK ON DELETE CASCADE wipes the other related rows.
 func (h *AdminUsersHandler) HandleDelete(c *echo.Context) error {
 	id := c.Param("id")
 	ctx := c.Request().Context()
@@ -430,7 +434,13 @@ func (h *AdminUsersHandler) HandleDelete(c *echo.Context) error {
 		return apierror.New(apierror.CannotDeleteSelf).InErrorField()
 	}
 
-	if _, err := h.db.ExecContext(context.WithoutCancel(ctx), `DELETE FROM users WHERE id = ?`, id); err != nil {
+	if err := h.db.RunInTx(context.WithoutCancel(ctx), nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := h.lc.DeleteForUser(ctx, tx, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+		return err
+	}); err != nil {
 		slog.ErrorContext(ctx, "admin delete user: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError).InErrorField()
 	}

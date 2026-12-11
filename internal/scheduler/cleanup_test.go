@@ -57,7 +57,7 @@ func TestCleanupOldJobs_DeletesExpiredJobs(t *testing.T) {
 		t.Fatalf("insert active job: %v", err)
 	}
 
-	scheduler.CleanupOldJobs(ctx, testDB)
+	scheduler.CleanupOldJobs(ctx, newTestLC(t))
 
 	// Old job should be gone.
 	var count int
