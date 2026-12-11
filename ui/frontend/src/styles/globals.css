@@ -130,6 +130,17 @@
   --sidebar-count: #6a3bc2;
 }
 
+/* The game detail band follows the rail: it carries `dark` for its contents,
+   and in daylight its surfaces become the rail's violet (no blurred cover). */
+html:not(.dark) .detail-band {
+  --background: var(--sidebar);
+  --muted-foreground: var(--sidebar-muted-foreground);
+  --ring: var(--sidebar-ring);
+  --accent: #3b1a7a;
+  --input: #b9a5f5;
+  --star-off: #a996e8;
+}
+
 html.dark {
   --sidebar: #0c0a1c;
   --sidebar-muted-foreground: #a9a3c9;

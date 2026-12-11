@@ -563,20 +563,21 @@ export function GameDetailPage() {
         </Button>
       </div>
 
-      {/* Header band: always drawn with the night tokens (`dark`), in both themes.
-          From md the cover is blurred behind a solid scrim. */}
-      <section className="dark relative isolate overflow-hidden rounded-lg bg-background text-foreground md:min-h-[240px]">
+      {/* Header band: drawn with the night tokens (`dark`) in both themes, and
+          remapped to the rail's violet in daylight (`detail-band`, globals.css).
+          In the night theme, from md, the cover is blurred behind a solid scrim. */}
+      <section className="detail-band dark relative isolate overflow-hidden rounded-lg bg-background text-foreground md:min-h-[240px]">
         {coverUrl && (
           <img
             src={coverUrl}
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 -z-10 hidden h-full w-full scale-110 object-cover blur-[24px] md:block"
+            className="absolute inset-0 -z-10 hidden h-full w-full scale-110 object-cover blur-[24px] md:[html.dark_&]:block"
           />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 hidden bg-[rgb(17_14_36/78%)] md:block"
+          className="absolute inset-0 -z-10 hidden bg-background/78 md:[html.dark_&]:block"
         />
 
         <div className="flex flex-col gap-4 p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
