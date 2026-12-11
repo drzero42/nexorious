@@ -9,20 +9,31 @@ import {
   conflicts,
   parseCommand,
   reminderSince,
+  sameLogin,
 } from './issue-claims.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 const t0 = new Date('2026-12-01T10:00:00Z');
 const at = (days) => new Date(t0.getTime() + days * DAY);
 
-test('a command is the exact first non-blank line', () => {
-  assert.equal(parseCommand('/assign'), 'assign');
-  assert.equal(parseCommand('\n  /unassign  \r\nthanks'), 'unassign');
+test('a command is the exact first non-blank line, with at most one @user', () => {
+  assert.deepEqual(parseCommand('/assign'), { action: 'assign', user: null });
+  assert.deepEqual(parseCommand('\n  /unassign  \r\nthanks'), { action: 'unassign', user: null });
+  assert.deepEqual(parseCommand('/assign @Some-User'), { action: 'assign', user: 'Some-User' });
+  assert.deepEqual(parseCommand('/unassign   @x'), { action: 'unassign', user: 'x' });
   assert.equal(parseCommand('I could /assign myself'), null);
   assert.equal(parseCommand('/assign me please'), null);
+  assert.equal(parseCommand('/assign @a @b'), null);
+  assert.equal(parseCommand('/assign @-bad'), null);
+  assert.equal(parseCommand('/assign@x'), null);
   assert.equal(parseCommand('/assigned'), null);
   assert.equal(parseCommand(''), null);
   assert.equal(parseCommand(undefined), null);
+});
+
+test('logins compare case-insensitively', () => {
+  assert.ok(sameLogin('DrZero42', 'drzero42'));
+  assert.ok(!sameLogin('a', 'b'));
 });
 
 test('a claim starts at the latest assignment or renewing /assign of that user', () => {
@@ -34,8 +45,11 @@ test('a claim starts at the latest assignment or renewing /assign of that user',
   const comments = [
     { user: { login: 'a' }, body: '/assign', created_at: at(3).toISOString() },
     { user: { login: 'b' }, body: 'nice, /assign worked', created_at: at(9).toISOString() },
+    // A maintainer assigning someone else doesn't renew the maintainer's own claim.
+    { user: { login: 'a' }, body: '/assign @b', created_at: at(10).toISOString() },
+    { user: { login: 'a' }, body: '/assign @A', created_at: at(4).toISOString() },
   ];
-  assert.deepEqual(claimStart(events, comments, 'a'), at(3));
+  assert.deepEqual(claimStart(events, comments, 'a'), at(4));
   assert.deepEqual(claimStart(events, comments, 'b'), at(5));
   assert.equal(claimStart(events, comments, 'c'), null);
 });
