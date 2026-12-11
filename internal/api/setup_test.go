@@ -14,6 +14,8 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/drzero42/nexorious/internal/api"
+	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/migrate"
 )
 
@@ -130,7 +132,6 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 		{"missing username", map[string]string{"password": "supersecret"}, http.StatusBadRequest},
 		{"missing password", map[string]string{"username": "admin"}, http.StatusBadRequest},
 		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, http.StatusBadRequest},
-		{"short password", map[string]string{"username": "admin", "password": "short"}, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, _ := json.Marshal(tc.body)
@@ -150,6 +151,29 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 				t.Errorf("expected %d, got %d", tc.want, he.Code)
 			}
 		})
+	}
+}
+
+func TestSetupAdmin_PasswordTooLong(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
+	sh := api.NewSetupHandler(testDB, cfg, migrator)
+	e := echo.New()
+
+	body, _ := json.Marshal(map[string]string{"username": "admin", "password": strings.Repeat("a", auth.MaxPasswordLen+1)})
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	c := e.NewContext(req, rec)
+
+	err := sh.HandleSetupAdmin(c)
+	var apiErr *apierror.Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
+	}
+	if apiErr.Code() != apierror.PasswordTooLong {
+		t.Errorf("code = %s, want password_too_long", apiErr.Code().ID())
 	}
 }
 

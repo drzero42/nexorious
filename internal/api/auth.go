@@ -47,8 +47,8 @@ func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
 
 // The length limits for a new password and a username, in bytes.
 const (
-	minPasswordLen = 8
-	maxPasswordLen = 128
+	minPasswordLen = auth.MinPasswordLen
+	maxPasswordLen = auth.MaxPasswordLen
 	minUsernameLen = 3
 	maxUsernameLen = 100
 )

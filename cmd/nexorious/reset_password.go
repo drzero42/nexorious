@@ -22,13 +22,10 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 )
 
-// minPasswordLength is the minimum password length this command enforces.
-// It matches the ≥ 8 minimum used independently by the other password-setting paths (setup, change-password, admin create/reset).
-const minPasswordLength = 8
-
 var (
 	errUserNotFound     = errors.New(apierror.New(apierror.UserNotFound).Message())
-	errPasswordTooShort = errors.New(apierror.New(apierror.PasswordTooShort, apierror.P("min", minPasswordLength)).Message())
+	errPasswordTooShort = errors.New(apierror.New(apierror.PasswordTooShort, apierror.P("min", auth.MinPasswordLen)).Message())
+	errPasswordTooLong  = errors.New(apierror.New(apierror.PasswordTooLong, apierror.P("max", auth.MaxPasswordLen)).Message())
 )
 
 // resetUserPassword looks up the user by username, validates the new password,
@@ -36,8 +33,11 @@ var (
 // session for that user (forcing re-login everywhere). It is the testable core
 // of the reset-password command, free of any terminal interaction.
 func resetUserPassword(ctx context.Context, db *bun.DB, username, plaintext string) error {
-	if len(plaintext) < minPasswordLength {
+	switch err := auth.CheckPasswordLen(plaintext); {
+	case errors.Is(err, auth.ErrPasswordTooShort):
 		return errPasswordTooShort
+	case errors.Is(err, auth.ErrPasswordTooLong):
+		return errPasswordTooLong
 	}
 
 	var userID string

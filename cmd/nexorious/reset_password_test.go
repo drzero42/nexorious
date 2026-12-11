@@ -7,6 +7,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"strings"
+
 	"github.com/drzero42/nexorious/internal/auth"
 )
 
@@ -75,6 +77,23 @@ func TestResetUserPassword_HappyPath(t *testing.T) {
 	}
 	if sessions != 0 {
 		t.Errorf("sessions = %d, want 0 (all should be wiped)", sessions)
+	}
+}
+
+func TestResetUserPassword_TooLong(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	id := seedResetUser(t, "bob", "oldpassword", false)
+
+	err := resetUserPassword(ctx, testDB, "bob", strings.Repeat("a", auth.MaxPasswordLen+1))
+	if !errors.Is(err, errPasswordTooLong) {
+		t.Fatalf("err = %v, want errPasswordTooLong", err)
+	}
+
+	var hash string
+	if err := testDB.QueryRowContext(ctx,
+		"SELECT password_hash FROM users WHERE id = ?", id).Scan(&hash); err != nil {
+		t.Fatalf("select hash: %v", err)
 	}
 }
 

@@ -57,8 +57,11 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	if len(req.Username) < 3 {
 		return echo.NewHTTPError(http.StatusBadRequest, "username must be at least 3 characters")
 	}
-	if len(req.Password) < 8 {
-		return echo.NewHTTPError(http.StatusBadRequest, "password must be at least 8 characters")
+	if len(req.Password) < auth.MinPasswordLen {
+		return apierror.New(apierror.PasswordTooShort, apierror.P("min", auth.MinPasswordLen))
+	}
+	if len(req.Password) > auth.MaxPasswordLen {
+		return apierror.New(apierror.PasswordTooLong, apierror.P("max", auth.MaxPasswordLen))
 	}
 
 	userID := uuid.NewString()

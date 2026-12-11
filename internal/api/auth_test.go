@@ -433,8 +433,8 @@ func TestHandleChangePassword_TooShort(t *testing.T) {
 	}
 	// The limits travel as params, and the English message is the one the
 	// API has always answered with.
-	assertErrorBody(t, rec, "password_length", "new password must be between 8 and 128 characters",
-		map[string]any{"min": float64(8), "max": float64(128)})
+	assertErrorBody(t, rec, "password_length", "new password must be at least 8 characters and at most 72 bytes",
+		map[string]any{"min": float64(8), "max": float64(72)})
 }
 
 // assertErrorBody fails unless the response body is a coded error with the

@@ -133,6 +133,9 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 	if len(req.Password) < minAdminPasswordLen {
 		return apierror.New(apierror.PasswordTooShort, apierror.P("min", minAdminPasswordLen)).InErrorField()
 	}
+	if len(req.Password) > auth.MaxPasswordLen {
+		return apierror.New(apierror.PasswordTooLong, apierror.P("max", auth.MaxPasswordLen)).InErrorField()
+	}
 
 	ctx := c.Request().Context()
 
@@ -309,6 +312,9 @@ func (h *AdminUsersHandler) HandleResetPassword(c *echo.Context) error {
 	}
 	if len(req.NewPassword) < minAdminPasswordLen {
 		return apierror.New(apierror.NewPasswordTooShort, apierror.P("min", minAdminPasswordLen)).InErrorField()
+	}
+	if len(req.NewPassword) > auth.MaxPasswordLen {
+		return apierror.New(apierror.NewPasswordTooLong, apierror.P("max", auth.MaxPasswordLen)).InErrorField()
 	}
 
 	ctx := c.Request().Context()
