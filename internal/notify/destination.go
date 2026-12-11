@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -43,10 +44,10 @@ func (p *DestinationPolicy) UnmarshalText(text []byte) error {
 	}
 }
 
-// errDestinationBlocked is the reason a send to a blocked address fails with.
+// ErrDestinationBlocked is the reason a send to a blocked address fails with.
 // Its text reaches the user, who cannot change the policy, so it names who can.
-// Callers cannot match it: scrubSendError keeps a send error's text only.
-var errDestinationBlocked = errors.New("this server does not send notifications to that address; an admin can allow it")
+// A caller matches it with errors.Is on the error of [ShoutrrrSender.Send].
+var ErrDestinationBlocked = errors.New("this server does not send notifications to that address; an admin can allow it")
 
 var (
 	privateRanges = []netip.Prefix{
@@ -100,19 +101,24 @@ func (p DestinationPolicy) blocks(addr netip.Addr) bool {
 	return false
 }
 
-// control is a [net.Dialer] Control function. It sees the address a connection
-// is about to be made to, after name resolution, so a host name that resolves
-// to a blocked address is refused like the address itself, and so is every
-// address a redirect leads to.
-func (p DestinationPolicy) control(_, address string, _ syscall.RawConn) error {
-	ap, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return fmt.Errorf("notify: dial address %q: %w", address, err)
+// control returns a [net.Dialer] Control function. It sees the address a
+// connection is about to be made to, after name resolution, so a host name that
+// resolves to a blocked address is refused like the address itself, and so is
+// every address a redirect leads to. Each refusal sets refused: services format
+// the dial error into their own, so the error alone does not say a send was
+// refused.
+func (p DestinationPolicy) control(refused *atomic.Bool) func(_, address string, _ syscall.RawConn) error {
+	return func(_, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return fmt.Errorf("notify: dial address %q: %w", address, err)
+		}
+		if p.blocks(ap.Addr()) {
+			refused.Store(true)
+			return ErrDestinationBlocked
+		}
+		return nil
 	}
-	if p.blocks(ap.Addr()) {
-		return errDestinationBlocked
-	}
-	return nil
 }
 
 const (
@@ -142,9 +148,10 @@ const (
 	maxRedirects = 5
 )
 
-// senderOptions returns the options every shoutrrr sender is created with: the
-// one HTTP client and the one dial function all of a send's connections go
-// through, both held to the policy, and the time one send may take.
+// senderOptions returns the options a shoutrrr sender is created with, one set
+// per send: the one HTTP client and the one dial function all of the send's
+// connections go through, both held to the policy, and the time one send may
+// take. A connection the policy refuses sets refused.
 //
 // The client is ours rather than shoutrrr's default so that the limits are the
 // same for every service. A service uses it unchanged, which means a channel
@@ -160,8 +167,8 @@ const (
 // With an outbound proxy configured (HTTPS_PROXY), HTTP sends connect to the
 // proxy, so the policy applies to the proxy's address and the proxy decides
 // what is reachable.
-func (p DestinationPolicy) senderOptions(timeout time.Duration) types.SenderOptions {
-	dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: keepAlive, Control: p.control}
+func (p DestinationPolicy) senderOptions(timeout time.Duration, refused *atomic.Bool) types.SenderOptions {
+	dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: keepAlive, Control: p.control(refused)}
 
 	transport := &http.Transport{
 		Proxy:                  http.ProxyFromEnvironment,
@@ -260,6 +267,14 @@ func (l limitedBodies) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	res.Body = cappedBody{Reader: io.LimitReader(res.Body, maxResponseBytes), Closer: res.Body}
 	return res, nil
+}
+
+// CloseIdleConnections closes the idle connections of the wrapped transport, so
+// that [http.Client.CloseIdleConnections] reaches it.
+func (l limitedBodies) CloseIdleConnections() {
+	if c, ok := l.next.(interface{ CloseIdleConnections() }); ok {
+		c.CloseIdleConnections()
+	}
 }
 
 // cappedBody reads at most maxResponseBytes of a response body and closes the

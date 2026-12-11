@@ -3,11 +3,14 @@ package notify
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/nicholas-fedor/shoutrrr"
 	"github.com/nicholas-fedor/shoutrrr/pkg/types"
@@ -26,23 +29,40 @@ type Sender interface {
 // through the options of its DestinationPolicy (see senderOptions), which
 // bound its time and its response size and refuse blocked addresses.
 type ShoutrrrSender struct {
-	opts types.SenderOptions
+	policy  DestinationPolicy
+	timeout time.Duration
 }
 
 // NewShoutrrrSender constructs a ShoutrrrSender that refuses the destinations
 // policy blocks.
 func NewShoutrrrSender(policy DestinationPolicy) *ShoutrrrSender {
-	return &ShoutrrrSender{opts: policy.senderOptions(sendTimeout)}
+	return &ShoutrrrSender{policy: policy, timeout: sendTimeout}
 }
 
 // Send delivers body (with title param) to the given Shoutrrr URL. The send
 // ends when ctx does, and after sendTimeout at the latest.
 //
-// Its errors go through scrubSendError, which keeps the channel URL out.
+// Its errors go through scrubSendError, which keeps the channel URL out. A
+// send that fails after the policy refused one of its connections fails with
+// an error that matches [ErrDestinationBlocked], whatever the service made of
+// the dial error.
 func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) error {
-	sender, err := shoutrrr.CreateSenderWithOptions(s.opts, url)
+	var refused atomic.Bool
+	opts := s.policy.senderOptions(s.timeout, &refused)
+	if c, ok := opts.HTTPClient.(*http.Client); ok {
+		defer c.CloseIdleConnections()
+	}
+	fail := func(prefix string, err error) error {
+		scrubbed := scrubSendError(prefix, err, url)
+		if refused.Load() {
+			return refusedSendError{scrubbed}
+		}
+		return scrubbed
+	}
+
+	sender, err := shoutrrr.CreateSenderWithOptions(opts, url)
 	if err != nil {
-		return scrubSendError("notify: create sender", err, url)
+		return fail("notify: create sender", err)
 	}
 	defer sender.Close() //nolint:errcheck // nothing to do about a failed close after the send
 
@@ -50,11 +70,20 @@ func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) erro
 	params.SetTitle(title)
 	for _, e := range sender.SendContext(ctx, body, &params) {
 		if e != nil {
-			return scrubSendError("notify: send", e, url)
+			return fail("notify: send", e)
 		}
 	}
 	return nil
 }
+
+// refusedSendError is the scrubbed error of a send the policy refused. Its
+// text is the scrubbed text; it matches ErrDestinationBlocked, whose text holds
+// nothing of the channel URL.
+type refusedSendError struct{ scrubbed error }
+
+func (e refusedSendError) Error() string { return e.scrubbed.Error() }
+
+func (e refusedSendError) Is(target error) bool { return target == ErrDestinationBlocked }
 
 const (
 	redactedURL    = "[redacted URL]"

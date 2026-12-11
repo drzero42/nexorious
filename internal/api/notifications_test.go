@@ -522,6 +522,50 @@ func TestTestURLReturns502OnSendError(t *testing.T) {
 		map[string]any{"url": "noop://x"}, userID, false, "")
 	err := h.HandleTestURL(c)
 	assertHTTPError(t, err, http.StatusBadGateway)
+	assertAPICode(t, err, apierror.TestSendFailed)
+}
+
+// ─── TestTestURLToBlockedAddress / TestTestChannelToBlockedAddress ────────────
+
+// A test send the destination policy refused answers its own code, which the
+// SPA translates, instead of test_send_failed with the English reason inside
+// it (#1751). Under the default policy a loopback address is blocked.
+func TestTestURLToBlockedAddress(t *testing.T) {
+	truncateAllTables(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(srv.Close)
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewShoutrrrSender(notify.BlockLocal))
+
+	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/test",
+		map[string]any{"url": "generic+" + srv.URL + "/hook"}, "u-notif-testurl-blocked", false, "")
+	err := h.HandleTestURL(c)
+	assertHTTPError(t, err, http.StatusUnprocessableEntity)
+	assertAPICode(t, err, apierror.NotificationDestinationBlocked)
+}
+
+func TestTestChannelToBlockedAddress(t *testing.T) {
+	truncateAllTables(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(srv.Close)
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewShoutrrrSender(notify.BlockLocal))
+
+	userID := "u-notif-test-blocked"
+	insertAuthTestUser(t, testDB, userID, "notif-test-blocked", "pass123", true, false)
+	cc, ccRec := notifCtx(t, http.MethodPost, "/api/notifications/channels",
+		map[string]any{"name": "Local", "url": "generic+" + srv.URL + "/hook"}, userID, false, "")
+	if err := h.HandleCreateChannel(cc); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	var created map[string]any
+	if err := json.Unmarshal(ccRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	channelID, _ := created["id"].(string)
+
+	cTest, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
+	err := h.HandleTestChannel(cTest)
+	assertHTTPError(t, err, http.StatusUnprocessableEntity)
+	assertAPICode(t, err, apierror.NotificationDestinationBlocked)
 }
 
 // ─── TestTestChannelSendErrorHidesURL ─────────────────────────────────────────
@@ -563,13 +607,7 @@ func TestTestChannelSendErrorHidesURL(t *testing.T) {
 	cTest, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
 	err = h.HandleTestChannel(cTest)
 	assertHTTPError(t, err, http.StatusBadGateway)
-	var apiErr *apierror.Error
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *apierror.Error, got %T", err)
-	}
-	if apiErr.Code() != apierror.TestSendFailed {
-		t.Fatalf("expected test_send_failed, got %s", apiErr.Code().ID())
-	}
+	apiErr := assertAPICode(t, err, apierror.TestSendFailed)
 	body, err := json.Marshal(apiErr.Body())
 	if err != nil {
 		t.Fatalf("marshal body: %v", err)
@@ -585,6 +623,20 @@ func TestTestChannelSendErrorHidesURL(t *testing.T) {
 }
 
 // ─── shared assert helpers ────────────────────────────────────────────────────
+
+// assertAPICode asserts err is an *apierror.Error with the expected code, and
+// returns it.
+func assertAPICode(t *testing.T, err error, want apierror.Code) *apierror.Error {
+	t.Helper()
+	var apiErr *apierror.Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
+	}
+	if apiErr.Code() != want {
+		t.Fatalf("expected code %s, got %s", want.ID(), apiErr.Code().ID())
+	}
+	return apiErr
+}
 
 // assertHTTPError asserts err is an *echo.HTTPError with the expected status.
 func assertHTTPError(t *testing.T, err error, wantCode int) {
