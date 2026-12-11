@@ -11,6 +11,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
@@ -180,7 +181,7 @@ func TestDispatchSync_RerunAfterInterrupt_NoDuplicates(t *testing.T) {
 	if n := countRows(t, `SELECT COUNT(*) FROM job_items WHERE job_id = ?`, jobID); n != 1 {
 		t.Errorf("job_items: want 1, got %d", n)
 	}
-	if n := countLines(t, jobID, enum.ChangeSkipped); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeSkipped)); n != 1 {
 		t.Errorf("skipped lines: want 1, got %d", n)
 	}
 	if status, dispatchComplete := loadJobState(t, jobID); status != "processing" || !dispatchComplete {

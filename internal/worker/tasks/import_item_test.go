@@ -10,6 +10,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/igdb"
@@ -291,7 +292,7 @@ func TestImportItem_MissingIGDBID(t *testing.T) {
 	}
 
 	// A failed item must not write any change rows.
-	if got := countAllLines(t, jobID); got != 0 {
+	if got := len(jdtest.Lines(t, testDB, jobID)); got != 0 {
 		t.Errorf("failed import wrote %d change rows, want 0", got)
 	}
 }
@@ -952,21 +953,21 @@ func TestImportItem_WritesChangeRows(t *testing.T) {
 	// 1) New game → 'added'.
 	job1 := uuid.NewString()
 	runImport(job1, game("RPG"))
-	if got := countLines(t, job1, "added"); got != 1 {
+	if got := len(jdtest.Lines(t, testDB, job1, "added")); got != 1 {
 		t.Fatalf("added rows = %d, want 1", got)
 	}
 
 	// 2) Same game, nothing new merged → 'already_in_library'.
 	job2 := uuid.NewString()
 	runImport(job2, game("RPG"))
-	if got := countLines(t, job2, "already_in_library"); got != 1 {
+	if got := len(jdtest.Lines(t, testDB, job2, "already_in_library")); got != 1 {
 		t.Fatalf("already_in_library rows = %d, want 1", got)
 	}
 
 	// 3) Same game, a new tag merged in → 'updated'.
 	job3 := uuid.NewString()
 	runImport(job3, game("Action"))
-	if got := countLines(t, job3, "updated"); got != 1 {
+	if got := len(jdtest.Lines(t, testDB, job3, "updated")); got != 1 {
 		t.Fatalf("updated rows = %d, want 1", got)
 	}
 }

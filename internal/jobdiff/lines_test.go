@@ -9,29 +9,9 @@ import (
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/jobdiff"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
-
-// lines reads the Job's lines, failing the test on an error.
-func lines(t *testing.T, jobID string) []jobdiff.Line {
-	t.Helper()
-	got, err := jobdiff.Lines(context.Background(), testDB, jobID)
-	if err != nil {
-		t.Fatalf("Lines: %v", err)
-	}
-	return got
-}
-
-// titlesIn returns the titles of the lines in list, in order.
-func titlesIn(ls []jobdiff.Line, list enum.ChangeType) []string {
-	out := []string{}
-	for _, l := range ls {
-		if l.List == list {
-			out = append(out, l.Title)
-		}
-	}
-	return out
-}
 
 // write is a library write of an External game to the user game ugID.
 func write(egID, title, ugID string, created bool, changes ...usergame.PlatformChange) externalgame.LibraryWrite {
@@ -84,14 +64,14 @@ func TestLines_SyncListsEachLibraryEntryOnce(t *testing.T) {
 	record(t, jobID, userID, write(eg("INSIDE PS4"), "INSIDE PS4", inside, false), false)
 	record(t, jobID, userID, write(eg("INSIDE PS5"), "INSIDE PS5", inside, false), false)
 
-	got := lines(t, jobID)
-	if a := titlesIn(got, enum.ChangeAdded); !slices.Equal(a, []string{"Hades"}) {
+	got := jdtest.Lines(t, testDB, jobID)
+	if a := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); !slices.Equal(a, []string{"Hades"}) {
 		t.Errorf("added = %v, want [Hades]", a)
 	}
-	if s := titlesIn(got, enum.ChangeStatusChanged); !slices.Equal(s, []string{"Celeste"}) {
+	if s := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeStatusChanged)); !slices.Equal(s, []string{"Celeste"}) {
 		t.Errorf("status changed = %v, want [Celeste]", s)
 	}
-	if a := titlesIn(got, enum.ChangeAlreadyInLibrary); !slices.Equal(a, []string{"Inside"}) {
+	if a := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeAlreadyInLibrary)); !slices.Equal(a, []string{"Inside"}) {
 		t.Errorf("already in library = %v, want [Inside]", a)
 	}
 	for _, l := range got {
@@ -142,17 +122,17 @@ func TestLines_ImportListsEachLibraryEntryOnce(t *testing.T) {
 	// Inside: one item, already in library.
 	imp("inside", usergame.Result{UserGameID: inside})
 
-	got := lines(t, jobID)
+	got := jdtest.Lines(t, testDB, jobID)
 	if len(got) != 3 {
 		t.Fatalf("lines = %+v, want 3", got)
 	}
-	if a := titlesIn(got, enum.ChangeAdded); !slices.Equal(a, []string{"Hades"}) {
+	if a := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); !slices.Equal(a, []string{"Hades"}) {
 		t.Errorf("added = %v, want [Hades]", a)
 	}
-	if u := titlesIn(got, enum.ChangeUpdated); !slices.Equal(u, []string{"Celeste"}) {
+	if u := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeUpdated)); !slices.Equal(u, []string{"Celeste"}) {
 		t.Errorf("updated = %v, want [Celeste]", u)
 	}
-	if a := titlesIn(got, enum.ChangeAlreadyInLibrary); !slices.Equal(a, []string{"Inside"}) {
+	if a := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeAlreadyInLibrary)); !slices.Equal(a, []string{"Inside"}) {
 		t.Errorf("already in library = %v, want [Inside]", a)
 	}
 }
@@ -180,14 +160,14 @@ func TestLines_DeletedEntryRemovedAndSkipped(t *testing.T) {
 		t.Fatalf("RecordSkipped: %v", err)
 	}
 
-	got := lines(t, jobID)
-	if a := titlesIn(got, enum.ChangeAlreadyInLibrary); !slices.Equal(a, []string{"Gone PS4", "Gone PS5"}) {
+	got := jdtest.Lines(t, testDB, jobID)
+	if a := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeAlreadyInLibrary)); !slices.Equal(a, []string{"Gone PS4", "Gone PS5"}) {
 		t.Errorf("already in library = %v, want [Gone PS4 Gone PS5]", a)
 	}
-	if r := titlesIn(got, enum.ChangeRemoved); !slices.Equal(r, []string{"Old Game"}) {
+	if r := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); !slices.Equal(r, []string{"Old Game"}) {
 		t.Errorf("removed = %v, want [Old Game]", r)
 	}
-	if s := titlesIn(got, enum.ChangeSkipped); !slices.Equal(s, []string{"Skip Me"}) {
+	if s := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeSkipped)); !slices.Equal(s, []string{"Skip Me"}) {
 		t.Errorf("skipped = %v, want [Skip Me]", s)
 	}
 	for _, l := range got {

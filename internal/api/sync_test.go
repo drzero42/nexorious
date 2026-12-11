@@ -25,6 +25,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/logging"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
@@ -890,10 +891,10 @@ func TestSkipGame_MarksJobItemSkippedAndCompletesJob(t *testing.T) {
 	}
 
 	// The Diff lists the game as skipped, under its title.
-	if d := diffTitles(t, "job-skip-ji", ""); !slices.Equal(d, []string{"Skip Me"}) {
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job-skip-ji")); !slices.Equal(d, []string{"Skip Me"}) {
 		t.Errorf("diff lines: want [Skip Me], got %v", d)
 	}
-	if d := diffTitles(t, "job-skip-ji", enum.ChangeSkipped); len(d) != 1 {
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job-skip-ji", enum.ChangeSkipped)); len(d) != 1 {
 		t.Errorf("skipped lines: want 1, got %v", d)
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -569,7 +570,7 @@ func TestDispatchSync_Steam_SkippedGameExcluded(t *testing.T) {
 	}
 
 	// The pre-skipped CS2 must be listed as skipped.
-	skipped := linesIn(t, jobID, enum.ChangeSkipped)
+	skipped := jdtest.Lines(t, testDB, jobID, enum.ChangeSkipped)
 	if len(skipped) != 1 || skipped[0].Title != "Counter-Strike 2" {
 		t.Errorf("skipped lines = %+v, want one for Counter-Strike 2", skipped)
 	}
@@ -970,7 +971,7 @@ func TestDispatchSync_RemovedGames_WritesSyncChange(t *testing.T) {
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(fakeAdapter), LC: newTestLC(t)}
 	_ = w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"}))
 
-	if removed := linesIn(t, jobID, enum.ChangeRemoved); len(removed) != 1 || removed[0].Title != "Old Game" {
+	if removed := jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved); len(removed) != 1 || removed[0].Title != "Old Game" {
 		t.Errorf("removed lines = %+v, want one for Old Game", removed)
 	}
 }
@@ -1067,7 +1068,7 @@ func TestDispatchSync_HumbleBundleRunsNoSweep(t *testing.T) {
 	if !available {
 		t.Error("a game the sync did not see was marked unavailable")
 	}
-	if removed := countLines(t, jobID, enum.ChangeRemoved); removed != 0 {
+	if removed := len(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); removed != 0 {
 		t.Errorf("%d removed lines, want 0", removed)
 	}
 	var platforms []string
@@ -1143,7 +1144,7 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 	if stillAvailable != 2 {
 		t.Errorf("expected both games still available, got %d", stillAvailable)
 	}
-	if removed := countLines(t, jobID, enum.ChangeRemoved); removed != 0 {
+	if removed := len(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); removed != 0 {
 		t.Errorf("expected no removed lines, got %d", removed)
 	}
 	var lastSynced *time.Time
@@ -1391,7 +1392,7 @@ func TestUserGameWorker_CreatesUserGameAndSyncChange(t *testing.T) {
 		t.Errorf("hours_played: want 42.5, got %v", ugpHours)
 	}
 	// Diff: added.
-	if n := countLines(t, jobID, enum.ChangeAdded); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 1 {
 		t.Errorf("expected 1 added line, got %d", n)
 	}
 	// item status: completed.
@@ -1469,7 +1470,7 @@ func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 		t.Errorf("hours_played should update to higher value: want 20.0, got %v", resultHours)
 	}
 	// No added line: game already existed (not a new addition).
-	if n := countLines(t, jobID, enum.ChangeAdded); n != 0 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 0 {
 		t.Errorf("expected 0 added lines (game pre-existed), got %d", n)
 	}
 }
@@ -1519,7 +1520,7 @@ func TestUserGameWorker_StatusChangedSyncChange(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	lines := diffLines(t, jobID)
+	lines := jdtest.Lines(t, testDB, jobID)
 	if len(lines) != 1 || lines[0].List != enum.ChangeStatusChanged {
 		t.Fatalf("diff lines = %+v, want one status changed line", lines)
 	}
@@ -1646,7 +1647,7 @@ func TestDispatchSync_AmazonGames_FailureChangesNoGames(t *testing.T) {
 			if !available {
 				t.Error("an owned game was marked unavailable by a failed sync")
 			}
-			if n := countAllLines(t, jobID); n != 0 {
+			if n := len(jdtest.Lines(t, testDB, jobID)); n != 0 {
 				t.Errorf("a failed sync wrote %d diff lines", n)
 			}
 		})
@@ -2039,10 +2040,10 @@ func TestUserGameWorker_AlreadyInLibrary_WritesSyncChange(t *testing.T) {
 	}
 
 	// Must have exactly one already in library line, and no added line.
-	if n := countLines(t, jobID, enum.ChangeAlreadyInLibrary); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAlreadyInLibrary)); n != 1 {
 		t.Errorf("expected 1 already_in_library line, got %d", n)
 	}
-	if n := countLines(t, jobID, enum.ChangeAdded); n != 0 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 0 {
 		t.Errorf("expected 0 added lines, got %d", n)
 	}
 }
@@ -2074,7 +2075,7 @@ func TestUserGameWorker_WorkerAutoSkip_WritesSyncChange(t *testing.T) {
 	}
 
 	// A skipped line must exist with the correct title.
-	lines := diffLines(t, jobID)
+	lines := jdtest.Lines(t, testDB, jobID)
 	if len(lines) != 1 || lines[0].List != enum.ChangeSkipped || lines[0].Title != "Skipped Game" {
 		t.Errorf("diff lines = %+v, want one skipped line for Skipped Game", lines)
 	}

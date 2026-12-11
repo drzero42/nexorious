@@ -3,8 +3,6 @@ package jobdiff
 import (
 	"go/token"
 	"regexp"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/repotest"
@@ -62,6 +60,12 @@ func TestOnlyThisPackageNamesTheChangesTable(t *testing.T) {
 	}
 }
 
+// TestOnlyTestsLinkFixtures keeps jdtest, the Diff reader for tests, out of
+// the binaries.
+func TestOnlyTestsLinkFixtures(t *testing.T) {
+	repotest.OnlyTestsImport(t, modulePath+"/internal/jobdiff/jdtest")
+}
+
 // TestTableScan pins what the ownership guard catches, so a matcher that
 // never fires cannot pass silently.
 func TestTableScan(t *testing.T) {
@@ -102,16 +106,5 @@ func TestTableScan(t *testing.T) {
 // TestDoesNotLinkTheJobProcess is the import guard: this package sits below
 // the Job process and the HTTP layer, so it links neither.
 func TestDoesNotLinkTheJobProcess(t *testing.T) {
-	out := repotest.GoList(t, "-deps", "-f", "{{.ImportPath}}", modulePath+"/internal/jobdiff")
-	deps := strings.Fields(out)
-	if !slices.Contains(deps, modulePath+"/internal/externalgame") {
-		t.Fatalf("deps lack internal/externalgame; go list output looks wrong:\n%s", out)
-	}
-	for _, banned := range []string{"/internal/joblifecycle", "/internal/worker/tasks", "/internal/api"} {
-		for _, dep := range deps {
-			if dep == modulePath+banned || strings.HasPrefix(dep, modulePath+banned+"/") {
-				t.Errorf("internal/jobdiff links %s", dep)
-			}
-		}
-	}
+	repotest.DoesNotLink(t, "internal/jobdiff", "internal/joblifecycle", "internal/worker/tasks", "internal/api")
 }

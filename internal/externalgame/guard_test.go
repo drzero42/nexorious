@@ -2,7 +2,6 @@ package externalgame
 
 import (
 	"go/token"
-	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/repotest"
@@ -130,18 +129,5 @@ func TestWriteGuardSourceScan(t *testing.T) {
 // TestDoesNotLinkTheJobProcess is the import guard: this package sits below
 // the Job process and the HTTP layer, so it links neither.
 func TestDoesNotLinkTheJobProcess(t *testing.T) {
-	out := repotest.GoList(t, "-deps", modulePath+"/internal/externalgame")
-	forbidden := []string{
-		modulePath + "/internal/joblifecycle",
-		modulePath + "/internal/worker/tasks",
-		modulePath + "/internal/api",
-	}
-	for line := range strings.Lines(out) {
-		dep := strings.TrimSpace(line)
-		for _, f := range forbidden {
-			if dep == f || strings.HasPrefix(dep, f+"/") {
-				t.Errorf("internal/externalgame links %s", dep)
-			}
-		}
-	}
+	repotest.DoesNotLink(t, "internal/externalgame", "internal/joblifecycle", "internal/worker/tasks", "internal/api")
 }

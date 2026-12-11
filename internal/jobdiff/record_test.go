@@ -8,6 +8,7 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/jobdiff"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 )
 
 // A Job lists a skipped game once, whichever of its editions is recorded
@@ -29,7 +30,7 @@ func TestRecordSkipped_OncePerSetOfEditions(t *testing.T) {
 		}
 	}
 
-	if got := titlesIn(lines(t, jobID), enum.ChangeSkipped); !slices.Equal(got, []string{"Hades", "Celeste"}) {
+	if got := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeSkipped)); !slices.Equal(got, []string{"Hades", "Celeste"}) {
 		t.Errorf("skipped = %v, want [Hades Celeste]", got)
 	}
 }
@@ -68,12 +69,7 @@ func TestRecordRemoved_OncePerGame(t *testing.T) {
 				t.Fatalf("RecordRemoved: %v", err)
 			}
 
-			var removed []jobdiff.Line
-			for _, l := range lines(t, jobID) {
-				if l.List == enum.ChangeRemoved {
-					removed = append(removed, l)
-				}
-			}
+			removed := jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)
 			if len(removed) != tc.wantLines {
 				t.Fatalf("removed lines = %+v, want %d", removed, tc.wantLines)
 			}
@@ -113,7 +109,7 @@ func TestDeleteOlderThan(t *testing.T) {
 	if n != 1 {
 		t.Errorf("deleted %d rows, want 1", n)
 	}
-	if got := titlesIn(lines(t, jobID), enum.ChangeSkipped); !slices.Equal(got, []string{"Mid Game", "New Game"}) {
+	if got := jdtest.Titles(jdtest.Lines(t, testDB, jobID, enum.ChangeSkipped)); !slices.Equal(got, []string{"Mid Game", "New Game"}) {
 		t.Errorf("left = %v, want [Mid Game New Game]", got)
 	}
 }

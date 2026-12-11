@@ -13,6 +13,7 @@ import (
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/jobdiff"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/usergame"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -93,7 +94,7 @@ func TestDispatchSync_RemovedOncePerGame(t *testing.T) {
 				t.Fatal("the leaving edition should be marked unavailable")
 			}
 			n := 0
-			for _, l := range linesIn(t, jobID, enum.ChangeRemoved) {
+			for _, l := range jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved) {
 				if l.Title == "Hades" {
 					n++
 				}

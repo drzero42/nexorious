@@ -16,6 +16,7 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 )
 
 const onlyThis = "?only_this_edition=true"
@@ -289,7 +290,7 @@ func TestSkipOne_OwnEntryOwnItemLinkKept(t *testing.T) {
 	if s := f.itemStatus("ji"); s != "pending_review" {
 		t.Errorf("other edition's item: want pending_review, got %s", s)
 	}
-	if d := diffTitles(t, "job", enum.ChangeSkipped); !slices.Equal(d, []string{"Spider-Man"}) {
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, "job", enum.ChangeSkipped)); !slices.Equal(d, []string{"Spider-Man"}) {
 		t.Errorf("skipped lines: want [Spider-Man], got %v", d)
 	}
 	if f.onGame("ed", 100) != 1 {

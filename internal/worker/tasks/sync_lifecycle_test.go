@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/observability"
@@ -217,7 +218,7 @@ func TestUserGameWorker_InterruptedWrite_LeavesNothing_RerunWritesOnce(t *testin
 	if n := ugCountFor(t, userID, 4242); n != 0 {
 		t.Errorf("user games after the interrupted write: %d, want 0", n)
 	}
-	if n := countAllLines(t, jobID); n != 0 {
+	if n := len(jdtest.Lines(t, testDB, jobID)); n != 0 {
 		t.Errorf("diff lines after the interrupted write: %d, want 0", n)
 	}
 	if s, _ := edItemStatus(t, itemID); s != models.JobItemStatusPending {
@@ -230,7 +231,7 @@ func TestUserGameWorker_InterruptedWrite_LeavesNothing_RerunWritesOnce(t *testin
 	if n := ugCountFor(t, userID, 4242); n != 1 {
 		t.Errorf("user games after the re-run: %d, want 1", n)
 	}
-	if n := countLines(t, jobID, enum.ChangeAdded); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 1 {
 		t.Errorf("added lines after the re-run: %d, want 1", n)
 	}
 }
@@ -255,7 +256,7 @@ func TestUserGameWorker_RunAgainOrDuplicate_WritesNothing(t *testing.T) {
 	if n := ugCountFor(t, userID, 4242); n != 1 {
 		t.Errorf("user games: %d, want 1", n)
 	}
-	if n := countAllLines(t, jobID); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID)); n != 1 {
 		t.Errorf("diff lines: %d, want 1", n)
 	}
 	if n := edCount(t, `SELECT count(*) FROM user_game_platforms`); n != 1 {
@@ -284,7 +285,7 @@ func TestDispatchSync_RemovedGameSweep_Twice_WritesOneRow(t *testing.T) {
 	if n := countRows(t, `SELECT count(*) FROM external_games WHERE id = ? AND NOT is_available`, goneID); n != 1 {
 		t.Error("the game that left is still available")
 	}
-	if n := countLines(t, jobID, enum.ChangeRemoved); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); n != 1 {
 		t.Errorf("removed lines: %d, want 1", n)
 	}
 }

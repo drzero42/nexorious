@@ -388,14 +388,14 @@ type diffLineItem struct {
 	NewStatus  *enum.OwnershipStatus `json:"new_status,omitempty"`
 }
 
-// changeLists are a Job's Diff lines, one list per heading of the UI.
-type changeLists struct {
+// diffLists are a Job's Diff lines, one list per heading of the UI.
+type diffLists struct {
 	added, updated, removed, statusChanged, skipped, alreadyInLibrary []diffLineItem
 }
 
-// groupLines sorts a Job's Diff lines, in order, into its change lists.
-func groupLines(lines []jobdiff.Line) changeLists {
-	l := changeLists{
+// groupLines sorts a Job's Diff lines, in order, into its lists.
+func groupLines(lines []jobdiff.Line) diffLists {
+	l := diffLists{
 		added: []diffLineItem{}, updated: []diffLineItem{}, removed: []diffLineItem{},
 		statusChanged: []diffLineItem{}, skipped: []diffLineItem{}, alreadyInLibrary: []diffLineItem{},
 	}
@@ -473,7 +473,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 		jobs = []models.Job{}
 	}
 
-	type jobWithChanges struct {
+	type jobWithDiff struct {
 		models.Job
 		Progress              map[string]any `json:"progress"`
 		AddedItems            []diffLineItem `json:"added_items"`
@@ -484,7 +484,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 		AlreadyInLibraryItems []diffLineItem `json:"already_in_library_items"`
 	}
 
-	result := make([]jobWithChanges, 0, len(jobs))
+	result := make([]jobWithDiff, 0, len(jobs))
 	for _, j := range jobs {
 		jctx := logging.WithJobID(ctx, j.ID)
 		progress, err := h.jobItemCounts(jctx, j.ID)
@@ -500,7 +500,7 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 		}
 		lists := groupLines(lines)
 
-		result = append(result, jobWithChanges{
+		result = append(result, jobWithDiff{
 			Job:                   j,
 			Progress:              progress,
 			AddedItems:            lists.added,

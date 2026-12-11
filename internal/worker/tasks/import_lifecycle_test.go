@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -237,8 +238,8 @@ func TestImportFinalizeChangesInsertFailsLeavesNothing(t *testing.T) {
 	if err := fin.Work(context.Background(), riverJob(owner, 1, tasks.ImportFinalizeArgs{JobItemID: ids[0]})); err == nil {
 		t.Fatal("finalize with a failing changes insert returned nil")
 	}
-	if countUserGames(t, userID) != 0 || countAllLines(t, jobID) != 0 {
-		t.Fatalf("rolled-back finalize left rows: user games %d, changes %d", countUserGames(t, userID), countAllLines(t, jobID))
+	if countUserGames(t, userID) != 0 || len(jdtest.Lines(t, testDB, jobID)) != 0 {
+		t.Fatalf("rolled-back finalize left rows: user games %d, changes %d", countUserGames(t, userID), len(jdtest.Lines(t, testDB, jobID)))
 	}
 	if s, _ := itemStatus(t, ids[0]); s != models.JobItemStatusPending || itemOwner(t, ids[0]) != owner {
 		t.Fatalf("item = %s, want pending with the same owner", s)
@@ -248,7 +249,7 @@ func TestImportFinalizeChangesInsertFailsLeavesNothing(t *testing.T) {
 	if err := fin.Work(context.Background(), riverJob(owner, 2, tasks.ImportFinalizeArgs{JobItemID: ids[0]})); err != nil {
 		t.Fatal(err)
 	}
-	if countUserGames(t, userID) != 1 || countLines(t, jobID, "added") != 1 {
+	if countUserGames(t, userID) != 1 || len(jdtest.Lines(t, testDB, jobID, "added")) != 1 {
 		t.Fatal("retried finalize did not write the library")
 	}
 }
@@ -305,8 +306,8 @@ func TestImportDuplicateRiverJobChangesNothing(t *testing.T) {
 			if err := testDB.NewRaw(`SELECT count(*) FROM games WHERE id = 42`).Scan(context.Background(), &games); err != nil {
 				t.Fatal(err)
 			}
-			if games != 0 || countUserGames(t, userID) != 0 || countAllLines(t, jobID) != 1 {
-				t.Errorf("duplicate run wrote: games %d, user games %d, changes %d", games, countUserGames(t, userID), countAllLines(t, jobID))
+			if games != 0 || countUserGames(t, userID) != 0 || len(jdtest.Lines(t, testDB, jobID)) != 1 {
+				t.Errorf("duplicate run wrote: games %d, user games %d, changes %d", games, countUserGames(t, userID), len(jdtest.Lines(t, testDB, jobID)))
 			}
 		})
 	}
@@ -336,7 +337,7 @@ func TestImportNewTagOnlyIsUpdated(t *testing.T) {
 	if err := fin.Work(context.Background(), ownedJob(t, ids[0], tasks.ImportFinalizeArgs{JobItemID: ids[0]})); err != nil {
 		t.Fatal(err)
 	}
-	if n := countLines(t, jobID, "updated"); n != 1 {
+	if n := len(jdtest.Lines(t, testDB, jobID, "updated")); n != 1 {
 		t.Errorf("updated changes = %d, want 1", n)
 	}
 }

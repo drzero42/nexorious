@@ -14,6 +14,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
@@ -92,7 +93,7 @@ func TestDispatchSync_SteamPartialOwnedGames_FailsWithoutRemovingGames(t *testin
 		}
 	}
 
-	if removed := countLines(t, jobID, enum.ChangeRemoved); removed != 0 {
+	if removed := len(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); removed != 0 {
 		t.Errorf("removed lines = %d, want 0", removed)
 	}
 

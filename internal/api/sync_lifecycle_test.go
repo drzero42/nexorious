@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -142,7 +143,7 @@ func TestSkip_NoOpenItem_SetsOnlyTheFlags(t *testing.T) {
 	if s := f.itemStatus(ids[1]); s != "pending" {
 		t.Errorf("another game's item: want pending, got %s", s)
 	}
-	if d := diffTitles(t, job.ID, ""); len(d) != 0 {
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, job.ID)); len(d) != 0 {
 		t.Errorf("diff lines: want none, got %v", d)
 	}
 	if s := f.str(`SELECT status FROM jobs WHERE id = ?`, job.ID); s != "processing" {
@@ -177,10 +178,10 @@ func TestSkip_PendingItem_CancelsItsRiverJob(t *testing.T) {
 		}
 	}
 	// One skipped line, the game's: the other edition gets none.
-	if d := diffTitles(t, job.ID, ""); !slices.Equal(d, []string{"Spider-Man"}) {
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, job.ID)); !slices.Equal(d, []string{"Spider-Man"}) {
 		t.Errorf("diff lines: want the game's skipped line alone, got %v", d)
 	}
-	if d := diffTitles(t, job.ID, enum.ChangeSkipped); len(d) != 1 {
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, job.ID, enum.ChangeSkipped)); len(d) != 1 {
 		t.Errorf("skipped lines: want 1, got %v", d)
 	}
 	if s := f.str(`SELECT status FROM jobs WHERE id = ?`, job.ID); s != "completed" {

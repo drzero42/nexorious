@@ -4,7 +4,6 @@ import (
 	"go/token"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/repotest"
@@ -185,14 +184,5 @@ func TestColumnScan(t *testing.T) {
 // it: it links neither internal/api, internal/worker/tasks nor
 // internal/joblifecycle.
 func TestImportsNeitherHTTPNorJobs(t *testing.T) {
-	out := repotest.GoList(t, "-deps", "-f", "{{.ImportPath}}", modulePath+"/internal/storefront")
-	deps := strings.Fields(out)
-	if !slices.Contains(deps, modulePath+"/internal/crypto") {
-		t.Fatalf("deps lack internal/crypto; go list output looks wrong:\n%s", out)
-	}
-	for _, banned := range []string{"/internal/api", "/internal/worker/tasks", "/internal/joblifecycle"} {
-		if slices.Contains(deps, modulePath+banned) {
-			t.Errorf("internal/storefront links %s%s", modulePath, banned)
-		}
-	}
+	repotest.DoesNotLink(t, "internal/storefront", "internal/joblifecycle", "internal/worker/tasks", "internal/api")
 }
