@@ -175,7 +175,10 @@ export function GameCard({
               <span className="font-medium text-foreground">{game.personal_rating}</span>
             </span>
           ) : (
-            <span className="text-star-off">{EMPTY_STAR}</span>
+            <span>
+              <span aria-hidden="true">{EMPTY_STAR}</span>
+              <span className="sr-only">{t('card.notRated')}</span>
+            </span>
           )}
           {game.game?.rating_average != null && (
             <span className="flex items-center gap-1">

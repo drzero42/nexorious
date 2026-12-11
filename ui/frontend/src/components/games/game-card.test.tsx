@@ -265,16 +265,18 @@ describe('GameCard', () => {
       const game = createMockGame({ personal_rating: null });
       render(<GameCard game={game} />);
 
-      expect(screen.getByText('☆')).toBeInTheDocument();
-      expect(screen.queryByText('Not rated')).not.toBeInTheDocument();
+      // The glyph is decorative; screen readers get "Not rated" instead.
+      expect(screen.getByText('☆')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('Not rated')).toHaveClass('sr-only');
     });
 
     it('renders empty star when personal_rating is undefined', () => {
       const game = createMockGame({ personal_rating: undefined });
       render(<GameCard game={game} />);
 
-      expect(screen.getByText('☆')).toBeInTheDocument();
-      expect(screen.queryByText('Not rated')).not.toBeInTheDocument();
+      // The glyph is decorative; screen readers get "Not rated" instead.
+      expect(screen.getByText('☆')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('Not rated')).toHaveClass('sr-only');
     });
   });
 

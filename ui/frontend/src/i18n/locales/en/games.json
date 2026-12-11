@@ -20,7 +20,8 @@
     "coverAlt": "Game cover",
     "wishlisted": "Wishlisted",
     "select": "Select {{title}}",
-    "favouriteName": "{{title}}, favourite"
+    "favouriteName": "{{title}}, favourite",
+    "notRated": "Not rated"
   },
   "grid": {
     "empty": "No games found",

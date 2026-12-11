@@ -22,7 +22,8 @@
     "coverAlt": "Portada del juego",
     "wishlisted": "En la lista de deseos",
     "select": "Seleccionar {{title}}",
-    "favouriteName": "{{title}}, favorito"
+    "favouriteName": "{{title}}, favorito",
+    "notRated": "Sin valorar"
   },
   "grid": {
     "empty": "No se encontraron juegos",
