@@ -98,8 +98,24 @@ describe('CurrentlyPlayingSection', () => {
     });
   });
 
-  describe('Game cards', () => {
-    it('renders game cards with correct titles', () => {
+  describe('Shelf', () => {
+    const activeGames = (items: UserGame[]) => ({
+      data: { items, total: items.length, page: 1, perPage: 50, pages: 1 },
+      isLoading: false,
+      isError: false,
+      error: null,
+    });
+
+    it('renders the section title as an h2', () => {
+      mockUseActiveGames.mockReturnValue(activeGames([createMockGame()]));
+
+      render(<CurrentlyPlayingSection />);
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Currently Playing' }),
+      ).toBeInTheDocument();
+    });
+
+    it('renders one cover tile per active game, in one list', () => {
       const game1 = createMockGame({
         id: 'game-1' as UserGameId,
         game: { ...createMockGame().game, id: 1 as GameId, title: 'Game One' },
@@ -108,148 +124,39 @@ describe('CurrentlyPlayingSection', () => {
         id: 'game-2' as UserGameId,
         game: { ...createMockGame().game, id: 2 as GameId, title: 'Game Two' },
       });
-
-      mockUseActiveGames.mockReturnValue({
-        data: { items: [game1, game2], total: 2, page: 1, perPage: 50, pages: 1 },
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
+      mockUseActiveGames.mockReturnValue(activeGames([game1, game2]));
 
       render(<CurrentlyPlayingSection />);
-      expect(screen.getByText('Game One')).toBeInTheDocument();
-      expect(screen.getByText('Game Two')).toBeInTheDocument();
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(screen.getByRole('link', { name: 'Game One' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Game Two' })).toBeInTheDocument();
     });
 
-    it('displays platform badge for each game', () => {
-      const mockGame = createMockGame();
-      mockUseActiveGames.mockReturnValue({
-        data: { items: [mockGame], total: 1, page: 1, perPage: 50, pages: 1 },
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
+    it('shows each game with its play status', () => {
+      mockUseActiveGames.mockReturnValue(activeGames([createMockGame()]));
 
       render(<CurrentlyPlayingSection />);
-      expect(screen.getByText('PC')).toBeInTheDocument();
+      expect(screen.getByText('In Progress')).toBeInTheDocument();
     });
 
-    it('shows "Unknown Platform" when game has no platforms', () => {
-      const mockGame = createMockGame({ platforms: [] });
-      mockUseActiveGames.mockReturnValue({
-        data: { items: [mockGame], total: 1, page: 1, perPage: 50, pages: 1 },
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
-
-      render(<CurrentlyPlayingSection />);
-      expect(screen.getByText('Unknown Platform')).toBeInTheDocument();
-    });
-
-    it('shows "+X more" when game has multiple platforms', () => {
-      const mockGame = createMockGame({
-        platforms: [
-          {
-            id: 'ugp-1',
-            platform: 'pc',
-            platform_details: {
-              name: 'pc',
-              display_name: 'PC',
-              icon_url: '',
-              is_active: true,
-              source: 'official',
-              default_storefront: 'steam',
-              storefronts: [],
-              created_at: '2024-01-01T00:00:00Z',
-              updated_at: '2024-01-01T00:00:00Z',
-            },
-            is_available: true,
-            hours_played: 5,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-          },
-          {
-            id: 'ugp-2',
-            platform: 'ps5',
-            platform_details: {
-              name: 'ps5',
-              display_name: 'PlayStation 5',
-              icon_url: '',
-              is_active: true,
-              source: 'official',
-              default_storefront: 'playstation',
-              storefronts: [],
-              created_at: '2024-01-01T00:00:00Z',
-              updated_at: '2024-01-01T00:00:00Z',
-            },
-            is_available: true,
-            hours_played: 3,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-          },
-          {
-            id: 'ugp-3',
-            platform: 'switch',
-            platform_details: {
-              name: 'switch',
-              display_name: 'Nintendo Switch',
-              icon_url: '',
-              is_active: true,
-              source: 'official',
-              default_storefront: 'nintendo',
-              storefronts: [],
-              created_at: '2024-01-01T00:00:00Z',
-              updated_at: '2024-01-01T00:00:00Z',
-            },
-            is_available: true,
-            hours_played: 2,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-          },
-        ],
-      });
-
-      mockUseActiveGames.mockReturnValue({
-        data: { items: [mockGame], total: 1, page: 1, perPage: 50, pages: 1 },
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
-
-      render(<CurrentlyPlayingSection />);
-      expect(screen.getByText('PC')).toBeInTheDocument();
-      expect(screen.getByText('+2 more')).toBeInTheDocument();
-    });
-
-    it('renders links to game detail pages', () => {
+    it('opens the game through a real link to its detail page', () => {
       const mockGame = createMockGame({ id: 'test-game-id-123' as UserGameId });
-      mockUseActiveGames.mockReturnValue({
-        data: { items: [mockGame], total: 1, page: 1, perPage: 50, pages: 1 },
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
+      mockUseActiveGames.mockReturnValue(activeGames([mockGame]));
 
       render(<CurrentlyPlayingSection />);
-      const link = screen.getByRole('link');
+      const link = screen.getByRole('link', { name: 'Test Game' });
       expect(link).toHaveAttribute('href', '/games/test-game-id-123');
     });
 
-    it('handles missing cover art gracefully', () => {
+    it('renders the no-cover tile when the game has no cover art', () => {
       const mockGame = createMockGame({
         game: { ...createMockGame().game, cover_art_url: undefined },
       });
-      mockUseActiveGames.mockReturnValue({
-        data: { items: [mockGame], total: 1, page: 1, perPage: 50, pages: 1 },
-        isLoading: false,
-        isError: false,
-        error: null,
-      });
+      mockUseActiveGames.mockReturnValue(activeGames([mockGame]));
 
       render(<CurrentlyPlayingSection />);
-      // Check for the fallback SVG's "No Cover" text
-      expect(screen.getByText('No Cover')).toBeInTheDocument();
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Test Game' })).toBeInTheDocument();
     });
   });
 });

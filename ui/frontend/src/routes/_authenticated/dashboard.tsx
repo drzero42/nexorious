@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useCollectionStats } from '@/hooks';
 import { ProgressStatistics, CurrentlyPlayingSection } from '@/components/dashboard';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Gamepad2 } from 'lucide-react';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { PageHeader } from '@/components/layout/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { PlayStatus } from '@/types';
@@ -17,32 +19,32 @@ export const Route = createFileRoute('/_authenticated/dashboard')({
 function DashboardSkeleton() {
   return (
     <div className="space-y-6">
-      {/* Overview Stats Skeleton */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-4">
-              <Skeleton className="mb-2 h-4 w-24" />
-              <Skeleton className="h-8 w-16" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {/* Progress Breakdown Skeleton */}
+      {/* Figures panel */}
+      <Card>
+        <CardContent className="grid grid-cols-2 gap-x-6 gap-y-5 p-6 sm:grid-cols-3 lg:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-10 w-20" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      {/* Status breakdown */}
       <Card>
         <CardHeader>
           <Skeleton className="h-6 w-40" />
         </CardHeader>
-        <CardContent className="space-y-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="space-y-2">
-              <div className="flex justify-between">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-4 w-12" />
+        <CardContent className="space-y-5">
+          <Skeleton className="h-3 w-full rounded-sm" />
+          <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="space-y-1">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-20" />
               </div>
-              <Skeleton className="h-2 w-full" />
-            </div>
-          ))}
+            ))}
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -53,11 +55,11 @@ function EmptyState() {
   const { t } = useTranslation('games');
   return (
     <Card>
-      <CardContent className="flex flex-col items-center justify-center py-12">
-        <div className="mb-4 text-6xl">🎮</div>
-        <h3 className="mb-2 text-lg font-semibold">{t('dashboard.emptyTitle')}</h3>
-        <p className="mb-4 text-center text-muted-foreground">{t('dashboard.emptyBody')}</p>
-        <Button asChild>
+      <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+        <Gamepad2 className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+        <h2 className="text-heading-md">{t('dashboard.emptyTitle')}</h2>
+        <p className="max-w-md text-body-sm text-muted-foreground">{t('dashboard.emptyBody')}</p>
+        <Button asChild className="mt-1">
           <Link to="/games/add">{t('dashboard.addFirstGame')}</Link>
         </Button>
       </CardContent>
@@ -80,17 +82,17 @@ function TopGenres({ genreStats }: { genreStats: Record<string, number> }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('dashboard.topGenres')}</CardTitle>
+        <h2 className="text-heading-lg">{t('dashboard.topGenres')}</h2>
       </CardHeader>
       <CardContent className="space-y-3">
         {sortedGenres.map(([genre, count]) => (
-          <div key={genre} className="flex items-center justify-between">
-            <span className="text-sm font-medium">{genre}</span>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">{count}</span>
-              <div className="h-2 w-20 overflow-hidden rounded-full bg-secondary">
+          <div key={genre} className="flex items-center justify-between gap-4">
+            <span className="min-w-0 truncate text-sm font-medium">{genre}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+              <div className="h-2 w-20 overflow-hidden rounded-sm bg-muted">
                 <div
-                  className="h-full bg-indigo-500 transition-all"
+                  className="h-full bg-primary transition-all"
                   style={{ width: `${(count / maxCount) * 100}%` }}
                 />
               </div>
@@ -113,39 +115,50 @@ function PersonalStats({
   };
 }) {
   const { t } = useTranslation('games');
-  // Find the most played game stats
   const completedGames =
     (stats.completionStats[PlayStatus.COMPLETED] || 0) +
     (stats.completionStats[PlayStatus.MASTERED] || 0) +
     (stats.completionStats[PlayStatus.DOMINATED] || 0);
 
+  // Rough estimate: all hours played spread over the finished games
+  const averageCompletionTime =
+    completedGames > 0 && stats.totalHoursPlayed > 0 ? stats.totalHoursPlayed / completedGames : 0;
+
+  const rows: Array<{ label: string; value: string | number }> = [
+    {
+      label: t('dashboard.averageRating'),
+      value:
+        stats.averageRating != null && stats.averageRating > 0
+          ? t('dashboard.ratingOutOfFive', { rating: stats.averageRating.toFixed(1) })
+          : t('dashboard.notAvailable'),
+    },
+    {
+      label: t('dashboard.averageHoursPerGame'),
+      value: t('dashboard.averageHoursValue', {
+        hours: stats.totalGames > 0 ? (stats.totalHoursPlayed / stats.totalGames).toFixed(1) : 0,
+      }),
+    },
+    {
+      label: t('dashboard.averageCompletionTime'),
+      value: t('dashboard.averageHoursValue', { hours: averageCompletionTime.toFixed(1) }),
+    },
+    { label: t('dashboard.gamesFinished'), value: completedGames },
+  ];
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('dashboard.personalStats')}</CardTitle>
+        <h2 className="text-heading-lg">{t('dashboard.personalStats')}</h2>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">{t('dashboard.averageRating')}</span>
-          <span className="text-sm text-muted-foreground">
-            {stats.averageRating != null && stats.averageRating > 0
-              ? t('dashboard.ratingOutOfFive', { rating: stats.averageRating.toFixed(1) })
-              : t('dashboard.notAvailable')}
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">{t('dashboard.averageHoursPerGame')}</span>
-          <span className="text-sm text-muted-foreground">
-            {t('dashboard.averageHoursValue', {
-              hours:
-                stats.totalGames > 0 ? (stats.totalHoursPlayed / stats.totalGames).toFixed(1) : 0,
-            })}
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">{t('dashboard.gamesFinished')}</span>
-          <span className="text-sm text-muted-foreground">{completedGames}</span>
-        </div>
+      <CardContent>
+        <dl className="space-y-3">
+          {rows.map(({ label, value }) => (
+            <div key={label} className="flex items-center justify-between gap-4">
+              <dt className="text-sm font-medium">{label}</dt>
+              <dd className="text-sm text-muted-foreground tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </CardContent>
     </Card>
   );
@@ -157,11 +170,7 @@ function DashboardPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-heading-xl">{t('dashboard.title')}</h1>
-        <p className="text-muted-foreground">{t('dashboard.subtitle')}</p>
-      </div>
+      <PageHeader title={t('dashboard.title')} description={t('dashboard.subtitle')} />
 
       {isLoading && <DashboardSkeleton />}
 
@@ -180,8 +189,8 @@ function DashboardPage() {
           <CurrentlyPlayingSection />
 
           <ProgressStatistics stats={stats} className="mb-6" />
-          <TopGenres genreStats={stats.genreStats} />
-          <div className="mt-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <TopGenres genreStats={stats.genreStats} />
             <PersonalStats stats={stats} />
           </div>
         </>

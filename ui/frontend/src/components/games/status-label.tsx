@@ -26,7 +26,7 @@ const statusIcons: Record<PlayStatus, LucideIcon> = {
 };
 
 /** The icon of a play status in its colour; decorative, so pair it with text. */
-export function StatusIcon({ status, className }: { status: PlayStatus; className?: string }) {
+function StatusIcon({ status, className }: { status: PlayStatus; className?: string }) {
   const Icon = statusIcons[status];
   if (!Icon) return null;
   return (

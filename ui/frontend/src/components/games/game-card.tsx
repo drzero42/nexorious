@@ -229,7 +229,7 @@ function NoCoverTile({ title }: { title: string }) {
         viewBox="0 0 100 133"
         preserveAspectRatio="xMidYMid slice"
       >
-        <g fill="#ffffff" opacity="0.5">
+        <g fill="white" opacity="0.5">
           {TILE_STARS.map(([cx, cy, r]) => (
             <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />
           ))}

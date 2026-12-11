@@ -32,3 +32,14 @@ describe('login page language', () => {
     expect(document.documentElement.lang).toBe('es');
   });
 });
+
+describe('login page heading', () => {
+  it('has exactly one h1, naming the app', () => {
+    const Page = Route.options.component as React.ComponentType;
+    render(<Page />);
+
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Nexorious');
+  });
+});
