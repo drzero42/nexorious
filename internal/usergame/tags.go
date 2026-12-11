@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -44,6 +45,21 @@ func CreateTag(ctx context.Context, db bun.IDB, userID, name string, color *stri
 	if err != nil {
 		return models.Tag{}, err
 	}
+	tag, inserted, err := insertTagIfAbsent(ctx, db, userID, name, color)
+	if err != nil {
+		return models.Tag{}, err
+	}
+	if !inserted {
+		return models.Tag{}, apierror.New(apierror.TagNameTaken).Wrap(ErrConflict)
+	}
+	return tag, nil
+}
+
+// insertTagIfAbsent inserts the user's tag `name` (already normalized) unless
+// one with that name ignoring case exists, and reports whether it did. A
+// concurrent insert of the same name makes it wait for that transaction to
+// end. The conflict target is the tags_user_id_lower_name_key index.
+func insertTagIfAbsent(ctx context.Context, db bun.IDB, userID, name string, color *string) (models.Tag, bool, error) {
 	now := time.Now().UTC()
 	tag := models.Tag{
 		ID:        uuid.NewString(),
@@ -57,16 +73,13 @@ func CreateTag(ctx context.Context, db bun.IDB, userID, name string, color *stri
 		On("CONFLICT (user_id, LOWER(name)) DO NOTHING").
 		Exec(ctx)
 	if err != nil {
-		return models.Tag{}, fmt.Errorf("insert tag: %w", err)
+		return models.Tag{}, false, fmt.Errorf("insert tag: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return models.Tag{}, fmt.Errorf("insert tag: %w", err)
+		return models.Tag{}, false, fmt.Errorf("insert tag: %w", err)
 	}
-	if n == 0 {
-		return models.Tag{}, apierror.New(apierror.TagNameTaken).Wrap(ErrConflict)
-	}
-	return tag, nil
+	return tag, n > 0, nil
 }
 
 // TagUpdate is the change UpdateTag makes: a nil Name leaves the name, a nil
@@ -82,7 +95,8 @@ type TagUpdate struct {
 // apierror.TagNameTaken wrapping ErrConflict; renaming to a case variant of
 // the tag's own name is allowed. A tag the user does not have is
 // apierror.NotFound wrapping ErrNotFound, an update with no change
-// ErrValidation.
+// ErrValidation. A name clash is a unique violation, so inside a caller's
+// transaction it aborts that transaction.
 func UpdateTag(ctx context.Context, db bun.IDB, userID, tagID string, u TagUpdate) (models.Tag, error) {
 	q := db.NewUpdate().Model((*models.Tag)(nil)).
 		Set("updated_at = ?", time.Now().UTC())
@@ -150,21 +164,14 @@ func ResolveOrCreateTag(ctx context.Context, db bun.IDB, userID, name string, co
 	if err != nil {
 		return "", err
 	}
-	now := time.Now().UTC()
-	tag := models.Tag{
-		ID:        uuid.NewString(),
-		UserID:    userID,
-		Name:      name,
-		Color:     color,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
 	// A concurrent insert of the same name makes this wait for it to commit
 	// and then do nothing; the select below then sees the committed row.
-	if _, err := db.NewInsert().Model(&tag).
-		On("CONFLICT (user_id, LOWER(name)) DO NOTHING").
-		Exec(ctx); err != nil {
-		return "", fmt.Errorf("insert tag: %w", err)
+	tag, inserted, err := insertTagIfAbsent(ctx, db, userID, name, color)
+	if err != nil {
+		return "", err
+	}
+	if inserted {
+		return tag.ID, nil
 	}
 	var id string
 	if err := db.NewSelect().Model((*models.Tag)(nil)).Column("id").
@@ -178,7 +185,9 @@ func ResolveOrCreateTag(ctx context.Context, db bun.IDB, userID, name string, co
 // normalizeTagInputs applies NormalizeTagName for adding tags by name: an
 // invalid name is skipped, so one bad name does not fail an import, and a name
 // that repeats an earlier one ignoring case is dropped (the first one's colour
-// wins). It returns the kept tags, names normalized, in order.
+// wins). It returns the kept tags, names normalized, sorted by lowercased
+// name: every transaction then creates new tags in the same order, so two
+// imports adding the same new tags in different orders cannot deadlock.
 func normalizeTagInputs(tags []TagInput) []TagInput {
 	seen := map[string]bool{}
 	out := make([]TagInput, 0, len(tags))
@@ -194,14 +203,18 @@ func normalizeTagInputs(tags []TagInput) []TagInput {
 		seen[key] = true
 		out = append(out, TagInput{Name: name, Color: t.Color})
 	}
+	slices.SortFunc(out, func(a, b TagInput) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
 	return out
 }
 
 // ReplaceTags sets the complete tag set on a user game to `names`. It resolves
 // or creates each name within the caller's tags, then reconciles
 // user_game_tags: inserting missing links and deleting links no longer present.
-// Names are normalized and de-duplicated case-insensitively, an invalid name
-// is skipped (see normalizeTagInputs), and an empty slice clears all tags. Accepts bun.IDB so it runs inside a caller's transaction.
+// Names are normalized and de-duplicated case-insensitively, an invalid
+// name is skipped (see normalizeTagInputs), and an empty slice clears all
+// tags. Accepts bun.IDB so it runs inside a caller's transaction.
 func ReplaceTags(ctx context.Context, db bun.IDB, userGameID, userID string, names []string) error {
 	desired := map[string]bool{} // tag id -> wanted
 	inputs := make([]TagInput, 0, len(names))

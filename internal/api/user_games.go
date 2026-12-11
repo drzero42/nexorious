@@ -652,10 +652,11 @@ type replaceTagsRequest struct {
 }
 
 // HandleReplaceTags handles PUT /api/user-games/:id/tags. It rejects an
-// invalid tag name (usergame.NormalizeTagName), then within one transaction verifies ownership of the
-// user game and reconciles its tag set via usergame.ReplaceTags (resolving or
-// creating each name within the caller's own tags). An empty or absent "tags"
-// clears all tags. Returns the updated user game with its Tags relation.
+// invalid tag name (usergame.NormalizeTagName), then within one transaction
+// verifies ownership of the user game and reconciles its tag set via
+// usergame.ReplaceTags (resolving or creating each name within the caller's
+// own tags). An empty or absent "tags" clears all tags. Returns the updated
+// user game with its Tags relation.
 func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	if userID == "" {

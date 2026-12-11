@@ -3,6 +3,7 @@ package usergame
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -224,5 +225,40 @@ func TestResolveOrCreateTag_Concurrent(t *testing.T) {
 		if ids[0] != ids[1] {
 			t.Fatalf("resolve %q: ids %s and %s differ", name, ids[0], ids[1])
 		}
+	}
+}
+
+// Two imports adding the same new tags in opposite orders, each in its own
+// transaction, both commit onto one set of tags rather than deadlocking.
+func TestAcquire_ConcurrentTagMergeOppositeOrders(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	u := seedUser(t)
+	for i := range 10 {
+		a, b := fmt.Sprintf("alpha-%d", i), fmt.Sprintf("beta-%d", i)
+		orders := [][]TagInput{{{Name: a}, {Name: b}}, {{Name: b}, {Name: a}}}
+		errs := make([]error, 2)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for j := range 2 {
+			gameID := int32(400 + 2*i + j)
+			seedGame(t, gameID, fmt.Sprintf("Game %d", gameID))
+			wg.Go(func() {
+				<-start
+				_, errs[j] = Acquire(ctx, testDB, AcquireParams{
+					UserID: u, GameID: gameID, Mode: ModeImport,
+					Platforms: []PlatformInput{{Platform: strptr("pc-windows")}},
+					Tags:      orders[j], TagMode: TagMerge,
+				})
+			})
+		}
+		close(start)
+		wg.Wait()
+		if errs[0] != nil || errs[1] != nil {
+			t.Fatalf("round %d: %v / %v", i, errs[0], errs[1])
+		}
+	}
+	if got := tagNames(t, u); len(got) != 20 {
+		t.Errorf("tags = %v, want 20", got)
 	}
 }

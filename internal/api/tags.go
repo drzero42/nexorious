@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -96,10 +98,15 @@ type createTagRequest struct {
 }
 
 // tagWriteError answers a failed tag operation: the coded error usergame
-// chose (name rules, taken, not found) as it is, anything else a logged 500.
+// chose (name rules, taken, not found) as it is, an uncoded
+// usergame.ErrValidation as a 400 with its message, anything else a logged
+// 500.
 func tagWriteError(c *echo.Context, msg, logMsg string, err error) error {
 	if coded := codedError(err); coded != nil {
 		return coded
+	}
+	if errors.Is(err, usergame.ErrValidation) {
+		return echo.NewHTTPError(http.StatusBadRequest, strings.TrimSuffix(err.Error(), ": validation"))
 	}
 	return dbWriteError(c.Request().Context(), msg, logMsg, err)
 }
@@ -155,10 +162,6 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 		upd.Color = color
 		upd.ClearColor = color == nil
 	}
-	if upd.Name == nil && upd.Color == nil && !upd.ClearColor {
-		return errNoFieldsToUpdate()
-	}
-
 	tag, err := usergame.UpdateTag(context.WithoutCancel(c.Request().Context()), h.db, userID, tagID, upd)
 	if err != nil {
 		return tagWriteError(c, "failed to update tag", "tags: update failed", err)
