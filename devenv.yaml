@@ -7,3 +7,6 @@ inputs:
         follows: nixpkgs
   nixpkgs:
     url: github:NixOS/nixpkgs/nixos-26.11
+# A dev instance's port that is taken fails `devenv up` and is named, instead
+# of moving to the next free port (docs/agents/dev-instance.md).
+strict_ports: true

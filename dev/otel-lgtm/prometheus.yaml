@@ -1,0 +1,12 @@
+# otel-lgtm's Prometheus config for the dev instances (dev/otel.sh). Every
+# running dev instance writes a target file named after its worktree
+# (dev/run-server.sh), so each is scraped and labelled with that name.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+scrape_configs:
+  - job_name: nexorious
+    metrics_path: /metrics
+    file_sd_configs:
+      - files: ["/otel-targets/*.json"]
+        refresh_interval: 15s

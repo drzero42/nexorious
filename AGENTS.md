@@ -37,6 +37,8 @@ Uses devenv for a reproducible shell (Go 1.27, golangci-lint, make, Node 26, Typ
 
 > **Run commands directly** — `go`, `make`, `npm`, etc. are all on PATH in the devenv-activated shell. Only use `devenv shell -- <command>` when a tool is genuinely not available in the current environment. The separator is `--` (never `devenv shell --command`).
 
+To run the app and check a change in it (start, ports, reset, login, Playwright), use this worktree's dev instance: [docs/agents/dev-instance.md](docs/agents/dev-instance.md).
+
 ### Build
 ```bash
 make             # frontend → go build
@@ -239,5 +241,5 @@ Release notes and labels, cutting a release, overrides, skipping a release, 1.0.
 - **bun raw scan struct tags** — when scanning raw SQL into a struct, bun maps columns by snake_casing the field name. If the column alias doesn't match exactly (e.g. `is_new_addition` → field `IsNewAdd` → bun expects `is_new_add`), the scan silently returns nil rows. Use explicit `bun:"column_name"` tags on all fields in raw-query result structs.
 - **MCP `jsonschema` struct tags** are bare description strings; the `description=…` form panics at `AddTool`.
 - **In-app doc links** — `ui/frontend/src/lib/doc-links.ts` turns a relative link to a `docs/*.md` sibling into an in-app `/help/:slug` route, but only the two guides are embedded (`docs/embed.go`). Linking a guide to any other doc means embedding it too, or the link 404s.
-- **psql dev connection** — `psql "${DATABASE_URL/\/.s.PGSQL.5432/}"` — `DATABASE_URL` includes the full socket path; this substitution strips the socket filename so psql gets just the directory as `host`.
+- **psql dev connection** — `psql nexorious` connects as you, the dev cluster's superuser. `psql "${DATABASE_URL/\/.s.PGSQL.5432/}"` connects as the unprivileged app role `nexorious_app`, as the server does: `DATABASE_URL` includes the full socket path, and this substitution strips the socket filename so psql gets just the directory as `host`.
 - **Helm `values.schema.json` must stay in sync** — `additionalProperties: false` on `nexorious` means a field added to `values.yaml` under `nexorious:` must be registered in `deploy/helm/values.schema.json`, or `helm lint --strict` fails. A field with a `fail` guard on its placeholder default also needs `--set nexorious.<field>=x` in the lint step of `.github/workflows/test.yaml`; removing the field means removing that flag too.

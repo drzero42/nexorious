@@ -26,6 +26,16 @@
       "schedule": ["before 9am on monday"]
     }
   },
+  "customManagers": [
+    {
+      "description": "Docker images pinned in devenv.nix behind a `# renovate: datasource=docker depName=<image>` comment, such as the dev instance's otel-lgtm (dev/otel.sh).",
+      "customType": "regex",
+      "managerFilePatterns": ["/^devenv\\.nix$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+ = \"[^\"]*:(?<currentValue>[^\"]+)\";"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Hold every npm release back until it is 3 days old. A hijacked maintainer account or publishing pipeline can push a malicious version (e.g. the TanStack compromise of May 2026, CVE-2026-45321), and such versions are usually pulled within hours. Without the hold, Renovate would open a PR on the new version and CI's npm ci would run its install scripts. internalChecksFilter strict (the default, stated so it does not drift) leaves a version that is still too young out of the update, so no branch is created for it.",
