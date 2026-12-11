@@ -54,7 +54,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { RefreshCw, Loader2, AlertCircle, Clock, ChevronDown } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Loader2, AlertCircle, Clock, ChevronDown } from 'lucide-react';
+import { PageHeader } from '@/components/layout/page-header';
 import { config as envConfig } from '@/lib/env';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { errorText } from '@/api/error-text';
@@ -105,9 +106,7 @@ export function ConnectionToggle({
           variant: credentialsError ? 'destructive' : canSync ? 'outline' : 'muted',
         }),
         'cursor-pointer',
-        !credentialsError &&
-          canSync &&
-          'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+        !credentialsError && canSync && 'border-success/40 bg-success-muted text-success',
       )}
     >
       {label}
@@ -319,7 +318,7 @@ function SyncDetailPage() {
   if (!isValidPlatform) {
     return (
       <div className="text-center py-12">
-        <h3 className="mt-4 text-lg font-medium">{t('storefront.notFound.title')}</h3>
+        <h1 className="mt-4 text-heading-lg">{t('storefront.notFound.title')}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {t('storefront.notFound.description', { storefront: storefrontParam })}
         </p>
@@ -339,12 +338,18 @@ function SyncDetailPage() {
   if (configError || !config) {
     return (
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-4">
-          <Button variant="outline" asChild>
-            <Link to="/sync">{t('storefront.backToSync')}</Link>
-          </Button>
-        </div>
+        <PageHeader
+          className="mb-0"
+          back={
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/sync">
+                <ArrowLeft className="h-4 w-4" />
+                {t('storefront.backToSync')}
+              </Link>
+            </Button>
+          }
+          title={displayName}
+        />
 
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
@@ -365,76 +370,85 @@ function SyncDetailPage() {
 
   return (
     <div className="space-y-6">
-      {/* Navigation Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav className="flex items-center text-sm text-muted-foreground">
-          <Link to="/dashboard" className="hover:text-foreground">
-            {t('nav.dashboard', { ns: 'shell' })}
-          </Link>
-          <span className="mx-2">/</span>
-          <Link to="/sync" className="hover:text-foreground">
-            {t('overview.heading')}
-          </Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{displayName}</span>
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          {config.connected && (
-            <AlertDialog
-              open={resetDialogOpen}
-              onOpenChange={(open) => {
-                if (!open && isResetting) return;
-                setResetDialogOpen(open);
-              }}
-            >
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" disabled={isResetting}>
-                  {t('storefront.reset.button')}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t('storefront.reset.title')}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('storefront.reset.description', { name: displayName })}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel disabled={isResetting}>
-                    {t('cancel', { ns: 'common' })}
-                  </AlertDialogCancel>
-                  <AlertDialogAction onClick={handleReset} disabled={isResetting}>
-                    {isResetting ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        {t('storefront.reset.resetting')}
-                      </>
-                    ) : (
-                      t('storefront.reset.button')
-                    )}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
-          <Button onClick={handleTriggerSync} disabled={isSyncing || !canSync}>
-            {isSyncing ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t('serviceCard.syncing')}
-              </>
-            ) : (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t('serviceCard.syncNow')}
-              </>
+      <PageHeader
+        className="mb-0"
+        back={
+          <nav className="ml-1 flex items-center text-sm text-muted-foreground">
+            <Link to="/dashboard" className="hover:text-foreground">
+              {t('nav.dashboard', { ns: 'shell' })}
+            </Link>
+            <span className="mx-2">/</span>
+            <Link to="/sync" className="hover:text-foreground">
+              {t('overview.heading')}
+            </Link>
+            <span className="mx-2">/</span>
+            <span className="text-foreground">{displayName}</span>
+          </nav>
+        }
+        title={displayName}
+        count={
+          (status?.externalGameCount ?? 0) > 0
+            ? t('serviceCard.gameCount', { count: status!.externalGameCount })
+            : undefined
+        }
+        actions={
+          <>
+            {config.connected && (
+              <AlertDialog
+                open={resetDialogOpen}
+                onOpenChange={(open) => {
+                  if (!open && isResetting) return;
+                  setResetDialogOpen(open);
+                }}
+              >
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" disabled={isResetting}>
+                    {t('storefront.reset.button')}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t('storefront.reset.title')}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t('storefront.reset.description', { name: displayName })}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={isResetting}>
+                      {t('cancel', { ns: 'common' })}
+                    </AlertDialogCancel>
+                    <AlertDialogAction onClick={handleReset} disabled={isResetting}>
+                      {isResetting ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          {t('storefront.reset.resetting')}
+                        </>
+                      ) : (
+                        t('storefront.reset.button')
+                      )}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             )}
-          </Button>
-        </div>
-      </div>
+            <Button onClick={handleTriggerSync} disabled={isSyncing || !canSync}>
+              {isSyncing ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('serviceCard.syncing')}
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  {t('serviceCard.syncNow')}
+                </>
+              )}
+            </Button>
+          </>
+        }
+      />
 
-      {/* Platform Header */}
+      {/* Store panel: logo, last sync, connection state and frequency */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center gap-4">
@@ -449,15 +463,7 @@ function SyncDetailPage() {
               )}
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <h1 className="text-heading-xl">{displayName}</h1>
-                {(status?.externalGameCount ?? 0) > 0 && (
-                  <span className="whitespace-nowrap text-base font-normal text-muted-foreground">
-                    {t('serviceCard.gameCount', { count: status!.externalGameCount })}
-                  </span>
-                )}
-              </div>
-              <CardDescription className="flex items-center gap-2 mt-1">
+              <CardDescription className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 {t('serviceCard.lastSynced', {
                   time: formatRelativeTime(config.lastSyncedAt, t('serviceCard.never')),

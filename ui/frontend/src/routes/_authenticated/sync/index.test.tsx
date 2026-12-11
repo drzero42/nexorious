@@ -227,4 +227,35 @@ describe('SyncPage', () => {
       ).toHaveLength(1),
     );
   });
+
+  // The tiles take their names and logos from a per-storefront query; until
+  // every one has answered the page shows the skeleton, so no tile flashes
+  // its slug (e.g. "epic-games-store") before the name.
+  it('shows the skeleton until the storefront names have loaded', async () => {
+    let release: () => void = () => {};
+    const names = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(`${API_URL}/platforms/storefronts/:name`, async ({ params }) => {
+        await names;
+        return HttpResponse.json({
+          name: params.name,
+          display_name: `Store ${String(params.name)}`,
+          icon_url: null,
+        });
+      }),
+      ...overviewHandlers(),
+    );
+    const { container } = render(<SyncPage />);
+    // The configs answer at once; the names are still on their way.
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'steam' })).not.toBeInTheDocument();
+
+    release();
+    expect(await screen.findByRole('link', { name: 'Store steam' })).toBeInTheDocument();
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeInTheDocument();
+  });
 });

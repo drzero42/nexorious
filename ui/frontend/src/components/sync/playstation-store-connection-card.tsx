@@ -129,10 +129,10 @@ export function PlaystationStoreConnectionCard({
                     <li>{t('connection.pasteAbove')}</li>
                   </ol>
                   <div className="mt-2 space-y-2">
-                    <div className="rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
+                    <div className="rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">
                       <Trans t={t} i18nKey="cards.psn.securityNote" components={markup} />
                     </div>
-                    <div className="rounded border border-blue-200 bg-blue-50 p-2 text-blue-800 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+                    <div className="rounded-md border border-info/40 bg-info-muted p-2 text-foreground">
                       <Trans t={t} i18nKey="cards.psn.ps3Note" components={markup} />
                     </div>
                   </div>

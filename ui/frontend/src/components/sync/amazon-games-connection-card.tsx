@@ -223,7 +223,7 @@ export function AmazonGamesConnectionCard({
                     <p>
                       <Trans t={t} i18nKey="cards.amazon.helpBody" components={markup} />
                     </p>
-                    <div className="mt-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
+                    <div className="mt-2 rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">
                       <Trans t={t} i18nKey="cards.amazon.expiry" components={markup} />
                     </div>
                   </CodeHelpAccordion>

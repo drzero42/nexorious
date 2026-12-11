@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { useQueries } from '@tanstack/react-query';
 import {
+  storefrontKeys,
   useSyncConfigs,
   useTriggerSync,
   useSyncStatusRefreshingOnEnd,
   usePendingReviewCount,
 } from '@/hooks';
 import { SyncServiceCard } from '@/components/sync';
-import { Card, CardHeader } from '@/components/ui/card';
+import { Card, CardFooter, CardHeader } from '@/components/ui/card';
+import { PageHeader } from '@/components/layout/page-header';
+import * as platformsApi from '@/api/platforms';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, Info } from 'lucide-react';
@@ -23,22 +27,28 @@ export const Route = createFileRoute('/_authenticated/sync/')({
   component: SyncPage,
 });
 
+// One placeholder tile per supported storefront, shaped like SyncServiceCard
+// (logo, name, last-synced line, footer with the Sync now button), so the grid
+// does not shift when the real tiles replace it.
 function SyncPageSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
+    <div aria-busy="true" className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {SUPPORTED_SYNC_STOREFRONTS.map((storefront) => (
+        <Card key={storefront} className="flex flex-col overflow-hidden">
+          <CardHeader className="pb-4">
             <div className="flex items-center gap-3">
               <Skeleton className="h-12 w-12 rounded-lg" />
               <div className="flex-1">
-                <Skeleton className="mb-2 h-5 w-24" />
-                <Skeleton className="h-4 w-32" />
+                <Skeleton className="mb-2 h-5 w-32" />
+                <Skeleton className="h-4 w-40" />
               </div>
             </div>
           </CardHeader>
+          <CardFooter className="mt-auto flex items-center justify-end border-t bg-muted/50 px-6 py-4">
+            <Skeleton className="h-8 w-28" />
+          </CardFooter>
         </Card>
-      </div>
+      ))}
     </div>
   );
 }
@@ -85,7 +95,19 @@ function SyncServiceCardWithStatus({
 }
 
 export function SyncPage() {
-  const { data: configs, isLoading, error } = useSyncConfigs();
+  const { data: configs, isLoading: configsLoading, error } = useSyncConfigs();
+  // Each tile shows its storefront's display name and logo from the same
+  // per-storefront query it runs itself (useStorefront); the page waits for
+  // those too, so no tile shows the bare slug before its name arrives.
+  const storefrontsLoading = useQueries({
+    queries: SUPPORTED_SYNC_STOREFRONTS.map((storefront) => ({
+      queryKey: storefrontKeys.detail(storefront),
+      queryFn: () => platformsApi.getStorefront(storefront),
+      staleTime: Infinity,
+    })),
+    combine: (results) => results.some((r) => r.isPending),
+  });
+  const isLoading = configsLoading || storefrontsLoading;
   const { mutateAsync: triggerSync } = useTriggerSync();
   const { t } = useTranslation('sync');
 
@@ -126,18 +148,20 @@ export function SyncPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6">
-        <nav className="mb-2 flex items-center text-sm text-muted-foreground">
-          <Link to="/dashboard" className="hover:text-foreground">
-            {t('nav.dashboard', { ns: 'shell' })}
-          </Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{t('overview.heading')}</span>
-        </nav>
-        <h1 className="text-heading-xl">{t('overview.heading')}</h1>
-        <p className="text-muted-foreground">{t('overview.description')}</p>
-      </div>
+      <PageHeader
+        className="mb-6"
+        back={
+          <nav className="ml-1 flex items-center text-sm text-muted-foreground">
+            <Link to="/dashboard" className="hover:text-foreground">
+              {t('nav.dashboard', { ns: 'shell' })}
+            </Link>
+            <span className="mx-2">/</span>
+            <span className="text-foreground">{t('overview.heading')}</span>
+          </nav>
+        }
+        title={t('overview.heading')}
+        description={t('overview.description')}
+      />
 
       {isLoading && <SyncPageSkeleton />}
 

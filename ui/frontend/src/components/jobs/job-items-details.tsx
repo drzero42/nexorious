@@ -141,14 +141,10 @@ function StatusSection({
 
   const iconMap: Record<JobItemStatus, React.ReactNode> = {
     [JobItemStatus.PENDING]: <Clock className="h-4 w-4 text-muted-foreground" />,
-    [JobItemStatus.COMPLETED]: (
-      <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
-    ),
-    [JobItemStatus.PENDING_REVIEW]: (
-      <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-    ),
+    [JobItemStatus.COMPLETED]: <CheckCircle className="h-4 w-4 text-success" />,
+    [JobItemStatus.PENDING_REVIEW]: <AlertCircle className="h-4 w-4 text-warning" />,
     [JobItemStatus.SKIPPED]: <Clock className="h-4 w-4 text-muted-foreground" />,
-    [JobItemStatus.FAILED]: <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />,
+    [JobItemStatus.FAILED]: <AlertCircle className="h-4 w-4 text-destructive" />,
     [JobItemStatus.CANCELLED]: <Ban className="h-4 w-4 text-muted-foreground" />,
   };
 
@@ -215,9 +211,7 @@ function StatusSection({
                       </div>
                     )}
                     {item.errorMessage && (
-                      <div className="text-xs mt-1 text-red-600 dark:text-red-400">
-                        {failureText(item)}
-                      </div>
+                      <div className="text-xs mt-1 text-destructive">{failureText(item)}</div>
                     )}
                   </div>
                   {canRetryItem && (
