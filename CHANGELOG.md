@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.110.0 (2026-12-11)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat(notify): answer a blocked test send with its own error code by @drzero42 in https://github.com/drzero42/nexorious/pull/1816
+* feat(frontend): Night shelf UI redesign by @drzero42 in https://github.com/drzero42/nexorious/pull/1817
+### Bug fixes
+* fix: give upload routes a 10-minute read deadline and report a read timeout as a timeout by @drzero42 in https://github.com/drzero42/nexorious/pull/1765
+* fix(helm): use rendered resource names in install notes by @suirindo in https://github.com/drzero42/nexorious/pull/1731
+* fix(frontend): make library and pool navigation keyboard- and screen-reader-friendly by @drzero42 in https://github.com/drzero42/nexorious/pull/1777
+* fix(ci): fail the PR commit message check on a title with no type by @drzero42 in https://github.com/drzero42/nexorious/pull/1814
+* fix(helm): drop the release-name note from the install notes by @drzero42 in https://github.com/drzero42/nexorious/pull/1815
+* fix: make tag names unique per user ignoring case by @drzero42 in https://github.com/drzero42/nexorious/pull/1819
+* fix: delete Jobs only through the Job lifecycle module by @drzero42 in https://github.com/drzero42/nexorious/pull/1831
+* fix(auth): refuse a password over 72 bytes with a length error by @IzonIcy in https://github.com/drzero42/nexorious/pull/1804
+### Dependencies
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1737
+
+## New Contributors
+* @IzonIcy made their first contribution in https://github.com/drzero42/nexorious/pull/1804
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.109.0...v0.110.0
+
 ## 0.109.0 (2026-12-10)
 
 ### Summary
