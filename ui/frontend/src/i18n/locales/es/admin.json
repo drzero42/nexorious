@@ -105,7 +105,7 @@
       "unique": "Debe ser único"
     },
     "passwordRules": {
-      "length": "Mínimo 6 caracteres",
+      "length": "Mínimo 8 caracteres",
       "uppercase": "Al menos una letra mayúscula (recomendado)",
       "number": "Al menos un número (recomendado)",
       "special": "Un carácter especial (recomendado)"
