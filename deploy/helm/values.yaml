@@ -2,18 +2,12 @@
 # nexorious Helm Chart Values
 # =============================================================================
 # Based on the bjw-s common library: https://bjw-s-labs.github.io/helm-charts/
-#
-# Default release name assumed: nexorious
-# Install with: helm install nexorious ./charts/nexorious
-#
-# If using a different release name, set:
-#   global.fullnameOverride: nexorious
 # =============================================================================
 
 # -- Global values.
-# fullnameOverride: set this if installing with a release name other than
-# "nexorious" to keep service names predictable (e.g. nexorious-nexorious,
-# nexorious-postgresql).
+# fullnameOverride: optional; replaces the generated resource name prefix
+# (by default derived from the release name). Any release name works without
+# it: the database address follows the generated names.
 # storageClass: applied to every enabled PVC in `persistence:` that does not
 # set its own `storageClass`. Leave empty to fall back to the cluster's
 # default StorageClass. Set to "-" to disable dynamic provisioning.
