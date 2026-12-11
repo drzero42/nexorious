@@ -85,11 +85,16 @@ function SelectCheckbox({
   );
 }
 
+/** The favourite heart beside a title; the glyph stays for screen readers. */
+function LovedMark() {
+  return <span className="text-sm text-destructive">&#9829;</span>;
+}
+
 function GameCover({ game, className }: { game: UserGame; className?: string }) {
   const { t } = useTranslation('games');
   const coverUrl = getCoverUrl(game);
   return (
-    <div className={cn('relative bg-muted rounded overflow-hidden', className)}>
+    <div className={cn('relative overflow-hidden rounded-sm bg-tile', className)}>
       {coverUrl ? (
         <img
           src={coverUrl}
@@ -98,7 +103,7 @@ function GameCover({ game, className }: { game: UserGame; className?: string }) 
           loading="lazy"
         />
       ) : (
-        <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
+        <div className="flex h-full w-full items-center justify-center text-caption text-tile-foreground">
           {t('list.noCover')}
         </div>
       )}
@@ -168,14 +173,16 @@ function GameStatRow({ game }: { game: UserGame }) {
   const ttb = ttbTimes(game.game);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground tabular-nums">
       <span className="flex items-center gap-1">
         <Timer className="h-3 w-3" />
         {formatHoursPlayed(game.hours_played)}
       </span>
       {game.personal_rating ? (
         <span className="flex items-center gap-1">
-          <span className="text-yellow-400">{FILLED_STAR}</span>
+          <span className="text-star" aria-hidden="true">
+            {FILLED_STAR}
+          </span>
           <span className="font-medium text-foreground">{game.personal_rating}</span>
         </span>
       ) : null}
@@ -199,8 +206,8 @@ function GameCard({
   return (
     <div
       className={cn(
-        'relative flex gap-3 rounded-lg border p-3 cursor-pointer transition-colors hover:bg-muted/50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
-        isSelected && 'bg-muted',
+        'relative flex gap-3 rounded-lg border bg-card p-3 cursor-pointer transition-colors hover:bg-accent has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
+        isSelected && 'border-primary bg-accent',
       )}
     >
       {onSelectGame && (
@@ -212,7 +219,7 @@ function GameCard({
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
           <GameTitleLink game={game} gameReturn={gameReturn} />
-          {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
+          {game.is_loved && <LovedMark />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusLabel status={game.play_status} variant="chip" />
@@ -249,12 +256,12 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
           {onSelectGame && <TableHead className="w-12" />}
           <TableHead className="w-16">{t('list.column.cover')}</TableHead>
           <TableHead>{t('list.column.title')}</TableHead>
-          <TableHead className="w-28">{t('list.column.status')}</TableHead>
+          <TableHead className="w-32">{t('list.column.status')}</TableHead>
           <TableHead className="w-36">{t('list.column.platforms')}</TableHead>
-          <TableHead className="w-20">{t('list.column.hours')}</TableHead>
-          <TableHead className="w-32">{t('list.column.timeToBeat')}</TableHead>
-          <TableHead className="w-20">{t('list.column.rating')}</TableHead>
-          <TableHead className="w-20">{t('list.column.igdb')}</TableHead>
+          <TableHead className="w-20 text-right">{t('list.column.hours')}</TableHead>
+          <TableHead className="w-36 text-right">{t('list.column.timeToBeat')}</TableHead>
+          <TableHead className="w-20 text-right">{t('list.column.rating')}</TableHead>
+          <TableHead className="w-20 text-right">{t('list.column.igdb')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -269,8 +276,8 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
               <TableRow
                 key={game.id}
                 className={cn(
-                  'relative cursor-pointer has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring',
-                  isSelected && 'bg-muted',
+                  'relative cursor-pointer has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring',
+                  isSelected && 'bg-accent',
                 )}
               >
                 {onSelectGame && (
@@ -284,7 +291,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <GameTitleLink game={game} gameReturn={gameReturn} className="max-w-xs" />
-                    {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
+                    {game.is_loved && <LovedMark />}
                   </div>
                 </TableCell>
                 <TableCell>
@@ -293,31 +300,26 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                 <TableCell>
                   <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
                 </TableCell>
-                <TableCell>
-                  <span className="text-sm">{formatHoursPlayed(game.hours_played)}</span>
+                <TableCell className="text-right tabular-nums">
+                  {formatHoursPlayed(game.hours_played)}
                 </TableCell>
-                <TableCell>
-                  {ttb ? (
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Timer className="h-3 w-3" />
-                      <span>{t('ttb', ttb)}</span>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">—</span>
-                  )}
+                <TableCell className="text-right tabular-nums whitespace-nowrap text-body-sm text-muted-foreground">
+                  {ttb ? t('ttb', ttb) : '—'}
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right tabular-nums">
                   {game.personal_rating ? (
-                    <div className="flex items-center gap-1">
-                      <span className="text-yellow-400">{FILLED_STAR}</span>
-                      <span className="text-sm font-medium">{game.personal_rating}</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="text-star" aria-hidden="true">
+                        {FILLED_STAR}
+                      </span>
+                      <span className="font-medium">{game.personal_rating}</span>
+                    </span>
                   ) : (
-                    <span className="text-sm text-muted-foreground">-</span>
+                    <span className="text-muted-foreground">-</span>
                   )}
                 </TableCell>
-                <TableCell>
-                  <span className="text-sm">{formatIgdbRating(game.game?.rating_average)}</span>
+                <TableCell className="text-right tabular-nums">
+                  {formatIgdbRating(game.game?.rating_average)}
                 </TableCell>
               </TableRow>
             );

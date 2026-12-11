@@ -707,7 +707,7 @@ describe('GameList', () => {
       expect(getGameReturn().to).toBe('/games');
     });
 
-    it('applies bg-muted style to selected row', () => {
+    it('applies the accent style to a selected row', () => {
       const games = [createMockGame({ id: 'game-1' as UserGameId })];
       const selectedIds = new Set(['game-1']);
       const onSelectGame = vi.fn();
@@ -715,8 +715,8 @@ describe('GameList', () => {
         <GameList games={games} selectedIds={selectedIds} onSelectGame={onSelectGame} />,
       );
 
-      // Find the data row (not header row) with bg-muted
-      const row = container.querySelector('tbody tr.bg-muted');
+      // Find the data row (not header row) with bg-accent
+      const row = container.querySelector('tbody tr.bg-accent');
       expect(row).toBeInTheDocument();
     });
   });
