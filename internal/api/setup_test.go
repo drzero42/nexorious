@@ -154,55 +154,42 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 	}
 }
 
-func TestSetupAdmin_PasswordTooShort(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
-	sh := api.NewSetupHandler(testDB, cfg, migrator)
-	e := echo.New()
+func TestSetupAdmin_PasswordLength(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		password string
+		want     apierror.Code
+		message  string
+	}{
+		{"too short", "short", apierror.PasswordTooShort, "password must be at least 8 characters"},
+		{"too long", strings.Repeat("a", auth.MaxPasswordLen+1), apierror.PasswordTooLong, "password must be at most 72 bytes; accented and non-Latin characters count as more than one"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			cfg := testCfg()
+			migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
+			sh := api.NewSetupHandler(testDB, cfg, migrator)
+			e := echo.New()
 
-	body, _ := json.Marshal(map[string]string{"username": "admin", "password": "short"})
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	c := e.NewContext(req, rec)
+			body, _ := json.Marshal(map[string]string{"username": "admin", "password": tc.password})
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			c := e.NewContext(req, rec)
 
-	err := sh.HandleSetupAdmin(c)
-	var apiErr *apierror.Error
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
-	}
-	if apiErr.Code() != apierror.PasswordTooShort {
-		t.Errorf("code = %s, want password_too_short", apiErr.Code().ID())
-	}
-	if apiErr.Body()["error"] == nil {
-		t.Errorf("body = %v, want the message under error so the setup page shows it", apiErr.Body())
-	}
-}
-
-func TestSetupAdmin_PasswordTooLong(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
-	sh := api.NewSetupHandler(testDB, cfg, migrator)
-	e := echo.New()
-
-	body, _ := json.Marshal(map[string]string{"username": "admin", "password": strings.Repeat("a", auth.MaxPasswordLen+1)})
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	c := e.NewContext(req, rec)
-
-	err := sh.HandleSetupAdmin(c)
-	var apiErr *apierror.Error
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
-	}
-	if apiErr.Code() != apierror.PasswordTooLong {
-		t.Errorf("code = %s, want password_too_long", apiErr.Code().ID())
-	}
-	if apiErr.Body()["error"] == nil {
-		t.Errorf("body = %v, want the message under error so the setup page shows it", apiErr.Body())
+			err := sh.HandleSetupAdmin(c)
+			var apiErr *apierror.Error
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
+			}
+			if apiErr.Code() != tc.want {
+				t.Errorf("code = %s, want %s", apiErr.Code().ID(), tc.want.ID())
+			}
+			// The setup page reads only error, so the message must be there.
+			if got := apiErr.Body()["error"]; got != tc.message {
+				t.Errorf("body error = %v, want %q", got, tc.message)
+			}
+		})
 	}
 }
 
