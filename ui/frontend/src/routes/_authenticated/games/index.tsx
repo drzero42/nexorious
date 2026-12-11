@@ -1,7 +1,8 @@
-import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { Suspense, useMemo, useCallback, useState, useEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PageHeader, PageHeaderLinkAction } from '@/components/layout/page-header';
 import { i18n } from '@/i18n';
 import { useUserGames, useUserGameIds, useAllPlatforms, useAllStorefronts } from '@/hooks';
 import { useDocumentTitleOverride } from '@/lib/document-title';
@@ -22,7 +23,6 @@ import {
   GamesPagination,
   type GameFiltersValue,
 } from '@/components/games';
-import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import type { OwnershipStatus, SelectionMode } from '@/types';
 
@@ -327,23 +327,18 @@ function GamesPageContent() {
 
   return (
     <div className="space-y-6">
-      {/* Page header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-heading-xl">{t('library.heading')}</h1>
-          {data && (
-            <span className="text-muted-foreground">
-              {t('library.count', { count: data.total })}
-            </span>
-          )}
-        </div>
-        <Button asChild>
-          <Link to="/games/add">
-            <Plus className="h-4 w-4 mr-2" />
-            {t('library.addGame')}
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('library.heading')}
+        count={data ? t('library.count', { count: data.total }) : undefined}
+        actions={
+          <PageHeaderLinkAction
+            to="/games/add"
+            icon={<Plus className="h-4 w-4" />}
+            label={t('library.addGame')}
+          />
+        }
+      />
 
       {/* Filters */}
       <GameFilters
@@ -421,17 +416,17 @@ function GamesPageLoading() {
   const { t } = useTranslation('games');
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-heading-xl">{t('library.heading')}</h1>
-        </div>
-        <Button asChild>
-          <Link to="/games/add">
-            <Plus className="h-4 w-4 mr-2" />
-            {t('library.addGame')}
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title={t('library.heading')}
+        actions={
+          <PageHeaderLinkAction
+            to="/games/add"
+            icon={<Plus className="h-4 w-4" />}
+            label={t('library.addGame')}
+          />
+        }
+      />
       <div className="text-muted-foreground">{t('loading', { ns: 'common' })}</div>
     </div>
   );
