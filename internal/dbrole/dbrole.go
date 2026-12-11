@@ -4,14 +4,15 @@
 // is a PostgreSQL superuser (or holds pg_execute_server_program /
 // pg_write_server_files), the SQL can run programs or write files on the
 // database host. The bundled PostgreSQL in the Docker Compose file and the
-// Helm chart creates POSTGRES_USER as a superuser, so EnsureAppRole sets up a
+// Helm chart creates POSTGRES_USER as a superuser, and the devenv dev cluster
+// belongs to the developer's own superuser role, so EnsureAppRole sets up a
 // separate, plain role that owns the database for the application to use
 // instead (#1357). CheckConnectedRole reports when the application is
 // connected as a privileged role anyway.
 //
 // EnsureAppRole runs as `nexorious ensure-db-role` (the Compose db-role
-// service and the Helm db-role initContainer), connected as the bundled
-// PostgreSQL's bootstrap superuser. It makes nexorious_app a non-superuser
+// service, the Helm db-role initContainer and the devenv dev:db-role task),
+// connected as the bootstrap superuser. It makes nexorious_app a non-superuser
 // owner of the database and every object in public, idempotently and one
 // object at a time: REASSIGN OWNED is refused for the bootstrap superuser,
 // which also cannot be demoted. CheckConnectedRole backs the startup warning

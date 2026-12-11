@@ -32,9 +32,11 @@ release-please will then update the open Release PR to propose the specified ver
 | Commit prefix | Version bump |
 |---|---|
 | `fix:` | patch (0.1.0 → 0.1.1) |
-| `feat:` | patch (0.1.0 → 0.1.1) |
-| `feat!:` or `BREAKING CHANGE:` footer | minor (0.1.0 → 0.2.0) |
+| `feat:` | minor (0.1.0 → 0.2.0) |
+| `feat!:` or `BREAKING CHANGE:` footer | 1.0.0 |
 | `chore:`, `docs:`, `ci:`, etc. | no release |
+
+Until 1.0 is intended, put a breaking change under `feat:` or `fix:` and describe it in the release notes.
 
 ## Prerequisites
 
@@ -68,65 +70,39 @@ Common commands:
 | Type check frontend | `npm run check` (from `ui/frontend/`) |
 | Lint Go | `golangci-lint run` |
 
-## Starting the database
+## Running a dev instance
 
-Services (including PostgreSQL) are **not** started by `devenv shell`. You must start them separately:
-
-```bash
-devenv up        # foreground — logs stream to the terminal
-devenv up -d     # background — returns to the prompt immediately
-```
-
-The development database runs PostgreSQL 19, the version CI tests.
-
-> **Coming from PostgreSQL 18?** A data directory from an older major version won't start under 19. Wipe the cluster and let devenv recreate it (this deletes the dev data): `devenv processes down`, then `devenv tasks run db:wipe`, then `devenv up`. See [Option 2](#option-2-wipe-the-entire-postgresql-cluster-full-reset) below.
-
-PostgreSQL listens on a Unix socket only (no TCP). devenv automatically exports `PGHOST` pointing at the socket directory, so `psql`, `go run`, and `DATABASE_URL` all work without any additional configuration once the service is running.
-
-To verify the database is up:
+Each checkout and worktree runs its own instance from devenv: its own PostgreSQL 19 cluster, server and Vite dev server, on ports of its own. [docs/agents/dev-instance.md](docs/agents/dev-instance.md) is the full guide (ports, logging in, IGDB credentials, Playwright, observability); the short version:
 
 ```bash
-psql nexorious
+devenv up -d                     # PostgreSQL, the server (make build + serve --migrate) and Vite
+echo $PORT $VITE_PORT            # this checkout's ports: 8000 and 3000 in the main checkout
+devenv tasks run dev:reset       # reset the database to the committed fixture
+devenv processes restart nexorious   # rebuild and restart the server after a Go change
+devenv processes down            # stop everything
 ```
 
-## Stopping the database
+Open `http://localhost:$VITE_PORT` (hot reload) and log in as `admin` / `nexorious-dev`. The instance connects as the unprivileged app role `nexorious_app`, as production does; the shell's `DATABASE_URL` names it, and `psql nexorious` connects as you, the cluster's superuser. PostgreSQL listens on a Unix socket only, at `$PGHOST`.
 
-Due to a [known devenv bug](https://github.com/cachix/devenv/issues/2619), Ctrl+C on `devenv up` kills the process manager but leaves PostgreSQL running. Use the dedicated task to stop it cleanly:
+IGDB credentials are optional: declare them with secretspec (`secretspec config global init`, then `secretspec set IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET`) and only the server process sees them.
+
+> **Coming from PostgreSQL 18?** A data directory from an older major version won't start under 19. Wipe the cluster and let devenv recreate it (this deletes the dev data): `devenv processes down`, then `devenv tasks run db:wipe`, then `devenv up -d`.
+
+### Stopping PostgreSQL
+
+Due to a [known devenv bug](https://github.com/cachix/devenv/issues/2619), Ctrl+C on a foreground `devenv up` kills the process manager but can leave PostgreSQL running. Stop it cleanly with:
 
 ```bash
 devenv tasks run db:stop
 ```
 
-This is useful when testing the DB-unavailability path in the app (Gate 1 redirects to `/db-error` within ~5 seconds of the DB going down).
+This is also how to test the DB-unavailability path in the app (Gate 1 redirects to `/db-error` within ~5 seconds of the DB going down).
 
-## Resetting the database
+### Resetting the database
 
-### Option 1: Drop and recreate the database (keeps the cluster running)
-
-Use this when you want a clean slate but don't need to wipe migrations or cluster-level state:
-
-```bash
-dropdb nexorious
-createdb nexorious
-```
-
-The server keeps running. Reconnect with `psql nexorious` or restart the Go binary to re-run migrations.
-
-### Option 2: Wipe the entire PostgreSQL cluster (full reset)
-
-Use this when you want to start completely from scratch — e.g. the cluster is corrupt or you want to test `initialDatabases` behaviour:
-
-```bash
-# 1. Stop devenv services
-devenv processes down   # stops background processes started with `devenv up -d`
-                        # (Ctrl-C if running in the foreground instead)
-
-# 2. Delete the cluster data directory
-rm -rf .devenv/state/postgres
-
-# 3. Restart — devenv recreates the cluster and the nexorious database
-devenv up
-```
+- `devenv tasks run dev:reset` resets the database to the committed fixture through the running server (the instance must be up).
+- `devenv tasks run db:wipe` deletes the whole cluster (after `devenv processes down`); the next `devenv up` recreates it with an empty database.
+- `devenv tasks run dev:fixture` regenerates `dev/fixture.tar.gz`. Run it before a change moves the restore baseline past the fixture; `TestDevFixtureIsRestorable` fails once the fixture can no longer be restored.
 
 ## Database Migrations
 
@@ -143,28 +119,6 @@ Check status without applying:
 ./nexorious migrate status
 ```
 
-## Frontend Dev Server
-
-For iterating on frontend changes, use Vite's dev server instead of rebuilding the full embedded binary on every change. Vite proxies `/api` and `/static` requests to the running Go backend.
-
-**Two-terminal workflow:**
-
-```bash
-# Terminal 1 — build and run the Go server
-go build -o nexorious ./cmd/nexorious && ./nexorious serve
-
-# Terminal 2 — Vite dev server with HMR on :3000
-cd ui/frontend && npm run dev
-```
-
-Open `http://localhost:3000`. Frontend changes hot-reload instantly; backend changes require rebuilding and restarting the Go server (Terminal 1).
-
-The proxy target defaults to `http://localhost:8000`. Override with `API_TARGET` if your backend runs on a different port:
-
-```bash
-API_TARGET=http://localhost:9000 npm run dev
-```
-
 ## CLI Subcommands
 
 The `nexorious` binary uses [cobra](https://github.com/spf13/cobra) subcommands:
@@ -174,13 +128,11 @@ The `nexorious` binary uses [cobra](https://github.com/spf13/cobra) subcommands:
 | `serve`          | Start the HTTP server                                          |
 | `migrate`        | Apply all pending DB migrations and exit                       |
 | `migrate status` | Print pending migrations without applying them                 |
-| `version`        | Print build version and commit SHA                             |
-| `login`          | Authenticate to a server and store an API key locally          |
-| `logout`         | Revoke the stored API key and clear the local profile          |
-| `whoami`         | Print the account behind the stored API key                    |
-| `api-key`        | Manage API keys (generate, list, revoke)                       |
+| `ensure-db-role` | Make the `DATABASE_URL` role an unprivileged owner of the database, connecting as a superuser |
 | `reset-password` | Reset a user's password directly in the database (offline)     |
-| `setup`          | Create the first admin user on a running server (via HTTP)     |
+| `version`        | Print build version and commit SHA                             |
+
+Everything a user does against a running server (logging in, API keys, first-admin setup, setup restore, backups) belongs to the `nexctl` client; its command reference is `go doc ./cmd/nexctl`.
 
 Running `./nexorious` with no subcommand prints the help overview and exits non-zero; `serve` must be explicit to start the server.
 
@@ -200,8 +152,8 @@ Nexorious ships an OpenTelemetry metrics pipeline, opt-in OTLP tracing, and an o
 
 ```bash
 ./nexorious serve                                    # /metrics is on by default
-curl -s localhost:8000/metrics | grep river_work     # River job metrics
-curl -s localhost:8000/metrics | grep nexorious_     # sync business metrics (after a sync runs)
+curl -s localhost:$PORT/metrics | grep river_work     # River job metrics
+curl -s localhost:$PORT/metrics | grep nexorious_     # sync business metrics (after a sync runs)
 ```
 
 `nexorious_sync_*` series only appear once at least one sync job has completed. Set `OTEL_METRICS_ENABLED=false` to remove the endpoint.
@@ -226,31 +178,11 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to an OTLP/HTTP endpoint and the drop-in span 
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./nexorious serve
 ```
 
-With tracing on, log lines emitted inside a traced job/request carry `trace_id`/`span_id` (added by `observability.NewTraceContextHandler`, chained in `serve.go`). Unset the variable and tracing is fully off — no exporter, noop tracer providers, plain log lines. Sampling and batching follow the standard OTel env vars (`OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`, `OTEL_BSP_*`); the default samples everything. To see traces (and metrics) wired into Grafana with zero setup, use the local dev stack below.
+With tracing on, log lines emitted inside a traced job/request carry `trace_id`/`span_id` (added by `observability.NewTraceContextHandler`, chained in `serve.go`). Unset the variable and tracing is fully off — no exporter, noop tracer providers, plain log lines. Sampling and batching follow the standard OTel env vars (`OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`, `OTEL_BSP_*`); the default samples everything. To see traces (and metrics) wired into Grafana with zero setup, use the local Grafana below.
 
-**Local Grafana dev stack:**
+**Local Grafana:**
 
-`deploy/docker/docker-compose.dev.yml` brings up a self-contained observability environment — Postgres, the nexorious app **built from your local source tree**, and `grafana/otel-lgtm` (Grafana + Tempo + Prometheus + Loki in one container). Traces are pushed to otel-lgtm via OTLP; metrics are scraped from the app's `/metrics` by its bundled Prometheus; the committed dashboard `deploy/observability/nexorious-dashboard.json` is auto-provisioned.
-
-```bash
-cp deploy/docker/.env.dev.example deploy/docker/.env.dev
-# edit deploy/docker/.env.dev: set DB_ENCRYPTION_KEY (openssl rand -base64 32); IGDB_* optional
-docker compose -f deploy/docker/docker-compose.dev.yml --env-file deploy/docker/.env.dev up --build
-```
-
-> **BuildKit required.** The app is built from the repo `Dockerfile`, which uses
-> `COPY --chmod`. The devenv shell exports `DOCKER_BUILDKIT=1` /
-> `COMPOSE_DOCKER_CLI_BUILD=1` (see `devenv.nix`), so this just works inside it.
-> Running outside devenv on a Docker that doesn't default to BuildKit? Prefix the
-> command with `DOCKER_BUILDKIT=1` to avoid `the --chmod option requires BuildKit`.
-
-| Service | URL |
-|---|---|
-| App | <http://localhost:8000> |
-| Grafana (anonymous Admin) | <http://localhost:3000> → dashboard **"Nexorious — Observability"** |
-| OTLP gRPC / HTTP | `localhost:4317` / `localhost:4318` |
-
-The app waits on a one-shot `migrate` service, so the schema is applied before it serves. Sync/job panels populate once you trigger activity (e.g. run a sync). Tear down with `docker compose -f deploy/docker/docker-compose.dev.yml down -v` (the `-v` resets the database). The same dashboard JSON powers the Helm chart's opt-in `dashboard` object — see [docs/observability.md](docs/observability.md) for the production (ServiceMonitor + dashboard) side.
+`devenv tasks run otel:up` starts one shared `grafana/otel-lgtm` container (Grafana + Tempo + Prometheus + Loki) for every running dev instance: traces are pushed to it over OTLP, its Prometheus scrapes each instance's `/metrics`, and Grafana at <http://localhost:4000> provisions the committed dashboard `deploy/observability/nexorious-dashboard.json`. It needs Docker; `devenv tasks run otel:down` stops it. Restart a running server after `otel:up` so it sends traces. Details, including how instances are told apart: [docs/agents/dev-instance.md](docs/agents/dev-instance.md#observability-opt-in-needs-docker). The same dashboard JSON powers the Helm chart's opt-in `dashboard` object — see [docs/observability.md](docs/observability.md) for the production (ServiceMonitor + dashboard) side.
 
 ## Test Coverage
 
@@ -267,45 +199,9 @@ go test -timeout 600s -coverprofile=coverage.out ./internal/<pkg>/...
 go tool cover -func=coverage.out | grep -v "100.0%"
 ```
 
-Known coverage status (non-trivial packages, as of Phase 5):
-
-| Package                         | Coverage |
-|---------------------------------|----------|
-| `internal/api`                  | ~67%     |
-| `internal/auth`                 | ~89%     |
-| `internal/backup`               | ~56%     |
-| `internal/migrate`              | ~58%     |
-| `internal/ratelimit`            | ~75%     |
-| `internal/scheduler`            | ~12%     |
-| `internal/services/igdb`        | ~48%     |
-| `internal/worker`               | ~86%     |
-| `internal/worker/tasks`         | ~47%     |
-
-`cmd/nexorious` (5%) is excluded — it is startup wiring with no testable logic. The scheduler package is low because the goroutine lifecycle and gocron wiring are not unit-testable.
-
 ## Project Layout
 
-```
-nexorious/
-├── cmd/nexorious/   # Entry point — wires config, DB, Echo, workers
-├── internal/
-│   ├── api/         # Echo route handlers (games, auth, sync, import, export, …)
-│   ├── db/          # Bun ORM models and SQL migrations
-│   ├── worker/      # River job workers (sync, import, export, metadata)
-│   ├── scheduler/   # Periodic maintenance jobs (cleanup, backup polling)
-│   ├── services/    # IGDB client, Steam/PSN/GOG/Epic/Humble/Amazon sync, game matching
-│   ├── auth/        # Session and API key auth + Echo middleware
-│   └── config/      # Environment variable config
-├── ui/
-│   ├── frontend/    # React + Vite SPA source
-│   └── migrate/     # Standalone migration UI (embedded in binary)
-├── deploy/
-│   ├── helm/        # Helm chart (bjw-s common library)
-│   └── docker/      # Docker Compose for simple deployments
-└── docs/            # Documentation
-```
-
-The route handlers in `internal/api/` are the source of truth for available API endpoints — each domain (games, user_games, auth, platforms, tags, jobs, import, export, sync, …) has its own handler file with the registered routes.
+The packages, and the rule that guards each, are listed in the [Project Structure](AGENTS.md#project-structure) section of AGENTS.md. The route handlers in `internal/api/` are the source of truth for available API endpoints — each domain has its own handler file with the registered routes.
 
 ## Tech Stack
 

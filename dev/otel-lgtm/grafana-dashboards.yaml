@@ -1,3 +1,5 @@
+# Provisions the committed dashboard (deploy/observability/nexorious-dashboard.json)
+# in otel-lgtm's Grafana (dev/otel.sh).
 apiVersion: 1
 providers:
   - name: nexorious

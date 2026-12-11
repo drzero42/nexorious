@@ -3,63 +3,36 @@
 Nexorious exposes both **metrics** (OTel → Prometheus) and **structured logs** (JSON,
 see [logging-conventions.md](logging-conventions.md)). This page covers:
 
-- **Metrics deployment** — a local dev stack for development and the Helm opt-ins
+- **Metrics deployment** — a local Grafana for development and the Helm opt-ins
   (ServiceMonitor, Grafana dashboard) for production.
 - **Log-based alerting** — ready-made alert rules for Grafana Loki and VictoriaLogs,
   delivered raw or via the chart's opt-in templates.
 
-## Local dev stack
+## Local Grafana for development
 
-The repo ships a Docker Compose file that brings up a self-contained observability
-environment built from your local source tree — no published image required.
+A dev instance (devenv, see [agents/dev-instance.md](agents/dev-instance.md)) can report to one shared
+`grafana/otel-lgtm` container (Grafana + Tempo + Prometheus + Loki), started with
+`devenv tasks run otel:up` and stopped with `devenv tasks run otel:down`. It needs Docker.
 
-**What it starts:**
-
-| Container | Image | Purpose |
-|---|---|---|
-| `db` | postgres:18-alpine | Application database |
-| `migrate` + `app` | built from `Dockerfile` | nexorious (your local checkout) |
-| `otel-lgtm` | grafana/otel-lgtm | Grafana + Tempo + Prometheus + Loki in one container |
-
-**Ports:**
-
-| Service | URL |
+| Service | Where |
 |---|---|
-| App | http://localhost:8000 |
-| Grafana | http://localhost:3000 |
-| OTLP gRPC | localhost:4317 |
-| OTLP HTTP | localhost:4318 |
-
-**Running it** (from the repo root):
-
-```sh
-cp deploy/docker/.env.dev.example deploy/docker/.env.dev
-# set DB_ENCRYPTION_KEY (openssl rand -base64 32); IGDB_* optional
-docker compose -f deploy/docker/docker-compose.dev.yml --env-file deploy/docker/.env.dev up --build
-```
-
-The app is built from the repo `Dockerfile`, which uses `COPY --chmod` and so
-requires BuildKit. The devenv shell sets `DOCKER_BUILDKIT=1` for you; outside it,
-if the build fails with `the --chmod option requires BuildKit`, prefix the command
-with `DOCKER_BUILDKIT=1`.
+| Grafana (anonymous Admin) | http://localhost:4000 |
+| OTLP gRPC / HTTP | localhost:4317 / localhost:4318 |
 
 **How telemetry flows:**
 
-- **Traces** are pushed from the app to otel-lgtm via OTLP
-  (`OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318`).
-- **Metrics** are scraped from the app's `/metrics` endpoint by otel-lgtm's bundled
-  Prometheus, configured at `deploy/docker/dev/prometheus.yaml`.
+- **Traces** are pushed from each running dev instance over OTLP
+  (`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, set when otel-lgtm is running as the
+  server starts).
+- **Metrics** are scraped from each instance's `/metrics` endpoint by otel-lgtm's bundled
+  Prometheus, configured at `dev/otel-lgtm/prometheus.yaml`.
+- An instance's traces carry the service name `nexorious-<worktree>` and its metrics the label
+  `worktree`, so instances in different worktrees can be told apart in Explore.
 
-The Grafana dashboard **"Nexorious — Observability"** is auto-provisioned from
-`deploy/observability/nexorious-dashboard.json` — the same file used in production.
-Sync and job panels only show data once you trigger activity (e.g. run a sync). Open
-Grafana at http://localhost:3000 (anonymous Admin, no login required).
-
-**Teardown** (resets the database):
-
-```sh
-docker compose -f deploy/docker/docker-compose.dev.yml down -v
-```
+The Grafana dashboard **"Nexorious — Observability"** is provisioned from
+`deploy/observability/nexorious-dashboard.json` — the same file used in production. It has no
+instance filter, so its panels sum over the running instances. Sync and job panels only show
+data once you trigger activity (e.g. run a sync).
 
 ## Metrics in production (Helm)
 

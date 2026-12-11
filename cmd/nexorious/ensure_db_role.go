@@ -23,7 +23,8 @@ import (
 // newEnsureDBRoleCmd returns the `ensure-db-role` subcommand (#1357).
 //
 // The bundled PostgreSQL in the Docker Compose file and the Helm chart creates
-// POSTGRES_USER as a superuser. This command, run before `migrate` on every
+// POSTGRES_USER as a superuser, and the devenv dev cluster belongs to the
+// developer's own superuser role. This command, run before `migrate` on every
 // start, connects as that superuser and makes the DATABASE_URL role a plain
 // role that owns the database, so a restored backup can't run programs on the
 // database host.
@@ -36,7 +37,8 @@ func newEnsureDBRoleCmd() *cobra.Command {
 			"non-superuser login role that owns the database and every object in its\n" +
 			"public schema. The role is created if missing and its password is set\n" +
 			"from DATABASE_URL. Safe to run on every start; intended for the bundled\n" +
-			"PostgreSQL in the Docker Compose file and the Helm chart.\n\n" +
+			"PostgreSQL in the Docker Compose file and the Helm chart, and for the\n" +
+			"devenv dev cluster.\n\n" +
 			"It does not change the admin role. If the DATABASE_URL role is the admin\n" +
 			"role itself, or is already a superuser, it logs a warning and leaves it.",
 		Args: cobra.NoArgs,
