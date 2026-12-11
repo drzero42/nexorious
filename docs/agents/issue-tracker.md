@@ -12,7 +12,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
 - **Check whether an issue is taken**: `gh issue view <number> --json assignees,closedByPullRequestsReferences`. An assignee or an open PR that closes it means someone holds it ([CONTRIBUTING.md](../../CONTRIBUTING.md#claiming-an-issue)).
-- **Claim an issue**: `gh issue edit <number> --add-assignee @me`, or comment `/assign` where you can't assign; release with `--remove-assignee @me` or `/unassign`. A claim with no open PR that closes the issue expires after 14 days.
+- **Claim an issue**: comment `/assign` (`gh issue comment <number> --body /assign`); the claim bot assigns you and confirms. Release with `/unassign`. A claim with no open PR that closes the issue expires after 14 days.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
