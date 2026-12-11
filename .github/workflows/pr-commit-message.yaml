@@ -5,8 +5,10 @@
 # googleapis/release-please#2564). Squash commits are "<PR title> (#N)" with a
 # BLANK body (squash_merge_commit_message=BLANK, #1208), unless the PR
 # description has a BEGIN_COMMIT_OVERRIDE block, which release-please reads
-# instead. We parse whichever release-please will use, and flag Release-As /
-# BREAKING CHANGE lines left outside an override (they would be ignored).
+# instead. We parse whichever release-please will use, fail a title with no
+# Conventional Commit type (release-please would leave it out of the release,
+# #1810), and flag Release-As / BREAKING CHANGE lines left outside an override
+# (they would be ignored).
 #
 # Runs on `edited` too, so editing the PR title/body re-validates (a new commit
 # is not required). Kept out of test.yaml to avoid re-running the heavy suites on
