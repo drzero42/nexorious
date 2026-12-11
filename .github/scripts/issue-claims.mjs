@@ -231,9 +231,9 @@ async function handleCommand() {
   }
   await comment(
     number,
-    `@${user} this issue is ${self ? 'yours' : `now yours (assigned by @${author})`}. Open a draft PR with \`Closes #${number}\` early: ` +
-      `the claim lasts as long as an open PR closes the issue, and is otherwise released after ${RELEASE_AFTER_DAYS} days ` +
-      `(with a reminder first). Comment \`/unassign\` if you stop working on it.`,
+    `@${user} this issue is ${self ? 'yours' : `now yours (assigned by @${author})`}. Open a PR with \`Closes #${number}\` when it's ready: ` +
+      `an open PR keeps the claim, and without one it is released after ${RELEASE_AFTER_DAYS} days ` +
+      `(with a reminder first). Comment \`/assign\` to renew it, or \`/unassign\` if you stop working on it.`,
   );
 }
 

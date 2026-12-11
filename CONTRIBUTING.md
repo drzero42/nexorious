@@ -14,7 +14,7 @@ An issue labelled `help wanted` is one the maintainer won't pick up, usually bec
 
 To claim a free issue, comment `/assign` on it. A bot assigns it to you and confirms. Maintainers claim the same way, so every claim shows in the issue's thread; anyone with write access can also claim or release an issue for someone else with `/assign @user` or `/unassign @user`; GitHub only assigns a user who has commented on the issue or has write access. Then:
 
-- **Open a draft PR early**, with `Closes #<issue>` in its description. That links it to the issue and keeps your claim for as long as the PR is open.
+- **Open a PR when your work is ready**, with `Closes #<issue>` in its description. That links it to the issue and keeps your claim for as long as the PR is open.
 - **A claim without an open PR expires.** After 7 days the bot reminds you, and after 14 days it releases the issue. Comment `/assign` again to keep it for another 14 days.
 - **Comment `/unassign`** if you stop working on it, so someone else can pick it up.
 
