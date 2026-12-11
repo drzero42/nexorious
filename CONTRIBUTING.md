@@ -10,6 +10,8 @@ Several people work on Nexorious, so before you start on an issue, make sure nob
 
 An issue is **taken** when it has an **assignee**, or an **open pull request that closes it** (draft PRs count; they show under *Development* in the issue's sidebar). Any other open issue is free for anyone, the maintainer included. An issue labelled `ready-for-agent` has been triaged and is ready to be worked on.
 
+An issue labelled `help wanted` is one the maintainer won't pick up, usually because it needs hardware, an account or a storefront library they don't have to build and test it. It is free for you to claim, and the maintainer will still review your work and answer questions. The issue says what it is waiting for.
+
 To claim a free issue, comment `/assign` on it. A bot assigns it to you and confirms. Maintainers claim the same way, so every claim shows in the issue's thread; anyone with write access can also claim or release an issue for someone else with `/assign @user` or `/unassign @user`; GitHub only assigns a user who has commented on the issue or has write access. Then:
 
 - **Open a draft PR early**, with `Closes #<issue>` in its description. That links it to the issue and keeps your claim for as long as the PR is open.

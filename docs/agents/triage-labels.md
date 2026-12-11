@@ -17,3 +17,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 ## Area label
 
 `frontend` marks an issue whose main work is in `ui/`: the React SPA or the standalone pages (`migrate/`, `db-error/`, `setup/`). Apply it when triaging. An issue without it is backend, CLI, deploy or docs work. An issue that only adds a code to the SPA's error catalog alongside a server change does not get it.
+
+## Help wanted
+
+`help wanted` marks an issue the maintainer won't work on themselves, usually because it needs hardware, an account or a storefront library they don't have. It says who does the work, not whether the issue is ready, so it can sit alongside `needs-info` or `ready-for-human`. Applying it replaces `deferred`. When applying it, comment on the issue with what is missing, so a contributor knows whether they can help.
