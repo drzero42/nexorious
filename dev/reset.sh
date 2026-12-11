@@ -4,14 +4,18 @@
 # server as an admin would: stop the server, recreate the database, ensure the
 # app role, migrate, start the server, restore the fixture through the setup
 # restore, wait for the restart every restore ends with, and migrate again,
-# because the fixture may be older than the newest migration.
+# because the fixture may be older than the newest migration. It waits for the
+# server to be ready first, and touches nothing if it never gets there.
 set -euo pipefail
 cd "$DEVENV_ROOT"
 . dev/lib.sh
-require_managed_server
+require_managed_server 300
 
 make build
-devenv processes stop nexorious || true
+if ! devenv processes stop nexorious; then
+  echo "could not stop the server; the database is untouched" >&2
+  exit 1
+fi
 if curl -sf "$base_url/health" >/dev/null; then
   echo "something still answers on port $PORT after stopping the server" >&2
   exit 1

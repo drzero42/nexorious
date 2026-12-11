@@ -31,7 +31,7 @@ The dev database is disposable and may be reset at any time; never keep anything
 devenv tasks run dev:reset
 ```
 
-This needs the instance running (`devenv up -d`). It stops the server, drops and recreates the database, ensures the role, migrates, starts the server, restores the committed fixture `dev/fixture.tar.gz` through the setup restore, waits for the restart that ends every restore, and migrates again.
+This needs the instance running (`devenv up -d`). It waits up to five minutes for the server process to be `ready`, and fails without touching the database if the instance is not running, the server is stopped or never gets ready, or it cannot be stopped. Then it stops the server, drops and recreates the database, ensures the role, migrates, starts the server, restores the committed fixture `dev/fixture.tar.gz` through the setup restore, waits for the restart that ends every restore, and migrates again.
 
 After a reset, log in as **`admin`** / **`nexorious-dev`** (a dev-only password). The fixture holds a small sample library (games with their IGDB metadata and cover art, tags, a pool, a wishlist entry) and no storefront sign-in. If you are locked out of an admin account, stop the server and run `./nexorious reset-password`.
 
