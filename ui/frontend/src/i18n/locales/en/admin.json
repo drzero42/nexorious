@@ -77,7 +77,7 @@
     "usernameTooShort": "Username must be at least 3 characters",
     "passwordRequired": "Password is required",
     "passwordsDoNotMatch": "Passwords do not match",
-    "passwordTooShort": "Password must be at least 6 characters long",
+    "passwordTooShort": "Password must be at least 8 characters long",
     "created": "User created successfully",
     "createFailed": "Failed to create user",
     "detailsTitle": "User Details",
