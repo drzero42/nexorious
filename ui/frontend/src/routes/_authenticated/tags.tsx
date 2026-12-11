@@ -286,7 +286,7 @@ function TagsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <h1 className="flex items-center gap-2 text-heading-xl">
             <TagIcon className="h-6 w-6" />
             {t('tags.heading')}
           </h1>

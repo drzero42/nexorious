@@ -135,7 +135,7 @@ export function SyncPage() {
           <span className="mx-2">/</span>
           <span className="text-foreground">{t('overview.heading')}</span>
         </nav>
-        <h1 className="text-2xl font-bold">{t('overview.heading')}</h1>
+        <h1 className="text-heading-xl">{t('overview.heading')}</h1>
         <p className="text-muted-foreground">{t('overview.description')}</p>
       </div>
 

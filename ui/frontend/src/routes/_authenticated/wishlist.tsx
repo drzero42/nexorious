@@ -20,7 +20,7 @@ function WishlistPageContent() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">{t('wishlist.title')}</h1>
+          <h1 className="text-heading-xl">{t('wishlist.title')}</h1>
           {data && (
             <span className="text-muted-foreground">
               {t('wishlist.count', { count: data.total })}
@@ -62,7 +62,7 @@ function WishlistPageLoading() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t('wishlist.title')}</h1>
+        <h1 className="text-heading-xl">{t('wishlist.title')}</h1>
         <Button asChild>
           <Link to="/games/add">{t('wishlist.addGame')}</Link>
         </Button>

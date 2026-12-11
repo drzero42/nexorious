@@ -619,7 +619,7 @@ function GameConfirmPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold">{t('confirm.title')}</h1>
+          <h1 className="text-heading-xl">{t('confirm.title')}</h1>
           <p className="text-muted-foreground">
             {destination === 'library'
               ? t('confirm.subtitleLibrary')

@@ -114,7 +114,7 @@ export function LibraryHealthPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <h1 className="flex items-center gap-2 text-heading-xl">
             <Stethoscope className="h-6 w-6" />
             {t('libraryHealth.heading')}
           </h1>

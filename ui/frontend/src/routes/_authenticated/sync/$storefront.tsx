@@ -450,9 +450,7 @@ function SyncDetailPage() {
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <h1 className="text-2xl font-semibold leading-none tracking-tight">
-                  {displayName}
-                </h1>
+                <h1 className="text-heading-xl">{displayName}</h1>
                 {(status?.externalGameCount ?? 0) > 0 && (
                   <span className="whitespace-nowrap text-base font-normal text-muted-foreground">
                     {t('serviceCard.gameCount', { count: status!.externalGameCount })}

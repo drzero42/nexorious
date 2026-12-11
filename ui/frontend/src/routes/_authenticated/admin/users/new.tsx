@@ -152,7 +152,7 @@ function CreateUserPage() {
             <span>/</span>
             <span>{t('createUser')}</span>
           </nav>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="text-heading-xl flex items-center gap-2">
             <UserPlus className="h-6 w-6" />
             {t('newUser.title')}
           </h1>

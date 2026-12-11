@@ -86,7 +86,7 @@ function AdminDashboardPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="border-b pb-5">
-        <h1 className="text-3xl font-bold">{t('dashboard.title')}</h1>
+        <h1 className="text-heading-xl">{t('dashboard.title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('dashboard.subtitle')}</p>
       </div>
 

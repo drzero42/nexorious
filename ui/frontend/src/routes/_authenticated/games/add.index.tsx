@@ -58,7 +58,7 @@ export function AddGamePage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold">{t('add.title')}</h1>
+          <h1 className="text-heading-xl">{t('add.title')}</h1>
           <p className="text-muted-foreground">{t('add.subtitle')}</p>
         </div>
       </div>

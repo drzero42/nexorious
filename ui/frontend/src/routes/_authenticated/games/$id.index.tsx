@@ -338,7 +338,7 @@ export function GameDetailPage() {
               {/* Title and Love */}
               <div className="flex items-start justify-between">
                 <div>
-                  <h1 className="text-3xl font-bold">{game.game.title}</h1>
+                  <h1 className="text-heading-xl">{game.game.title}</h1>
                   {game.game.developer && (
                     <p className="text-muted-foreground mt-1">{game.game.developer}</p>
                   )}

@@ -10,8 +10,11 @@ import { i18n } from '@/i18n';
 import { NotFoundPage } from '@/components/not-found/not-found-page';
 import { AuthenticatedLayout } from './_authenticated';
 import '@fontsource/geist-sans/400.css';
+import '@fontsource/geist-sans/500.css';
+import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
 import '@fontsource/geist-mono/400.css';
+import '@fontsource-variable/archivo/wdth.css';
 import '@/styles/globals.css';
 
 export const Route = createRootRoute({

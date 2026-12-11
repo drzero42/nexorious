@@ -333,7 +333,7 @@ function PoolDetailPage() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <h1 className="flex items-center gap-2 text-heading-xl">
             {pool.color && (
               <span
                 className="h-4 w-4 rounded-full border"

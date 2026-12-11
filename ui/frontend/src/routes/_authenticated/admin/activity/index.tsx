@@ -97,7 +97,7 @@ function AdminActivityPage() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center gap-2">
         <Activity className="h-6 w-6" />
-        <h1 className="text-2xl font-bold">{t('activity.title')}</h1>
+        <h1 className="text-heading-xl">{t('activity.title')}</h1>
       </div>
 
       <Card>

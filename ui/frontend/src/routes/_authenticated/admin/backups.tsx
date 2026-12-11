@@ -412,7 +412,7 @@ export function BackupPage() {
           <span className="mx-2">/</span>
           <span className="text-foreground">{t('backups.title')}</span>
         </nav>
-        <h1 className="text-3xl font-bold">{t('backups.title')}</h1>
+        <h1 className="text-heading-xl">{t('backups.title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('backups.subtitle')}</p>
       </div>
 

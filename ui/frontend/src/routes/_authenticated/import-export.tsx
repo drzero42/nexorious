@@ -347,7 +347,7 @@ export function ImportExportPage() {
           <span className="mx-2">/</span>
           <span className="text-foreground">{t('importExport.heading')}</span>
         </nav>
-        <h1 className="text-2xl font-bold">{t('importExport.heading')}</h1>
+        <h1 className="text-heading-xl">{t('importExport.heading')}</h1>
         <p className="text-muted-foreground">{t('importExport.intro')}</p>
       </div>
 

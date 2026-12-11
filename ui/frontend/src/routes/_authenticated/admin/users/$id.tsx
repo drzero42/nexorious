@@ -329,7 +329,7 @@ function EditUserPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-heading-xl">
             {user ? t('editUser.title', { username: user.username }) : t('editUser.notFound')}
           </h1>
           {user && (

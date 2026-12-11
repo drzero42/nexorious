@@ -161,7 +161,7 @@ export function MaintenancePage() {
           <span className="mx-2">/</span>
           <span className="text-foreground">{t('maintenance.breadcrumb')}</span>
         </nav>
-        <h1 className="text-3xl font-bold">{t('maintenance.title')}</h1>
+        <h1 className="text-heading-xl">{t('maintenance.title')}</h1>
         <p className="mt-2 text-muted-foreground">{t('maintenance.subtitle')}</p>
       </div>
 

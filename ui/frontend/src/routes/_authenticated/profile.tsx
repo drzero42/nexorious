@@ -280,7 +280,7 @@ function ProfilePage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold">{t('header.title')}</h1>
+        <h1 className="text-heading-xl">{t('header.title')}</h1>
         <p className="text-muted-foreground">{t('header.description')}</p>
       </div>
 

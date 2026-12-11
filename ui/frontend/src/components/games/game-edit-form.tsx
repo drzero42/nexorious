@@ -270,7 +270,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
               )}
             </div>
             <div>
-              <h1 className="text-2xl font-bold">{game.game.title}</h1>
+              <h1 className="text-heading-xl">{game.game.title}</h1>
               {game.game.developer && (
                 <p className="text-muted-foreground">{game.game.developer}</p>
               )}
