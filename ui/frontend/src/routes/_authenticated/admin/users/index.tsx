@@ -22,8 +22,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageHeader, PageHeaderLinkAction } from '@/components/layout/page-header';
 import { toast } from 'sonner';
-import { Search, UserPlus, Users, AlertCircle, Loader2 } from 'lucide-react';
+import { Search, UserPlus, AlertCircle, Loader2 } from 'lucide-react';
 import * as adminApi from '@/api/admin';
 import type { AdminUser } from '@/types';
 import { useDateFormat, useMediaQuery } from '@/hooks';
@@ -42,17 +43,11 @@ function UserStatusBadges({ user }: { user: AdminUser }) {
   const { t } = useTranslation('admin');
   return (
     <div className="flex flex-wrap gap-1">
-      {user.isAdmin && (
-        <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50">
-          {t('role.admin')}
-        </Badge>
-      )}
+      {user.isAdmin && <Badge variant="secondary">{t('role.admin')}</Badge>}
       {!user.isActive ? (
         <Badge variant="destructive">{t('role.inactive')}</Badge>
       ) : !user.isAdmin ? (
-        <Badge className="bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50">
-          {t('role.user')}
-        </Badge>
+        <Badge variant="outline">{t('role.user')}</Badge>
       ) : null}
     </div>
   );
@@ -194,22 +189,17 @@ function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-heading-xl flex items-center gap-2">
-            <Users className="h-6 w-6" />
-            {t('userManagement')}
-          </h1>
-          <p className="text-muted-foreground">{t('users.subtitle')}</p>
-        </div>
-        <Button asChild>
-          <Link to="/admin/users/new">
-            <UserPlus className="mr-2 h-4 w-4" />
-            {t('createUser')}
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={t('userManagement')}
+        description={t('users.subtitle')}
+        actions={
+          <PageHeaderLinkAction
+            to="/admin/users/new"
+            icon={<UserPlus className="h-4 w-4" />}
+            label={t('createUser')}
+          />
+        }
+      />
 
       {/* Error Alert */}
       {error != null && (

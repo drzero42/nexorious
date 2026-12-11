@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/layout/page-header';
 import {
   Select,
   SelectContent,
@@ -24,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { dayRangeToUTC, isRangeInverted } from '@/lib/date-range';
 import type { AdminEventFilters } from '@/types';
 import type { EventTypeMeta } from '@/api/notifications';
@@ -94,11 +95,8 @@ function AdminActivityPage() {
   const events = useMemo(() => (data?.pages ?? []).flatMap((p) => p.events), [data]);
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      <div className="flex items-center gap-2">
-        <Activity className="h-6 w-6" />
-        <h1 className="text-heading-xl">{t('activity.title')}</h1>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t('activity.title')} />
 
       <Card>
         <CardHeader>

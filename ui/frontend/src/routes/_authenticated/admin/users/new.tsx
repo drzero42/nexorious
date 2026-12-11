@@ -3,13 +3,14 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
-import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import * as adminApi from '@/api/admin';
 import { errorText } from '@/api/error-text';
 import { useTranslation } from 'react-i18next';
@@ -137,28 +138,18 @@ function CreateUserPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" asChild>
-          <Link to="/admin/users" aria-label={t('backToUsersLabel')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-            <Link to="/admin/users" className="hover:text-foreground">
-              {t('userManagement')}
+      <PageHeader
+        back={
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/admin/users">
+              <ArrowLeft className="h-4 w-4" />
+              {t('backToUsersLabel')}
             </Link>
-            <span>/</span>
-            <span>{t('createUser')}</span>
-          </nav>
-          <h1 className="text-heading-xl flex items-center gap-2">
-            <UserPlus className="h-6 w-6" />
-            {t('newUser.title')}
-          </h1>
-          <p className="text-muted-foreground">{t('newUser.subtitle')}</p>
-        </div>
-      </div>
+          </Button>
+        }
+        title={t('newUser.title')}
+        description={t('newUser.subtitle')}
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Main Form */}
@@ -260,7 +251,7 @@ function CreateUserPage() {
                         className={`pr-10 ${
                           confirmPassword
                             ? passwordsMatch
-                              ? 'border-green-500'
+                              ? 'border-success'
                               : 'border-destructive'
                             : ''
                         }`}
@@ -289,7 +280,7 @@ function CreateUserPage() {
                 </div>
 
                 {/* Admin Role */}
-                <div className="flex items-start space-x-3 p-4 bg-muted/50 rounded-lg">
+                <div className="flex items-start space-x-3 p-4 bg-muted/50 rounded-md">
                   <Checkbox
                     id="isAdmin"
                     checked={isAdmin}
@@ -332,9 +323,9 @@ function CreateUserPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-2">
+                <h2 className="text-caption font-medium text-foreground mb-1">
                   {t('newUser.username')}
-                </h4>
+                </h2>
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   <li>{t('newUser.usernameRules.length')}</li>
                   <li>{t('newUser.usernameRules.characters')}</li>
@@ -344,9 +335,9 @@ function CreateUserPage() {
               </div>
 
               <div>
-                <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-2">
+                <h2 className="text-caption font-medium text-foreground mb-1">
                   {t('newUser.password')}
-                </h4>
+                </h2>
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   <li>{t('newUser.passwordRules.length')}</li>
                   <li>{t('newUser.passwordRules.uppercase')}</li>
@@ -356,9 +347,9 @@ function CreateUserPage() {
               </div>
 
               <div>
-                <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-2">
+                <h2 className="text-caption font-medium text-foreground mb-1">
                   {t('newUser.adminPrivileges')}
-                </h4>
+                </h2>
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   <li>{t('newUser.adminRules.users')}</li>
                   <li>{t('newUser.adminRules.settings')}</li>

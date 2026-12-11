@@ -7,6 +7,7 @@ import { currentSession } from '@/lib/session';
 import { JobType } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -148,22 +149,23 @@ export function MaintenancePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="border-b pb-5">
-        <nav className="mb-2 flex items-center text-sm text-muted-foreground">
-          <Link to="/dashboard" className="hover:text-foreground">
-            {t('breadcrumb.dashboard')}
-          </Link>
-          <span className="mx-2">/</span>
-          <Link to="/admin" className="hover:text-foreground">
-            {t('breadcrumb.admin')}
-          </Link>
-          <span className="mx-2">/</span>
-          <span className="text-foreground">{t('maintenance.breadcrumb')}</span>
-        </nav>
-        <h1 className="text-heading-xl">{t('maintenance.title')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('maintenance.subtitle')}</p>
-      </div>
+      <PageHeader
+        back={
+          <nav className="ml-1 flex items-center text-sm text-muted-foreground">
+            <Link to="/dashboard" className="hover:text-foreground">
+              {t('breadcrumb.dashboard')}
+            </Link>
+            <span className="mx-2">/</span>
+            <Link to="/admin" className="hover:text-foreground">
+              {t('breadcrumb.admin')}
+            </Link>
+            <span className="mx-2">/</span>
+            <span className="text-foreground">{t('maintenance.breadcrumb')}</span>
+          </nav>
+        }
+        title={t('maintenance.title')}
+        description={t('maintenance.subtitle')}
+      />
 
       {/* Active Job Progress View */}
       {activeJob && (
@@ -281,9 +283,9 @@ export function MaintenancePage() {
       )}
 
       {/* Danger Zone */}
-      <Card className="border-red-200 dark:border-red-800">
+      <Card className="border-destructive/40">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <CardTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-5 w-5" />
             {t('maintenance.dangerZone')}
           </CardTitle>
