@@ -138,7 +138,7 @@ html:not(.dark) .detail-band {
   --ring: var(--sidebar-ring);
   --accent: #3b1a7a;
   --input: #b9a5f5;
-  --star-off: #a996e8;
+  --star-off: #c4b5fd;
 }
 
 html.dark {

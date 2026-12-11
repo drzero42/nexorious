@@ -572,12 +572,12 @@ export function GameDetailPage() {
             src={coverUrl}
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 -z-10 hidden h-full w-full scale-110 object-cover blur-[24px] md:[html.dark_&]:block"
+            className="absolute inset-0 -z-10 hidden h-full w-full scale-110 object-cover blur-[24px] md:block"
           />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 hidden bg-background/78 md:[html.dark_&]:block"
+          className="absolute inset-0 -z-10 hidden bg-background/78 md:block [html:not(.dark)_&]:bg-background/85"
         />
 
         <div className="flex flex-col gap-4 p-4 md:min-h-[240px] md:flex-row md:items-end md:gap-6 md:p-6">
@@ -625,7 +625,10 @@ export function GameDetailPage() {
 
               {/* Quick stats */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                <StatusLabel status={game.play_status} />
+                <StatusLabel
+                  status={game.play_status}
+                  className="[html:not(.dark)_&]:text-foreground!"
+                />
                 <StarRating
                   value={game.personal_rating}
                   readonly
@@ -668,7 +671,7 @@ export function GameDetailPage() {
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive">
+                <Button variant="destructive" className="[html:not(.dark)_&]:text-foreground">
                   <Trash2 className="h-4 w-4" />
                   {t('remove', { ns: 'common' })}
                 </Button>
