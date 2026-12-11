@@ -49,7 +49,7 @@ jobs:
       - name: Install nfpm
         env:
           # renovate: datasource=github-releases depName=goreleaser/nfpm
-          NFPM_TOOL_VERSION: v2.49.0
+          NFPM_TOOL_VERSION: v2.49.1
         run: |
           set -euo pipefail
           cd /tmp
