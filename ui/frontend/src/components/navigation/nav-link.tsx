@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { cn } from '@/lib/utils';
 import { NavBadge } from '@/components/ui/nav-badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { NavItem } from './types';
 
 interface NavLinkProps extends NavItem {
@@ -11,6 +12,11 @@ interface NavLinkProps extends NavItem {
    */
   navHrefs: readonly string[];
   onNavigate?: () => void;
+  /**
+   * In the desktop sidebar: between md and lg it is a 72px icon rail, where the
+   * label is hidden (still the link's name) and shown as a tooltip.
+   */
+  rail?: boolean;
   className?: string;
 }
 
@@ -40,6 +46,7 @@ export function NavLink({
   badgeHref,
   navHrefs,
   onNavigate,
+  rail = false,
   className,
 }: NavLinkProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -60,7 +67,7 @@ export function NavLink({
     onNavigate?.();
   };
 
-  return (
+  const link = (
     <Link
       to={href}
       onClick={handleClick}
@@ -72,21 +79,47 @@ export function NavLink({
       className={cn(
         'relative flex h-9 items-center justify-between gap-2 rounded-md px-3 text-sm text-sidebar-foreground transition-colors',
         isActive ? 'bg-sidebar-accent font-medium' : 'hover:bg-sidebar-accent/70',
+        rail && 'md:max-lg:justify-center md:max-lg:px-0',
         className,
       )}
     >
       <span className="flex items-center gap-2.5">
         {icon}
-        <span>{label}</span>
+        <span className={cn(rail && 'md:max-lg:sr-only')}>{label}</span>
       </span>
-      <span className="flex items-center gap-2">
+      <span
+        className={cn(
+          'flex items-center gap-2',
+          rail && 'md:max-lg:absolute md:max-lg:top-0.5 md:max-lg:right-1',
+        )}
+      >
         {badge !== undefined && badge > 0 && (
-          <NavBadge count={badge} onClick={badgeHref ? handleBadgeClick : undefined} />
+          <NavBadge
+            count={badge}
+            onClick={badgeHref ? handleBadgeClick : undefined}
+            className={cn(rail && 'md:max-lg:h-4 md:max-lg:min-w-4 md:max-lg:px-1')}
+          />
         )}
         {isActive && (
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sidebar-primary" />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'h-1.5 w-1.5 rounded-full bg-sidebar-primary',
+              rail && 'md:max-lg:hidden',
+            )}
+          />
         )}
       </span>
     </Link>
+  );
+
+  if (!rail) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right" className="hidden md:max-lg:block" aria-hidden="true">
+        {label}
+      </TooltipContent>
+    </Tooltip>
   );
 }
