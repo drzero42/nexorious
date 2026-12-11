@@ -47,3 +47,5 @@ deploy/helm/charts/
 # multiple installables in one `nix build`)
 result
 result-*
+# UX/UI audit working files (ux-ui-audit skill: reports, screenshots, evidence)
+.ui-audit/
