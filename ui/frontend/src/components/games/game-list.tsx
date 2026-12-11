@@ -1,4 +1,3 @@
-import { useStatusLabels } from '@/hooks/use-status-labels';
 import {
   Table,
   TableBody,
@@ -7,7 +6,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlatformIconList } from '@/components/ui/platform-icon';
@@ -19,7 +17,7 @@ import { Timer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
-import { statusColors } from '@/lib/play-status';
+import { StatusLabel } from '@/components/games/status-label';
 
 // Below this width the data-dense table overflows the viewport, so we render a
 // stacked card layout instead. `lg` (not `md`) because the sidebar reappears at
@@ -198,7 +196,6 @@ function GameCard({
   onSelectGame?: (id: string) => void;
   gameReturn?: GameReturn;
 }) {
-  const { playStatusLabel } = useStatusLabels();
   return (
     <div
       className={cn(
@@ -218,9 +215,7 @@ function GameCard({
           {game.is_loved && <span className="text-red-500 text-sm">&#9829;</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-            {playStatusLabel(game.play_status)}
-          </Badge>
+          <StatusLabel status={game.play_status} variant="chip" />
           <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
         </div>
         <GameStatRow game={game} />
@@ -247,7 +242,6 @@ function GameCardList({ games, selectedIds, onSelectGame, gameReturn }: GameList
 
 function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: GameListProps) {
   const { t } = useTranslation('games');
-  const { playStatusLabel } = useStatusLabels();
   return (
     <Table>
       <TableHeader>
@@ -294,9 +288,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-                    {playStatusLabel(game.play_status)}
-                  </Badge>
+                  <StatusLabel status={game.play_status} variant="chip" />
                 </TableCell>
                 <TableCell>
                   <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />

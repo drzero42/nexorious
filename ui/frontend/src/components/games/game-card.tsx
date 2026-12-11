@@ -1,4 +1,3 @@
-import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,7 +15,7 @@ import {
   getCoverUrl,
   bestAchievementProgress,
 } from '@/lib/game-utils';
-import { statusColors } from '@/lib/play-status';
+import { StatusLabel } from '@/components/games/status-label';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 
 // Decorative glyphs, not text: kept out of the catalog.
@@ -57,7 +56,6 @@ export function GameCard({
   hideWishlistBadge,
 }: GameCardProps) {
   const { t } = useTranslation('games');
-  const { playStatusLabel } = useStatusLabels();
   const coverUrl = getCoverUrl(game);
   const achievements = bestAchievementProgress(game.platforms);
   const ttb = ttbTimes(game.game);
@@ -132,9 +130,11 @@ export function GameCard({
           )
         ) : (
           <div className="absolute bottom-2 left-2">
-            <Badge className={cn('text-white border-0', statusColors[game.play_status])}>
-              {playStatusLabel(game.play_status)}
-            </Badge>
+            <StatusLabel
+              status={game.play_status}
+              variant="chip"
+              className="bg-card! shadow-float"
+            />
           </div>
         )}
 

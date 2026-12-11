@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { StatusLabel } from '@/components/games/status-label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -50,7 +51,7 @@ import {
   formatPlatformLabel,
   resolveImageUrl,
 } from '@/lib/game-utils';
-import { OwnershipStatus, type PlayStatus } from '@/types';
+import { OwnershipStatus } from '@/types';
 import { PlatformSelector, type PlatformSelection } from '@/components/ui/platform-selector';
 import { TagBadge } from '@/components/ui/tag-selector';
 import {
@@ -72,21 +73,6 @@ export const Route = createFileRoute('/_authenticated/games/$id/')({
 // Deal sites' names: proper nouns, not translated.
 const ITAD_NAME = 'IsThereAnyDeal';
 const PSPRICES_NAME = 'PSprices';
-
-// Get status color classes
-function getStatusColor(status: PlayStatus): string {
-  const colors: Record<PlayStatus, string> = {
-    not_started: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
-    in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
-    completed: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
-    mastered: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200',
-    dominated: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200',
-    shelved: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200',
-    dropped: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
-    replay: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200',
-  };
-  return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200';
-}
 
 // ============================================================================
 // Move to Library dialog
@@ -208,7 +194,7 @@ function MoveToLibraryDialog({
 
 export function GameDetailPage() {
   const { t } = useTranslation('games');
-  const { playStatusLabel, ownershipStatusLabel } = useStatusLabels();
+  const { ownershipStatusLabel } = useStatusLabels();
   const { id: gameId } = Route.useParams();
   const navigate = useNavigate();
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
@@ -351,9 +337,7 @@ export function GameDetailPage() {
 
               {/* Quick Stats */}
               <div className="flex flex-wrap items-center gap-3">
-                <Badge className={getStatusColor(game.play_status)}>
-                  {playStatusLabel(game.play_status)}
-                </Badge>
+                <StatusLabel status={game.play_status} />
                 <StarRating value={game.personal_rating} readonly size="md" showLabel />
                 {game.game.rating_average != null && (
                   <div className="flex items-center gap-1">
@@ -605,9 +589,7 @@ export function GameDetailPage() {
             <div className="bg-muted/50 p-4 rounded-lg">
               <dt className="text-sm text-muted-foreground">{t('detail.status')}</dt>
               <dd className="mt-1">
-                <Badge className={getStatusColor(game.play_status)}>
-                  {playStatusLabel(game.play_status)}
-                </Badge>
+                <StatusLabel status={game.play_status} />
               </dd>
             </div>
             <div className="bg-muted/50 p-4 rounded-lg">

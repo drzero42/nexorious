@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/test-utils';
 import { PlayStatus } from '@/types';
 import { StatusProgress } from './status-progress';
-import { statusColors } from '@/lib/play-status';
+import { statusTokens } from '@/lib/play-status';
 import { statusIcons } from './status-progress-data';
 
 describe('StatusProgress', () => {
@@ -31,10 +31,13 @@ describe('StatusProgress', () => {
     expect(screen.getByText('0.0%')).toBeInTheDocument();
   });
 
-  it('renders the status icon', () => {
-    render(<StatusProgress status={PlayStatus.MASTERED} count={3} total={10} />);
+  it('renders the status icon as decoration beside the label', () => {
+    const { container } = render(
+      <StatusProgress status={PlayStatus.MASTERED} count={3} total={10} />,
+    );
 
-    expect(screen.getByRole('img', { name: 'Mastered' })).toHaveTextContent('🏆');
+    expect(container.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    expect(screen.getByText('Mastered')).toBeInTheDocument();
   });
 
   it('shows description when showDescription is true', () => {
@@ -62,7 +65,7 @@ describe('status exports', () => {
   // Each lookup map must be populated for every PlayStatus (missing-key invariant),
   // with a per-map shape check that mirrors the original assertions.
   it.each([
-    ['colors', statusColors, (v: unknown) => expect(v).toMatch(/^bg-/)],
+    ['tokens', statusTokens, (v: unknown) => expect(v).toMatch(/^status-/)],
     ['icons', statusIcons, (v: unknown) => expect(v).toBeDefined()],
   ] as const)('has %s for all play statuses', (_name, map, check) => {
     Object.values(PlayStatus).forEach((status) => {
