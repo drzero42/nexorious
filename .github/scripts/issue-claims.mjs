@@ -2,7 +2,9 @@
 //
 // An issue is taken when it has an assignee or an open PR that closes it.
 // Contributors without write access can't assign themselves, so a comment of
-// `/assign` claims a free issue and `/unassign` releases it. A claim with no
+// `/assign` claims a free issue and `/unassign` releases it; someone with write
+// access can act for another user with `/assign @user` / `/unassign @user`
+// (GitHub only assigns a user who has commented or has write access). A claim with no
 // open PR gets a reminder after REMIND_AFTER_DAYS and is released once it is
 // RELEASE_AFTER_DAYS old and the reminder has stood for NOTICE_DAYS. The
 // holder commenting `/assign` again restarts the clock. Maintainers are held
@@ -29,24 +31,31 @@ const reminderMarker = (login) => `<!-- issue-claim-reminder @${login} -->`;
 const CONFLICT_MARKER = '<!-- issue-claim-conflict -->';
 
 // The command in a comment: its first non-blank line must be exactly
-// `/assign` or `/unassign`, so prose that mentions the command doesn't count.
+// `/assign` or `/unassign`, optionally followed by one `@user` (for a
+// maintainer acting for someone else), so prose that mentions a command
+// doesn't count. Returns { action, user } with user null for oneself.
 export function parseCommand(body) {
   const first = (body ?? '').split(/\r?\n/).find((l) => l.trim() !== '');
-  const cmd = first?.trim();
-  if (cmd === '/assign') return 'assign';
-  if (cmd === '/unassign') return 'unassign';
-  return null;
+  const m = first?.trim().match(/^\/(assign|unassign)(?:\s+@([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})))?$/);
+  return m ? { action: m[1], user: m[2] ?? null } : null;
 }
 
+// GitHub logins are case-insensitive.
+export const sameLogin = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// A bare `/assign`, or one naming the commenter.
+const isSelfAssign = (cmd, login) => cmd?.action === 'assign' && (!cmd.user || sameLogin(cmd.user, login));
+
 // When login's current claim started: their latest assignment, or their latest
-// `/assign` comment if that is later (a renewal).
+// `/assign` comment if that is later (a renewal). A maintainer's `/assign @user`
+// counts through the assignment it makes.
 export function claimStart(events, comments, login) {
   const times = [
     ...events
       .filter((e) => e.event === 'assigned' && e.assignee?.login === login)
       .map((e) => e.created_at),
     ...comments
-      .filter((c) => c.user?.login === login && parseCommand(c.body) === 'assign')
+      .filter((c) => c.user?.login === login && isSelfAssign(parseCommand(c.body), login))
       .map((c) => c.created_at),
   ].map((t) => new Date(t));
   return times.length ? new Date(Math.max(...times)) : null;
@@ -135,57 +144,94 @@ async function openPRsClosing(number) {
 
 // --- modes ---
 
+// Whether login may act for others: write access or more. The REST
+// `permission` field folds maintain into write and triage into read.
+async function canWrite(login) {
+  const { data } = await gh(`/repos/${repo()}/collaborators/${login}/permission`);
+  return ['admin', 'write'].includes(data.permission);
+}
+
 async function handleCommand() {
   const number = Number(process.env.ISSUE_NUMBER);
-  const login = process.env.COMMENT_AUTHOR;
+  const author = process.env.COMMENT_AUTHOR;
   if (process.env.COMMENT_AUTHOR_TYPE === 'Bot') return;
-  const cmd = parseCommand(process.env.COMMENT_BODY);
-  if (!cmd) return;
+  const parsed = parseCommand(process.env.COMMENT_BODY);
+  if (!parsed) return;
+
+  // `/assign @user` names someone else; only write access may do that.
+  const user = parsed.user ?? author;
+  const self = sameLogin(user, author);
+  if (!self && !(await canWrite(author))) {
+    await comment(
+      number,
+      `@${author} only maintainers can assign or release someone else. Comment \`/${parsed.action}\` on its own to act for yourself.`,
+    );
+    return;
+  }
 
   const { data: issue } = await gh(`/repos/${repo()}/issues/${number}`);
   const holders = issue.assignees.map((a) => a.login);
+  const holder = holders.find((h) => sameLogin(h, user));
 
-  if (cmd === 'unassign') {
-    if (!holders.includes(login)) {
-      await comment(number, `@${login} you aren't assigned to this issue, so there was nothing to release.`);
+  if (parsed.action === 'unassign') {
+    if (!holder) {
+      await comment(number, `@${author} ${self ? "you aren't" : `@${user} isn't`} assigned to this issue, so there was nothing to release.`);
       return;
     }
-    await gh(`/repos/${repo()}/issues/${number}/assignees`, { method: 'DELETE', body: { assignees: [login] } });
-    await comment(number, `@${login} released this issue; it is free for anyone to claim with \`/assign\`.`);
+    await gh(`/repos/${repo()}/issues/${number}/assignees`, { method: 'DELETE', body: { assignees: [holder] } });
+    await comment(
+      number,
+      `${self ? `@${author} released` : `@${author} released @${holder}'s claim on`} this issue; it is free for anyone to claim with \`/assign\`.`,
+    );
     return;
   }
 
   if (issue.state !== 'open') {
-    await comment(number, `@${login} this issue is closed, so it can't be claimed.`);
+    await comment(number, `@${author} this issue is closed, so it can't be claimed.`);
     return;
   }
-  if (holders.includes(login)) {
+  if (holder && self) {
     await comment(
       number,
-      `@${login} this issue is already yours. Your claim now runs ${RELEASE_AFTER_DAYS} days from today, or for as long as an open PR closes it.`,
+      `@${author} this issue is already yours. Your claim now runs ${RELEASE_AFTER_DAYS} days from today, or for as long as an open PR closes it.`,
     );
     return;
   }
+  if (holder) {
+    await comment(number, `@${author} this issue is already assigned to @${holder}.`);
+    return;
+  }
   if (holders.length > 0) {
+    const list = holders.map((h) => `@${h}`).join(', ');
     await comment(
       number,
-      `@${login} this issue is already claimed by ${holders.map((h) => `@${h}`).join(', ')}. ` +
-        `Ask them here before starting on it, or pick a free issue ([how claims work](${contributing()})).`,
+      self
+        ? `@${author} this issue is already claimed by ${list}. Ask them here before starting on it, or pick a free issue ([how claims work](${contributing()})).`
+        : `@${author} this issue is already claimed by ${list}. Release that claim first with \`/unassign @<user>\`.`,
     );
     return;
   }
 
-  const { data: updated } = await gh(`/repos/${repo()}/issues/${number}/assignees`, {
+  // GitHub drops a user it can't assign, or rejects the request (e.g. no such user).
+  const updated = await gh(`/repos/${repo()}/issues/${number}/assignees`, {
     method: 'POST',
-    body: { assignees: [login] },
-  });
-  if (!updated.assignees.some((a) => a.login === login)) {
-    await comment(number, `@${login} GitHub wouldn't assign this issue to you. A maintainer will assign it by hand.`);
+    body: { assignees: [user] },
+  }).then(
+    (r) => r.data,
+    (e) => (console.error(e.message), null),
+  );
+  if (!updated?.assignees.some((a) => sameLogin(a.login, user))) {
+    await comment(
+      number,
+      self
+        ? `@${author} GitHub wouldn't assign this issue to you. A maintainer will assign it by hand.`
+        : `@${author} GitHub wouldn't assign this issue to @${user}: they need to have commented on it, or have write access.`,
+    );
     return;
   }
   await comment(
     number,
-    `@${login} this issue is yours. Open a draft PR with \`Closes #${number}\` early: ` +
+    `@${user} this issue is ${self ? 'yours' : `now yours (assigned by @${author})`}. Open a draft PR with \`Closes #${number}\` early: ` +
       `the claim lasts as long as an open PR closes the issue, and is otherwise released after ${RELEASE_AFTER_DAYS} days ` +
       `(with a reminder first). Comment \`/unassign\` if you stop working on it.`,
   );

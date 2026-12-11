@@ -5,6 +5,8 @@
 #
 # - command:  `/assign` / `/unassign` comments claim and release an issue, so
 #             contributors without write access can assign themselves.
+#             With write access, `/assign @user` / `/unassign @user` act
+#             for someone else.
 # - expire:   daily, remind and then release claims with no open PR.
 # - check-pr: warn on a PR that closes an issue someone else has claimed.
 # - test:     the rule tests, on PRs that change them.
