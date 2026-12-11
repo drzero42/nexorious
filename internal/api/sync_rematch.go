@@ -14,9 +14,9 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
-	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 // Rematch and unskip are edits to one External game and its editions, not
@@ -201,7 +201,7 @@ func rematchEditions(ctx context.Context, tx bun.Tx, userID, id string, req exte
 		if !ok {
 			continue // not written (no platform rows): no diff row
 		}
-		if err := tasks.InsertLibraryWriteChanges(ctx, tx, jobID, userID, lw, created); err != nil {
+		if err := jobdiff.RecordLibraryWrite(ctx, tx, jobID, userID, lw, created); err != nil {
 			return nil, err
 		}
 		created = false

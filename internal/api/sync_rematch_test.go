@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,8 +17,10 @@ import (
 	"github.com/riverqueue/river/rivertype"
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
@@ -40,6 +43,23 @@ func newRM(t *testing.T, name string) *rmFixture {
 	e := newTestEchoWithPool(t, testDB) // every route: sync, and the jobs badge
 	userID, token := setupTagUser(t, testDB, e, name)
 	return &rmFixture{t: t, e: e, userID: userID, token: token}
+}
+
+// diffTitles returns the titles of the Job's Diff lines in list, or of all
+// its lines when list is empty.
+func diffTitles(t *testing.T, jobID string, list enum.ChangeType) []string {
+	t.Helper()
+	lines, err := jobdiff.Lines(context.Background(), testDB, jobID)
+	if err != nil {
+		t.Fatalf("read diff: %v", err)
+	}
+	out := []string{}
+	for _, l := range lines {
+		if list == "" || l.List == list {
+			out = append(out, l.Title)
+		}
+	}
+	return out
 }
 
 func (f *rmFixture) exec(q string, args ...any) {
@@ -184,8 +204,8 @@ func TestRematch_EndedSync_WritesLibraryAndLeavesTheItem(t *testing.T) {
 	if n := f.workerJobs(); n != 0 {
 		t.Errorf("worker river jobs: want 0, got %d", n)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes`); n != 0 {
-		t.Errorf("changes rows outside an active sync: want 0, got %d", n)
+	if d := diffTitles(t, "job", ""); len(d) != 0 {
+		t.Errorf("diff lines outside an active sync: want none, got %v", d)
 	}
 	if n := f.count(`SELECT COUNT(*) FROM river_job WHERE kind = 'metadata_fetch' AND args->>'game_id' = '200'`); n != 1 {
 		t.Errorf("immediate metadata fetch: want 1, got %d", n)
@@ -203,8 +223,8 @@ func TestRematch_PendingReview_CompletesItemAndJob(t *testing.T) {
 	if s := f.itemStatus("ji"); s != "completed" {
 		t.Errorf("item: want completed, got %s", s)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes WHERE job_id = 'job' AND external_game_id = 'eg' AND change_type = 'added'`); n != 1 {
-		t.Errorf("added change: want 1, got %d", n)
+	if d := diffTitles(t, "job", enum.ChangeAdded); !slices.Equal(d, []string{"Spider-Man"}) {
+		t.Errorf("added lines: want [Spider-Man], got %v", d)
 	}
 	if s := f.str(`SELECT status FROM jobs WHERE id = 'job'`); s != "completed" {
 		t.Errorf("job: want completed after its last item, got %s", s)
@@ -225,8 +245,8 @@ func TestRematch_PendingReview_NoPlatformRows_CompletesItemWithoutChange(t *test
 	if s := f.itemStatus("ji"); s != "completed" {
 		t.Errorf("item: want completed, got %s", s)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes`); n != 0 {
-		t.Errorf("changes: want 0, got %d", n)
+	if d := diffTitles(t, "job", ""); len(d) != 0 {
+		t.Errorf("diff lines: want none, got %v", d)
 	}
 	if s := f.str(`SELECT resolved_igdb_id::text FROM external_games WHERE id = 'eg'`); s != "200" {
 		t.Errorf("match: want 200, got %s", s)
@@ -325,9 +345,9 @@ func TestRematch_TwoEditionsInReview_OneEntryOneRematch(t *testing.T) {
 	if n := f.count(`SELECT COUNT(*) FROM user_games WHERE user_id = ?`, f.userID); n != 1 {
 		t.Errorf("user games: want 1, got %d", n)
 	}
-	// One added row for the Job, not one per edition.
-	if n := f.count(`SELECT COUNT(*) FROM changes WHERE job_id = 'job' AND change_type = 'added'`); n != 1 {
-		t.Errorf("added changes: want 1, got %d", n)
+	// One added line for the Job, not one per edition.
+	if d := diffTitles(t, "job", enum.ChangeAdded); !slices.Equal(d, []string{"Spider-Man"}) {
+		t.Errorf("added lines: want [Spider-Man], got %v", d)
 	}
 	if s := f.str(`SELECT status FROM jobs WHERE id = 'job'`); s != "completed" {
 		t.Errorf("job: want completed, got %s", s)
@@ -356,8 +376,8 @@ func TestRematch_OtherEditionsPendingItem_IsCompleted(t *testing.T) {
 			if s := f.itemStatus("ji-ed"); s != "completed" {
 				t.Errorf("the other edition's item: want completed, got %s", s)
 			}
-			if n := f.count(`SELECT COUNT(*) FROM changes WHERE job_id = 'job' AND external_game_id = 'ed' AND change_type = 'added'`); n != 1 {
-				t.Errorf("added change for the other edition: want 1, got %d", n)
+			if d := diffTitles(t, "job", enum.ChangeAdded); !slices.Equal(d, []string{"Spider-Man"}) {
+				t.Errorf("added lines for the other edition: want [Spider-Man], got %v", d)
 			}
 			if s := f.str(`SELECT status FROM jobs WHERE id = 'job'`); s != "completed" {
 				t.Errorf("job: want completed, got %s", s)
@@ -414,8 +434,8 @@ func TestRematch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
 	if s := f.itemStatus("ji"); s != "skipped" {
 		t.Errorf("item: want skipped, got %s", s)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes`); n != 0 {
-		t.Errorf("changes: want 0, got %d", n)
+	if d := diffTitles(t, "job", ""); len(d) != 0 {
+		t.Errorf("diff lines: want none, got %v", d)
 	}
 }
 
@@ -530,8 +550,8 @@ func TestSkip_EditionWithItsOwnPendingItem_SkipsThatItem(t *testing.T) {
 	if n := f.count(`SELECT COUNT(*) FROM external_games WHERE is_skipped`); n != 2 {
 		t.Errorf("skipped games: want 2, got %d", n)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes WHERE job_id = 'job' AND external_game_id = 'ed' AND change_type = 'skipped'`); n != 1 {
-		t.Errorf("skipped change: want 1, got %d", n)
+	if d := diffTitles(t, "job", enum.ChangeSkipped); !slices.Equal(d, []string{"Spider-Man"}) {
+		t.Errorf("skipped lines: want [Spider-Man], got %v", d)
 	}
 }
 

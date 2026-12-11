@@ -12,6 +12,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -91,14 +92,8 @@ func TestDispatchSync_SteamPartialOwnedGames_FailsWithoutRemovingGames(t *testin
 		}
 	}
 
-	var removed int
-	if err := testDB.NewRaw(
-		`SELECT COUNT(*) FROM changes WHERE user_id = ? AND change_type = 'removed'`, userID,
-	).Scan(ctx, &removed); err != nil {
-		t.Fatalf("count removed changes: %v", err)
-	}
-	if removed != 0 {
-		t.Errorf("removed changes = %d, want 0", removed)
+	if removed := countLines(t, jobID, enum.ChangeRemoved); removed != 0 {
+		t.Errorf("removed lines = %d, want 0", removed)
 	}
 
 	var credErr bool

@@ -1509,13 +1509,13 @@ func TestListPagination_PastTheEnd(t *testing.T) {
 	}
 }
 
-// A sync's library lists show each library entry once (#1443): its rows are
-// grouped by user_game_id under the library entry's title, in the first list
-// that applies of added, status changed and already in library; a merged
-// status change shows the highest old → the highest new ownership. A row whose
-// library entry is gone (NULL user_game_id) stays its own line. Import Jobs
-// keep one line per row.
-func TestHandleRecentJobs_SyncListsEachLibraryEntryOnce(t *testing.T) {
+// A Job's library lists show each library entry once (#1443, #1739), whatever
+// its kind: its rows are grouped by user_game_id under the library entry's
+// title, in the first list that applies of added, updated, status changed and
+// already in library; a merged status change shows the highest old → the
+// highest new ownership. A row whose library entry is gone (NULL user_game_id)
+// stays its own line.
+func TestHandleRecentJobs_ListsEachLibraryEntryOnce(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	e := newTestEchoWithPool(t, testDB)
@@ -1561,7 +1561,7 @@ func TestHandleRecentJobs_SyncListsEachLibraryEntryOnce(t *testing.T) {
 	// Library entry deleted since: one line per row.
 	insertChange(syncJob, nil, "already_in_library", "Gone", nil, nil)
 	insertChange(syncJob, nil, "already_in_library", "Gone", nil, nil)
-	// An import's rows are not grouped.
+	// An import's rows are grouped too: one entry, listed as added.
 	insertChange(importJob, "ug-hades", "added", "Hades", nil, nil)
 	insertChange(importJob, "ug-hades", "updated", "Hades", nil, nil)
 	insertChange(importJob, "ug-hades", "added", "Hades", nil, nil)
@@ -1615,7 +1615,7 @@ func TestHandleRecentJobs_SyncListsEachLibraryEntryOnce(t *testing.T) {
 	}
 
 	imp := resp.Jobs[1]
-	if len(imp.AddedItems) != 2 || len(imp.UpdatedItems) != 1 {
-		t.Errorf("import lists = %d added, %d updated, want 2 and 1", len(imp.AddedItems), len(imp.UpdatedItems))
+	if got := titles(imp.AddedItems); !slices.Equal(got, []string{"Hades"}) || len(imp.UpdatedItems) != 0 {
+		t.Errorf("import added = %v, updated = %d, want [Hades] and 0", got, len(imp.UpdatedItems))
 	}
 }

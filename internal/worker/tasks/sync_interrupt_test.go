@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -179,8 +180,8 @@ func TestDispatchSync_RerunAfterInterrupt_NoDuplicates(t *testing.T) {
 	if n := countRows(t, `SELECT COUNT(*) FROM job_items WHERE job_id = ?`, jobID); n != 1 {
 		t.Errorf("job_items: want 1, got %d", n)
 	}
-	if n := countRows(t, `SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'skipped'`, jobID); n != 1 {
-		t.Errorf("'skipped' changes: want 1, got %d", n)
+	if n := countLines(t, jobID, enum.ChangeSkipped); n != 1 {
+		t.Errorf("skipped lines: want 1, got %d", n)
 	}
 	if status, dispatchComplete := loadJobState(t, jobID); status != "processing" || !dispatchComplete {
 		t.Fatalf("after re-run: want processing with dispatch_complete=true, got %q / %v", status, dispatchComplete)

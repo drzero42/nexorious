@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/loginlimit"
@@ -169,25 +170,17 @@ type CleanupSyncChangesWorker struct {
 	DB *bun.DB
 }
 
+// Work deletes the Diff rows older than the retention period.
 func (w *CleanupSyncChangesWorker) Work(ctx context.Context, job *river.Job[CleanupSyncChangesArgs]) error {
-	CleanupSyncChanges(ctx, w.DB, job.Args.RetentionDays)
-	return nil
-}
-
-// CleanupSyncChanges deletes changes rows older than retentionDays days.
-func CleanupSyncChanges(ctx context.Context, db *bun.DB, retentionDays int) {
-	result, err := db.NewRaw(
-		`DELETE FROM changes WHERE created_at < now() - make_interval(days => ?)`,
-		retentionDays,
-	).Exec(ctx)
+	n, err := jobdiff.DeleteOlderThan(ctx, w.DB, job.Args.RetentionDays)
 	if err != nil {
-		slog.ErrorContext(ctx, "cleanup: failed to delete old changes", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
-		return
+		slog.ErrorContext(ctx, "cleanup: failed to delete old diff rows", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
+		return nil
 	}
-	rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pq driver; count is advisory
-	if rows > 0 {
-		slog.InfoContext(ctx, "cleanup: deleted old changes", "count", rows)
+	if n > 0 {
+		slog.InfoContext(ctx, "cleanup: deleted old diff rows", "count", n)
 	}
+	return nil
 }
 
 // ── BuildPeriodicJobs ─────────────────────────────────────────────────────────

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/auth"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 	"github.com/drzero42/nexorious/internal/logging"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
@@ -887,21 +889,12 @@ func TestSkipGame_MarksJobItemSkippedAndCompletesJob(t *testing.T) {
 		t.Errorf("expected job status=completed after last item skipped, got %q", jobStatus)
 	}
 
-	// changes('skipped') must be written with the correct title.
-	var sc struct {
-		ChangeType string `bun:"change_type"`
-		Title      string `bun:"title"`
+	// The Diff lists the game as skipped, under its title.
+	if d := diffTitles(t, "job-skip-ji", ""); !slices.Equal(d, []string{"Skip Me"}) {
+		t.Errorf("diff lines: want [Skip Me], got %v", d)
 	}
-	if err := testDB.NewRaw(
-		`SELECT change_type, title FROM changes WHERE job_id = 'job-skip-ji'`,
-	).Scan(context.Background(), &sc); err != nil {
-		t.Fatalf("scan change: %v", err)
-	}
-	if sc.ChangeType != "skipped" {
-		t.Errorf("sync_change change_type: want 'skipped', got %q", sc.ChangeType)
-	}
-	if sc.Title != "Skip Me" {
-		t.Errorf("sync_change title: want 'Skip Me', got %q", sc.Title)
+	if d := diffTitles(t, "job-skip-ji", enum.ChangeSkipped); len(d) != 1 {
+		t.Errorf("skipped lines: want 1, got %v", d)
 	}
 }
 

@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 )
@@ -287,8 +289,8 @@ func TestSkipOne_OwnEntryOwnItemLinkKept(t *testing.T) {
 	if s := f.itemStatus("ji"); s != "pending_review" {
 		t.Errorf("other edition's item: want pending_review, got %s", s)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes WHERE job_id = 'job' AND external_game_id = 'ed' AND change_type = 'skipped'`); n != 1 {
-		t.Errorf("skipped change: want 1, got %d", n)
+	if d := diffTitles(t, "job", enum.ChangeSkipped); !slices.Equal(d, []string{"Spider-Man"}) {
+		t.Errorf("skipped lines: want [Spider-Man], got %v", d)
 	}
 	if f.onGame("ed", 100) != 1 {
 		t.Error("the skipped edition lost its library link")

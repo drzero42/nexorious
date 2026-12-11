@@ -291,7 +291,7 @@ func TestImportItem_MissingIGDBID(t *testing.T) {
 	}
 
 	// A failed item must not write any change rows.
-	if got := countAllChangeRows(t, jobID); got != 0 {
+	if got := countAllLines(t, jobID); got != 0 {
 		t.Errorf("failed import wrote %d change rows, want 0", got)
 	}
 }
@@ -922,32 +922,6 @@ func TestImportItem_EmitsImportCompleted(t *testing.T) {
 	}
 }
 
-// countChangeRows returns how many `changes` rows of a given change_type exist for a job.
-func countChangeRows(t *testing.T, jobID, changeType string) int {
-	t.Helper()
-	ctx := context.Background()
-	var n int
-	if err := testDB.NewRaw(
-		`SELECT count(*) FROM changes WHERE job_id = ? AND change_type = ?`, jobID, changeType,
-	).Scan(ctx, &n); err != nil {
-		t.Fatalf("count changes: %v", err)
-	}
-	return n
-}
-
-// countAllChangeRows returns the total number of `changes` rows for a job.
-func countAllChangeRows(t *testing.T, jobID string) int {
-	t.Helper()
-	ctx := context.Background()
-	var n int
-	if err := testDB.NewRaw(
-		`SELECT count(*) FROM changes WHERE job_id = ?`, jobID,
-	).Scan(ctx, &n); err != nil {
-		t.Fatalf("count changes: %v", err)
-	}
-	return n
-}
-
 func TestImportItem_WritesChangeRows(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
@@ -978,21 +952,21 @@ func TestImportItem_WritesChangeRows(t *testing.T) {
 	// 1) New game → 'added'.
 	job1 := uuid.NewString()
 	runImport(job1, game("RPG"))
-	if got := countChangeRows(t, job1, "added"); got != 1 {
+	if got := countLines(t, job1, "added"); got != 1 {
 		t.Fatalf("added rows = %d, want 1", got)
 	}
 
 	// 2) Same game, nothing new merged → 'already_in_library'.
 	job2 := uuid.NewString()
 	runImport(job2, game("RPG"))
-	if got := countChangeRows(t, job2, "already_in_library"); got != 1 {
+	if got := countLines(t, job2, "already_in_library"); got != 1 {
 		t.Fatalf("already_in_library rows = %d, want 1", got)
 	}
 
 	// 3) Same game, a new tag merged in → 'updated'.
 	job3 := uuid.NewString()
 	runImport(job3, game("Action"))
-	if got := countChangeRows(t, job3, "updated"); got != 1 {
+	if got := countLines(t, job3, "updated"); got != 1 {
 		t.Fatalf("updated rows = %d, want 1", got)
 	}
 }

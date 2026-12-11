@@ -210,8 +210,8 @@ func (f SyncFrequency) Interval() (time.Duration, bool) {
 	return d, ok
 }
 
-// ChangeType represents valid change_type values for the changes table: one
-// row per library outcome of a sync or import Job.
+// ChangeType represents valid change_type values for the changes table, a
+// Job's Diff (internal/jobdiff): the list a row, and a line, is in.
 type ChangeType string
 
 const (
@@ -222,27 +222,3 @@ const (
 	ChangeSkipped          ChangeType = "skipped"
 	ChangeAlreadyInLibrary ChangeType = "already_in_library"
 )
-
-// LibraryChangeTypes are the change types that record a write to a library
-// entry (sync and import both write them). A sync's diff lists them once per
-// library entry (#1443).
-var LibraryChangeTypes = []ChangeType{
-	ChangeAdded,
-	ChangeAlreadyInLibrary,
-	ChangeStatusChanged,
-}
-
-// IsLibraryEntry reports whether t is one of LibraryChangeTypes.
-func (t ChangeType) IsLibraryEntry() bool {
-	return slices.Contains(LibraryChangeTypes, t)
-}
-
-// LibraryChangeTypeStrings returns LibraryChangeTypes as plain strings, for
-// use in SQL `IN (?)` clauses via bun.List.
-func LibraryChangeTypeStrings() []string {
-	out := make([]string, len(LibraryChangeTypes))
-	for i, t := range LibraryChangeTypes {
-		out[i] = string(t)
-	}
-	return out
-}

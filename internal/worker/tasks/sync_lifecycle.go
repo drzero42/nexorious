@@ -7,14 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
-	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -254,67 +253,28 @@ func storefrontDisplayName(ctx context.Context, db bun.IDB, slug string) (string
 }
 
 // syncDiff returns the sync.diff event for the Job's added and removed
-// games, or nil when there are none.
+// lines, with their platforms, or nil when there are none.
 func syncDiff(ctx context.Context, db bun.IDB, job *models.Job) (*notify.EmitParams, error) {
-	var rows []struct {
-		ChangeType enum.ChangeType `bun:"change_type"`
-		Title      string          `bun:"title"`
-		Platforms  string          `bun:"platforms"`
-	}
-	// One line per game (#1443). An 'added' row is one per library entry; its
-	// line shows the library entry's title and the platforms of every edition
-	// the Job wrote to that entry. A 'removed' row is one per set of editions
-	// (the sweep writes it for the last edition to leave); its line shows the
-	// platforms of every edition of the set as they are now. The set, not
-	// externalgame.SameGame: the sweep counts a same-title game without a
-	// decision as the same game only to hold the row back while it is still
-	// available; it is not yet one of the game's editions.
-	if err := db.NewRaw(
-		`SELECT sc.change_type,
-		        COALESCE(g.title, sc.title) AS title,
-		        COALESCE((
-		          SELECT string_agg(DISTINCT egp.platform, ',' ORDER BY egp.platform)
-		            FROM external_game_platforms egp
-		           WHERE egp.external_game_id = sc.external_game_id
-		              OR (sc.change_type = ? AND egp.external_game_id IN (
-		                    SELECT l.external_game_id FROM changes l
-		                     WHERE l.job_id = sc.job_id AND l.user_game_id = sc.user_game_id
-		                       AND l.change_type IN (?)))
-		              OR (sc.change_type = ? AND egp.external_game_id IN (
-		                    SELECT o.id FROM external_games me
-		                      JOIN external_games o ON `+externalgame.SameEdition("o", "me")+`
-		                     WHERE me.id = sc.external_game_id))
-		        ), '') AS platforms
-		   FROM changes sc
-		   LEFT JOIN user_games ug ON ug.id = sc.user_game_id AND sc.change_type = ?
-		   LEFT JOIN games g ON g.id = ug.game_id
-		  WHERE sc.job_id = ? AND sc.change_type IN (?, ?)
-		  ORDER BY sc.created_at, sc.id`,
-		enum.ChangeAdded, bun.List(enum.LibraryChangeTypeStrings()), enum.ChangeRemoved,
-		enum.ChangeAdded, job.ID, enum.ChangeAdded, enum.ChangeRemoved,
-	).Scan(ctx, &rows); err != nil {
-		return nil, fmt.Errorf("load changes for diff: %w", err)
-	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
-	name, err := storefrontDisplayName(ctx, db, job.Source)
+	lines, err := jobdiff.Lines(ctx, db, job.ID)
 	if err != nil {
 		return nil, err
 	}
 	added := []notify.DiffGame{}
 	removed := []notify.DiffGame{}
-	for _, r := range rows {
-		platforms := []string{}
-		if r.Platforms != "" {
-			platforms = strings.Split(r.Platforms, ",")
+	for _, l := range lines {
+		switch l.List {
+		case enum.ChangeAdded:
+			added = append(added, notify.DiffGame{Title: l.Title, Platforms: l.Platforms})
+		case enum.ChangeRemoved:
+			removed = append(removed, notify.DiffGame{Title: l.Title, Platforms: l.Platforms})
 		}
-		entry := notify.DiffGame{Title: r.Title, Platforms: platforms}
-		if r.ChangeType == enum.ChangeAdded {
-			added = append(added, entry)
-		} else {
-			removed = append(removed, entry)
-		}
+	}
+	if len(added) == 0 && len(removed) == 0 {
+		return nil, nil
+	}
+	name, err := storefrontDisplayName(ctx, db, job.Source)
+	if err != nil {
+		return nil, err
 	}
 	return &notify.EmitParams{
 		Type: notify.TypeSyncDiff, Scope: notify.ScopeUser, ActorUserID: job.UserID,
