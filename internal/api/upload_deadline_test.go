@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/api"
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/backup"
 )
 
@@ -56,7 +57,7 @@ func (r *slowReader) Read(p []byte) (int, error) {
 // uploadTimeout.
 func startDeadlineServer(t *testing.T, handler http.Handler, uploadTimeout time.Duration) *httptest.Server {
 	t.Helper()
-	api.SetUploadReadTimeout(t, uploadTimeout)
+	api.SetUploadReadTimeoutForTest(t, uploadTimeout)
 	srv := httptest.NewUnstartedServer(handler)
 	srv.Config.ReadTimeout = testReadTimeout
 	srv.Start()
@@ -149,8 +150,8 @@ func TestUploadDeadline_SlowUploadSucceeds(t *testing.T) {
 		if status != http.StatusBadRequest {
 			t.Fatalf("status = %d, want 400: %s", status, resp)
 		}
-		if code := responseCode(t, resp); code != "backup_damaged" {
-			t.Fatalf("code = %q, want backup_damaged: %s", code, resp)
+		if code := responseCode(t, resp); code != apierror.BackupDamaged.ID() {
+			t.Fatalf("code = %q, want %s: %s", code, apierror.BackupDamaged.ID(), resp)
 		}
 	})
 }
@@ -210,8 +211,8 @@ func TestUploadDeadline_TooSlowUploadIsTimeout(t *testing.T) {
 			if status != http.StatusRequestTimeout {
 				t.Fatalf("status = %d, want 408: %s", status, resp)
 			}
-			if code := responseCode(t, resp); code != "upload_timeout" {
-				t.Fatalf("code = %q, want upload_timeout: %s", code, resp)
+			if code := responseCode(t, resp); code != apierror.UploadTimeout.ID() {
+				t.Fatalf("code = %q, want %s: %s", code, apierror.UploadTimeout.ID(), resp)
 			}
 			if !strings.Contains(logs.String(), "read deadline") {
 				t.Errorf("no log line names the read deadline: %s", logs.String())
@@ -237,11 +238,20 @@ func TestUploadDeadline_NonUploadRouteKeepsReadTimeout(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := srv.Client().Do(req)
 	if err != nil {
-		return // the server dropped the connection: the request failed
+		t.Fatalf("request failed: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusOK {
-		t.Fatal("a login whose body took longer than the read deadline succeeded")
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same login sent at once succeeds; cut off by the read deadline, its
+	// body cannot be parsed. Not the upload timeout: only uploads get that.
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", resp.StatusCode, b)
+	}
+	if code := responseCode(t, string(b)); code != apierror.InvalidBody.ID() {
+		t.Fatalf("code = %q, want %s: %s", code, apierror.InvalidBody.ID(), b)
 	}
 }
 

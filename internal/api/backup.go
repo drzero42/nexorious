@@ -72,6 +72,12 @@ func errRestoreTooLarge() error {
 	return apierror.New(apierror.BackupTooLarge, apierror.P("size", maxRestoreUploadLabel)).InErrorField()
 }
 
+// errRestoreTooSlow answers an uploaded backup archive that did not arrive
+// within the upload read deadline.
+func errRestoreTooSlow() error {
+	return apierror.New(apierror.UploadTimeout).InErrorField()
+}
+
 // buildCronFromSchedule converts the frontend-friendly schedule/time/day into a cron expression.
 func buildCronFromSchedule(schedule, scheduleTime string, scheduleDay int) (string, error) {
 	if schedule == "manual" {

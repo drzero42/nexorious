@@ -35,6 +35,12 @@ func errImportTooLarge() error {
 	return apierror.New(apierror.FileTooLarge, apierror.P("size", maxImportBodyLabel))
 }
 
+// errImportTooSlow answers an import file that did not arrive within the
+// upload read deadline.
+func errImportTooSlow() error {
+	return apierror.New(apierror.UploadTimeout)
+}
+
 // readUploadFile parses the multipart form and reads the "file" field, enforcing
 // the 50 MB limit. Returns the bytes or an *echo.HTTPError. Shared by every
 // import upload handler so they read identically.
