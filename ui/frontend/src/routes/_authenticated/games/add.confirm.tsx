@@ -614,7 +614,6 @@ function GameConfirmPage() {
     <div className="space-y-6 max-w-3xl mx-auto">
       {/* Page header with back button */}
       <PageHeader
-        className="mb-0"
         back={
           <Button variant="ghost" size="sm" asChild>
             <Link to="/games/add">

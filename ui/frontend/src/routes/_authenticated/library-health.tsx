@@ -114,7 +114,6 @@ export function LibraryHealthPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         title={t('libraryHealth.heading')}
         description={t('libraryHealth.subtitle')}
         actions={

@@ -328,7 +328,6 @@ function GamesPageContent() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         title={t('library.heading')}
         count={data ? t('library.count', { count: data.total }) : undefined}
         actions={
@@ -417,7 +416,6 @@ function GamesPageLoading() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         title={t('library.heading')}
         actions={
           <PageHeaderLinkAction

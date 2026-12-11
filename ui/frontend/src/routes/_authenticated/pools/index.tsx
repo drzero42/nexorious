@@ -127,7 +127,6 @@ function PoolsIndexPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         title={t('pools.heading')}
         description={t('pools.subtitle')}
         actions={

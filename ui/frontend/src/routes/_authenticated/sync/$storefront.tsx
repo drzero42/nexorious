@@ -339,7 +339,6 @@ function SyncDetailPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          className="mb-0"
           back={
             <Button variant="ghost" size="sm" asChild>
               <Link to="/sync">
@@ -371,7 +370,6 @@ function SyncDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         back={
           <nav className="ml-1 flex items-center text-sm text-muted-foreground">
             <Link to="/dashboard" className="hover:text-foreground">

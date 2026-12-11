@@ -31,7 +31,6 @@ function WishlistPageContent() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         title={t('wishlist.title')}
         count={data ? t('wishlist.count', { count: data.total }) : undefined}
         actions={<WishlistAddAction />}
@@ -66,7 +65,7 @@ function WishlistPageLoading() {
   const { t } = useTranslation('games');
   return (
     <div className="space-y-6">
-      <PageHeader className="mb-0" title={t('wishlist.title')} actions={<WishlistAddAction />} />
+      <PageHeader title={t('wishlist.title')} actions={<WishlistAddAction />} />
       <div className="text-muted-foreground">{t('loading', { ns: 'common' })}</div>
     </div>
   );

@@ -325,7 +325,6 @@ function PoolDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         back={
           <Button variant="ghost" size="sm" onClick={() => navigate({ to: '/pools' })}>
             <ArrowLeft className="h-4 w-4" />
