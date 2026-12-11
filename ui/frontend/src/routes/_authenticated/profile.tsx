@@ -5,6 +5,7 @@ import { useAuth } from '@/providers';
 import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { useCollectionStats, clearLibraryViews } from '@/hooks';
+import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,7 @@ import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
 import { PreferencesSection } from '@/components/profile/preferences-section';
 import { errorText } from '@/api/error-text';
 import { i18n } from '@/i18n';
+import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/_authenticated/profile')({
   head: () => ({ meta: [{ title: i18n.t('pageTitle', { ns: 'profile' }) }] }),
@@ -72,9 +74,9 @@ function calculatePasswordStrength(password: string): PasswordStrength {
   if (/[0-9]/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
 
-  if (score <= 2) return { score, level: 'weak', color: 'bg-red-500' };
-  if (score <= 4) return { score, level: 'medium', color: 'bg-yellow-500' };
-  return { score, level: 'strong', color: 'bg-green-500' };
+  if (score <= 2) return { score, level: 'weak', color: 'bg-destructive' };
+  if (score <= 4) return { score, level: 'medium', color: 'bg-warning' };
+  return { score, level: 'strong', color: 'bg-success' };
 }
 
 function ProfilePageSkeleton() {
@@ -278,15 +280,11 @@ function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-heading-xl">{t('header.title')}</h1>
-        <p className="text-muted-foreground">{t('header.description')}</p>
-      </div>
+      <PageHeader title={t('header.title')} description={t('header.description')} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="max-w-[720px] space-y-6">
         {/* Main Content */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="space-y-6">
           {/* Account Information Section */}
           <Card>
             <CardHeader>
@@ -300,7 +298,7 @@ function ProfilePage() {
               {/* Current Username Display */}
               <div>
                 <Label>{t('account.currentUsername')}</Label>
-                <div className="mt-1 rounded-md border bg-muted/50 p-3 font-medium">
+                <div className="mt-1 flex h-9 items-center rounded-md border bg-muted/50 px-3 text-sm font-medium">
                   {user.username}
                 </div>
               </div>
@@ -315,11 +313,15 @@ function ProfilePage() {
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     placeholder={t('account.newUsernamePlaceholder')}
+                    aria-describedby={cn(
+                      'newUsername-rules',
+                      (usernameError || usernameAvailable === true) && 'newUsername-status',
+                    )}
                     className={
                       usernameAvailable === true
-                        ? 'border-green-500 pr-10'
+                        ? 'border-success pr-10'
                         : usernameAvailable === false
-                          ? 'border-red-500 pr-10'
+                          ? 'border-destructive pr-10'
                           : 'pr-10'
                     }
                   />
@@ -328,23 +330,32 @@ function ProfilePage() {
                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     )}
                     {!isCheckingUsername && usernameAvailable === true && (
-                      <Check className="h-5 w-5 text-green-500" />
+                      <Check className="h-5 w-5 text-success" />
                     )}
                     {!isCheckingUsername && usernameAvailable === false && (
-                      <X className="h-5 w-5 text-red-500" />
+                      <X className="h-5 w-5 text-destructive" />
                     )}
                   </div>
                 </div>
                 {usernameError && (
-                  <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+                  <p id="newUsername-status" className="mt-2 text-sm text-destructive">
                     {t(`account.errors.${usernameError}`)}
                   </p>
                 )}
                 {usernameAvailable === true && (
-                  <p className="mt-2 text-sm text-green-600 dark:text-green-400">
+                  <p id="newUsername-status" className="mt-2 text-sm text-success">
                     {t('account.available')}
                   </p>
                 )}
+                <ul
+                  id="newUsername-rules"
+                  className="mt-2 space-y-0.5 text-caption text-muted-foreground"
+                >
+                  <li>{t('requirements.usernameLength')}</li>
+                  <li>{t('requirements.usernameCharacters')}</li>
+                  <li>{t('requirements.usernameNoSpaces')}</li>
+                  <li>{t('requirements.usernameUnique')}</li>
+                </ul>
               </div>
 
               {/* Update Username Button */}
@@ -401,6 +412,10 @@ function ProfilePage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t('password.newPlaceholder')}
+                    aria-describedby={cn(
+                      'newPassword-rules',
+                      newPassword && 'newPassword-strength',
+                    )}
                     className="pr-10"
                   />
                   <button
@@ -422,12 +437,21 @@ function ProfilePage() {
                   <div className="mt-2 space-y-1">
                     <div className="flex items-center gap-2">
                       <Progress value={(passwordStrength.score / 6) * 100} className="h-2 flex-1" />
-                      <span className="text-sm text-muted-foreground">
+                      <span id="newPassword-strength" className="text-sm text-muted-foreground">
                         {t(`password.strength.${passwordStrength.level}`)}
                       </span>
                     </div>
                   </div>
                 )}
+                <ul
+                  id="newPassword-rules"
+                  className="mt-2 space-y-0.5 text-caption text-muted-foreground"
+                >
+                  <li>{t('requirements.passwordLength')}</li>
+                  <li>{t('requirements.passwordUppercase')}</li>
+                  <li>{t('requirements.passwordNumber')}</li>
+                  <li>{t('requirements.passwordSpecial')}</li>
+                </ul>
               </div>
 
               {/* Confirm New Password */}
@@ -440,11 +464,14 @@ function ProfilePage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder={t('password.confirmPlaceholder')}
+                    aria-describedby={
+                      confirmPassword && !passwordsMatch ? 'confirmPassword-error' : undefined
+                    }
                     className={
                       confirmPassword
                         ? passwordsMatch
-                          ? 'border-green-500 pr-10'
-                          : 'border-red-500 pr-10'
+                          ? 'border-success pr-10'
+                          : 'border-destructive pr-10'
                         : 'pr-10'
                     }
                   />
@@ -464,7 +491,7 @@ function ProfilePage() {
                   </button>
                 </div>
                 {confirmPassword && !passwordsMatch && (
-                  <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+                  <p id="confirmPassword-error" className="mt-2 text-sm text-destructive">
                     {t('password.mismatch')}
                   </p>
                 )}
@@ -520,57 +547,30 @@ function ProfilePage() {
           <ApiKeysSection />
         </div>
 
-        {/* Requirements Info Box (Desktop) */}
-        <div className="hidden lg:block">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t('requirements.username')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <ul className="space-y-1 text-xs text-muted-foreground">
-                <li>{t('requirements.usernameLength')}</li>
-                <li>{t('requirements.usernameCharacters')}</li>
-                <li>{t('requirements.usernameNoSpaces')}</li>
-                <li>{t('requirements.usernameUnique')}</li>
-              </ul>
-
+        {/* Danger Zone */}
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              {t('dangerZone.title')}
+            </CardTitle>
+            <CardDescription>{t('dangerZone.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
               <div>
-                <h4 className="mb-2 text-sm font-semibold">{t('requirements.password')}</h4>
-                <ul className="space-y-1 text-xs text-muted-foreground">
-                  <li>{t('requirements.passwordLength')}</li>
-                  <li>{t('requirements.passwordUppercase')}</li>
-                  <li>{t('requirements.passwordNumber')}</li>
-                  <li>{t('requirements.passwordSpecial')}</li>
-                </ul>
+                <p className="font-medium">{t('dangerZone.clearLibrary')}</p>
+                <p className="text-sm text-muted-foreground">
+                  {t('dangerZone.clearLibraryDescription')}
+                </p>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      {/* Danger Zone */}
-      <Card className="border-red-200 dark:border-red-800">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
-            <Trash2 className="h-5 w-5" />
-            {t('dangerZone.title')}
-          </CardTitle>
-          <CardDescription>{t('dangerZone.description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">{t('dangerZone.clearLibrary')}</p>
-              <p className="text-sm text-muted-foreground">
-                {t('dangerZone.clearLibraryDescription')}
-              </p>
+              <Button variant="destructive" onClick={() => setIsClearDialogOpen(true)}>
+                {t('dangerZone.clearLibrary')}
+              </Button>
             </div>
-            <Button variant="destructive" onClick={() => setIsClearDialogOpen(true)}>
-              {t('dangerZone.clearLibrary')}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
 
       <Dialog
         open={isClearDialogOpen}

@@ -698,7 +698,7 @@ describe('TagSelectorCompact', () => {
 
     const actionText = screen.getByText('Action');
     const actionContainer = actionText.closest('label');
-    expect(actionContainer).toHaveClass('bg-green-50');
+    expect(actionContainer).toHaveClass('bg-success-muted');
   });
 
   it('separates selected and unselected tags', () => {

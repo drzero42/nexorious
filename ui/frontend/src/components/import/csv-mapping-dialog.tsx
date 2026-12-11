@@ -194,7 +194,7 @@ function CsvMappingForm({ inspect, isImporting, onImport, onCancel }: CsvMapping
 
             <div className="grid grid-cols-2 items-center gap-2">
               <Label htmlFor="csv-title">
-                {t('csvMapping.field.title')} <span className="text-red-500">*</span>
+                {t('csvMapping.field.title')} <span className="text-destructive">*</span>
               </Label>
               {titleSelect}
             </div>

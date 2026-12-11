@@ -40,6 +40,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { DEFAULT_TAG_COLOR } from '@/components/ui/tag-selector';
+import { PageHeader } from '@/components/layout/page-header';
 import { useAllTags, useCreateTag, useUpdateTag, useDeleteTag, useDateFormat } from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { i18n } from '@/i18n';
@@ -100,7 +101,7 @@ interface TagFormData {
 
 const initialFormData: TagFormData = {
   name: '',
-  color: '#6B7280',
+  color: DEFAULT_TAG_COLOR,
 };
 
 function TagsPage() {
@@ -283,20 +284,16 @@ function TagsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-heading-xl">
-            <TagIcon className="h-6 w-6" />
-            {t('tags.heading')}
-          </h1>
-          <p className="text-muted-foreground">{t('tags.subtitle')}</p>
-        </div>
-        <Button onClick={handleOpenCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t('tags.create')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('tags.heading')}
+        description={t('tags.subtitle')}
+        actions={
+          <Button onClick={handleOpenCreate} className="max-sm:w-9 max-sm:px-0">
+            <Plus className="mr-2 h-4 w-4 max-sm:mr-0" />
+            <span className="max-sm:sr-only">{t('tags.create')}</span>
+          </Button>
+        }
+      />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
@@ -314,7 +311,7 @@ function TagsPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <CheckCircle className="h-5 w-5 text-green-500" />
+              <CheckCircle className="h-5 w-5 text-success" />
               <div>
                 <p className="text-sm text-muted-foreground">{t('tags.stats.used')}</p>
                 <p className="text-2xl font-bold">{stats.used}</p>
@@ -336,7 +333,7 @@ function TagsPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <BarChart3 className="h-5 w-5 text-blue-500" />
+              <BarChart3 className="h-5 w-5 text-info" />
               <div>
                 <p className="text-sm text-muted-foreground">{t('tags.stats.totalUsage')}</p>
                 <p className="text-2xl font-bold">{stats.totalUsage}</p>
@@ -347,7 +344,7 @@ function TagsPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <TrendingUp className="h-5 w-5 text-purple-500" />
+              <TrendingUp className="h-5 w-5 text-muted-foreground" />
               <div>
                 <p className="text-sm text-muted-foreground">{t('tags.stats.average')}</p>
                 <p className="text-2xl font-bold">{stats.avgUsage}</p>
