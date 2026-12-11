@@ -114,7 +114,7 @@ describe('GameCard', () => {
       });
       render(<GameCard game={game} />);
 
-      expect(screen.getByText('Unknown Game')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Unknown Game' })).toBeInTheDocument();
     });
 
     it('renders cover image when cover_art_url is provided', () => {
@@ -139,7 +139,7 @@ describe('GameCard', () => {
       expect(img).toHaveAttribute('src', 'https://example.com/cover.jpg');
     });
 
-    it('renders "No Cover" placeholder when cover_art_url is not provided', () => {
+    it('renders the title on a night tile when cover_art_url is not provided', () => {
       const game = createMockGame({
         game: {
           ...createMockGame().game,
@@ -148,7 +148,10 @@ describe('GameCard', () => {
       });
       render(<GameCard game={game} />);
 
-      expect(screen.getByText('No Cover')).toBeInTheDocument();
+      // Once on the tile (decorative), once as the link.
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      expect(screen.getAllByText('Test Game')).toHaveLength(2);
+      expect(screen.getByRole('link', { name: 'Test Game' })).toBeInTheDocument();
     });
 
     it('renders platform icon', () => {

@@ -1,12 +1,10 @@
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PlatformIconList } from '@/components/ui/platform-icon';
 import type { UserGame } from '@/types';
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Timer, Gamepad2, Trophy } from 'lucide-react';
+import { Timer, Gamepad2, Trophy, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   ttbTimes,
@@ -16,6 +14,7 @@ import {
   bestAchievementProgress,
 } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
+import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 
 // Decorative glyphs, not text: kept out of the catalog.
@@ -60,157 +59,185 @@ export function GameCard({
   const achievements = bestAchievementProgress(game.platforms);
   const ttb = ttbTimes(game.game);
   const title = game.game?.title ?? t('unknownGame');
+  const showWishlisted = game.is_wishlisted && !hideWishlistBadge;
 
-  // The title is the card's link to the game; its ::after stretches over the
-  // whole card so a click anywhere opens the game. The checkbox, the handle and
+  // The title is the tile's link to the game; its ::after stretches over the
+  // whole tile so a click anywhere opens the game. The checkbox, the handle and
   // the action row sit above it (z-10) as its siblings, never inside it.
   return (
-    <Card
-      className={cn(
-        'relative overflow-hidden cursor-pointer transition-all hover:shadow-lg group has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
-        selected && 'ring-2 ring-primary',
-        className,
-      )}
-    >
-      {/* Cover image */}
-      <div className="aspect-[3/4] relative bg-muted">
+    <div className={cn('group relative flex min-w-0 flex-col gap-2 cursor-pointer', className)}>
+      {/* Cover, with the play-status spine on its left edge */}
+      <div
+        className={cn(
+          'relative aspect-[3/4] overflow-hidden rounded-lg bg-tile shadow-[inset_0_0_0_1px_var(--edge)]',
+          'group-has-[a:focus-visible]:outline-2 group-has-[a:focus-visible]:outline-offset-2 group-has-[a:focus-visible]:outline-ring',
+          selected && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
+        )}
+      >
         {coverUrl ? (
           <img
             src={coverUrl}
             alt={game.game?.title ?? t('card.coverAlt')}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            className="object-cover"
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-            <div className="text-center">
-              <svg
-                className="mx-auto h-12 w-12 text-muted-foreground/50"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
-              </svg>
-              <p className="mt-2 text-sm">{t('card.noCover')}</p>
-            </div>
-          </div>
+          <NoCoverTile title={title} />
         )}
 
-        {/* Selection checkbox */}
+        {!game.is_wishlisted && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 w-[5px]"
+            style={{ backgroundColor: statusColor(game.play_status) }}
+          />
+        )}
+
+        {/* Selection checkbox: shown on hover, on focus and once selected; on
+            touch screens (no hover) always. */}
         {onSelect && (
-          <div className="absolute top-2 left-2 z-10">
+          <div
+            className={cn(
+              'absolute top-2 left-2.5 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-background/85 backdrop-blur-sm transition-opacity',
+              selected
+                ? 'opacity-100'
+                : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+            )}
+          >
             <Checkbox
               checked={selected}
               onCheckedChange={() => onSelect(game.id)}
               aria-label={t('card.select', { title })}
-              className="bg-background/80 backdrop-blur-sm"
             />
           </div>
         )}
 
-        {handleSlot && <div className="absolute top-2 left-2 z-10">{handleSlot}</div>}
+        {handleSlot && <div className="absolute top-2 left-2.5 z-10">{handleSlot}</div>}
 
-        {/* Bottom-left badge: a "Wishlisted" marker for wishlisted entries (shown
-            in pools among owned games; hidden on the Wishlist page), otherwise the
-            play status. */}
-        {game.is_wishlisted ? (
-          !hideWishlistBadge && (
-            <div className="absolute bottom-2 left-2">
-              <Badge variant="secondary" className="text-xs">
-                {t('card.wishlisted')}
-              </Badge>
-            </div>
-          )
-        ) : (
-          <div className="absolute bottom-2 left-2">
-            <StatusLabel
-              status={game.play_status}
-              variant="chip"
-              className="bg-card! shadow-float"
-            />
-          </div>
-        )}
-
-        {/* Loved indicator */}
+        {/* Favourite: decorative, the link's name says it */}
         {game.is_loved && (
-          <div className="absolute top-2 right-2 z-10">
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400 text-sm">
-              &#9829;
-            </span>
-          </div>
+          <span
+            aria-hidden="true"
+            className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-background/85 text-destructive backdrop-blur-sm"
+          >
+            <Heart className="h-3.5 w-3.5 fill-current" />
+            <span className="sr-only">&#9829;</span>
+          </span>
         )}
       </div>
 
-      <CardContent className="p-3">
-        <h3 className="font-medium truncate" title={title}>
+      <div className="min-w-0 space-y-1">
+        <h3 className="line-clamp-2 text-sm font-semibold leading-5" title={title}>
           {preview ? (
             title
           ) : (
             <Link
               to="/games/$id"
               params={{ id: game.id }}
+              aria-label={game.is_loved ? t('card.favouriteName', { title }) : undefined}
               onClick={() => {
                 if (gameReturn) setGameReturn(gameReturn);
               }}
-              className="cursor-[inherit] outline-none after:absolute after:inset-0"
+              className="cursor-[inherit] outline-none focus-visible:shadow-none after:absolute after:inset-0 group-hover:underline"
             >
               {title}
             </Link>
           )}
         </h3>
         {game.platforms && game.platforms.length > 0 && (
-          <div className="relative z-10 mt-1 w-fit">
+          <div className="relative z-10 w-fit">
             <PlatformIconList platforms={game.platforms} size="sm" showTooltips />
           </div>
         )}
-        <div className="flex items-center justify-between mt-2">
-          {game.personal_rating ? (
-            <div className="flex items-center space-x-1">
-              <span className="text-yellow-400">{FILLED_STAR}</span>
-              <span className="text-sm font-medium">{game.personal_rating}</span>
-            </div>
+
+        {/* Meta row 1: status (or the wishlist marker) and hours */}
+        <div className="flex items-center justify-between gap-2 text-body-sm text-muted-foreground tabular-nums">
+          {game.is_wishlisted ? (
+            showWishlisted ? (
+              <span className="font-medium text-foreground">{t('card.wishlisted')}</span>
+            ) : (
+              <span />
+            )
           ) : (
-            <div className="flex items-center space-x-1 text-muted-foreground">
-              <span>{EMPTY_STAR}</span>
-            </div>
+            <StatusLabel status={game.play_status} className="min-w-0 truncate" />
+          )}
+          <span className="shrink-0">{formatHoursPlayed(game.hours_played)}</span>
+        </div>
+
+        {/* Meta row 2: personal rating, IGDB rating, main-story time to beat */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground tabular-nums">
+          {game.personal_rating ? (
+            <span className="flex items-center gap-1">
+              <span className="text-star" aria-hidden="true">
+                {FILLED_STAR}
+              </span>
+              <span className="font-medium text-foreground">{game.personal_rating}</span>
+            </span>
+          ) : (
+            <span className="text-star-off">{EMPTY_STAR}</span>
           )}
           {game.game?.rating_average != null && (
-            <div className="flex items-center gap-1 text-muted-foreground">
-              <Gamepad2 className="h-3 w-3" />
-              <span className="text-sm font-medium text-foreground">
+            <span className="flex items-center gap-1">
+              <Gamepad2 className="h-3 w-3" aria-hidden="true" />
+              <span className="font-medium text-foreground">
                 {formatIgdbRating(game.game.rating_average)}
               </span>
-            </div>
-          )}
-          <span className="text-sm text-muted-foreground">
-            {formatHoursPlayed(game.hours_played)}
-          </span>
-        </div>
-        {ttb && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-            <Timer className="h-3 w-3" />
-            <span>{t('ttb', ttb)}</span>
-          </div>
-        )}
-        {achievements && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-            <Trophy className="h-3 w-3" />
-            <span>
-              {achievements.unlocked}/{achievements.total}
             </span>
-          </div>
-        )}
+          )}
+          {ttb && (
+            <span className="flex items-center gap-1">
+              <Timer className="h-3 w-3" aria-hidden="true" />
+              <span>{t('ttb', ttb)}</span>
+            </span>
+          )}
+          {achievements && (
+            <span className="flex items-center gap-1">
+              <Trophy className="h-3 w-3" aria-hidden="true" />
+              <span>
+                {achievements.unlocked}/{achievements.total}
+              </span>
+            </span>
+          )}
+        </div>
 
         {/* Actions slot (e.g. promote / remove buttons) */}
-        {actionsSlot && <div className="relative z-10 mt-2">{actionsSlot}</div>}
-      </CardContent>
-    </Card>
+        {actionsSlot && <div className="relative z-10 pt-1">{actionsSlot}</div>}
+      </div>
+    </div>
+  );
+}
+
+// The logo's eight star dots, in its 100x100 coordinates.
+const TILE_STARS: Array<[number, number, number]> = [
+  [16, 18, 1.8],
+  [34, 12, 1.4],
+  [60, 16, 1.8],
+  [82, 22, 1.4],
+  [14, 44, 1.4],
+  [86, 46, 1.8],
+  [22, 60, 1.2],
+  [78, 58, 1.2],
+];
+
+/** A night tile with the logo's stars and the title, for a game without a cover. */
+function NoCoverTile({ title }: { title: string }) {
+  return (
+    <div className="relative h-full w-full bg-tile text-tile-foreground" aria-hidden="true">
+      <svg
+        className="absolute inset-0 h-full w-full"
+        viewBox="0 0 100 133"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <g fill="#ffffff" opacity="0.5">
+          {TILE_STARS.map(([cx, cy, r]) => (
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />
+          ))}
+        </g>
+      </svg>
+      <p className="absolute inset-x-3 bottom-3 line-clamp-4 break-words pl-1 text-heading-lg">
+        {title}
+      </p>
+    </div>
   );
 }
