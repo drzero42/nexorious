@@ -525,7 +525,7 @@ func TestTestURLReturns502OnSendError(t *testing.T) {
 	assertAPICode(t, err, apierror.TestSendFailed)
 }
 
-// ─── TestTestSendToBlockedAddress ─────────────────────────────────────────────
+// ─── TestTestURLToBlockedAddress / TestTestChannelToBlockedAddress ────────────
 
 // A test send the destination policy refused answers its own code, which the
 // SPA translates, instead of test_send_failed with the English reason inside
@@ -607,11 +607,7 @@ func TestTestChannelSendErrorHidesURL(t *testing.T) {
 	cTest, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
 	err = h.HandleTestChannel(cTest)
 	assertHTTPError(t, err, http.StatusBadGateway)
-	assertAPICode(t, err, apierror.TestSendFailed)
-	var apiErr *apierror.Error
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *apierror.Error, got %T", err)
-	}
+	apiErr := assertAPICode(t, err, apierror.TestSendFailed)
 	body, err := json.Marshal(apiErr.Body())
 	if err != nil {
 		t.Fatalf("marshal body: %v", err)
@@ -628,8 +624,9 @@ func TestTestChannelSendErrorHidesURL(t *testing.T) {
 
 // ─── shared assert helpers ────────────────────────────────────────────────────
 
-// assertAPICode asserts err is an *apierror.Error with the expected code.
-func assertAPICode(t *testing.T, err error, want apierror.Code) {
+// assertAPICode asserts err is an *apierror.Error with the expected code, and
+// returns it.
+func assertAPICode(t *testing.T, err error, want apierror.Code) *apierror.Error {
 	t.Helper()
 	var apiErr *apierror.Error
 	if !errors.As(err, &apiErr) {
@@ -638,6 +635,7 @@ func assertAPICode(t *testing.T, err error, want apierror.Code) {
 	if apiErr.Code() != want {
 		t.Fatalf("expected code %s, got %s", want.ID(), apiErr.Code().ID())
 	}
+	return apiErr
 }
 
 // assertHTTPError asserts err is an *echo.HTTPError with the expected status.
