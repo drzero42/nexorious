@@ -34,6 +34,7 @@
 // periodic clean-up calls it. Deleting a Job deletes its Diff through the
 // foreign key.
 //
-// The package may import internal/externalgame. It imports neither
-// internal/joblifecycle, internal/worker/tasks nor internal/api.
+// The package may import internal/externalgame, and internal/usergame for the
+// results it records. It imports neither internal/joblifecycle,
+// internal/worker/tasks nor internal/api.
 package jobdiff

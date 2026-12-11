@@ -257,7 +257,7 @@ func storefrontDisplayName(ctx context.Context, db bun.IDB, slug string) (string
 func syncDiff(ctx context.Context, db bun.IDB, job *models.Job) (*notify.EmitParams, error) {
 	lines, err := jobdiff.Lines(ctx, db, job.ID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("sync diff: %w", err)
 	}
 	added := []notify.DiffGame{}
 	removed := []notify.DiffGame{}
