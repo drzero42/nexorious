@@ -820,6 +820,33 @@ func TestAdminDeleteUser_CascadesToRelatedTables(t *testing.T) {
 	}
 }
 
+// Deleting a user deletes their Jobs through the lifecycle module, which
+// cancels the Jobs' queued River jobs; the users cascade alone left them
+// queued.
+func TestAdminDeleteUser_CancelsTheUsersRiverJobs(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	_, adminTok := setupAdminUser(t, testDB, e, "del-river")
+	insertAuthTestUser(t, testDB, "u-del-river", "rivertarget", "pw123456", true, false)
+	insertJob(t, testDB, "job-del-river", "u-del-river", "sync", "steam", "processing")
+	insertJobItem(t, testDB, "ji-del-river", "job-del-river", "u-del-river", "key-1", "Game 1", "pending")
+	riverID := insertRiverJob(t, testDB, "igdb_match", "available", "ji-del-river")
+
+	rec := deleteAuth(t, e, "/api/auth/admin/users/u-del-river", adminTok)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
+	}
+	var state string
+	if err := testDB.NewRaw(`SELECT state FROM river_job WHERE id = ?`, riverID).
+		Scan(context.Background(), &state); err != nil {
+		t.Fatalf("river state: %v", err)
+	}
+	if state != "cancelled" {
+		t.Errorf("river state = %q, want cancelled", state)
+	}
+}
+
 func TestAdminDeleteUser_Self_Rejected(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()

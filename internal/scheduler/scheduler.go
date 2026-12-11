@@ -302,8 +302,8 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 // jobRetention is how long an ended Job is kept after it completed.
 const jobRetention = 30 * 24 * time.Hour
 
-// CleanupOldJobs deletes ended Jobs completed more than 30 days ago, through
-// the lifecycle module (items and changes go by CASCADE).
+// CleanupOldJobs deletes ended Jobs completed longer ago than jobRetention,
+// through the lifecycle module (items and changes go by CASCADE).
 func CleanupOldJobs(ctx context.Context, lc *joblifecycle.Module) {
 	rows, err := lc.DeleteEndedBefore(ctx, time.Now().Add(-jobRetention))
 	if err != nil {

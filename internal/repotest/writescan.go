@@ -111,6 +111,9 @@ func alternation(names []string) string {
 	return `(?:` + strings.Join(quoted, "|") + `)`
 }
 
+// setKeyword starts an UPDATE's SET list.
+var setKeyword = regexp.MustCompile(`(?i)\bSET\b`)
+
 // setListEnd ends an UPDATE's SET list.
 var setListEnd = regexp.MustCompile(`(?is)\b(?:WHERE|FROM|RETURNING)\b`)
 
@@ -121,11 +124,11 @@ func (s *WriteScanner) MatchSQL(sql string) bool {
 	}
 	for _, loc := range s.sqlWrite.FindAllStringIndex(sql, -1) {
 		rest := sql[loc[1]:]
-		set := strings.Index(strings.ToUpper(rest), "SET")
-		if set < 0 {
+		set := setKeyword.FindStringIndex(rest)
+		if set == nil {
 			continue
 		}
-		list := rest[set+len("SET"):]
+		list := rest[set[1]:]
 		if end := setListEnd.FindStringIndex(list); end != nil {
 			list = list[:end[0]]
 		}

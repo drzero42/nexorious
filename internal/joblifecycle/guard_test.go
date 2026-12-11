@@ -74,7 +74,10 @@ func TestGuardMatcher(t *testing.T) {
 		{"river cancel", "UPDATE river_job SET state = 'cancelled' WHERE state IN (?)", true},
 		{"river delete", "DELETE FROM river_job WHERE id = ?", true},
 
+		{"alias containing set", "UPDATE jobs AS asset SET status = ? WHERE asset.id = ?", true},
+
 		{"other jobs column", "UPDATE jobs SET file_path = NULL WHERE id IN (?)", false},
+		{"other column, alias containing set", "UPDATE jobs AS asset SET file_path = NULL WHERE asset.status = ?", false},
 		{"status only in where", "UPDATE jobs SET file_path = NULL WHERE status = 'completed'", false},
 		{"longer column name", "UPDATE jobs SET status_note = ? WHERE id = ?", false},
 		{"job items delete", "DELETE FROM job_items WHERE job_id = ?", false},
