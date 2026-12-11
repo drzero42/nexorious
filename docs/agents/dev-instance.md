@@ -33,7 +33,7 @@ devenv tasks run dev:reset
 
 This needs the instance running (`devenv up -d`). It stops the server, drops and recreates the database, ensures the role, migrates, starts the server, restores the committed fixture `dev/fixture.tar.gz` through the setup restore, waits for the restart that ends every restore, and migrates again.
 
-After a reset, log in as **`admin`** / **`nexorious-dev`** (a dev-only password). The fixture holds a small sample library (title-only games, tags, a pool, a wishlist entry) and no storefront sign-in. If you are locked out of an admin account, stop the server and run `./nexorious reset-password`.
+After a reset, log in as **`admin`** / **`nexorious-dev`** (a dev-only password). The fixture holds a small sample library (games with their IGDB metadata and cover art, tags, a pool, a wishlist entry) and no storefront sign-in. If you are locked out of an admin account, stop the server and run `./nexorious reset-password`.
 
 nexctl stores its login in one config file shared by all worktrees, so log in under a profile of your own:
 
