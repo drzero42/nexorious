@@ -4,7 +4,7 @@ Releases are produced by [release-please](https://github.com/googleapis/release-
 
 ## How a PR becomes a commit
 
-PRs are squash-merged with `squash_merge_commit_title=PR_TITLE` and `squash_merge_commit_message=BLANK`, so every commit on `main` is exactly `<PR title> (#N)` with no body, and the **PR title** is what release-please parses. The PR description never reaches the commit (#1208: Renovate's release-notes descriptions broke release-please's parser and silently dropped commits from the changelog); follow `(#N)` to the PR for context. The only way to give release-please more than the title is an override block in the PR description (see [Overrides](#overrides)). The `PR Commit Message` workflow parses whichever message release-please will use, and fails a PR with a `Release-As:` / `BREAKING CHANGE:` line outside an override block.
+PRs are squash-merged with `squash_merge_commit_title=PR_TITLE` and `squash_merge_commit_message=BLANK`, so every commit on `main` is exactly `<PR title> (#N)` with no body, and the **PR title** is what release-please parses. The PR description never reaches the commit (#1208: Renovate's release-notes descriptions broke release-please's parser and silently dropped commits from the changelog); follow `(#N)` to the PR for context. The only way to give release-please more than the title is an override block in the PR description (see [Overrides](#overrides)). The `PR Commit Message` workflow parses whichever message release-please will use, and fails a PR whose title has no Conventional Commit type (unless an override block replaces it) or that has a `Release-As:` / `BREAKING CHANGE:` line outside an override block.
 
 | Prefix | Effect |
 |---|---|

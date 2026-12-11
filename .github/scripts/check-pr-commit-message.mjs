@@ -49,7 +49,7 @@ export function strandedTrailers(body) {
 // changelog or a version bump, whatever the change is. Any `<type>(<scope>)?!?:`
 // counts as typed; there is no allow-list.
 export function missingCommitType(title, body) {
-  return commitOverride(body) === '' && !/^\w+(\(.*?\))?!?:/.test(title);
+  return commitOverride(body) === '' && !/^\s*[\w-]+(\(.*?\))?!?:/.test(title);
 }
 
 // Whether release-please dropping this commit would change a release. With the

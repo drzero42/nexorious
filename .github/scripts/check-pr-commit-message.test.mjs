@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parser } from '@conventional-commits/parser';
 import { commitOverride, missingCommitType, releaseMessage, releaseRelevant, strandedTrailers } from './check-pr-commit-message.mjs';
 
 test('without an override, the message is the title plus PR number, body ignored', () => {
@@ -49,6 +50,8 @@ test('a title with no type and no override is missing its commit type', () => {
   assert.ok(!missingCommitType('chore: x', ''));
   assert.ok(!missingCommitType('chore(deps)!: x', ''));
   assert.ok(!missingCommitType('fxi: misspelled types still count as typed', ''));
+  assert.ok(!missingCommitType('a-b: release-please accepts a hyphen in the type', ''));
+  assert.ok(!missingCommitType('  fix: leading spaces', ''));
 });
 
 test('with an override, the override is judged instead of the title', () => {
@@ -56,4 +59,8 @@ test('with an override, the override is judged instead of the title', () => {
   assert.ok(!missingCommitType('A password over 72 bytes fails with a 500', body));
   assert.ok(releaseRelevant('A password over 72 bytes fails with a 500', body));
   assert.equal(releaseMessage('A password over 72 bytes fails with a 500', body, '1804'), 'fix: x');
+
+  const broken = 'BEGIN_COMMIT_OVERRIDE\nnot (a) commit\nEND_COMMIT_OVERRIDE';
+  assert.ok(!missingCommitType('A password over 72 bytes fails with a 500', broken));
+  assert.throws(() => parser(releaseMessage('A password over 72 bytes fails with a 500', broken, '1804')));
 });
