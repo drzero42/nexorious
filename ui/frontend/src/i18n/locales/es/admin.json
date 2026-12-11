@@ -78,7 +78,7 @@
     "usernameTooShort": "El nombre de usuario debe tener al menos 3 caracteres",
     "passwordRequired": "La contraseña es obligatoria",
     "passwordsDoNotMatch": "Las contraseñas no coinciden",
-    "passwordTooShort": "La contraseña debe tener al menos 6 caracteres",
+    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres",
     "created": "Usuario creado correctamente",
     "createFailed": "No se pudo crear el usuario",
     "detailsTitle": "Datos del usuario",
