@@ -1,6 +1,6 @@
 # Contributing to Nexorious
 
-Thanks for helping out. This page covers how to pick up work without colliding with someone else, and what a pull request needs. To build and run Nexorious, see the [Development Guide](DEV.md). If you work with an AI coding agent, it reads [AGENTS.md](AGENTS.md), which holds these same rules.
+Thanks for helping out. This page covers how to pick up work without colliding with someone else, and what a pull request needs. To build and run Nexorious, see the [Development Guide](DEV.md): development happens inside `devenv shell`, which provides the toolchain and installs the git hooks, including the pre-push hook that runs the full test suites. If you work with an AI coding agent, see [Working with an AI agent](#working-with-an-ai-agent).
 
 To report a security problem, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
@@ -24,3 +24,9 @@ If an issue you want is taken, ask in the issue: the person holding it may welco
 - **Title the PR as a [Conventional Commit](https://www.conventionalcommits.org/)** (`fix: …`, `feat: …`, `docs: …`, `chore: …`). The title becomes the commit message on `main`, and release-please builds the release from it. Until 1.0, don't mark a change as breaking with `!` or a `BREAKING CHANGE:` line; see [Version bump rules](DEV.md#version-bump-rules-pre-10).
 - **Put `Closes #<issue>` in the description** for each issue the PR resolves, so it links to the issue and closes it on merge.
 - Include a test when you change non-trivial logic, and keep the CI checks green.
+
+## Working with an AI agent
+
+Start your agent from inside `devenv shell`. The checks it runs after each edit need the dev toolchain, and without it they quietly do nothing. Your agent reads [AGENTS.md](AGENTS.md), which holds the project's rules, these included.
+
+The repo is set up for [Matt Pocock's engineering skills](https://github.com/mattpocock/skills), which the maintainer uses: the files in `docs/agents/` tell them how this project tracks issues, labels them and names things. `tdd`, `diagnosing-bugs` and `pr` are the ones most useful for contributors. Installing them is optional, and the rules in this file and `AGENTS.md` apply either way.
