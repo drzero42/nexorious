@@ -22,10 +22,10 @@ import {
   Grid,
   List,
   X,
-  ChevronDown,
-  ChevronUp,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useTranslation } from 'react-i18next';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
 
@@ -66,8 +66,10 @@ export function GameFilters({
   onSortOrderToggle,
 }: GameFiltersProps) {
   const { t } = useTranslation('games');
-  const { playStatusLabel } = useStatusLabels();
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const { playStatusLabel, ownershipStatusLabel } = useStatusLabels();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const filtersButtonRef = useRef<HTMLButtonElement>(null);
+  const chipsRef = useRef<HTMLUListElement>(null);
 
   const { data: platforms } = useAllPlatforms();
   const { data: storefronts } = useAllStorefronts();
@@ -101,30 +103,6 @@ export function GameFilters({
   const tagOptions = tags?.map((tag) => ({ value: tag.name, label: tag.name })) ?? [];
   const playStatusOptions = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
-  // Count active filters in the "more filters" section
-  const moreFiltersActiveCount = [
-    filters.storefronts?.length ?? 0,
-    filters.genres?.length ?? 0,
-    filters.gameModes?.length ?? 0,
-    filters.themes?.length ?? 0,
-    filters.playerPerspectives?.length ?? 0,
-    filters.tags?.length ?? 0,
-  ].reduce((sum, count) => sum + (count > 0 ? 1 : 0), 0);
-
-  const hasActiveFilters =
-    filters.search ||
-    (filters.status && filters.status.length > 0) ||
-    filters.ownershipStatus ||
-    filters.isLoved !== undefined ||
-    filters.platformId ||
-    (filters.platforms && filters.platforms.length > 0) ||
-    (filters.storefronts && filters.storefronts.length > 0) ||
-    (filters.genres && filters.genres.length > 0) ||
-    (filters.gameModes && filters.gameModes.length > 0) ||
-    (filters.themes && filters.themes.length > 0) ||
-    (filters.playerPerspectives && filters.playerPerspectives.length > 0) ||
-    (filters.tags && filters.tags.length > 0);
-
   const clearFilters = () => {
     onFiltersChange({
       search: '',
@@ -142,21 +120,198 @@ export function GameFilters({
     });
   };
 
+  // One chip per active filter value (search is visible in its own input).
+  type Chip = { key: string; label: string; remove: () => void };
+  const chips: Chip[] = [];
+  const labelOf = (options: MultiSelectOption[], value: string) =>
+    options.find((o) => o.value === value)?.label ?? value;
+  const multiFacet = (
+    field:
+      | 'status'
+      | 'platforms'
+      | 'storefronts'
+      | 'genres'
+      | 'gameModes'
+      | 'themes'
+      | 'playerPerspectives'
+      | 'tags',
+    options: MultiSelectOption[],
+  ) => {
+    for (const value of filters[field] ?? []) {
+      chips.push({
+        key: `${field}:${value}`,
+        label: labelOf(options, value),
+        remove: () =>
+          onFiltersChange({
+            ...filters,
+            [field]: (filters[field] ?? []).filter((v) => v !== value),
+          }),
+      });
+    }
+  };
+  multiFacet('status', playStatusOptions);
+  if (filters.ownershipStatus) {
+    chips.push({
+      key: 'ownershipStatus',
+      label: ownershipStatusLabel(filters.ownershipStatus),
+      remove: () => onFiltersChange({ ...filters, ownershipStatus: undefined }),
+    });
+  }
+  if (filters.isLoved !== undefined) {
+    chips.push({
+      key: 'isLoved',
+      label: filters.isLoved ? t('filters.lovedOnly') : t('filters.notLoved'),
+      remove: () => onFiltersChange({ ...filters, isLoved: undefined }),
+    });
+  }
+  multiFacet('platforms', platformOptions);
+  multiFacet('storefronts', storefrontOptions);
+  multiFacet('genres', genreOptions);
+  multiFacet('gameModes', gameModeOptions);
+  multiFacet('themes', themeOptions);
+  multiFacet('playerPerspectives', playerPerspectiveOptions);
+  multiFacet('tags', tagOptions);
+
+  // After a chip is removed, focus the chip that took its place, or the
+  // previous one, or "Filters" when none remain.
+  const removeChip = (index: number) => {
+    chips[index].remove();
+    setTimeout(() => {
+      const buttons = chipsRef.current?.querySelectorAll<HTMLButtonElement>('button[data-chip]');
+      const next = buttons?.[Math.min(index, (buttons?.length ?? 1) - 1)];
+      (next ?? filtersButtonRef.current)?.focus();
+    }, 0);
+  };
+
   return (
     <div className="flex flex-col gap-3">
-      {/* Sort row */}
-      <div className="flex flex-wrap gap-4 items-center">
-        <span className="text-sm text-muted-foreground w-14">{t('filters.sortBy')}</span>
+      {/* Toolbar: one row from sm; below sm the search takes its own row */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          placeholder={t('filters.searchPlaceholder')}
+          value={filters.search}
+          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
+          aria-label={t('filters.searchPlaceholder')}
+          className="basis-full sm:min-w-48 sm:flex-1 sm:basis-auto"
+        />
 
-        {/* Sort dropdown */}
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetTrigger asChild>
+            <Button ref={filtersButtonRef} variant="outline" className="gap-2">
+              <SlidersHorizontal className="h-4 w-4" />
+              {chips.length > 0
+                ? t('filters.buttonCount', { count: chips.length })
+                : t('filters.button')}
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="right"
+            className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-sm"
+            aria-describedby={undefined}
+          >
+            <SheetHeader className="border-b px-5 py-4">
+              <SheetTitle>{t('filters.button')}</SheetTitle>
+            </SheetHeader>
+            <div className="flex flex-col gap-4 px-5 py-4 [&_button[role=combobox]]:w-full">
+              <MultiSelectFilter
+                label={t('filters.playStatus')}
+                options={playStatusOptions}
+                selected={filters.status ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, status: selected })}
+              />
+              <Select
+                value={filters.ownershipStatus ?? 'all'}
+                onValueChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    ownershipStatus: value === 'all' ? undefined : (value as OwnershipStatus),
+                  })
+                }
+              >
+                <SelectTrigger aria-label={t('filters.ownershipPlaceholder')}>
+                  <SelectValue placeholder={t('filters.ownershipPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('filters.allOwnership')}</SelectItem>
+                  <OwnershipStatusSelectItems />
+                </SelectContent>
+              </Select>
+              <Select
+                value={filters.isLoved === undefined ? 'all' : String(filters.isLoved)}
+                onValueChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    isLoved: value === 'all' ? undefined : value === 'true',
+                  })
+                }
+              >
+                <SelectTrigger aria-label={t('filters.lovedPlaceholder')}>
+                  <SelectValue placeholder={t('filters.lovedPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('filters.allGames')}</SelectItem>
+                  <SelectItem value="true">{t('filters.lovedOnly')}</SelectItem>
+                  <SelectItem value="false">{t('filters.notLoved')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <MultiSelectFilter
+                label={t('filters.platforms')}
+                options={platformOptions}
+                selected={filters.platforms ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, platforms: selected })}
+              />
+              <MultiSelectFilter
+                label={t('filters.storefronts')}
+                options={storefrontOptions}
+                selected={filters.storefronts ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, storefronts: selected })}
+              />
+              <MultiSelectFilter
+                label={t('filters.genres')}
+                options={genreOptions}
+                selected={filters.genres ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, genres: selected })}
+              />
+              <MultiSelectFilter
+                label={t('filters.gameModes')}
+                options={gameModeOptions}
+                selected={filters.gameModes ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, gameModes: selected })}
+              />
+              <MultiSelectFilter
+                label={t('filters.themes')}
+                options={themeOptions}
+                selected={filters.themes ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, themes: selected })}
+              />
+              <MultiSelectFilter
+                label={t('filters.perspectives')}
+                options={playerPerspectiveOptions}
+                selected={filters.playerPerspectives ?? []}
+                onChange={(selected) =>
+                  onFiltersChange({ ...filters, playerPerspectives: selected })
+                }
+              />
+              <MultiSelectFilter
+                label={t('filters.tags')}
+                options={tagOptions}
+                selected={filters.tags ?? []}
+                onChange={(selected) => onFiltersChange({ ...filters, tags: selected })}
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        {/* Sort */}
         <Select value={sortBy} onValueChange={(value) => onSortByChange(value as SortField)}>
           <SelectTrigger className="w-40" aria-label={t('sort.sortBy', { ns: 'common' })}>
             <SelectValue placeholder={t('filters.sortByPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
-            {SORT_FIELDS.map((field) => (
-              <SelectItem key={field} value={field}>
-                {t(`sort.${field}`, { ns: 'common' })}
+            {SORT_FIELDS.map((f) => (
+              <SelectItem key={f} value={f}>
+                {t(`sort.${f}`, { ns: 'common' })}
               </SelectItem>
             ))}
           </SelectContent>
@@ -191,14 +346,12 @@ export function GameFilters({
           )}
         </Button>
 
-        {/* Spacer */}
-        <div className="flex-1" />
-
         {/* View toggle */}
-        <div className="flex border rounded-md">
+        <div className="ml-auto flex rounded-md border border-input p-0.5">
           <Button
             variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
             size="sm"
+            className="h-[30px] w-[30px] px-0"
             onClick={() => onViewModeChange('grid')}
             aria-label={t('filters.gridView')}
             aria-pressed={viewMode === 'grid'}
@@ -208,6 +361,7 @@ export function GameFilters({
           <Button
             variant={viewMode === 'list' ? 'secondary' : 'ghost'}
             size="sm"
+            className="h-[30px] w-[30px] px-0"
             onClick={() => onViewModeChange('list')}
             aria-label={t('filters.listView')}
             aria-pressed={viewMode === 'list'}
@@ -217,154 +371,33 @@ export function GameFilters({
         </div>
       </div>
 
-      {/* Primary Filters row - always visible */}
-      <div className="flex flex-wrap gap-4 items-center">
-        <span className="text-sm text-muted-foreground w-14">{t('filters.filters')}</span>
-
-        {/* Search */}
-        <Input
-          type="search"
-          placeholder={t('filters.searchPlaceholder')}
-          value={filters.search}
-          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-          aria-label={t('filters.searchPlaceholder')}
-          className="w-full sm:w-64"
-        />
-
-        {/* Play Status filter (multi-select) */}
-        <MultiSelectFilter
-          label={t('filters.playStatus')}
-          options={playStatusOptions}
-          selected={filters.status ?? []}
-          onChange={(selected) => onFiltersChange({ ...filters, status: selected })}
-        />
-
-        {/* Ownership Status filter */}
-        <Select
-          value={filters.ownershipStatus ?? 'all'}
-          onValueChange={(value) =>
-            onFiltersChange({
-              ...filters,
-              ownershipStatus: value === 'all' ? undefined : (value as OwnershipStatus),
-            })
-          }
-        >
-          <SelectTrigger className="w-44" aria-label={t('filters.ownershipPlaceholder')}>
-            <SelectValue placeholder={t('filters.ownershipPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('filters.allOwnership')}</SelectItem>
-            <OwnershipStatusSelectItems />
-          </SelectContent>
-        </Select>
-
-        {/* Loved filter */}
-        <Select
-          value={filters.isLoved === undefined ? 'all' : String(filters.isLoved)}
-          onValueChange={(value) =>
-            onFiltersChange({
-              ...filters,
-              isLoved: value === 'all' ? undefined : value === 'true',
-            })
-          }
-        >
-          <SelectTrigger className="w-36" aria-label={t('filters.lovedPlaceholder')}>
-            <SelectValue placeholder={t('filters.lovedPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('filters.allGames')}</SelectItem>
-            <SelectItem value="true">{t('filters.lovedOnly')}</SelectItem>
-            <SelectItem value="false">{t('filters.notLoved')}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {/* Platform filter (multi-select) */}
-        <MultiSelectFilter
-          label={t('filters.platforms')}
-          options={platformOptions}
-          selected={filters.platforms ?? []}
-          onChange={(selected) => onFiltersChange({ ...filters, platforms: selected })}
-        />
-
-        {/* More filters disclosure button */}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setShowMoreFilters(!showMoreFilters)}
-          className="gap-1"
-        >
-          {showMoreFilters ? (
-            <ChevronUp className="h-4 w-4" />
-          ) : (
-            <ChevronDown className="h-4 w-4" />
+      {/* Active filters */}
+      {chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ul ref={chipsRef} className="flex flex-wrap items-center gap-2">
+            {chips.map((chip, index) => (
+              <li
+                key={chip.key}
+                className="inline-flex h-7 items-center gap-1 rounded-sm bg-secondary pl-2 pr-0.5 text-body-sm text-secondary-foreground"
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  data-chip
+                  onClick={() => removeChip(index)}
+                  aria-label={t('filters.removeChip', { name: chip.label })}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {chips.length > 1 && (
+            <Button variant="link" size="sm" className="h-7 px-1" onClick={clearFilters}>
+              {t('filters.clearAll')}
+            </Button>
           )}
-          {t('filters.moreFilters')}
-          {moreFiltersActiveCount > 0 && (
-            <span className="ml-1 rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-xs font-medium">
-              {moreFiltersActiveCount}
-            </span>
-          )}
-        </Button>
-
-        {/* Clear filters */}
-        {hasActiveFilters && (
-          <Button variant="outline" size="sm" onClick={clearFilters}>
-            <X className="h-4 w-4 mr-1" />
-            {t('clear', { ns: 'common' })}
-          </Button>
-        )}
-      </div>
-
-      {/* Secondary Filters row - expandable */}
-      {showMoreFilters && (
-        <div className="flex flex-wrap gap-4 items-center pl-[4.5rem] border-l-2 border-muted ml-[1.75rem]">
-          {/* Storefront filter (multi-select) */}
-          <MultiSelectFilter
-            label={t('filters.storefronts')}
-            options={storefrontOptions}
-            selected={filters.storefronts ?? []}
-            onChange={(selected) => onFiltersChange({ ...filters, storefronts: selected })}
-          />
-
-          {/* Genre filter (multi-select) */}
-          <MultiSelectFilter
-            label={t('filters.genres')}
-            options={genreOptions}
-            selected={filters.genres ?? []}
-            onChange={(selected) => onFiltersChange({ ...filters, genres: selected })}
-          />
-
-          {/* Game Mode filter (multi-select) */}
-          <MultiSelectFilter
-            label={t('filters.gameModes')}
-            options={gameModeOptions}
-            selected={filters.gameModes ?? []}
-            onChange={(selected) => onFiltersChange({ ...filters, gameModes: selected })}
-          />
-
-          {/* Theme filter (multi-select) */}
-          <MultiSelectFilter
-            label={t('filters.themes')}
-            options={themeOptions}
-            selected={filters.themes ?? []}
-            onChange={(selected) => onFiltersChange({ ...filters, themes: selected })}
-          />
-
-          {/* Player Perspective filter (multi-select) */}
-          <MultiSelectFilter
-            label={t('filters.perspectives')}
-            options={playerPerspectiveOptions}
-            selected={filters.playerPerspectives ?? []}
-            onChange={(selected) => onFiltersChange({ ...filters, playerPerspectives: selected })}
-          />
-
-          {/* Tags filter (multi-select) */}
-          <MultiSelectFilter
-            label={t('filters.tags')}
-            options={tagOptions}
-            selected={filters.tags ?? []}
-            onChange={(selected) => onFiltersChange({ ...filters, tags: selected })}
-          />
         </div>
       )}
     </div>
