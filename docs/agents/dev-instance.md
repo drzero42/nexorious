@@ -48,7 +48,7 @@ Open `http://localhost:$VITE_PORT` (Vite serves the current source; the embedded
 
 ## IGDB credentials
 
-IGDB credentials are optional secrets in `secretspec.toml`. With a secretspec provider configured (`secretspec config global init`, then `secretspec set IGDB_CLIENT_ID` and `secretspec set IGDB_CLIENT_SECRET`), the server process starts with them through `secretspec run`; the shell and other commands never see them. Without a provider the server starts without them, and game search and metadata enrichment are unavailable.
+IGDB credentials are optional secrets in `secretspec.toml`. With a secretspec provider configured (`secretspec config global init`, then `secretspec set IGDB_CLIENT_ID` and `secretspec set IGDB_CLIENT_SECRET`), the server process starts with them through `secretspec run`; the shell and other commands never see them. Without a provider the server starts without them, and game search and metadata enrichment are unavailable. The server also loads a `.env` in the checkout root, which never overrides a variable devenv sets; if one holds IGDB credentials, the server uses them even without a provider.
 
 Never read, print or log a secret value: do not run `secretspec get`, and do not inspect the server process's environment.
 

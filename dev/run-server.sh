@@ -3,7 +3,8 @@
 # server, migrating a pending schema first.
 #
 # IGDB credentials come from secretspec (secretspec.toml) and reach only the
-# server process. Without a secretspec provider the server starts without them.
+# server process. Without a secretspec provider the server starts without them,
+# unless a .env in the checkout root sets them (the server loads it).
 # Traces go to otel-lgtm when it is running at start; its Prometheus scrapes
 # this instance through a target file named after the worktree.
 set -euo pipefail
@@ -26,7 +27,7 @@ trap 'rm -f "$target"' EXIT
 export SECRETSPEC_REASON="start the Nexorious dev server"
 run=(secretspec run --)
 if ! out=$(secretspec check </dev/null 2>&1); then
-  printf 'secretspec check failed, so the server starts without IGDB credentials:\n%s\n' "$out" >&2
+  printf 'secretspec check failed, so the server starts without secrets from secretspec:\n%s\n' "$out" >&2
   run=()
 fi
 
