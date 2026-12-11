@@ -79,7 +79,7 @@ export function GamesPagination({
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">{t('pagination.perPage')}</span>
           <Select value={String(perPage)} onValueChange={(v) => onPerPageChange(Number(v))}>
-            <SelectTrigger className="w-20">
+            <SelectTrigger className="w-20" aria-label={t('pagination.perPage')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

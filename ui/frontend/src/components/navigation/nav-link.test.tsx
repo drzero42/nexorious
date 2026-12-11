@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { NavLink } from './nav-link';
 import { Library } from 'lucide-react';
+import { useRouterState } from '@tanstack/react-router';
 
 // Mock @tanstack/react-router - override useRouterState to return '/games' as pathname
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -30,12 +31,45 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
+const NAV_HREFS = ['/dashboard', '/games', '/wishlist', '/games/add', '/admin', '/admin/users'];
+
+function atPath(pathname: string) {
+  vi.mocked(useRouterState).mockImplementation(((opts?: { select?: (s: unknown) => unknown }) => {
+    const state = { location: { pathname, search: '', hash: '' } };
+    return opts?.select ? opts.select(state) : state;
+  }) as typeof useRouterState);
+}
+
 describe('NavLink', () => {
   const defaultProps = {
     href: '/games',
     label: 'Library',
     icon: <Library className="h-4 w-4" data-testid="icon" />,
+    navHrefs: NAV_HREFS,
   };
+
+  describe('active state: exactly one item, the longest matching href', () => {
+    const cases: [string, string, boolean][] = [
+      ['/games/add', '/games/add', true],
+      ['/games/add', '/games', false],
+      ['/games', '/games', true],
+      ['/games', '/games/add', false],
+      ['/games/abc-123', '/games', true],
+      ['/games/abc-123/edit', '/games', true],
+      ['/games/abc-123', '/games/add', false],
+      ['/gamesx', '/games', false],
+      ['/admin', '/admin', true],
+      ['/admin/users', '/admin', false],
+      ['/admin/users/42', '/admin/users', true],
+    ];
+    it.each(cases)('on %s, %s active=%s', (pathname, href, active) => {
+      atPath(pathname);
+      render(<NavLink {...defaultProps} href={href} />);
+      const link = screen.getByRole('link');
+      if (active) expect(link).toHaveClass('bg-primary');
+      else expect(link).not.toHaveClass('bg-primary');
+    });
+  });
 
   it('shows badge when count > 0', () => {
     render(<NavLink {...defaultProps} badge={5} />);
@@ -48,6 +82,7 @@ describe('NavLink', () => {
   });
 
   it('applies active styles when pathname matches href', () => {
+    atPath('/games');
     render(<NavLink {...defaultProps} />);
     const link = screen.getByRole('link');
     expect(link).toHaveClass('bg-primary');

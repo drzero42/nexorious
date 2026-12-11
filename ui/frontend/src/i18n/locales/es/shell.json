@@ -67,7 +67,9 @@
   "help": {
     "forbidden": "No tienes permiso para ver esta guía.",
     "notFound": "No se encontró esa guía.",
-    "loadFailed": "Algo salió mal al cargar esta guía."
+    "loadFailed": "Algo salió mal al cargar esta guía.",
+    "pageTitle": "Ayuda | Nexorious",
+    "pageTitleNamed": "{{title}} | Nexorious"
   },
   "starRating": {
     "rated": "Valoración: {{value}} de 5 estrellas",
@@ -154,5 +156,11 @@
   },
   "colorPicker": {
     "select": "Seleccionar color {{color}}"
+  },
+  "notFoundPage": {
+    "pageTitle": "Página no encontrada | Nexorious",
+    "title": "Página no encontrada",
+    "description": "La página que buscas no existe o se ha movido.",
+    "backToLibrary": "Volver a la biblioteca"
   }
 }

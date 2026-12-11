@@ -19,7 +19,8 @@
   "card": {
     "coverAlt": "Game cover",
     "noCover": "No Cover",
-    "wishlisted": "Wishlisted"
+    "wishlisted": "Wishlisted",
+    "select": "Select {{title}}"
   },
   "grid": {
     "empty": "No games found",
@@ -90,7 +91,9 @@
     "gameModes": "Game Modes",
     "themes": "Themes",
     "perspectives": "Perspectives",
-    "tags": "Tags"
+    "tags": "Tags",
+    "gridView": "Grid view",
+    "listView": "List view"
   },
   "igdbSearch": {
     "coverAlt": "{{title}} cover",

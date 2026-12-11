@@ -12,6 +12,7 @@ describe('NavSectionCollapsible', () => {
       { href: '/tags', label: 'Tags', icon: <Tag className="h-4 w-4" /> },
       { href: '/profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
     ],
+    navHrefs: ['/tags', '/profile'],
   };
 
   it('renders section label', () => {

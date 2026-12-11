@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useDoc } from '@/hooks';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiErrorException } from '@/api/client';
+import { i18n } from '@/i18n';
+import { useDocumentTitleOverride } from '@/lib/document-title';
 
 // Lazy-load the renderer so the heavy markdown stack (react-markdown + the
 // micromark/mdast/hast ecosystem) is code-split into its own chunk, fetched
@@ -13,8 +15,15 @@ const MarkdownDoc = lazy(() =>
 );
 
 export const Route = createFileRoute('/_authenticated/help/$slug')({
+  head: () => ({ meta: [{ title: i18n.t('help.pageTitle', { ns: 'shell' }) }] }),
   component: HelpDocPage,
 });
+
+/** The guide's title: the text of its first level-one heading. */
+function guideTitle(markdown: string | undefined): string | undefined {
+  const heading = markdown?.match(/^# +(.+?)\s*#*\s*$/m);
+  return heading?.[1];
+}
 
 function DocSkeleton() {
   return (
@@ -31,6 +40,8 @@ function HelpDocPage() {
   const { t } = useTranslation('shell');
   const { slug } = Route.useParams();
   const { data, isLoading, error } = useDoc(slug);
+  const title = guideTitle(data);
+  useDocumentTitleOverride(title ? t('help.pageTitleNamed', { title }) : undefined);
 
   if (isLoading) {
     return <DocSkeleton />;

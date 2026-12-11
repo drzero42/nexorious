@@ -2,8 +2,35 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { GameList } from './game-list';
+import { clearGameReturn, getGameReturn } from '@/lib/game-return';
 import { PlayStatus, OwnershipStatus } from '@/types';
 import type { UserGame, GameId, UserGameId } from '@/types';
+
+// Render router links as plain anchors with their params filled in.
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-router')>();
+  return {
+    ...actual,
+    Link: ({
+      children,
+      to,
+      params,
+      ...props
+    }: {
+      children: React.ReactNode;
+      to: string;
+      params?: Record<string, string>;
+      [key: string]: unknown;
+    }) => (
+      <a
+        href={Object.entries(params ?? {}).reduce((p, [k, v]) => p.replace(`$${k}`, v), to)}
+        {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+      >
+        {children}
+      </a>
+    ),
+  };
+});
 
 // Mock the env config
 vi.mock('@/lib/env', () => ({
@@ -662,17 +689,25 @@ describe('GameList', () => {
       expect(onSelectGame).toHaveBeenCalledTimes(1);
     });
 
-    it('checkbox click does not trigger onClickGame', async () => {
+    it('keeps the checkbox outside the link, so ticking it never opens the game', async () => {
       const user = userEvent.setup();
+      clearGameReturn();
       const games = [createMockGame({ id: 'game-1' as UserGameId })];
       const onSelectGame = vi.fn();
-      const onClickGame = vi.fn();
-      render(<GameList games={games} onSelectGame={onSelectGame} onClickGame={onClickGame} />);
+      render(
+        <GameList
+          games={games}
+          onSelectGame={onSelectGame}
+          gameReturn={{ to: '/x', label: 'games' }}
+        />,
+      );
 
-      await user.click(screen.getByRole('checkbox'));
+      const checkbox = screen.getByRole('checkbox', { name: 'Select Test Game' });
+      expect(screen.getByRole('link', { name: 'Test Game' })).not.toContainElement(checkbox);
+      await user.click(checkbox);
 
       expect(onSelectGame).toHaveBeenCalled();
-      expect(onClickGame).not.toHaveBeenCalled();
+      expect(getGameReturn().to).toBe('/games');
     });
 
     it('applies bg-muted style to selected row', () => {
@@ -689,21 +724,8 @@ describe('GameList', () => {
     });
   });
 
-  describe('row click handling', () => {
-    it('calls onClickGame with game object when row is clicked', async () => {
-      const user = userEvent.setup();
-      const game = createMockGame({ id: 'game-1' as UserGameId });
-      const onClickGame = vi.fn();
-      render(<GameList games={[game]} onClickGame={onClickGame} />);
-
-      await user.click(screen.getByText('Test Game'));
-
-      expect(onClickGame).toHaveBeenCalledWith(game);
-      expect(onClickGame).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls onClickGame for correct game when multiple games are present', async () => {
-      const user = userEvent.setup();
+  describe('opening a game from the table', () => {
+    it("gives each row a link to its game's page, named by its title", () => {
       const game1 = createMockGame({
         id: 'game-1' as UserGameId,
         game: { ...createMockGame().game, title: 'Game 1' },
@@ -712,21 +734,25 @@ describe('GameList', () => {
         id: 'game-2' as UserGameId,
         game: { ...createMockGame().game, title: 'Game 2' },
       });
-      const onClickGame = vi.fn();
-      render(<GameList games={[game1, game2]} onClickGame={onClickGame} />);
+      render(<GameList games={[game1, game2]} />);
 
-      await user.click(screen.getByText('Game 2'));
-
-      expect(onClickGame).toHaveBeenCalledWith(game2);
-      expect(onClickGame).not.toHaveBeenCalledWith(game1);
+      expect(screen.getByRole('link', { name: 'Game 1' })).toHaveAttribute('href', '/games/game-1');
+      expect(screen.getByRole('link', { name: 'Game 2' })).toHaveAttribute('href', '/games/game-2');
     });
 
-    it('row has cursor-pointer class', () => {
-      const games = [createMockGame({ id: 'game-1' as UserGameId })];
-      const { container } = render(<GameList games={games} />);
+    it('records where the game was opened from when the link is followed', async () => {
+      const user = userEvent.setup();
+      clearGameReturn();
+      render(
+        <GameList
+          games={[createMockGame({ id: 'game-1' as UserGameId })]}
+          gameReturn={{ to: '/games', search: { q: 'zelda' }, label: 'games' }}
+        />,
+      );
 
-      const row = container.querySelector('tbody tr.cursor-pointer');
-      expect(row).toBeInTheDocument();
+      await user.click(screen.getByRole('link', { name: 'Test Game' }));
+
+      expect(getGameReturn()).toEqual({ to: '/games', search: { q: 'zelda' }, label: 'games' });
     });
   });
 
@@ -788,23 +814,6 @@ describe('GameList', () => {
   });
 
   describe('integration scenarios', () => {
-    it('handles combined selection and click callbacks', async () => {
-      const user = userEvent.setup();
-      const game = createMockGame({ id: 'game-1' as UserGameId });
-      const onSelectGame = vi.fn();
-      const onClickGame = vi.fn();
-
-      render(<GameList games={[game]} onSelectGame={onSelectGame} onClickGame={onClickGame} />);
-
-      // Click checkbox
-      await user.click(screen.getByRole('checkbox'));
-      expect(onSelectGame).toHaveBeenCalledWith('game-1');
-
-      // Click game row
-      await user.click(screen.getByText('Test Game'));
-      expect(onClickGame).toHaveBeenCalledWith(game);
-    });
-
     it('transitions from loading to showing games', () => {
       const games = [createMockGame()];
       const { rerender } = render(<GameList games={[]} isLoading={true} />);
@@ -911,31 +920,32 @@ describe('GameList', () => {
       expect(onSelectGame).toHaveBeenCalledWith('game-1');
     });
 
-    it('calls onClickGame when a card is clicked', async () => {
-      const user = userEvent.setup();
-      const game = createMockGame({ id: 'game-1' as UserGameId });
-      const onClickGame = vi.fn();
-      render(<GameList games={[game]} onClickGame={onClickGame} />);
+    it("gives each card a link to its game's page, named by its title", () => {
+      render(<GameList games={[createMockGame({ id: 'game-1' as UserGameId })]} />);
 
-      await user.click(screen.getByText('Test Game'));
-      expect(onClickGame).toHaveBeenCalledWith(game);
+      expect(screen.getByRole('link', { name: 'Test Game' })).toHaveAttribute(
+        'href',
+        '/games/game-1',
+      );
     });
 
-    it('does not trigger onClickGame when the card checkbox is clicked', async () => {
+    it('keeps the card checkbox outside the link', async () => {
       const user = userEvent.setup();
+      clearGameReturn();
       const onSelectGame = vi.fn();
-      const onClickGame = vi.fn();
       render(
         <GameList
           games={[createMockGame({ id: 'game-1' as UserGameId })]}
           onSelectGame={onSelectGame}
-          onClickGame={onClickGame}
+          gameReturn={{ to: '/x', label: 'games' }}
         />,
       );
 
-      await user.click(screen.getByRole('checkbox'));
+      const checkbox = screen.getByRole('checkbox', { name: 'Select Test Game' });
+      expect(screen.getByRole('link', { name: 'Test Game' })).not.toContainElement(checkbox);
+      await user.click(checkbox);
       expect(onSelectGame).toHaveBeenCalled();
-      expect(onClickGame).not.toHaveBeenCalled();
+      expect(getGameReturn().to).toBe('/games');
     });
 
     it('shows the N/A placeholder when cover art is missing', () => {

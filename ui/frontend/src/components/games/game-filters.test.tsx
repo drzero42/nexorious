@@ -185,6 +185,37 @@ describe('GameFilters', () => {
     } as unknown as ReturnType<typeof useAllTags>);
   });
 
+  describe('accessible names', () => {
+    it('names the grid/list toggle and marks the current view as pressed', () => {
+      render(<GameFilters {...defaultProps} viewMode="list" />);
+
+      expect(screen.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    });
+
+    it('names the sort-direction button after the current direction', () => {
+      const { rerender } = render(<GameFilters {...defaultProps} sortOrder="asc" />);
+      expect(screen.getByRole('button', { name: 'Sort order: ascending' })).toBeInTheDocument();
+
+      rerender(<GameFilters {...defaultProps} sortOrder="desc" />);
+      expect(screen.getByRole('button', { name: 'Sort order: descending' })).toBeInTheDocument();
+    });
+
+    it('names the sort, ownership and loved dropdowns', () => {
+      render(<GameFilters {...defaultProps} />);
+
+      for (const name of ['Sort by', 'Ownership', 'Loved']) {
+        expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
+      }
+    });
+  });
+
   describe('layout', () => {
     it('renders sort row before filters row', () => {
       render(<GameFilters {...defaultProps} />);

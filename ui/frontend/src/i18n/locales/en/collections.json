@@ -63,7 +63,10 @@
     "added": "Added to pool",
     "addFailed": "Failed to add to pool",
     "removeFailed": "Failed to remove from pool",
-    "queueFailed": "Failed to update queue"
+    "queueFailed": "Failed to update queue",
+    "pageTitle": "Pool | Nexorious",
+    "pageTitleNamed": "{{name}} | Nexorious",
+    "moveGame": "Move {{title}}"
   },
   "queue": {
     "empty": "Nothing queued yet — drag a candidate or suggestion here, or use the promote button.",

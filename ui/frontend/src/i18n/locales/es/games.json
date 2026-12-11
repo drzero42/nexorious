@@ -21,7 +21,8 @@
   "card": {
     "coverAlt": "Portada del juego",
     "noCover": "Sin portada",
-    "wishlisted": "En la lista de deseos"
+    "wishlisted": "En la lista de deseos",
+    "select": "Seleccionar {{title}}"
   },
   "grid": {
     "empty": "No se encontraron juegos",
@@ -98,7 +99,9 @@
     "gameModes": "Modos de juego",
     "themes": "Temáticas",
     "perspectives": "Perspectivas",
-    "tags": "Etiquetas"
+    "tags": "Etiquetas",
+    "gridView": "Vista de cuadrícula",
+    "listView": "Vista de lista"
   },
   "igdbSearch": {
     "coverAlt": "Portada de {{title}}",

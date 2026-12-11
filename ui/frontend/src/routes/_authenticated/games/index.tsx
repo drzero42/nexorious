@@ -7,7 +7,7 @@ import { useUserGames, useUserGameIds, useAllPlatforms, useAllStorefronts } from
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
 import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
-import { setGameReturn } from '@/lib/game-return';
+import type { GameReturn } from '@/lib/game-return';
 import {
   saveLibraryPrefs,
   loadLibraryPrefs,
@@ -24,7 +24,7 @@ import {
 } from '@/components/games';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import type { OwnershipStatus, UserGame, SelectionMode } from '@/types';
+import type { OwnershipStatus, SelectionMode } from '@/types';
 
 export const Route = createFileRoute('/_authenticated/games/')({
   head: () => ({ meta: [{ title: i18n.t('library.pageTitle', { ns: 'games' }) }] }),
@@ -319,9 +319,10 @@ function GamesPageContent() {
     [updateParams],
   );
 
-  const handleClickGame = (game: UserGame) => {
-    setGameReturn({ to: '/games', search, label: 'games' });
-    navigate({ to: '/games/$id', params: { id: game.id } });
+  const gameReturn: GameReturn = {
+    to: '/games',
+    search: search as Record<string, string>,
+    label: 'games',
   };
 
   return (
@@ -387,7 +388,7 @@ function GamesPageContent() {
           isLoading={isLoading}
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
-          onClickGame={handleClickGame}
+          gameReturn={gameReturn}
         />
       ) : (
         <GameList
@@ -395,7 +396,7 @@ function GamesPageContent() {
           isLoading={isLoading}
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
-          onClickGame={handleClickGame}
+          gameReturn={gameReturn}
         />
       )}
 

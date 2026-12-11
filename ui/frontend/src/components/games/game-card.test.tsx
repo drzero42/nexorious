@@ -2,8 +2,35 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { GameCard } from './game-card';
+import { clearGameReturn, getGameReturn } from '@/lib/game-return';
 import { PlayStatus, OwnershipStatus } from '@/types';
 import type { UserGame, GameId, UserGameId } from '@/types';
+
+// Render router links as plain anchors with their params filled in.
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-router')>();
+  return {
+    ...actual,
+    Link: ({
+      children,
+      to,
+      params,
+      ...props
+    }: {
+      children: React.ReactNode;
+      to: string;
+      params?: Record<string, string>;
+      [key: string]: unknown;
+    }) => (
+      <a
+        href={Object.entries(params ?? {}).reduce((p, [k, v]) => p.replace(`$${k}`, v), to)}
+        {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+      >
+        {children}
+      </a>
+    ),
+  };
+});
 
 // Mock the env config
 vi.mock('@/lib/env', () => ({
@@ -361,17 +388,30 @@ describe('GameCard', () => {
       expect(onSelect).toHaveBeenCalledWith('f47ac10b-58cc-4372-a567-0e02b2c3d479');
     });
 
-    it('checkbox click does not trigger onClick', async () => {
-      const user = userEvent.setup();
-      const game = createMockGame();
-      const onSelect = vi.fn();
-      const onClick = vi.fn();
-      render(<GameCard game={game} onSelect={onSelect} onClick={onClick} />);
+    it("names the checkbox after the game's title", () => {
+      render(<GameCard game={createMockGame()} onSelect={vi.fn()} />);
 
-      await user.click(screen.getByRole('checkbox'));
+      expect(screen.getByRole('checkbox', { name: 'Select Test Game' })).toBeInTheDocument();
+    });
+
+    it('keeps the checkbox outside the link, so ticking it never opens the game', async () => {
+      const user = userEvent.setup();
+      clearGameReturn();
+      const onSelect = vi.fn();
+      render(
+        <GameCard
+          game={createMockGame()}
+          onSelect={onSelect}
+          gameReturn={{ to: '/wishlist', label: 'wishlist' }}
+        />,
+      );
+
+      const checkbox = screen.getByRole('checkbox');
+      expect(screen.getByRole('link', { name: 'Test Game' })).not.toContainElement(checkbox);
+      await user.click(checkbox);
 
       expect(onSelect).toHaveBeenCalled();
-      expect(onClick).not.toHaveBeenCalled();
+      expect(getGameReturn().to).toBe('/games');
     });
 
     it('applies ring style when selected', () => {
@@ -384,16 +424,40 @@ describe('GameCard', () => {
     });
   });
 
-  describe('click handling', () => {
-    it('calls onClick when card is clicked', async () => {
+  describe('opening the game', () => {
+    it("links to the game's page, named by its title", () => {
+      render(<GameCard game={createMockGame()} />);
+
+      expect(screen.getByRole('link', { name: 'Test Game' })).toHaveAttribute(
+        'href',
+        '/games/f47ac10b-58cc-4372-a567-0e02b2c3d479',
+      );
+    });
+
+    it('records where the game was opened from when the link is followed', async () => {
       const user = userEvent.setup();
-      const game = createMockGame();
-      const onClick = vi.fn();
-      render(<GameCard game={game} onClick={onClick} />);
+      clearGameReturn();
+      render(
+        <GameCard game={createMockGame()} gameReturn={{ to: '/wishlist', label: 'wishlist' }} />,
+      );
 
-      await user.click(screen.getByText('Test Game'));
+      await user.click(screen.getByRole('link', { name: 'Test Game' }));
 
-      expect(onClick).toHaveBeenCalled();
+      expect(getGameReturn()).toEqual({ to: '/wishlist', label: 'wishlist' });
+    });
+
+    it('keeps the action row outside the link', () => {
+      render(<GameCard game={createMockGame()} actionsSlot={<button>Promote</button>} />);
+
+      expect(screen.getByRole('link', { name: 'Test Game' })).not.toContainElement(
+        screen.getByRole('button', { name: 'Promote' }),
+      );
+    });
+
+    it('renders no link as a preview (the drag overlay)', () => {
+      render(<GameCard game={createMockGame()} preview />);
+
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });
   });
 

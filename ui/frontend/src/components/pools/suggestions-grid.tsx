@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react';
 import { SortablePoolCard, ZoneDroppable } from './pool-dnd';
 import { ZONE_DROPPABLE_ID } from '@/lib/pool-dnd';
 import type { UserGame } from '@/types';
+import type { GameReturn } from '@/lib/game-return';
 
 interface SuggestionsGridProps {
   /** Filter-matching games not already in the pool (parent pre-filters). */
@@ -16,7 +17,8 @@ interface SuggestionsGridProps {
   pages: number;
   onPageChange: (page: number) => void;
   onAdd: (userGameId: string) => void;
-  onOpen: (userGameId: string) => void;
+  /** Where an opened game's Back button leads. */
+  gameReturn: GameReturn;
 }
 
 export function SuggestionsGrid({
@@ -27,7 +29,7 @@ export function SuggestionsGrid({
   pages,
   onPageChange,
   onAdd,
-  onOpen,
+  gameReturn,
 }: SuggestionsGridProps) {
   const { t } = useTranslation(['collections', 'common']);
   // The zone is always a drop target (so a candidate/queued card can be dragged
@@ -57,7 +59,7 @@ export function SuggestionsGrid({
             <SortablePoolCard
               key={game.id}
               game={game}
-              onOpen={onOpen}
+              gameReturn={gameReturn}
               actions={
                 <Button
                   variant="outline"

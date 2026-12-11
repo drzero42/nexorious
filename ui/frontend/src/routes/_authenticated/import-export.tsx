@@ -119,11 +119,7 @@ function ImportCard({
             disabled={isDisabled}
           />
 
-          <Button
-            onClick={handleButtonClick}
-            disabled={isDisabled}
-            className="w-full bg-indigo-600 hover:bg-indigo-700"
-          >
+          <Button onClick={handleButtonClick} disabled={isDisabled} className="w-full">
             {isUploading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

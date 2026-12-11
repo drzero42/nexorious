@@ -6,6 +6,8 @@ import { NavLink } from './nav-link';
 import type { NavSection } from './types';
 
 interface NavSectionCollapsibleProps extends NavSection {
+  /** Every href in the navigation; see NavLink. */
+  navHrefs: readonly string[];
   onNavigate?: () => void;
 }
 
@@ -15,6 +17,7 @@ export function NavSectionCollapsible({
   items,
   defaultOpen = false,
   needsAttention = false,
+  navHrefs,
   onNavigate,
 }: NavSectionCollapsibleProps) {
   // Track if the user has manually closed the section
@@ -53,7 +56,7 @@ export function NavSectionCollapsible({
         <ul className="mt-1 ml-4 space-y-1 border-l pl-2">
           {items.map((item) => (
             <li key={item.href}>
-              <NavLink {...item} onNavigate={onNavigate} />
+              <NavLink {...item} navHrefs={navHrefs} onNavigate={onNavigate} />
             </li>
           ))}
         </ul>

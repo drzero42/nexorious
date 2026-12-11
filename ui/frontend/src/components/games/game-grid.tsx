@@ -2,6 +2,7 @@ import { GameCard } from './game-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from 'react-i18next';
 import type { UserGame } from '@/types';
+import type { GameReturn } from '@/lib/game-return';
 
 const gridClasses = 'grid grid-cols-[repeat(auto-fill,minmax(min(180px,45%),1fr))] gap-4';
 
@@ -10,7 +11,8 @@ export interface GameGridProps {
   isLoading?: boolean;
   selectedIds?: Set<string>;
   onSelectGame?: (id: string) => void;
-  onClickGame?: (game: UserGame) => void;
+  /** Where the game page's Back button leads; recorded when a game is opened. */
+  gameReturn?: GameReturn;
   /** Forwarded to each card; set on the Wishlist page to drop the redundant badge. */
   hideWishlistBadge?: boolean;
 }
@@ -30,7 +32,7 @@ export function GameGrid({
   isLoading,
   selectedIds,
   onSelectGame,
-  onClickGame,
+  gameReturn,
   hideWishlistBadge,
 }: GameGridProps) {
   const { t } = useTranslation('games');
@@ -61,7 +63,7 @@ export function GameGrid({
           game={game}
           selected={selectedIds?.has(game.id)}
           onSelect={onSelectGame}
-          onClick={() => onClickGame?.(game)}
+          gameReturn={gameReturn}
           hideWishlistBadge={hideWishlistBadge}
         />
       ))}

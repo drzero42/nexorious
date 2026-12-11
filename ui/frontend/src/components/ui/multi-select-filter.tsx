@@ -53,6 +53,8 @@ export function MultiSelectFilter({
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            // A combobox takes no name from its content, so name it outright.
+            aria-label={displayText}
             disabled={disabled}
             className="justify-between"
           >

@@ -65,7 +65,10 @@
     "added": "Añadido al grupo",
     "addFailed": "No se pudo añadir al grupo",
     "removeFailed": "No se pudo quitar del grupo",
-    "queueFailed": "No se pudo actualizar la cola"
+    "queueFailed": "No se pudo actualizar la cola",
+    "pageTitle": "Grupo | Nexorious",
+    "pageTitleNamed": "{{name}} | Nexorious",
+    "moveGame": "Mover {{title}}"
   },
   "queue": {
     "empty": "Aún no hay nada en cola: arrastra aquí un candidato o una sugerencia, o usa el botón de subir.",

@@ -16,7 +16,7 @@ import { ThemeToggle } from '@/components/theme/theme-toggle';
 export function Sidebar() {
   const { t } = useTranslation('shell');
   const { user, logout } = useAuth();
-  const { mainItems, adminSection } = useNavItems();
+  const { mainItems, adminSection, navHrefs } = useNavItems();
   return (
     <aside className="hidden md:flex md:fixed md:left-0 md:top-0 w-64 bg-card border-r flex-col h-screen">
       {/* Logo */}
@@ -33,7 +33,7 @@ export function Sidebar() {
         <ul className="space-y-1">
           {mainItems.map((item) => (
             <li key={item.href}>
-              <NavLink {...item} />
+              <NavLink {...item} navHrefs={navHrefs} />
             </li>
           ))}
         </ul>
@@ -41,7 +41,7 @@ export function Sidebar() {
         {/* Admin section (admin only) */}
         {user?.isAdmin && (
           <div className="mt-6">
-            <NavSectionCollapsible {...adminSection} />
+            <NavSectionCollapsible {...adminSection} navHrefs={navHrefs} />
           </div>
         )}
       </nav>

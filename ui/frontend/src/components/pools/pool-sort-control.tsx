@@ -27,7 +27,7 @@ export function PoolSortControl({
   return (
     <div className="flex items-center gap-2">
       <Select value={sortBy} onValueChange={(v) => onSortByChange(v as SortField)}>
-        <SelectTrigger className="w-40">
+        <SelectTrigger className="w-40" aria-label={t('sort.sortBy')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -42,7 +42,7 @@ export function PoolSortControl({
         variant="outline"
         size="icon"
         onClick={() => onSortOrderChange(sortOrder === 'asc' ? 'desc' : 'asc')}
-        aria-label={sortOrder === 'asc' ? t('sort.ascending') : t('sort.descending')}
+        aria-label={sortOrder === 'asc' ? t('sort.orderAscending') : t('sort.orderDescending')}
       >
         {sortOrder === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
       </Button>
