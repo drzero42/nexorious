@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { StarRating } from './star-rating';
 
 function filledStarCount(buttons: HTMLElement[]): number {
-  return buttons.filter((b) => b.querySelector('.fill-yellow-400')).length;
+  return buttons.filter((b) => b.querySelector('.fill-star')).length;
 }
 
 describe('StarRating', () => {
