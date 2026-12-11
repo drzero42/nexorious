@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -186,10 +186,7 @@ export function CheckSection({ check, expanded, onView, onEdit }: CheckSectionPr
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-            <AlertDialogAction
-              className={buttonVariants({ variant: 'destructive-solid' })}
-              onClick={handleApplyAll}
-            >
+            <AlertDialogAction variant="destructive-solid" onClick={handleApplyAll}>
               {t('libraryHealth.check.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>

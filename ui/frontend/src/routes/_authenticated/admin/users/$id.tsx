@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -695,7 +695,7 @@ function EditUserPage() {
                 <AlertDialogAction
                   onClick={confirmDeletion}
                   disabled={isSaving || usernameConfirmation !== user?.username}
-                  className={buttonVariants({ variant: 'destructive-solid' })}
+                  variant="destructive-solid"
                 >
                   {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {t('editUser.deleteUser')}

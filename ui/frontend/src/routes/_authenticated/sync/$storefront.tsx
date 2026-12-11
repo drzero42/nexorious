@@ -415,7 +415,11 @@ function SyncDetailPage() {
                     <AlertDialogCancel disabled={isResetting}>
                       {t('cancel', { ns: 'common' })}
                     </AlertDialogCancel>
-                    <AlertDialogAction onClick={handleReset} disabled={isResetting}>
+                    <AlertDialogAction
+                      variant="destructive-solid"
+                      onClick={handleReset}
+                      disabled={isResetting}
+                    >
                       {isResetting ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />

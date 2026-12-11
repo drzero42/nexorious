@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -685,10 +685,7 @@ export function GameDetailPage() {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={handleDelete}
-                    className={buttonVariants({ variant: 'destructive-solid' })}
-                  >
+                  <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
                     {t('remove', { ns: 'common' })}
                   </AlertDialogAction>
                 </AlertDialogFooter>

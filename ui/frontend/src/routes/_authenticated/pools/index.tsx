@@ -12,7 +12,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/layout/page-header';
 import {
@@ -199,10 +199,7 @@ function PoolsIndexPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className={buttonVariants({ variant: 'destructive-solid' })}
-            >
+            <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
               {t('delete', { ns: 'common' })}
             </AlertDialogAction>
           </AlertDialogFooter>

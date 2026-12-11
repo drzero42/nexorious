@@ -572,10 +572,7 @@ function TagsPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+            <AlertDialogAction onClick={handleDelete} variant="destructive-solid">
               {deleteTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t('delete', { ns: 'common' })}
             </AlertDialogAction>
