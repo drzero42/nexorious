@@ -13,14 +13,14 @@ export function VersionFooter() {
   if (!versionInfo?.version) return null;
 
   return (
-    <div className="px-4 pb-3 text-xs text-muted-foreground">
+    <div className="px-4 pb-3 text-caption text-sidebar-muted-foreground">
       <div>{t('versionFooter.version', { version: versionInfo.version })}</div>
       <div className="flex items-center gap-3">
         <a
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 underline hover:text-foreground"
+          className="inline-flex items-center gap-1 underline hover:text-sidebar-foreground"
         >
           {t('versionFooter.github')}
           <ExternalLink className="h-3 w-3" />
@@ -32,7 +32,7 @@ export function VersionFooter() {
           href={versionInfo.release_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline hover:text-foreground"
+          className="underline hover:text-sidebar-foreground"
         >
           {t('versionFooter.updateAvailable')}
         </a>

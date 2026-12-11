@@ -18,19 +18,21 @@ export function Sidebar() {
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
   return (
-    <aside className="hidden md:flex md:fixed md:left-0 md:top-0 w-64 bg-card border-r flex-col h-screen">
-      {/* Logo */}
-      <div className="p-4 border-b">
-        <Link to="/games" className="flex items-center gap-2">
+    // The rail is night in both themes: `dark` gives everything inside it
+    // (ghost buttons, muted text, the focus ring) its night tokens.
+    <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 w-64 flex-col h-screen border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--ring:var(--sidebar-ring)]">
+      {/* Logo: a brand mark, not a heading (each page has its own h1) */}
+      <div className="px-4 py-4">
+        <Link to="/games" className="flex items-center gap-2.5 rounded-md">
           <img src="/logo.svg" alt="" className="h-8 w-8" />
-          <h1 className="text-xl font-bold">{t('appName')}</h1>
+          <span className="text-base font-semibold leading-[22px]">{t('appName')}</span>
         </Link>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-4 overflow-y-auto">
+      <nav className="flex-1 overflow-y-auto px-3 pb-4">
         {/* Main navigation items */}
-        <ul className="space-y-1">
+        <ul className="space-y-0.5">
           {mainItems.map((item) => (
             <li key={item.href}>
               <NavLink {...item} navHrefs={navHrefs} />
@@ -47,7 +49,7 @@ export function Sidebar() {
       </nav>
 
       {/* User menu at bottom */}
-      <div className="p-4 border-t flex items-center gap-2">
+      <div className="flex items-center gap-2 border-t border-sidebar-border p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="flex-1 justify-between">

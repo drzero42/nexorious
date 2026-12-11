@@ -40,20 +40,20 @@ export function NavSectionCollapsible({
 
   return (
     <Collapsible open={finalIsOpen} onOpenChange={handleOpenChange}>
-      <CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 rounded-md hover:bg-muted transition-colors">
-        <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <CollapsibleTrigger className="flex h-9 w-full items-center justify-between rounded-md px-3 transition-colors hover:bg-sidebar-accent/70">
+        <span className="flex items-center gap-2.5 text-sm font-medium text-sidebar-muted-foreground">
           {icon}
           <span>{label}</span>
         </span>
         <ChevronDown
           className={cn(
-            'h-4 w-4 text-muted-foreground transition-transform',
+            'h-4 w-4 text-sidebar-muted-foreground transition-transform',
             isOpen && 'rotate-180',
           )}
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ul className="mt-1 ml-4 space-y-1 border-l pl-2">
+        <ul className="mt-1 ml-4 space-y-0.5 border-l border-sidebar-border pl-2">
           {items.map((item) => (
             <li key={item.href}>
               <NavLink {...item} navHrefs={navHrefs} onNavigate={onNavigate} />

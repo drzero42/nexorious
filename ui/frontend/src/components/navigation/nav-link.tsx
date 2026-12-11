@@ -64,19 +64,29 @@ export function NavLink({
     <Link
       to={href}
       onClick={handleClick}
+      // Exactly one item is current: ours, not the router's fuzzy match (the
+      // router only adds aria-current on an exact match, which is ours too).
+      activeOptions={{ exact: true, includeSearch: false }}
+      aria-current={isActive ? 'page' : undefined}
+      data-active={isActive || undefined}
       className={cn(
-        'flex items-center justify-between gap-2 px-3 py-2 rounded-md transition-colors',
-        isActive ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
+        'relative flex h-9 items-center justify-between gap-2 rounded-md px-3 text-sm text-sidebar-foreground transition-colors',
+        isActive ? 'bg-sidebar-accent font-medium' : 'hover:bg-sidebar-accent/70',
         className,
       )}
     >
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-2.5">
         {icon}
         <span>{label}</span>
       </span>
-      {badge !== undefined && badge > 0 && (
-        <NavBadge count={badge} onClick={badgeHref ? handleBadgeClick : undefined} />
-      )}
+      <span className="flex items-center gap-2">
+        {badge !== undefined && badge > 0 && (
+          <NavBadge count={badge} onClick={badgeHref ? handleBadgeClick : undefined} />
+        )}
+        {isActive && (
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sidebar-primary" />
+        )}
+      </span>
     </Link>
   );
 }
