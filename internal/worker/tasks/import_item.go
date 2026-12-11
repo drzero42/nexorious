@@ -16,6 +16,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -206,7 +207,7 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 			if err != nil {
 				return nil, acquireError(err)
 			}
-			if err := insertImportChange(ctx, tx, item, res); err != nil {
+			if err := jobdiff.RecordImport(ctx, tx, item.JobID, item.UserID, item.SourceTitle, res); err != nil {
 				return nil, err
 			}
 			return json.Marshal(map[string]any{

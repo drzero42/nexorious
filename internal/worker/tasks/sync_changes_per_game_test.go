@@ -9,8 +9,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/notify"
+	"github.com/drzero42/nexorious/internal/usergame"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -88,47 +93,16 @@ func TestDispatchSync_RemovedOncePerGame(t *testing.T) {
 			if aAvailable {
 				t.Fatal("the leaving edition should be marked unavailable")
 			}
-			var n int
-			if err := testDB.NewRaw(
-				`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'removed' AND title = 'Hades'`, jobID,
-			).Scan(ctx, &n); err != nil {
-				t.Fatalf("count removed: %v", err)
+			n := 0
+			for _, l := range jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved) {
+				if l.Title == "Hades" {
+					n++
+				}
 			}
 			if n != tc.wantLines {
-				t.Errorf("removed rows for Hades = %d, want %d", n, tc.wantLines)
+				t.Errorf("removed lines for Hades = %d, want %d", n, tc.wantLines)
 			}
 		})
-	}
-}
-
-// A Job records a skipped game once, whichever of its editions is recorded
-// first; another skipped game still gets its own row.
-func TestInsertSkippedChange_OncePerSetOfEditions(t *testing.T) {
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID, jobID, _ := syncCompletionFixture(t, "psn", true, 0)
-
-	a := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "psn", ExternalID: "1", Title: "Hades", Platforms: []string{"playstation-4"}})
-	b := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "psn", ExternalID: "2", Title: "Hades", Platforms: []string{"playstation-5"}})
-	c := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "psn", ExternalID: "3", Title: "Celeste", Platforms: []string{"playstation-4"}})
-	for _, id := range []string{a, b, c} {
-		setDecision(t, id, 0, true)
-	}
-
-	for _, g := range []struct{ id, title string }{{a, "Hades"}, {b, "Hades"}, {a, "Hades"}, {c, "Celeste"}} {
-		if err := tasks.InsertSkippedChange(ctx, testDB, jobID, userID, g.id, g.title); err != nil {
-			t.Fatalf("InsertSkippedChange(%s): %v", g.title, err)
-		}
-	}
-
-	var titles []string
-	if err := testDB.NewRaw(
-		`SELECT title FROM changes WHERE job_id = ? AND change_type = 'skipped' ORDER BY title`, jobID,
-	).Scan(ctx, &titles); err != nil {
-		t.Fatalf("read skipped rows: %v", err)
-	}
-	if !slices.Equal(titles, []string{"Celeste", "Hades"}) {
-		t.Errorf("skipped rows = %v, want [Celeste Hades]", titles)
 	}
 }
 
@@ -155,19 +129,18 @@ func TestSyncDiff_MergesEditionPlatforms(t *testing.T) {
 	oldPS4 := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "psn", ExternalID: "3", Title: "Old Game", Unavailable: true, Platforms: []string{"playstation-4"}})
 	egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "psn", ExternalID: "4", Title: "Old Game", Unavailable: true, Platforms: []string{"playstation-5"}})
 
-	insertChange := func(egID string, ug any, changeType, title string, offset int) {
+	write := func(egID, title string, created bool) {
 		t.Helper()
-		if _, err := testDB.ExecContext(ctx,
-			`INSERT INTO changes (id, job_id, user_id, external_game_id, user_game_id, change_type, title, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, now() + make_interval(secs => ?))`,
-			uuid.NewString(), jobID, userID, egID, ug, changeType, title, offset,
-		); err != nil {
-			t.Fatalf("insert %s change: %v", changeType, err)
+		lw := externalgame.LibraryWrite{ExternalGameID: egID, Title: title, Result: usergame.Result{UserGameID: ugID, Created: created}}
+		if err := jobdiff.RecordLibraryWrite(ctx, testDB, jobID, userID, lw, created); err != nil {
+			t.Fatalf("record %s: %v", title, err)
 		}
 	}
-	insertChange(ps4, ugID, "added", "HADES (PS4)", 0)
-	insertChange(ps5, ugID, "already_in_library", "HADES (PS5)", 1)
-	insertChange(oldPS4, nil, "removed", "Old Game", 2)
+	write(ps4, "HADES (PS4)", true)
+	write(ps5, "HADES (PS5)", false)
+	if err := jobdiff.RecordRemoved(ctx, testDB, jobID, userID, oldPS4); err != nil {
+		t.Fatalf("record removed: %v", err)
+	}
 
 	endSyncItem(t, lc, items[0], "completed")
 	runSyncEffects(t, lc)

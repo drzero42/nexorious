@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/loginlimit"
@@ -156,38 +157,32 @@ func (w *CheckPendingSyncsWorker) Work(ctx context.Context, _ *river.Job[CheckPe
 	return nil
 }
 
-// ── CleanupSyncChanges ────────────────────────────────────────────────────────
+// ── CleanupDiff ──────────────────────────────────────────────────────────────
 
-type CleanupSyncChangesArgs struct {
+type CleanupDiffArgs struct {
 	RetentionDays int `json:"retention_days"`
 }
 
-func (CleanupSyncChangesArgs) Kind() string { return "cleanup_changes" }
+// Kind is the name River stores queued jobs under; changing it would leave
+// jobs queued under the old name without a worker.
+func (CleanupDiffArgs) Kind() string { return "cleanup_changes" }
 
-type CleanupSyncChangesWorker struct {
-	river.WorkerDefaults[CleanupSyncChangesArgs]
+type CleanupDiffWorker struct {
+	river.WorkerDefaults[CleanupDiffArgs]
 	DB *bun.DB
 }
 
-func (w *CleanupSyncChangesWorker) Work(ctx context.Context, job *river.Job[CleanupSyncChangesArgs]) error {
-	CleanupSyncChanges(ctx, w.DB, job.Args.RetentionDays)
-	return nil
-}
-
-// CleanupSyncChanges deletes changes rows older than retentionDays days.
-func CleanupSyncChanges(ctx context.Context, db *bun.DB, retentionDays int) {
-	result, err := db.NewRaw(
-		`DELETE FROM changes WHERE created_at < now() - make_interval(days => ?)`,
-		retentionDays,
-	).Exec(ctx)
+// Work deletes the Diff rows older than the retention period.
+func (w *CleanupDiffWorker) Work(ctx context.Context, job *river.Job[CleanupDiffArgs]) error {
+	n, err := jobdiff.DeleteOlderThan(ctx, w.DB, job.Args.RetentionDays)
 	if err != nil {
-		slog.ErrorContext(ctx, "cleanup: failed to delete old changes", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
-		return
+		slog.ErrorContext(ctx, "cleanup: failed to delete old diff rows", logging.Cat(logging.CategoryDB), logging.KeyErr, err)
+		return nil
 	}
-	rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pq driver; count is advisory
-	if rows > 0 {
-		slog.InfoContext(ctx, "cleanup: deleted old changes", "count", rows)
+	if n > 0 {
+		slog.InfoContext(ctx, "cleanup: deleted old diff rows", "count", n)
 	}
+	return nil
 }
 
 // ── BuildPeriodicJobs ─────────────────────────────────────────────────────────
@@ -214,7 +209,7 @@ func MaintenanceJobKinds() []string {
 		CleanupUnreferencedGamesArgs{}.Kind(),
 		CleanupExpiredSessionsArgs{}.Kind(),
 		CheckPendingSyncsArgs{}.Kind(),
-		CleanupSyncChangesArgs{}.Kind(),
+		CleanupDiffArgs{}.Kind(),
 		joblifecycle.RecoveryArgs{}.Kind(),
 	}
 }
@@ -265,7 +260,7 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 		river.NewPeriodicJob(
 			mustCron("0 2 * * *"),
 			func() (river.JobArgs, *river.InsertOpts) {
-				return CleanupSyncChangesArgs{RetentionDays: cfg.SyncHistoryRetentionDays}, nil
+				return CleanupDiffArgs{RetentionDays: cfg.SyncHistoryRetentionDays}, nil
 			},
 			&river.PeriodicJobOpts{RunOnStart: false},
 		),

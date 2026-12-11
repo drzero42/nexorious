@@ -22,12 +22,12 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/usergame"
-	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 type syncConfigItem struct {
@@ -865,7 +865,7 @@ func skipEditions(ctx context.Context, tx bun.Tx, userID, id, jobID string, only
 		if it.ExternalGameID != id {
 			continue
 		}
-		if err := tasks.InsertSkippedChange(ctx, tx, jobID, userID, id, set.Game().Title); err != nil {
+		if err := jobdiff.RecordSkipped(ctx, tx, jobID, userID, id, set.Game().Title); err != nil {
 			return nil, err
 		}
 	}

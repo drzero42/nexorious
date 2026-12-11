@@ -61,6 +61,10 @@ What follows from a Job being completed or failed, or coming to wait on the user
 **Retry**:
 Handing a Job's failed items back to a worker. Retrying reopens a completed Job until its next Completion. A failed or cancelled Job cannot be retried.
 
+**Diff**:
+The record of what a Job did: what it wrote to the library and what it saw in the storefront. It lists each game once (ADR 0007).
+_Avoid_: changes (the table), changelog (the app's release notes)
+
 ## Storefront sync
 
 **Sync**:

@@ -7,12 +7,15 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -140,8 +143,8 @@ func TestSkip_NoOpenItem_SetsOnlyTheFlags(t *testing.T) {
 	if s := f.itemStatus(ids[1]); s != "pending" {
 		t.Errorf("another game's item: want pending, got %s", s)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes`); n != 0 {
-		t.Errorf("changes: want 0, got %d", n)
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, job.ID)); len(d) != 0 {
+		t.Errorf("diff lines: want none, got %v", d)
 	}
 	if s := f.str(`SELECT status FROM jobs WHERE id = ?`, job.ID); s != "processing" {
 		t.Errorf("job: want processing, got %s", s)
@@ -174,11 +177,12 @@ func TestSkip_PendingItem_CancelsItsRiverJob(t *testing.T) {
 			t.Errorf("River job %d: want cancelled, got %s", rid, s)
 		}
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'skipped' AND external_game_id = 'eg'`, job.ID); n != 1 {
-		t.Errorf("the game's skipped row: want 1, got %d", n)
+	// One skipped line, the game's: the other edition gets none.
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, job.ID)); !slices.Equal(d, []string{"Spider-Man"}) {
+		t.Errorf("diff lines: want the game's skipped line alone, got %v", d)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM changes WHERE external_game_id = 'ed'`); n != 0 {
-		t.Errorf("the other edition's changes: want 0, got %d", n)
+	if d := jdtest.Titles(jdtest.Lines(t, testDB, job.ID, enum.ChangeSkipped)); len(d) != 1 {
+		t.Errorf("skipped lines: want 1, got %v", d)
 	}
 	if s := f.str(`SELECT status FROM jobs WHERE id = ?`, job.ID); s != "completed" {
 		t.Errorf("job: want completed, got %s", s)

@@ -9,15 +9,14 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -137,7 +136,7 @@ func upsertGame(ctx context.Context, db *bun.DB, e ExternalGameEntry, p Dispatch
 			return nil
 		}
 		// A dispatch run again sees the same skipped games: one row per Job.
-		return InsertSkippedChange(ctx, tx, p.JobID, p.UserID, egID, e.Title)
+		return jobdiff.RecordSkipped(ctx, tx, p.JobID, p.UserID, egID, e.Title)
 	})
 	return egID, isSkipped, err
 }
@@ -340,12 +339,10 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 			continue
 		}
 		// One transaction per game (#1329): the share lock on the Job row
-		// first (the changes insert would take one through its foreign key
-		// anyway), then the game, and the 'removed' row only when this run
-		// changed it, so a second run writes nothing twice. A game is listed
-		// as removed once, by the sync that takes its last available edition
-		// away (#1443): no row while another game that counts as the same game
-		// is still available.
+		// first (the Diff's insert would take one through its foreign key
+		// anyway), then the game, and the 'removed' line only when this run
+		// changed it, so a second run writes nothing twice. jobdiff decides
+		// whether the game is listed as removed (#1443).
 		err := w.DB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 			if err := shareLockActiveJob(ctx, tx, p.JobID); err != nil {
 				return err
@@ -354,19 +351,7 @@ func (w *DispatchSyncWorker) sweep(ctx context.Context, p DispatchSyncArgs, fetc
 			if err != nil || !changed {
 				return err
 			}
-			if _, err := tx.NewRaw(
-				`INSERT INTO changes (id, job_id, user_id, external_game_id, change_type, title, created_at)
-				 SELECT ?, ?, ?, eg.id, ?, eg.title, now()
-				   FROM external_games eg
-				  WHERE eg.id = ?
-				    AND NOT EXISTS (
-				      SELECT 1 FROM external_games o
-				       WHERE o.id <> eg.id AND o.is_available AND `+externalgame.SameGame("o", "eg")+`)`,
-				uuid.NewString(), p.JobID, p.UserID, enum.ChangeRemoved, eg.ID,
-			).Exec(ctx); err != nil {
-				return fmt.Errorf("insert sync_change (removed): %w", err)
-			}
-			return nil
+			return jobdiff.RecordRemoved(ctx, tx, p.JobID, p.UserID, eg.ID)
 		})
 		if errors.Is(err, errSyncStopped) {
 			return
@@ -625,7 +610,7 @@ func (w *IGDBMatchWorker) completeSameTitleReviews(ctx context.Context, item *mo
 				if err != nil || !wrote {
 					return err // not written (no platform rows): completed without diff rows
 				}
-				return InsertLibraryWriteChanges(ctx, sp, job.ID, job.UserID, lw, lw.Result.Created)
+				return jobdiff.RecordLibraryWrite(ctx, sp, job.ID, job.UserID, lw, lw.Result.Created)
 			})
 			switch {
 			case err == nil:
@@ -767,7 +752,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 				}
 				return nil, err
 			}
-			return nil, InsertLibraryWriteChanges(ctx, tx, item.JobID, item.UserID, lw, lw.Result.Created)
+			return nil, jobdiff.RecordLibraryWrite(ctx, tx, item.JobID, item.UserID, lw, lw.Result.Created)
 		},
 	})
 	switch {
@@ -800,7 +785,7 @@ func (w *UserGameWorker) endSkipped(ctx context.Context, rj *river.Job[UserGameA
 		Status: models.JobItemStatusSkipped,
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
 			// The dispatch may have written it for this Job: one row per Job.
-			return nil, InsertSkippedChange(ctx, tx, item.JobID, item.UserID, eg.ID, eg.Title)
+			return nil, jobdiff.RecordSkipped(ctx, tx, item.JobID, item.UserID, eg.ID, eg.Title)
 		},
 	}))
 }

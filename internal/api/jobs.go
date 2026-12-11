@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -376,112 +377,29 @@ func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 	})
 }
 
-// syncChangeItem is a summary of a changes row for the recent jobs endpoint.
-// UserGameID is populated for changes that resulted in a library entry (added,
-// updated, status_changed, already_in_library); the frontend renders the title
-// as a link to /games/$id when present and as plain text otherwise.
-type syncChangeItem struct {
-	Title      string                `bun:"title"        json:"title"`
-	UserGameID *string               `bun:"user_game_id" json:"user_game_id,omitempty"`
-	OldStatus  *enum.OwnershipStatus `bun:"old_status"   json:"old_status,omitempty"`
-	NewStatus  *enum.OwnershipStatus `bun:"new_status"   json:"new_status,omitempty"`
+// diffLineItem is one line of a Job's Diff for the recent jobs endpoint.
+// UserGameID is populated for a line of a library entry (added, updated,
+// status_changed, already_in_library); the frontend renders the title as a
+// link to /games/$id when present and as plain text otherwise.
+type diffLineItem struct {
+	Title      string                `json:"title"`
+	UserGameID *string               `json:"user_game_id,omitempty"`
+	OldStatus  *enum.OwnershipStatus `json:"old_status,omitempty"`
+	NewStatus  *enum.OwnershipStatus `json:"new_status,omitempty"`
 }
 
-// changeRow is a changes row as HandleRecentJobs reads it. GameTitle is the
-// title of the library entry user_game_id points to, when it still exists.
-type changeRow struct {
-	ChangeType enum.ChangeType       `bun:"change_type"`
-	Title      string                `bun:"title"`
-	GameTitle  *string               `bun:"game_title"`
-	UserGameID *string               `bun:"user_game_id"`
-	OldStatus  *enum.OwnershipStatus `bun:"old_status"`
-	NewStatus  *enum.OwnershipStatus `bun:"new_status"`
+// diffLists are a Job's Diff lines, one list per heading of the UI.
+type diffLists struct {
+	added, updated, removed, statusChanged, skipped, alreadyInLibrary []diffLineItem
 }
 
-// changeLists are a Job's change lists, one per heading of the UI.
-type changeLists struct {
-	added, updated, removed, statusChanged, skipped, alreadyInLibrary []syncChangeItem
-}
-
-// libraryEntryLine is one line of a sync's library lists: every added,
-// status_changed and already_in_library row of one library entry (#1443).
-type libraryEntryLine struct {
-	userGameID           string
-	title                string
-	added, statusChanged bool
-	oldStatus, newStatus *enum.OwnershipStatus
-}
-
-// maxOwnership returns whichever of cur and s ranks higher.
-func maxOwnership(cur, s *enum.OwnershipStatus) *enum.OwnershipStatus {
-	if s == nil {
-		return cur
+// groupLines sorts a Job's Diff lines, in order, into its lists.
+func groupLines(lines []jobdiff.Line) diffLists {
+	l := diffLists{
+		added: []diffLineItem{}, updated: []diffLineItem{}, removed: []diffLineItem{},
+		statusChanged: []diffLineItem{}, skipped: []diffLineItem{}, alreadyInLibrary: []diffLineItem{},
 	}
-	if cur == nil || s.Rank() > cur.Rank() {
-		return s
-	}
-	return cur
-}
-
-// listChanges sorts a Job's changes rows, in order, into its change lists.
-//
-// For a sync Job (bySyncGame) each list shows a game once (ADR 0007, #1443).
-// The library lists (added, status changed, already in library) have one line
-// per library entry: the rows are grouped by user_game_id, the entry is listed
-// in the first list that applies of added, status changed and already in
-// library, shows the library entry's title, and a status change shows the
-// highest old → the highest new ownership of its rows. A row whose
-// user_game_id is NULL (its library entry was deleted) is its own line under
-// its own title. Removed and skipped rows are one per game when written, so
-// they are listed as they are. Other Jobs list one line per row.
-func listChanges(rows []changeRow, bySyncGame bool) changeLists {
-	l := changeLists{
-		added: []syncChangeItem{}, updated: []syncChangeItem{}, removed: []syncChangeItem{},
-		statusChanged: []syncChangeItem{}, skipped: []syncChangeItem{}, alreadyInLibrary: []syncChangeItem{},
-	}
-
-	// order keeps the lines in the order of their first row: a line is either
-	// a row listed as it is (item) or a library entry (entry).
-	type line struct {
-		changeType enum.ChangeType
-		item       syncChangeItem
-		entry      *libraryEntryLine
-	}
-	var order []line
-	entries := map[string]*libraryEntryLine{}
-	for _, r := range rows {
-		if bySyncGame && r.ChangeType.IsLibraryEntry() && r.UserGameID != nil {
-			e, ok := entries[*r.UserGameID]
-			if !ok {
-				title := r.Title
-				if r.GameTitle != nil {
-					title = *r.GameTitle
-				}
-				e = &libraryEntryLine{userGameID: *r.UserGameID, title: title}
-				entries[*r.UserGameID] = e
-				order = append(order, line{entry: e})
-			}
-			switch r.ChangeType {
-			case enum.ChangeAdded:
-				e.added = true
-			case enum.ChangeStatusChanged:
-				e.statusChanged = true
-				e.oldStatus = maxOwnership(e.oldStatus, r.OldStatus)
-				e.newStatus = maxOwnership(e.newStatus, r.NewStatus)
-			}
-			continue
-		}
-		item := syncChangeItem{Title: r.Title}
-		switch r.ChangeType {
-		case enum.ChangeAdded, enum.ChangeUpdated, enum.ChangeAlreadyInLibrary:
-			item.UserGameID = r.UserGameID
-		case enum.ChangeStatusChanged:
-			item.UserGameID, item.OldStatus, item.NewStatus = r.UserGameID, r.OldStatus, r.NewStatus
-		}
-		order = append(order, line{changeType: r.ChangeType, item: item})
-	}
-
-	lists := map[enum.ChangeType]*[]syncChangeItem{
+	lists := map[enum.ChangeType]*[]diffLineItem{
 		enum.ChangeAdded:            &l.added,
 		enum.ChangeUpdated:          &l.updated,
 		enum.ChangeRemoved:          &l.removed,
@@ -489,23 +407,11 @@ func listChanges(rows []changeRow, bySyncGame bool) changeLists {
 		enum.ChangeSkipped:          &l.skipped,
 		enum.ChangeAlreadyInLibrary: &l.alreadyInLibrary,
 	}
-	for _, ln := range order {
-		changeType, item := ln.changeType, ln.item
-		if e := ln.entry; e != nil {
-			id := e.userGameID
-			item = syncChangeItem{Title: e.title, UserGameID: &id}
-			switch {
-			case e.added:
-				changeType = enum.ChangeAdded
-			case e.statusChanged:
-				changeType = enum.ChangeStatusChanged
-				item.OldStatus, item.NewStatus = e.oldStatus, e.newStatus
-			default:
-				changeType = enum.ChangeAlreadyInLibrary
-			}
-		}
-		if list, ok := lists[changeType]; ok {
-			*list = append(*list, item)
+	for _, ln := range lines {
+		if list, ok := lists[ln.List]; ok {
+			*list = append(*list, diffLineItem{
+				Title: ln.Title, UserGameID: ln.UserGameID, OldStatus: ln.OldStatus, NewStatus: ln.NewStatus,
+			})
 		}
 	}
 	return l
@@ -567,18 +473,18 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 		jobs = []models.Job{}
 	}
 
-	type jobWithChanges struct {
+	type jobWithDiff struct {
 		models.Job
-		Progress              map[string]any   `json:"progress"`
-		AddedItems            []syncChangeItem `json:"added_items"`
-		UpdatedItems          []syncChangeItem `json:"updated_items"`
-		RemovedItems          []syncChangeItem `json:"removed_items"`
-		StatusChangedItems    []syncChangeItem `json:"status_changed_items"`
-		SkippedItems          []syncChangeItem `json:"skipped_items"`
-		AlreadyInLibraryItems []syncChangeItem `json:"already_in_library_items"`
+		Progress              map[string]any `json:"progress"`
+		AddedItems            []diffLineItem `json:"added_items"`
+		UpdatedItems          []diffLineItem `json:"updated_items"`
+		RemovedItems          []diffLineItem `json:"removed_items"`
+		StatusChangedItems    []diffLineItem `json:"status_changed_items"`
+		SkippedItems          []diffLineItem `json:"skipped_items"`
+		AlreadyInLibraryItems []diffLineItem `json:"already_in_library_items"`
 	}
 
-	result := make([]jobWithChanges, 0, len(jobs))
+	result := make([]jobWithDiff, 0, len(jobs))
 	for _, j := range jobs {
 		jctx := logging.WithJobID(ctx, j.ID)
 		progress, err := h.jobItemCounts(jctx, j.ID)
@@ -587,22 +493,14 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 			progress = itemProgress(nil)
 		}
 
-		var allChanges []changeRow
-		if err := h.db.NewRaw(`
-			SELECT c.change_type, c.title, g.title AS game_title, c.user_game_id, c.old_status, c.new_status
-			FROM changes c
-			LEFT JOIN user_games ug ON ug.id = c.user_game_id
-			LEFT JOIN games g ON g.id = ug.game_id
-			WHERE c.job_id = ?
-			ORDER BY c.created_at, c.id`,
-			j.ID,
-		).Scan(jctx, &allChanges); err != nil {
-			warnDBError(jctx, "recent jobs: query changes", err)
-			allChanges = nil
+		lines, err := jobdiff.Lines(jctx, h.db, j.ID)
+		if err != nil {
+			warnDBError(jctx, "recent jobs: read diff", err)
+			lines = nil
 		}
-		lists := listChanges(allChanges, j.JobType == models.JobTypeSync)
+		lists := groupLines(lines)
 
-		result = append(result, jobWithChanges{
+		result = append(result, jobWithDiff{
 			Job:                   j,
 			Progress:              progress,
 			AddedItems:            lists.added,

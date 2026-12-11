@@ -1,8 +1,9 @@
 // Package repotest holds helpers for the guard tests that check a rule across
 // the repository: finding the go toolchain and the module root, checking that
-// only tests import a package (OnlyTestsImport), scanning Go source for writes
-// to a table (WriteScanner), and reading the SPA's English translation
-// catalogs. Only tests import it.
+// only tests import a package (OnlyTestsImport) and that a package does not
+// link others (DoesNotLink), scanning Go source for writes to a table
+// (WriteScanner) and for string literals (StringLiterals), and reading the
+// SPA's English translation catalogs. Only tests import it.
 package repotest
 
 import (
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -67,6 +69,25 @@ func OnlyTestsImport(t *testing.T, importPath string) {
 	}
 	if listed < 20 {
 		t.Fatalf("listed only %d packages; go list output looks wrong:\n%s", listed, out)
+	}
+}
+
+// DoesNotLink fails the test for each package pkg links, directly or through
+// another package, that is one of banned or below one of them. pkg and banned
+// are paths inside the module, such as "internal/api".
+func DoesNotLink(t *testing.T, pkg string, banned ...string) {
+	t.Helper()
+	module := strings.TrimSpace(GoList(t, "-m"))
+	deps := strings.Fields(GoList(t, "-deps", "-f", "{{.ImportPath}}", module+"/"+pkg))
+	if !slices.Contains(deps, module+"/"+pkg) {
+		t.Fatalf("go list -deps lacks %s itself; its output looks wrong:\n%s", pkg, strings.Join(deps, "\n"))
+	}
+	for _, dep := range deps {
+		for _, b := range banned {
+			if full := module + "/" + b; dep == full || strings.HasPrefix(dep, full+"/") {
+				t.Errorf("%s links %s", pkg, dep)
+			}
+		}
 	}
 }
 

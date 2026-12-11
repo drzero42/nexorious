@@ -19,7 +19,9 @@ import (
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
@@ -539,7 +541,7 @@ func TestDispatchSync_Steam_SkippedGameExcluded(t *testing.T) {
 	).Exec(ctx)
 
 	// Pre-insert CS2 as skipped.
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "730", Title: "Counter-Strike 2", Skipped: true})
+	egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "730", Title: "Counter-Strike 2", Skipped: true})
 
 	fakeAdapter := &fakeStorefrontAdapter{batches: [][]tasks.ExternalGameEntry{
 		{
@@ -567,22 +569,10 @@ func TestDispatchSync_Steam_SkippedGameExcluded(t *testing.T) {
 		t.Error("expected no job_item for skipped CS2")
 	}
 
-	// The pre-skipped CS2 must produce a changes('skipped') row.
-	var sc struct {
-		ChangeType string `bun:"change_type"`
-		Title      string `bun:"title"`
-	}
-	if err := testDB.NewRaw(
-		`SELECT change_type, title FROM changes WHERE job_id = ? AND external_game_id = ?`,
-		jobID, egID,
-	).Scan(ctx, &sc); err != nil {
-		t.Fatalf("scan change for skipped game: %v", err)
-	}
-	if sc.ChangeType != "skipped" {
-		t.Errorf("change_type: want 'skipped', got %q", sc.ChangeType)
-	}
-	if sc.Title != "Counter-Strike 2" {
-		t.Errorf("title: want 'Counter-Strike 2', got %q", sc.Title)
+	// The pre-skipped CS2 must be listed as skipped.
+	skipped := jdtest.Lines(t, testDB, jobID, enum.ChangeSkipped)
+	if len(skipped) != 1 || skipped[0].Title != "Counter-Strike 2" {
+		t.Errorf("skipped lines = %+v, want one for Counter-Strike 2", skipped)
 	}
 }
 
@@ -981,19 +971,8 @@ func TestDispatchSync_RemovedGames_WritesSyncChange(t *testing.T) {
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(fakeAdapter), LC: newTestLC(t)}
 	_ = w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"}))
 
-	var changeCount int
-	_ = testDB.NewRaw(
-		`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'removed'`, jobID,
-	).Scan(ctx, &changeCount)
-	if changeCount != 1 {
-		t.Errorf("expected 1 removed change, got %d", changeCount)
-	}
-	var changeTitle string
-	_ = testDB.NewRaw(
-		`SELECT title FROM changes WHERE job_id = ? AND change_type = 'removed'`, jobID,
-	).Scan(ctx, &changeTitle)
-	if changeTitle != "Old Game" {
-		t.Errorf("change title: want 'Old Game', got %q", changeTitle)
+	if removed := jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved); len(removed) != 1 || removed[0].Title != "Old Game" {
+		t.Errorf("removed lines = %+v, want one for Old Game", removed)
 	}
 }
 
@@ -1089,12 +1068,8 @@ func TestDispatchSync_HumbleBundleRunsNoSweep(t *testing.T) {
 	if !available {
 		t.Error("a game the sync did not see was marked unavailable")
 	}
-	var removed int
-	if err := testDB.NewRaw(`SELECT count(*) FROM changes WHERE job_id = ? AND change_type = 'removed'`, jobID).Scan(ctx, &removed); err != nil {
-		t.Fatal(err)
-	}
-	if removed != 0 {
-		t.Errorf("%d removed changes, want 0", removed)
+	if removed := len(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); removed != 0 {
+		t.Errorf("%d removed lines, want 0", removed)
 	}
 	var platforms []string
 	if err := testDB.NewRaw(
@@ -1169,12 +1144,8 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 	if stillAvailable != 2 {
 		t.Errorf("expected both games still available, got %d", stillAvailable)
 	}
-	var removed int
-	_ = testDB.NewRaw(
-		`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'removed'`, jobID,
-	).Scan(ctx, &removed)
-	if removed != 0 {
-		t.Errorf("expected no removed changes, got %d", removed)
+	if removed := len(jdtest.Lines(t, testDB, jobID, enum.ChangeRemoved)); removed != 0 {
+		t.Errorf("expected no removed lines, got %d", removed)
 	}
 	var lastSynced *time.Time
 	_ = testDB.NewRaw(
@@ -1420,13 +1391,9 @@ func TestUserGameWorker_CreatesUserGameAndSyncChange(t *testing.T) {
 	if ugpHours == nil || *ugpHours != 42.5 {
 		t.Errorf("hours_played: want 42.5, got %v", ugpHours)
 	}
-	// changes: added.
-	var changeCount int
-	_ = testDB.NewRaw(
-		`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'added'`, jobID,
-	).Scan(ctx, &changeCount)
-	if changeCount != 1 {
-		t.Errorf("expected 1 added change, got %d", changeCount)
+	// Diff: added.
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 1 {
+		t.Errorf("expected 1 added line, got %d", n)
 	}
 	// item status: completed.
 	var status string
@@ -1502,11 +1469,9 @@ func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 	if resultHours != 20.0 {
 		t.Errorf("hours_played should update to higher value: want 20.0, got %v", resultHours)
 	}
-	// No change row: game already existed (not a new addition).
-	var changeCount int
-	_ = testDB.NewRaw(`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'added'`, jobID).Scan(ctx, &changeCount)
-	if changeCount != 0 {
-		t.Errorf("expected 0 added changes (game pre-existed), got %d", changeCount)
+	// No added line: game already existed (not a new addition).
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 0 {
+		t.Errorf("expected 0 added lines (game pre-existed), got %d", n)
 	}
 }
 
@@ -1555,22 +1520,15 @@ func TestUserGameWorker_StatusChangedSyncChange(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	var sc struct {
-		ChangeType string  `bun:"change_type"`
-		OldStatus  *string `bun:"old_status"`
-		NewStatus  *string `bun:"new_status"`
+	lines := jdtest.Lines(t, testDB, jobID)
+	if len(lines) != 1 || lines[0].List != enum.ChangeStatusChanged {
+		t.Fatalf("diff lines = %+v, want one status changed line", lines)
 	}
-	_ = testDB.NewRaw(
-		`SELECT change_type, old_status, new_status FROM changes WHERE job_id = ?`, jobID,
-	).Scan(ctx, &sc)
-	if sc.ChangeType != "status_changed" {
-		t.Errorf("change_type: want 'status_changed', got %q", sc.ChangeType)
+	if sc := lines[0]; sc.OldStatus == nil || *sc.OldStatus != enum.OwnershipSubscription {
+		t.Errorf("old status: want 'subscription', got %v", sc.OldStatus)
 	}
-	if sc.OldStatus == nil || *sc.OldStatus != "subscription" {
-		t.Errorf("old_status: want 'subscription', got %v", sc.OldStatus)
-	}
-	if sc.NewStatus == nil || *sc.NewStatus != "owned" {
-		t.Errorf("new_status: want 'owned', got %v", sc.NewStatus)
+	if sc := lines[0]; sc.NewStatus == nil || *sc.NewStatus != enum.OwnershipOwned {
+		t.Errorf("new status: want 'owned', got %v", sc.NewStatus)
 	}
 }
 
@@ -1689,10 +1647,8 @@ func TestDispatchSync_AmazonGames_FailureChangesNoGames(t *testing.T) {
 			if !available {
 				t.Error("an owned game was marked unavailable by a failed sync")
 			}
-			var changes int
-			_ = testDB.NewRaw(`SELECT COUNT(*) FROM changes WHERE job_id = ?`, jobID).Scan(ctx, &changes)
-			if changes != 0 {
-				t.Errorf("a failed sync wrote %d changes", changes)
+			if n := len(jdtest.Lines(t, testDB, jobID)); n != 0 {
+				t.Errorf("a failed sync wrote %d diff lines", n)
 			}
 		})
 	}
@@ -2083,22 +2039,12 @@ func TestUserGameWorker_AlreadyInLibrary_WritesSyncChange(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Must have exactly one already_in_library change row.
-	var alreadyCount int
-	_ = testDB.NewRaw(
-		`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'already_in_library'`, jobID,
-	).Scan(ctx, &alreadyCount)
-	if alreadyCount != 1 {
-		t.Errorf("expected 1 already_in_library change, got %d", alreadyCount)
+	// Must have exactly one already in library line, and no added line.
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAlreadyInLibrary)); n != 1 {
+		t.Errorf("expected 1 already_in_library line, got %d", n)
 	}
-
-	// Must have zero 'added' rows.
-	var addedCount int
-	_ = testDB.NewRaw(
-		`SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'added'`, jobID,
-	).Scan(ctx, &addedCount)
-	if addedCount != 0 {
-		t.Errorf("expected 0 added changes, got %d", addedCount)
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 0 {
+		t.Errorf("expected 0 added lines, got %d", n)
 	}
 }
 
@@ -2128,21 +2074,10 @@ func TestUserGameWorker_WorkerAutoSkip_WritesSyncChange(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// changes('skipped') must exist with the correct title.
-	var sc struct {
-		ChangeType string `bun:"change_type"`
-		Title      string `bun:"title"`
-	}
-	if err := testDB.NewRaw(
-		`SELECT change_type, title FROM changes WHERE job_id = ?`, jobID,
-	).Scan(ctx, &sc); err != nil {
-		t.Fatalf("scan change: %v", err)
-	}
-	if sc.ChangeType != "skipped" {
-		t.Errorf("change_type: want 'skipped', got %q", sc.ChangeType)
-	}
-	if sc.Title != "Skipped Game" {
-		t.Errorf("title: want 'Skipped Game', got %q", sc.Title)
+	// A skipped line must exist with the correct title.
+	lines := jdtest.Lines(t, testDB, jobID)
+	if len(lines) != 1 || lines[0].List != enum.ChangeSkipped || lines[0].Title != "Skipped Game" {
+		t.Errorf("diff lines = %+v, want one skipped line for Skipped Game", lines)
 	}
 }
 

@@ -19,7 +19,9 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/testdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -533,8 +535,8 @@ func TestSync_OneEditionMatchesConfidently_SettlesTheOther(t *testing.T) {
 	if n := ugCountFor(t, userID, 500); n != 1 {
 		t.Errorf("user games on 500 = %d, want 1", n)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM changes WHERE job_id = ? AND change_type = 'added'`, jobID); n != 1 {
-		t.Errorf("'added' rows = %d, want 1", n)
+	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 1 {
+		t.Errorf("added lines = %d, want 1", n)
 	}
 	if got := edJobStatus(t, jobID); got != models.JobStatusCompleted {
 		t.Errorf("job = %q, want completed", got)

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -17,6 +16,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -204,7 +204,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 			if err != nil {
 				return nil, acquireError(err)
 			}
-			if err := insertImportChange(ctx, tx, item, res); err != nil {
+			if err := jobdiff.RecordImport(ctx, tx, item.JobID, item.UserID, item.SourceTitle, res); err != nil {
 				return nil, err
 			}
 			return json.Marshal(map[string]any{
@@ -213,35 +213,6 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 		},
 	})
 	return endImportItem(ctx, w.LC, job.JobRow, item.ID, err)
-}
-
-// importChangeType is the changes row's change_type for an Acquire result.
-func importChangeType(res usergame.Result) enum.ChangeType {
-	if res.Created {
-		return enum.ChangeAdded
-	}
-	for _, ch := range res.PlatformChanges {
-		if ch.Created {
-			return enum.ChangeUpdated
-		}
-	}
-	if res.TagsAdded > 0 {
-		return enum.ChangeUpdated
-	}
-	return enum.ChangeAlreadyInLibrary
-}
-
-// insertImportChange writes the changes row an import item records for its
-// Acquire result, in the item's completion transaction.
-func insertImportChange(ctx context.Context, tx bun.Tx, item *models.JobItem, res usergame.Result) error {
-	if _, err := tx.NewRaw(
-		`INSERT INTO changes (id, job_id, user_id, external_game_id, user_game_id, change_type, title, created_at)
-		 VALUES (?, ?, ?, NULL, ?, ?, ?, now())`,
-		uuid.NewString(), item.JobID, item.UserID, res.UserGameID, importChangeType(res), item.SourceTitle,
-	).Exec(ctx); err != nil {
-		return fmt.Errorf("insert change: %w", err)
-	}
-	return nil
 }
 
 // errAcquire marks an Acquire error that will not go away by trying again.
