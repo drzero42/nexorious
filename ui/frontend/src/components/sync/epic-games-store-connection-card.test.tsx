@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor, within } from '@/test/test-utils';
 import { EpicGamesStoreConnectionCard } from './epic-games-store-connection-card';
 import * as hooks from '@/hooks';
+import { cardProps } from '@/test/connection-card-props';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -24,8 +25,6 @@ function stubDisconnect(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   return mutateAsync;
 }
 
-const notConnected = { connected: false, credentialsError: false, disabled: false };
-
 describe('EpicGamesStoreConnectionCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -33,7 +32,7 @@ describe('EpicGamesStoreConnectionCard', () => {
   });
 
   it('asks for the authorization code, with the playtime note', async () => {
-    render(<EpicGamesStoreConnectionCard {...notConnected} />);
+    render(<EpicGamesStoreConnectionCard {...cardProps()} />);
 
     expect(await screen.findByText('Epic Games Store Connection')).toBeInTheDocument();
     expect(screen.getByLabelText('Authorization Code')).toBeInTheDocument();
@@ -44,7 +43,9 @@ describe('EpicGamesStoreConnectionCard', () => {
   });
 
   it('shows the account, the playtime note and Disconnect when connected', async () => {
-    render(<EpicGamesStoreConnectionCard {...notConnected} connected account="EpicUser123" />);
+    render(
+      <EpicGamesStoreConnectionCard {...cardProps({ connected: true, account: 'EpicUser123' })} />,
+    );
 
     expect(screen.getByText(/Connected as EpicUser123/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
@@ -54,7 +55,7 @@ describe('EpicGamesStoreConnectionCard', () => {
   });
 
   it('explains a disabled store without naming the backend env var', () => {
-    render(<EpicGamesStoreConnectionCard {...notConnected} disabled />);
+    render(<EpicGamesStoreConnectionCard {...cardProps({ disabled: true })} />);
 
     expect(screen.getByText(/sync is disabled on this server/i)).toBeInTheDocument();
     expect(screen.getByText(/contact your administrator/i)).toBeInTheDocument();
@@ -72,10 +73,7 @@ describe('EpicGamesStoreConnectionCard', () => {
     (credentialsError) => {
       render(
         <EpicGamesStoreConnectionCard
-          connected
-          credentialsError={credentialsError}
-          disabled
-          account=""
+          {...cardProps({ connected: true, credentialsError, disabled: true, account: '' })}
         />,
       );
       expect(screen.getByText(/sync is disabled on this server/i)).toBeInTheDocument();
@@ -86,7 +84,7 @@ describe('EpicGamesStoreConnectionCard', () => {
 
   it('requires a code', async () => {
     const connect = stubConnect();
-    render(<EpicGamesStoreConnectionCard {...notConnected} />);
+    render(<EpicGamesStoreConnectionCard {...cardProps()} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Connect Epic Games Store' }));
     expect(await screen.findByText('Authorization code is required')).toBeInTheDocument();
@@ -95,7 +93,7 @@ describe('EpicGamesStoreConnectionCard', () => {
 
   it('connects with the trimmed code and clears the form', async () => {
     const connect = stubConnect();
-    render(<EpicGamesStoreConnectionCard {...notConnected} />);
+    render(<EpicGamesStoreConnectionCard {...cardProps()} />);
 
     const input = screen.getByLabelText('Authorization Code');
     await userEvent.type(input, '  abc123  ');
@@ -107,7 +105,7 @@ describe('EpicGamesStoreConnectionCard', () => {
 
   it('shows a connect error on the code field and keeps what was typed', async () => {
     stubConnect(vi.fn().mockRejectedValue(new Error('Code expired')));
-    render(<EpicGamesStoreConnectionCard {...notConnected} />);
+    render(<EpicGamesStoreConnectionCard {...cardProps()} />);
 
     const input = screen.getByLabelText('Authorization Code');
     await userEvent.type(input, 'old');
@@ -119,7 +117,7 @@ describe('EpicGamesStoreConnectionCard', () => {
 
   it('disconnects only once the confirmation is accepted', async () => {
     const disconnect = stubDisconnect();
-    render(<EpicGamesStoreConnectionCard {...notConnected} connected account="X" />);
+    render(<EpicGamesStoreConnectionCard {...cardProps({ connected: true, account: 'X' })} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     const dialog = await screen.findByRole('alertdialog');

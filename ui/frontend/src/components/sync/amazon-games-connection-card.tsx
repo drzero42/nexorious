@@ -19,7 +19,6 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
-  connectionState,
   helpMarkup,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -38,23 +37,19 @@ type AmazonRedirectForm = z.infer<typeof amazonRedirectSchema>;
 // Placeholder showing the address's shape, not words.
 const REDIRECT_URL_EXAMPLE = 'amazon.com/?…authorization_code=…';
 
-export function AmazonGamesConnectionCard({
-  connected,
-  credentialsError,
-  disabled,
-  account,
-}: ConnectionCardProps) {
+export function AmazonGamesConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const startMutation = useStartAmazonGamesLogin();
   const connectMutation = useConnectAmazonGames();
   const {
     name: service,
     connect,
-    disconnect: handleDisconnect,
+    disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.AMAZON_GAMES);
   // A store this server cannot sync (no nile) shows a notice instead.
-  const { status, showForm } = connectionState({ connected, credentialsError, disabled });
+  const { status, showForm } = state;
+  const signInError = status === 'signInError';
   const [login, setLogin] = useState<AmazonGamesLoginResponse | null>(null);
 
   const {
@@ -98,23 +93,18 @@ export function AmazonGamesConnectionCard({
     <Alert>
       <Info className="h-4 w-4" />
       <AlertDescription>
-        <Trans
-          t={t}
-          i18nKey="connection.noPlaytime"
-          values={{ service: service }}
-          components={markup}
-        />
+        <Trans t={t} i18nKey="connection.noPlaytime" values={{ service }} components={markup} />
       </AlertDescription>
     </Alert>
   );
 
   // Offered wherever a sign-in is stored: connected, rejected, or with nile
   // missing from the server.
-  const disconnect = (
+  const disconnectButton = (
     <DisconnectDialog
       serviceLabel={service}
       isDisconnecting={isDisconnecting}
-      onDisconnect={handleDisconnect}
+      onDisconnect={disconnect}
     />
   );
 
@@ -122,10 +112,10 @@ export function AmazonGamesConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: service })
+              ? t('connection.connectedDescription', { service })
               : t('cards.amazon.connectDescription')}
           </CardDescription>
         </div>
@@ -135,19 +125,19 @@ export function AmazonGamesConnectionCard({
           <div className="space-y-4">
             <Alert>
               <Info className="h-4 w-4" />
-              <AlertDescription>{t('connection.disabled', { service: service })}</AlertDescription>
+              <AlertDescription>{t('connection.disabled', { service })}</AlertDescription>
             </Alert>
-            {connected && disconnect}
+            {connected && disconnectButton}
           </div>
         ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}
-            {disconnect}
+            {disconnectButton}
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
                 title={t('cards.amazon.signInInvalid')}
                 description={t('cards.amazon.signInAgainDescription')}
@@ -163,7 +153,7 @@ export function AmazonGamesConnectionCard({
                 disabled={startMutation.isPending}
               >
                 {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {credentialsError ? t('cards.amazon.signInAgain') : t('cards.amazon.signIn')}
+                {signInError ? t('cards.amazon.signInAgain') : t('cards.amazon.signIn')}
               </Button>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -211,12 +201,10 @@ export function AmazonGamesConnectionCard({
                 <ConnectSubmitButton
                   isPending={isConnecting}
                   idleLabel={
-                    credentialsError
-                      ? t('connection.reconfigure')
-                      : t('connection.connect', { service: service })
+                    signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                   }
                   pendingLabel={
-                    credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
+                    signInError ? t('connection.reconfiguring') : t('connection.connecting')
                   }
                 />
                 <Button
@@ -230,7 +218,7 @@ export function AmazonGamesConnectionCard({
                 </Button>
               </form>
             )}
-            {credentialsError && connected && disconnect}
+            {signInError && connected && disconnectButton}
           </div>
         )}
       </CardContent>

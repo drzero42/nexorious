@@ -1,13 +1,11 @@
-/**
- * What every storefront's connection card gets from its store page: the sync
- * config's flags, which the card reads through connectionState.
- */
+import type { StorefrontConnectionState } from './connection-state';
+
+/** What every storefront's connection card gets from its store page. */
 export interface ConnectionCardProps {
-  /** A sign-in is stored. */
+  /** The Connection's state, which the page reads once through connectionState. */
+  state: StorefrontConnectionState;
+  /** A sign-in is stored, whatever its state. */
   connected: boolean;
-  credentialsError: boolean;
-  /** This server cannot sign in to or sync the store. */
-  disabled: boolean;
   /** The account's display name; empty where the storefront stores none. */
   account?: string;
 }

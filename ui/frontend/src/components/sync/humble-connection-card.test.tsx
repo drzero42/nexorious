@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@/test/test-utils';
 import { ApiErrorException } from '@/api/client';
 import { HumbleConnectionCard } from './humble-connection-card';
 import * as hooks from '@/hooks';
+import { cardProps } from '@/test/connection-card-props';
 
 vi.mock('sonner', () => ({
   toast: {
@@ -22,8 +23,6 @@ function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   return mutateAsync;
 }
 
-const notConnected = { connected: false, credentialsError: false, disabled: false };
-
 describe('HumbleConnectionCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -31,7 +30,7 @@ describe('HumbleConnectionCard', () => {
   });
 
   it('renders not-configured state with session cookie form', async () => {
-    render(<HumbleConnectionCard {...notConnected} />);
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     expect(await screen.findByText('Humble Bundle Connection')).toBeInTheDocument();
     expect(screen.getByLabelText('Session cookie (ory_session_…)')).toBeInTheDocument();
@@ -39,7 +38,7 @@ describe('HumbleConnectionCard', () => {
   });
 
   it('renders humblebundle.com as an external link opening in a new tab', async () => {
-    render(<HumbleConnectionCard {...notConnected} />);
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     await userEvent.click(
       screen.getByRole('button', { name: /How do I get my ory_session_ cookie\?/ }),
@@ -54,7 +53,7 @@ describe('HumbleConnectionCard', () => {
   it('uses a single-line text input so Enter submits the form', async () => {
     const mutateAsync = stubConnectHumble();
 
-    render(<HumbleConnectionCard {...notConnected} />);
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     const field = screen.getByLabelText('Session cookie (ory_session_…)');
     expect(field).toHaveAttribute('type', 'text');
@@ -81,7 +80,7 @@ describe('HumbleConnectionCard', () => {
         ),
     );
 
-    render(<HumbleConnectionCard {...notConnected} />);
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     await userEvent.type(
       screen.getByLabelText('Session cookie (ory_session_…)'),
@@ -97,7 +96,7 @@ describe('HumbleConnectionCard', () => {
   });
 
   it('renders connected state with disconnect option', () => {
-    render(<HumbleConnectionCard {...notConnected} connected />);
+    render(<HumbleConnectionCard {...cardProps({ connected: true })} />);
 
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
   });

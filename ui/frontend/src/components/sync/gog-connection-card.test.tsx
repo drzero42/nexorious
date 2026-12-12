@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/test-utils';
 import { GOGConnectionCard } from './gog-connection-card';
 import * as hooks from '@/hooks';
+import { cardProps } from '@/test/connection-card-props';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -14,8 +15,6 @@ function stubConnectGOG(mutateAsync = vi.fn().mockResolvedValue({ account: 'gogu
   return mutateAsync;
 }
 
-const notConnected = { connected: false, credentialsError: false, disabled: false };
-
 describe('GOGConnectionCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -23,7 +22,7 @@ describe('GOGConnectionCard', () => {
 
   it('asks for the URL or authorization code', async () => {
     stubConnectGOG();
-    render(<GOGConnectionCard {...notConnected} />);
+    render(<GOGConnectionCard {...cardProps()} />);
 
     expect(await screen.findByText('GOG Connection')).toBeInTheDocument();
     expect(screen.getByLabelText('GOG URL or Authorization Code')).toBeInTheDocument();
@@ -35,7 +34,7 @@ describe('GOGConnectionCard', () => {
 
   it('shows the account and Disconnect when connected', () => {
     stubConnectGOG();
-    render(<GOGConnectionCard {...notConnected} connected account="goguser" />);
+    render(<GOGConnectionCard {...cardProps({ connected: true, account: 'goguser' })} />);
 
     expect(screen.getByText(/Connected as goguser/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
@@ -43,7 +42,7 @@ describe('GOGConnectionCard', () => {
 
   it('requires a code', async () => {
     stubConnectGOG();
-    render(<GOGConnectionCard {...notConnected} />);
+    render(<GOGConnectionCard {...cardProps()} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Connect GOG' }));
     expect(await screen.findByText('Enter the GOG URL or authorization code')).toBeInTheDocument();
@@ -51,7 +50,7 @@ describe('GOGConnectionCard', () => {
 
   it('connects with the entered code and clears the form', async () => {
     const mutateAsync = stubConnectGOG();
-    render(<GOGConnectionCard {...notConnected} />);
+    render(<GOGConnectionCard {...cardProps()} />);
 
     const input = screen.getByLabelText('GOG URL or Authorization Code');
     await userEvent.type(input, 'my-gog-code');
@@ -63,7 +62,7 @@ describe('GOGConnectionCard', () => {
 
   it('shows a connect error on the code field and keeps what was typed', async () => {
     stubConnectGOG(vi.fn().mockRejectedValue(new Error('Code expired')));
-    render(<GOGConnectionCard {...notConnected} />);
+    render(<GOGConnectionCard {...cardProps()} />);
 
     const input = screen.getByLabelText('GOG URL or Authorization Code');
     await userEvent.type(input, 'old-code');

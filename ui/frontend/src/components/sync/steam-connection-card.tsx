@@ -15,7 +15,6 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
-  connectionState,
   helpMarkup,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -53,12 +52,7 @@ function fieldOf(err: unknown): (typeof FIELD_ERRORS)[keyof typeof FIELD_ERRORS]
   return FIELD_ERRORS[err.code as keyof typeof FIELD_ERRORS];
 }
 
-export function SteamConnectionCard({
-  connected,
-  credentialsError,
-  disabled,
-  account,
-}: ConnectionCardProps) {
+export function SteamConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const {
     name: service,
@@ -66,7 +60,8 @@ export function SteamConnectionCard({
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.STEAM);
-  const { showForm } = connectionState({ connected, credentialsError, disabled });
+  const { status, showForm } = state;
+  const signInError = status === 'signInError';
 
   const {
     register,
@@ -92,11 +87,11 @@ export function SteamConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: service })
-              : t('connection.connectDescription', { service: service })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -112,9 +107,9 @@ export function SteamConnectionCard({
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: service })}
+                title={t('connection.credentialsInvalid', { service })}
                 description={t('cards.steam.reenter')}
               />
             )}
@@ -190,7 +185,7 @@ export function SteamConnectionCard({
                         components={helpMarkup('https://steamcommunity.com/dev/apikey')}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: service })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.steam.domain" components={markup} />
                     </li>
@@ -207,10 +202,10 @@ export function SteamConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError ? t('connection.reconfigure') : t('cards.steam.verifyAndConnect')
+                  signInError ? t('connection.reconfigure') : t('cards.steam.verifyAndConnect')
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('cards.steam.verifying')
+                  signInError ? t('connection.reconfiguring') : t('cards.steam.verifying')
                 }
               />
             </form>

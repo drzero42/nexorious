@@ -14,7 +14,6 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
-  connectionState,
   helpMarkup,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -29,19 +28,16 @@ const humbleCredentialsSchema = z.object({
 
 type HumbleCredentialsForm = z.infer<typeof humbleCredentialsSchema>;
 
-export function HumbleConnectionCard({
-  connected,
-  credentialsError,
-  disabled,
-}: Omit<ConnectionCardProps, 'account'>) {
+export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardProps, 'account'>) {
+  const { t } = useTranslation('sync');
   const {
     name: service,
     connect,
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.HUMBLE);
-  const { showForm } = connectionState({ connected, credentialsError, disabled });
-  const { t } = useTranslation('sync');
+  const { status, showForm } = state;
+  const signInError = status === 'signInError';
   const {
     register,
     handleSubmit,
@@ -68,10 +64,10 @@ export function HumbleConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: service })
+              ? t('connection.connectedDescription', { service })
               : t('cards.humble.connectDescription')}
           </CardDescription>
         </div>
@@ -79,7 +75,7 @@ export function HumbleConnectionCard({
       <CardContent>
         {showForm ? (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
                 title={t('cards.humble.sessionExpired')}
                 description={t('cards.humble.pasteFresh')}
@@ -128,12 +124,10 @@ export function HumbleConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError
-                    ? t('connection.reconnect')
-                    : t('connection.connect', { service: service })
+                  signInError ? t('connection.reconnect') : t('connection.connect', { service })
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconnecting') : t('connection.connecting')
+                  signInError ? t('connection.reconnecting') : t('connection.connecting')
                 }
               />
             </form>

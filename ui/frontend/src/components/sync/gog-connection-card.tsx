@@ -16,7 +16,6 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
-  connectionState,
   helpMarkup,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -31,12 +30,7 @@ const gogAuthCodeSchema = z.object({
 
 type GOGAuthCodeForm = z.infer<typeof gogAuthCodeSchema>;
 
-export function GOGConnectionCard({
-  connected,
-  credentialsError,
-  disabled,
-  account,
-}: ConnectionCardProps) {
+export function GOGConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const connectMutation = useConnectGOG();
   const {
@@ -45,7 +39,8 @@ export function GOGConnectionCard({
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.GOG);
-  const { showForm } = connectionState({ connected, credentialsError, disabled });
+  const { status, showForm } = state;
+  const signInError = status === 'signInError';
 
   const {
     register,
@@ -83,11 +78,11 @@ export function GOGConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: service })
-              : t('connection.connectDescription', { service: service })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -104,10 +99,10 @@ export function GOGConnectionCard({
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: service })}
-                description={t('connection.reauthorize', { service: service })}
+                title={t('connection.credentialsInvalid', { service })}
+                description={t('connection.reauthorize', { service })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -134,11 +129,11 @@ export function GOGConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: service }}
+                        values={{ service }}
                         components={helpMarkup(GOG_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: service })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.gog.copyUrl" components={markup} />
                     </li>
@@ -155,12 +150,10 @@ export function GOGConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError
-                    ? t('connection.reconfigure')
-                    : t('connection.connect', { service: service })
+                  signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
+                  signInError ? t('connection.reconfiguring') : t('connection.connecting')
                 }
               />
             </form>

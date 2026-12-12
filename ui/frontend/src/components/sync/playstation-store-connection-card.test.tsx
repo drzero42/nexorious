@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { ApiErrorException } from '@/api/client';
 import { PlaystationStoreConnectionCard } from './playstation-store-connection-card';
+import { cardProps } from '@/test/connection-card-props';
 
 // Mock hooks
 const mockConfigureMutateAsync = vi.fn();
@@ -30,13 +31,7 @@ describe('PlaystationStoreConnectionCard', () => {
 
   describe('not configured state', () => {
     it('shows the connection form, configure button, help accordion, and description', () => {
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       expect(screen.getByLabelText('NPSSO Token')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Configure PSN' })).toBeInTheDocument();
@@ -51,10 +46,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows account details, disconnect button, and hides the connection form', () => {
       render(
         <PlaystationStoreConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestPSNUser"
-          disabled={false}
+          {...cardProps({ connected: true, account: 'TestPSNUser' })}
         />,
       );
 
@@ -69,10 +61,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows warning when credentials error', () => {
       render(
         <PlaystationStoreConnectionCard
-          connected={true}
-          credentialsError={true}
-          account="TestPSNUser"
-          disabled={false}
+          {...cardProps({ connected: true, credentialsError: true, account: 'TestPSNUser' })}
         />,
       );
 
@@ -82,10 +71,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('shows reconfigure form when credentials error', () => {
       render(
         <PlaystationStoreConnectionCard
-          connected={true}
-          credentialsError={true}
-          account="TestPSNUser"
-          disabled={false}
+          {...cardProps({ connected: true, credentialsError: true, account: 'TestPSNUser' })}
         />,
       );
 
@@ -98,13 +84,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('validates NPSSO token format - shows error for too short token', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenInput = screen.getByLabelText('NPSSO Token');
       await user.type(tokenInput, '12345');
@@ -120,13 +100,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('validates NPSSO token format - shows error for too long token', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenInput = screen.getByLabelText('NPSSO Token');
       await user.type(tokenInput, 'a'.repeat(70));
@@ -142,13 +116,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('validates NPSSO token format - shows error for invalid characters', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenInput = screen.getByLabelText('NPSSO Token');
       // Exactly 64 characters but contains invalid characters (hyphens)
@@ -171,13 +139,7 @@ describe('PlaystationStoreConnectionCard', () => {
       const user = userEvent.setup({ delay: null });
       mockConfigureMutateAsync.mockResolvedValue(undefined);
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenInput = screen.getByLabelText('NPSSO Token');
       const validToken = 'a'.repeat(64);
@@ -197,13 +159,7 @@ describe('PlaystationStoreConnectionCard', () => {
       const user = userEvent.setup({ delay: null });
       mockConfigureMutateAsync.mockResolvedValue(undefined);
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenInput = screen.getByLabelText('NPSSO Token');
       const validToken = 'a'.repeat(64);
@@ -223,13 +179,7 @@ describe('PlaystationStoreConnectionCard', () => {
         new ApiErrorException('server-written sentence', 400, undefined, 'invalid_npsso_token'),
       );
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenInput = screen.getByLabelText('NPSSO Token');
       await user.type(tokenInput, 'a'.repeat(64));
@@ -250,13 +200,7 @@ describe('PlaystationStoreConnectionCard', () => {
     it('expands NPSSO token help accordion revealing token guidance and the security warning', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <PlaystationStoreConnectionCard
-          connected={false}
-          credentialsError={false}
-          disabled={false}
-        />,
-      );
+      render(<PlaystationStoreConnectionCard {...cardProps()} />);
 
       const tokenHelp = screen.getByText('How do I get my NPSSO token?');
       await user.click(tokenHelp);

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { server } from '@/test/mocks/server';
-import { syncKeys } from '@/hooks';
+import { syncKeys, useConnectPlaystationStore } from '@/hooks';
 import { SyncStorefront } from '@/types';
 import { useStorefrontConnection } from './use-storefront-connection';
 
@@ -14,18 +14,27 @@ function setup() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  // A connection the page has loaded, so a refresh shows as its invalidation.
+  // What the overview and the store page have loaded, so a refresh shows as
+  // their invalidation.
+  queryClient.setQueryData(syncKeys.configs(), []);
   queryClient.setQueryData(syncKeys.connection(SyncStorefront.PLAYSTATION_STORE), {
     connected: true,
   });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const view = renderHook(() => useStorefrontConnection(SyncStorefront.PLAYSTATION_STORE), {
-    wrapper,
-  });
+  // The hook, and the card's connect mutation that its connect runs.
+  const view = renderHook(
+    () => ({
+      ...useStorefrontConnection(SyncStorefront.PLAYSTATION_STORE),
+      connectMutation: useConnectPlaystationStore(),
+    }),
+    { wrapper },
+  );
   const refreshed = () =>
-    queryClient.getQueryState(syncKeys.connection(SyncStorefront.PLAYSTATION_STORE))?.isInvalidated;
+    [syncKeys.configs(), syncKeys.connection(SyncStorefront.PLAYSTATION_STORE)].every(
+      (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
+    );
   return { ...view, refreshed };
 }
 
@@ -93,7 +102,31 @@ describe('useStorefrontConnection', () => {
     expect(setError).not.toHaveBeenCalled();
   });
 
-  it('disconnects, toasts and refreshes the connection', async () => {
+  it('connects through a connection mutation, which refreshes the page', async () => {
+    server.use(
+      http.put('/api/sync/:storefront/connection', () =>
+        HttpResponse.json({
+          connected: true,
+          credentials_error: false,
+          account: 'psnuser',
+          disabled: false,
+        }),
+      ),
+    );
+    const { result, refreshed } = setup();
+    await waitFor(() => expect(result.current.name).toBe('PlayStation Store'));
+
+    await act(async () => {
+      await result.current.connect(
+        () => result.current.connectMutation.mutateAsync('a'.repeat(64)),
+        { setError: vi.fn(), fieldFor: () => 'token' as const },
+      );
+    });
+    expect(toast.success).toHaveBeenCalledWith('PlayStation Store connected as psnuser');
+    expect(refreshed()).toBe(true);
+  });
+
+  it('disconnects, toasts and refreshes the page', async () => {
     server.use(
       http.delete(
         '/api/sync/:storefront/connection',

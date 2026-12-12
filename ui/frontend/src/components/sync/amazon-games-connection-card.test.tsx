@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/test-utils';
 import { AmazonGamesConnectionCard } from './amazon-games-connection-card';
 import * as hooks from '@/hooks';
+import { cardProps } from '@/test/connection-card-props';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -30,8 +31,6 @@ function stubConnect(mutateAsync = vi.fn().mockResolvedValue({ account: 'Ama' })
   return mutateAsync;
 }
 
-const notConnected = { connected: false, credentialsError: false, disabled: false };
-
 const landing = 'https://www.amazon.com/?openid.oa2.authorization_code=AN1';
 
 describe('AmazonGamesConnectionCard', () => {
@@ -45,7 +44,7 @@ describe('AmazonGamesConnectionCard', () => {
     const user = userEvent.setup();
     const start = stubStart();
     const connect = stubConnect();
-    render(<AmazonGamesConnectionCard {...notConnected} />);
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
 
     expect(screen.queryByLabelText('Address after signing in')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sign in with Amazon' }));
@@ -68,7 +67,7 @@ describe('AmazonGamesConnectionCard', () => {
   it('requires an address before finishing', async () => {
     const user = userEvent.setup();
     const connect = stubConnect();
-    render(<AmazonGamesConnectionCard {...notConnected} />);
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
     await user.click(screen.getByRole('button', { name: 'Sign in with Amazon' }));
     await user.click(await screen.findByRole('button', { name: 'Connect Amazon Games' }));
 
@@ -86,7 +85,7 @@ describe('AmazonGamesConnectionCard', () => {
   it('shows a connect error under the address field and keeps what was pasted', async () => {
     const user = userEvent.setup();
     stubConnect(vi.fn().mockRejectedValue(new Error('this Amazon sign-in has expired')));
-    render(<AmazonGamesConnectionCard {...notConnected} />);
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
     await user.click(screen.getByRole('button', { name: 'Sign in with Amazon' }));
     await user.type(await screen.findByLabelText('Address after signing in'), landing);
     await user.click(await screen.findByRole('button', { name: 'Connect Amazon Games' }));
@@ -107,7 +106,7 @@ describe('AmazonGamesConnectionCard', () => {
         }),
     );
     const connect = stubConnect();
-    render(<AmazonGamesConnectionCard {...notConnected} />);
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
     await user.click(screen.getByRole('button', { name: 'Sign in with Amazon' }));
     await user.click(await screen.findByRole('button', { name: 'Start a new sign-in' }));
 
@@ -126,7 +125,7 @@ describe('AmazonGamesConnectionCard', () => {
   });
 
   it('shows the account and a disconnect button when connected', () => {
-    render(<AmazonGamesConnectionCard {...notConnected} connected account="Ama" />);
+    render(<AmazonGamesConnectionCard {...cardProps({ connected: true, account: 'Ama' })} />);
     expect(screen.getByText('Connected as Ama')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Disconnect/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in with Amazon' })).not.toBeInTheDocument();
@@ -134,7 +133,9 @@ describe('AmazonGamesConnectionCard', () => {
 
   // The flag comes from the sync config (the prop), not the connection query.
   it('asks to sign in again when the stored sign-in was rejected', () => {
-    render(<AmazonGamesConnectionCard {...notConnected} connected credentialsError />);
+    render(
+      <AmazonGamesConnectionCard {...cardProps({ connected: true, credentialsError: true })} />,
+    );
     expect(screen.getByText('Amazon sign-in is no longer valid')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in to Amazon again' })).toBeInTheDocument();
     // The rejected sign-in is still stored, so it can still be removed.
@@ -144,7 +145,7 @@ describe('AmazonGamesConnectionCard', () => {
   // Without nile nothing can sign in, but a sign-in stored earlier must still
   // be removable from the page.
   it('keeps Disconnect for a stored sign-in when the server has no nile', async () => {
-    render(<AmazonGamesConnectionCard {...notConnected} connected disabled />);
+    render(<AmazonGamesConnectionCard {...cardProps({ connected: true, disabled: true })} />);
     expect(
       await screen.findByText(/Amazon Games sync is disabled on this server/),
     ).toBeInTheDocument();
@@ -152,7 +153,7 @@ describe('AmazonGamesConnectionCard', () => {
   });
 
   it('explains when the server has no nile', async () => {
-    render(<AmazonGamesConnectionCard {...notConnected} disabled />);
+    render(<AmazonGamesConnectionCard {...cardProps({ disabled: true })} />);
     expect(
       await screen.findByText(/Amazon Games sync is disabled on this server/),
     ).toBeInTheDocument();

@@ -16,7 +16,6 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
-  connectionState,
   helpMarkup,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -31,22 +30,18 @@ const epicGamesStoreAuthCodeSchema = z.object({
 
 type EpicGamesStoreAuthCodeForm = z.infer<typeof epicGamesStoreAuthCodeSchema>;
 
-export function EpicGamesStoreConnectionCard({
-  connected,
-  credentialsError,
-  disabled,
-  account,
-}: ConnectionCardProps) {
+export function EpicGamesStoreConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const connectMutation = useConnectEpicGamesStore();
   const {
     name: service,
     connect,
-    disconnect: handleDisconnect,
+    disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.EPIC_GAMES_STORE);
   // A store this server cannot sync (no legendary) shows a notice instead.
-  const { status, showForm } = connectionState({ connected, credentialsError, disabled });
+  const { status, showForm } = state;
+  const signInError = status === 'signInError';
 
   const {
     register,
@@ -73,11 +68,11 @@ export function EpicGamesStoreConnectionCard({
 
   // Offered wherever a sign-in is stored: connected, or with legendary
   // missing from the server.
-  const disconnect = (
+  const disconnectButton = (
     <DisconnectDialog
       serviceLabel={service}
       isDisconnecting={isDisconnecting}
-      onDisconnect={handleDisconnect}
+      onDisconnect={disconnect}
     />
   );
 
@@ -85,12 +80,7 @@ export function EpicGamesStoreConnectionCard({
     <Alert>
       <Info className="h-4 w-4" />
       <AlertDescription>
-        <Trans
-          t={t}
-          i18nKey="connection.noPlaytime"
-          values={{ service: service }}
-          components={markup}
-        />
+        <Trans t={t} i18nKey="connection.noPlaytime" values={{ service }} components={markup} />
       </AlertDescription>
     </Alert>
   );
@@ -99,11 +89,11 @@ export function EpicGamesStoreConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: service })
-              : t('connection.connectDescription', { service: service })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -113,22 +103,22 @@ export function EpicGamesStoreConnectionCard({
           <div className="space-y-4">
             <Alert>
               <Info className="h-4 w-4" />
-              <AlertDescription>{t('connection.disabled', { service: service })}</AlertDescription>
+              <AlertDescription>{t('connection.disabled', { service })}</AlertDescription>
             </Alert>
-            {connected && disconnect}
+            {connected && disconnectButton}
           </div>
         ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}
-            {disconnect}
+            {disconnectButton}
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: service })}
-                description={t('connection.reauthorize', { service: service })}
+                title={t('connection.credentialsInvalid', { service })}
+                description={t('connection.reauthorize', { service })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -155,11 +145,11 @@ export function EpicGamesStoreConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: service }}
+                        values={{ service }}
                         components={helpMarkup(EPIC_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: service })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.epic.jsonResponse" components={markup} />
                     </li>
@@ -174,12 +164,10 @@ export function EpicGamesStoreConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError
-                    ? t('connection.reconfigure')
-                    : t('connection.connect', { service: service })
+                  signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
+                  signInError ? t('connection.reconfiguring') : t('connection.connecting')
                 }
               />
             </form>

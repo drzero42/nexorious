@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { SteamConnectionCard } from './steam-connection-card';
+import { cardProps } from '@/test/connection-card-props';
 import { ApiErrorException } from '@/api/client';
 import { toast } from 'sonner';
 
@@ -31,14 +32,14 @@ describe('SteamConnectionCard', () => {
 
   describe('not configured state', () => {
     it('shows connection form with Steam ID and API Key inputs', () => {
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       expect(screen.getByLabelText('Steam ID')).toBeInTheDocument();
       expect(screen.getByLabelText('Steam Web API Key')).toBeInTheDocument();
     });
 
     it('shows "Verify & Connect" button', () => {
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       expect(screen.getByRole('button', { name: 'Verify & Connect' })).toBeInTheDocument();
     });
@@ -46,40 +47,19 @@ describe('SteamConnectionCard', () => {
 
   describe('configured state', () => {
     it('shows "Connected as {username}" message', () => {
-      render(
-        <SteamConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestUser"
-          disabled={false}
-        />,
-      );
+      render(<SteamConnectionCard {...cardProps({ connected: true, account: 'TestUser' })} />);
 
       expect(screen.getByText('Connected as TestUser')).toBeInTheDocument();
     });
 
     it('shows disconnect button', () => {
-      render(
-        <SteamConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestUser"
-          disabled={false}
-        />,
-      );
+      render(<SteamConnectionCard {...cardProps({ connected: true, account: 'TestUser' })} />);
 
       expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
     });
 
     it('does not show connection form when configured', () => {
-      render(
-        <SteamConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestUser"
-          disabled={false}
-        />,
-      );
+      render(<SteamConnectionCard {...cardProps({ connected: true, account: 'TestUser' })} />);
 
       expect(screen.queryByLabelText('Steam ID')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Steam Web API Key')).not.toBeInTheDocument();
@@ -90,7 +70,7 @@ describe('SteamConnectionCard', () => {
     it('validates Steam ID format - shows error for too short ID', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '12345');
@@ -106,7 +86,7 @@ describe('SteamConnectionCard', () => {
     it('validates Steam ID format - shows error for invalid format', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       // Valid length but doesn't start with 7656119
@@ -126,7 +106,7 @@ describe('SteamConnectionCard', () => {
     it('validates API key format - shows error for too short key', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -145,7 +125,7 @@ describe('SteamConnectionCard', () => {
     it('validates API key format - shows error for invalid hex characters', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -173,7 +153,7 @@ describe('SteamConnectionCard', () => {
         disabled: false,
       });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -203,7 +183,7 @@ describe('SteamConnectionCard', () => {
         disabled: false,
       });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -242,7 +222,7 @@ describe('SteamConnectionCard', () => {
         new ApiErrorException('server-written sentence', 400, undefined, code),
       );
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       await user.type(screen.getByLabelText('Steam ID'), '76561198012345678');
       await user.type(
@@ -265,7 +245,7 @@ describe('SteamConnectionCard', () => {
     it('expands Steam ID help accordion when clicked', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const steamIdHelp = screen.getByText('How do I find my Steam ID?');
       await user.click(steamIdHelp);
@@ -278,7 +258,7 @@ describe('SteamConnectionCard', () => {
     it('expands API key help accordion when clicked', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
+      render(<SteamConnectionCard {...cardProps()} />);
 
       const apiKeyHelp = screen.getByText('How do I get an API key?');
       await user.click(apiKeyHelp);

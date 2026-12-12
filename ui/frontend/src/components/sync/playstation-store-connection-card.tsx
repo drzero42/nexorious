@@ -14,7 +14,6 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
-  connectionState,
   helpMarkup,
   useStorefrontConnection,
   type ConnectionCardProps,
@@ -29,20 +28,16 @@ const playstationStoreCredentialsSchema = z.object({
 
 type PlaystationStoreCredentialsForm = z.infer<typeof playstationStoreCredentialsSchema>;
 
-export function PlaystationStoreConnectionCard({
-  connected,
-  credentialsError,
-  disabled,
-  account,
-}: ConnectionCardProps) {
+export function PlaystationStoreConnectionCard({ state, connected, account }: ConnectionCardProps) {
+  const { t } = useTranslation('sync');
   const {
     name: service,
     connect,
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.PLAYSTATION_STORE);
-  const { showForm } = connectionState({ connected, credentialsError, disabled });
-  const { t } = useTranslation('sync');
+  const { status, showForm } = state;
+  const signInError = status === 'signInError';
   const {
     register,
     handleSubmit,
@@ -69,18 +64,18 @@ export function PlaystationStoreConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: service })
-              : t('connection.connectDescription', { service: service })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
         {showForm ? (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
                 title={t('cards.psn.tokenExpired')}
                 description={t('cards.psn.enterNew')}
@@ -111,7 +106,7 @@ export function PlaystationStoreConnectionCard({
                         components={helpMarkup('https://ca.account.sony.com/api/v1/ssocookie')}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: service })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>{t('cards.psn.copyCode')}</li>
                     <li>{t('connection.pasteAbove')}</li>
                   </ol>
@@ -128,11 +123,9 @@ export function PlaystationStoreConnectionCard({
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                idleLabel={
-                  credentialsError ? t('connection.reconfigure') : t('cards.psn.configure')
-                }
+                idleLabel={signInError ? t('connection.reconfigure') : t('cards.psn.configure')}
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('cards.psn.configuring')
+                  signInError ? t('connection.reconfiguring') : t('cards.psn.configuring')
                 }
               />
             </form>

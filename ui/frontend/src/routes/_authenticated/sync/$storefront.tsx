@@ -139,7 +139,7 @@ function SyncDetailPageSkeleton() {
 }
 
 // What decides whether the connection section needs the user's attention.
-interface ConnectionState {
+interface AttentionInputs {
   storefront: string;
   configLoaded: boolean;
   connected: boolean;
@@ -147,8 +147,8 @@ interface ConnectionState {
   disabled: boolean;
 }
 
-function sameConnectionState(a: ConnectionState, b: ConnectionState): boolean {
-  return (Object.keys(a) as (keyof ConnectionState)[]).every((key) => a[key] === b[key]);
+function sameAttentionInputs(a: AttentionInputs, b: AttentionInputs): boolean {
+  return (Object.keys(a) as (keyof AttentionInputs)[]).every((key) => a[key] === b[key]);
 }
 
 function SyncDetailPage() {
@@ -214,17 +214,17 @@ function SyncDetailPage() {
   // A choice the user makes by hand wins until the connection state changes;
   // any change, even back to an earlier state, drops it.
   const configLoaded = config !== undefined;
-  const currentConnectionState: ConnectionState = {
+  const attentionInputs: AttentionInputs = {
     storefront,
     configLoaded,
     connected,
     credentialsError,
     disabled,
   };
-  const [choiceMadeIn, setChoiceMadeIn] = useState(currentConnectionState);
+  const [choiceMadeIn, setChoiceMadeIn] = useState(attentionInputs);
   const [chosenConnectionOpen, setChosenConnectionOpen] = useState<boolean | null>(null);
-  if (!sameConnectionState(choiceMadeIn, currentConnectionState)) {
-    setChoiceMadeIn(currentConnectionState);
+  if (!sameAttentionInputs(choiceMadeIn, attentionInputs)) {
+    setChoiceMadeIn(attentionInputs);
     setChosenConnectionOpen(null);
   }
   const connectionSectionOpen =
@@ -329,7 +329,7 @@ function SyncDetailPage() {
   }
 
   // Every connection card gets its state the same way.
-  const cardProps = { connected, credentialsError, disabled, account };
+  const cardProps = { state: storeConnection, connected, account };
 
   return (
     <div className="space-y-6">
