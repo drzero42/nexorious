@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,7 +20,9 @@ import (
 	"github.com/drzero42/nexorious/internal/backup"
 )
 
-// createTarGzWithFiles creates a .tar.gz archive with the given file name→content map.
+// createTarGzWithFiles creates a .tar.gz archive with the given file name→content
+// map. A manifest.json is written first, as createTarGz does, and the rest in
+// name order.
 func createTarGzWithFiles(t *testing.T, dir string, files map[string]string) string {
 	t.Helper()
 	archivePath := filepath.Join(dir, "test-multi.tar.gz")
@@ -32,8 +35,18 @@ func createTarGzWithFiles(t *testing.T, dir string, files map[string]string) str
 	gw := gzip.NewWriter(f)
 	tw := tar.NewWriter(gw)
 
-	for name, content := range files {
-		body := []byte(content)
+	names := slices.SortedFunc(maps.Keys(files), func(a, b string) int {
+		aManifest, bManifest := filepath.Base(a) == "manifest.json", filepath.Base(b) == "manifest.json"
+		if aManifest != bManifest {
+			if aManifest {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a, b)
+	})
+	for _, name := range names {
+		body := []byte(files[name])
 		hdr := &tar.Header{
 			Typeflag: tar.TypeReg,
 			Name:     name,
@@ -690,11 +703,11 @@ func createValidArchiveWithType(t *testing.T, backupDir, name, backupType string
 	tw := tar.NewWriter(gw)
 
 	subdir := archiveName + "/"
-	for entryName, content := range map[string]string{
-		subdir + "manifest.json": manifest,
-		subdir + "database.sql":  sqlContent,
+	for _, entry := range []struct{ name, content string }{
+		{subdir + "manifest.json", manifest}, // first, as createTarGz writes it
+		{subdir + "database.sql", sqlContent},
 	} {
-		body := []byte(content)
+		entryName, body := entry.name, []byte(entry.content)
 		hdr := &tar.Header{Typeflag: tar.TypeReg, Name: entryName, Mode: 0o644, Size: int64(len(body))}
 		if err := tw.WriteHeader(hdr); err != nil {
 			t.Fatalf("tar header: %v", err)
