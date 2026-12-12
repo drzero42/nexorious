@@ -119,19 +119,6 @@ export function useSyncStatusRefreshingOnEnd(platform: SyncStorefront) {
   return query;
 }
 
-/**
- * Returns a map of platform -> status for easy lookup.
- */
-export function useSyncStatuses() {
-  return {
-    steam: useQuery({
-      queryKey: syncKeys.status(SyncStorefront.STEAM),
-      queryFn: () => syncApi.getSyncStatus(SyncStorefront.STEAM),
-      refetchInterval: 10000,
-    }),
-  };
-}
-
 // Mutation Hooks
 
 export function useUpdateSyncConfig() {
@@ -331,7 +318,18 @@ export function useUnskipExternalGame() {
 }
 
 /**
- * Invalidates external games query on success.
+ * Refreshes what a Retry changes on the store's page: its External games and
+ * its sync status. A Retry can reopen the store's Sync Job, and the status
+ * would otherwise show it only at the next idle poll.
+ */
+function refreshRetriedStore(queryClient: QueryClient, storefront: SyncStorefront) {
+  queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
+  queryClient.invalidateQueries({ queryKey: syncKeys.status(storefront) });
+}
+
+/**
+ * Retries a store's failed External games. Refreshes the store's External
+ * games and sync status on success.
  */
 export function useRetryFailedExternalGames() {
   const { t } = useTranslation('sync');
@@ -339,7 +337,7 @@ export function useRetryFailedExternalGames() {
   return useMutation<void, Error, SyncStorefront>({
     mutationFn: (storefront) => syncApi.retryFailedExternalGames(storefront),
     onSuccess: (_, storefront) => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
+      refreshRetriedStore(queryClient, storefront);
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.retryFailedGamesFailed')));
@@ -349,7 +347,7 @@ export function useRetryFailedExternalGames() {
 
 /**
  * Retries the failed sync of one External game: its failed Job item.
- * Invalidates the storefront's external games on success.
+ * Refreshes the store's External games and sync status on success.
  */
 export function useRetryExternalGame() {
   const { t } = useTranslation('sync');
@@ -361,7 +359,7 @@ export function useRetryExternalGame() {
   >({
     mutationFn: ({ jobItemId }) => retryJobItem(jobItemId),
     onSuccess: (_, { storefront }) => {
-      queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
+      refreshRetriedStore(queryClient, storefront);
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.retryGameFailed')));
