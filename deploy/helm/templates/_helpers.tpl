@@ -693,13 +693,21 @@ The tag of an image reference, with its digest: `18-alpine` from
 {{- end }}
 
 {{/*
+The PostgreSQL major version an image tag starts with: `18` from
+`18-alpine`. Empty when the tag doesn't start with one, such as `latest`.
+*/}}
+{{- define "nexorious.majorVersion" -}}
+{{- regexFind "^[0-9]+" (toString .) -}}
+{{- end }}
+
+{{/*
 Returns "true" when the kept tag (.kept) starts with a PostgreSQL major
 version older than the one the default tag (.default) starts with. A tag
 that doesn't start with a major version, such as `latest`, never is.
 */}}
 {{- define "nexorious.olderMajor" -}}
-{{- $kept := regexFind "^[0-9]+" .kept -}}
-{{- $default := regexFind "^[0-9]+" .default -}}
+{{- $kept := include "nexorious.majorVersion" .kept -}}
+{{- $default := include "nexorious.majorVersion" .default -}}
 {{- if and $kept $default (lt (atoi $kept) (atoi $default)) -}}
 true
 {{- end -}}
@@ -744,14 +752,26 @@ bjw-s.common.loader.all.
 {{- end }}
 
 {{/*
+The chart's CloudNativePG Cluster as it is now, as JSON; `{}` when it
+doesn't exist, under `helm template`, and without cnpg.enabled, where the
+chart never looks it up: a lookup of a kind whose CRD is not installed
+fails the render. Read it with `include "nexorious.cnpgCluster" . | fromJson`.
+*/}}
+{{- define "nexorious.cnpgCluster" -}}
+{{- if include "nexorious.cnpgEnabled" . -}}
+  {{- lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace (include "nexorious.cnpgClusterName" .) | default dict | toJson -}}
+{{- else -}}
+  {{- dict | toJson -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 The `spec.imageName` of the chart's CloudNativePG Cluster as it is now.
-Empty when the Cluster doesn't exist or has no imageName, and under
-`helm template`. Look it up only with cnpg.enabled: a lookup of a kind
-whose CRD is not installed fails the render.
+Empty when the Cluster doesn't exist or has no imageName (see
+nexorious.cnpgCluster).
 */}}
 {{- define "nexorious.cnpgRunningImageName" -}}
-{{- $cluster := lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace (include "nexorious.cnpgClusterName" .) -}}
-{{- dig "spec" "imageName" "" (default dict $cluster) -}}
+{{- dig "spec" "imageName" "" (include "nexorious.cnpgCluster" . | fromJson) -}}
 {{- end }}
 
 {{/*
@@ -765,9 +785,8 @@ rejects a Cluster with both.
 {{- if .Values.cnpg.imageName -}}
   {{- .Values.cnpg.imageName -}}
 {{- else if not (hasKey (default dict .Values.cnpg.extraSpec) "imageCatalogRef") -}}
-  {{- $cluster := lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace (include "nexorious.cnpgClusterName" .) -}}
-  {{- if $cluster -}}
-    {{- dig "spec" "imageName" "" $cluster -}}
+  {{- if include "nexorious.cnpgCluster" . | fromJson -}}
+    {{- include "nexorious.cnpgRunningImageName" . -}}
   {{- else -}}
     {{- include "nexorious.cnpgDefaultImageName" . -}}
   {{- end -}}
@@ -795,6 +814,6 @@ version than a new install would get: the version available, or empty.
   {{- end -}}
 {{- end -}}
 {{- if include "nexorious.olderMajor" (dict "kept" $kept "default" $default) -}}
-  {{- regexFind "^[0-9]+" $default -}}
+  {{- include "nexorious.majorVersion" $default -}}
 {{- end -}}
 {{- end }}
