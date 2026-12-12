@@ -329,14 +329,14 @@ func newAdminUserRmCmd() *cobra.Command {
 func newAdminResetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "reset",
-		Short: "Obliterate ALL user game data (preserves admin accounts and game catalog)",
+		Short: "Obliterate ALL user game data and non-admin users (preserves admin accounts and game catalog)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			in := bufio.NewReader(cmd.InOrStdin())
 			ok, err := cliui.Confirm(in, out,
 				"WARNING: This will PERMANENTLY obliterate ALL user game data for every user. "+
-					"Admin accounts and the game catalog are preserved, but all games, tags, "+
-					"jobs, sync configs, and sessions will be deleted. This cannot be undone. Proceed?",
+					"Admin accounts and the game catalog are preserved, but all games, pools, tags, "+
+					"jobs and sync configs, and all non-admin users, will be deleted. This cannot be undone. Proceed?",
 				flagBool(cmd, "yes"))
 			if err != nil {
 				return err

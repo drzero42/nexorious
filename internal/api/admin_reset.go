@@ -12,7 +12,9 @@ import (
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/pool"
 	"github.com/drzero42/nexorious/internal/storefront"
+	"github.com/drzero42/nexorious/internal/usergame"
 )
 
 // AdminResetHandler exposes POST /api/auth/admin/reset.
@@ -27,46 +29,39 @@ func NewAdminResetHandler(db *bun.DB, lc *joblifecycle.Module) *AdminResetHandle
 }
 
 // HandleReset handles POST /api/auth/admin/reset.
-// Truncates all user data (library, jobs, sync configs, tags, non-admin users)
-// while preserving the admin account, catalog tables, and backup config.
+// In one transaction it deletes every user's games, tags, pools, Jobs, sync
+// configs, external games and Epic metadata cache through the modules that
+// own them, then every non-admin user. It keeps the admin accounts with
+// their sessions, API keys, settings and notifications, the catalog tables and
+// the backup config.
 func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 	ctx := context.WithoutCancel(c.Request().Context())
 	var deleted int64
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		// Delete all user games (cascades user_game_platforms + user_game_tags).
-		res, err := tx.NewRaw("DELETE FROM user_games").Exec(ctx)
-		if err != nil {
+		var err error
+		if deleted, err = usergame.DeleteForAllUsers(ctx, tx); err != nil {
 			return err
 		}
-		var rowsErr error
-		deleted, rowsErr = res.RowsAffected()
-		if rowsErr != nil {
-			return rowsErr
+		if err := pool.DeleteForAllUsers(ctx, tx); err != nil {
+			return err
 		}
-		// Delete all Jobs (cascades job_items + changes) and cancel their
-		// River jobs. River jobs that belong to no Job are left alone.
+		// River jobs that belong to no Job are left alone.
 		if err := h.lc.DeleteAll(ctx, tx); err != nil {
 			return err
 		}
-		// Delete all sync configs.
-		if _, err := tx.NewRaw("DELETE FROM user_sync_configs").Exec(ctx); err != nil {
+		if err := storefront.DeleteAllSyncConfigs(ctx, tx); err != nil {
 			return err
 		}
-		// Delete all tags.
-		if _, err := tx.NewRaw("DELETE FROM tags").Exec(ctx); err != nil {
+		if err := usergame.DeleteAllTags(ctx, tx); err != nil {
 			return err
 		}
-		// Delete all external games (cascades external_game_platforms).
-		// Non-admin users' rows cascade from users, but the admin's rows must be
-		// deleted explicitly since the admin account is preserved.
 		if err := externalgame.DeleteForAllUsers(ctx, tx); err != nil {
 			return err
 		}
-		// The admin's Epic metadata cache survives the users delete too.
 		if err := storefront.DeleteAllEpicMetadataCaches(ctx, tx); err != nil {
 			return err
 		}
-		// Delete non-admin users (cascades user_sessions + api_keys).
+		// Non-admin users, with everything that cascades from them.
 		if _, err := tx.NewRaw("DELETE FROM users WHERE NOT is_admin").Exec(ctx); err != nil {
 			return err
 		}
