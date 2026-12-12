@@ -542,8 +542,10 @@ func (mg *Migrator) RunMigrations(parent context.Context) error {
 	case decisionRefuse:
 		wrapped := fmt.Errorf("migrate: refusing to migrate a database that is not a clean v0.17.1 or baseline install")
 		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
-		mg.state.Store(int32(AppStateMigrationRefused))
+		// The error before the state, as in TransitionToFailed: a status poll
+		// that sees MigrationRefused must also see why.
 		mg.lastError.Store(wrapped.Error())
+		mg.state.Store(int32(AppStateMigrationRefused))
 		return wrapped
 	case decisionAdopt:
 		mg.sendLog(ch, "Adopting existing v0.17.1 schema (rewriting migration history)…\n")
