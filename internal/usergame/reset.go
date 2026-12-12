@@ -23,3 +23,12 @@ func DeleteForAllUsers(ctx context.Context, db bun.IDB) (int64, error) {
 	}
 	return n, nil
 }
+
+// DeleteAllTags deletes every tag of every user, an admin's too, for the
+// admin reset. Their links to user games go by the foreign key's cascade.
+func DeleteAllTags(ctx context.Context, db bun.IDB) error {
+	if _, err := db.NewDelete().Model((*models.Tag)(nil)).Where("TRUE").Exec(ctx); err != nil {
+		return fmt.Errorf("delete all tags: %w", err)
+	}
+	return nil
+}
