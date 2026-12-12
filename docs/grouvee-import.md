@@ -41,8 +41,8 @@ JSON:
 | `shelves` | JSON object → `play_status` (baseline) + `is_wishlisted`. |
 | `platforms` | JSON object → owned-platform entries. |
 | `rating` | → `personal_rating`, 1–5 scale, **rounded to nearest** (`4.5` → `5`). |
-| `review_title` | → note heading (`**title**`). |
-| `review` | → note body. |
+| `review_title` | → note heading (a bold paragraph). |
+| `review` | → note body, as plain text (escaped; line breaks kept). |
 | `review_platform` | Dropped (no model home; part of the signature). |
 | `dates` | JSON play-log → `hours_played` (`seconds_played`) and a completion-tier `play_status` override (`level_of_completion`). Start/finish dates are not read. |
 | `statuses` | Dropped — **verified empty** in real exports even after setting statuses in-app. |

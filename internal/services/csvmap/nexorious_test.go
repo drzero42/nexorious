@@ -10,7 +10,7 @@ import (
 // RDR2: single platform, shelved, not loved, no rating, one tag.
 // Blank: empty play_status (-> not_started), no platforms, no tags, no hours.
 const nexoriousFixture = `title,igdb_id,play_status,personal_rating,is_loved,hours_played,personal_notes,platforms,tags,created_at,updated_at
-Portal,71,completed,5,true,10.5,Loved it,pc-windows;playstation-5,puzzle;favorite,2017-07-18T13:48:26Z,2020-02-02T00:00:00Z
+Portal,71,completed,5,true,10.5,"<p><strong>Loved</strong> it &amp; more</p>",pc-windows;playstation-5,puzzle;favorite,2017-07-18T13:48:26Z,2020-02-02T00:00:00Z
 Red Dead Redemption 2,25076,shelved,,false,,,playstation-4,western,2026-06-15T14:38:06Z,2026-06-15T14:38:06Z
 Untitled Game,314246,,,false,,,,,2026-06-15T21:04:27Z,2026-06-15T21:04:27Z
 `
@@ -47,8 +47,10 @@ func TestNexoriousCSV_MapsRealFixture(t *testing.T) {
 	if len(p.Tags) != 2 || p.Tags[0] != "puzzle" || p.Tags[1] != "favorite" {
 		t.Errorf("portal tags = %v, want [puzzle favorite]", p.Tags)
 	}
-	if p.PersonalNotes == nil || *p.PersonalNotes != "Loved it" {
-		t.Errorf("portal notes = %v, want \"Loved it\"", p.PersonalNotes)
+	if p.PersonalNotes == nil || *p.PersonalNotes != "<p><strong>Loved</strong> it &amp; more</p>" {
+		// The export's notes are HTML already: escaping them would break the
+		// formatting on an export-then-import round trip.
+		t.Errorf("portal notes = %v, want the exported HTML unchanged", p.PersonalNotes)
 	}
 	if p.CreatedAt != "2017-07-18" {
 		t.Errorf("portal created = %q, want 2017-07-18", p.CreatedAt)

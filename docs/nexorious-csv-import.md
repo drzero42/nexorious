@@ -33,7 +33,8 @@ title, igdb_id, play_status, personal_rating, is_loved, hours_played, personal_n
 - **`personal_rating`** → whole `1`–`5` (scale 5).
 - **`is_loved`** → `true`/`false`.
 - **`hours_played`** → decimal; **the export-summed total across all platforms**.
-- **`personal_notes`** → verbatim.
+- **`personal_notes`** → taken as HTML, as exported, so formatting survives a
+  round trip; it is cleaned like any note when stored.
 - **`platforms`** → **semicolon-joined platform slugs** (e.g.
   `pc-windows;playstation-5`); split into one ownership entry per slug. Slugs are
   already canonical, so there is no name→slug mapping.

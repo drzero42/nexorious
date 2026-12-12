@@ -108,7 +108,7 @@ Removed from the previous (`1.2`) envelope and **not** present in `2.0`:
 | `play_status`     | string \| null | no       | One of the [play status values](#play-status-values). Omitted/null = unset.            |
 | `personal_rating` | integer \| null| no       | **Integer 1–5.** Omitted/null = unrated.                                               |
 | `is_loved`        | boolean        | no       | Defaults to `false` when absent.                                                       |
-| `personal_notes`  | string \| null | no       | Free-text user notes.                                                                  |
+| `personal_notes`  | string \| null | no       | The user's notes as HTML; cleaned to the notes editor's formatting when imported.     |
 | `created_at`      | string \| null | no       | RFC 3339. When the user added the game. Preserved on import for new games.             |
 | `updated_at`      | string \| null | no       | RFC 3339. Last user modification. Preserved on import for new games.                   |
 | `platforms`       | array          | no       | Array of [platform entries](#platform-entry). May be empty/absent.                     |

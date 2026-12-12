@@ -42,7 +42,7 @@ func TestGrouvee_MapsRealFixture(t *testing.T) {
 	if len(p.Platforms) != 1 || p.Platforms[0].Platform != "pc-windows" {
 		t.Errorf("portal platforms = %+v", p.Platforms)
 	}
-	if p.PersonalNotes == nil || *p.PersonalNotes != "**Great**\n\nLoved it" {
+	if p.PersonalNotes == nil || *p.PersonalNotes != "<p><strong>Great</strong></p><p>Loved it</p>" {
 		t.Errorf("portal notes = %v", p.PersonalNotes)
 	}
 	if p.CreatedAt != "2017-07-18" {

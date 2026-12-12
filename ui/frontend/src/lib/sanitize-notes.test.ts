@@ -1,7 +1,15 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { generateHTML, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { sanitizeNotes } from './sanitize-notes';
+
+// The notes editor's HTML, shared with the server's sanitizer test.
+const editorFixture = readFileSync(
+  path.resolve(__dirname, '../../../../internal/notehtml/testdata/editor.html'),
+  'utf8',
+).trim();
 
 const text = (t: string, marks?: JSONContent['marks']): JSONContent => ({
   type: 'text',
@@ -12,9 +20,11 @@ const para = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', c
 const item = (t: string): JSONContent => ({ type: 'listItem', content: [para(text(t))] });
 
 describe('sanitizeNotes', () => {
-  it('keeps the HTML the notes editor produces', () => {
+  it('keeps the HTML the notes editor produces, which the server also keeps', () => {
     // Rendered by TipTap with the editor's extensions, so a change to what the
-    // editor writes (e.g. new link attributes) shows up here.
+    // editor writes (e.g. new link attributes) shows up here. It must equal the
+    // fixture the server's sanitizer (internal/notehtml) is tested against, so
+    // the two allow-lists stay in step.
     const html = generateHTML(
       {
         type: 'doc',
@@ -31,21 +41,21 @@ describe('sanitizeNotes', () => {
             text(' under', [{ type: 'underline' }]),
             text(' code', [{ type: 'code' }]),
             { type: 'hardBreak' },
-            text('link', [{ type: 'link', attrs: { href: 'https://example.com/x' } }]),
+            text('link', [{ type: 'link', attrs: { href: 'https://example.com/x?a=1&b=2' } }]),
             text(' mail', [{ type: 'link', attrs: { href: 'mailto:a@example.com' } }]),
           ),
+          para(text('Tom & Jerry <3 > 2')),
           { type: 'bulletList', content: [item('one')] },
           { type: 'orderedList', attrs: { start: 3, type: 'a' }, content: [item('two')] },
           { type: 'blockquote', content: [para(text('quote'))] },
-          { type: 'codeBlock', content: [text('code')] },
+          { type: 'codeBlock', content: [text('if (a < b && c) {}')] },
           { type: 'horizontalRule' },
         ],
       },
       [StarterKit.configure({ heading: { levels: [1, 2, 3] } })],
     );
-    expect(html).toContain('target="_blank"');
-    expect(html).toContain('type="a"');
-    expect(sanitizeNotes(html)).toBe(html);
+    expect(html).toBe(editorFixture);
+    expect(sanitizeNotes(editorFixture)).toBe(editorFixture);
   });
 
   it('gives a link that opens a new tab the editor target and rel', () => {

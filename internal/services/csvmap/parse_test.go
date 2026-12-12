@@ -31,6 +31,30 @@ func TestParse_TitleOnly_OneRowPerGame(t *testing.T) {
 	}
 }
 
+// #1762: a config's notes are plain text unless it says they are HTML, as the
+// advanced CSV mapping does not: the text is escaped and keeps its line breaks.
+func TestParse_NotesAreTextUnlessTheConfigSaysHTML(t *testing.T) {
+	csv := "Name,Notes\nPortal,\"Tom & Jerry <3\nline two\"\n"
+	cfg := titleOnlyConfig()
+	cfg.Notes.Column = "Notes"
+	for _, tc := range []struct {
+		html bool
+		want string
+	}{
+		{false, "<p>Tom &amp; Jerry &lt;3<br>line two</p>"},
+		{true, "Tom & Jerry <3\nline two"},
+	} {
+		cfg.Notes.HTML = tc.html
+		games, err := Parse([]byte(csv), cfg)
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		if got := games[0].PersonalNotes; got == nil || *got != tc.want {
+			t.Errorf("html=%v: notes = %v, want %q", tc.html, got, tc.want)
+		}
+	}
+}
+
 func TestParse_SkipsEmptyTitleRow(t *testing.T) {
 	csv := "Name\nHalf-Life\n\nPortal\n"
 	games, err := Parse([]byte(csv), titleOnlyConfig())
@@ -604,15 +628,21 @@ func TestExtractPlatforms_JSONKeys(t *testing.T) {
 }
 
 func TestAssembleNote(t *testing.T) {
-	cases := []struct{ title, body, want string }{
-		{"", "", ""},
-		{"", "just body", "just body"},
-		{"Heading", "", "**Heading**"},
-		{"Heading", "body text", "**Heading**\n\nbody text"},
+	cases := []struct {
+		title, body string
+		html        bool
+		want        string
+	}{
+		{"", "", false, ""},
+		{"", "just body", false, "<p>just body</p>"},
+		{"", "Tom & Jerry <3\nline two", false, "<p>Tom &amp; Jerry &lt;3<br>line two</p>"},
+		{"Heading", "", false, "<p><strong>Heading</strong></p>"},
+		{"Heading", "body text", false, "<p><strong>Heading</strong></p><p>body text</p>"},
+		{"A & B", "<p><em>kept</em></p>", true, "<p><strong>A &amp; B</strong></p><p><em>kept</em></p>"},
 	}
 	for _, c := range cases {
-		if got := assembleNote(c.title, c.body); got != c.want {
-			t.Errorf("assembleNote(%q,%q) = %q, want %q", c.title, c.body, got, c.want)
+		if got := assembleNote(c.title, c.body, c.html); got != c.want {
+			t.Errorf("assembleNote(%q,%q,%v) = %q, want %q", c.title, c.body, c.html, got, c.want)
 		}
 	}
 }

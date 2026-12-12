@@ -10,6 +10,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/notehtml"
 )
 
 // UpdateFieldsParams holds the parameters for UpdateFields.
@@ -17,7 +18,8 @@ import (
 // ClearPersonalRating explicitly sets personal_rating to NULL (distinct from
 // PersonalRating==nil which means "leave unchanged").
 // ClearPersonalNotes explicitly sets personal_notes to NULL (distinct from
-// PersonalNotes==nil which means "leave unchanged").
+// PersonalNotes==nil which means "leave unchanged"). A written note is stored
+// cleaned by internal/notehtml.
 type UpdateFieldsParams struct {
 	UserID              string
 	UserGameID          string
@@ -57,7 +59,7 @@ func UpdateFields(ctx context.Context, db *bun.DB, p UpdateFieldsParams) error {
 			args = append(args, nil)
 		case p.PersonalNotes != nil:
 			setClauses = append(setClauses, "personal_notes = ?")
-			args = append(args, *p.PersonalNotes)
+			args = append(args, notehtml.Sanitize(*p.PersonalNotes))
 		}
 		switch {
 		case p.ClearPersonalRating:

@@ -24,6 +24,7 @@ func Acquire(ctx context.Context, db bun.IDB, p AcquireParams) (Result, error) {
 	if p.PlayStatus != nil && !p.PlayStatus.Valid() {
 		return Result{}, fmt.Errorf("invalid play_status %q: %w", *p.PlayStatus, ErrValidation)
 	}
+	p.PersonalNotes = cleanNote(p.PersonalNotes)
 	var res Result
 	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		plats, err := prepareNewPlatforms(ctx, tx, p.Platforms)

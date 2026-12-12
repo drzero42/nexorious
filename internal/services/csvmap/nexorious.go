@@ -41,7 +41,7 @@ func NexoriousCSV() Config {
 				PlatformSeparator: ";",
 			},
 		},
-		Notes:        NotesConfig{Column: "personal_notes"},
+		Notes:        NotesConfig{Column: "personal_notes", HTML: true}, // exported as stored
 		Rating:       &RatingConfig{Scale: 5, Truncate: false},
 		Duration:     &DurationConfig{Format: "decimal"},
 		TagSeparator: ";",

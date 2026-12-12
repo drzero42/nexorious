@@ -127,8 +127,8 @@ func TestParse_BasicFields(t *testing.T) {
 	if g.HoursPlayed == nil || *g.HoursPlayed != 12.5 {
 		t.Errorf("hours = %v, want 12.5", g.HoursPlayed)
 	}
-	if g.PersonalNotes == nil || *g.PersonalNotes != "Great game." {
-		t.Errorf("notes = %v, want verbatim comments", g.PersonalNotes)
+	if g.PersonalNotes == nil || *g.PersonalNotes != "<p>Great game.</p>" {
+		t.Errorf("notes = %v, want the comments as HTML", g.PersonalNotes)
 	}
 	if g.IsLoved {
 		t.Errorf("is_loved = true, want false")
@@ -395,9 +395,9 @@ func TestProvenanceNotes_DatesAndReplayCount(t *testing.T) {
 			t.Errorf("notes missing %q in: %s", want, notes)
 		}
 	}
-	// comments must come first, verbatim.
-	if !strings.HasPrefix(notes, "base note") {
-		t.Errorf("notes should start with comments verbatim: %s", notes)
+	// comments must come first, in a paragraph of their own.
+	if !strings.HasPrefix(notes, "<p>base note</p><p>") {
+		t.Errorf("notes should start with the comments: %s", notes)
 	}
 }
 
