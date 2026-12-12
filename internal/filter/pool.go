@@ -152,12 +152,7 @@ func applyCardPredicates(q *bun.SelectQuery, c FilterCard) *bun.SelectQuery {
 	q = orILike(q, "g.game_modes", c.GameMode)
 	q = orILike(q, "g.player_perspectives", c.PlayerPerspective)
 	if c.Q != nil && *c.Q != "" {
-		pattern := dbutil.LikeContains(*c.Q)
-		q = q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
-			q = q.WhereOr("g.title ILIKE ?", pattern)
-			q = q.WhereOr("ug.personal_notes IS NOT NULL AND ug.personal_notes ILIKE ?", pattern)
-			return q
-		})
+		q = whereTitleOrNotesMatch(q, *c.Q)
 	}
 	q = orIn(q, "ugp.platform", c.Platform)
 	q = orIn(q, "ugp.storefront", c.Storefront)
