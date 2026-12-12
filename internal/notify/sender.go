@@ -14,6 +14,8 @@ import (
 
 	"github.com/nicholas-fedor/shoutrrr"
 	"github.com/nicholas-fedor/shoutrrr/pkg/types"
+
+	"github.com/drzero42/nexorious/internal/apierror"
 )
 
 // Sender delivers a single rendered notification to one channel URL.
@@ -42,11 +44,17 @@ func NewShoutrrrSender(policy DestinationPolicy) *ShoutrrrSender {
 // Send delivers body (with title param) to the given Shoutrrr URL. The send
 // ends when ctx does, and after sendTimeout at the latest.
 //
+// A URL of a service CheckService refuses fails before anything is dialled,
+// with an error that matches [ErrServiceNotSupported].
+//
 // Its errors go through scrubSendError, which keeps the channel URL out. A
 // send that fails after the policy refused one of its connections fails with
 // an error that matches [ErrDestinationBlocked], whatever the service made of
-// the dial error.
+// the dial error, and carries its API code.
 func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) error {
+	if err := CheckService(url); err != nil {
+		return err
+	}
 	var refused atomic.Bool
 	opts := s.policy.senderOptions(s.timeout, &refused)
 	if c, ok := opts.HTTPClient.(*http.Client); ok {
@@ -55,7 +63,7 @@ func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) erro
 	fail := func(prefix string, err error) error {
 		scrubbed := scrubSendError(prefix, err, url)
 		if refused.Load() {
-			return refusedSendError{scrubbed}
+			return apierror.New(apierror.NotificationDestinationBlocked).Wrap(refusedSendError{scrubbed})
 		}
 		return scrubbed
 	}
@@ -72,6 +80,39 @@ func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) erro
 		if e != nil {
 			return fail("notify: send", e)
 		}
+	}
+	return nil
+}
+
+// ErrServiceNotSupported is the sentinel of a send to a service this server
+// does not send to. CheckService's error wraps it.
+var ErrServiceNotSupported = errors.New("notify: unsupported service")
+
+// unsupportedServices are the shoutrrr services no channel may use.
+//
+// MQTT: paho's ReadPacket allocates the remaining length a broker's packet
+// header claims, up to 256 MiB, before it reads the packet, so a broker can
+// make each connection attempt reserve that much. The read cap stops the read,
+// not the allocation, and for mqtts the header arrives inside TLS the client
+// sets up on top of the guarded connection, where the guard cannot see it.
+var unsupportedServices = map[string]bool{"mqtt": true, "mqtts": true}
+
+// CheckService returns an error matching [ErrServiceNotSupported] when
+// channelURL names a service no channel may use, and nil otherwise. The error
+// carries its API code, with the service's name and nothing else of the URL,
+// so a handler answers with it as it is. The service
+// is read from the URL's scheme as shoutrrr reads it: case-insensitive, and only
+// the part before a "+". A URL that does not parse is left to shoutrrr to
+// refuse.
+func CheckService(channelURL string) error {
+	u, err := url.Parse(channelURL)
+	if err != nil {
+		return nil
+	}
+	service, _, _ := strings.Cut(strings.ToLower(u.Scheme), "+")
+	if unsupportedServices[service] {
+		return apierror.New(apierror.NotificationServiceNotSupported, apierror.P("service", strings.ToUpper(service))).
+			Wrap(ErrServiceNotSupported)
 	}
 	return nil
 }

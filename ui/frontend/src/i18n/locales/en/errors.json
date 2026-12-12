@@ -118,6 +118,7 @@
   "url_required": "Enter a URL.",
   "test_send_failed": "The test notification could not be sent: {{error}}",
   "notification_destination_blocked": "This server does not send notifications to that address. An admin can allow it.",
+  "notification_service_not_supported": "{{service}} channels are not supported.",
   "invalid_schedule_time": "Enter a valid time for the backup schedule.",
   "no_usable_games": "The file has no game records that can be imported.",
   "backup_damaged_detail": "The backup archive is damaged or incomplete ({{detail}}).",

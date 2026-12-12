@@ -118,6 +118,7 @@
   "url_required": "Introduce una URL.",
   "test_send_failed": "No se pudo enviar la notificación de prueba: {{error}}",
   "notification_destination_blocked": "Este servidor no envía notificaciones a esa dirección. Un administrador puede permitirlo.",
+  "notification_service_not_supported": "Los canales {{service}} no son compatibles.",
   "invalid_schedule_time": "Introduce una hora válida para la programación de copias de seguridad.",
   "no_usable_games": "El archivo no tiene registros de juegos que se puedan importar.",
   "backup_damaged_detail": "El archivo de copia de seguridad está dañado o incompleto ({{detail}}).",
