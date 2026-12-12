@@ -34,6 +34,14 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+ = \"[^\"]*:(?<currentValue>[^\"]+)\";"
       ]
+    },
+    {
+      "description": "The PostgreSQL images a new database starts on in the Helm chart (#1839), each on the line after a `{{- /* renovate: datasource=docker depName=<image> */ -}}` comment in deploy/helm/templates/_helpers.tpl. values.yaml leaves both images empty, so an existing database keeps the one it runs on, and Renovate's helm-values manager no longer sees them.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^deploy/helm/templates/_helpers\\.tpl$/"],
+      "matchStrings": [
+        "\\{\\{- /\\* renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) \\*/ -\\}\\}\\n(?:\\S+:)?(?<currentValue>[^\\s:]+)\\n"
+      ]
     }
   ],
   "packageRules": [
@@ -84,9 +92,9 @@
       }
     },
     {
-      "description": "Hold the bundled PostgreSQL server image (Compose and Helm) below 19. Every bundled default moves to 19 together, by hand, once a CloudNativePG operator release supports PostgreSQL 19; #1668 makes that move and removes this rule. An existing database is the admin's to upgrade (docs/admin-guide.md, Upgrading PostgreSQL to a new major version; #1326).",
+      "description": "Hold the bundled PostgreSQL server images (Compose, and Helm's StatefulSet and CloudNativePG defaults) below 19. Every bundled default moves to 19 together, by hand, once a CloudNativePG operator release supports PostgreSQL 19; #1668 makes that move and removes this rule. A Helm default applies only to a new database (#1839); an existing database is the admin's to upgrade (docs/admin-guide.md, Upgrading PostgreSQL to a new major version; #1326).",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["postgres", "docker.io/postgres"],
+      "matchPackageNames": ["postgres", "docker.io/postgres", "ghcr.io/cloudnative-pg/postgresql"],
       "allowedVersions": "<19"
     }
   ]

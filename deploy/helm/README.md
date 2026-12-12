@@ -100,6 +100,51 @@ controllers:
           tag: 0.5.0
 ```
 
+### The PostgreSQL image
+
+A chart upgrade never moves your database to a new PostgreSQL major
+version. The bundled StatefulSet's image tag
+(`controllers.postgresql.containers.main.image.tag`) and `cnpg.imageName`
+are empty by default, and empty means:
+
+- **The database exists:** the chart keeps the image it runs on. The
+  StatefulSet keeps its tag, with any digest, under the `repository` from
+  your values, so moving `repository` to a mirror keeps the tag. The
+  CloudNativePG `Cluster` keeps its `spec.imageName`; a `Cluster` without
+  one, such as one on `imageCatalogRef`, gets none from the chart.
+- **A new install:** the chart's default, which moves to each new
+  PostgreSQL major version.
+
+A value you set always wins; setting a newer major version is how you
+upgrade (see "Upgrading PostgreSQL to a new major version" in the
+[admin guide](../../docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version)).
+When the kept image is on an older major version than the default, the
+notes Helm prints after `helm upgrade` say so.
+
+The chart finds the running image with Helm's `lookup`, so this works for
+`helm install`/`upgrade` and for Flux, which runs them. **With Argo CD or
+`helm template`**, `lookup` sees nothing, and the chart can't tell an
+existing database from a new one: it renders the default, and an upgrade
+that moves the default would move your database too. Set the image there:
+
+```yaml
+# Bundled StatefulSet
+controllers:
+  postgresql:
+    containers:
+      main:
+        image:
+          tag: 18-alpine
+# CloudNativePG
+cnpg:
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
+```
+
+The same goes for a bundled database whose volume outlived its release
+(a `retain` policy or `existingClaim`): a new install gets the default,
+and PostgreSQL refuses the older data directory with an error naming its
+version. Set the tag to that version.
+
 ## Resources
 
 The chart ships with conservative defaults for all containers
@@ -248,7 +293,7 @@ bundled PostgreSQL resources is still enabled, or while
 |---|---|---|
 | `cnpg.enabled` | `false` | Render the `Cluster` and connect the app to it. |
 | `cnpg.instances` | `1` | Number of PostgreSQL instances (one primary, the rest replicas). |
-| `cnpg.imageName` | `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` | PostgreSQL image. Pinned rather than left to the operator's default, which moves with operator releases. The tag moves with each PostgreSQL 18 minor release, but the operator updates a cluster only when `cnpg.imageName` changes, so a pod that moves can change minor release and instances can run different ones. To fix one minor release, set a full tag such as `ghcr.io/cloudnative-pg/postgresql:18.<minor>-standard-trixie`. Backup and restore work only on a server major version the Nexorious image ships a client for; see [PostgreSQL versions](../../docs/admin-guide.md#postgresql-versions). |
+| `cnpg.imageName` | `""` | PostgreSQL image. Empty keeps the image an existing `Cluster` runs on, and gives a new one the chart's default, `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`, rather than the operator's, which moves with operator releases; set it with Argo CD or `helm template` (see [The PostgreSQL image](#the-postgresql-image)). The tag moves with each PostgreSQL 18 minor release, but the operator updates a cluster only when `cnpg.imageName` changes, so a pod that moves can change minor release and instances can run different ones. To fix one minor release, set a full tag such as `ghcr.io/cloudnative-pg/postgresql:18.<minor>-standard-trixie`. Backup and restore work only on a server major version the Nexorious image ships a client for; see [PostgreSQL versions](../../docs/admin-guide.md#postgresql-versions). |
 | `cnpg.storage.size` | `5Gi` | Size of each instance's data volume. |
 | `cnpg.storage.storageClass` | `""` | StorageClass for the data volumes. Empty falls back to `global.storageClass`, then to the cluster default. |
 | `cnpg.extraSpec` | `{}` | Extra fields deep-merged into the `Cluster` spec. Lists replace rather than merge. |

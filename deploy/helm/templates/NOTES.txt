@@ -61,6 +61,15 @@ WARNING: nexorious.igdbClientSecret is not set.
   Cluster instead (cnpg.enabled; see the chart README).
 {{- end }}
 
+{{- with include "nexorious.postgresqlNewerMajor" . }}
+
+  PostgreSQL {{ . }} is available. The database stays on the image it runs on:
+  a chart upgrade never changes its major version, and a new install starts
+  on {{ . }}. To upgrade, take a backup first, then follow "Upgrading PostgreSQL
+  to a new major version" in the admin guide:
+  https://github.com/drzero42/nexorious/blob/main/docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version
+{{- end }}
+
 To use an external database instead of in-cluster PostgreSQL, disable all three
 in-cluster PostgreSQL resources:
   controllers.postgresql.enabled: false
