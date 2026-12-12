@@ -163,14 +163,14 @@ cnpg:
   instances: 1
   # -- PostgreSQL image. Empty keeps the image an existing Cluster runs on, and
   # -- gives a new Cluster the chart's default
-  # -- (ghcr.io/cloudnative-pg/postgresql:18-standard-trixie), so a chart
+  # -- (ghcr.io/cloudnative-pg/postgresql:19-standard-trixie), so a chart
   # -- upgrade never changes the database's major version. Set it to upgrade:
   # -- the operator upgrades the database in place, with no way back. Set it
   # -- too when deploying with Argo CD or `helm template`, which can't see the
   # -- existing Cluster (see the chart README). The tag moves with each minor
   # -- release, but the operator updates a cluster only when its image changes;
   # -- to fix one minor release, set a full tag such as
-  # -- ghcr.io/cloudnative-pg/postgresql:18.<minor>-standard-trixie.
+  # -- ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie.
   # -- Backup and restore work only on a server major version the nexorious
   # -- image ships a client for; see "PostgreSQL versions" in docs/admin-guide.md.
   imageName: ""
@@ -353,7 +353,7 @@ controllers:
         image:
           repository: postgres
           # -- PostgreSQL image tag. Empty keeps the tag the StatefulSet runs
-          # -- now, and gives a new install the chart's default (18-alpine), so
+          # -- now, and gives a new install the chart's default (19-alpine), so
           # -- a chart upgrade never changes the database's major version. Set
           # -- it when deploying with Argo CD or `helm template`, which can't
           # -- see the existing StatefulSet (see the chart README). The major

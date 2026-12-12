@@ -1,7 +1,7 @@
 # Simple deployment using the published container image.
 #
 # Services:
-#   db      — PostgreSQL 18 database. POSTGRES_USER (nexorious) is the
+#   db      — PostgreSQL 19 database. POSTGRES_USER (nexorious) is the
 #             database's superuser, for administration only.
 #   db-role — one-shot step, run before every app start: makes the
 #             non-superuser role nexorious_app (password POSTGRES_PASSWORD)
@@ -23,7 +23,7 @@ services:
     # does not upgrade the database: a new major version refuses to start on
     # the old one's data. See "Upgrading PostgreSQL to a new major version" in
     # docs/admin-guide.md.
-    image: docker.io/postgres:18-alpine
+    image: docker.io/postgres:19-alpine
     environment:
       POSTGRES_USER: nexorious
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}

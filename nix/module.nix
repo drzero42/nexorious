@@ -1,6 +1,6 @@
 # nix/module.nix — NixOS module for Nexorious.
 # See the NixOS installation section in README.md for usage examples and options.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, options, ... }:
 
 let
   inherit (lib)
@@ -14,6 +14,14 @@ let
     types;
 
   cfg = config.services.nexorious;
+  pgCfg = config.services.postgresql;
+
+  # The server the module gives a local database when the admin has not set
+  # services.postgresql.package (see services.postgresql below).
+  defaultServer = pkgs.postgresql_19;
+  defaultServerPrio = 900;
+  usesDefaultServer =
+    options.services.postgresql.package.highestPrio == defaultServerPrio;
 in
 {
   options.services.nexorious = {
@@ -58,17 +66,17 @@ in
         default =
           if cfg.database.createLocally
           then config.services.postgresql.package
-          else pkgs.postgresql_18;
+          else pkgs.postgresql_19;
         defaultText = literalExpression ''
           if config.services.nexorious.database.createLocally
           then config.services.postgresql.package
-          else pkgs.postgresql_18
+          else pkgs.postgresql_19
         '';
         description = ''
           PostgreSQL package whose `pg_dump` and `psql` back up and restore
           the database. They must be of the database server's major version.
           With `database.createLocally` it follows the local server
-          (`services.postgresql.package`, PostgreSQL 18 unless you set it);
+          (`services.postgresql.package`, PostgreSQL 19 unless you set it);
           with an external database, set it to the server's version, e.g.
           `pkgs.postgresql_17`.
         '';
@@ -188,9 +196,9 @@ in
 
     services.postgresql = mkIf cfg.database.createLocally {
       enable = true;
-      # 18 unless the admin sets services.postgresql.package. Not mkDefault:
+      # 19 unless the admin sets services.postgresql.package. Not mkDefault:
       # nixpkgs sets that from stateVersion itself, and the two would clash.
-      package = lib.mkOverride 900 pkgs.postgresql_18;
+      package = lib.mkOverride defaultServerPrio defaultServer;
       ensureUsers = [
         {
           name = "nexorious";
@@ -199,6 +207,35 @@ in
       ];
       ensureDatabases = [ cfg.database.name ];
     };
+
+    # When the module's default server moves to a new major version, a machine
+    # whose cluster is of an older one would otherwise start on a new, empty
+    # database. Refuse to start PostgreSQL instead, before nixpkgs' preStart
+    # runs initdb, until the admin sets services.postgresql.package. The data
+    # is untouched. systemd creates the default's data directory before
+    # preStart runs, so the test is for PG_VERSION, not for the directory.
+    systemd.services.postgresql.preStart =
+      mkIf (cfg.database.createLocally && usesDefaultServer
+            && pgCfg.dataDir == "/var/lib/postgresql/${pgCfg.package.psqlSchema}")
+        (let major = lib.versions.major pgCfg.package.version; in lib.mkBefore ''
+          if ! test -e ${pgCfg.dataDir}/PG_VERSION; then
+            # The newest older cluster is the one the install ran on.
+            old=
+            for f in /var/lib/postgresql/*/PG_VERSION; do
+              test -e "$f" || continue
+              v=$(cat "$f")
+              if [ "''${v%%.*}" -lt ${major} ] && { [ -z "$old" ] || [ "''${v%%.*}" -gt "''${old%%.*}" ]; }; then
+                old=$v
+              fi
+            done
+            if [ -n "$old" ]; then
+              echo "nexorious: found a PostgreSQL $old cluster in /var/lib/postgresql/$old, but none for PostgreSQL ${major}, the Nexorious module's default." >&2
+              echo "nexorious: refusing to start PostgreSQL, which would create a new, empty database. The data is untouched." >&2
+              echo "nexorious: set services.postgresql.package to the cluster's version (e.g. pkgs.postgresql_$old) to keep it, or upgrade the cluster first; see \"Upgrading PostgreSQL to a new major version\" in the Nexorious admin guide." >&2
+              exit 1
+            fi
+          fi
+        '');
 
     systemd.tmpfiles.rules = [
       "d ${cfg.storagePath}              0750 nexorious nexorious -"
