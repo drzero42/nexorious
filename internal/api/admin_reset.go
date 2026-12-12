@@ -29,10 +29,11 @@ func NewAdminResetHandler(db *bun.DB, lc *joblifecycle.Module) *AdminResetHandle
 }
 
 // HandleReset handles POST /api/auth/admin/reset.
-// Deletes all user data (library, pools, jobs, sync configs, tags, external
-// games, non-admin users) through the modules that own it, in one
-// transaction. It keeps the admin accounts with their sessions, API keys,
-// settings and notifications, the catalog tables and the backup config.
+// In one transaction it deletes every user's games, pools, Jobs, sync configs,
+// external games and Epic metadata cache through the modules that own them,
+// then every tag and every non-admin user. It keeps the admin accounts with
+// their sessions, API keys, settings and notifications, the catalog tables and
+// the backup config.
 func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 	ctx := context.WithoutCancel(c.Request().Context())
 	var deleted int64
@@ -51,7 +52,6 @@ func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 		if err := storefront.DeleteAllSyncConfigs(ctx, tx); err != nil {
 			return err
 		}
-		// Tags have no owner module yet.
 		if _, err := tx.NewRaw("DELETE FROM tags").Exec(ctx); err != nil {
 			return err
 		}

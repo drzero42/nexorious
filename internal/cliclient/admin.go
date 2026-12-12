@@ -102,7 +102,8 @@ type adminResetResponse struct {
 	Deleted int64 `json:"deleted"`
 }
 
-// AdminReset wipes all user data (except the admin account) via POST /api/auth/admin/reset.
+// AdminReset wipes all user data and deletes every non-admin user via POST
+// /api/auth/admin/reset; admin accounts survive.
 // It returns the number of user_games rows deleted. The endpoint ignores the
 // request body, so none is sent.
 func (c *Client) AdminReset(ctx context.Context, key string) (int64, error) {

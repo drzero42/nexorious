@@ -231,7 +231,7 @@
     "dangerZone": "Danger Zone",
     "dangerZoneDescription": "These actions are permanent and cannot be undone.",
     "resetDatabase": "Reset Database",
-    "resetDatabaseDetail": "Delete all non-admin users, libraries, pools, sync configs, jobs, and tags.",
+    "resetDatabaseDetail": "Delete all libraries, pools, sync configs, jobs, and tags, and all non-admin users.",
     "resetConfirm": "Are you sure? This will delete all non-admin users, all libraries, pools, sync configs, jobs, and tags. This cannot be undone.",
     "yesContinue": "Yes, continue",
     "lastChance": "Last Chance",

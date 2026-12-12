@@ -329,7 +329,7 @@ func newAdminUserRmCmd() *cobra.Command {
 func newAdminResetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "reset",
-		Short: "Obliterate ALL user game data (preserves admin accounts and game catalog)",
+		Short: "Obliterate ALL user game data and non-admin users (preserves admin accounts and game catalog)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			in := bufio.NewReader(cmd.InOrStdin())

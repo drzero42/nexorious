@@ -8,8 +8,9 @@
 // name inside those operations: the one tag-name rule (NormalizeTagName:
 // trimmed, 1–MaxTagNameLen characters, unique per user ignoring case through
 // the tags_user_id_lower_name_key index), and creating, renaming, recolouring
-// and deleting a tag (CreateTag, UpdateTag, DeleteTag). These are single
-// statements on the database they are given rather than RunInTx operations.
+// and deleting a tag (CreateTag, UpdateTag, DeleteTag). These, and the admin
+// reset's DeleteForAllUsers, are single statements on the database they are
+// given rather than RunInTx operations.
 //
 // Each operation is a free function that runs in a transaction (RunInTx on the
 // database or transaction it is given), so the invariant tail (clear the

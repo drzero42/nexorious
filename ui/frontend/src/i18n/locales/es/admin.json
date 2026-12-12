@@ -232,7 +232,7 @@
     "dangerZone": "Zona de peligro",
     "dangerZoneDescription": "Estas acciones son permanentes y no se pueden deshacer.",
     "resetDatabase": "Restablecer base de datos",
-    "resetDatabaseDetail": "Elimina todos los usuarios que no son administradores, las bibliotecas, grupos, configuraciones de sincronización, tareas y etiquetas.",
+    "resetDatabaseDetail": "Elimina todas las bibliotecas, grupos, configuraciones de sincronización, tareas y etiquetas, y todos los usuarios que no son administradores.",
     "resetConfirm": "¿Seguro? Esto eliminará todos los usuarios que no son administradores, todas las bibliotecas, grupos, configuraciones de sincronización, tareas y etiquetas. No se puede deshacer.",
     "yesContinue": "Sí, continuar",
     "lastChance": "Última oportunidad",
