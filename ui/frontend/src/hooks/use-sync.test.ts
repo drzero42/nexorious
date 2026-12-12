@@ -17,6 +17,8 @@ import {
   useSyncStatusRefreshingOnEnd,
   useConnection,
   useRematchExternalGame,
+  useRetryExternalGame,
+  useRetryFailedExternalGames,
   syncKeys,
 } from './use-sync';
 import { usePendingReviewCount } from './use-jobs';
@@ -595,6 +597,88 @@ describe('use-sync hooks', () => {
       });
 
       await waitFor(() => expect(result.current.badge.data?.pendingReviewCount).toBe(0));
+    });
+  });
+
+  // A Retry can reopen the store's Sync Job, so it refetches the store's sync
+  // status along with its External games rather than waiting for the idle poll.
+  describe('External game retries', () => {
+    const storefront = SyncStorefront.STEAM;
+
+    function invalidatedKeys() {
+      const queryClient = createTestQueryClient();
+      const spy = vi.spyOn(queryClient, 'invalidateQueries');
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children);
+      const keys = () => spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+      return { wrapper, keys };
+    }
+
+    it('refreshes the sync status and External games after a single retry', async () => {
+      server.use(
+        http.post(`${API_URL}/job-items/item-1/retry`, () =>
+          HttpResponse.json({
+            id: 'item-1',
+            job_id: 'job-1',
+            item_key: 'game_1',
+            source_title: 'Test Game',
+            status: 'pending',
+            error_message: null,
+            result_game_title: null,
+            result_igdb_id: null,
+            created_at: '2024-01-01T00:00:00Z',
+            processed_at: null,
+            source_metadata_json: '{}',
+            result_json: '{}',
+            igdb_candidates_json: '[]',
+            resolved_igdb_id: null,
+            resolved_at: null,
+          }),
+        ),
+      );
+      const { wrapper, keys } = invalidatedKeys();
+      const { result } = renderHook(() => useRetryExternalGame(), { wrapper });
+
+      await act(async () => {
+        await result.current.mutateAsync({ storefront, gameId: 'eg-1', jobItemId: 'item-1' });
+      });
+
+      expect(keys()).toContain(JSON.stringify(syncKeys.status(storefront)));
+      expect(keys()).toContain(JSON.stringify(syncKeys.externalGames(storefront)));
+    });
+
+    it('refreshes the sync status and External games after a retry-all', async () => {
+      server.use(
+        http.post(
+          `${API_URL}/sync/${storefront}/external-games/retry-failed`,
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+      );
+      const { wrapper, keys } = invalidatedKeys();
+      const { result } = renderHook(() => useRetryFailedExternalGames(), { wrapper });
+
+      await act(async () => {
+        await result.current.mutateAsync(storefront);
+      });
+
+      expect(keys()).toContain(JSON.stringify(syncKeys.status(storefront)));
+      expect(keys()).toContain(JSON.stringify(syncKeys.externalGames(storefront)));
+    });
+
+    it('invalidates nothing when a retry-all fails', async () => {
+      server.use(
+        http.post(`${API_URL}/sync/${storefront}/external-games/retry-failed`, () =>
+          HttpResponse.json({ error: 'boom' }, { status: 500 }),
+        ),
+      );
+      const { wrapper, keys } = invalidatedKeys();
+      const { result } = renderHook(() => useRetryFailedExternalGames(), { wrapper });
+
+      await act(async () => {
+        await expect(result.current.mutateAsync(storefront)).rejects.toThrow();
+      });
+
+      expect(keys()).toEqual([]);
     });
   });
 });
