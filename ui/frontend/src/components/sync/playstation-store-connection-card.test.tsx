@@ -1,23 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
-import { toast } from 'sonner';
 import { ApiErrorException } from '@/api/client';
 import { PlaystationStoreConnectionCard } from './playstation-store-connection-card';
 
 // Mock hooks
 const mockConfigureMutateAsync = vi.fn();
-const mockDisconnectMutateAsync = vi.fn();
 
 vi.mock('@/hooks', () => ({
   useConnectPlaystationStore: vi.fn(() => ({
     mutateAsync: mockConfigureMutateAsync,
     isPending: false,
   })),
-  useDisconnect: vi.fn(() => ({
-    mutateAsync: mockDisconnectMutateAsync,
-    isPending: false,
-  })),
+  useDisconnect: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useStorefront: vi.fn(() => ({ data: { display_name: 'PlayStation Store' } })),
 }));
 
 vi.mock('sonner', () => ({
@@ -28,8 +24,6 @@ vi.mock('sonner', () => ({
 }));
 
 describe('PlaystationStoreConnectionCard', () => {
-  const mockOnConnectionChange = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -40,7 +34,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -48,7 +42,7 @@ describe('PlaystationStoreConnectionCard', () => {
       expect(screen.getByRole('button', { name: 'Configure PSN' })).toBeInTheDocument();
       expect(screen.getByText('How do I get my NPSSO token?')).toBeInTheDocument();
       expect(
-        screen.getByText('Connect your PlayStation Network account to sync your game library'),
+        screen.getByText('Connect your PlayStation Store account to sync your game library'),
       ).toBeInTheDocument();
     });
   });
@@ -60,13 +54,13 @@ describe('PlaystationStoreConnectionCard', () => {
           connected={true}
           credentialsError={false}
           account="TestPSNUser"
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
       expect(screen.getByText('Connected as TestPSNUser')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
-      expect(screen.getByText('Your PlayStation Network account is connected')).toBeInTheDocument();
+      expect(screen.getByText('Your PlayStation Store account is connected')).toBeInTheDocument();
       expect(screen.queryByLabelText('NPSSO Token')).not.toBeInTheDocument();
     });
   });
@@ -78,7 +72,7 @@ describe('PlaystationStoreConnectionCard', () => {
           connected={true}
           credentialsError={true}
           account="TestPSNUser"
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -91,7 +85,7 @@ describe('PlaystationStoreConnectionCard', () => {
           connected={true}
           credentialsError={true}
           account="TestPSNUser"
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -108,7 +102,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -130,7 +124,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -152,7 +146,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -181,7 +175,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -207,7 +201,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -220,11 +214,10 @@ describe('PlaystationStoreConnectionCard', () => {
 
       await waitFor(() => {
         expect(mockConfigureMutateAsync).toHaveBeenCalledWith(validToken);
-        expect(mockOnConnectionChange).toHaveBeenCalled();
       });
     });
 
-    it("shows the server's coded refusal of a token in the interface's words", async () => {
+    it("shows the server's coded refusal of a token on its field, in the interface's words", async () => {
       const user = userEvent.setup({ delay: null });
       mockConfigureMutateAsync.mockRejectedValue(
         new ApiErrorException('server-written sentence', 400, undefined, 'invalid_npsso_token'),
@@ -234,7 +227,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -244,92 +237,12 @@ describe('PlaystationStoreConnectionCard', () => {
       const submitButton = screen.getByRole('button', { name: 'Configure PSN' });
       await user.click(submitButton);
 
-      await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith(
-          'PlayStation did not accept that NPSSO token. Get a new one and try again.',
-        );
-      });
-      expect(toast.success).not.toHaveBeenCalled();
-      expect(mockOnConnectionChange).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('disconnect functionality', () => {
-    it('shows disconnect confirmation dialog when button clicked', async () => {
-      const user = userEvent.setup({ delay: null });
-
-      render(
-        <PlaystationStoreConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestPSNUser"
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
-
-      const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
-      await user.click(disconnectButton);
-
-      expect(screen.getByText('Disconnect PlayStation Network?')).toBeInTheDocument();
       expect(
-        screen.getByText(
-          'Your sync settings will be preserved but syncing will stop until you reconnect.',
+        await screen.findByText(
+          'PlayStation did not accept that NPSSO token. Get a new one and try again.',
         ),
       ).toBeInTheDocument();
-    });
-
-    it('calls disconnect mutation when confirmed', async () => {
-      const user = userEvent.setup({ delay: null });
-      mockDisconnectMutateAsync.mockResolvedValue(undefined);
-
-      render(
-        <PlaystationStoreConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestPSNUser"
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
-
-      const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
-      await user.click(disconnectButton);
-
-      // Click confirm in the dialog
-      const dialogConfirmButton = screen
-        .getAllByRole('button', { name: 'Disconnect' })
-        .find((btn) => btn.closest('[role="alertdialog"]'));
-
-      if (dialogConfirmButton) {
-        await user.click(dialogConfirmButton);
-      }
-
-      await waitFor(() => {
-        expect(mockDisconnectMutateAsync).toHaveBeenCalled();
-        expect(mockOnConnectionChange).toHaveBeenCalled();
-      });
-    });
-
-    it('does not disconnect when cancelled', async () => {
-      const user = userEvent.setup({ delay: null });
-
-      render(
-        <PlaystationStoreConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestPSNUser"
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
-
-      const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
-      await user.click(disconnectButton);
-
-      // Click cancel in the dialog
-      const cancelButton = screen.getByRole('button', { name: 'Cancel' });
-      await user.click(cancelButton);
-
-      expect(mockDisconnectMutateAsync).not.toHaveBeenCalled();
-      expect(mockOnConnectionChange).not.toHaveBeenCalled();
+      expect(tokenInput).toHaveValue('a'.repeat(64));
     });
   });
 
@@ -341,7 +254,7 @@ describe('PlaystationStoreConnectionCard', () => {
         <PlaystationStoreConnectionCard
           connected={false}
           credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 

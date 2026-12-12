@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   useSyncConfig,
   useSyncStatusRefreshingOnEnd,
-  useRefreshConnectionState,
   useUpdateSyncConfig,
   useTriggerSync,
   useResetSyncData,
@@ -25,6 +24,9 @@ import {
   HumbleConnectionCard,
   AmazonGamesConnectionCard,
   ExternalGamesSection,
+  ConnectionBadge,
+  connectionState,
+  type ConnectionStatus,
 } from '@/components/sync';
 import { RecentActivity } from '@/components/jobs';
 import { JobType, SyncStorefront, SyncFrequency, SUPPORTED_SYNC_STOREFRONTS } from '@/types';
@@ -39,8 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { badgeVariants } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -68,52 +68,26 @@ export const Route = createFileRoute('/_authenticated/sync/$storefront')({
 });
 
 /**
- * The status label in a store page's header, which also opens and closes the
+ * The status badge in a store page's header, which also opens and closes the
  * connection card below it.
  */
 export function ConnectionToggle({
-  credentialsError,
-  connected,
-  disabled,
+  status,
   open,
   onToggle,
 }: {
-  credentialsError: boolean;
-  connected: boolean;
-  /** This server cannot sync the store; shown before anything else. */
-  disabled: boolean;
+  status: ConnectionStatus;
   open: boolean;
   onToggle: () => void;
 }) {
-  const { t } = useTranslation('sync');
-  const canSync = connected && !disabled;
-  const label = disabled
-    ? t('serviceCard.unavailable')
-    : credentialsError
-      ? t('serviceCard.credentialsError')
-      : canSync
-        ? t('connection.connected')
-        : t('serviceCard.notConfigured');
-  // A native button styled as the badge (a div badge inside a button is not
-  // valid content for it).
   return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={onToggle}
-      className={cn(
-        badgeVariants({
-          variant: credentialsError ? 'destructive' : canSync ? 'outline' : 'muted',
-        }),
-        'cursor-pointer',
-        !credentialsError && canSync && 'border-success/40 bg-success-muted text-success',
-      )}
-    >
-      {label}
-      <ChevronDown
-        aria-hidden="true"
-        className={`ml-1 h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`}
-      />
+    <button type="button" aria-expanded={open} onClick={onToggle} className="cursor-pointer">
+      <ConnectionBadge status={status}>
+        <ChevronDown
+          aria-hidden="true"
+          className={`ml-1 h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </ConnectionBadge>
     </button>
   );
 }
@@ -192,10 +166,6 @@ function SyncDetailPage() {
   // Fetch sync config and status
   const { data: config, isLoading: configLoading, error: configError } = useSyncConfig(storefront);
   const { data: status, isLoading: statusLoading } = useSyncStatusRefreshingOnEnd(storefront);
-  // Every connection card refreshes the same state, so the overview list and
-  // this page agree once a card connects, reconnects or disconnects.
-  const refreshConnection = useRefreshConnectionState(storefront);
-
   // The account name every connection card shows. Whether the store is
   // connected, flagged or disabled comes from the config.
   const { data: connection } = useConnection(storefront, { enabled: isValidPlatform });
@@ -232,34 +202,33 @@ function SyncDetailPage() {
   // Use local state if set, otherwise use config values
   const effectiveFrequency = localFrequency ?? config?.frequency ?? SyncFrequency.DAILY;
 
-  // The one source of the credentials error, and of whether this server can
-  // sync the store, on this page, so the header, the connection section and
-  // the cards cannot disagree.
+  // The sync config is the one source of the Connection's flags on this page,
+  // and connectionState the one reading of them, so the header, the
+  // connection section and the cards cannot disagree.
   const credentialsError = config?.credentialsError ?? false;
   const disabled = config?.disabled ?? false;
   const connected = config?.connected ?? false;
-  // A store this server cannot sync is not offered a sync.
-  const canSync = connected && !disabled;
+  const storeConnection = connectionState({ connected, credentialsError, disabled });
 
   // The connection section is open while the store needs the user's attention.
   // A choice the user makes by hand wins until the connection state changes;
   // any change, even back to an earlier state, drops it.
   const configLoaded = config !== undefined;
-  const connectionState: ConnectionState = {
+  const currentConnectionState: ConnectionState = {
     storefront,
     configLoaded,
     connected,
     credentialsError,
     disabled,
   };
-  const [choiceMadeIn, setChoiceMadeIn] = useState(connectionState);
+  const [choiceMadeIn, setChoiceMadeIn] = useState(currentConnectionState);
   const [chosenConnectionOpen, setChosenConnectionOpen] = useState<boolean | null>(null);
-  if (!sameConnectionState(choiceMadeIn, connectionState)) {
-    setChoiceMadeIn(connectionState);
+  if (!sameConnectionState(choiceMadeIn, currentConnectionState)) {
+    setChoiceMadeIn(currentConnectionState);
     setChosenConnectionOpen(null);
   }
   const connectionSectionOpen =
-    chosenConnectionOpen ?? (configLoaded && (!connected || credentialsError || disabled));
+    chosenConnectionOpen ?? (configLoaded && storeConnection.needsAttention);
 
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
@@ -360,12 +329,7 @@ function SyncDetailPage() {
   }
 
   // Every connection card gets its state the same way.
-  const cardProps = {
-    connected,
-    credentialsError,
-    account,
-    onConnectionChange: refreshConnection,
-  };
+  const cardProps = { connected, credentialsError, disabled, account };
 
   return (
     <div className="space-y-6">
@@ -433,7 +397,7 @@ function SyncDetailPage() {
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            <Button onClick={handleTriggerSync} disabled={isSyncing || !canSync}>
+            <Button onClick={handleTriggerSync} disabled={isSyncing || !storeConnection.canSync}>
               {isSyncing ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -474,13 +438,11 @@ function SyncDetailPage() {
             </div>
             <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
               <ConnectionToggle
-                credentialsError={credentialsError}
-                connected={connected}
-                disabled={disabled}
+                status={storeConnection.status}
                 open={connectionSectionOpen}
                 onToggle={() => setChosenConnectionOpen(!connectionSectionOpen)}
               />
-              {canSync && (
+              {storeConnection.canSync && (
                 <Select
                   value={effectiveFrequency}
                   onValueChange={(value) => handleFrequencyChange(value as SyncFrequency)}
@@ -508,7 +470,7 @@ function SyncDetailPage() {
         <CollapsibleContent className="space-y-4">
           {storefront === SyncStorefront.STEAM && <SteamConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.EPIC_GAMES_STORE && (
-            <EpicGamesStoreConnectionCard {...cardProps} disabled={disabled} />
+            <EpicGamesStoreConnectionCard {...cardProps} />
           )}
           {storefront === SyncStorefront.GOG && <GOGConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.PLAYSTATION_STORE && (
@@ -516,7 +478,7 @@ function SyncDetailPage() {
           )}
           {storefront === SyncStorefront.HUMBLE && <HumbleConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.AMAZON_GAMES && (
-            <AmazonGamesConnectionCard {...cardProps} disabled={disabled} />
+            <AmazonGamesConnectionCard {...cardProps} />
           )}
         </CollapsibleContent>
       </Collapsible>

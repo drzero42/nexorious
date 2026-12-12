@@ -86,7 +86,6 @@ function SyncServiceCardWithStatus({
       config={config}
       status={status}
       pendingReviewCount={pendingReviewCount}
-      credentialsError={config.credentialsError}
       onTriggerSync={handleTriggerSync}
       isSyncing={isStarting}
       externalGameCount={status?.externalGameCount}

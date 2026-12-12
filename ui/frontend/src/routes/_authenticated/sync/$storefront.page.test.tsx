@@ -63,7 +63,7 @@ describe('store page connection toggle', () => {
     const Page = Route.options.component as React.ComponentType;
     render(<Page />);
 
-    const toggle = await screen.findByRole('button', { name: /not configured/i });
+    const toggle = await screen.findByRole('button', { name: /not connected/i });
     expect(screen.getByRole('heading', { level: 1, name: 'GOG' })).toBeInTheDocument();
     // A store that is not connected opens its connection card.
     await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'));

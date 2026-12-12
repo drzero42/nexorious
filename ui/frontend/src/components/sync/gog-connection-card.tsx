@@ -1,7 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useConnectGOG, useDisconnect } from '@/hooks';
+import { useConnectGOG } from '@/hooks';
 import { GOG_AUTH_URL, SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
@@ -17,13 +16,11 @@ import {
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  connectionState,
   helpMarkup,
+  useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
-import { errorText } from '@/api/error-text';
-
-// Storefront name shown in this card's text.
-const SERVICE = 'GOG';
 
 const gogAuthCodeSchema = z.object({
   authCode: z
@@ -37,12 +34,18 @@ type GOGAuthCodeForm = z.infer<typeof gogAuthCodeSchema>;
 export function GOGConnectionCard({
   connected,
   credentialsError,
+  disabled,
   account,
-  onConnectionChange,
 }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const connectMutation = useConnectGOG();
-  const disconnectMutation = useDisconnect(SyncStorefront.GOG);
+  const {
+    name: service,
+    connect,
+    disconnect,
+    isDisconnecting,
+  } = useStorefrontConnection(SyncStorefront.GOG);
+  const { showForm } = connectionState({ connected, credentialsError, disabled });
 
   const {
     register,
@@ -55,33 +58,13 @@ export function GOGConnectionCard({
   });
 
   const isConnecting = connectMutation.isPending;
-  const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: GOGAuthCodeForm) => {
-    try {
-      const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(
-        result.account
-          ? t('connection.connectedAsToast', { service: SERVICE, name: result.account })
-          : t('connection.connectedShortToast', { service: SERVICE }),
-      );
-      reset();
-      onConnectionChange();
-    } catch (err) {
-      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
-      setError('authCode', { message });
-      toast.error(message);
-    }
-  };
-
-  const handleDisconnect = async () => {
-    try {
-      await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
-    }
+    const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
+      setError,
+      fieldFor: () => 'authCode',
+    });
+    if (ok) reset();
   };
 
   const markup = helpMarkup();
@@ -100,31 +83,31 @@ export function GOGConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
+          <CardTitle>{t('connection.title', { service: service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: SERVICE })
-              : t('connection.connectDescription', { service: SERVICE })}
+              ? t('connection.connectedDescription', { service: service })
+              : t('connection.connectDescription', { service: service })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {connected && !credentialsError ? (
+        {!showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}
             <DisconnectDialog
-              serviceLabel={SERVICE}
+              serviceLabel={service}
               isDisconnecting={isDisconnecting}
-              onDisconnect={handleDisconnect}
+              onDisconnect={disconnect}
             />
           </div>
         ) : (
           <div className="space-y-4">
             {credentialsError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: SERVICE })}
-                description={t('connection.reauthorize', { service: SERVICE })}
+                title={t('connection.credentialsInvalid', { service: service })}
+                description={t('connection.reauthorize', { service: service })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -151,11 +134,11 @@ export function GOGConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: SERVICE }}
+                        values={{ service: service }}
                         components={helpMarkup(GOG_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
+                    <li>{t('connection.signInIfPrompted', { service: service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.gog.copyUrl" components={markup} />
                     </li>
@@ -174,7 +157,7 @@ export function GOGConnectionCard({
                 idleLabel={
                   credentialsError
                     ? t('connection.reconfigure')
-                    : t('connection.connect', { service: SERVICE })
+                    : t('connection.connect', { service: service })
                 }
                 pendingLabel={
                   credentialsError ? t('connection.reconfiguring') : t('connection.connecting')

@@ -6,3 +6,4 @@ export { PlaystationStoreConnectionCard } from './playstation-store-connection-c
 export { HumbleConnectionCard } from './humble-connection-card';
 export { AmazonGamesConnectionCard } from './amazon-games-connection-card';
 export { ExternalGamesSection } from './external-games-section';
+export { ConnectionBadge, connectionState, type ConnectionStatus } from './connection';

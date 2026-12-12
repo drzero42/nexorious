@@ -531,7 +531,7 @@ The global navigation shows a pending-review badge. Its sync part counts the set
 A grid of storefront cards — one per supported storefront. Each card shows:
 
 - Platform name and icon; the name links to that storefront's detail page
-- Connection status (Connected / Credentials Error / Not Configured / Unavailable on this server)
+- Connection status (Connected / Sign-in error / Not connected / Unavailable on this server)
 - Last synced timestamp
 - Count of games currently available on that storefront: the sets of editions with an edition that is `is_available = true`, including skipped games; shown as a simple number (e.g. "482 games")
 - Pending review count badge; clicking it navigates to that storefront's detail page, anchoring to the Pending Review section where possible
@@ -541,11 +541,11 @@ A grid of storefront cards — one per supported storefront. Each card shows:
 
 #### Header
 
-The storefront name and a connection status badge. The badge is one of: **Connected**, **Credentials Error**, **Not Configured**, or **Unavailable on this server** (the storefront is disabled here: no sync is offered, and a sign-in stored earlier can still be removed). Clicking the badge toggles the Connection & Settings section open or closed.
+The storefront name and a connection status badge. The badge is one of: **Connected**, **Sign-in error**, **Not connected**, or **Unavailable on this server** (the storefront is disabled here: no sync is offered, and a sign-in stored earlier can still be removed). Clicking the badge toggles the Connection & Settings section open or closed.
 
 #### Connection & Settings Section
 
-Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Credentials Error, Not Configured or Unavailable on this server.
+Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Sign-in error, Not connected or Unavailable on this server.
 
 Contains:
 - Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games)

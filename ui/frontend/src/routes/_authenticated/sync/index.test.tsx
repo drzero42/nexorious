@@ -129,18 +129,18 @@ describe('SyncPage', () => {
     const { queryClient } = render(<SyncPage />);
     await screen.findAllByRole('button', { name: /syncing/i });
     expect(configRequests).toBe(1);
-    expect(screen.queryByText('Credentials Error')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sign-in error')).not.toBeInTheDocument();
 
     credentialsError = true;
     steamStatus = { ...steamStatus, is_syncing: false, active_job_id: null };
     await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
-    expect(await screen.findByText('Credentials Error')).toBeInTheDocument();
+    expect(await screen.findByText('Sign-in error')).toBeInTheDocument();
     expect(configRequests).toBe(2);
 
     credentialsError = false;
     steamStatus = { ...steamStatus, is_syncing: true, active_job_id: 'job-2' };
     await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
-    await waitFor(() => expect(screen.queryByText('Credentials Error')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Sign-in error')).not.toBeInTheDocument());
     expect(configRequests).toBe(3);
     expect(connectionRequests).toBe(0);
   });

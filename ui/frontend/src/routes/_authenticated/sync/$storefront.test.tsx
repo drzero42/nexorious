@@ -22,11 +22,11 @@ describe('ConnectionToggle', () => {
   // Disconnect), so it must be a real button a keyboard can reach and press,
   // saying whether the card is open.
   it.each([
-    ['Connected', { credentialsError: false, connected: true, disabled: false }],
-    ['Not Configured', { credentialsError: false, connected: false, disabled: false }],
-    ['Credentials Error', { credentialsError: true, connected: true, disabled: false }],
-    ['Unavailable on this server', { credentialsError: false, connected: true, disabled: true }],
-  ])('is a keyboard-operable button reading %s', async (label, props) => {
+    ['Connected', { status: 'connected' }],
+    ['Not connected', { status: 'notConnected' }],
+    ['Sign-in error', { status: 'signInError' }],
+    ['Unavailable on this server', { status: 'unavailable' }],
+  ] as const)('is a keyboard-operable button reading %s', async (label, props) => {
     const onToggle = vi.fn();
     const { rerender } = render(<ConnectionToggle {...props} open={false} onToggle={onToggle} />);
     const button = screen.getByRole('button', { name: label });
@@ -94,9 +94,6 @@ function servePage(): PageServer {
         disabled: false,
       });
     }),
-    http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) =>
-      HttpResponse.json({ name: params.name, display_name: String(params.name), icon_url: null }),
-    ),
     http.get(`${API_URL}/settings`, () => HttpResponse.json({})),
   );
   return state;
@@ -116,7 +113,7 @@ describe('SyncDetailPage credentials error', () => {
     const state = servePage();
     render(<Page />);
 
-    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Sign-in error' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
@@ -138,7 +135,7 @@ describe('SyncDetailPage credentials error', () => {
     state.credentialsError = true;
     state.status = { is_syncing: false, active_job_id: null };
     await queryClient.refetchQueries({ queryKey: syncKeys.status('steam' as never) });
-    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Sign-in error' })).toBeInTheDocument();
     expect(state.configRequests).toBeGreaterThan(served);
   });
 });
@@ -147,21 +144,24 @@ describe('SyncDetailPage credentials error', () => {
 // says so in the header, opens its connection section, offers no sync, and
 // still lets a stored sign-in be removed (#1488).
 describe('SyncDetailPage disabled store', () => {
-  it('marks the store unavailable and offers no sync', async () => {
-    routeParams.storefront = 'epic-games-store';
-    const state = servePage();
-    state.credentialsError = false;
-    state.disabled = true;
-    render(<Page />);
+  it.each([false, true])(
+    'marks the store unavailable and offers no sync (flagged: %s)',
+    async (credentialsError) => {
+      routeParams.storefront = 'epic-games-store';
+      const state = servePage();
+      state.credentialsError = credentialsError;
+      state.disabled = true;
+      render(<Page />);
 
-    expect(
-      await screen.findByRole('button', { name: 'Unavailable on this server' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled();
-    expect(await screen.findByText(/sync is disabled on this server/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: /frequency/i })).not.toBeInTheDocument();
-  });
+      const toggle = await screen.findByRole('button', { name: 'Unavailable on this server' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(within(toggle).getByText('Unavailable on this server')).toHaveClass('bg-muted');
+      expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled();
+      expect(await screen.findByText(/sync is disabled on this server/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: /frequency/i })).not.toBeInTheDocument();
+    },
+  );
 });
 
 // The connection section follows the connection state, but a toggle by hand
@@ -172,7 +172,7 @@ describe('SyncDetailPage connection section', () => {
     const state = servePage();
     const { queryClient } = render(<Page />);
 
-    const flagged = await screen.findByRole('button', { name: 'Credentials Error' });
+    const flagged = await screen.findByRole('button', { name: 'Sign-in error' });
     expect(flagged).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(flagged);
     expect(flagged).toHaveAttribute('aria-expanded', 'false');
@@ -181,7 +181,7 @@ describe('SyncDetailPage connection section', () => {
     const served = state.configRequests;
     await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
     expect(state.configRequests).toBeGreaterThan(served);
-    expect(screen.getByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Sign-in error' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
@@ -202,7 +202,7 @@ describe('SyncDetailPage connection section', () => {
     const state = servePage();
     const { queryClient } = render(<Page />);
 
-    const flagged = await screen.findByRole('button', { name: 'Credentials Error' });
+    const flagged = await screen.findByRole('button', { name: 'Sign-in error' });
     await userEvent.click(flagged);
     expect(flagged).toHaveAttribute('aria-expanded', 'false');
 
@@ -215,7 +215,7 @@ describe('SyncDetailPage connection section', () => {
 
     state.credentialsError = true;
     await queryClient.refetchQueries({ queryKey: syncKeys.config('steam' as never) });
-    expect(await screen.findByRole('button', { name: 'Credentials Error' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Sign-in error' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );

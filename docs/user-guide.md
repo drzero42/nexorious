@@ -189,7 +189,7 @@ The **Sync** page shows a card for each supported storefront — **Steam**, **Ep
 Open a storefront to connect it. What you provide depends on the store:
 
 - **Steam** — your Steam ID and a Steam Web API key. The page links to where you get each.
-- **PlayStation Network** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
+- **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
 - **GOG** and **Epic Games Store** — open the login page Nexorious gives you, sign in at the store, then paste the authorization code (or the redirect URL you land on) back into Nexorious.
 - **Humble Bundle** — sign in to bring across your Humble purchases.
 - **Amazon Games** — choose **Sign in with Amazon**, open the Amazon sign-in page it links to, sign in, then paste the full address of the amazon.com page you land on back into Nexorious within 15 minutes. This brings across your Amazon Games purchases and Prime Gaming claims.

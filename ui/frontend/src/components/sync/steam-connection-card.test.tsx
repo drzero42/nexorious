@@ -7,17 +7,14 @@ import { toast } from 'sonner';
 
 // Mock hooks
 const mockVerifyMutateAsync = vi.fn();
-const mockDisconnectMutateAsync = vi.fn();
 
 vi.mock('@/hooks', () => ({
   useConnectSteam: vi.fn(() => ({
     mutateAsync: mockVerifyMutateAsync,
     isPending: false,
   })),
-  useDisconnect: vi.fn(() => ({
-    mutateAsync: mockDisconnectMutateAsync,
-    isPending: false,
-  })),
+  useDisconnect: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useStorefront: vi.fn(() => ({ data: { display_name: 'Steam' } })),
 }));
 
 vi.mock('sonner', () => ({
@@ -28,34 +25,20 @@ vi.mock('sonner', () => ({
 }));
 
 describe('SteamConnectionCard', () => {
-  const mockOnConnectionChange = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   describe('not configured state', () => {
     it('shows connection form with Steam ID and API Key inputs', () => {
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       expect(screen.getByLabelText('Steam ID')).toBeInTheDocument();
       expect(screen.getByLabelText('Steam Web API Key')).toBeInTheDocument();
     });
 
     it('shows "Verify & Connect" button', () => {
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       expect(screen.getByRole('button', { name: 'Verify & Connect' })).toBeInTheDocument();
     });
@@ -68,7 +51,7 @@ describe('SteamConnectionCard', () => {
           connected={true}
           credentialsError={false}
           account="TestUser"
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -81,7 +64,7 @@ describe('SteamConnectionCard', () => {
           connected={true}
           credentialsError={false}
           account="TestUser"
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -94,7 +77,7 @@ describe('SteamConnectionCard', () => {
           connected={true}
           credentialsError={false}
           account="TestUser"
-          onConnectionChange={mockOnConnectionChange}
+          disabled={false}
         />,
       );
 
@@ -107,13 +90,7 @@ describe('SteamConnectionCard', () => {
     it('validates Steam ID format - shows error for too short ID', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '12345');
@@ -129,13 +106,7 @@ describe('SteamConnectionCard', () => {
     it('validates Steam ID format - shows error for invalid format', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       // Valid length but doesn't start with 7656119
@@ -155,13 +126,7 @@ describe('SteamConnectionCard', () => {
     it('validates API key format - shows error for too short key', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -180,13 +145,7 @@ describe('SteamConnectionCard', () => {
     it('validates API key format - shows error for invalid hex characters', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -214,13 +173,7 @@ describe('SteamConnectionCard', () => {
         disabled: false,
       });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -241,7 +194,7 @@ describe('SteamConnectionCard', () => {
   });
 
   describe('form submission', () => {
-    it('verifies credentials and signals connection change on success', async () => {
+    it('connects with the entered Steam ID and API key', async () => {
       const user = userEvent.setup({ delay: null });
       mockVerifyMutateAsync.mockResolvedValue({
         connected: true,
@@ -250,13 +203,7 @@ describe('SteamConnectionCard', () => {
         disabled: false,
       });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdInput = screen.getByLabelText('Steam ID');
       await user.type(steamIdInput, '76561198012345678');
@@ -272,12 +219,11 @@ describe('SteamConnectionCard', () => {
           steamId: '76561198012345678',
           webApiKey: 'ABCD1234ABCD1234ABCD1234ABCD1234',
         });
-        expect(mockOnConnectionChange).toHaveBeenCalled();
       });
     });
 
-    // A refused sign-in is an API error; its code marks the field that was
-    // wrong, and any other refusal is a toast.
+    // A refused sign-in is an API error and always a toast; its code marks the
+    // field that was wrong, and any other refusal marks none.
     it.each([
       ['invalid_steam_id', 'Steam ID', 'Steam ID not found. Please verify the number.'],
       [
@@ -290,19 +236,13 @@ describe('SteamConnectionCard', () => {
         null,
         'Steam API rate limit reached. Please try again in a few minutes.',
       ],
-    ])('shows a %s refusal without signalling a connection change', async (code, field, text) => {
+    ])('shows a %s refusal on the field it names', async (code, field, text) => {
       const user = userEvent.setup({ delay: null });
       mockVerifyMutateAsync.mockRejectedValue(
         new ApiErrorException('server-written sentence', 400, undefined, code),
       );
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       await user.type(screen.getByLabelText('Steam ID'), '76561198012345678');
       await user.type(
@@ -311,94 +251,13 @@ describe('SteamConnectionCard', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Verify & Connect' }));
 
-      await waitFor(() => {
-        if (field) {
-          expect(screen.getByText(text)).toBeInTheDocument();
-        } else {
-          expect(toast.error).toHaveBeenCalledWith(text);
-        }
-      });
-      expect(mockOnConnectionChange).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('disconnect functionality', () => {
-    it('shows disconnect confirmation dialog when button clicked', async () => {
-      const user = userEvent.setup({ delay: null });
-
-      render(
-        <SteamConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestUser"
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
-
-      const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
-      await user.click(disconnectButton);
-
-      expect(screen.getByText('Disconnect Steam?')).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          'Your sync settings will be preserved but syncing will stop until you reconnect.',
-        ),
-      ).toBeInTheDocument();
-    });
-
-    it('calls disconnect mutation when confirmed', async () => {
-      const user = userEvent.setup({ delay: null });
-      mockDisconnectMutateAsync.mockResolvedValue(undefined);
-
-      render(
-        <SteamConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestUser"
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
-
-      const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
-      await user.click(disconnectButton);
-
-      // Click confirm in the dialog - find the one inside alertdialog
-      // There should be two buttons with Disconnect - one in the trigger, one in the dialog
-      const dialogConfirmButton = screen
-        .getAllByRole('button', { name: 'Disconnect' })
-        .find((btn) => btn.closest('[role="alertdialog"]'));
-
-      if (dialogConfirmButton) {
-        await user.click(dialogConfirmButton);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
+      if (field) {
+        expect(screen.getByLabelText(field).parentElement).toHaveTextContent(text);
+      } else {
+        expect(screen.queryByText(text)).not.toBeInTheDocument();
       }
-
-      await waitFor(() => {
-        expect(mockDisconnectMutateAsync).toHaveBeenCalled();
-        expect(mockOnConnectionChange).toHaveBeenCalled();
-      });
-    });
-
-    it('does not disconnect when cancelled', async () => {
-      const user = userEvent.setup({ delay: null });
-
-      render(
-        <SteamConnectionCard
-          connected={true}
-          credentialsError={false}
-          account="TestUser"
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
-
-      const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
-      await user.click(disconnectButton);
-
-      // Click cancel in the dialog
-      const cancelButton = screen.getByRole('button', { name: 'Cancel' });
-      await user.click(cancelButton);
-
-      expect(mockDisconnectMutateAsync).not.toHaveBeenCalled();
-      expect(mockOnConnectionChange).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Steam ID')).toHaveValue('76561198012345678');
     });
   });
 
@@ -406,13 +265,7 @@ describe('SteamConnectionCard', () => {
     it('expands Steam ID help accordion when clicked', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const steamIdHelp = screen.getByText('How do I find my Steam ID?');
       await user.click(steamIdHelp);
@@ -425,13 +278,7 @@ describe('SteamConnectionCard', () => {
     it('expands API key help accordion when clicked', async () => {
       const user = userEvent.setup({ delay: null });
 
-      render(
-        <SteamConnectionCard
-          connected={false}
-          credentialsError={false}
-          onConnectionChange={mockOnConnectionChange}
-        />,
-      );
+      render(<SteamConnectionCard connected={false} credentialsError={false} disabled={false} />);
 
       const apiKeyHelp = screen.getByText('How do I get an API key?');
       await user.click(apiKeyHelp);
