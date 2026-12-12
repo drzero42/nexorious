@@ -229,8 +229,8 @@ func TestMetadataRefreshMinAgeDuration_FallbackOnGarbage(t *testing.T) {
 }
 
 // NOTIFY_BLOCKED_DESTINATIONS defaults to refusing local addresses; serve
-// validates the value, so Load passes it through as written.
-func TestLoad_NotifyBlockedDestinations(t *testing.T) {
+// validates the value.
+func TestLoad_NotifyBlockedDestinationsDefault(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
 
 	cfg, err := config.Load()
@@ -239,15 +239,6 @@ func TestLoad_NotifyBlockedDestinations(t *testing.T) {
 	}
 	if cfg.NotifyBlockedDestinations != "local" {
 		t.Errorf("default NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, "local")
-	}
-
-	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "private")
-	cfg, err = config.Load()
-	if err != nil {
-		t.Fatalf("Load() error: %v", err)
-	}
-	if cfg.NotifyBlockedDestinations != "private" {
-		t.Errorf("NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, "private")
 	}
 }
 

@@ -253,3 +253,9 @@ _Avoid_: candidate for any other meaning (an ambiguous name's possible matches, 
 **Suggestion**:
 A game from the user's library or wishlist that matches a pool's filter but is not in the pool yet. Finished games are never Suggestions.
 _Avoid_: match, recommendation
+
+## Notifications
+
+**Blocked destinations**:
+The addresses the server refuses to connect to when sending a notification, set by the admin for the whole server: the server's own machine and link-local addresses (`local`, the default), those and private networks (`private`), or none (`none`).
+_Avoid_: destination policy, SSRF guard
