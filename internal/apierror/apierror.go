@@ -224,6 +224,7 @@ var (
 	RestoreFileRequired      = define("restore_file_required", http.StatusBadRequest, "file is required")
 	RestoreFilenameRequired  = define("restore_filename_required", http.StatusBadRequest, "filename is required")
 	InvalidRestoreFilename   = define("invalid_restore_filename", http.StatusBadRequest, "invalid filename")
+	SetupAlreadyComplete     = define("setup_already_complete", http.StatusForbidden, "setup already complete")
 	SetupRestoreNotPending   = define("setup_restore_not_pending", http.StatusForbidden, "restore during setup is only available when no users exist")
 	SetupRestoreCheckFailed  = define("setup_restore_check_failed", http.StatusServiceUnavailable, "could not verify that setup is still pending; try again")
 	PgVersionCheckFailed     = define("pg_version_check_failed", http.StatusServiceUnavailable, "could not read the database server's version; try again")

@@ -103,6 +103,7 @@
   "restore_file_required": "Elige un archivo de copia de seguridad para restaurar.",
   "restore_filename_required": "Elige una copia de seguridad para restaurar.",
   "invalid_restore_filename": "Ese nombre de archivo de copia de seguridad no es válido.",
+  "setup_already_complete": "La configuración inicial ya está completa. Inicia sesión.",
   "setup_restore_not_pending": "Solo se puede restaurar durante la configuración inicial mientras no exista ningún usuario.",
   "setup_restore_check_failed": "No se pudo comprobar si la configuración inicial sigue pendiente. Inténtalo de nuevo.",
   "pg_version_check_failed": "No se pudo leer la versión del servidor de la base de datos. Inténtalo de nuevo.",

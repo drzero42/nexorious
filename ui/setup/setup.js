@@ -192,8 +192,9 @@ document.getElementById('admin-form').addEventListener('submit', async (e) => {
     if (res.status === 201) {
       window.location.href = '/';
     } else if (res.status === 400) {
-      const body = await res.json();
-      showError('admin-err', body.error || 'Validation error.');
+      // The server's message, under "error", says why it refused.
+      const body = await res.json().catch(() => null);
+      showError('admin-err', (body && body.error) || 'Validation error.');
     } else if (res.status === 403 || res.status === 500) {
       window.location.href = '/login';
     } else {

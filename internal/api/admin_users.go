@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -109,9 +108,6 @@ func (h *AdminUsersHandler) RegisterRoutes(g *echo.Group) {
 	g.DELETE("/api/auth/admin/users/:id", h.HandleDelete)
 }
 
-// The shortest username an admin may give a user.
-const minAdminUsernameLen = 3
-
 // HandleCreate creates a new user. Admin-only.
 func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 	var req adminCreateUserRequest
@@ -119,12 +115,9 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 
-	username := strings.TrimSpace(req.Username)
-	if username == "" {
-		return apierror.New(apierror.UsernameRequired).InErrorField()
-	}
-	if len(username) < minAdminUsernameLen {
-		return apierror.New(apierror.UsernameTooShort, apierror.P("min", minAdminUsernameLen)).InErrorField()
+	username, usernameErr := checkNewUsername(req.Username)
+	if usernameErr != nil {
+		return usernameErr
 	}
 	if req.Password == "" {
 		return apierror.New(apierror.PasswordRequired).InErrorField()
@@ -239,12 +232,9 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 
 	// Apply username change with validation + uniqueness against other rows.
 	if req.Username != nil {
-		newName := strings.TrimSpace(*req.Username)
-		if newName == "" {
-			return apierror.New(apierror.UsernameRequired).InErrorField()
-		}
-		if len(newName) < minAdminUsernameLen {
-			return apierror.New(apierror.UsernameTooShort, apierror.P("min", minAdminUsernameLen)).InErrorField()
+		newName, usernameErr := checkNewUsername(*req.Username)
+		if usernameErr != nil {
+			return usernameErr
 		}
 		if newName != user.Username {
 			var existing int

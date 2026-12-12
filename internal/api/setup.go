@@ -46,16 +46,14 @@ type setupAdminRequest struct {
 func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	var req setupAdminRequest
 	if err := c.Bind(&req); err != nil {
-		return apierror.New(apierror.InvalidRequestBody)
+		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
-	if req.Username == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "username and password are required")
+	username, usernameErr := checkNewUsername(req.Username)
+	if usernameErr != nil {
+		return usernameErr
 	}
 	if req.Password == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "username and password are required")
-	}
-	if len(req.Username) < 3 {
-		return echo.NewHTTPError(http.StatusBadRequest, "username must be at least 3 characters")
+		return apierror.New(apierror.PasswordRequired).InErrorField()
 	}
 	switch err := auth.CheckPasswordLen(req.Password); {
 	case errors.Is(err, auth.ErrPasswordTooShort):
@@ -77,7 +75,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	}
 
 	for attempt := range 2 {
-		_, err = h.tryCreateAdmin(context.WithoutCancel(ctx), userID, req.Username, string(hash))
+		_, err = h.tryCreateAdmin(context.WithoutCancel(ctx), userID, username, string(hash))
 		if err == nil {
 			break
 		}
@@ -85,7 +83,7 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 			continue
 		}
 		if isUserExistsError(err) {
-			return echo.NewHTTPError(http.StatusForbidden, "setup already complete")
+			return apierror.New(apierror.SetupAlreadyComplete).InErrorField()
 		}
 		slog.ErrorContext(ctx, "setup admin: create user", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError)

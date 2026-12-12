@@ -103,6 +103,7 @@
   "restore_file_required": "Choose a backup file to restore.",
   "restore_filename_required": "Choose a backup to restore.",
   "invalid_restore_filename": "That backup file name is not valid.",
+  "setup_already_complete": "Setup is already complete. Sign in instead.",
   "setup_restore_not_pending": "Restoring during setup is only possible while no users exist.",
   "setup_restore_check_failed": "Could not check whether setup is still pending. Try again.",
   "pg_version_check_failed": "Could not read the database server's version. Try again.",
