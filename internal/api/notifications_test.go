@@ -941,7 +941,7 @@ func TestCreateAndUpdateChannelRefuseMQTT(t *testing.T) {
 	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels",
 		map[string]any{"name": "Broker", "url": "mqtt://broker.example.com/topic"}, userID, false, "")
 	err := h.HandleCreateChannel(c)
-	assertHTTPError(t, err, http.StatusBadRequest)
+	assertHTTPError(t, err, http.StatusUnprocessableEntity)
 	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
 	if got := storedURLs(); len(got) != 0 {
 		t.Fatalf("a refused create stored %v", got)
@@ -962,7 +962,7 @@ func TestCreateAndUpdateChannelRefuseMQTT(t *testing.T) {
 	cu, _ := notifCtx(t, http.MethodPatch, "/api/notifications/channels/"+channelID,
 		map[string]any{"name": "Renamed", "url": "MQTTS://broker.example.com/topic"}, userID, false, channelID)
 	err = h.HandleUpdateChannel(cu)
-	assertHTTPError(t, err, http.StatusBadRequest)
+	assertHTTPError(t, err, http.StatusUnprocessableEntity)
 	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
 	if got := storedURLs(); len(got) != 1 || got[0] != okURL {
 		t.Fatalf("a refused update changed the stored URL: %v", got)
@@ -984,8 +984,11 @@ func TestTestURLRefusesMQTT(t *testing.T) {
 	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/test",
 		map[string]any{"url": "mqtt://broker.example.com/topic"}, "u-notif-testurl-mqtt", false, "")
 	err := h.HandleTestURL(c)
-	assertHTTPError(t, err, http.StatusBadRequest)
+	assertHTTPError(t, err, http.StatusUnprocessableEntity)
 	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
+	if apiErr, ok := errors.AsType[*apierror.Error](err); !ok || apiErr.Message() != "MQTT channels are not supported" {
+		t.Errorf("message = %v, want it to name MQTT", err)
+	}
 	if n := len(rec.Sent()); n != 0 {
 		t.Fatalf("a refused test URL was sent %d times", n)
 	}
@@ -1013,6 +1016,6 @@ func TestTestChannelRefusesSavedMQTT(t *testing.T) {
 
 	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
 	err = h.HandleTestChannel(c)
-	assertHTTPError(t, err, http.StatusBadRequest)
+	assertHTTPError(t, err, http.StatusUnprocessableEntity)
 	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
 }

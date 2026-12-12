@@ -89,7 +89,7 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 		return apierror.New(apierror.URLRequired)
 	}
 	if err := notify.CheckService(req.URL); err != nil {
-		return apierror.New(apierror.NotificationServiceNotSupported)
+		return err
 	}
 	ciphertext, err := h.encrypter.Encrypt([]byte(req.URL))
 	if err != nil {
@@ -140,7 +140,7 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 			return apierror.New(apierror.URLEmpty)
 		}
 		if err := notify.CheckService(url); err != nil {
-			return apierror.New(apierror.NotificationServiceNotSupported)
+			return err
 		}
 		ct, err := h.encrypter.Encrypt([]byte(url))
 		if err != nil {
@@ -221,15 +221,12 @@ func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
-// testSendError is the answer to a failed test send: its own code when the
-// destination policy refused the address or the channel's service is not
-// supported, the send's scrubbed reason otherwise.
+// testSendError is the answer to a failed test send: the send's own coded
+// error when it has one (a refused destination, an unsupported service), the
+// send's scrubbed reason otherwise.
 func testSendError(err error) error {
-	if errors.Is(err, notify.ErrDestinationBlocked) {
-		return apierror.New(apierror.NotificationDestinationBlocked)
-	}
-	if errors.Is(err, notify.ErrServiceNotSupported) {
-		return apierror.New(apierror.NotificationServiceNotSupported)
+	if apiErr, ok := errors.AsType[*apierror.Error](err); ok {
+		return apiErr
 	}
 	return apierror.New(apierror.TestSendFailed, apierror.P("error", err.Error()))
 }
@@ -256,7 +253,7 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 		return apierror.New(apierror.URLRequired)
 	}
 	if err := notify.CheckService(req.URL); err != nil {
-		return apierror.New(apierror.NotificationServiceNotSupported)
+		return err
 	}
 	title, body := notify.TestNotification(c.QueryParam("lang"))
 	if err := h.sender.Send(c.Request().Context(), req.URL, title, body); err != nil {
