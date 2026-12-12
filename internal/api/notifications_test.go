@@ -909,3 +909,110 @@ func TestListChannelsIsolatedPerUser(t *testing.T) {
 		t.Fatalf("user A must see 2 channels, got %d", len(itemsA))
 	}
 }
+
+// ─── MQTT channels are refused (#1752) ────────────────────────────────────────
+
+func TestCreateAndUpdateChannelRefuseMQTT(t *testing.T) {
+	truncateAllTables(t)
+	enc := newNotifTestEncrypter(t)
+	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+
+	userID := "u-notif-mqtt"
+	insertAuthTestUser(t, testDB, userID, "notif-mqtt", "pass123", true, false)
+
+	storedURLs := func() []string {
+		t.Helper()
+		var rows []string
+		if err := testDB.NewRaw(`SELECT encrypted_url FROM notification_channels WHERE user_id = ?`, userID).
+			Scan(context.Background(), &rows); err != nil {
+			t.Fatalf("query channels: %v", err)
+		}
+		out := make([]string, 0, len(rows))
+		for _, r := range rows {
+			dec, err := enc.Decrypt(r)
+			if err != nil {
+				t.Fatalf("decrypt: %v", err)
+			}
+			out = append(out, string(dec))
+		}
+		return out
+	}
+
+	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels",
+		map[string]any{"name": "Broker", "url": "mqtt://broker.example.com/topic"}, userID, false, "")
+	err := h.HandleCreateChannel(c)
+	assertHTTPError(t, err, http.StatusBadRequest)
+	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
+	if got := storedURLs(); len(got) != 0 {
+		t.Fatalf("a refused create stored %v", got)
+	}
+
+	const okURL = "discord://token@channelid"
+	cc, ccRec := notifCtx(t, http.MethodPost, "/api/notifications/channels",
+		map[string]any{"name": "Discord", "url": okURL}, userID, false, "")
+	if err := h.HandleCreateChannel(cc); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	var created map[string]any
+	if err := json.Unmarshal(ccRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	channelID, _ := created["id"].(string)
+
+	cu, _ := notifCtx(t, http.MethodPatch, "/api/notifications/channels/"+channelID,
+		map[string]any{"name": "Renamed", "url": "MQTTS://broker.example.com/topic"}, userID, false, channelID)
+	err = h.HandleUpdateChannel(cu)
+	assertHTTPError(t, err, http.StatusBadRequest)
+	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
+	if got := storedURLs(); len(got) != 1 || got[0] != okURL {
+		t.Fatalf("a refused update changed the stored URL: %v", got)
+	}
+	var name string
+	if err := testDB.QueryRowContext(context.Background(),
+		`SELECT name FROM notification_channels WHERE id = ?`, channelID).Scan(&name); err != nil {
+		t.Fatalf("query name: %v", err)
+	}
+	if name != "Discord" {
+		t.Fatalf("a refused update renamed the channel to %q", name)
+	}
+}
+
+func TestTestURLRefusesMQTT(t *testing.T) {
+	rec := notify.NewRecorderSender()
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), rec)
+
+	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/test",
+		map[string]any{"url": "mqtt://broker.example.com/topic"}, "u-notif-testurl-mqtt", false, "")
+	err := h.HandleTestURL(c)
+	assertHTTPError(t, err, http.StatusBadRequest)
+	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
+	if n := len(rec.Sent()); n != 0 {
+		t.Fatalf("a refused test URL was sent %d times", n)
+	}
+}
+
+// A saved MQTT channel stays in the database; testing it answers the same code
+// from the send's refusal.
+func TestTestChannelRefusesSavedMQTT(t *testing.T) {
+	truncateAllTables(t)
+	enc := newNotifTestEncrypter(t)
+	h := api.NewNotificationsHandler(testDB, enc, notify.NewShoutrrrSender(notify.BlockNone))
+
+	userID := "u-notif-test-mqtt"
+	insertAuthTestUser(t, testDB, userID, "notif-test-mqtt", "pass123", true, false)
+	ct, err := enc.Encrypt([]byte("mqtt://broker.example.com/topic"))
+	if err != nil {
+		t.Fatalf("encrypt: %v", err)
+	}
+	const channelID = "00000000-0000-0000-0000-000000001752"
+	if _, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO notification_channels (id, user_id, name, encrypted_url, created_at) VALUES (?, ?, 'Old MQTT', ?, now())`,
+		channelID, userID, ct); err != nil {
+		t.Fatalf("insert channel: %v", err)
+	}
+
+	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/channels/"+channelID+"/test", nil, userID, false, channelID)
+	err = h.HandleTestChannel(c)
+	assertHTTPError(t, err, http.StatusBadRequest)
+	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
+}

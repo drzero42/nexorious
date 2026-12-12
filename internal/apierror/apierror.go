@@ -250,7 +250,10 @@ var (
 	// refused. Its message is worded apart from notify.ErrDestinationBlocked,
 	// which the message guard would otherwise flag as written outside this package.
 	NotificationDestinationBlocked = define("notification_destination_blocked", http.StatusUnprocessableEntity, "notifications are not sent to that address from this server; an admin can allow it")
-	DocNotFound                    = define("not_found", http.StatusNotFound, "doc not found")
+	// NotificationServiceNotSupported is a channel URL of a service no channel
+	// may use (notify.CheckService): saving it, or sending a test to it.
+	NotificationServiceNotSupported = define("notification_service_not_supported", http.StatusBadRequest, "MQTT channels are not supported: a broker can make the server reserve large amounts of memory")
+	DocNotFound                     = define("not_found", http.StatusNotFound, "doc not found")
 )
 
 // Codes returns the distinct code ids declared in this package, sorted.

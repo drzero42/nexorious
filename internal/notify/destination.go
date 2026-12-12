@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -156,13 +157,15 @@ const (
 // The client is ours rather than shoutrrr's default so that the limits are the
 // same for every service. A service uses it unchanged, which means a channel
 // URL's skiptlsverify option has no effect on an HTTP service: its
-// certificates are always verified. SMTP, MQTT and XMPP build their own TLS
+// certificates are always verified. SMTP and XMPP build their own TLS
 // configuration on the dialled connection and still honour the option.
 //
 // The dial function serves the services that speak their own protocol over
-// TCP (SMTP, MQTT, XMPP). Its connections end after maxResponseBytes read and
-// when timeout has passed. XMPP also sends its DNS lookups through it, so a
-// resolver on a blocked address is refused and XMPP dials the URL's host.
+// TCP (SMTP, XMPP). Its TCP connections end after maxResponseBytes read and
+// when timeout has passed. XMPP also sends its DNS lookups through it. A UDP
+// connection is returned as dialled, because Go's resolver frames DNS for UDP
+// only on a [net.PacketConn]; the policy still applies to it, so a resolver on
+// a blocked address is refused and XMPP dials the URL's host.
 //
 // With an outbound proxy configured (HTTPS_PROXY), HTTP sends connect to the
 // proxy, so the policy applies to the proxy's address and the proxy decides
@@ -190,6 +193,9 @@ func (p DestinationPolicy) senderOptions(timeout time.Duration, refused *atomic.
 			conn, err := dialer.DialContext(ctx, network, addr)
 			if err != nil {
 				return nil, err
+			}
+			if strings.HasPrefix(network, "udp") {
+				return conn, nil
 			}
 			limited := &limitedConn{Conn: conn, remaining: maxResponseBytes, latest: time.Now().Add(timeout)}
 			if err := limited.SetDeadline(time.Time{}); err != nil {

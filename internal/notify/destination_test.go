@@ -302,7 +302,7 @@ func TestShoutrrrSenderOtherFailureIsNotARefusal(t *testing.T) {
 	}
 }
 
-// SMTP, MQTT and XMPP read from a connection they dial themselves, not through
+// SMTP and XMPP read from a connection they dial themselves, not through
 // the HTTP client, and Go's SMTP reader takes a line of any length. A server
 // that never ends its greeting must not be read without limit.
 func TestShoutrrrSenderStopsReadingAnEndlessSMTPGreeting(t *testing.T) {
@@ -411,5 +411,49 @@ func TestEveryShoutrrrServiceTakesTheGuardedConnection(t *testing.T) {
 		if !takesClient && !takesDial {
 			t.Errorf("service %q accepts neither an HTTP client nor a dial function: its connections bypass the destination policy", scheme)
 		}
+	}
+}
+
+// Go's resolver frames DNS for UDP only on a net.PacketConn: XMPP's SRV lookups
+// go through the guarded dial function, so a UDP connection must come back as
+// dialled. The policy still applies to it.
+func TestGuardedDialReturnsUDPAsDialled(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen udp: %v", err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	addr := pc.LocalAddr().String()
+
+	conn, err := BlockNone.senderOptions(sendTimeout, new(atomic.Bool)).DialContext(context.Background(), "udp", addr)
+	if err != nil {
+		t.Fatalf("udp dial to an allowed address: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	if _, ok := conn.(net.PacketConn); !ok {
+		t.Errorf("udp dial returned %T, not a net.PacketConn: DNS over it is framed as TCP", conn)
+	}
+
+	refused := new(atomic.Bool)
+	_, err = BlockLocal.senderOptions(sendTimeout, refused).DialContext(context.Background(), "udp", addr)
+	if !errors.Is(err, ErrDestinationBlocked) {
+		t.Errorf("udp dial to a blocked address: err = %v, want ErrDestinationBlocked", err)
+	}
+	if !refused.Load() {
+		t.Error("a refused udp dial did not mark the send refused")
+	}
+}
+
+// TCP connections, DNS retries after a truncated UDP reply among them, keep the
+// read cap and the deadline clamp.
+func TestGuardedDialCapsTCP(t *testing.T) {
+	addr := tcpServer(t, func(net.Conn) {})
+	conn, err := BlockNone.senderOptions(sendTimeout, new(atomic.Bool)).DialContext(context.Background(), "tcp", addr)
+	if err != nil {
+		t.Fatalf("tcp dial: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	if _, ok := conn.(*limitedConn); !ok {
+		t.Errorf("tcp dial returned %T, want the capped connection", conn)
 	}
 }

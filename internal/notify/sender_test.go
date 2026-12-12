@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -138,5 +139,51 @@ func TestScrubSendError(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An MQTT broker can make the client reserve up to 256 MiB per connection
+// before the read cap applies, so MQTT channels are refused before any dial.
+func TestShoutrrrSenderRefusesMQTT(t *testing.T) {
+	var hits atomic.Int32
+	addr := tcpServer(t, func(net.Conn) { hits.Add(1) })
+	for _, raw := range []string{
+		"mqtt://user:s3cretpass@" + addr + "/topic",
+		"MQTTS://user:s3cretpass@" + addr + "/topic",
+		"mqtt+custom://user:s3cretpass@" + addr + "/topic",
+	} {
+		err := NewShoutrrrSender(BlockNone).Send(context.Background(), raw, "T", "B")
+		if !errors.Is(err, ErrServiceNotSupported) {
+			t.Errorf("%s: err = %v, want ErrServiceNotSupported", raw, err)
+			continue
+		}
+		if !strings.Contains(err.Error(), "not supported") {
+			t.Errorf("%s: error %q does not say the service is not supported", raw, err)
+		}
+		for _, piece := range []string{"s3cretpass", addr, "topic"} {
+			if strings.Contains(err.Error(), piece) {
+				t.Errorf("%s: error %q carries %q of the URL", raw, err, piece)
+			}
+		}
+	}
+	if hits.Load() != 0 {
+		t.Errorf("a refused MQTT send dialled the broker %d times", hits.Load())
+	}
+}
+
+func TestCheckService(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"mqtt://host/t":        false,
+		"MqTtS://host/t":       false,
+		"mqtt+x://host/t":      false,
+		"xmpp://u:p@host":      true,
+		"generic://host/hook":  true,
+		"discord://token@id":   true,
+		"not a url at all ://": true,
+	} {
+		err := CheckService(raw)
+		if got := err == nil; got != want {
+			t.Errorf("CheckService(%q) = %v, want supported=%v", raw, err, want)
+		}
 	}
 }
