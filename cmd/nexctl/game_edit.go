@@ -82,7 +82,7 @@ func newGameEditCmd() *cobra.Command {
 	f.IntVar(&rating, "rating", 0, "Set personal rating 1–5")
 	f.BoolVar(&loved, "loved", false, "Mark as loved")
 	f.BoolVar(&noLoved, "no-loved", false, "Unmark loved")
-	f.StringVar(&notes, "notes", "", "Set personal notes")
+	f.StringVar(&notes, "notes", "", "Set personal notes, as HTML, e.g. \"<p>Loved it</p>\"; markup the notes editor does not write is removed")
 	f.StringVar(&addPlatform, "add-platform", "", "Add a platform slug (platform[/storefront])")
 	f.StringVar(&rmPlatform, "rm-platform", "", "Remove a platform by slug")
 	f.Float64Var(&hours, "hours", 0, "Set hours played on a platform")
