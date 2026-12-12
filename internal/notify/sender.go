@@ -84,7 +84,8 @@ func (s *ShoutrrrSender) Send(ctx context.Context, url, title, body string) erro
 }
 
 // ErrServiceNotSupported is the error of a send to a service this server does
-// not send to. Its text names the service and holds nothing else of the URL.
+// not send to. CheckService wraps it with the service's name and nothing else
+// of the URL.
 var ErrServiceNotSupported = errors.New("notify: this notification service is not supported")
 
 // unsupportedServices are the shoutrrr services no channel may use.
