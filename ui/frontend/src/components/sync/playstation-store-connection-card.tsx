@@ -1,13 +1,12 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useConnectPlaystationStore, useDisconnect } from '@/hooks';
+import { useConnectPlaystationStore } from '@/hooks';
 import { SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
@@ -16,12 +15,10 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
+  useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
-import { errorText } from '@/api/error-text';
-
-// Storefront name shown in this card's text.
-const SERVICE = 'PlayStation Network';
 
 const playstationStoreCredentialsSchema = z.object({
   npssoToken: z
@@ -32,68 +29,65 @@ const playstationStoreCredentialsSchema = z.object({
 
 type PlaystationStoreCredentialsForm = z.infer<typeof playstationStoreCredentialsSchema>;
 
-export function PlaystationStoreConnectionCard({
-  connected,
-  credentialsError,
-  account,
-  onConnectionChange,
-}: ConnectionCardProps) {
+export function PlaystationStoreConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
+  const {
+    name: service,
+    connect,
+    disconnect,
+    isDisconnecting,
+  } = useStorefrontConnection(SyncStorefront.PLAYSTATION_STORE);
+  const { status, showForm, signInError } = state;
   const {
     register,
     handleSubmit,
     formState: { errors },
+    setError,
   } = useForm<PlaystationStoreCredentialsForm>({
     resolver: zodResolver(playstationStoreCredentialsSchema),
   });
 
   const connectMutation = useConnectPlaystationStore();
-  const disconnectMutation = useDisconnect(SyncStorefront.PLAYSTATION_STORE);
 
   const isConnecting = connectMutation.isPending;
-  const isDisconnecting = disconnectMutation.isPending;
 
-  const onSubmit = async (data: PlaystationStoreCredentialsForm) => {
-    try {
-      await connectMutation.mutateAsync(data.npssoToken);
-      toast.success(t('connection.connectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
-    }
-  };
+  const onSubmit = (data: PlaystationStoreCredentialsForm) =>
+    connect(() => connectMutation.mutateAsync(data.npssoToken), {
+      setError,
+      fieldFor: () => 'npssoToken',
+    });
 
-  const handleDisconnect = async () => {
-    try {
-      await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
-    }
-  };
-
-  // Show form if not configured OR credentials error (e.g. token expired)
-  const showForm = !connected || credentialsError;
   const markup = helpMarkup();
   const npssoTokenField = register('npssoToken');
+
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
 
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: SERVICE })
-              : t('connection.connectDescription', { service: SERVICE })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {showForm ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : showForm ? (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
                 title={t('cards.psn.tokenExpired')}
                 description={t('cards.psn.enterNew')}
@@ -124,7 +118,7 @@ export function PlaystationStoreConnectionCard({
                         components={helpMarkup('https://ca.account.sony.com/api/v1/ssocookie')}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>{t('cards.psn.copyCode')}</li>
                     <li>{t('connection.pasteAbove')}</li>
                   </ol>
@@ -141,11 +135,9 @@ export function PlaystationStoreConnectionCard({
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                idleLabel={
-                  credentialsError ? t('connection.reconfigure') : t('cards.psn.configure')
-                }
+                idleLabel={signInError ? t('connection.reconfigure') : t('cards.psn.configure')}
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('cards.psn.configuring')
+                  signInError ? t('connection.reconfiguring') : t('cards.psn.configuring')
                 }
               />
             </form>
@@ -153,11 +145,7 @@ export function PlaystationStoreConnectionCard({
         ) : (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
-            <DisconnectDialog
-              serviceLabel={SERVICE}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={handleDisconnect}
-            />
+            {disconnectButton}
           </div>
         )}
       </CardContent>

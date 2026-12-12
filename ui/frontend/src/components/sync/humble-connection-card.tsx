@@ -1,13 +1,12 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useConnectHumble, useDisconnect } from '@/hooks';
+import { useConnectHumble } from '@/hooks';
 import { SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
@@ -16,12 +15,10 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
+  useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
-import { errorText } from '@/api/error-text';
-
-// Storefront name shown in this card's text.
-const SERVICE = 'Humble Bundle';
 
 const humbleCredentialsSchema = z.object({
   sessionCookie: z
@@ -32,66 +29,65 @@ const humbleCredentialsSchema = z.object({
 
 type HumbleCredentialsForm = z.infer<typeof humbleCredentialsSchema>;
 
-export function HumbleConnectionCard({
-  connected,
-  credentialsError,
-  onConnectionChange,
-}: Omit<ConnectionCardProps, 'account'>) {
+export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardProps, 'account'>) {
   const { t } = useTranslation('sync');
+  const {
+    name: service,
+    connect,
+    disconnect,
+    isDisconnecting,
+  } = useStorefrontConnection(SyncStorefront.HUMBLE);
+  const { status, showForm, signInError } = state;
   const {
     register,
     handleSubmit,
     formState: { errors },
+    setError,
   } = useForm<HumbleCredentialsForm>({
     resolver: zodResolver(humbleCredentialsSchema),
   });
 
   const connectMutation = useConnectHumble();
-  const disconnectMutation = useDisconnect(SyncStorefront.HUMBLE);
 
   const isConnecting = connectMutation.isPending;
-  const isDisconnecting = disconnectMutation.isPending;
 
-  const onSubmit = async (data: HumbleCredentialsForm) => {
-    try {
-      await connectMutation.mutateAsync(data.sessionCookie);
-      toast.success(t('connection.connectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.connectFailed', { service: SERVICE })));
-    }
-  };
+  const onSubmit = (data: HumbleCredentialsForm) =>
+    connect(() => connectMutation.mutateAsync(data.sessionCookie), {
+      setError,
+      fieldFor: () => 'sessionCookie',
+    });
 
-  const handleDisconnect = async () => {
-    try {
-      await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
-    }
-  };
-
-  const showForm = !connected || credentialsError;
   const markup = helpMarkup();
   const sessionCookieField = register('sessionCookie');
+
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
 
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: SERVICE })
+              ? t('connection.connectedDescription', { service })
               : t('cards.humble.connectDescription')}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {showForm ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : showForm ? (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
                 title={t('cards.humble.sessionExpired')}
                 description={t('cards.humble.pasteFresh')}
@@ -140,12 +136,10 @@ export function HumbleConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError
-                    ? t('connection.reconnect')
-                    : t('connection.connect', { service: SERVICE })
+                  signInError ? t('connection.reconnect') : t('connection.connect', { service })
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconnecting') : t('connection.connecting')
+                  signInError ? t('connection.reconnecting') : t('connection.connecting')
                 }
               />
             </form>
@@ -153,11 +147,7 @@ export function HumbleConnectionCard({
         ) : (
           <div className="space-y-4">
             <ConnectedSummary />
-            <DisconnectDialog
-              serviceLabel={SERVICE}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={handleDisconnect}
-            />
+            {disconnectButton}
           </div>
         )}
       </CardContent>

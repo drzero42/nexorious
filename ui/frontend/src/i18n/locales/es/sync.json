@@ -241,7 +241,6 @@
     "connectedAs": "Conectado como {{name}}",
     "connectedToast": "{{service}} se conectó correctamente",
     "connectedAsToast": "{{service}} conectado como {{name}}",
-    "connectedShortToast": "{{service}} conectado",
     "disconnectedToast": "{{service}} desconectado",
     "connectFailed": "No se pudo conectar {{service}}",
     "disconnectFailed": "No se pudo desconectar {{service}}",
@@ -385,8 +384,8 @@
     "gameCount_one": "{{count}} juego",
     "gameCount_many": "{{count}} juegos",
     "gameCount_other": "{{count}} juegos",
-    "credentialsError": "Error de credenciales",
-    "notConfigured": "Sin configurar",
+    "signInError": "Error de inicio de sesión",
+    "notConnected": "No conectado",
     "unavailable": "No disponible en este servidor",
     "syncing": "Sincronizando...",
     "syncNow": "Sincronizar ahora"

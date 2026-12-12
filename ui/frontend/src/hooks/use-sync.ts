@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -72,15 +72,6 @@ export function useSyncStatus(platform: SyncStorefront) {
 function refreshConnectionState(queryClient: QueryClient, platform: SyncStorefront) {
   queryClient.invalidateQueries({ queryKey: syncKeys.configs() });
   queryClient.invalidateQueries({ queryKey: syncKeys.connection(platform) });
-}
-
-/**
- * A callback that refetches a store's connection state, for a page whose
- * connection card connected, reconnected or disconnected the store.
- */
-export function useRefreshConnectionState(platform: SyncStorefront) {
-  const queryClient = useQueryClient();
-  return useCallback(() => refreshConnectionState(queryClient, platform), [queryClient, platform]);
 }
 
 /**

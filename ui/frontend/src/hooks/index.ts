@@ -56,7 +56,6 @@ export {
   useSyncConfig,
   useSyncStatus,
   useSyncStatusRefreshingOnEnd,
-  useRefreshConnectionState,
   useUpdateSyncConfig,
   useTriggerSync,
   useConnection,

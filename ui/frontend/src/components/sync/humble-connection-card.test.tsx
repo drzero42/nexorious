@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toast } from 'sonner';
+import { render, screen, waitFor } from '@/test/test-utils';
 import { ApiErrorException } from '@/api/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HumbleConnectionCard } from './humble-connection-card';
 import * as hooks from '@/hooks';
+import { cardProps } from '@/test/connection-card-props';
 
 vi.mock('sonner', () => ({
   toast: {
@@ -13,20 +12,6 @@ vi.mock('sonner', () => ({
     error: vi.fn(),
   },
 }));
-
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
-  const Wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-  Wrapper.displayName = 'QueryClientWrapper';
-  return Wrapper;
-};
 
 function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   vi.spyOn(hooks, 'useConnectHumble').mockReturnValue({
@@ -38,47 +23,22 @@ function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   return mutateAsync;
 }
 
-function stubDisconnect(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
-  vi.spyOn(hooks, 'useDisconnect').mockReturnValue({
-    mutateAsync,
-    isPending: false,
-  } as Partial<ReturnType<typeof hooks.useDisconnect>> as ReturnType<typeof hooks.useDisconnect>);
-  return mutateAsync;
-}
-
 describe('HumbleConnectionCard', () => {
-  const mockOnConnectionChange = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
     stubConnectHumble();
-    stubDisconnect();
   });
 
-  it('renders not-configured state with session cookie form', () => {
-    render(
-      <HumbleConnectionCard
-        connected={false}
-        credentialsError={false}
-        onConnectionChange={mockOnConnectionChange}
-      />,
-      { wrapper: createWrapper() },
-    );
+  it('renders not-configured state with session cookie form', async () => {
+    render(<HumbleConnectionCard {...cardProps()} />);
 
-    expect(screen.getByText('Humble Bundle Connection')).toBeInTheDocument();
+    expect(await screen.findByText('Humble Bundle Connection')).toBeInTheDocument();
     expect(screen.getByLabelText('Session cookie (ory_session_…)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect Humble Bundle' })).toBeInTheDocument();
   });
 
   it('renders humblebundle.com as an external link opening in a new tab', async () => {
-    render(
-      <HumbleConnectionCard
-        connected={false}
-        credentialsError={false}
-        onConnectionChange={mockOnConnectionChange}
-      />,
-      { wrapper: createWrapper() },
-    );
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     await userEvent.click(
       screen.getByRole('button', { name: /How do I get my ory_session_ cookie\?/ }),
@@ -93,14 +53,7 @@ describe('HumbleConnectionCard', () => {
   it('uses a single-line text input so Enter submits the form', async () => {
     const mutateAsync = stubConnectHumble();
 
-    render(
-      <HumbleConnectionCard
-        connected={false}
-        credentialsError={false}
-        onConnectionChange={mockOnConnectionChange}
-      />,
-      { wrapper: createWrapper() },
-    );
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     const field = screen.getByLabelText('Session cookie (ory_session_…)');
     expect(field).toHaveAttribute('type', 'text');
@@ -110,11 +63,10 @@ describe('HumbleConnectionCard', () => {
 
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledWith('ory_session_x=v');
-      expect(mockOnConnectionChange).toHaveBeenCalled();
     });
   });
 
-  it("shows the server's coded refusal of a cookie in the interface's words", async () => {
+  it("shows the server's coded refusal of a cookie on its field, in the interface's words", async () => {
     stubConnectHumble(
       vi
         .fn()
@@ -128,38 +80,23 @@ describe('HumbleConnectionCard', () => {
         ),
     );
 
-    render(
-      <HumbleConnectionCard
-        connected={false}
-        credentialsError={false}
-        onConnectionChange={mockOnConnectionChange}
-      />,
-      { wrapper: createWrapper() },
-    );
+    render(<HumbleConnectionCard {...cardProps()} />);
 
     await userEvent.type(
       screen.getByLabelText('Session cookie (ory_session_…)'),
       'stale-cookie{Enter}',
     );
 
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
+    expect(
+      await screen.findByText(
         'Humble Bundle did not accept that session cookie. Copy it again and try again.',
-      );
-    });
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(mockOnConnectionChange).not.toHaveBeenCalled();
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Session cookie (ory_session_…)')).toHaveValue('stale-cookie');
   });
 
   it('renders connected state with disconnect option', () => {
-    render(
-      <HumbleConnectionCard
-        connected={true}
-        credentialsError={false}
-        onConnectionChange={mockOnConnectionChange}
-      />,
-      { wrapper: createWrapper() },
-    );
+    render(<HumbleConnectionCard {...cardProps({ connected: true })} />);
 
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
   });

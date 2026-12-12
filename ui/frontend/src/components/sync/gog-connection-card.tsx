@@ -1,7 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useConnectGOG, useDisconnect } from '@/hooks';
+import { useConnectGOG } from '@/hooks';
 import { GOG_AUTH_URL, SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
@@ -18,12 +17,10 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
+  useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
-import { errorText } from '@/api/error-text';
-
-// Storefront name shown in this card's text.
-const SERVICE = 'GOG';
 
 const gogAuthCodeSchema = z.object({
   authCode: z
@@ -34,15 +31,16 @@ const gogAuthCodeSchema = z.object({
 
 type GOGAuthCodeForm = z.infer<typeof gogAuthCodeSchema>;
 
-export function GOGConnectionCard({
-  connected,
-  credentialsError,
-  account,
-  onConnectionChange,
-}: ConnectionCardProps) {
+export function GOGConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const connectMutation = useConnectGOG();
-  const disconnectMutation = useDisconnect(SyncStorefront.GOG);
+  const {
+    name: service,
+    connect,
+    disconnect,
+    isDisconnecting,
+  } = useStorefrontConnection(SyncStorefront.GOG);
+  const { status, showForm, signInError } = state;
 
   const {
     register,
@@ -55,33 +53,13 @@ export function GOGConnectionCard({
   });
 
   const isConnecting = connectMutation.isPending;
-  const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: GOGAuthCodeForm) => {
-    try {
-      const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(
-        result.account
-          ? t('connection.connectedAsToast', { service: SERVICE, name: result.account })
-          : t('connection.connectedShortToast', { service: SERVICE }),
-      );
-      reset();
-      onConnectionChange();
-    } catch (err) {
-      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
-      setError('authCode', { message });
-      toast.error(message);
-    }
-  };
-
-  const handleDisconnect = async () => {
-    try {
-      await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
-    }
+    const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
+      setError,
+      fieldFor: () => 'authCode',
+    });
+    if (ok) reset();
   };
 
   const markup = helpMarkup();
@@ -96,35 +74,43 @@ export function GOGConnectionCard({
     </Alert>
   );
 
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
+
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: SERVICE })
-              : t('connection.connectDescription', { service: SERVICE })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {connected && !credentialsError ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}
-            <DisconnectDialog
-              serviceLabel={SERVICE}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={handleDisconnect}
-            />
+            {disconnectButton}
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: SERVICE })}
-                description={t('connection.reauthorize', { service: SERVICE })}
+                title={t('connection.credentialsInvalid', { service })}
+                description={t('connection.reauthorize', { service })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -151,11 +137,11 @@ export function GOGConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: SERVICE }}
+                        values={{ service }}
                         components={helpMarkup(GOG_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.gog.copyUrl" components={markup} />
                     </li>
@@ -172,12 +158,10 @@ export function GOGConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError
-                    ? t('connection.reconfigure')
-                    : t('connection.connect', { service: SERVICE })
+                  signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
+                  signInError ? t('connection.reconfiguring') : t('connection.connecting')
                 }
               />
             </form>

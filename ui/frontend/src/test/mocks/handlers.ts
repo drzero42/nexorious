@@ -55,6 +55,16 @@ const mockPlatforms = [
   },
 ];
 
+// The sync storefronts' display names, as the server seeds them.
+const storefrontDisplayNames: Record<string, string> = {
+  steam: 'Steam',
+  'epic-games-store': 'Epic Games Store',
+  gog: 'GOG',
+  'playstation-store': 'PlayStation Store',
+  'humble-bundle': 'Humble Bundle',
+  'amazon-games': 'Amazon Games',
+};
+
 const mockTags = [
   {
     id: 'tag-1',
@@ -125,6 +135,22 @@ export const handlers = [
       page: 1,
       per_page: 100,
       pages: 1,
+    });
+  }),
+
+  http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) => {
+    const name = String(params.name);
+    const displayName = storefrontDisplayNames[name];
+    if (!displayName) return HttpResponse.json({ detail: 'Not found' }, { status: 404 });
+    return HttpResponse.json({
+      name,
+      display_name: displayName,
+      icon_url: null,
+      base_url: null,
+      is_active: true,
+      source: 'system',
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: '2024-01-01T00:00:00Z',
     });
   }),
 

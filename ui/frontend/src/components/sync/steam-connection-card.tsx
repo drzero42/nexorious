@@ -1,12 +1,11 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
-import { useConnectSteam, useDisconnect } from '@/hooks';
+import { useConnectSteam } from '@/hooks';
 import { SyncStorefront } from '@/types';
 import { ApiErrorException } from '@/api/client';
 import { i18n } from '@/i18n';
@@ -17,12 +16,10 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
+  useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
-import { errorText } from '@/api/error-text';
-
-// Storefront name shown in this card's text.
-const SERVICE = 'Steam';
 
 const steamCredentialsSchema = z.object({
   steamId: z
@@ -45,7 +42,7 @@ const STEAM_ID_EXAMPLE = '76561198012345678';
 const API_KEY_MASK = '*'.repeat(32);
 
 // The refusal codes that mark the form field that was wrong; any other
-// refusal is shown as a toast.
+// refusal is shown on no field.
 const FIELD_ERRORS = {
   invalid_steam_id: 'steamId',
   invalid_steam_api_key: 'webApiKey',
@@ -56,13 +53,15 @@ function fieldOf(err: unknown): (typeof FIELD_ERRORS)[keyof typeof FIELD_ERRORS]
   return FIELD_ERRORS[err.code as keyof typeof FIELD_ERRORS];
 }
 
-export function SteamConnectionCard({
-  connected,
-  credentialsError,
-  account,
-  onConnectionChange,
-}: ConnectionCardProps) {
+export function SteamConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
+  const {
+    name: service,
+    connect,
+    disconnect,
+    isDisconnecting,
+  } = useStorefrontConnection(SyncStorefront.STEAM);
+  const { status, showForm, signInError } = state;
 
   const {
     register,
@@ -74,72 +73,51 @@ export function SteamConnectionCard({
   });
 
   const connectMutation = useConnectSteam();
-  const disconnectMutation = useDisconnect(SyncStorefront.STEAM);
-
   const isConnecting = connectMutation.isPending;
-  const isDisconnecting = disconnectMutation.isPending;
 
-  const onSubmit = async (data: SteamCredentialsForm) => {
-    try {
-      // The server verifies the sign-in with Steam and stores it.
-      await connectMutation.mutateAsync({
-        steamId: data.steamId,
-        webApiKey: data.webApiKey,
-      });
-      toast.success(t('connection.connectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
-      const field = fieldOf(err);
-      if (field) {
-        setError(field, { message });
-      } else {
-        toast.error(message);
-      }
-    }
-  };
-
-  const handleDisconnect = async () => {
-    try {
-      await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
-    }
-  };
+  // The server verifies the sign-in with Steam and stores it.
+  const onSubmit = (data: SteamCredentialsForm) =>
+    connect(() => connectMutation.mutateAsync(data), { setError, fieldFor: fieldOf });
 
   const markup = helpMarkup();
   const steamIdField = register('steamId');
   const webApiKeyField = register('webApiKey');
 
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
+
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: SERVICE })
-              : t('connection.connectDescription', { service: SERVICE })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {connected && !credentialsError ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
-            <DisconnectDialog
-              serviceLabel={SERVICE}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={handleDisconnect}
-            />
+            {disconnectButton}
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: SERVICE })}
+                title={t('connection.credentialsInvalid', { service })}
                 description={t('cards.steam.reenter')}
               />
             )}
@@ -215,7 +193,7 @@ export function SteamConnectionCard({
                         components={helpMarkup('https://steamcommunity.com/dev/apikey')}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: SERVICE })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.steam.domain" components={markup} />
                     </li>
@@ -232,10 +210,10 @@ export function SteamConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError ? t('connection.reconfigure') : t('cards.steam.verifyAndConnect')
+                  signInError ? t('connection.reconfigure') : t('cards.steam.verifyAndConnect')
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('cards.steam.verifying')
+                  signInError ? t('connection.reconfiguring') : t('cards.steam.verifying')
                 }
               />
             </form>

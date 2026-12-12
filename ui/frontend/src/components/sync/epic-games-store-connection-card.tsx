@@ -1,7 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useConnectEpicGamesStore, useDisconnect } from '@/hooks';
+import { useConnectEpicGamesStore } from '@/hooks';
 import { EPIC_AUTH_URL, SyncStorefront } from '@/types';
 import {
   CodeHelpAccordion,
@@ -18,14 +17,10 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
+  useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
-import { errorText } from '@/api/error-text';
-
-// Storefront names shown in this card's text: the full name, and the short form
-// some sentences use.
-const SERVICE = 'Epic Games Store';
-const SERVICE_SHORT = 'Epic Games';
 
 const epicGamesStoreAuthCodeSchema = z.object({
   authCode: z
@@ -36,21 +31,17 @@ const epicGamesStoreAuthCodeSchema = z.object({
 
 type EpicGamesStoreAuthCodeForm = z.infer<typeof epicGamesStoreAuthCodeSchema>;
 
-interface EpicGamesStoreConnectionCardProps extends ConnectionCardProps {
-  /** This server cannot sign in to or sync Epic Games Store (no legendary). */
-  disabled: boolean;
-}
-
-export function EpicGamesStoreConnectionCard({
-  connected,
-  credentialsError,
-  account,
-  disabled,
-  onConnectionChange,
-}: EpicGamesStoreConnectionCardProps) {
+export function EpicGamesStoreConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
   const connectMutation = useConnectEpicGamesStore();
-  const disconnectMutation = useDisconnect(SyncStorefront.EPIC_GAMES_STORE);
+  const {
+    name: service,
+    connect,
+    disconnect,
+    isDisconnecting,
+  } = useStorefrontConnection(SyncStorefront.EPIC_GAMES_STORE);
+  // A store this server cannot sync (no legendary) shows a notice instead.
+  const { status, showForm, signInError } = state;
 
   const {
     register,
@@ -63,33 +54,13 @@ export function EpicGamesStoreConnectionCard({
   });
 
   const isConnecting = connectMutation.isPending;
-  const isDisconnecting = disconnectMutation.isPending;
 
   const onSubmit = async (data: EpicGamesStoreAuthCodeForm) => {
-    try {
-      const result = await connectMutation.mutateAsync(data.authCode);
-      toast.success(
-        result.account
-          ? t('connection.connectedAsToast', { service: SERVICE_SHORT, name: result.account })
-          : t('connection.connectedShortToast', { service: SERVICE_SHORT }),
-      );
-      reset();
-      onConnectionChange();
-    } catch (err) {
-      const message = errorText(err, t('connection.connectFailed', { service: SERVICE }));
-      setError('authCode', { message });
-      toast.error(message);
-    }
-  };
-
-  const handleDisconnect = async () => {
-    try {
-      await disconnectMutation.mutateAsync();
-      toast.success(t('connection.disconnectedToast', { service: SERVICE }));
-      onConnectionChange();
-    } catch (err) {
-      toast.error(errorText(err, t('connection.disconnectFailed', { service: SERVICE })));
-    }
+    const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
+      setError,
+      fieldFor: () => 'authCode',
+    });
+    if (ok) reset();
   };
 
   const markup = helpMarkup();
@@ -97,11 +68,11 @@ export function EpicGamesStoreConnectionCard({
 
   // Offered wherever a sign-in is stored: connected, or with legendary
   // missing from the server.
-  const disconnect = (
+  const disconnectButton = (
     <DisconnectDialog
-      serviceLabel={SERVICE}
+      serviceLabel={service}
       isDisconnecting={isDisconnecting}
-      onDisconnect={handleDisconnect}
+      onDisconnect={disconnect}
     />
   );
 
@@ -109,12 +80,7 @@ export function EpicGamesStoreConnectionCard({
     <Alert>
       <Info className="h-4 w-4" />
       <AlertDescription>
-        <Trans
-          t={t}
-          i18nKey="connection.noPlaytime"
-          values={{ service: SERVICE }}
-          components={markup}
-        />
+        <Trans t={t} i18nKey="connection.noPlaytime" values={{ service }} components={markup} />
       </AlertDescription>
     </Alert>
   );
@@ -123,36 +89,30 @@ export function EpicGamesStoreConnectionCard({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>{t('connection.title', { service: SERVICE })}</CardTitle>
+          <CardTitle>{t('connection.title', { service })}</CardTitle>
           <CardDescription>
             {connected
-              ? t('connection.connectedDescription', { service: SERVICE })
-              : t('connection.connectDescription', { service: SERVICE })}
+              ? t('connection.connectedDescription', { service })
+              : t('connection.connectDescription', { service })}
           </CardDescription>
         </div>
       </CardHeader>
       <CardContent>
-        {disabled ? (
-          // A sign-in stored before legendary went away can still be removed.
-          <div className="space-y-4">
-            <Alert>
-              <Info className="h-4 w-4" />
-              <AlertDescription>{t('connection.disabled', { service: SERVICE })}</AlertDescription>
-            </Alert>
-            {connected && disconnect}
-          </div>
-        ) : connected && !credentialsError ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
             {playtimeNote}
-            {disconnect}
+            {disconnectButton}
           </div>
         ) : (
           <div className="space-y-4">
-            {credentialsError && (
+            {signInError && (
               <CredentialsErrorBanner
-                title={t('connection.credentialsInvalid', { service: SERVICE_SHORT })}
-                description={t('connection.reauthorize', { service: SERVICE_SHORT })}
+                title={t('connection.credentialsInvalid', { service })}
+                description={t('connection.reauthorize', { service })}
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -179,11 +139,11 @@ export function EpicGamesStoreConnectionCard({
                       <Trans
                         t={t}
                         i18nKey="connection.authCode.openLogin"
-                        values={{ service: SERVICE_SHORT }}
+                        values={{ service }}
                         components={helpMarkup(EPIC_AUTH_URL)}
                       />
                     </li>
-                    <li>{t('connection.signInIfPrompted', { service: SERVICE_SHORT })}</li>
+                    <li>{t('connection.signInIfPrompted', { service })}</li>
                     <li>
                       <Trans t={t} i18nKey="cards.epic.jsonResponse" components={markup} />
                     </li>
@@ -198,12 +158,10 @@ export function EpicGamesStoreConnectionCard({
               <ConnectSubmitButton
                 isPending={isConnecting}
                 idleLabel={
-                  credentialsError
-                    ? t('connection.reconfigure')
-                    : t('connection.connect', { service: SERVICE })
+                  signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }
                 pendingLabel={
-                  credentialsError ? t('connection.reconfiguring') : t('connection.connecting')
+                  signInError ? t('connection.reconfiguring') : t('connection.connecting')
                 }
               />
             </form>
