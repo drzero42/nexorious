@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.111.0 (2026-12-12)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: start the bundled databases on PostgreSQL 19 by @drzero42 in https://github.com/drzero42/nexorious/pull/1844
+### Security
+* feat: clean personal notes when they are stored by @drzero42 in https://github.com/drzero42/nexorious/pull/1850
+### Features
+* feat(helm): keep a database's PostgreSQL image on upgrade by @drzero42 in https://github.com/drzero42/nexorious/pull/1840
+### Bug fixes
+* fix(migrate): store the refusal reason before the refused state by @drzero42 in https://github.com/drzero42/nexorious/pull/1837
+* fix(sync): refresh the store's sync status after an External game retry by @drzero42 in https://github.com/drzero42/nexorious/pull/1841
+* fix(notify): make XMPP DNS lookups work behind the guard and refuse MQTT channels by @drzero42 in https://github.com/drzero42/nexorious/pull/1843
+* fix: delete an admin's pools on reset, through each owner module by @drzero42 in https://github.com/drzero42/nexorious/pull/1846
+* fix(backup): limit what reading an archive's manifest and contents can cost by @drzero42 in https://github.com/drzero42/nexorious/pull/1849
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.110.0...v0.111.0
+
 ## 0.110.0 (2026-12-11)
 
 ### Summary
