@@ -317,9 +317,12 @@ export function useUnskipExternalGame() {
   });
 }
 
-// A Retry can reopen the store's Sync Job, so the store's sync status is
-// refetched with its External games instead of waiting for the idle poll.
-function invalidateAfterRetry(queryClient: QueryClient, storefront: SyncStorefront) {
+/**
+ * Refreshes what a Retry changes on the store's page: its External games and
+ * its sync status. A Retry can reopen the store's Sync Job, and the status
+ * would otherwise show it only at the next idle poll.
+ */
+function refreshRetriedStore(queryClient: QueryClient, storefront: SyncStorefront) {
   queryClient.invalidateQueries({ queryKey: syncKeys.externalGames(storefront) });
   queryClient.invalidateQueries({ queryKey: syncKeys.status(storefront) });
 }
@@ -334,7 +337,7 @@ export function useRetryFailedExternalGames() {
   return useMutation<void, Error, SyncStorefront>({
     mutationFn: (storefront) => syncApi.retryFailedExternalGames(storefront),
     onSuccess: (_, storefront) => {
-      invalidateAfterRetry(queryClient, storefront);
+      refreshRetriedStore(queryClient, storefront);
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.retryFailedGamesFailed')));
@@ -356,7 +359,7 @@ export function useRetryExternalGame() {
   >({
     mutationFn: ({ jobItemId }) => retryJobItem(jobItemId),
     onSuccess: (_, { storefront }) => {
-      invalidateAfterRetry(queryClient, storefront);
+      refreshRetriedStore(queryClient, storefront);
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.retryGameFailed')));

@@ -600,8 +600,6 @@ describe('use-sync hooks', () => {
     });
   });
 
-  // A Retry can reopen the store's Sync Job, so it refetches the store's sync
-  // status along with its External games rather than waiting for the idle poll.
   describe('External game retries', () => {
     const storefront = SyncStorefront.STEAM;
 
