@@ -27,11 +27,11 @@ A database that an earlier Nexorious release tried to migrate on PostgreSQL 14 o
 | Deployment | Runs on | Backup and restore work on |
 |---|---|---|
 | Container image (Docker Compose, Helm with the bundled database or CloudNativePG, or any container runtime against an external database) | 15 and newer | 17, 18 and 19: the clients the image's Alpine release packages. The list changes when the image moves to a new Alpine release. On 15 or 16 Nexorious runs, but backup and restore fail. |
-| NixOS module / Nix package | 15 and newer | The version the package is built with: 18 by default, or the one you choose (see [NixOS](#nixos)). The module matches it to its own server. |
+| NixOS module / Nix package | 15 and newer | The version the package is built with: 19 by default, or the one you choose (see [NixOS](#nixos)). The module matches it to its own server. |
 | Native packages (`.deb`/`.rpm`) | 15 and newer | Any server whose matching client you install. |
 | Single binary | 15 and newer | Any server whose matching client you install. |
 
-The databases the Docker Compose file, the Helm chart (bundled or CloudNativePG) and the NixOS module bring along run PostgreSQL 18.
+The databases the Docker Compose file, the Helm chart (bundled or CloudNativePG) and the NixOS module bring along start on PostgreSQL 19 on a new install. An existing database stays on its version; see **Who upgrades the database** below.
 
 **Either list can change with any release.** A release can raise the minimum version Nexorious runs on, and the container image stops shipping the client of an older version when it moves to a new Alpine release. The release notes say when either list changes; the app gives no warning in advance. What you see when it happens, and what to do: [Upgrades and versioning](#upgrades-and-versioning).
 
@@ -225,11 +225,15 @@ The main module options:
 | `services.nexorious.database.name` | `"nexorious"` | Database name (when `createLocally = true`). |
 | `services.nexorious.storagePath` | `/var/lib/nexorious` | Path for uploads and backups. |
 | `services.nexorious.environmentFile` | — | Path to the environment file with secrets. |
-| `services.nexorious.database.clientPackage` | the local server's package, or `pkgs.postgresql_18` | PostgreSQL package whose `pg_dump`/`psql` back up and restore; it must match the server's major version. |
+| `services.nexorious.database.clientPackage` | the local server's package, or `pkgs.postgresql_19` | PostgreSQL package whose `pg_dump`/`psql` back up and restore; it must match the server's major version. |
 
 With `database.createLocally = true` (the default) PostgreSQL is set up for you and you don't need `DATABASE_URL`. To use an external database, set `database.createLocally = false` and put `DATABASE_URL=postgresql://…` in the environment file.
 
-The local server runs PostgreSQL 18 unless you set `services.postgresql.package` (an existing install keeps its cluster's version), and backup and restore use the client of that same package. With an external database, set `database.clientPackage` to its version, e.g. `pkgs.postgresql_17`. The package on its own ships the 18 client; `nexorious.override { postgresqlClient = pkgs.postgresql_19; }` builds it with another.
+The local server runs PostgreSQL 19 unless you set `services.postgresql.package`, and backup and restore use the client of that same package. The default needs a nixpkgs with `postgresql_19` (NixOS 26.11 or newer); on an older one, `nixos-rebuild` fails at evaluation until you set `services.postgresql.package`, and with an external database `database.clientPackage`.
+
+When the module's default moves to a new major version and the machine has a cluster of an older one but none for the new default, PostgreSQL does not start: the module refuses it rather than create a new, empty database, and the data is untouched. The PostgreSQL log (`journalctl -u postgresql`) names the cluster it found. Set `services.postgresql.package` to that cluster's version (e.g. `pkgs.postgresql_18`) to keep running on it, or upgrade it (see [On NixOS](#on-nixos) under upgrading PostgreSQL). The module checks only while it chooses the server: once you set the option, or point `services.postgresql.dataDir` somewhere else, it leaves PostgreSQL alone.
+
+With an external database, set `database.clientPackage` to its version, e.g. `pkgs.postgresql_17`; without it, backup and restore use the 19 client and fail on another server. The package on its own ships the 19 client; `nexorious.override { postgresqlClient = pkgs.postgresql_18; }` builds it with another.
 
 ### Single binary
 
@@ -843,6 +847,8 @@ The new version keeps its data in a directory of its own on the same volume, nex
 
 NixOS keeps each major version's data in a directory of its own, `/var/lib/postgresql/<version>`.
 
+If PostgreSQL refuses to start after a Nexorious release moved the module's default (see [NixOS](#nixos)), set `services.postgresql.package` to the version the log names and rebuild first, so Nexorious runs on the old database again and can take the backup.
+
 1. Take the backup.
 2. Set the new version and rebuild:
 
@@ -862,8 +868,10 @@ NixOS keeps each major version's data in a directory of its own, `/var/lib/postg
 Take the backup, then set `cnpg.imageName` to an image of the new major version and run `helm upgrade`; for example from `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` to `ghcr.io/cloudnative-pg/postgresql:19-standard-trixie`. The operator stops the database, upgrades it in place, and starts it on the new version, so the database is down while it works. There is no way back to the old version afterwards.
 
 - It works only between images on the same Debian release (`trixie` above).
-- An install still on the old `ghcr.io/cloudnative-pg/postgresql:18` image, the chart's default before `18-standard-trixie`, is on Debian bullseye and takes two steps: set `cnpg.imageName` to `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` first, which restarts the cluster on the new image without a major upgrade, and change to the new major version once it runs there. A direct step from `:18` fails, and the database stays stopped, with its data untouched, until you set the image back.
-- The version must be one your CloudNativePG operator release supports (its release notes list them), and one the Nexorious image has a client for (see [PostgreSQL versions](#postgresql-versions)).
+- An install still on the old `ghcr.io/cloudnative-pg/postgresql:18` image, the chart's default before `18-standard-trixie`, is on Debian bullseye and takes two steps: set `cnpg.imageName` to `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` first, which restarts the cluster on the new image without a major upgrade, and change to the new major version once it runs there. A direct step from `:18` fails, and the database stays stopped, with its data untouched, until you set the image to `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`, which also completes the first step.
+- A failed upgrade doesn't show on the `Cluster`, whose phase stays at "Upgrading Postgres major version" as if it were still working: the major-upgrade Job shows `Failed`. Set the image back to recover. The chart README's [Upgrading PostgreSQL to 19](../deploy/helm/README.md#upgrading-postgresql-to-19) has the commands.
+- The version must be one your CloudNativePG operator release supports (its release notes list them; PostgreSQL 19 needs 1.30.3, 1.31.0 or newer), and one the Nexorious image has a client for (see [PostgreSQL versions](#postgresql-versions)).
+- If you use CloudNativePG's own backups, change their `serverName` with the image and take a new base backup after the upgrade: backups and WAL from before it can't be used for point-in-time recovery on the new version.
 - See CloudNativePG's own documentation: [PostgreSQL upgrades](https://cloudnative-pg.io/docs/current/postgres_upgrades/).
 
 #### On an external database

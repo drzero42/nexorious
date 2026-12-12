@@ -90,12 +90,6 @@
         "fileFilters": ["Dockerfile", "docs/admin-guide.md"],
         "executionMode": "branch"
       }
-    },
-    {
-      "description": "Hold the bundled PostgreSQL server images (Compose, and Helm's StatefulSet and CloudNativePG defaults) below 19. Every bundled default moves to 19 together, by hand, once a CloudNativePG operator release supports PostgreSQL 19; #1668 makes that move and removes this rule. A Helm default applies only to a new database (#1839); an existing database is the admin's to upgrade (docs/admin-guide.md, Upgrading PostgreSQL to a new major version; #1326).",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["postgres", "docker.io/postgres", "ghcr.io/cloudnative-pg/postgresql"],
-      "allowedVersions": "<19"
     }
   ]
 }

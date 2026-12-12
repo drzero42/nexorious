@@ -2,7 +2,7 @@
 # Regenerate and verify internal/db/migrations/20260620000001_baseline.tx.up.sql
 # from the frozen v0.17.1 migration set. Idempotent; safe to re-run.
 #
-# Requires: docker (postgres:18-alpine; pg_dump runs INSIDE the container so its
+# Requires: docker (postgres:19-alpine; pg_dump runs INSIDE the container so its
 # version always matches the runtime — never the host pg_dump).
 set -euo pipefail
 
@@ -14,7 +14,7 @@ SEED_TABLES=(platforms storefronts platform_storefronts backup_config)
 start_pg() {  # $1 = db name → echoes container id
   local db="$1"
   local cid
-  cid=$(docker run -d --rm -e POSTGRES_PASSWORD=t -e POSTGRES_USER=t -e POSTGRES_DB="$db" postgres:18-alpine)
+  cid=$(docker run -d --rm -e POSTGRES_PASSWORD=t -e POSTGRES_USER=t -e POSTGRES_DB="$db" postgres:19-alpine)
   for _ in $(seq 1 30); do docker exec "$cid" pg_isready -U t >/dev/null 2>&1 && break; sleep 1; done
   echo "$cid"
 }

@@ -125,7 +125,8 @@ The chart finds the running image with Helm's `lookup`, so this works for
 `helm install`/`upgrade` and for Flux, which runs them. **With Argo CD or
 `helm template`**, `lookup` sees nothing, and the chart can't tell an
 existing database from a new one: it renders the default, and an upgrade
-that moves the default would move your database too. Set the image there:
+that moves the default would move your database too. Set the image your
+database runs on there, for example:
 
 ```yaml
 # Bundled StatefulSet
@@ -260,6 +261,18 @@ in the cluster (see its
 Without them, `helm install`/`upgrade` fails on the unknown `Cluster` kind
 (`helm template` and `helm lint` work without them).
 
+A new cluster on the chart's default image runs PostgreSQL 19. CloudNativePG
+supports PostgreSQL 19, for a new cluster and for an upgrade to it, from
+operator releases 1.30.3 and 1.31.0. An older operator starts a new cluster
+on 19 without complaint, but doesn't support it. Upgrade the operator first,
+or install with `cnpg.imageName` set to
+`ghcr.io/cloudnative-pg/postgresql:18-standard-trixie` to start on
+PostgreSQL 18. A cluster that has already started on 19 can't move back to
+18: to start it on 18 instead, uninstall the release, delete the cluster's
+volumes (`kubectl delete pvc -l cnpg.io/cluster=<fullname>-postgresql`), and
+install again with that image. Do this only on a new install, before
+Nexorious holds any data, since it deletes the database.
+
 ```yaml
 cnpg:
   enabled: true
@@ -293,7 +306,7 @@ bundled PostgreSQL resources is still enabled, or while
 |---|---|---|
 | `cnpg.enabled` | `false` | Render the `Cluster` and connect the app to it. |
 | `cnpg.instances` | `1` | Number of PostgreSQL instances (one primary, the rest replicas). |
-| `cnpg.imageName` | `""` | PostgreSQL image. Empty keeps the image an existing `Cluster` runs on, and gives a new one the chart's default, `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`, rather than the operator's, which moves with operator releases; set it with Argo CD or `helm template` (see [The PostgreSQL image](#the-postgresql-image)). The tag moves with each PostgreSQL 18 minor release, but the operator updates a cluster only when `cnpg.imageName` changes, so a pod that moves can change minor release and instances can run different ones. To fix one minor release, set a full tag such as `ghcr.io/cloudnative-pg/postgresql:18.<minor>-standard-trixie`. Backup and restore work only on a server major version the Nexorious image ships a client for; see [PostgreSQL versions](../../docs/admin-guide.md#postgresql-versions). |
+| `cnpg.imageName` | `""` | PostgreSQL image. Empty keeps the image an existing `Cluster` runs on, and gives a new one the chart's default, `ghcr.io/cloudnative-pg/postgresql:19-standard-trixie`, rather than the operator's, which moves with operator releases. The default applies only to a new cluster: an existing one keeps its image through a chart upgrade, so an install on `18-standard-trixie` stays on PostgreSQL 18 until you upgrade it (see [Upgrading PostgreSQL to 19](#upgrading-postgresql-to-19)); set it with Argo CD or `helm template` (see [The PostgreSQL image](#the-postgresql-image)). The tag moves with each minor release of its major version, but the operator updates a cluster only when `cnpg.imageName` changes, so a pod that moves can change minor release and instances can run different ones. To fix one minor release, set a full tag such as `ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie`. Backup and restore work only on a server major version the Nexorious image ships a client for; see [PostgreSQL versions](../../docs/admin-guide.md#postgresql-versions). |
 | `cnpg.storage.size` | `5Gi` | Size of each instance's data volume. |
 | `cnpg.storage.storageClass` | `""` | StorageClass for the data volumes. Empty falls back to `global.storageClass`, then to the cluster default. |
 | `cnpg.extraSpec` | `{}` | Extra fields deep-merged into the `Cluster` spec. Lists replace rather than merge. |
@@ -317,6 +330,62 @@ cnpg:
       parameters:
         shared_buffers: 128MB
 ```
+
+### Upgrading PostgreSQL to 19
+
+A chart upgrade leaves an existing cluster on its PostgreSQL 18 image, and
+the notes Helm prints say 19 is available. Upgrading is yours to choose; the
+admin guide's
+[Upgrading PostgreSQL to a new major version](../../docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version)
+covers it for every deployment. On CloudNativePG, the operator must be
+1.30.3, 1.31.0 or newer.
+
+**From `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`**, the chart's
+default before PostgreSQL 19: take a backup, then set `cnpg.imageName` to
+`ghcr.io/cloudnative-pg/postgresql:19-standard-trixie` and run
+`helm upgrade`. The operator stops the database, runs `pg_upgrade`, and
+starts it on 19, so the database is down while it works. There is no way
+back to 18. With Argo CD or `helm template`, the chart upgrade itself does
+this unless `cnpg.imageName` is set to the 18 image first (see
+[The PostgreSQL image](#the-postgresql-image)).
+
+**From `ghcr.io/cloudnative-pg/postgresql:18`**, an image you set yourself or
+the chart's default before `18-standard-trixie`: that image is on Debian
+bullseye, and CloudNativePG upgrades a major version only between images on
+the same Debian release, so it takes two steps:
+
+1. Set `cnpg.imageName` to
+   `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`. The operator
+   restarts the cluster on the new image; this is not a major upgrade.
+2. Once the cluster runs on that image (`kubectl get cluster` shows it
+   healthy), set `cnpg.imageName` to
+   `ghcr.io/cloudnative-pg/postgresql:19-standard-trixie`.
+
+**A failed major upgrade** doesn't show on the `Cluster`: its phase stays at
+"Upgrading Postgres major version" (on 1.31, with the reason "Upgrading
+cluster to major version 19"), as if it were still working, and the
+database stays stopped. Look at the major-upgrade Job instead, which shows
+`Failed`:
+
+```sh
+kubectl get jobs -l cnpg.io/cluster=<fullname>-postgresql,cnpg.io/jobRole=major-upgrade
+kubectl logs job/<fullname>-postgresql-1-major-upgrade
+```
+
+A direct step from `:18` to 19 fails this way: the old bullseye binaries
+don't run in the trixie image (`libssl.so.1.1: cannot open shared object
+file`), and `pg_upgrade` stops before it touches the data. To recover, set
+`cnpg.imageName` to `ghcr.io/cloudnative-pg/postgresql:18-standard-trixie`
+and run `helm upgrade`: the cluster starts on PostgreSQL 18 again with its
+data, and that completes step 1. Setting `:18` back works too, but
+CloudNativePG no longer maintains that tag, so a pod moved to a node without
+a copy of it may not be able to pull it. A failed upgrade from
+`18-standard-trixie` recovers the same way, by setting that image back.
+
+If you use CloudNativePG's own backups, change their `serverName` together
+with the image, so the 19 archive doesn't mix with the 18 one, and take a
+new base backup after the upgrade: backups and WAL from before it can't be
+used for point-in-time recovery on 19.
 
 ### Moving an existing install to CloudNativePG
 

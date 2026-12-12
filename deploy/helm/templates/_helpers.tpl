@@ -665,12 +665,12 @@ each value on the line after its comment.
 */}}
 {{- define "nexorious.postgresqlDefaultTag" -}}
 {{- /* renovate: datasource=docker depName=postgres */ -}}
-18-alpine
+19-alpine
 {{- end }}
 
 {{- define "nexorious.cnpgDefaultImageName" -}}
 {{- /* renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql */ -}}
-ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
+ghcr.io/cloudnative-pg/postgresql:19-standard-trixie
 {{- end }}
 
 {{/*
