@@ -80,6 +80,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/scheduler/` — periodic River jobs (`BuildPeriodicJobs`).
 - `internal/services/` — IGDB client, storefront clients, game matching, platform resolution.
 - `internal/usergame/` — the **only** place user games are mutated: API, sync and import all call its operations.
+- `internal/notehtml/` — what a personal note may contain; `internal/usergame` cleans every note with it before storing, and it changes together with the SPA's sanitizer.
 - `internal/externalgame/` — the **only** non-test code that writes `external_games` / `external_game_platforms` or row-locks them, and the one definition of editions (ADR 0008, ADR 0009). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces the write and import rules, not the locks.
 - `internal/igdbgame/` — the **only** non-test code that writes a `games` row, and the one mapping from IGDB metadata to it (ADR 0011). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.
 - `internal/jobdiff/` — the **only** non-test code that reads or writes `changes`, a Job's Diff, and the one place it lists each game once (ADR 0007). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.

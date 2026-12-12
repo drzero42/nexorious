@@ -74,7 +74,7 @@ type AcquireParams struct {
 	PlayStatus     *enum.PlayStatus
 	PersonalRating *int32
 	IsLoved        bool
-	PersonalNotes  *string
+	PersonalNotes  *string // HTML; stored cleaned by internal/notehtml
 	IsWishlisted   bool
 
 	// CreatedAt / UpdatedAt seed the timestamps on a ModeImport insert so

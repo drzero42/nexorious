@@ -132,7 +132,7 @@ Every entry is identified by title, so the upload is refused up front with a cle
 | `title` | `game.name` | Trimmed. |
 | `play_status` | `completion_status` | See the status table below. |
 | `personal_rating` | `rating` | 0–100 → whole 1–5 stars: `round(rating / 20)`, clamped to a minimum of 1 star for any positive rating. `0` or null → unrated (nil). |
-| `personal_notes` | `comments` + provenance | `comments` verbatim, then appended provenance lines (see below). |
+| `personal_notes` | `comments` + provenance | `comments` as text, then appended provenance lines (see below). |
 | `hours_played` | `hours_played` | Passed through as a float; `0`/null → nil. |
 | `is_loved` | — | Always false (vglist has no equivalent). |
 | `created_at` | — | Left empty: vglist exports no "date added". |
@@ -197,7 +197,7 @@ There is **no storefront pairing data in vglist**, so this is a best-effort reco
 
 ### Provenance notes
 
-`personal_notes` is built from `comments` (verbatim) followed by de-duplicated provenance lines, in this order: unmapped platform labels, unmapped/unmatched stores, `Started: <start_date>.`, `Completed: <completion_date>.`, and `Replayed <n> time(s).` when `replay_count > 0`. If there is no `comments` text and no provenance lines, notes stay nil.
+`personal_notes` is built from `comments` followed by de-duplicated provenance lines, in this order: unmapped platform labels, unmapped/unmatched stores, `Started: <start_date>.`, `Completed: <completion_date>.`, and `Replayed <n> time(s).` when `replay_count > 0`. Both are plain text: the note is escaped HTML, with `comments` in its own paragraphs and the provenance lines as one paragraph of line breaks. If there is no `comments` text and no provenance lines, notes stay nil.
 
 ### Merge semantics
 

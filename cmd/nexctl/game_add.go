@@ -82,7 +82,7 @@ func newGameAddCmd() *cobra.Command {
 	f.StringVar(&status, "status", string(enum.PlayStatusNotStarted), "Initial play status")
 	f.StringVar(&platform, "platform", "", "Platform slug, optionally platform/storefront")
 	f.StringVar(&storefront, "storefront", "", "Storefront slug (overrides platform/storefront)")
-	f.StringVar(&notes, "notes", "", "Personal notes")
+	f.StringVar(&notes, "notes", "", "Personal notes, as HTML, e.g. \"<p>Loved it</p>\"; markup the notes editor does not write is removed")
 	f.BoolVar(&wishlist, "wishlist", false, "Add to the wishlist instead of the library")
 	f.BoolVar(&loved, "loved", false, "Mark as loved")
 	f.IntVar(&rating, "rating", 0, "Personal rating 1–5")

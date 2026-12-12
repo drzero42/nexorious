@@ -16,7 +16,10 @@ import (
 var ErrInvalidSignature = errors.New("file does not match the expected source format")
 
 // Game is the consolidated, Nexorious-shaped payload for one imported game. It
-// is marshalled verbatim into job_item.source_metadata.
+// is marshalled verbatim into job_item.source_metadata. PersonalNotes is note
+// HTML: a mapper whose source has plain-text notes converts them with
+// internal/notehtml.FromText. Each source declares its notes' format; it is
+// never guessed from the content.
 type Game struct {
 	Title          string          `json:"title"`
 	IGDBID         *int32          `json:"igdb_id,omitempty"` // when set (>0), import hydrates directly and skips title matching

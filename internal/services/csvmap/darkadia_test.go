@@ -131,7 +131,7 @@ func TestDarkadia_ToleratesRaggedRowsAndEmbeddedNewline(t *testing.T) {
 	if len(games) != 2 {
 		t.Fatalf("games = %d, want 2", len(games))
 	}
-	if games[1].PersonalNotes == nil || !strings.Contains(*games[1].PersonalNotes, "line one\nline two") {
+	if games[1].PersonalNotes == nil || !strings.Contains(*games[1].PersonalNotes, "line one<br>line two") {
 		t.Fatalf("embedded newline not preserved: %+v", games[1].PersonalNotes)
 	}
 }
@@ -174,8 +174,8 @@ func TestDarkadia_RatingTruncatedLovedCreatedAtNotes(t *testing.T) {
 	if g.CreatedAt != "2013-06-05" {
 		t.Errorf("created_at = %q, want 2013-06-05", g.CreatedAt)
 	}
-	if g.PersonalNotes == nil || *g.PersonalNotes != "my note" {
-		t.Errorf("notes = %v, want verbatim", g.PersonalNotes)
+	if g.PersonalNotes == nil || *g.PersonalNotes != "<p>my note</p>" {
+		t.Errorf("notes = %v, want the text as HTML", g.PersonalNotes)
 	}
 }
 

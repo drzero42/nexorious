@@ -85,7 +85,7 @@ The export has a **core of 29 columns**, plus optional columns added when Darkad
 | 25 | `Copy complete` | copy | Physical-completeness flag (auto-filled, set even on digital copies). | **Deliberate drop** — boilerplate. |
 | 26 | `Copy complete notes` | copy | Free-text completeness notes. | **Deliberate drop** — unused (0 rows populated). |
 | 27 | `Platforms` | game | **Aggregate ownership** — the platforms the user marked owning the game on. Comma-separated. See "Two ways to record platforms". | → consolidated platform list (union with copy platforms). |
-| 28 | `Notes` | game | Free-text personal note. | → `personal_notes`, **verbatim**, plus appended provenance lines. |
+| 28 | `Notes` | game | Free-text personal note. | → `personal_notes`, as plain text (escaped; line breaks kept), plus appended provenance lines. |
 
 > Note the physical column order: `Platforms` and `Notes` are the **last two** columns (27–28), after the copy block — not adjacent to the other game-level fields. A parser must address columns by header name, not by assuming game-level fields come first.
 
@@ -165,7 +165,7 @@ The Darkadia `Name` is the title used for matching. The importer reuses the **sa
 | `play_status` | status flags | Highest-precedence tier (table below). |
 | `is_loved` | `Loved` | Direct boolean. |
 | `personal_rating` | `Rating` | **Truncated** to a whole 1–5 star (`4.5` → `4`). Empty/`0` → unrated. |
-| `personal_notes` | `Notes` + provenance | The user's real note **verbatim**, with a purchase-provenance line appended (below). |
+| `personal_notes` | `Notes` + provenance | The user's real note as plain text (escaped; line breaks kept), with a purchase-provenance line appended (below). |
 | `created_at` | `Added` | The collection-added date is preserved as the game's created timestamp. |
 
 #### play_status precedence
@@ -190,7 +190,7 @@ Nexorious ratings are whole 1–5 stars; the model cannot represent half-stars. 
 
 `personal_notes` does double duty:
 
-- The user's **real Darkadia `Notes`** are preserved verbatim. They must never be dropped or overwritten (an earlier ad-hoc conversion lost ~60% of real notes by repurposing the field — this importer must not).
+- The user's **real Darkadia `Notes`** are preserved in full. They must never be dropped or overwritten (an earlier ad-hoc conversion lost ~60% of real notes by repurposing the field — this importer must not).
 - Purchase locations that **cannot** be represented as a Nexorious storefront (physical retailers, and digital stores Nexorious does not model) are appended as a short provenance line, so the "where did I buy this" curiosity is not lost. Recognized digital storefronts do **not** need a note — they are captured structurally on the platform.
 
 ### Platform consolidation

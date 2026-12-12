@@ -55,7 +55,7 @@ type gamePlatformDetail struct {
 // gameDetail is the full projection for game_show.
 type gameDetail struct {
 	gameBrief
-	Notes    *string              `json:"notes,omitempty"`
+	Notes    *string              `json:"notes,omitempty" jsonschema:"personal notes as HTML"`
 	IsLoved  bool                 `json:"is_loved"`
 	PlatRows []gamePlatformDetail `json:"platform_rows,omitempty"`
 }
@@ -124,7 +124,7 @@ type gameEditInput struct {
 	PlayStatus    string          `json:"play_status,omitempty"`
 	Rating        *int            `json:"rating,omitempty"`
 	Loved         *bool           `json:"loved,omitempty"`
-	Notes         *string         `json:"notes,omitempty"`
+	Notes         *string         `json:"notes,omitempty" jsonschema:"replaces the personal notes as HTML, e.g. <p>Loved it</p>; markup the notes editor does not write (scripts, styles, event handlers) is removed when stored"`
 	AddPlatform   string          `json:"add_platform,omitempty" jsonschema:"platform[/storefront] to add"`
 	RmPlatform    string          `json:"rm_platform,omitempty"`
 	Hours         *float64        `json:"hours,omitempty"`
@@ -156,7 +156,7 @@ type gameAddInput struct {
 	PlayStatus string  `json:"play_status,omitempty"`
 	Platform   string  `json:"platform,omitempty" jsonschema:"platform[/storefront] slug"`
 	Storefront string  `json:"storefront,omitempty" jsonschema:"storefront slug (overrides platform/storefront)"`
-	Notes      *string `json:"notes,omitempty"`
+	Notes      *string `json:"notes,omitempty" jsonschema:"personal notes as HTML, e.g. <p>Loved it</p>; markup the notes editor does not write (scripts, styles, event handlers) is removed when stored"`
 	Wishlist   bool    `json:"wishlist,omitempty"`
 	Loved      bool    `json:"loved,omitempty"`
 	Rating     *int    `json:"rating,omitempty"`

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/notehtml"
 	"github.com/drzero42/nexorious/internal/services/importmodel"
 )
 
@@ -288,20 +289,10 @@ func consolidateGroup(named []string, copies [][]string, idx map[string]int, cfg
 		add(slug, ownedInferred[slug], "")
 	}
 
-	// Verbatim notes column + assembled note lines.
-	verbatim := cell(named, idx, cfg.Notes.Column)
-	var b strings.Builder
-	if verbatim != "" {
-		b.WriteString(verbatim)
-	}
-	if len(noteLines) > 0 {
-		if b.Len() > 0 {
-			b.WriteString("\n\n")
-		}
-		b.WriteString(strings.Join(noteLines, "\n"))
-	}
-	if b.Len() > 0 {
-		s := b.String()
+	// Notes column + assembled note lines, which are plain text, as one
+	// paragraph after it.
+	if s := noteHTML(cell(named, idx, cfg.Notes.Column), cfg.Notes.HTML) +
+		notehtml.FromText(strings.Join(noteLines, "\n")); s != "" {
 		g.PersonalNotes = &s
 	}
 	return g

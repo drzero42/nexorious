@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -3028,5 +3029,42 @@ func TestListUserGames_AcceptsAndClampsPageSize(t *testing.T) {
 				t.Errorf("rows = %d, per_page = %d, total = %d; want %d, %d, 501", len(resp.UserGames), resp.PerPage, resp.Total, tc.size, tc.size)
 			}
 		})
+	}
+}
+
+// #1762: notes are stored as HTML, so `&`, `<` and `>` in their text are stored
+// escaped (quotes are not, as the editor writes them). A search finds them by
+// the text the user sees, and still finds a note stored as plain text before
+// notes were cleaned.
+func TestListUserGames_SearchFindsNoteTextStoredAsHTML(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	userID, token := setupUserGamesUser(t, testDB, e, "notesearch")
+	notes := map[string]string{
+		"ug-ns-html": `<p>Tom &amp; Jerry &lt;3 it's</p>`,
+		"ug-ns-raw":  `Tom & Jerry <3 it's`,
+		"ug-ns-none": `<p>nothing here</p>`,
+	}
+	for id, note := range notes {
+		insertTestUserGame(t, testDB, id, userID, int(insertTestGame(t, testDB, "Game "+id)))
+		if _, err := testDB.ExecContext(context.Background(),
+			`UPDATE user_games SET personal_notes = ? WHERE id = ?`, note, id); err != nil {
+			t.Fatalf("set notes: %v", err)
+		}
+	}
+	for _, q := range []string{"Tom & Jerry", "Jerry <3", "it's", "Tom & Jerry <3 it's"} {
+		rec := getAuth(t, e, "/api/user-games?q="+url.QueryEscape(q), token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("q=%q: expected 200, got %d: %s", q, rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			Total int `json:"total"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if resp.Total != 2 {
+			t.Errorf("q=%q: total = %d, want 2 (the HTML note and the old raw one)", q, resp.Total)
+		}
 	}
 }

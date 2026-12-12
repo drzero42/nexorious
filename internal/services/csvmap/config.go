@@ -114,11 +114,15 @@ type PlatformMapping struct {
 	InferredStorefront *string
 }
 
-// NotesConfig is a verbatim notes column plus optional assembled note lines.
+// NotesConfig is a notes column plus optional assembled note lines. The note a
+// game gets is HTML: the column is taken as is when HTML says it holds HTML (a
+// Nexorious export), and as plain text otherwise, which is escaped and keeps its
+// line breaks. The format is declared, never guessed from the content.
 type NotesConfig struct {
-	Column      string        // verbatim notes / body column
-	TitleColumn string        // optional heading; non-empty -> prepended as "**title**\n\n"
-	Assembly    *NoteAssembly // extra column-sourced note lines (Darkadia)
+	Column      string        // notes / body column
+	HTML        bool          // Column holds note HTML; false = plain text
+	TitleColumn string        // optional plain-text heading; non-empty -> a bold paragraph before the body
+	Assembly    *NoteAssembly // extra column-sourced note lines (Darkadia), always plain text
 }
 
 // NoteAssembly describes extra column-sourced note inputs (Darkadia): a review

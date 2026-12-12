@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/notehtml"
 	"github.com/drzero42/nexorious/internal/services/importmodel"
 )
 
@@ -454,17 +455,17 @@ func extractPlatforms(rec []string, idx map[string]int, cfg Config) []importmode
 }
 
 // assembleNote combines an optional bold heading with a body. Either may be empty.
-func assembleNote(title, body string) string {
-	switch {
-	case title == "" && body == "":
-		return ""
-	case title == "":
-		return body
-	case body == "":
-		return "**" + title + "**"
-	default:
-		return "**" + title + "**\n\n" + body
+func assembleNote(title, body string, bodyIsHTML bool) string {
+	return notehtml.Heading(title) + noteHTML(body, bodyIsHTML)
+}
+
+// noteHTML returns a notes cell as note HTML: as is when the source declares
+// HTML notes, converted from plain text otherwise.
+func noteHTML(cell string, isHTML bool) string {
+	if isHTML {
+		return cell
 	}
+	return notehtml.FromText(cell)
 }
 
 // extractGame builds one Game from a row, or (zero, false) if the title is empty.
@@ -496,7 +497,7 @@ func extractGame(rec []string, idx map[string]int, cfg Config) (importmodel.Game
 	if hours != nil {
 		g.HoursPlayed = hours
 	}
-	if note := assembleNote(cell(rec, idx, cfg.Notes.TitleColumn), cell(rec, idx, cfg.Notes.Column)); note != "" {
+	if note := assembleNote(cell(rec, idx, cfg.Notes.TitleColumn), cell(rec, idx, cfg.Notes.Column), cfg.Notes.HTML); note != "" {
 		g.PersonalNotes = &note
 	}
 	g.Platforms = extractPlatforms(rec, idx, cfg)

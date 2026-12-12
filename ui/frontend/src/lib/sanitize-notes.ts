@@ -1,8 +1,10 @@
 import DOMPurify from 'dompurify';
 
 // The elements the notes editor (TipTap StarterKit) produces, plus b, i and
-// h4-h6, which notes from the API and the imports may carry. Notes reach the
-// database unchecked, so anything else is dropped.
+// h4-h6, which notes from the API and the imports may carry. The server cleans
+// a note with the same allow-list when it stores it (internal/notehtml), but
+// notes stored before that were never cleaned, so anything else is dropped here
+// too. A change here is a change there: both are tested against one fixture.
 const ALLOWED_TAGS = [
   'p',
   'br',

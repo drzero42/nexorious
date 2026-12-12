@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/drzero42/nexorious/internal/notehtml"
 	"github.com/drzero42/nexorious/internal/services/importmodel"
 )
 
@@ -212,7 +213,7 @@ func consolidate(e exportEntry, notes *noteBuilder) []importmodel.Platform {
 }
 
 // noteBuilder accumulates de-duplicated provenance lines and assembles the final
-// personal_notes (verbatim comments first, then the provenance lines).
+// personal_notes (the comments first, then the provenance lines).
 type noteBuilder struct {
 	lines []string
 	seen  map[string]bool
@@ -232,8 +233,10 @@ func (b *noteBuilder) add(line string) {
 	b.lines = append(b.lines, line)
 }
 
-// finalize joins verbatim comments with the provenance lines. Returns nil when
-// there is nothing to record.
+// finalize joins the comments with the provenance lines, as note HTML: both
+// are plain text, so they are escaped and keep their line breaks, and the
+// comments are paragraphs of their own. Returns nil when there is nothing to
+// record.
 func (b *noteBuilder) finalize(comments string) *string {
 	var sb strings.Builder
 	if c := strings.TrimSpace(comments); c != "" {
@@ -245,9 +248,9 @@ func (b *noteBuilder) finalize(comments string) *string {
 		}
 		sb.WriteString(strings.Join(b.lines, "\n"))
 	}
-	if sb.Len() == 0 {
+	s := notehtml.FromText(sb.String())
+	if s == "" {
 		return nil
 	}
-	s := sb.String()
 	return &s
 }
