@@ -62,18 +62,24 @@ func TestDestinationPolicyBlocks(t *testing.T) {
 	}
 }
 
-func TestDestinationPolicyUnmarshalText(t *testing.T) {
+func TestParseDestinationPolicy(t *testing.T) {
 	for _, v := range []string{"local", "private", "none"} {
-		var p DestinationPolicy
-		if err := p.UnmarshalText([]byte(v)); err != nil || string(p) != v {
-			t.Errorf("UnmarshalText(%q) = %q, %v", v, p, err)
+		if p, err := ParseDestinationPolicy(v); err != nil || string(p) != v {
+			t.Errorf("ParseDestinationPolicy(%q) = %q, %v", v, p, err)
 		}
 	}
-	// A typo must not fall back to a policy, least of all to allowing everything.
-	for _, v := range []string{"", "Local", "all", "off"} {
-		var p DestinationPolicy
-		if err := p.UnmarshalText([]byte(v)); err == nil {
-			t.Errorf("UnmarshalText(%q) = %q, want an error", v, p)
+	// A typo must not fall back to a policy, least of all to allowing
+	// everything, and the error must tell the admin what to write instead.
+	for _, v := range []string{"", "Local", "all", "off", "bogus"} {
+		p, err := ParseDestinationPolicy(v)
+		if err == nil {
+			t.Errorf("ParseDestinationPolicy(%q) = %q, want an error", v, p)
+			continue
+		}
+		for _, want := range []string{`"local"`, `"private"`, `"none"`} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("ParseDestinationPolicy(%q) error %q does not name %s", v, err, want)
+			}
 		}
 	}
 }

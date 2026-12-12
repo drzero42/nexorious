@@ -103,6 +103,15 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		os.Exit(1)
 	}
 
+	// One sender for the notify worker and the notification test endpoints,
+	// so both share its policy and its connection pool.
+	notifyPolicy, err := notify.ParseDestinationPolicy(cfg.NotifyBlockedDestinations)
+	if err != nil {
+		slog.Error("invalid NOTIFY_BLOCKED_DESTINATIONS", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
+		os.Exit(1)
+	}
+	notifySender := notify.NewShoutrrrSender(notifyPolicy)
+
 	// -------------------------------------------------------------------------
 	// Database
 	// -------------------------------------------------------------------------
@@ -297,7 +306,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, &scheduler.CleanupDiffWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckPendingSyncsWorker{DB: db, LC: lifecycle, Connections: connections})
 	river.AddWorker(workers, &scheduler.CheckScheduledBackupWorker{DB: db, BackupSvc: backupSvc})
-	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notify.NewShoutrrrSender(cfg.NotifyBlockedDestinations)})
+	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notifySender})
 	river.AddWorker(workers, &notify.PruneEventsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckForUpdatesWorker{
 		DB:             db,
@@ -351,7 +360,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	backupSvc.SetMigrationWindow(migrate.LatestMigration(), migrate.MinRestorableMigration)
 
 	e := api.New(encrypter, cfg, migrator, db, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState,
-		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle))
+		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender))
 
 	// StartDBProbe — polls every 5s, calls initAppState on recovery.
 	stopProbe := migrator.StartDBProbe(shutdownCtx, db, initAppState)

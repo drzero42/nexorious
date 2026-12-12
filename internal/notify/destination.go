@@ -33,15 +33,15 @@ const (
 	BlockNone DestinationPolicy = "none"
 )
 
-// UnmarshalText reads a policy from its configured value, so an unknown value
-// fails the config load instead of silently allowing everything.
-func (p *DestinationPolicy) UnmarshalText(text []byte) error {
-	switch v := DestinationPolicy(text); v {
+// ParseDestinationPolicy reads a policy from its configured value
+// (NOTIFY_BLOCKED_DESTINATIONS). An unknown value is an error naming the valid
+// ones, so a typo stops the server instead of silently allowing everything.
+func ParseDestinationPolicy(s string) (DestinationPolicy, error) {
+	switch p := DestinationPolicy(s); p {
 	case BlockLocal, BlockPrivate, BlockNone:
-		*p = v
-		return nil
+		return p, nil
 	default:
-		return fmt.Errorf("unknown blocked-destinations value %q: want %q, %q or %q", text, BlockLocal, BlockPrivate, BlockNone)
+		return "", fmt.Errorf("unknown blocked-destinations value %q: want %q, %q or %q", s, BlockLocal, BlockPrivate, BlockNone)
 	}
 }
 

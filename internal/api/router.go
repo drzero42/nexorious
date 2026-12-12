@@ -103,8 +103,9 @@ func registerObservabilityMiddleware(e *echo.Echo) {
 type Option func(*options)
 
 type options struct {
-	riverClient *river.Client[pgx.Tx]
-	lifecycle   *joblifecycle.Module
+	riverClient  *river.Client[pgx.Tx]
+	lifecycle    *joblifecycle.Module
+	notifySender notify.Sender
 }
 
 // WithRiverClient gives the handlers the working River client.
@@ -116,6 +117,13 @@ func WithRiverClient(rc *river.Client[pgx.Tx]) Option {
 // it New builds one on db (tests).
 func WithLifecycle(lc *joblifecycle.Module) Option {
 	return func(o *options) { o.lifecycle = lc }
+}
+
+// WithNotifySender gives the notification test endpoints the process's
+// sender, the one the notify worker sends with. Without it New builds one that
+// refuses local addresses (notify.BlockLocal), never one that allows all.
+func WithNotifySender(s notify.Sender) Option {
+	return func(o *options) { o.notifySender = s }
 }
 
 // newDefaultLifecycle builds a lifecycle module on db with the registered
@@ -149,6 +157,10 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	lifecycle := o.lifecycle
 	if lifecycle == nil {
 		lifecycle = newDefaultLifecycle(db)
+	}
+	notifySender := o.notifySender
+	if notifySender == nil {
+		notifySender = notify.NewShoutrrrSender(notify.BlockLocal)
 	}
 
 	// Before every gate, so a redirect or an error carries the headers too.
@@ -237,12 +249,12 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	}
 
 	mh := migrate.NewHandler(migrator, db)
-	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle)
+	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender)
 
 	return e
 }
 
-func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module) {
+func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender) {
 	// Migration routes (bypass gate 2 via prefix)
 	e.GET("/migrate", mh.HandleMigrateUI)
 	e.GET("/api/migrate/status", mh.HandleStatus)
@@ -540,7 +552,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		adminGroup.GET("/api/admin/health-warnings", ahh.HandleList)
 
 		// Notifications routes (all auth-protected)
-		nh := NewNotificationsHandler(db, encrypter, notify.NewShoutrrrSender(cfg.NotifyBlockedDestinations))
+		nh := NewNotificationsHandler(db, encrypter, notifySender)
 		notificationsGroup := e.Group("/api/notifications", auth.AuthMiddleware(db))
 		notificationsGroup.POST("/test", nh.HandleTestURL)
 		notificationsGroup.GET("/channels", nh.HandleListChannels)

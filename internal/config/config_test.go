@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/config"
-	"github.com/drzero42/nexorious/internal/notify"
 )
 
 func TestLoad_DatabaseURLFromIndividualVars(t *testing.T) {
@@ -229,40 +228,17 @@ func TestMetadataRefreshMinAgeDuration_FallbackOnGarbage(t *testing.T) {
 	}
 }
 
-// A mistyped NOTIFY_BLOCKED_DESTINATIONS must stop the server, not leave it
-// with a policy the admin did not ask for.
-func TestLoad_NotifyBlockedDestinations(t *testing.T) {
+// NOTIFY_BLOCKED_DESTINATIONS defaults to refusing local addresses; serve
+// validates the value.
+func TestLoad_NotifyBlockedDestinationsDefault(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
 
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatalf("Load() error: %v", err)
 	}
-	if cfg.NotifyBlockedDestinations != notify.BlockLocal {
-		t.Errorf("default NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, notify.BlockLocal)
-	}
-
-	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "private")
-	cfg, err = config.Load()
-	if err != nil {
-		t.Fatalf("Load() error: %v", err)
-	}
-	if cfg.NotifyBlockedDestinations != notify.BlockPrivate {
-		t.Errorf("NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, notify.BlockPrivate)
-	}
-
-	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "none")
-	cfg, err = config.Load()
-	if err != nil {
-		t.Fatalf("Load() error: %v", err)
-	}
-	if cfg.NotifyBlockedDestinations != notify.BlockNone {
-		t.Errorf("NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, notify.BlockNone)
-	}
-
-	t.Setenv("NOTIFY_BLOCKED_DESTINATIONS", "off")
-	if _, err := config.Load(); err == nil {
-		t.Error("Load() accepted NOTIFY_BLOCKED_DESTINATIONS=off")
+	if cfg.NotifyBlockedDestinations != "local" {
+		t.Errorf("default NotifyBlockedDestinations = %q; want %q", cfg.NotifyBlockedDestinations, "local")
 	}
 }
 
