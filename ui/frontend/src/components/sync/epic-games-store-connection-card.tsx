@@ -17,6 +17,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -40,8 +41,7 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.EPIC_GAMES_STORE);
   // A store this server cannot sync (no legendary) shows a notice instead.
-  const { status, showForm } = state;
-  const signInError = status === 'signInError';
+  const { status, showForm, signInError } = state;
 
   const {
     register,
@@ -99,14 +99,8 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
       </CardHeader>
       <CardContent>
         {status === 'unavailable' ? (
-          // A sign-in stored before legendary went away can still be removed.
-          <div className="space-y-4">
-            <Alert>
-              <Info className="h-4 w-4" />
-              <AlertDescription>{t('connection.disabled', { service })}</AlertDescription>
-            </Alert>
-            {connected && disconnectButton}
-          </div>
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
         ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />

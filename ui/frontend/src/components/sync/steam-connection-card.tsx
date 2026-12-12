@@ -16,6 +16,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -60,8 +61,7 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.STEAM);
-  const { status, showForm } = state;
-  const signInError = status === 'signInError';
+  const { status, showForm, signInError } = state;
 
   const {
     register,
@@ -83,6 +83,15 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
   const steamIdField = register('steamId');
   const webApiKeyField = register('webApiKey');
 
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -96,14 +105,13 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
         </div>
       </CardHeader>
       <CardContent>
-        {!showForm ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
-            <DisconnectDialog
-              serviceLabel={service}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={disconnect}
-            />
+            {disconnectButton}
           </div>
         ) : (
           <div className="space-y-4">

@@ -15,6 +15,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -36,8 +37,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.HUMBLE);
-  const { status, showForm } = state;
-  const signInError = status === 'signInError';
+  const { status, showForm, signInError } = state;
   const {
     register,
     handleSubmit,
@@ -60,6 +60,15 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
   const markup = helpMarkup();
   const sessionCookieField = register('sessionCookie');
 
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -73,7 +82,10 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
         </div>
       </CardHeader>
       <CardContent>
-        {showForm ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : showForm ? (
           <div className="space-y-4">
             {signInError && (
               <CredentialsErrorBanner
@@ -135,11 +147,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
         ) : (
           <div className="space-y-4">
             <ConnectedSummary />
-            <DisconnectDialog
-              serviceLabel={service}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={disconnect}
-            />
+            {disconnectButton}
           </div>
         )}
       </CardContent>

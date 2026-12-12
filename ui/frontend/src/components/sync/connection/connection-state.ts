@@ -11,6 +11,8 @@ export interface StorefrontConnectionState {
   needsAttention: boolean;
   /** A connection card shows its sign-in form. */
   showForm: boolean;
+  /** The stored sign-in was rejected; the form asks for a new one. */
+  signInError: boolean;
 }
 
 /**
@@ -28,13 +30,37 @@ export function connectionState(
 ): StorefrontConnectionState {
   const { connected, credentialsError, disabled } = config;
   if (disabled) {
-    return { status: 'unavailable', canSync: false, needsAttention: true, showForm: false };
+    return {
+      status: 'unavailable',
+      canSync: false,
+      needsAttention: true,
+      showForm: false,
+      signInError: false,
+    };
   }
   if (credentialsError) {
-    return { status: 'signInError', canSync: connected, needsAttention: true, showForm: true };
+    return {
+      status: 'signInError',
+      canSync: connected,
+      needsAttention: true,
+      showForm: true,
+      signInError: true,
+    };
   }
   if (connected) {
-    return { status: 'connected', canSync: true, needsAttention: false, showForm: false };
+    return {
+      status: 'connected',
+      canSync: true,
+      needsAttention: false,
+      showForm: false,
+      signInError: false,
+    };
   }
-  return { status: 'notConnected', canSync: false, needsAttention: true, showForm: true };
+  return {
+    status: 'notConnected',
+    canSync: false,
+    needsAttention: true,
+    showForm: true,
+    signInError: false,
+  };
 }

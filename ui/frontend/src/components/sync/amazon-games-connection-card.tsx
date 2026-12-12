@@ -20,6 +20,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -48,8 +49,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.AMAZON_GAMES);
   // A store this server cannot sync (no nile) shows a notice instead.
-  const { status, showForm } = state;
-  const signInError = status === 'signInError';
+  const { status, showForm, signInError } = state;
   const [login, setLogin] = useState<AmazonGamesLoginResponse | null>(null);
 
   const {
@@ -122,13 +122,8 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
       </CardHeader>
       <CardContent>
         {status === 'unavailable' ? (
-          <div className="space-y-4">
-            <Alert>
-              <Info className="h-4 w-4" />
-              <AlertDescription>{t('connection.disabled', { service })}</AlertDescription>
-            </Alert>
-            {connected && disconnectButton}
-          </div>
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
         ) : !showForm ? (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />

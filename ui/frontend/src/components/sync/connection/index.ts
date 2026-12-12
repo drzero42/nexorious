@@ -3,6 +3,7 @@ export { DisconnectDialog } from './disconnect-dialog';
 export { CredentialsErrorBanner } from './credentials-error-banner';
 export { CodeHelpAccordion } from './code-help-accordion';
 export { ConnectSubmitButton } from './connect-submit-button';
+export { UnavailableNotice } from './unavailable-notice';
 export { ConnectionBadge } from './connection-badge';
 export { connectionState, type ConnectionStatus } from './connection-state';
 export { useStorefrontConnection } from './use-storefront-connection';

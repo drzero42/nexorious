@@ -15,6 +15,7 @@ import {
   CredentialsErrorBanner,
   DisconnectDialog,
   helpMarkup,
+  UnavailableNotice,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -36,8 +37,7 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
     disconnect,
     isDisconnecting,
   } = useStorefrontConnection(SyncStorefront.PLAYSTATION_STORE);
-  const { status, showForm } = state;
-  const signInError = status === 'signInError';
+  const { status, showForm, signInError } = state;
   const {
     register,
     handleSubmit,
@@ -60,6 +60,15 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
   const markup = helpMarkup();
   const npssoTokenField = register('npssoToken');
 
+  // Offered wherever a sign-in is stored.
+  const disconnectButton = (
+    <DisconnectDialog
+      serviceLabel={service}
+      isDisconnecting={isDisconnecting}
+      onDisconnect={disconnect}
+    />
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -73,7 +82,10 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
         </div>
       </CardHeader>
       <CardContent>
-        {showForm ? (
+        {status === 'unavailable' ? (
+          // A sign-in stored before the store became unavailable can still be removed.
+          <UnavailableNotice service={service}>{connected && disconnectButton}</UnavailableNotice>
+        ) : showForm ? (
           <div className="space-y-4">
             {signInError && (
               <CredentialsErrorBanner
@@ -133,11 +145,7 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
         ) : (
           <div className="space-y-4">
             <ConnectedSummary name={account || undefined} />
-            <DisconnectDialog
-              serviceLabel={service}
-              isDisconnecting={isDisconnecting}
-              onDisconnect={disconnect}
-            />
+            {disconnectButton}
           </div>
         )}
       </CardContent>
