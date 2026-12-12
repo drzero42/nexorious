@@ -10,8 +10,8 @@
 package notehtml
 
 import (
-	"html"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -55,47 +55,66 @@ func newPolicy() *bluemonday.Policy {
 // Sanitize returns a note as HTML holding only the editor's formatting: no
 // script, event handler, style or unsafe link target survives, and a link that
 // opens a new tab gets the editor's target and rel. Text outside markup is
-// escaped, so plain text comes back as the same text.
+// escaped, so plain text comes back as the same text. The HTML is written the
+// way the browser writes the editor's, so a note from the editor comes back
+// unchanged.
 func Sanitize(note string) string {
-	return fixLinks(policy.Sanitize(note))
+	return serialize(policy.Sanitize(note))
 }
 
-// fixLinks rewrites each link the way the SPA's sanitizer does: one with a
-// target opens a new tab with the editor's rel, one without keeps no rel.
-// Its input is the policy's output, so every other token passes through as is.
-func fixLinks(s string) string {
-	if !strings.Contains(s, "<a ") {
-		return s
-	}
+// serialize writes the policy's output again the way a browser serializes the
+// DOM (and so the SPA's sanitizer and the editor): text escapes only &, <, >
+// and the non-breaking space, an attribute value only &, ", <, > and the
+// non-breaking space; quotes in text stay as they are. On the way it rewrites
+// each link the way the SPA's sanitizer does: one with a target opens a new
+// tab with the editor's rel, one without keeps no rel.
+func serialize(s string) string {
 	z := nethtml.NewTokenizer(strings.NewReader(s))
 	var b strings.Builder
 	for {
 		if z.Next() == nethtml.ErrorToken {
 			return b.String()
 		}
-		// Token unescapes in place, so Raw is copied first.
-		raw := append([]byte(nil), z.Raw()...)
 		tok := z.Token()
-		if tok.Type != nethtml.StartTagToken || tok.Data != "a" {
-			b.Write(raw)
-			continue
+		switch tok.Type {
+		case nethtml.TextToken:
+			b.WriteString(textEscaper.Replace(tok.Data))
+		case nethtml.StartTagToken, nethtml.SelfClosingTagToken:
+			if tok.Data == "a" {
+				tok.Attr = linkAttrs(tok.Attr)
+			}
+			b.WriteString("<" + tok.Data)
+			for _, a := range tok.Attr {
+				b.WriteString(" " + a.Key + `="` + attrEscaper.Replace(a.Val) + `"`)
+			}
+			b.WriteString(">")
+		case nethtml.EndTagToken:
+			b.WriteString("</" + tok.Data + ">")
+		default:
+			// The policy leaves no comment or doctype; anything else is dropped.
 		}
-		b.WriteString(linkTag(tok))
 	}
 }
 
-// linkTag returns an a start tag with target and rel set as fixLinks
+var (
+	textEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\u00a0", "&nbsp;")
+	attrEscaper = strings.NewReplacer("&", "&amp;", `"`, "&quot;", "<", "&lt;", ">", "&gt;", "\u00a0", "&nbsp;")
+)
+
+// EscapeText returns text escaped as it is in a note's HTML: &, <, > and the
+// non-breaking space; quotes stay as they are. A search matches a note's text
+// with it.
+func EscapeText(text string) string {
+	return textEscaper.Replace(text)
+}
+
+// linkAttrs returns a link's attributes with target and rel set as serialize
 // describes, each in the place it had (a new rel goes last, as in the DOM).
-func linkTag(tok nethtml.Token) string {
-	hasTarget := false
-	for _, a := range tok.Attr {
-		if a.Key == "target" {
-			hasTarget = true
-		}
-	}
-	attrs := make([]nethtml.Attribute, 0, len(tok.Attr)+1)
+func linkAttrs(in []nethtml.Attribute) []nethtml.Attribute {
+	hasTarget := slices.ContainsFunc(in, func(a nethtml.Attribute) bool { return a.Key == "target" })
+	attrs := make([]nethtml.Attribute, 0, len(in)+1)
 	hasRel := false
-	for _, a := range tok.Attr {
+	for _, a := range in {
 		switch a.Key {
 		case "target":
 			a.Val = linkTarget
@@ -111,8 +130,7 @@ func linkTag(tok nethtml.Token) string {
 	if hasTarget && !hasRel {
 		attrs = append(attrs, nethtml.Attribute{Key: "rel", Val: linkRel})
 	}
-	tok.Attr = attrs
-	return tok.String()
+	return attrs
 }
 
 // Heading returns a plain-text heading as a bold paragraph of note HTML, for a
@@ -122,7 +140,7 @@ func Heading(text string) string {
 	if strings.TrimSpace(text) == "" {
 		return ""
 	}
-	return "<p><strong>" + html.EscapeString(text) + "</strong></p>"
+	return "<p><strong>" + textEscaper.Replace(text) + "</strong></p>"
 }
 
 // FromText returns a plain-text note as note HTML: the text is escaped, a run
@@ -142,7 +160,7 @@ func FromText(text string) string {
 			if i > 0 {
 				b.WriteString("<br>")
 			}
-			b.WriteString(html.EscapeString(line))
+			b.WriteString(textEscaper.Replace(line))
 		}
 		b.WriteString("</p>")
 		para = para[:0]

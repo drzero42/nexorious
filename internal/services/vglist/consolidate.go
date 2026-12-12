@@ -213,7 +213,7 @@ func consolidate(e exportEntry, notes *noteBuilder) []importmodel.Platform {
 }
 
 // noteBuilder accumulates de-duplicated provenance lines and assembles the final
-// personal_notes (verbatim comments first, then the provenance lines).
+// personal_notes (the comments first, then the provenance lines).
 type noteBuilder struct {
 	lines []string
 	seen  map[string]bool

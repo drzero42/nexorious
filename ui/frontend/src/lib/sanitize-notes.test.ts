@@ -45,6 +45,13 @@ describe('sanitizeNotes', () => {
             text(' mail', [{ type: 'link', attrs: { href: 'mailto:a@example.com' } }]),
           ),
           para(text('Tom & Jerry <3 > 2')),
+          // Quotes stay raw in text, and a non-breaking space is &nbsp;: the
+          // server must write them the same way.
+          para(
+            text('It\'s "quoted"\u00a0here', [
+              { type: 'link', attrs: { href: 'https://example.com/it\'s?q="x"' } },
+            ]),
+          ),
           { type: 'bulletList', content: [item('one')] },
           { type: 'orderedList', attrs: { start: 3, type: 'a' }, content: [item('two')] },
           { type: 'blockquote', content: [para(text('quote'))] },

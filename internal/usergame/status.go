@@ -10,7 +10,6 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/enum"
-	"github.com/drzero42/nexorious/internal/notehtml"
 )
 
 // UpdateFieldsParams holds the parameters for UpdateFields.
@@ -59,7 +58,7 @@ func UpdateFields(ctx context.Context, db *bun.DB, p UpdateFieldsParams) error {
 			args = append(args, nil)
 		case p.PersonalNotes != nil:
 			setClauses = append(setClauses, "personal_notes = ?")
-			args = append(args, notehtml.Sanitize(*p.PersonalNotes))
+			args = append(args, *cleanNote(p.PersonalNotes))
 		}
 		switch {
 		case p.ClearPersonalRating:
