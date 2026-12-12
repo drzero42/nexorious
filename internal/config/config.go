@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
-
-	"github.com/drzero42/nexorious/internal/notify"
 )
 
 // Config holds all application configuration parsed from environment variables.
@@ -135,8 +133,9 @@ type Config struct {
 
 	// NotifyBlockedDestinations names the addresses a notification channel may
 	// not send to: "local" (loopback and link-local), "private" (those and the
-	// private ranges) or "none". Any other value fails the config load.
-	NotifyBlockedDestinations notify.DestinationPolicy `env:"NOTIFY_BLOCKED_DESTINATIONS" envDefault:"local"`
+	// private ranges) or "none". serve parses it (notify.ParseDestinationPolicy)
+	// and refuses to start on any other value.
+	NotifyBlockedDestinations string `env:"NOTIFY_BLOCKED_DESTINATIONS" envDefault:"local"`
 
 	// -------------------------------------------------------------------------
 	// Rate limiter

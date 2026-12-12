@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -17,6 +18,7 @@ import (
 	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/crypto"
+	"github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/notify"
 )
 
@@ -1018,4 +1020,54 @@ func TestTestChannelRefusesSavedMQTT(t *testing.T) {
 	err = h.HandleTestChannel(c)
 	assertHTTPError(t, err, http.StatusUnprocessableEntity)
 	assertAPICode(t, err, apierror.NotificationServiceNotSupported)
+}
+
+// ─── New's notification sender ────────────────────────────────────────────────
+
+// serve builds one sender and hands it to New, so the test endpoints share the
+// worker's sender (#1750); without one, New must still refuse local addresses,
+// never fall back to allowing everything.
+func TestNewNotificationSender(t *testing.T) {
+	t.Run("uses the sender it is given", func(t *testing.T) {
+		truncateAllTables(t)
+		insertAuthTestUser(t, testDB, "u-new-sender", "newsender", "pw-new-sender", true, false)
+		session := insertAuthTestSession(t, testDB, "u-new-sender")
+		rec := notify.NewRecorderSender()
+		e := api.New(testEncrypter, testCfg(), migrate.NewMigratorForTest(migrate.AppStateReady), testDB,
+			"", nil, nil, "dev", "unknown", nil, api.WithNotifySender(rec))
+
+		resp := postJSONSession(t, e, "/api/notifications/test", map[string]any{"url": "noop://x"}, session)
+		if resp.Code != http.StatusNoContent {
+			t.Fatalf("POST /api/notifications/test = %d: %s", resp.Code, resp.Body)
+		}
+		if sent := rec.Sent(); len(sent) != 1 || sent[0].URL != "noop://x" {
+			t.Fatalf("given sender recorded %+v, want one send to noop://x", sent)
+		}
+	})
+
+	t.Run("defaults to refusing local addresses", func(t *testing.T) {
+		truncateAllTables(t)
+		insertAuthTestUser(t, testDB, "u-new-sender-default", "newsenderdefault", "pw-new-sender", true, false)
+		session := insertAuthTestSession(t, testDB, "u-new-sender-default")
+		srv, hits := countingLoopbackServer(t)
+		e := api.New(testEncrypter, testCfg(), migrate.NewMigratorForTest(migrate.AppStateReady), testDB,
+			"", nil, nil, "dev", "unknown", nil)
+
+		resp := postJSONSession(t, e, "/api/notifications/test", map[string]any{"url": "generic+" + srv.URL + "/hook"}, session)
+		if resp.Code != http.StatusUnprocessableEntity || !strings.Contains(resp.Body.String(), apierror.NotificationDestinationBlocked.ID()) {
+			t.Fatalf("POST /api/notifications/test to loopback = %d: %s; want 422 %s", resp.Code, resp.Body, apierror.NotificationDestinationBlocked.ID())
+		}
+		if n := hits.Load(); n != 0 {
+			t.Fatalf("loopback server got %d requests, want none", n)
+		}
+	})
+}
+
+// countingLoopbackServer is a loopback HTTP server that counts its requests.
+func countingLoopbackServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	t.Cleanup(srv.Close)
+	return srv, &hits
 }
