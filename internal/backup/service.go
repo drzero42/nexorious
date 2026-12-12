@@ -489,7 +489,9 @@ func (s *Service) ListAvailableArchives(ctx context.Context, maxMigrationVersion
 }
 
 // archiveContainsFile returns true if the .tar.gz archive contains an entry
-// whose base name matches filename.
+// whose base name matches filename. It gives up with an error once it has read
+// more than maxArchiveEntries entries or decompressed more than
+// maxDecompressedBytes before finding it.
 func archiveContainsFile(archivePath, filename string) (bool, error) {
 	f, err := os.Open(archivePath) //nolint:gosec // archivePath is an internally-derived backup path, not user input
 	if err != nil {
@@ -501,8 +503,10 @@ func archiveContainsFile(archivePath, filename string) (bool, error) {
 		return false, err
 	}
 	defer func() { _ = gr.Close() }()
-	tr := tar.NewReader(gr)
-	for {
+	// Skipping an entry's body still decompresses it, so the byte budget is
+	// counted on the gzip stream, not on what the walk keeps.
+	tr := tar.NewReader(&budgetReader{r: gr, left: maxDecompressedBytes})
+	for entries := 1; ; entries++ {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			return false, nil
@@ -510,10 +514,32 @@ func archiveContainsFile(archivePath, filename string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		if entries > maxArchiveEntries {
+			return false, fmt.Errorf("archive exceeds maximum of %d entries", maxArchiveEntries)
+		}
 		if filepath.Base(hdr.Name) == filename {
 			return true, nil
 		}
 	}
+}
+
+// budgetReader fails once more than left bytes have been read through it.
+type budgetReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (b *budgetReader) Read(p []byte) (int, error) {
+	if b.left < 0 {
+		return 0, fmt.Errorf("archive exceeds maximum decompressed size of %d bytes", maxDecompressedBytes)
+	}
+	// Read at most one byte past the budget, which is enough to know it is spent.
+	if int64(len(p)) > b.left+1 {
+		p = p[:b.left+1]
+	}
+	n, err := b.r.Read(p)
+	b.left -= int64(n)
+	return n, err
 }
 
 // ApplyRetention deletes backups exceeding the retention policy. Like
@@ -677,8 +703,8 @@ func createTarGz(archivePath, baseDir, dirName string) error {
 	srcDir := filepath.Join(baseDir, dirName)
 
 	// Write manifest.json first so it is the leading entry in the (non-seekable)
-	// gzip stream. readManifestFromArchive stops at the first manifest.json, so
-	// listing a backup then decompresses only the tiny manifest instead of
+	// gzip stream. readManifestFromArchive reads only the first entry, so
+	// listing a backup decompresses only the tiny manifest instead of
 	// advancing past the entire database.sql + cover art. See #983.
 	manifestPath := filepath.Join(srcDir, "manifest.json")
 	if err := writeTarFile(tw, manifestPath, filepath.Join(dirName, "manifest.json")); err != nil {
@@ -725,6 +751,11 @@ func createTarGz(archivePath, baseDir, dirName string) error {
 	return gw.Close()
 }
 
+// readManifestFromArchive reads the manifest from the archive's first entry,
+// where createTarGz writes it (since v0.14.0; older backups are below the
+// restore floor). Nothing past that entry is read, and a manifest over
+// maxManifestBytes is refused after reading at most one byte more than that,
+// whatever size its tar header claims.
 func readManifestFromArchive(archivePath string) (*Manifest, error) {
 	f, err := os.Open(archivePath) //nolint:gosec // archivePath is from an internal backup-dir listing or validated by GetBackupPath, not user input
 	if err != nil {
@@ -737,22 +768,28 @@ func readManifestFromArchive(archivePath string) (*Manifest, error) {
 	}
 	defer func() { _ = gr.Close() }()
 	tr := tar.NewReader(gr)
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			return nil, fmt.Errorf("manifest.json not found in archive")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if filepath.Base(hdr.Name) == "manifest.json" {
-			var m Manifest
-			if err := json.NewDecoder(tr).Decode(&m); err != nil {
-				return nil, fmt.Errorf("decode manifest: %w", err)
-			}
-			return &m, nil
-		}
+	hdr, err := tr.Next()
+	if errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("empty archive")
 	}
+	if err != nil {
+		return nil, err
+	}
+	if filepath.Base(hdr.Name) != "manifest.json" {
+		return nil, fmt.Errorf("first archive entry is %q, not manifest.json", hdr.Name)
+	}
+	data, err := io.ReadAll(io.LimitReader(tr, maxManifestBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read manifest: %w", err)
+	}
+	if len(data) > maxManifestBytes {
+		return nil, errManifestTooLarge
+	}
+	var m Manifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, fmt.Errorf("decode manifest: %w", err)
+	}
+	return &m, nil
 }
 
 func verifyArchiveChecksums(archivePath string, manifest *Manifest) error {
@@ -790,12 +827,19 @@ func verifyExtracted(backupDir string, manifest *Manifest) error {
 	return nil
 }
 
-// maxDecompressedBytes caps the total uncompressed size ExtractTarGz will write,
-// guarding against decompression-bomb archives whose small compressed form
-// expands to exhaust disk. It is a var so tests can lower it.
+// maxDecompressedBytes caps the total uncompressed size ExtractTarGz will write
+// and archiveContainsFile will read, guarding against decompression-bomb
+// archives whose small compressed form expands to exhaust disk or time. It is a var so tests can lower it.
 var maxDecompressedBytes int64 = 20 << 30 // 20 GiB
 
-// maxArchiveEntries caps the number of entries ExtractTarGz will read. Empty
+// maxManifestBytes caps the size of a backup's manifest.json. A real one is
+// a few hundred bytes.
+const maxManifestBytes = 1 << 20 // 1 MiB
+
+var errManifestTooLarge = errors.New("manifest.json exceeds maximum size of 1 MiB")
+
+// maxArchiveEntries caps the number of entries ExtractTarGz and
+// archiveContainsFile will read. Empty
 // files and directories write no bytes, so maxDecompressedBytes does not stop
 // an archive of millions of them. It is a var so tests can lower it.
 var maxArchiveEntries = 500_000
