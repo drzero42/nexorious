@@ -29,6 +29,9 @@
 // the cache, replacing rows of the same name, before legendary runs, and then
 // stores the sign-in as user.json alone.
 //
+// The admin reset deletes every user's sync config row, and every Connection
+// stored on it with it (DeleteAllSyncConfigs).
+//
 // Connections connects, reports and disconnects a Connection, reaching the
 // storefronts through the service clients it is built with (Clients), so
 // tests stand fakes in for the third parties. There is no common connect

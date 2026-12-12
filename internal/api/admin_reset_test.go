@@ -75,6 +75,31 @@ func TestHandleAdminReset(t *testing.T) {
 		t.Fatalf("seed epic metadata cache: %v", err)
 	}
 
+	// Seed an admin pool with a filter and a member: a reset deletes every
+	// pool, the admin's too, not only its memberships.
+	if _, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO pools (id, user_id, name, position, filter) VALUES ('pool-r-admin', ?, 'Admin Pool', 0, '{"status":["backlog"]}')`,
+		adminID,
+	); err != nil {
+		t.Fatalf("seed pool: %v", err)
+	}
+	insertPoolGame(t, testDB, "pool-r-admin", "ug-r-admin", nil)
+
+	// Seed the admin's notification channel and subscription: account
+	// configuration, which a reset keeps.
+	if _, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO notification_channels (id, user_id, name, encrypted_url) VALUES ('nc-r-admin', ?, 'Admin Channel', 'x')`,
+		adminID,
+	); err != nil {
+		t.Fatalf("seed notification channel: %v", err)
+	}
+	if _, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO notification_subscriptions (user_id, event_type) VALUES (?, 'sync_recovered') ON CONFLICT DO NOTHING`,
+		adminID,
+	); err != nil {
+		t.Fatalf("seed notification subscription: %v", err)
+	}
+
 	t.Run("admin can reset", func(t *testing.T) {
 		rec := postJSONAuth(t, e, "/api/auth/admin/reset", nil, adminTok)
 		if rec.Code != http.StatusOK {
@@ -164,6 +189,36 @@ func TestHandleAdminReset(t *testing.T) {
 		}
 		if count != 0 {
 			t.Errorf("tags count = %d, want 0", count)
+		}
+	})
+
+	t.Run("all pools are cleared, the admin's too", func(t *testing.T) {
+		var pools, members int
+		if err := testDB.NewRaw(`SELECT COUNT(*) FROM pools`).
+			Scan(context.Background(), &pools); err != nil {
+			t.Fatalf("count pools: %v", err)
+		}
+		if err := testDB.NewRaw(`SELECT COUNT(*) FROM pool_games`).
+			Scan(context.Background(), &members); err != nil {
+			t.Fatalf("count pool_games: %v", err)
+		}
+		if pools != 0 || members != 0 {
+			t.Errorf("pools = %d, pool_games = %d, want 0 and 0", pools, members)
+		}
+	})
+
+	t.Run("admin notification channel and subscription are preserved", func(t *testing.T) {
+		var channels, subs int
+		if err := testDB.NewRaw(`SELECT COUNT(*) FROM notification_channels WHERE id = 'nc-r-admin'`).
+			Scan(context.Background(), &channels); err != nil {
+			t.Fatalf("count channels: %v", err)
+		}
+		if err := testDB.NewRaw(`SELECT COUNT(*) FROM notification_subscriptions WHERE user_id = ? AND event_type = 'sync_recovered'`, adminID).
+			Scan(context.Background(), &subs); err != nil {
+			t.Fatalf("count subscriptions: %v", err)
+		}
+		if channels != 1 || subs != 1 {
+			t.Errorf("channels = %d, subscriptions = %d, want 1 and 1", channels, subs)
 		}
 	})
 

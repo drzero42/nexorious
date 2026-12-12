@@ -623,7 +623,7 @@ Each shows progress while running, lets you cancel it, and reports failures with
 
 ### Database reset
 
-The Maintenance page also has a **database reset** in its danger zone. It permanently clears the library data — every user's games, tags, sync configurations, and jobs — and removes all non-admin users, returning the instance to a near-empty state. It deliberately keeps admin accounts and your existing backups, so it's a data wipe rather than a full factory reset. It's guarded by a typed confirmation (you type `RESET`). You'll rarely want this outside of testing, and it is not the upgrade mechanism (see below).
+The Maintenance page also has a **database reset** in its danger zone. It permanently clears the library data — every user's games, pools, tags, sync configurations, and jobs — and removes all non-admin users, returning the instance to a near-empty state. It deliberately keeps admin accounts and your existing backups, so it's a data wipe rather than a full factory reset. It's guarded by a typed confirmation (you type `RESET`). You'll rarely want this outside of testing, and it is not the upgrade mechanism (see below).
 
 ## Command-line tools
 

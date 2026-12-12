@@ -1,7 +1,8 @@
 // Package usergame owns every user-game mutation (#1056): Acquire (the
 // keystone), adding, updating and removing platforms, setting the status,
-// recording progress, deleting a game and clearing the library. The API, sync
-// and import all go through it.
+// recording progress, deleting a game, clearing the library and deleting every
+// user's games for the admin reset (DeleteForAllUsers). The API, sync and
+// import all go through it.
 //
 // It also owns tag definitions, because a user game's tags are resolved by
 // name inside those operations: the one tag-name rule (NormalizeTagName:

@@ -1,7 +1,8 @@
 // Package pool is the only non-test Go code that inserts, updates or deletes
 // `pools` and `pool_games` rows (ADR 0012). The pools API, an Import's ending
-// effect and internal/usergame call its operations; reads (a pool's detail,
-// the list, a game's memberships, suggestions) stay with their callers.
+// effect, internal/usergame and the admin reset (DeleteForAllUsers) call its
+// operations; reads (a pool's detail, the list, a game's memberships,
+// suggestions) stay with their callers.
 //
 // The module holds the rules of a pool in one place:
 //
