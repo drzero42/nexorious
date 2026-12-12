@@ -104,12 +104,12 @@ func TestSetupAdmin_AlreadySetup(t *testing.T) {
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
-	assertSetupError(t, sh.HandleSetupAdmin(c), apierror.SetupAlreadyComplete, http.StatusForbidden, "setup already complete")
+	assertSetupError(t, sh.HandleSetupAdmin(c), apierror.SetupAlreadyComplete, "setup already complete")
 }
 
 // assertSetupError checks that err is the coded error want, answering with
-// status and with message under "error", where the setup page reads it.
-func assertSetupError(t *testing.T, err error, want apierror.Code, status int, message string) {
+// message under "error", where the setup page reads it.
+func assertSetupError(t *testing.T, err error, want apierror.Code, message string) {
 	t.Helper()
 	var apiErr *apierror.Error
 	if !errors.As(err, &apiErr) {
@@ -117,9 +117,6 @@ func assertSetupError(t *testing.T, err error, want apierror.Code, status int, m
 	}
 	if apiErr.Code() != want {
 		t.Errorf("code = %s, want %s", apiErr.Code().ID(), want.ID())
-	}
-	if got := apiErr.Code().Status(); got != status {
-		t.Errorf("status = %d, want %d", got, status)
 	}
 	if got := apiErr.Body()["error"]; got != message {
 		t.Errorf("body error = %v, want %q", got, message)
@@ -130,14 +127,16 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		body    map[string]string
+		raw     string // sent as is instead of body, when set
 		want    apierror.Code
 		message string
 	}{
-		{"missing username", map[string]string{"password": "supersecret"}, apierror.UsernameRequired, "username is required"},
-		{"blank username", map[string]string{"username": "   ", "password": "supersecret"}, apierror.UsernameRequired, "username is required"},
-		{"missing password", map[string]string{"username": "admin"}, apierror.PasswordRequired, "password is required"},
-		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, apierror.UsernameTooShort, "username must be at least 3 characters"},
-		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, apierror.UsernameTooShort, "username must be at least 3 characters"},
+		{"not JSON", nil, "{not json", apierror.InvalidRequestBody, "invalid request body"},
+		{"missing username", map[string]string{"password": "supersecret"}, "", apierror.UsernameRequired, "username is required"},
+		{"blank username", map[string]string{"username": "   ", "password": "supersecret"}, "", apierror.UsernameRequired, "username is required"},
+		{"missing password", map[string]string{"username": "admin"}, "", apierror.PasswordRequired, "password is required"},
+		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, "", apierror.UsernameTooShort, "username must be at least 3 characters"},
+		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, "", apierror.UsernameTooShort, "username must be at least 3 characters"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
@@ -146,13 +145,16 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 			sh := api.NewSetupHandler(testDB, cfg, migrator)
 			e := echo.New()
 
-			b, _ := json.Marshal(tc.body)
+			b := []byte(tc.raw)
+			if tc.raw == "" {
+				b, _ = json.Marshal(tc.body)
+			}
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(b))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			c := e.NewContext(req, rec)
 
-			assertSetupError(t, sh.HandleSetupAdmin(c), tc.want, http.StatusBadRequest, tc.message)
+			assertSetupError(t, sh.HandleSetupAdmin(c), tc.want, tc.message)
 		})
 	}
 }

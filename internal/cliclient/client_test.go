@@ -358,7 +358,7 @@ func TestSetupAdminForbiddenMessage(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/auth/setup/admin", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
-		_ = json.NewEncoder(w).Encode(map[string]string{"message": "setup already complete"})
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "setup already complete", "code": "setup_already_complete"})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
