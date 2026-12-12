@@ -104,52 +104,55 @@ func TestSetupAdmin_AlreadySetup(t *testing.T) {
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
-	err = sh.HandleSetupAdmin(c)
-	if err == nil {
-		t.Fatal("expected error, got nil")
+	assertSetupError(t, sh.HandleSetupAdmin(c), apierror.SetupAlreadyComplete, http.StatusForbidden, "setup already complete")
+}
+
+// assertSetupError checks that err is the coded error want, answering with
+// status and with message under "error", where the setup page reads it.
+func assertSetupError(t *testing.T, err error, want apierror.Code, status int, message string) {
+	t.Helper()
+	var apiErr *apierror.Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *apierror.Error, got %T: %v", err, err)
 	}
-	var he *echo.HTTPError
-	if !errors.As(err, &he) {
-		t.Fatalf("expected *echo.HTTPError, got %T: %v", err, err)
+	if apiErr.Code() != want {
+		t.Errorf("code = %s, want %s", apiErr.Code().ID(), want.ID())
 	}
-	if he.Code != http.StatusForbidden {
-		t.Errorf("expected 403, got %d", he.Code)
+	if got := apiErr.Code().Status(); got != status {
+		t.Errorf("status = %d, want %d", got, status)
+	}
+	if got := apiErr.Body()["error"]; got != message {
+		t.Errorf("body error = %v, want %q", got, message)
 	}
 }
 
 func TestSetupAdmin_InvalidBody(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
-	sh := api.NewSetupHandler(testDB, cfg, migrator)
-	e := echo.New()
-
 	for _, tc := range []struct {
-		name string
-		body map[string]string
-		want int
+		name    string
+		body    map[string]string
+		want    apierror.Code
+		message string
 	}{
-		{"missing username", map[string]string{"password": "supersecret"}, http.StatusBadRequest},
-		{"missing password", map[string]string{"username": "admin"}, http.StatusBadRequest},
-		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, http.StatusBadRequest},
+		{"missing username", map[string]string{"password": "supersecret"}, apierror.UsernameRequired, "username is required"},
+		{"blank username", map[string]string{"username": "   ", "password": "supersecret"}, apierror.UsernameRequired, "username is required"},
+		{"missing password", map[string]string{"username": "admin"}, apierror.PasswordRequired, "password is required"},
+		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, apierror.UsernameTooShort, "username must be at least 3 characters"},
+		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, apierror.UsernameTooShort, "username must be at least 3 characters"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			cfg := testCfg()
+			migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
+			sh := api.NewSetupHandler(testDB, cfg, migrator)
+			e := echo.New()
+
 			b, _ := json.Marshal(tc.body)
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(b))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			c := e.NewContext(req, rec)
-			err := sh.HandleSetupAdmin(c)
-			if err == nil {
-				t.Fatal("expected error, got nil")
-			}
-			var he *echo.HTTPError
-			if !errors.As(err, &he) {
-				t.Fatalf("expected *echo.HTTPError, got %T: %v", err, err)
-			}
-			if he.Code != tc.want {
-				t.Errorf("expected %d, got %d", tc.want, he.Code)
-			}
+
+			assertSetupError(t, sh.HandleSetupAdmin(c), tc.want, http.StatusBadRequest, tc.message)
 		})
 	}
 }

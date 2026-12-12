@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,6 +59,21 @@ func validateUsername(username string) error {
 		return apierror.New(apierror.UsernameLength, apierror.P("min", minUsernameLen), apierror.P("max", maxUsernameLen))
 	}
 	return nil
+}
+
+// checkNewUsername checks the username given to a user created by setup or
+// by an admin, or by an admin renaming one: surrounding spaces trimmed, it
+// must be present and at least the minimum username length. It returns the
+// trimmed username, or the error to answer with.
+func checkNewUsername(raw string) (string, *apierror.Error) {
+	username := strings.TrimSpace(raw)
+	if username == "" {
+		return "", apierror.New(apierror.UsernameRequired).InErrorField()
+	}
+	if len(username) < minUsernameLen {
+		return "", apierror.New(apierror.UsernameTooShort, apierror.P("min", minUsernameLen)).InErrorField()
+	}
+	return username, nil
 }
 
 type loginRequest struct {
