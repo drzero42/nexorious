@@ -655,3 +655,146 @@ Call BEFORE bjw-s.common.loader.all.
   {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+The images a new database starts on (#1839). An existing database keeps the
+image it runs on, so moving a default to a new PostgreSQL major version
+changes only new installs. Renovate tracks both defaults through the
+`renovate:` comments (the customManagers in .github/renovate.json): keep
+each value on the line after its comment.
+*/}}
+{{- define "nexorious.postgresqlDefaultTag" -}}
+{{- /* renovate: datasource=docker depName=postgres */ -}}
+18-alpine
+{{- end }}
+
+{{- define "nexorious.cnpgDefaultImageName" -}}
+{{- /* renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql */ -}}
+ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
+{{- end }}
+
+{{/*
+The tag of an image reference, with its digest: `18-alpine` from
+`postgres:18-alpine`, `18-alpine@sha256:...` from
+`postgres:18-alpine@sha256:...`. Empty when the reference has no tag.
+*/}}
+{{- define "nexorious.imageTag" -}}
+{{- $ref := toString . -}}
+{{- $digest := "" -}}
+{{- if contains "@" $ref -}}
+  {{- $parts := splitList "@" $ref -}}
+  {{- $ref = first $parts -}}
+  {{- $digest = printf "@%s" (last $parts) -}}
+{{- end -}}
+{{- $name := splitList "/" $ref | last -}}
+{{- if contains ":" $name -}}
+  {{- splitList ":" $name | last -}}{{- $digest -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Returns "true" when the kept tag (.kept) starts with a PostgreSQL major
+version older than the one the default tag (.default) starts with. A tag
+that doesn't start with a major version, such as `latest`, never is.
+*/}}
+{{- define "nexorious.olderMajor" -}}
+{{- $kept := regexFind "^[0-9]+" .kept -}}
+{{- $default := regexFind "^[0-9]+" .default -}}
+{{- if and $kept $default (lt (atoi $kept) (atoi $default)) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+The tag the bundled PostgreSQL StatefulSet's `main` container runs now,
+with any digest. Empty when the StatefulSet doesn't exist, and under
+`helm template`, where `lookup` returns nothing.
+*/}}
+{{- define "nexorious.postgresqlRunningTag" -}}
+{{- if dig "postgresql" "enabled" true .Values.controllers -}}
+  {{- $ctrl := include "bjw-s.common.lib.controller.getByIdentifier" (dict "rootContext" . "id" "postgresql") | fromYaml -}}
+  {{- $sts := lookup "apps/v1" "StatefulSet" .Release.Namespace $ctrl.name -}}
+  {{- range dig "spec" "template" "spec" "containers" list (default dict $sts) -}}
+    {{- if eq .name "main" -}}
+      {{- include "nexorious.imageTag" .image -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The bundled PostgreSQL image tag: the one the admin set, else the one the
+StatefulSet runs now, else the default for a new database.
+*/}}
+{{- define "nexorious.postgresqlImageTag" -}}
+{{- $set := dig "postgresql" "containers" "main" "image" "tag" "" .Values.controllers | default "" | toString -}}
+{{- coalesce $set (include "nexorious.postgresqlRunningTag" .) (include "nexorious.postgresqlDefaultTag" .) -}}
+{{- end }}
+
+{{/*
+Set the bundled PostgreSQL image tag (nexorious.postgresqlImageTag), so a
+chart upgrade that moves the default leaves an existing database on its
+image. The repository stays the one from the values. Call BEFORE
+bjw-s.common.loader.all.
+*/}}
+{{- define "nexorious.injectPostgresqlImageTag" -}}
+{{- if dig "postgresql" "enabled" true .Values.controllers -}}
+  {{- $_ := set .Values.controllers.postgresql.containers.main.image "tag" (include "nexorious.postgresqlImageTag" .) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The `spec.imageName` of the chart's CloudNativePG Cluster as it is now.
+Empty when the Cluster doesn't exist or has no imageName, and under
+`helm template`. Look it up only with cnpg.enabled: a lookup of a kind
+whose CRD is not installed fails the render.
+*/}}
+{{- define "nexorious.cnpgRunningImageName" -}}
+{{- $cluster := lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace (include "nexorious.cnpgClusterName" .) -}}
+{{- dig "spec" "imageName" "" (default dict $cluster) -}}
+{{- end }}
+
+{{/*
+The CloudNativePG Cluster's `spec.imageName`: cnpg.imageName when the admin
+set it; else the image the Cluster runs now; else, for a new Cluster, the
+default. Empty, so the chart renders no imageName, when cnpg.extraSpec sets
+imageCatalogRef or the existing Cluster has no imageName: CloudNativePG
+rejects a Cluster with both.
+*/}}
+{{- define "nexorious.cnpgImageName" -}}
+{{- if .Values.cnpg.imageName -}}
+  {{- .Values.cnpg.imageName -}}
+{{- else if not (hasKey (default dict .Values.cnpg.extraSpec) "imageCatalogRef") -}}
+  {{- $cluster := lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace (include "nexorious.cnpgClusterName" .) -}}
+  {{- if $cluster -}}
+    {{- dig "spec" "imageName" "" $cluster -}}
+  {{- else -}}
+    {{- include "nexorious.cnpgDefaultImageName" . -}}
+  {{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The NOTES.txt message for a database kept on an older PostgreSQL major
+version than a new install would get: the version available, or empty.
+*/}}
+{{- define "nexorious.postgresqlNewerMajor" -}}
+{{- $kept := "" -}}
+{{- $default := "" -}}
+{{- if include "nexorious.cnpgEnabled" . -}}
+  {{- $running := include "nexorious.cnpgRunningImageName" . -}}
+  {{- if and $running (eq $running (include "nexorious.cnpgImageName" .)) -}}
+    {{- $kept = include "nexorious.imageTag" $running -}}
+    {{- $default = include "nexorious.imageTag" (include "nexorious.cnpgDefaultImageName" .) -}}
+  {{- end -}}
+{{- else -}}
+  {{- $running := include "nexorious.postgresqlRunningTag" . -}}
+  {{- if and $running (eq $running (include "nexorious.postgresqlImageTag" .)) -}}
+    {{- $kept = $running -}}
+    {{- $default = include "nexorious.postgresqlDefaultTag" . -}}
+  {{- end -}}
+{{- end -}}
+{{- if include "nexorious.olderMajor" (dict "kept" $kept "default" $default) -}}
+  {{- regexFind "^[0-9]+" $default -}}
+{{- end -}}
+{{- end }}

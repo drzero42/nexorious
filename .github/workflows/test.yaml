@@ -286,6 +286,8 @@ jobs:
           # The Cluster is rendered and the app reads the operator's app Secret.
           grep -q '^kind: Cluster$' /tmp/cnpg.yaml
           grep -q 'name: nexorious-postgresql-app$' /tmp/cnpg.yaml
+          # With no Cluster to look up, a new install gets the chart's default image.
+          grep -q 'imageName: ghcr.io/cloudnative-pg/postgresql:' /tmp/cnpg.yaml
 
   nix-build:
     name: Nix Build

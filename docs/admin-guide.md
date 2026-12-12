@@ -35,13 +35,13 @@ The databases the Docker Compose file, the Helm chart (bundled or CloudNativePG)
 
 **Either list can change with any release.** A release can raise the minimum version Nexorious runs on, and the container image stops shipping the client of an older version when it moves to a new Alpine release. The release notes say when either list changes; the app gives no warning in advance. What you see when it happens, and what to do: [Upgrades and versioning](#upgrades-and-versioning).
 
-**Who upgrades the database.** The major version of your database is yours to change: a Nexorious release never changes the data of a database server it did not upgrade through an operator. An existing database stays on its version until you upgrade it, also when a release moves the version a bundled database starts with on a new install.
+**Who upgrades the database.** The major version of your database is yours to change: a Nexorious release never upgrades it. An existing database stays on its version until you upgrade it, also when a release moves the version a bundled database starts with on a new install.
 
 | Deployment | Who upgrades PostgreSQL to a new major version |
 |---|---|
 | Docker Compose (the bundled `db` service) | You |
 | Helm, bundled StatefulSet | You |
-| Helm, CloudNativePG | The CloudNativePG operator, when `cnpg.imageName` changes to an image of a newer major version on the same Debian release. A release that moves the chart's default to a new major version upgrades an install on the default; to stay on your version, set `cnpg.imageName` before upgrading the chart. |
+| Helm, CloudNativePG | You, by setting `cnpg.imageName` to an image of a newer major version on the same Debian release; the CloudNativePG operator then upgrades the database. A chart upgrade keeps the image your cluster runs on; with Argo CD or `helm template`, set `cnpg.imageName` yourself (see [the chart README](../deploy/helm/README.md#the-postgresql-image)). |
 | NixOS module | You, by setting `services.postgresql.package` |
 | External database, native packages, single binary | You |
 

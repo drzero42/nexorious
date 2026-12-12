@@ -200,8 +200,7 @@
         },
         "imageName": {
           "type": "string",
-          "minLength": 1,
-          "description": "PostgreSQL image. Backup and restore work only on a server major version the nexorious image ships a client for; see \"PostgreSQL versions\" in docs/admin-guide.md."
+          "description": "PostgreSQL image. Empty keeps the image an existing Cluster runs on, and gives a new Cluster the chart's default. Backup and restore work only on a server major version the nexorious image ships a client for; see \"PostgreSQL versions\" in docs/admin-guide.md."
         },
         "storage": {
           "type": "object",
