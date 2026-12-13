@@ -9,8 +9,9 @@
 //
 // It also holds the library write (WriteToLibrary, WriteMatched), the ingest
 // side of a sync (Seen, AutoMatch, MatchUnderLock, PrunePlatforms,
-// MarkUnavailable) and the store-link and reset writes (SetStoreLink,
-// DeleteForStorefront, DeleteForAllUsers).
+// MarkUnavailable), the store-link and reset writes (SetStoreLink,
+// DeleteForStorefront, DeleteForAllUsers), and the read of a game's IGDB
+// platform IDs that scopes its IGDB search (IGDBPlatformIDs).
 //
 // The SQL condition builders (SameTitle, SameEdition, SameGame, Undecided,
 // EditionKey) are the one definition of those relations: the lock, the
