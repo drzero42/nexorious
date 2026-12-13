@@ -1037,7 +1037,7 @@ func seedDeletionImpactRows(t *testing.T, db *bun.DB, userID string) {
 	}
 
 	// user_sessions (1) — use a unique session hash so it doesn't collide with
-	// any session issued by setupAdminUser/loginAndGetToken in this test.
+	// any session issued by loginNewUser in this test.
 	if _, err := db.ExecContext(ctx,
 		`INSERT INTO user_sessions (id, user_id, session_id_hash, expires_at)
 		 VALUES (gen_random_uuid()::text, ?, ?, now() + interval '30 days')`,
