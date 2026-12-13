@@ -35,17 +35,6 @@ func NewAdapter(client *Client, apiKey, steamID string) storefrontadapter.Adapte
 	}
 }
 
-// NewAdapterForTests returns an Adapter with a custom rate-limit retry wait. Pass 0
-// for instant retries to keep tests fast.
-func NewAdapterForTests(client *Client, apiKey, steamID string, retryWait time.Duration) storefrontadapter.Adapter {
-	return &Adapter{
-		client:    client,
-		apiKey:    apiKey,
-		steamID:   steamID,
-		retryWait: retryWait,
-	}
-}
-
 // GetLibrary fetches the user's Steam library and streams results in batches of batchSize.
 // PlaytimeHours in each ExternalGameEntry holds the total for the game; the worker assigns
 // it to the first platform row only.
