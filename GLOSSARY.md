@@ -259,3 +259,17 @@ _Avoid_: match, recommendation
 **Blocked destinations**:
 The addresses the server refuses to connect to when sending a notification, set by the admin for the whole server: the server's own machine and link-local addresses (`local`, the default), those and private networks (`private`), or none (`none`).
 _Avoid_: destination policy, SSRF guard
+
+## Administration
+
+**Backup**:
+A copy of the server's database and cover art, taken by the admin, on a schedule, or by Nexorious itself before a step it cannot undo.
+_Avoid_: export (one user's games), dump, snapshot
+
+**Pre-migration backup**:
+The Backup Nexorious takes before an upgrade's migrations change the database; the way back to the release that ran before the upgrade.
+_Avoid_: pre-upgrade backup
+
+**Pre-restore backup**:
+The Backup Nexorious takes before a restore replaces the database; the way back when the restored database turns out wrong.
+_Avoid_: rollback backup
