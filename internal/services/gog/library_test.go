@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/services/gog"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 func makeProductsServer(t *testing.T, pages [][]map[string]any) *httptest.Server {
@@ -90,8 +91,8 @@ func TestGetLibrary_PlatformMapping(t *testing.T) {
 			defer srv.Close()
 
 			c := gog.NewClientWithURLs(srv.URL, srv.URL)
-			var entries []gog.ExternalGameEntry
-			err := c.GetLibrary(context.Background(), "token", 50, func(batch []gog.ExternalGameEntry) error {
+			var entries []storefrontadapter.ExternalGameEntry
+			err := c.GetLibrary(context.Background(), "token", func(batch []storefrontadapter.ExternalGameEntry) error {
 				entries = append(entries, batch...)
 				return nil
 			})
@@ -136,8 +137,8 @@ func TestGetLibrary_MultiPage(t *testing.T) {
 	defer srv.Close()
 
 	c := gog.NewClientWithURLs(srv.URL, srv.URL)
-	var entries []gog.ExternalGameEntry
-	err := c.GetLibrary(context.Background(), "token", 50, func(batch []gog.ExternalGameEntry) error {
+	var entries []storefrontadapter.ExternalGameEntry
+	err := c.GetLibrary(context.Background(), "token", func(batch []storefrontadapter.ExternalGameEntry) error {
 		entries = append(entries, batch...)
 		return nil
 	})

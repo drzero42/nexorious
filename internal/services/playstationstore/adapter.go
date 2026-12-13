@@ -20,19 +20,7 @@ func NewAdapter(client *Client, npssoToken string) storefrontadapter.Adapter {
 }
 
 func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
-	err := a.client.GetLibrary(ctx, a.npssoToken, batchSize, func(entries []ExternalGameEntry) error {
-		mapped := make([]storefrontadapter.ExternalGameEntry, 0, len(entries))
-		for _, e := range entries {
-			mapped = append(mapped, storefrontadapter.ExternalGameEntry{
-				ExternalID:      e.ExternalID,
-				Title:           e.Title,
-				PlaytimeHours:   e.PlaytimeHours,
-				Platforms:       e.Platforms,
-				OwnershipStatus: e.OwnershipStatus,
-			})
-		}
-		return onBatch(mapped)
-	})
+	err := a.client.GetLibrary(ctx, a.npssoToken, batchSize, onBatch)
 	if errors.Is(err, ErrInvalidNPSSOToken) || errors.Is(err, ErrPSNGraphQLSchemaChanged) {
 		return fmt.Errorf("%w: %v", storefrontadapter.ErrCredentials, err)
 	}

@@ -9,17 +9,8 @@ import (
 	"strconv"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
-
-// ExternalGameEntry is a normalised game entry from GOG.
-// PlaytimeHours is always 0 — the GOG library API has no playtime field.
-type ExternalGameEntry struct {
-	ExternalID      string
-	Title           string
-	Platforms       []string // all platforms this product runs on
-	PlaytimeHours   float64
-	OwnershipStatus enum.OwnershipStatus
-}
 
 type filteredProductsResponse struct {
 	TotalProducts   int       `json:"totalProducts"`
@@ -41,8 +32,9 @@ type product struct {
 
 // GetLibrary fetches the user's complete GOG library by paging
 // account/getFilteredProducts. Each product is emitted as a single entry whose
-// Platforms slice holds all supported platforms. onBatch is called once per page.
-func (c *Client) GetLibrary(ctx context.Context, accessToken string, _ int, onBatch func([]ExternalGameEntry) error) error {
+// Platforms slice holds all supported platforms, with no playtime: the GOG
+// library API has none. onBatch is called once per page.
+func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	totalFetched := 0
 	for page := 1; ; page++ {
 		entries, numPages, err := c.fetchPage(ctx, accessToken, page)
@@ -64,7 +56,7 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, _ int, onBa
 	return nil
 }
 
-func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([]ExternalGameEntry, int, error) {
+func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([]storefrontadapter.ExternalGameEntry, int, error) {
 	url := fmt.Sprintf("%s/account/getFilteredProducts?mediaType=1&page=%d", c.embedBase, page)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -107,7 +99,7 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 	}
 	numPages = max(numPages, 1)
 
-	entries := make([]ExternalGameEntry, 0, len(body.Products))
+	entries := make([]storefrontadapter.ExternalGameEntry, 0, len(body.Products))
 	for _, p := range body.Products {
 		id := strconv.FormatInt(p.ID, 10)
 		var platforms []string
@@ -123,11 +115,10 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 		if len(platforms) == 0 {
 			platforms = []string{"pc-windows"}
 		}
-		entries = append(entries, ExternalGameEntry{
+		entries = append(entries, storefrontadapter.ExternalGameEntry{
 			ExternalID:      id,
 			Title:           p.Title,
 			Platforms:       platforms,
-			PlaytimeHours:   0,
 			OwnershipStatus: enum.OwnershipOwned,
 		})
 	}

@@ -14,7 +14,7 @@ import (
 // Tests inject a fake without making real HTTP calls.
 type clientInterface interface {
 	RefreshToken(ctx context.Context, refreshToken string) (*TokenResponse, error)
-	GetLibrary(ctx context.Context, accessToken string, batchSize int, onBatch func([]ExternalGameEntry) error) error
+	GetLibrary(ctx context.Context, accessToken string, onBatch func([]storefrontadapter.ExternalGameEntry) error) error
 }
 
 // Adapter wraps a Client and implements storefrontadapter.Adapter.
@@ -41,7 +41,7 @@ func NewAdapter(
 }
 
 // GetLibrary implements storefrontadapter.Adapter.
-func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
+func (a *Adapter) GetLibrary(ctx context.Context, _ int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	tok, err := a.client.RefreshToken(ctx, a.refreshToken)
 	if errors.Is(err, ErrGOGAuthExpired) {
 		return fmt.Errorf("%w: gog token refresh", storefrontadapter.ErrCredentials)
@@ -57,17 +57,6 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		}
 	}
 
-	return a.client.GetLibrary(ctx, tok.AccessToken, batchSize, func(entries []ExternalGameEntry) error {
-		mapped := make([]storefrontadapter.ExternalGameEntry, 0, len(entries))
-		for _, e := range entries {
-			mapped = append(mapped, storefrontadapter.ExternalGameEntry{
-				ExternalID:      e.ExternalID,
-				Title:           e.Title,
-				PlaytimeHours:   e.PlaytimeHours,
-				Platforms:       e.Platforms,
-				OwnershipStatus: e.OwnershipStatus,
-			})
-		}
-		return onBatch(mapped)
-	})
+	// GOG sends the library a page at a time; a page is the batch.
+	return a.client.GetLibrary(ctx, tok.AccessToken, onBatch)
 }

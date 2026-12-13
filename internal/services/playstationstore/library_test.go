@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 func TestFetchPlayHistory_HappyPath(t *testing.T) {
@@ -313,10 +315,10 @@ func TestFetchPurchasedGames_HTTPError(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestApplyPlaytimeToOwned_OwnedIsAuthoritative(t *testing.T) {
-	owned := map[string]ExternalGameEntry{
+	owned := map[string]storefrontadapter.ExternalGameEntry{
 		"DL1": {ExternalID: "DL1", Title: "Digital", Platforms: []string{"playstation-5"}, PlaytimeHours: 0, OwnershipStatus: "owned"},
 	}
-	played := map[string]ExternalGameEntry{
+	played := map[string]storefrontadapter.ExternalGameEntry{
 		"DISC1": {ExternalID: "DISC1", Title: "Disc Game", Platforms: []string{"playstation-4"}, PlaytimeHours: 5, OwnershipStatus: "owned"},
 		"DL1":   {ExternalID: "DL1", Title: "Digital", Platforms: []string{"playstation-5"}, PlaytimeHours: 7, OwnershipStatus: "owned"},
 	}
@@ -330,8 +332,8 @@ func TestApplyPlaytimeToOwned_OwnedIsAuthoritative(t *testing.T) {
 }
 
 func TestApplyPlaytimeToOwned_PlayHistoryOnlyTitleDropped(t *testing.T) {
-	owned := map[string]ExternalGameEntry{}
-	played := map[string]ExternalGameEntry{
+	owned := map[string]storefrontadapter.ExternalGameEntry{}
+	played := map[string]storefrontadapter.ExternalGameEntry{
 		"DISC1": {ExternalID: "DISC1", Title: "Disc Game", Platforms: []string{"playstation-4"}, PlaytimeHours: 3, OwnershipStatus: "owned"},
 	}
 	result := applyPlaytimeToOwned(owned, played)
@@ -341,10 +343,10 @@ func TestApplyPlaytimeToOwned_PlayHistoryOnlyTitleDropped(t *testing.T) {
 }
 
 func TestApplyPlaytimeToOwned_PlaytimeEnrichedFromHistory(t *testing.T) {
-	owned := map[string]ExternalGameEntry{
+	owned := map[string]storefrontadapter.ExternalGameEntry{
 		"GAME1": {ExternalID: "GAME1", Platforms: []string{"playstation-4"}, PlaytimeHours: 0, OwnershipStatus: "owned"},
 	}
-	played := map[string]ExternalGameEntry{
+	played := map[string]storefrontadapter.ExternalGameEntry{
 		"GAME1": {ExternalID: "GAME1", Platforms: []string{"playstation-4"}, PlaytimeHours: 10, OwnershipStatus: "owned"},
 	}
 	result := applyPlaytimeToOwned(owned, played)
@@ -357,10 +359,10 @@ func TestApplyPlaytimeToOwned_PlaytimeEnrichedFromHistory(t *testing.T) {
 }
 
 func TestApplyPlaytimeToOwned_OwnedNeverPlayedHasZeroPlaytime(t *testing.T) {
-	owned := map[string]ExternalGameEntry{
+	owned := map[string]storefrontadapter.ExternalGameEntry{
 		"GAME1": {ExternalID: "GAME1", Platforms: []string{"playstation-4"}, PlaytimeHours: 0, OwnershipStatus: "owned"},
 	}
-	result := applyPlaytimeToOwned(owned, map[string]ExternalGameEntry{})
+	result := applyPlaytimeToOwned(owned, map[string]storefrontadapter.ExternalGameEntry{})
 	if len(result) != 1 {
 		t.Fatalf("expected 1 entry, got %d", len(result))
 	}
@@ -373,10 +375,10 @@ func TestApplyPlaytimeToOwned_ClassificationComesFromOwnedNotHistory(t *testing.
 	// Play history would classify GAME1 as subscription (ps_plus service); the
 	// owned endpoint says it is owned outright. Classification must follow the
 	// owned endpoint and ignore play history entirely.
-	owned := map[string]ExternalGameEntry{
+	owned := map[string]storefrontadapter.ExternalGameEntry{
 		"GAME1": {ExternalID: "GAME1", Platforms: []string{"playstation-4"}, PlaytimeHours: 0, OwnershipStatus: "owned"},
 	}
-	played := map[string]ExternalGameEntry{
+	played := map[string]storefrontadapter.ExternalGameEntry{
 		"GAME1": {ExternalID: "GAME1", Platforms: []string{"playstation-4"}, PlaytimeHours: 4, OwnershipStatus: "subscription"},
 	}
 	result := applyPlaytimeToOwned(owned, played)
@@ -431,8 +433,8 @@ func TestGetLibrary_OwnedOnly_DropsPlayHistoryOnlyTitles(t *testing.T) {
 	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "test-token", nil })
 	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
 
-	var entries []ExternalGameEntry
-	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []ExternalGameEntry) error {
+	var entries []storefrontadapter.ExternalGameEntry
+	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []storefrontadapter.ExternalGameEntry) error {
 		entries = append(entries, batch...)
 		return nil
 	})
@@ -462,7 +464,7 @@ func TestGetLibrary_PlayHistoryError_ReturnsError(t *testing.T) {
 	c.SetGraphQLURL(srv.URL)
 	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "tok", nil })
 
-	err := c.GetLibrary(context.Background(), "npsso", 10, func([]ExternalGameEntry) error { return nil })
+	err := c.GetLibrary(context.Background(), "npsso", 10, func([]storefrontadapter.ExternalGameEntry) error { return nil })
 	if err == nil {
 		t.Fatal("expected error when gamelist endpoint fails, got nil")
 	}
@@ -488,7 +490,7 @@ func TestGetLibrary_GraphQLSchemaChanged_ReturnsSentinel(t *testing.T) {
 	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "tok", nil })
 	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
 
-	err := c.GetLibrary(context.Background(), "npsso", 10, func([]ExternalGameEntry) error { return nil })
+	err := c.GetLibrary(context.Background(), "npsso", 10, func([]storefrontadapter.ExternalGameEntry) error { return nil })
 	if !errors.Is(err, ErrPSNGraphQLSchemaChanged) {
 		t.Errorf("expected ErrPSNGraphQLSchemaChanged, got %v", err)
 	}
