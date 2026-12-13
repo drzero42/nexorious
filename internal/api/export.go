@@ -17,7 +17,6 @@ import (
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
-	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -25,22 +24,18 @@ import (
 
 // ExportHandler handles export-related endpoints.
 type ExportHandler struct {
-	db  *bun.DB
-	lc  *joblifecycle.Module
-	cfg *config.Config
+	db *bun.DB
+	lc *joblifecycle.Module
 }
 
 // NewExportHandler returns a new ExportHandler.
-func NewExportHandler(db *bun.DB, lc *joblifecycle.Module, cfg *config.Config) *ExportHandler {
-	return &ExportHandler{db: db, lc: lc, cfg: cfg}
+func NewExportHandler(db *bun.DB, lc *joblifecycle.Module) *ExportHandler {
+	return &ExportHandler{db: db, lc: lc}
 }
 
 // handleExport is the shared logic for JSON and CSV export initiation.
 func (h *ExportHandler) handleExport(c *echo.Context, source string) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	ctx := c.Request().Context()
 
@@ -87,9 +82,6 @@ func (h *ExportHandler) HandleExportCSV(c *echo.Context) error {
 // HandleDownload handles GET /api/export/:id/download.
 func (h *ExportHandler) HandleDownload(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	jobID := c.Param("id")
 	ctx := c.Request().Context()

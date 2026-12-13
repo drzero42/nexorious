@@ -237,9 +237,6 @@ type changePasswordRequest struct {
 // HandleChangePassword handles PUT /api/auth/change-password.
 func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var req changePasswordRequest
 	if err := c.Bind(&req); err != nil {
@@ -317,9 +314,6 @@ func revokeAllAPIKeys(ctx context.Context, db bun.IDB, userID string) error {
 // HandleGetMe handles GET /api/auth/me.
 func (h *AuthHandler) HandleGetMe(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -359,9 +353,6 @@ type changeUsernameRequest struct {
 // HandleChangeUsername handles PUT /api/auth/username.
 func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var req changeUsernameRequest
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)

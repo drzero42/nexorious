@@ -28,9 +28,6 @@ func NewJobItemsHandler(db *bun.DB, lc *joblifecycle.Module) *JobItemsHandler {
 // HandleGetJobItem handles GET /api/job-items/:id.
 func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	itemID := c.Param("id")
 
@@ -50,9 +47,6 @@ func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 // HandleRetryItem handles POST /api/job-items/:id/retry.
 func (h *JobItemsHandler) HandleRetryItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	itemID := c.Param("id")
 	ctx := c.Request().Context()
@@ -117,9 +111,6 @@ func reviewHTTPError(ctx context.Context, err error, what string) error {
 // finalize. Scoped to import sources with a review stage.
 func (h *JobItemsHandler) HandleResolveItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	itemID := c.Param("id")
 
 	var req resolveItemRequest
@@ -145,9 +136,6 @@ func (h *JobItemsHandler) HandleResolveItem(c *echo.Context) error {
 // sources with a review stage.
 func (h *JobItemsHandler) HandleSkipItem(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	itemID := c.Param("id")
 
 	_, job, err := h.loadItemAndJob(c.Request().Context(), itemID, userID)

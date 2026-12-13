@@ -21,7 +21,7 @@
 //
 // Boundary errors are ErrNotFound, ErrConflict, ErrValidation and
 // ErrUnprocessable, which the API maps to HTTP statuses (httpError). A
-// conflict or unprocessable error a user can act on is an *apierror.Error
+// not-found, conflict or unprocessable error a user can act on is an *apierror.Error
 // that wraps the sentinel: this package picks its code, and the API answers
 // with it as it is.
 //

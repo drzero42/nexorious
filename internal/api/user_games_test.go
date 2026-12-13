@@ -1351,59 +1351,94 @@ func TestUpdatePlatform_ClearStorefrontConflict(t *testing.T) {
 	}
 }
 
-// TestUpdatePlatform_InvalidName verifies that updating a platform row with a
-// non-existent platform or storefront name yields 404.
-func TestUpdatePlatform_InvalidName(t *testing.T) {
-	tests := []struct {
-		name    string
-		suffix  string
-		ugID    string
-		title   string
-		updates map[string]any
-	}{
-		{
-			name:    "invalid platform name",
-			suffix:  "upd-plat-bad-plat",
-			ugID:    "ug-upd-plat-b",
-			title:   "Update Plat Invalid Game",
-			updates: map[string]any{"platform": "nonexistent-platform-xyz"},
-		},
-		{
-			name:    "invalid storefront name",
-			suffix:  "upd-plat-bad-sf",
-			ugID:    "ug-upd-sf",
-			title:   "Update Storefront Game",
-			updates: map[string]any{"storefront": "nonexistent-storefront-xyz"},
-		},
-	}
+// TestCopyUnknownNames: creating or updating a Copy with a Platform or
+// Storefront that does not exist answers usergame's coded 422 (#1823), not a
+// plain 404.
+func TestCopyUnknownNames(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	userID, token := setupUserGamesUser(t, testDB, e, "plat-unknown-names")
+	gameID := insertTestGame(t, testDB, "Unknown Names Game")
+	insertTestUserGame(t, testDB, "ug-unknown-names", userID, int(gameID))
 
+	rec := postJSONAuth(t, e, "/api/user-games/ug-unknown-names/platforms", map[string]any{
+		"platform": "pc-windows", "storefront": "steam",
+	}, token)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	platformURL := "/api/user-games/ug-unknown-names/platforms/" + decodeID(t, rec)
+
+	unknownPlatform := func(rec *httptest.ResponseRecorder) {
+		t.Helper()
+		assertErrorBody(t, rec, "unknown_platform", `invalid platform "no-such-platform": not a known platform slug`,
+			map[string]any{"platform": `"no-such-platform"`})
+	}
+	unknownStorefront := func(rec *httptest.ResponseRecorder) {
+		t.Helper()
+		assertErrorBody(t, rec, "unknown_storefront", `invalid storefront "no-such-store": not a known storefront slug`,
+			map[string]any{"storefront": `"no-such-store"`})
+	}
+	tests := []struct {
+		name   string
+		send   func() *httptest.ResponseRecorder
+		assert func(*httptest.ResponseRecorder)
+	}{
+		{"create: unknown platform", func() *httptest.ResponseRecorder {
+			return postJSONAuth(t, e, "/api/user-games/ug-unknown-names/platforms", map[string]any{"platform": "no-such-platform"}, token)
+		}, unknownPlatform},
+		{"create: unknown storefront", func() *httptest.ResponseRecorder {
+			return postJSONAuth(t, e, "/api/user-games/ug-unknown-names/platforms", map[string]any{"platform": "pc-linux", "storefront": "no-such-store"}, token)
+		}, unknownStorefront},
+		{"update: unknown platform", func() *httptest.ResponseRecorder {
+			return putJSONAuth(t, e, platformURL, map[string]any{"platform": "no-such-platform"}, token)
+		}, unknownPlatform},
+		{"update: unknown storefront", func() *httptest.ResponseRecorder {
+			return putJSONAuth(t, e, platformURL, map[string]any{"storefront": "no-such-store"}, token)
+		}, unknownStorefront},
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			truncateAllTables(t)
-			cfg := testCfg()
-			e := newTestEcho(t, testDB, cfg)
-			userID, token := setupUserGamesUser(t, testDB, e, tt.suffix)
-			gameID := insertTestGame(t, testDB, tt.title)
-			insertTestUserGame(t, testDB, tt.ugID, userID, int(gameID))
-
-			rec := postJSONAuth(t, e, fmt.Sprintf("/api/user-games/%s/platforms", tt.ugID), map[string]any{
-				"platform":   "pc-windows",
-				"storefront": "steam",
-			}, token)
-			if rec.Code != http.StatusCreated {
-				t.Fatalf("create expected 201, got %d: %s", rec.Code, rec.Body.String())
+			rec := tt.send()
+			if rec.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("expected 422, got %d: %s", rec.Code, rec.Body.String())
 			}
-			var createResp map[string]any
-			_ = json.Unmarshal(rec.Body.Bytes(), &createResp)
-			platformID := createResp["id"].(string)
-
-			// Update with a non-existent platform/storefront name.
-			rec = putJSONAuth(t, e, fmt.Sprintf("/api/user-games/%s/platforms/%s", tt.ugID, platformID),
-				tt.updates, token)
-			if rec.Code != http.StatusNotFound {
-				t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
-			}
+			tt.assert(rec)
 		})
+	}
+}
+
+// TestUpdateCopy_OtherUsersGame: updating a Copy of another user's game answers
+// 404 and leaves the Copy alone, now that the ownership check is usergame's
+// alone (#1823).
+func TestUpdateCopy_OtherUsersGame(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	ownerID, ownerToken := setupUserGamesUser(t, testDB, e, "plat-owner")
+	_, otherToken := setupUserGamesUser(t, testDB, e, "plat-other")
+	gameID := insertTestGame(t, testDB, "Someone Else's Game")
+	insertTestUserGame(t, testDB, "ug-plat-owner", ownerID, int(gameID))
+
+	rec := postJSONAuth(t, e, "/api/user-games/ug-plat-owner/platforms", map[string]any{
+		"platform": "pc-windows", "storefront": "steam",
+	}, ownerToken)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	platformID := decodeID(t, rec)
+
+	rec = putJSONAuth(t, e, "/api/user-games/ug-plat-owner/platforms/"+platformID,
+		map[string]any{"hours_played": 99}, otherToken)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var hours *float64
+	if err := testDB.NewRaw(`SELECT hours_played FROM user_game_platforms WHERE id = ?`, platformID).
+		Scan(context.Background(), &hours); err != nil {
+		t.Fatalf("load row: %v", err)
+	}
+	if hours != nil {
+		t.Errorf("hours_played = %v, want unchanged NULL", *hours)
 	}
 }
 

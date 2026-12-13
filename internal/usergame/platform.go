@@ -28,7 +28,8 @@ type RemovePlatformParams struct {
 
 // UpdatePlatform verifies ownership, applies a PATCH-style partial update to
 // the named platform row, then runs promoteToInProgressIfPlayed (hours may
-// have changed). RowsAffected==0 → ErrNotFound.
+// have changed). A Copy that is not on the user game is ErrNotFound, coded as
+// platform_not_found.
 //
 // Nil and empty platform, storefront and ownership status are all "not
 // provided" and leave the column unchanged (#1493, #1501); writing an empty
@@ -87,7 +88,7 @@ func UpdatePlatform(ctx context.Context, db *bun.DB, p UpdatePlatformParams) err
 		}
 		rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pgdriver; count is advisory
 		if rows == 0 {
-			return ErrNotFound
+			return apierror.New(apierror.PlatformNotFound).Wrap(ErrNotFound)
 		}
 
 		return promoteToInProgressIfPlayed(ctx, tx, p.UserGameID)

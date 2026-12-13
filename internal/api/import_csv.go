@@ -291,10 +291,6 @@ func suggestedToCSVMapping(s csvmap.SuggestedMapping) csvMapping {
 // uploaded CSV and returns headers, data-row count, and per-column distinct
 // values (capped) to drive the mapping dialog.
 func (h *ImportHandler) HandleImportCSVInspect(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	if err := h.igdbGuard("CSV"); err != nil {
 		return err
 	}
@@ -333,9 +329,6 @@ func (h *ImportHandler) HandleImportCSVInspect(c *echo.Context) error {
 // shared import pipeline (enqueueImportJob).
 func (h *ImportHandler) HandleImportCSV(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	if err := h.igdbGuard("CSV"); err != nil {
 		return err
 	}

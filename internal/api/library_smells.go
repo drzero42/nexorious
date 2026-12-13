@@ -17,7 +17,7 @@ import (
 )
 
 // maxSmellIDsPerRequest caps the user_game_ids list accepted by mutating endpoints.
-// Mirrors the per_page upper bound of 200 used in pagination parsing.
+// Mirrors the per_page upper bound of 200 used in parseSmellPageParams.
 const maxSmellIDsPerRequest = 200
 
 // LibrarySmellsHandler serves the /api/library/smells endpoints.
@@ -51,14 +51,6 @@ type smellIDsRequest struct {
 	UserGameIDs []string `json:"user_game_ids"`
 }
 
-func smellsUserID(c *echo.Context) (string, error) {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return "", apierror.New(apierror.Unauthorized)
-	}
-	return userID, nil
-}
-
 func paginateSmells[T any](items []T, page, perPage int) ([]T, int) {
 	total := len(items)
 	start := (page - 1) * perPage
@@ -73,26 +65,18 @@ func paginateSmells[T any](items []T, page, perPage int) ([]T, int) {
 }
 
 func parseSmellPageParams(c *echo.Context) (page, perPage int) {
-	page, perPage = 1, 25
+	page = 1
 	if p := c.QueryParam("page"); p != "" {
 		if v, err := strconv.Atoi(p); err == nil && v >= 1 {
 			page = v
 		}
 	}
-	if pp := c.QueryParam("per_page"); pp != "" {
-		if v, err := strconv.Atoi(pp); err == nil && v >= 1 && v <= 200 {
-			perPage = v
-		}
-	}
-	return page, perPage
+	return page, pageSize(c.QueryParam("per_page"), 25, 200)
 }
 
 // HandleSummary: GET /api/library/smells — per-check counts (post-ignore).
 func (h *LibrarySmellsHandler) HandleSummary(c *echo.Context) error {
-	userID, err := smellsUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := auth.UserIDFromContext(c)
 	ctx := c.Request().Context()
 	out := make([]smellSummaryItem, 0, len(librarysmells.Registry()))
 	for _, check := range librarysmells.Registry() {
@@ -115,10 +99,7 @@ func (h *LibrarySmellsHandler) HandleSummary(c *echo.Context) error {
 
 // HandleList: GET /api/library/smells/:checkID — paginated flagged items.
 func (h *LibrarySmellsHandler) HandleList(c *echo.Context) error {
-	userID, err := smellsUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
@@ -142,10 +123,7 @@ func (h *LibrarySmellsHandler) HandleList(c *echo.Context) error {
 
 // HandleApply: POST /api/library/smells/:checkID/apply.
 func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
-	userID, err := smellsUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
@@ -175,10 +153,7 @@ func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
 
 // HandleIgnore: POST /api/library/smells/:checkID/ignore.
 func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
-	userID, err := smellsUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
@@ -216,10 +191,7 @@ func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 
 // HandleRestore: DELETE /api/library/smells/:checkID/ignore.
 func (h *LibrarySmellsHandler) HandleRestore(c *echo.Context) error {
-	userID, err := smellsUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
@@ -262,16 +234,13 @@ type ignoredListResponse struct {
 
 // HandleListIgnored: GET /api/library/smells/:checkID/ignored.
 func (h *LibrarySmellsHandler) HandleListIgnored(c *echo.Context) error {
-	userID, err := smellsUserID(c)
-	if err != nil {
-		return err
-	}
+	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
 	}
 	var items []smellIgnoredItem
-	err = h.db.NewRaw(
+	err := h.db.NewRaw(
 		`SELECT si.user_game_id, g.title, si.created_at::text AS created_at
 		 FROM smell_ignores si
 		 JOIN user_games ug ON ug.id = si.user_game_id

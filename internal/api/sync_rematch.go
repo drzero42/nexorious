@@ -56,9 +56,6 @@ func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalg
 // the library, all in one transaction (#1338).
 func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
 	reqCtx := c.Request().Context()
@@ -216,9 +213,6 @@ func rematchEditions(ctx context.Context, tx bun.Tx, userID, id string, req exte
 // sync does (#1338). All of it is one transaction. It touches no items.
 func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
 	reqCtx := c.Request().Context()

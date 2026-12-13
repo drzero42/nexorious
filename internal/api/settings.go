@@ -77,9 +77,6 @@ func toSettingsResponse(s models.UserSettings) settingsResponse {
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
 func (h *SettingsHandler) HandleGet(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := c.Request().Context()
 
 	var s models.UserSettings
@@ -104,9 +101,6 @@ type updateSettingsRequest struct {
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
 func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := c.Request().Context()
 
 	var req updateSettingsRequest

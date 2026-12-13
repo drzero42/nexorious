@@ -51,9 +51,6 @@ type unseenResponse struct {
 // seen), ?range=all (full, auto-marks seen), ?since=X.Y.Z (pure read).
 func (h *ChangelogHandler) HandleGet(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := c.Request().Context()
 
 	entries, ok := h.Source()
@@ -100,9 +97,6 @@ func (h *ChangelogHandler) HandleGet(c *echo.Context) error {
 // release (only HandleGet marks releases seen).
 func (h *ChangelogHandler) HandleUnseen(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := c.Request().Context()
 
 	if !updatecheck.IsValidVersion(h.version) {

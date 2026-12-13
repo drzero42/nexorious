@@ -278,46 +278,58 @@ func (h *BackupHandler) HandleRestore(c *echo.Context) error {
 	return writeRestoreResponse(c, res, err, restoreStored)
 }
 
+// saveRestoreUpload writes the multipart "file" of a restore upload to a temp
+// file named after pattern and returns its path; the caller removes it. It
+// refuses an upload above maxRestoreUpload. When ok is false the handler
+// returns err as is: it is the error answer, or nil once a 500 has been written.
+func saveRestoreUpload(c *echo.Context, pattern string) (tmpPath string, ok bool, err error) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		return "", false, apierror.New(apierror.RestoreFileRequired).InErrorField()
+	}
+	if file.Size > maxRestoreUpload {
+		return "", false, errRestoreTooLarge()
+	}
+
+	src, err := file.Open()
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
+		return "", false, c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
+	}
+	defer func() { _ = src.Close() }()
+
+	tmp, err := os.CreateTemp("", pattern)
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
+		return "", false, c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
+	}
+	tmpPath = tmp.Name()
+
+	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
+	_ = tmp.Close()
+	if err != nil {
+		_ = os.Remove(tmpPath)
+		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
+		return "", false, c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
+	}
+	if n > maxRestoreUpload {
+		_ = os.Remove(tmpPath)
+		return "", false, errRestoreTooLarge()
+	}
+	return tmpPath, true, nil
+}
+
 // HandleRestoreUpload restores from an uploaded file (POST /api/admin/backups/restore/upload).
 func (h *BackupHandler) HandleRestoreUpload(c *echo.Context) error {
 	if ok, err := h.requireClient(c, restoreUpload); !ok {
 		return err
 	}
 
-	file, err := c.FormFile("file")
-	if err != nil {
-		return apierror.New(apierror.RestoreFileRequired).InErrorField()
+	tmpPath, ok, err := saveRestoreUpload(c, "nexorious-restore-*.tar.gz")
+	if !ok {
+		return err
 	}
-	if file.Size > maxRestoreUpload {
-		return errRestoreTooLarge()
-	}
-
-	src, err := file.Open()
-	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
-	}
-	defer func() { _ = src.Close() }()
-
-	tmp, err := os.CreateTemp("", "nexorious-restore-*.tar.gz")
-	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
-	}
-	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
-
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
-	if err != nil {
-		_ = tmp.Close()
-		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
-	}
-	_ = tmp.Close()
-	if n > maxRestoreUpload {
-		_ = os.Remove(tmpPath)
-		return errRestoreTooLarge()
-	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{})
 	return writeRestoreResponse(c, res, err, restoreUpload)
@@ -385,40 +397,11 @@ func (h *BackupHandler) HandleSetupRestore(c *echo.Context) error {
 		return err
 	}
 
-	file, err := c.FormFile("file")
-	if err != nil {
-		return apierror.New(apierror.RestoreFileRequired).InErrorField()
+	tmpPath, ok, err := saveRestoreUpload(c, "nexorious-setup-restore-*.tar.gz")
+	if !ok {
+		return err
 	}
-	if file.Size > maxRestoreUpload {
-		return errRestoreTooLarge()
-	}
-
-	src, err := file.Open()
-	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: open upload failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to open uploaded file"})
-	}
-	defer func() { _ = src.Close() }()
-
-	tmp, err := os.CreateTemp("", "nexorious-setup-restore-*.tar.gz")
-	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "backup: create temp file failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create temp file"})
-	}
-	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }()
-
-	n, err := tmp.ReadFrom(io.LimitReader(src, maxRestoreUpload+1))
-	if err != nil {
-		_ = tmp.Close()
-		slog.ErrorContext(c.Request().Context(), "backup: save upload failed", logging.KeyErr, err)
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to save uploaded file"})
-	}
-	_ = tmp.Close()
-	if n > maxRestoreUpload {
-		_ = os.Remove(tmpPath)
-		return errRestoreTooLarge()
-	}
 
 	res, err := h.svc.RestoreFromUpload(tmpPath, backup.RestoreOpts{SetupZone: true})
 	return writeRestoreResponse(c, res, err, restoreSetupUpload)
