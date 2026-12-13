@@ -35,12 +35,6 @@ func (c *Client) Configured() bool {
 	return c.workDir != ""
 }
 
-// EpicAccountInfo holds the account details extracted from legendary's user.json.
-type EpicAccountInfo struct {
-	DisplayName string
-	AccountID   string
-}
-
 // ExternalGameEntry is a normalised game entry from the Epic library.
 type ExternalGameEntry struct {
 	ExternalID      string // legendary app_name
@@ -172,20 +166,20 @@ func closeSession(ctx context.Context, s interface{ Close() error }) {
 }
 
 // Authenticate runs `legendary auth --code <code>` in a fresh session dir,
-// reads user.json to extract account info, and returns it with the sign-in
+// reads the account's display name from user.json, and returns it with the sign-in
 // (SplitSnapshot's signIn: user.json alone). The sign-in must be stored in
 // the DB by the caller. The session dir is removed before returning, whether
 // or not sign-in succeeded.
-func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccountInfo, map[string]string, error) {
+func (c *Client) Authenticate(ctx context.Context, authCode string) (string, map[string]string, error) {
 	if !c.Configured() {
-		return nil, nil, fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
+		return "", nil, fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
 	}
 	if _, err := exec.LookPath("legendary"); err != nil {
-		return nil, nil, fmt.Errorf("epic: legendary not found in PATH")
+		return "", nil, fmt.Errorf("epic: legendary not found in PATH")
 	}
 	s, err := c.openSession()
 	if err != nil {
-		return nil, nil, err
+		return "", nil, err
 	}
 	defer closeSession(ctx, s)
 	// legendary catches a refused code (and an Epic it cannot reach), logs
@@ -194,24 +188,24 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 	// with no user.json is the code's.
 	_, stderr, err := s.runLegendary(ctx, "auth", "--code", authCode)
 	if err != nil {
-		return nil, nil, err
+		return "", nil, err
 	}
-	info, err := s.readUserJSON()
+	displayName, err := s.readUserJSON()
 	if errors.Is(err, fs.ErrNotExist) {
 		if reason := legendaryErrorLines(stderr); reason != "" {
-			return nil, nil, fmt.Errorf("%w: %s", ErrCodeRejected, reason)
+			return "", nil, fmt.Errorf("%w: %s", ErrCodeRejected, reason)
 		}
-		return nil, nil, ErrCodeRejected
+		return "", nil, ErrCodeRejected
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("epic: read user.json after auth: %w", err)
+		return "", nil, fmt.Errorf("epic: read user.json after auth: %w", err)
 	}
 	snapshot, err := s.CaptureSnapshot()
 	if err != nil {
-		return nil, nil, fmt.Errorf("epic: capture snapshot after auth: %w", err)
+		return "", nil, fmt.Errorf("epic: capture snapshot after auth: %w", err)
 	}
 	signIn, _, _ := SplitSnapshot(snapshot)
-	return info, signIn, nil
+	return displayName, signIn, nil
 }
 
 // GetLibrary lists the library with legendary (listLibrary: one or more runs
@@ -494,18 +488,20 @@ type userJSON struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-func (s *session) readUserJSON() (*EpicAccountInfo, error) {
+// readUserJSON returns the account's display name from user.json, which must
+// hold a display name or an account ID.
+func (s *session) readUserJSON() (string, error) {
 	path := filepath.Join(s.legendaryDir(), userJSONFile)
 	data, err := os.ReadFile(path) //nolint:gosec // path is an internally-derived legendary config path, not user input
 	if err != nil {
-		return nil, fmt.Errorf("epic: read user.json: %w", err)
+		return "", fmt.Errorf("epic: read user.json: %w", err)
 	}
 	var u userJSON
 	if err := json.Unmarshal(data, &u); err != nil {
-		return nil, fmt.Errorf("epic: parse user.json: %w", err)
+		return "", fmt.Errorf("epic: parse user.json: %w", err)
 	}
 	if u.DisplayName == "" && u.AccountID == "" {
-		return nil, fmt.Errorf("epic: user.json missing displayName and account_id")
+		return "", fmt.Errorf("epic: user.json missing displayName and account_id")
 	}
-	return &EpicAccountInfo{DisplayName: u.DisplayName, AccountID: u.AccountID}, nil
+	return u.DisplayName, nil
 }

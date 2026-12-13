@@ -508,7 +508,7 @@ func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 		return apierror.New(apierror.InvalidBody)
 	}
 
-	account, err := h.connections.ConnectPlayStationStore(c.Request().Context(), userID, req.NpssoToken)
+	onlineID, err := h.connections.ConnectPlayStationStore(c.Request().Context(), userID, req.NpssoToken)
 	switch {
 	case errors.Is(err, storefront.ErrNPSSOTokenLength):
 		return apierror.New(apierror.NPSSOTokenLength, apierror.P("length", storefront.NPSSOTokenLen))
@@ -519,7 +519,7 @@ func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist PSN connection")
 	}
 
-	return c.JSON(http.StatusOK, connectedResponse(account.OnlineID))
+	return c.JSON(http.StatusOK, connectedResponse(onlineID))
 }
 
 // HandleHumbleConnect is PUT /sync/humble-bundle/connection: it verifies the
@@ -571,7 +571,7 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 		return apierror.New(apierror.AuthCodeRequired)
 	}
 
-	account, err := h.connections.ConnectEpicGamesStore(c.Request().Context(), userID, body.AuthCode)
+	displayName, err := h.connections.ConnectEpicGamesStore(c.Request().Context(), userID, body.AuthCode)
 	switch {
 	case errors.Is(err, storefront.ErrEpicGamesStoreNotConfigured):
 		return apierror.New(apierror.EpicNotConfigured)
@@ -594,7 +594,7 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Epic connection")
 	}
 
-	return c.JSON(http.StatusOK, connectedResponse(account.DisplayName))
+	return c.JSON(http.StatusOK, connectedResponse(displayName))
 }
 
 // HandleEpicGamesStoreDisconnect clears the user's Epic credentials and metadata cache, and

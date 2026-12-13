@@ -54,12 +54,12 @@ func TestAuthenticate_IgnoresStaleFiles(t *testing.T) {
 		}
 	}
 
-	info, snapshot, err := NewClient(workDir).Authenticate(context.Background(), epictest.CodeGood)
+	displayName, snapshot, err := NewClient(workDir).Authenticate(context.Background(), epictest.CodeGood)
 	if err != nil {
 		t.Fatalf("Authenticate: %v", err)
 	}
-	if info.AccountID != epicAccount.AccountID {
-		t.Errorf("account id = %q, want %q", info.AccountID, epicAccount.AccountID)
+	if displayName != epicAccount.DisplayName {
+		t.Errorf("display name = %q, want %q", displayName, epicAccount.DisplayName)
 	}
 	if _, ok := snapshot["stale.json"]; ok || len(snapshot) != 1 {
 		t.Errorf("snapshot = %v, want only user.json", snapshot)

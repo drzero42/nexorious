@@ -21,12 +21,6 @@ import (
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
-// PSNAccountInfo is the psn-local type — does NOT import the api package.
-type PSNAccountInfo struct {
-	OnlineID  string
-	AccountID string
-}
-
 // ErrInvalidNPSSOToken is returned when authentication with the NPSSO token fails.
 var ErrInvalidNPSSOToken = errors.New("invalid npsso token")
 
@@ -69,32 +63,27 @@ func NewClient() *Client {
 }
 
 // GetAccountInfo authenticates with PSN using the given NPSSO token and returns
-// account information for the authenticated user.
+// the authenticated user's online ID.
 // Returns ErrInvalidNPSSOToken if authentication fails.
-func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (*PSNAccountInfo, error) {
+func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (string, error) {
 	accessToken, err := c.Authenticate(ctx, npssoToken)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	// Fetch the authenticated user's own profile using the "me" alias supported
 	// by Sony's profile API.
 	profile, err := fetchMyProfile(ctx, accessToken)
 	if err != nil {
 		// If we can't fetch the profile, auth itself still succeeded.
-		// This can happen if the profile API changes; return an empty result.
-		return &PSNAccountInfo{}, nil
+		// This can happen if the profile API changes; return no online ID.
+		return "", nil
 	}
-
-	return &PSNAccountInfo{
-		OnlineID:  profile.OnlineID,
-		AccountID: profile.NpID,
-	}, nil
+	return profile.OnlineID, nil
 }
 
 // profile is the user's own Sony profile.
 type profile struct {
 	OnlineID string `json:"onlineId"`
-	NpID     string `json:"npId"`
 }
 
 // profileSelf is the shape of a Sony "me" profile response.
@@ -104,7 +93,7 @@ type profileSelf struct {
 
 // fetchMyProfile calls Sony's profile API with the "me" path alias.
 func fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
-	const meURL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,npId"
+	const meURL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, meURL, nil)
 	if err != nil {
