@@ -436,7 +436,7 @@ func TestFailByDispatchOwner(t *testing.T) {
 	if _, _, err := m.StartDispatch(ctx, c.JobID, owner); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.AddItems(ctx, c.JobID, owner, items(user, 2)); err != nil {
+	if _, err := m.AddNewItems(ctx, c.JobID, owner, items(user, 2)); err != nil {
 		t.Fatal(err)
 	}
 	var ownWrote bool

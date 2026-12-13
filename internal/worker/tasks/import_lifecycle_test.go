@@ -2,7 +2,6 @@ package tasks_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -99,30 +98,6 @@ func execSQL(t *testing.T, q string, args ...any) {
 	if _, err := testDB.ExecContext(context.Background(), q, args...); err != nil {
 		t.Fatalf("%s: %v", q, err)
 	}
-}
-
-// runEffectsErr runs every queued ending-effects River job and returns the
-// first error. The rows stay available, as a River retry would find them.
-func runEffectsErr(t *testing.T, lc *joblifecycle.Module) error {
-	t.Helper()
-	var rows []struct {
-		ID   int64           `bun:"id"`
-		Args json.RawMessage `bun:"args"`
-	}
-	if err := testDB.NewRaw(`SELECT id, args FROM river_job WHERE kind = ? AND state = 'available' ORDER BY id`, joblifecycle.EffectsArgs{}.Kind()).Scan(context.Background(), &rows); err != nil {
-		t.Fatalf("list effects jobs: %v", err)
-	}
-	w := &joblifecycle.EffectsWorker{Module: lc}
-	for _, r := range rows {
-		var args joblifecycle.EffectsArgs
-		if err := json.Unmarshal(r.Args, &args); err != nil {
-			t.Fatal(err)
-		}
-		if err := w.Work(context.Background(), riverJob(r.ID, 1, args)); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // markEffectsDone records the queued effects as run, so a later runEffects
@@ -412,7 +387,7 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Not completed yet: nothing to send.
-	if err := runEffectsErr(t, lc); err != nil {
+	if err := runEffects(t, lc); err != nil {
 		t.Fatal(err)
 	}
 	if countEventKey(t, jobID, notify.TypeImportCompleted)+countEventKey(t, jobID, notify.TypeImportFailed) != 0 {
@@ -428,7 +403,7 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 	// returned so River retries the effects.
 	execSQL(t, `CREATE FUNCTION fail_pools() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$`)
 	execSQL(t, `CREATE TRIGGER fail_pools BEFORE INSERT ON pools FOR EACH ROW EXECUTE FUNCTION fail_pools()`)
-	err := runEffectsErr(t, lc)
+	err := runEffects(t, lc)
 	execSQL(t, `DROP TRIGGER fail_pools ON pools`)
 	execSQL(t, `DROP FUNCTION fail_pools()`)
 	if err == nil {
@@ -437,7 +412,7 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 	if countEventKey(t, jobID, notify.TypeImportFailed) != 1 {
 		t.Fatal("import.failed not sent before the pools step")
 	}
-	if err := runEffectsErr(t, lc); err != nil {
+	if err := runEffects(t, lc); err != nil {
 		t.Fatalf("retried effects: %v", err)
 	}
 	if countPools(t, userID) != 1 || countEventKey(t, jobID, notify.TypeImportFailed) != 1 {
@@ -456,7 +431,7 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 	if jobStatus(t, jobID) != models.JobStatusCompleted {
 		t.Fatal("retried job not completed")
 	}
-	if err := runEffectsErr(t, lc); err != nil {
+	if err := runEffects(t, lc); err != nil {
 		t.Fatal(err)
 	}
 	if countPools(t, userID) != 0 {
@@ -477,7 +452,9 @@ func TestImportAllFailedSendsImportFailed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if countEventKey(t, jobID, notify.TypeImportFailed) != 1 || countEventKey(t, jobID, notify.TypeImportCompleted) != 0 {
 		t.Error("an import whose every item failed must send import.failed only")
 	}
@@ -629,7 +606,9 @@ func TestImportHalfCreatedFailedByRecovery(t *testing.T) {
 	if queued != 0 {
 		t.Errorf("recovery queued %d item River jobs for a Job it failed", queued)
 	}
-	runEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if countEventKey(t, jobID, notify.TypeImportFailed) != 1 {
 		t.Fatal("import.failed not sent")
 	}
@@ -699,7 +678,9 @@ func TestImportRecoveryAfterUpgrade(t *testing.T) {
 			t.Errorf("job %s = %s, want completed", j, jobStatus(t, j))
 		}
 	}
-	runEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if countPools(t, userID) != 1 {
 		t.Error("pools of the in-flight nexorious import not applied")
 	}

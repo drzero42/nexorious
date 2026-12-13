@@ -22,15 +22,6 @@ const (
 	ModeImport
 )
 
-type TagMode int
-
-const (
-	// TagMerge adds the supplied tags without removing existing ones (sync/import).
-	TagMerge TagMode = iota
-	// TagReplace reconciles to exactly the supplied set (explicit REST replace).
-	TagReplace
-)
-
 type PlatformInput struct {
 	Platform        *string
 	Storefront      *string
@@ -65,8 +56,8 @@ type AcquireParams struct {
 	GameID    int32
 	Mode      AcquireMode
 	Platforms []PlatformInput
-	Tags      []TagInput
-	TagMode   TagMode
+	// Tags are added to the game's tags; tags it already has are kept.
+	Tags []TagInput
 
 	// Meta fields — used by ModeCreate and ModeImport to initialise the
 	// user_games row on a fresh insert. Ignored on ModeUpsert (sync creates the
@@ -88,8 +79,8 @@ type Result struct {
 	UserGameID      string
 	Created         bool
 	PlatformChanges []PlatformChange
-	// TagsAdded is how many tag links Acquire inserted with TagMerge; links
-	// the game already had are not counted. Zero for TagReplace.
+	// TagsAdded is how many tag links Acquire inserted; links the game
+	// already had are not counted.
 	TagsAdded int
 	// PlatformID is populated by AddPlatform with the newly inserted platform row ID.
 	PlatformID string

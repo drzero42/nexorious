@@ -147,7 +147,9 @@ func TestSyncRecovery_DiscardedDispatch_FailsAndNotifies(t *testing.T) {
 	if got := jobStatus(t, c.JobID); got != models.JobStatusFailed {
 		t.Fatalf("job = %q, want failed", got)
 	}
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	var payload string
 	if err := testDB.NewRaw(`SELECT payload::text FROM events WHERE dedup_key = ?`, c.JobID+":"+notify.TypeSyncFailed).Scan(ctx, &payload); err != nil {
 		t.Fatalf("sync.failed event: %v", err)
@@ -172,7 +174,9 @@ func TestSyncEffects_CancelledSyncSendsNoNeedsReview(t *testing.T) {
 	if err := lc.Cancel(context.Background(), jobID); err != nil {
 		t.Fatal(err)
 	}
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 0 {
 		t.Errorf("sync.needs_review events = %d, want 0", n)
 	}
@@ -215,20 +219,20 @@ func TestUserGameWorker_InterruptedWrite_LeavesNothing_RerunWritesOnce(t *testin
 	if err := w.Work(ctx, job); err == nil {
 		t.Fatal("want the interrupted write's error returned to River")
 	}
-	if n := ugCountFor(t, userID, 4242); n != 0 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 4242); n != 0 {
 		t.Errorf("user games after the interrupted write: %d, want 0", n)
 	}
 	if n := len(jdtest.Lines(t, testDB, jobID)); n != 0 {
 		t.Errorf("diff lines after the interrupted write: %d, want 0", n)
 	}
-	if s, _ := edItemStatus(t, itemID); s != models.JobItemStatusPending {
+	if s, _ := itemStatus(t, itemID); s != models.JobItemStatusPending {
 		t.Errorf("item = %q, want pending", s)
 	}
 
 	if err := w.Work(ctx, job); err != nil {
 		t.Fatalf("re-run: %v", err)
 	}
-	if n := ugCountFor(t, userID, 4242); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 4242); n != 1 {
 		t.Errorf("user games after the re-run: %d, want 1", n)
 	}
 	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 1 {
@@ -253,13 +257,13 @@ func TestUserGameWorker_RunAgainOrDuplicate_WritesNothing(t *testing.T) {
 	if err := w.Work(ctx, riverJob(nextFakeOwner(), 1, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("duplicate: %v", err)
 	}
-	if n := ugCountFor(t, userID, 4242); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 4242); n != 1 {
 		t.Errorf("user games: %d, want 1", n)
 	}
 	if n := len(jdtest.Lines(t, testDB, jobID)); n != 1 {
 		t.Errorf("diff lines: %d, want 1", n)
 	}
-	if n := edCount(t, `SELECT count(*) FROM user_game_platforms`); n != 1 {
+	if n := countRows(t, `SELECT count(*) FROM user_game_platforms`); n != 1 {
 		t.Errorf("user game platforms: %d, want 1", n)
 	}
 }
@@ -304,15 +308,19 @@ func TestSync_TwoUndecidedEditions_BothInReview_NeedsReviewOnce(t *testing.T) {
 		if eg.Resolved != nil || eg.IsSkipped {
 			t.Errorf("%s = %+v, want no decision", ext, eg)
 		}
-		if s, _ := edItemStatus(t, edItemsFor(t, jobID, id)[0]); s != models.JobItemStatusPendingReview {
+		if s, _ := itemStatus(t, edItemsFor(t, jobID, id)[0]); s != models.JobItemStatusPendingReview {
 			t.Errorf("%s's item = %q, want pending_review", ext, s)
 		}
 	}
 	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
 		t.Fatalf("job = %q, want processing", got)
 	}
-	runSyncEffects(t, lc)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 1 {
 		t.Errorf("sync.needs_review events = %d, want 1", n)
 	}

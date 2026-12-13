@@ -70,11 +70,6 @@ func runBlocked(t *testing.T, f func() error, release func()) {
 	}
 }
 
-func ugCountFor(t *testing.T, userID string, igdbID int32) int {
-	t.Helper()
-	return edCount(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, igdbID)
-}
-
 func TestUserGameWorker_WritesTheMatchARematchCommittedMeanwhile(t *testing.T) {
 	userID := edSetup(t)
 	egID := edInsertGame(t, userID, edGame{extID: "1", available: true, resolved: 100})
@@ -87,16 +82,16 @@ func TestUserGameWorker_WritesTheMatchARematchCommittedMeanwhile(t *testing.T) {
 		return w.Work(context.Background(), writeJob(t, tasks.UserGameArgs{JobItemID: itemID}))
 	}, commit)
 
-	if n := ugCountFor(t, userID, 200); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 200); n != 1 {
 		t.Errorf("user games on the rematch's match: want 1, got %d", n)
 	}
-	if n := ugCountFor(t, userID, 100); n != 0 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 100); n != 0 {
 		t.Errorf("user games on the old match: want 0, got %d", n)
 	}
-	if s, _ := edItemStatus(t, itemID); s != "completed" {
+	if s, _ := itemStatus(t, itemID); s != "completed" {
 		t.Errorf("item: want completed, got %s", s)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM external_games WHERE id = ? AND library_written_at IS NOT NULL`, egID); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM external_games WHERE id = ? AND library_written_at IS NOT NULL`, egID); n != 1 {
 		t.Error("library_written_at not set by the write")
 	}
 }
@@ -160,7 +155,7 @@ func TestIGDBMatchWorker_ConfidentMatchAfterRematch_KeepsTheRematch(t *testing.T
 	if _, eg := edGet(t, userID, "1"); eg.Resolved == nil || *eg.Resolved != 200 {
 		t.Errorf("match: want the rematch's 200, got %v", eg.Resolved)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
 		t.Errorf("user_game_write jobs: want 1, got %d", n)
 	}
 }
@@ -175,10 +170,10 @@ func TestIGDBMatchWorker_LowConfidenceAfterRematch_GoesToTheWriteStage(t *testin
 		[]map[string]any{{"id": 501, "name": "Something else", "slug": "x"}},
 		func() { setMatch(t, egID, 200) })
 
-	if s, _ := edItemStatus(t, itemID); s != "pending" {
+	if s, _ := itemStatus(t, itemID); s != "pending" {
 		t.Errorf("item: want pending (on to the write stage), got %s", s)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
 		t.Errorf("user_game_write jobs: want 1, got %d", n)
 	}
 }

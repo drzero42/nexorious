@@ -224,8 +224,9 @@ func TestKindForPrefersNamedSource(t *testing.T) {
 	m := New(testDB, testRC)
 	args := func(*models.Job, *models.JobItem) (river.JobArgs, error) { return nil, nil }
 	key := func(*models.Job) (DupKey, bool) { return DupKey{}, false }
-	all := &Kind{JobType: "imp", ItemArgs: args, DuplicateKey: key}
-	named := &Kind{JobType: "imp", Sources: []string{"special"}, ItemArgs: args, DuplicateKey: key}
+	lost := jobfailure.Raw("lost")
+	all := &Kind{JobType: "imp", ItemArgs: args, DuplicateKey: key, DispatchLost: lost}
+	named := &Kind{JobType: "imp", Sources: []string{"special"}, ItemArgs: args, DuplicateKey: key, DispatchLost: lost}
 	m.Register(all)
 	m.Register(named)
 	if m.kindFor("imp", "special") != named {
@@ -237,6 +238,22 @@ func TestKindForPrefersNamedSource(t *testing.T) {
 	if m.kindFor("other", "special") != nil {
 		t.Error("matched another job type")
 	}
+}
+
+// A kind whose dispatch cannot run again must say what recovery fails its
+// Job with, so Register refuses one that names neither.
+func TestRegisterPanicsWithoutDispatchArgsOrDispatchLost(t *testing.T) {
+	m := New(testDB, testRC)
+	defer func() {
+		if recover() == nil {
+			t.Error("Register accepted a kind with neither DispatchArgs nor DispatchLost")
+		}
+	}()
+	m.Register(&Kind{
+		JobType:      "nodispatch",
+		ItemArgs:     func(*models.Job, *models.JobItem) (river.JobArgs, error) { return nil, nil },
+		DuplicateKey: func(*models.Job) (DupKey, bool) { return DupKey{}, false },
+	})
 }
 
 func TestRecoveryFailsJobWhoseDispatchCannotRunAgain(t *testing.T) {

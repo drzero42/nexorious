@@ -106,7 +106,7 @@ func (h *LibrarySmellsHandler) HandleSummary(c *echo.Context) error {
 			Title:       check.Title,
 			Description: check.Description,
 			Tier:        string(check.Tier),
-			AutoFixable: check.AutoFixable,
+			AutoFixable: check.Apply != nil,
 			Count:       len(items),
 		})
 	}
@@ -150,7 +150,7 @@ func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
 	}
-	if !check.AutoFixable || check.Apply == nil {
+	if check.Apply == nil {
 		return echo.NewHTTPError(http.StatusUnprocessableEntity, "check is not auto-fixable")
 	}
 	var req smellIDsRequest

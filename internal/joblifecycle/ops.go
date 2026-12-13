@@ -206,25 +206,12 @@ func (m *Module) StartDispatch(ctx context.Context, jobID string, riverJobID int
 	return kind.jobLogCtx(ctx, out), out, nil
 }
 
-// AddItems inserts items, each with its River job, for the dispatch owner.
-func (m *Module) AddItems(ctx context.Context, jobID string, riverJobID int64, items []NewItem) error {
-	return m.run(ctx, "add_items", func(ctx context.Context, tx bun.Tx, _ *txState) error {
-		job, k, err := m.lockDispatch(ctx, tx, jobID, riverJobID)
-		if err != nil {
-			return err
-		}
-		if job.Status != models.JobStatusProcessing {
-			return ErrJobNotActive
-		}
-		return m.insertItems(ctx, tx, k, job, items)
-	})
-}
-
-// AddNewItems is AddItems for a dispatch that adds in batches and can be run
-// again: an item whose item_key the Job already has, or that comes twice in
-// items, is left out, so no existing item gets a second River job. It returns
-// how many items it created. The Job row lock serialises it with every other
-// insert into the Job.
+// AddNewItems inserts items, each with its River job, for the dispatch owner.
+// It suits a dispatch that adds in batches and can be run again: an item whose
+// item_key the Job already has, or that comes twice in items, is left out, so
+// no existing item gets a second River job. It returns how many items it
+// created. The Job row lock serialises it with every other insert into the
+// Job.
 func (m *Module) AddNewItems(ctx context.Context, jobID string, riverJobID int64, items []NewItem) (int, error) {
 	var n int
 	err := m.run(ctx, "add_new_items", func(ctx context.Context, tx bun.Tx, _ *txState) error {

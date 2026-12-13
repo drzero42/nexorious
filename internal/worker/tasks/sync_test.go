@@ -1110,7 +1110,9 @@ func TestDispatchSync_EmptyFetchWithKnownGames_FailsWithoutSweep(t *testing.T) {
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "gog"})); err != nil {
 		t.Fatalf("Work: %v", err)
 	}
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	// The notification carries the code and its count, so it can name the
 	// known games in the reader's language.
 	var p notify.SyncFailedPayload
@@ -1347,10 +1349,6 @@ func TestUserGameWorker_CreatesUserGameAndSyncChange(t *testing.T) {
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 
-	// Seed platform and storefront required by user_game_platforms FKs.
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
-
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
 		jobID, userID,
@@ -1414,8 +1412,6 @@ func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 
 	// Seed platform and storefront required by user_game_platforms FKs.
 	// The playstation-store storefront slug equals storefronts.name (no translation).
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('playstation-4', 'PlayStation 4') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('playstation-store', 'PlayStation Store') ON CONFLICT DO NOTHING`)
 
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'playstation-store', 'processing', 'low', 1)`,
@@ -1483,10 +1479,6 @@ func TestUserGameWorker_StatusChangedSyncChange(t *testing.T) {
 	userID := uuid.NewString()
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
-
-	// Seed platform and storefront required by user_game_platforms FKs.
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
 
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
@@ -1746,7 +1738,9 @@ func TestSyncCompletion_FailedItemYieldsCompletedWithErrors(t *testing.T) {
 	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 		t.Fatalf("job: want completed, got %q", got)
 	}
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if n := eventCount(t, jobID+":"+notify.TypeSyncCompletedWithErrors); n != 1 {
 		t.Errorf("sync.completed_with_errors events: want 1, got %d", n)
 	}
@@ -1775,7 +1769,9 @@ func TestSyncCompletion_SyncDiffNamesStorefront(t *testing.T) {
 	}
 
 	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	var payload []byte
 	if err := testDB.NewRaw(
@@ -1819,8 +1815,12 @@ func TestSyncCompletion_PendingReviewBlocksAndNotifiesOnce(t *testing.T) {
 	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
 		t.Errorf("pending_review present: want processing, got %q", got)
 	}
-	runSyncEffects(t, lc)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 1 {
 		t.Errorf("sync.needs_review events: want 1, got %d", n)
 	}
@@ -1840,8 +1840,6 @@ func TestUserGameWorker_BackfillsExternalGameID(t *testing.T) {
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
 		jobID, userID,
@@ -1946,14 +1944,7 @@ func TestSync_IGDBMatch_PassesPlatformIDsFromExternalGame(t *testing.T) {
 		jobID, userID,
 	)
 
-	// Seed platforms with their IGDB IDs (truncateAllTables clears the platforms
-	// table, so we can't rely on the migration seed data).
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name, igdb_platform_id) VALUES ('pc-windows', 'PC (Windows)', 6) ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name, igdb_platform_id) VALUES ('pc-linux', 'PC (Linux)', 3) ON CONFLICT DO NOTHING`)
-
-	// Attach two platforms whose igdb_platform_id values were seeded above.
+	// Attach two platforms; the baseline seeds them with igdb_platform_id 6 and 3.
 	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "999", Title: "Test Game", Platforms: []string{"pc-windows", "pc-linux"}})
 
 	itemID := uuid.NewString()
@@ -2002,9 +1993,6 @@ func TestUserGameWorker_AlreadyInLibrary_WritesSyncChange(t *testing.T) {
 	userID := uuid.NewString()
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
-
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
 
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
@@ -2092,8 +2080,6 @@ func userGameStage3Fixture(t *testing.T) (itemID string, igdbID int32) {
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
 		jobID, userID,
@@ -2295,8 +2281,6 @@ func TestUserGameWorker_PlayStatus_NewGame_WithHours_SetsInProgress(t *testing.T
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
 		jobID, userID,
@@ -2330,210 +2314,6 @@ func TestUserGameWorker_PlayStatus_NewGame_WithHours_SetsInProgress(t *testing.T
 	}
 }
 
-func TestUserGameWorker_PlayStatus_NewGame_NoHours_SetsNotStarted(t *testing.T) {
-	// New user_games row + incoming hours = 0 → play_status = 'not_started' (DB default).
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
-		jobID, userID,
-	)
-	const igdbID = int32(1002)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Test Game 2', now(), now()) ON CONFLICT (id) DO NOTHING`, igdbID,
-	)
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "ext-1002", Title: "Test Game 2", ResolvedIGDBID: igdbID, Platforms: []string{"pc-windows"}})
-	itemID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates)
-		 VALUES (?, ?, ?, 'ext-1002', 'Test Game 2', ?, '{}', 'pending', '{}', '[]')`,
-		itemID, jobID, userID, egID,
-	)
-
-	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t)}
-	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	var playStatus string
-	if err := testDB.NewRaw(
-		`SELECT play_status FROM user_games WHERE user_id = ? AND game_id = ?`, userID, igdbID,
-	).Scan(ctx, &playStatus); err != nil {
-		t.Fatalf("scan play_status: %v", err)
-	}
-	if playStatus != "not_started" {
-		t.Errorf("play_status: want 'not_started', got %q", playStatus)
-	}
-}
-
-func TestUserGameWorker_PlayStatus_ExistingNotStarted_WithHours_PromotesToInProgress(t *testing.T) {
-	// Existing row with play_status='not_started' + hours > 0 → promoted to 'in_progress'.
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
-		jobID, userID,
-	)
-	const igdbID = int32(1003)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Test Game 3', now(), now()) ON CONFLICT (id) DO NOTHING`, igdbID,
-	)
-	ugID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO user_games (id, user_id, game_id, play_status, created_at, updated_at) VALUES (?, ?, ?, 'not_started', now(), now())`,
-		ugID, userID, igdbID,
-	)
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "ext-1003", Title: "Test Game 3", ResolvedIGDBID: igdbID})
-	egtest.InsertPlatform(t, testDB, egID, "pc-windows", 5.0)
-	itemID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates)
-		 VALUES (?, ?, ?, 'ext-1003', 'Test Game 3', ?, '{}', 'pending', '{}', '[]')`,
-		itemID, jobID, userID, egID,
-	)
-
-	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t)}
-	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	var playStatus string
-	if err := testDB.NewRaw(
-		`SELECT play_status FROM user_games WHERE user_id = ? AND game_id = ?`, userID, igdbID,
-	).Scan(ctx, &playStatus); err != nil {
-		t.Fatalf("scan play_status: %v", err)
-	}
-	if playStatus != "in_progress" {
-		t.Errorf("play_status: want 'in_progress', got %q", playStatus)
-	}
-}
-
-func TestUserGameWorker_PlayStatus_ExistingUserSet_NeverOverwritten(t *testing.T) {
-	// Existing row with play_status='completed' (user-set) must never be overwritten by sync,
-	// even when incoming hours > 0.
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
-		jobID, userID,
-	)
-	const igdbID = int32(1004)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Test Game 4', now(), now()) ON CONFLICT (id) DO NOTHING`, igdbID,
-	)
-	ugID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO user_games (id, user_id, game_id, play_status, created_at, updated_at) VALUES (?, ?, ?, 'completed', now(), now())`,
-		ugID, userID, igdbID,
-	)
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "ext-1004", Title: "Test Game 4", ResolvedIGDBID: igdbID})
-	egtest.InsertPlatform(t, testDB, egID, "pc-windows", 50.0)
-	itemID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates)
-		 VALUES (?, ?, ?, 'ext-1004', 'Test Game 4', ?, '{}', 'pending', '{}', '[]')`,
-		itemID, jobID, userID, egID,
-	)
-
-	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t)}
-	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	var playStatus string
-	if err := testDB.NewRaw(
-		`SELECT play_status FROM user_games WHERE user_id = ? AND game_id = ?`, userID, igdbID,
-	).Scan(ctx, &playStatus); err != nil {
-		t.Fatalf("scan play_status: %v", err)
-	}
-	if playStatus != "completed" {
-		t.Errorf("play_status: want 'completed' (unchanged), got %q", playStatus)
-	}
-}
-
-// TestUserGameWorker_PromotesWishlistedGame is a regression guard for #867: a
-// wishlisted user_games row (is_wishlisted=true, no platforms) must be
-// auto-promoted to the library (is_wishlisted cleared) when the sync worker
-// attaches a platform to the same (user, game).
-func TestUserGameWorker_PromotesWishlistedGame(t *testing.T) {
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx, `INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING`)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
-		jobID, userID,
-	)
-	const igdbID = int32(1005)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Wishlist Game', now(), now()) ON CONFLICT (id) DO NOTHING`, igdbID,
-	)
-
-	// Pre-create a wishlisted user_games row for this (user, game) — no platforms yet.
-	wishlistUGID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, created_at, updated_at) VALUES (?, ?, ?, true, now(), now())`,
-		wishlistUGID, userID, igdbID,
-	)
-
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "ext-1005", Title: "Wishlist Game", ResolvedIGDBID: igdbID})
-	egtest.InsertPlatform(t, testDB, egID, "pc-windows", 5.0)
-	itemID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates)
-		 VALUES (?, ?, ?, 'ext-1005', 'Wishlist Game', ?, '{}', 'pending', '{}', '[]')`,
-		itemID, jobID, userID, egID,
-	)
-
-	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t)}
-	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	// The wishlisted game must be auto-promoted to the library (is_wishlisted cleared).
-	var ug models.UserGame
-	if err := testDB.NewSelect().Model(&ug).
-		Where("user_id = ?", userID).
-		Where("game_id = ?", igdbID).
-		Scan(ctx); err != nil {
-		t.Fatalf("load user_game: %v", err)
-	}
-	if ug.IsWishlisted {
-		t.Fatal("sync should have cleared is_wishlisted (auto-promote to library)")
-	}
-
-	// The game must also have at least one platform after the sync.
-	var ugpCount int
-	_ = testDB.NewRaw(
-		`SELECT COUNT(*) FROM user_game_platforms WHERE user_game_id = ?`, ug.ID,
-	).Scan(ctx, &ugpCount)
-	if ugpCount < 1 {
-		t.Errorf("expected ≥1 platform after sync, got %d", ugpCount)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Ending effects — notifications
 // ---------------------------------------------------------------------------
@@ -2545,12 +2325,16 @@ func TestSyncCompletion_EmitsCompleted(t *testing.T) {
 	_, jobID, items := syncCompletionFixture(t, "steam", true, 1)
 
 	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	// Run again (a River retry): the dedup key keeps it to one event.
 	if _, err := testDB.ExecContext(context.Background(), `UPDATE river_job SET state = 'available', finalized_at = NULL WHERE kind = ?`, joblifecycle.EffectsArgs{}.Kind()); err != nil {
 		t.Fatal(err)
 	}
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	if n := eventCount(t, jobID+":sync.completed"); n != 1 {
 		t.Fatalf("sync.completed events: want 1, got %d", n)
@@ -2586,7 +2370,9 @@ func TestFailSyncJobEmitsFailed(t *testing.T) {
 		LC:      newTestLC(t),
 	}
 	_ = w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"}))
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	// sync.failed event must exist with the correct dedup_key.
 	var count int
@@ -2635,7 +2421,9 @@ func TestFailSyncJobScrubsCredentialURLQuery(t *testing.T) {
 		LC:      newTestLC(t),
 	}
 	_ = w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"}))
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	var errMsg string
 	if err := testDB.NewRaw(`SELECT error_message FROM jobs WHERE id = ?`, jobID).Scan(ctx, &errMsg); err != nil {
@@ -2685,7 +2473,9 @@ func TestEmitsSyncDiffWhenChangesExist(t *testing.T) {
 	}
 
 	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	// sync.diff event must have been emitted.
 	var diffCount int
@@ -2725,7 +2515,9 @@ func TestNoSyncDiffWhenNoChanges(t *testing.T) {
 	// No changes rows inserted.
 
 	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	// No sync.diff event should have been emitted.
 	var diffCount int
@@ -2795,7 +2587,9 @@ func TestDispatchSync_CredentialsError_Transition_Subscribed_EmitsAuthExpired(t 
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	if got := eventCount(t, jobID+":sync.auth_expired"); got != 1 {
 		t.Errorf("expected 1 sync.auth_expired event, got %d", got)
@@ -2820,7 +2614,9 @@ func TestDispatchSync_CredentialsError_Transition_Unsubscribed_EmitsSyncFailed(t
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	if got := eventCount(t, jobID+":sync.failed"); got != 1 {
 		t.Fatalf("expected 1 fallback sync.failed event, got %d", got)
@@ -2851,7 +2647,9 @@ func TestDispatchSync_CredentialsError_Repeat_EmitsNothing(t *testing.T) {
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	if got := eventCount(t, jobID+":sync.auth_expired"); got != 0 {
 		t.Errorf("expected 0 sync.auth_expired events on repeat, got %d", got)

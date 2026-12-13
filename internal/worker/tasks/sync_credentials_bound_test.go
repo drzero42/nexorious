@@ -2,13 +2,11 @@ package tasks_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -88,7 +86,9 @@ func TestDispatchSync_BoundCredentialsError_SparesReconnectedSignIn(t *testing.T
 			if (err != nil) != tc.flagFails {
 				t.Fatalf("Work error = %v", err)
 			}
-			runSyncEffects(t, w.LC)
+			if err := runEffects(t, w.LC); err != nil {
+				t.Fatalf("effects: %v", err)
+			}
 			flag, stored, status, events := boundSyncOutcome(t, userID, jobID, "gog")
 			if flag != tc.wantFlag {
 				t.Errorf("credentials_error = %v, want %v", flag, tc.wantFlag)
@@ -135,7 +135,9 @@ func TestDispatchSync_FactoryCredentialsError_SparesSignInConnectedMeanwhile(t *
 			if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			runSyncEffects(t, w.LC)
+			if err := runEffects(t, w.LC); err != nil {
+				t.Fatalf("effects: %v", err)
+			}
 			flag, stored, status, events := boundSyncOutcome(t, userID, jobID, "steam")
 			if flag != tc.wantFlag {
 				t.Errorf("credentials_error = %v, want %v", flag, tc.wantFlag)
@@ -229,38 +231,6 @@ func TestDispatchSync_CredentialsError_FlagSetBeforeJobFails(t *testing.T) {
 	}
 }
 
-// tryEffects runs the queued ending effects once each and returns the
-// first error; an effect that failed stays queued, as River would retry it.
-func tryEffects(t *testing.T, lc *joblifecycle.Module) error {
-	t.Helper()
-	ctx := context.Background()
-	var rows []struct {
-		ID   int64           `bun:"id"`
-		Args json.RawMessage `bun:"args"`
-	}
-	if err := testDB.NewRaw(`SELECT id, args FROM river_job WHERE kind = ? AND state = 'available' ORDER BY id`, joblifecycle.EffectsArgs{}.Kind()).Scan(ctx, &rows); err != nil {
-		t.Fatal(err)
-	}
-	var first error
-	for _, r := range rows {
-		var args joblifecycle.EffectsArgs
-		if err := json.Unmarshal(r.Args, &args); err != nil {
-			t.Fatal(err)
-		}
-		err := (&joblifecycle.EffectsWorker{Module: lc}).Work(ctx, riverJob(r.ID, 1, args))
-		if err != nil {
-			if first == nil {
-				first = err
-			}
-			continue
-		}
-		if _, err := testDB.ExecContext(ctx, `UPDATE river_job SET state = 'completed', finalized_at = now() WHERE id = ?`, r.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return first
-}
-
 // The flag commits with the failed Job; its notice is the failed effect,
 // queued in that same transaction. A notice that cannot be written is
 // retried, not lost: a flag without its notice would silence every later
@@ -291,7 +261,7 @@ func TestDispatchSync_CredentialsError_NoticeRetriedUntilWritten(t *testing.T) {
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "gog"})); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if err := tryEffects(t, w.LC); err == nil {
+	if err := runEffects(t, w.LC); err == nil {
 		t.Fatal("the effect must fail while events cannot be written")
 	}
 	flag, _, status, events := boundSyncOutcome(t, userID, jobID, "gog")
@@ -300,7 +270,7 @@ func TestDispatchSync_CredentialsError_NoticeRetriedUntilWritten(t *testing.T) {
 	}
 
 	dropTrigger()
-	if err := tryEffects(t, w.LC); err != nil {
+	if err := runEffects(t, w.LC); err != nil {
 		t.Fatalf("retried effect: %v", err)
 	}
 	if _, _, _, events := boundSyncOutcome(t, userID, jobID, "gog"); events != 1 {
@@ -330,11 +300,11 @@ func TestDispatchSync_CredentialsError_SubscriptionReadFailureRetriesNotice(t *t
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "gog"})); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if err := tryEffects(t, w.LC); err == nil {
+	if err := runEffects(t, w.LC); err == nil {
 		t.Fatal("the effect must fail while subscriptions cannot be read")
 	}
 	restore()
-	if err := tryEffects(t, w.LC); err != nil {
+	if err := runEffects(t, w.LC); err != nil {
 		t.Fatalf("retried effect: %v", err)
 	}
 	flag, _, status, events := boundSyncOutcome(t, userID, jobID, "gog")
@@ -377,7 +347,9 @@ func TestDispatchSync_CredentialsError_FlagFailureRetriesDispatch(t *testing.T) 
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "epic-games-store"})); err == nil {
 		t.Fatal("want the flag error returned to River")
 	}
-	runSyncEffects(t, w.LC)
+	if err := runEffects(t, w.LC); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	flag, _, status, events := boundSyncOutcome(t, userID, jobID, "epic-games-store")
 	if flag || events != 0 || status != "processing" {
 		t.Errorf("flag=%v events=%d status=%q, want no flag, no notice, job still processing", flag, events, status)
@@ -408,7 +380,9 @@ func TestDispatchSync_CancelledJobDoesNotFlagCredentials(t *testing.T) {
 	if err := worker.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "gog"})); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	flagged, _, status, events := boundSyncOutcome(t, userID, jobID, "gog")
 	if flagged || status != "cancelled" || events != 0 {
 		t.Errorf("cancelled sync left credentials_error=%v, status=%q, notices=%d; want false, cancelled, 0", flagged, status, events)

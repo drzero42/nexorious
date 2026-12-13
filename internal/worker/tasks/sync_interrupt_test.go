@@ -248,7 +248,9 @@ func TestDispatchSync_FailsAfterCancel_StaysCancelledNoNotification(t *testing.T
 	}
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(adapter), LC: lc}
 	runDispatch(t, context.Background(), w, jobID, userID)
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	if status, _ := loadJobState(t, jobID); status != models.JobStatusCancelled {
 		t.Errorf("job status: want cancelled, got %q", status)

@@ -172,7 +172,9 @@ func TestDispatchSync_FailureNotifiesOncePerOutage(t *testing.T) {
 			if err := w.Work(ctx, job); err != nil {
 				t.Fatalf("work: %v", err)
 			}
-			runSyncEffects(t, w.LC)
+			if err := runEffects(t, w.LC); err != nil {
+				t.Fatalf("effects: %v", err)
+			}
 			var status string
 			if err := testDB.NewRaw(`SELECT status FROM jobs WHERE id = ?`, jobID).Scan(ctx, &status); err != nil {
 				t.Fatalf("read job: %v", err)
@@ -259,7 +261,9 @@ func TestDispatchSync_RecoveryNotifiesOncePerOutage(t *testing.T) {
 			if err := w.Work(ctx, job); err != nil {
 				t.Fatalf("work: %v", err)
 			}
-			runSyncEffects(t, w.LC)
+			if err := runEffects(t, w.LC); err != nil {
+				t.Fatalf("effects: %v", err)
+			}
 			var jobStatus string
 			if err := testDB.NewRaw(`SELECT status FROM jobs WHERE id = ?`, jobID).Scan(ctx, &jobStatus); err != nil {
 				t.Fatalf("read job: %v", err)

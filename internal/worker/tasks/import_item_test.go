@@ -11,7 +11,6 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
-	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -173,49 +172,6 @@ func TestImportItem_PromotesToInProgressWhenPlayed(t *testing.T) {
 	}
 }
 
-// The promote-if-played guard keys off play_status = 'not_started', so a game
-// imported with an explicit status must never be clobbered, even with playtime.
-func TestImportItem_PlayedDoesNotClobberExplicitStatus(t *testing.T) {
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-	insertTestJob(t, testDB, jobID, userID, 1)
-
-	if _, err := testDB.ExecContext(ctx,
-		"INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING",
-	); err != nil {
-		t.Fatalf("insert platform: %v", err)
-	}
-
-	gameData := map[string]any{
-		"igdb_id":     int32(22011),
-		"title":       "Played Completed",
-		"play_status": "completed",
-		"platforms": []any{
-			map[string]any{
-				"platform":     "pc",
-				"hours_played": 40.0,
-			},
-		},
-	}
-	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
-
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
-	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("handler returned error: %v", err)
-	}
-
-	var ug models.UserGame
-	if err := testDB.NewSelect().Model(&ug).Where("user_id = ? AND game_id = ?", userID, int32(22011)).Scan(ctx); err != nil {
-		t.Fatalf("user_game not found: %v", err)
-	}
-	if ug.PlayStatus == nil || *ug.PlayStatus != "completed" {
-		t.Errorf("play_status = %v, want 'completed' (explicit status must survive promote)", ug.PlayStatus)
-	}
-}
-
 func TestImportItem_InvalidOwnershipCoercedToOwned(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
@@ -223,13 +179,6 @@ func TestImportItem_InvalidOwnershipCoercedToOwned(t *testing.T) {
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 	insertTestJob(t, testDB, jobID, userID, 1)
-
-	// Seed a platform so the platform row is accepted.
-	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT (name) DO NOTHING`,
-	); err != nil {
-		t.Fatalf("seed platform: %v", err)
-	}
 
 	gameData := map[string]any{
 		"igdb_id": int32(22002),
@@ -368,12 +317,6 @@ func TestImportItem_WithPlatformsAndTags(t *testing.T) {
 	)
 	if err != nil {
 		t.Fatalf("insert platform: %v", err)
-	}
-	_, err = testDB.ExecContext(ctx,
-		"INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING",
-	)
-	if err != nil {
-		t.Fatalf("insert storefront: %v", err)
 	}
 
 	gameData := map[string]any{
@@ -530,11 +473,6 @@ func TestImportItem_ReimportDedup(t *testing.T) {
 					"INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING",
 				); err != nil {
 					t.Fatalf("insert platform: %v", err)
-				}
-				if _, err := testDB.ExecContext(ctx,
-					"INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT DO NOTHING",
-				); err != nil {
-					t.Fatalf("insert storefront: %v", err)
 				}
 			},
 			childTable: "user_game_platforms",
@@ -815,8 +753,6 @@ func TestImportItem_FailedItemsYieldsCompleted(t *testing.T) {
 	}
 }
 
-// TestImportItem_TagError exercises the findOrCreateTag error path via a tag name that causes
-// the existing-tag lookup to succeed on re-import (exercising the existingTagIDs skip branch).
 // TestImportItem_StorefrontNotFound exercises the storefront-not-found warning path.
 func TestImportItem_StorefrontNotFound(t *testing.T) {
 	truncateAllTables(t)
@@ -826,13 +762,6 @@ func TestImportItem_StorefrontNotFound(t *testing.T) {
 	jobID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 	insertTestJob(t, testDB, jobID, userID, 1)
-
-	// Seed only the platform, not the storefront.
-	if _, err := testDB.ExecContext(ctx,
-		"INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC Windows') ON CONFLICT DO NOTHING",
-	); err != nil {
-		t.Fatalf("insert platform: %v", err)
-	}
 
 	gameData := map[string]any{
 		"igdb_id": int32(37001),
@@ -875,51 +804,6 @@ func TestImportItem_StorefrontNotFound(t *testing.T) {
 	}
 	if !sfNull {
 		t.Error("expected NULL storefront for unknown storefront")
-	}
-}
-
-// TestImportItem_EmitsImportCompleted verifies that processing the last item of a job
-// causes an import.completed event to be written to the events table.
-func TestImportItem_EmitsImportCompleted(t *testing.T) {
-	truncateAllTables(t)
-	notify.SetRiverClient(nil)
-	ctx := context.Background()
-
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-	insertTestJob(t, testDB, jobID, userID, 1)
-
-	gameData := map[string]any{
-		"igdb_id": int32(38001),
-		"title":   "Notify Import Game",
-	}
-	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
-
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
-	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("handler error: %v", err)
-	}
-
-	// Job must be completed first.
-	var jobStatus string
-	if err := testDB.QueryRowContext(ctx, "SELECT status FROM jobs WHERE id = ?", jobID).Scan(&jobStatus); err != nil {
-		t.Fatalf("query job status: %v", err)
-	}
-	if jobStatus != "completed" {
-		t.Fatalf("job status = %q, want completed (prerequisite for event assertion)", jobStatus)
-	}
-
-	runEffects(t, newTestLC(t))
-	dedupKey := jobID + ":" + notify.TypeImportCompleted
-	var count int
-	if err := testDB.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM events WHERE dedup_key = ?", dedupKey,
-	).Scan(&count); err != nil {
-		t.Fatalf("query events: %v", err)
-	}
-	if count != 1 {
-		t.Errorf("events count for dedup_key %q = %d, want 1", dedupKey, count)
 	}
 }
 
@@ -972,71 +856,10 @@ func TestImportItem_WritesChangeRows(t *testing.T) {
 	}
 }
 
-// TestImportItem_EmitsImportFailedWhenItemsFail verifies that when the last item
-// of a job fails (here: missing igdb_id), the job finalizes with an import.failed
-// event and no import.completed event.
-func TestImportItem_EmitsImportFailedWhenItemsFail(t *testing.T) {
-	truncateAllTables(t)
-	notify.SetRiverClient(nil)
-	ctx := context.Background()
-
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-	insertTestJob(t, testDB, jobID, userID, 1)
-
-	// Missing igdb_id forces the worker to mark the item failed (no handler error).
-	gameData := map[string]any{
-		"title": "Failing Import Game",
-	}
-	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
-
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
-	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("handler error: %v", err)
-	}
-
-	// Item must have failed.
-	var itemStatus string
-	if err := testDB.QueryRowContext(ctx, "SELECT status FROM job_items WHERE id = ?", itemID).Scan(&itemStatus); err != nil {
-		t.Fatalf("query item status: %v", err)
-	}
-	if itemStatus != string(models.JobItemStatusFailed) {
-		t.Fatalf("item status = %q, want failed (prerequisite)", itemStatus)
-	}
-
-	runEffects(t, newTestLC(t))
-	failedKey := jobID + ":" + notify.TypeImportFailed
-	var failedCount int
-	if err := testDB.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM events WHERE dedup_key = ?", failedKey,
-	).Scan(&failedCount); err != nil {
-		t.Fatalf("query failed events: %v", err)
-	}
-	if failedCount != 1 {
-		t.Errorf("events count for dedup_key %q = %d, want 1", failedKey, failedCount)
-	}
-
-	completedKey := jobID + ":" + notify.TypeImportCompleted
-	var completedCount int
-	if err := testDB.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM events WHERE dedup_key = ?", completedKey,
-	).Scan(&completedCount); err != nil {
-		t.Fatalf("query completed events: %v", err)
-	}
-	if completedCount != 0 {
-		t.Errorf("events count for dedup_key %q = %d, want 0", completedKey, completedCount)
-	}
-}
-
 func TestImportItem_AppliesWishlistAndAvailability(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
-	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT (name) DO NOTHING`); err != nil {
-		t.Fatalf("seed platform: %v", err)
-	}
 	userID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 	g := &models.Game{ID: 6001, Title: "Avail", LastUpdated: time.Now(), CreatedAt: time.Now()}
@@ -1150,7 +973,9 @@ func TestImportItem_AppliesPoolsOnCompletion(t *testing.T) {
 		}
 	}
 
-	runEffects(t, newTestLC(t))
+	if err := runEffects(t, newTestLC(t)); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	var poolName string
 	var memberCount int
 	if err := testDB.NewRaw(`SELECT name FROM pools WHERE user_id = ? AND name = 'Backlog'`, userID).Scan(ctx, &poolName); err != nil {
@@ -1170,10 +995,6 @@ func TestImportItem_BackwardCompatDefaults(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
-	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT (name) DO NOTHING`); err != nil {
-		t.Fatalf("seed platform: %v", err)
-	}
 	userID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 	g := &models.Game{ID: 8001, Title: "Legacy", LastUpdated: time.Now(), CreatedAt: time.Now()}

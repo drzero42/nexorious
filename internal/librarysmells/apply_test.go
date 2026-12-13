@@ -29,7 +29,7 @@ func TestApplyClearWishlist(t *testing.T) {
 	seedPlatform(t, flagged, "pc-windows", "steam")
 
 	check, _ := Lookup("wishlisted-yet-owned")
-	if !check.AutoFixable || check.Apply == nil {
+	if check.Apply == nil {
 		t.Fatal("wishlisted-yet-owned must be auto-fixable")
 	}
 	applied, skipped, err := check.Apply(ctx, testDB, userID, []string{flagged})
@@ -58,7 +58,7 @@ func TestApplyInProgressUntouched(t *testing.T) {
 	seedPlatform(t, flagged, "pc-windows", "steam") // 0 hours
 
 	check, _ := Lookup("in-progress-untouched")
-	if !check.AutoFixable || check.Apply == nil {
+	if check.Apply == nil {
 		t.Fatal("in-progress-untouched must be auto-fixable")
 	}
 	applied, skipped, err := check.Apply(ctx, testDB, userID, []string{flagged})

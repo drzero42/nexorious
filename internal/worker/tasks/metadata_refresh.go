@@ -2,7 +2,6 @@ package tasks
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,42 +74,36 @@ func (w *MetadataRefreshDispatchWorker) Work(ctx context.Context, job *river.Job
 	return w.dispatchScheduled(ctx, job)
 }
 
+func (w *MetadataRefreshDispatchWorker) dispatcher() refreshDispatch {
+	return refreshDispatch{action: "metadata_refresh_dispatch", db: w.DB, lc: w.LC}
+}
+
 // dispatchJob fills a Job an admin created.
 func (w *MetadataRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *river.Job[MetadataRefreshDispatchArgs]) error {
 	jobID := rj.Args.JobID
-	ctx, j, err := w.LC.StartDispatch(ctx, jobID, rj.ID)
-	if err != nil {
-		return exitOrRetry(ctx, err)
-	}
-	if !w.IGDBClient.Configured() {
-		return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", jobfailure.IGDBNotConfiguredDispatch)
-	}
-	games, err := w.selectGames(ctx)
-	if err != nil {
-		if ctx.Err() == nil && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", jobfailure.Raw(err.Error()))
+	return w.dispatcher().fill(ctx, rj.JobRow, jobID, func(ctx context.Context, j *models.Job) (refreshFill, error) {
+		if !w.IGDBClient.Configured() {
+			return refreshFill{}, dispatchRefused{jobfailure.IGDBNotConfiguredDispatch}
 		}
-		return exitOrRetry(ctx, err)
-	}
-	n := len(games)
-	err = w.LC.MarkDispatched(ctx, jobID, rj.ID, joblifecycle.Dispatched{
-		Items:      metadataItems(games, j.UserID),
-		TotalItems: &n,
-		Own: func(ctx context.Context, tx bun.Tx) error {
-			if n == 0 {
-				return nil // an empty refresh completes and tells nobody
-			}
-			return notify.EmitTx(ctx, tx, maintCompletedNotice(jobID, "metadata_refresh_dispatch", n))
-		},
+		games, err := w.selectGames(ctx)
+		if err != nil {
+			return refreshFill{}, err
+		}
+		n := len(games)
+		return refreshFill{
+			dispatched: joblifecycle.Dispatched{
+				Items:      metadataItems(games, j.UserID),
+				TotalItems: &n,
+				Own: func(ctx context.Context, tx bun.Tx) error {
+					if n == 0 {
+						return nil // an empty refresh completes and tells nobody
+					}
+					return notify.EmitTx(ctx, tx, maintCompletedNotice(jobID, "metadata_refresh_dispatch", n))
+				},
+			},
+			logAttrs: []any{"game_count", n},
+		}, nil
 	})
-	if err != nil {
-		if ctx.Err() == nil && !joblifecycle.IsRefusal(err) && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "metadata_refresh_dispatch", jobfailure.Raw(err.Error()))
-		}
-		return exitOrRetry(ctx, err)
-	}
-	slog.InfoContext(ctx, "metadata_refresh_dispatch: dispatched", "game_count", n)
-	return nil
 }
 
 // dispatchScheduled runs before any Job exists: it creates the Job with all
@@ -120,38 +113,22 @@ func (w *MetadataRefreshDispatchWorker) dispatchScheduled(ctx context.Context, r
 		slog.WarnContext(ctx, "metadata_refresh_dispatch: IGDB not configured, skipping")
 		return nil
 	}
-	var ownerID string
-	err := w.DB.NewRaw(`SELECT id FROM users WHERE is_admin = true ORDER BY created_at LIMIT 1`).Scan(ctx, &ownerID)
-	if errors.Is(err, sql.ErrNoRows) {
-		slog.WarnContext(ctx, "metadata_refresh_dispatch: no admin user found, skipping")
-		return nil
-	}
-	if err != nil {
-		return maintDispatchError(ctx, w.DB, rj.JobRow, "metadata_refresh_dispatch", fmt.Errorf("query admin user: %w", err))
+	d := w.dispatcher()
+	ownerID, err := d.firstAdmin(ctx, rj.JobRow)
+	if ownerID == "" {
+		return err
 	}
 	games, err := w.selectGames(ctx)
 	if err != nil {
-		return maintDispatchError(ctx, w.DB, rj.JobRow, "metadata_refresh_dispatch", err)
-	}
-	if len(games) == 0 {
-		return nil
+		return d.fail(ctx, rj.JobRow, err)
 	}
 	jobID := uuid.NewString()
-	c, err := w.LC.CreateWithItems(ctx, joblifecycle.NewJob{
+	return d.create(ctx, rj.JobRow, joblifecycle.NewJob{
 		ID: jobID, UserID: ownerID, JobType: models.JobTypeMetadataRefresh, Source: models.JobSourceSystem,
-		Priority: models.JobPriorityLow, TotalItems: len(games),
+		Priority: models.JobPriorityLow,
 	}, metadataItems(games, ownerID), func(ctx context.Context, tx bun.Tx) error {
 		return notify.EmitTx(ctx, tx, maintCompletedNotice(jobID, "metadata_refresh_dispatch", len(games)))
-	})
-	if err != nil {
-		return maintDispatchError(ctx, w.DB, rj.JobRow, "metadata_refresh_dispatch", err)
-	}
-	if !c.Created {
-		slog.InfoContext(ctx, "metadata_refresh_dispatch: job already active, skipping", "existing_job_id", c.JobID)
-		return nil
-	}
-	slog.InfoContext(logging.WithJobID(ctx, jobID), "metadata_refresh_dispatch: job created", "game_count", len(games))
-	return nil
+	}, "game_count", len(games))
 }
 
 type refreshGame struct {
