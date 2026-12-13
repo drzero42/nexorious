@@ -70,9 +70,9 @@ func TestEpicAdapter_SavesOnlyChangedCacheFiles(t *testing.T) {
 	fake := &fakeEpicClient{
 		configured:      true,
 		captureSnapshot: listed,
-		libraryBatches: [][]ExternalGameEntry{{{
+		library: []ExternalGameEntry{{
 			ExternalID: "achv", Namespace: "ns", AchievementsTotal: new(3), achievementDefs: true,
-		}}},
+		}},
 	}
 	fake.unlocked = func(string, string) (*int, error) {
 		// The achievements run rewrites one file.
@@ -124,9 +124,9 @@ func TestEpicAdapter_RetriesFailedCacheSave(t *testing.T) {
 	fake := &fakeEpicClient{
 		configured:      true,
 		captureSnapshot: map[string]string{"user.json": refreshed()["user.json"], "metadata/A.json": "a"},
-		libraryBatches: [][]ExternalGameEntry{{{
+		library: []ExternalGameEntry{{
 			ExternalID: "achv", Namespace: "ns", AchievementsTotal: new(3), achievementDefs: true,
-		}}},
+		}},
 	}
 	var saves []CacheChanges
 	fail := true

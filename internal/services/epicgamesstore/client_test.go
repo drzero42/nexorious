@@ -525,18 +525,14 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	epictest.Install(t, epicAccount)
 
 	t.Run("library", func(t *testing.T) {
-		var got []ExternalGameEntry
-		err := fakeSession(t, epictest.TokenGood).GetLibrary(context.Background(), func(b []ExternalGameEntry) error {
-			got = append(got, b...)
-			return nil
-		})
+		got, err := fakeSession(t, epictest.TokenGood).GetLibrary(context.Background())
 		if err != nil || len(got) != 1 || got[0].ExternalID != epictest.LibraryAppName {
 			t.Fatalf("err = %v, entries = %v; want the fake's one game", err, got)
 		}
 	})
 
 	t.Run("refused sign-in", func(t *testing.T) {
-		err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background(), noEntries)
+		_, err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background())
 		if !errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want %v", err, ErrAuthFailed)
 		}
@@ -544,7 +540,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 
 	for _, token := range []string{epictest.TokenCrash, "no-such-token"} {
 		t.Run("crash "+token, func(t *testing.T) {
-			err := fakeSession(t, token).GetLibrary(context.Background(), noEntries)
+			_, err := fakeSession(t, token).GetLibrary(context.Background())
 			if err == nil || errors.Is(err, ErrAuthFailed) {
 				t.Fatalf("err = %v, want a plain failure", err)
 			}
@@ -554,7 +550,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	t.Run("legendary missing", func(t *testing.T) {
 		s := fakeSession(t, epictest.TokenRefused)
 		t.Setenv("PATH", t.TempDir())
-		err := s.GetLibrary(context.Background(), noEntries)
+		_, err := s.GetLibrary(context.Background())
 		if err == nil || errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}
@@ -563,7 +559,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	t.Run("context cancelled before the run", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx, noEntries)
+		_, err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx)
 		if err == nil || errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}

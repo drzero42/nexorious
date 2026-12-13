@@ -264,12 +264,7 @@ func library(n int) []fakeAsset {
 
 func listAll(t *testing.T, s *session) ([]ExternalGameEntry, error) {
 	t.Helper()
-	var got []ExternalGameEntry
-	err := s.GetLibrary(context.Background(), func(b []ExternalGameEntry) error {
-		got = append(got, b...)
-		return nil
-	})
-	return got, err
+	return s.GetLibrary(context.Background())
 }
 
 // assertNoPlaceholders fails when the session's files hold anything the

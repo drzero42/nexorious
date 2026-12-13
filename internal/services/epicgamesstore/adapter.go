@@ -23,7 +23,7 @@ type clientInterface interface {
 // librarySession is one sync's private legendary config directory.
 type librarySession interface {
 	RestoreSnapshot(snapshot map[string]string) error
-	GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error
+	GetLibrary(ctx context.Context) ([]ExternalGameEntry, error)
 	FetchUnlocked(ctx context.Context, namespace, appName string) (*int, error)
 	CaptureSnapshot() (map[string]string, error)
 	Close() error
@@ -119,11 +119,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 	a.saved = hashCache(a.cache.Files)
 	a.cache.Files = nil // restored; only the hashes are needed from here
 
-	var entries []ExternalGameEntry
-	fetchErr := sess.GetLibrary(ctx, func(batch []ExternalGameEntry) error {
-		entries = append(entries, batch...)
-		return nil
-	})
+	entries, fetchErr := sess.GetLibrary(ctx)
 
 	// Capture and store the updated snapshot regardless of the fetch error,
 	// unless the session still holds placeholder metadata (GetLibrary logged

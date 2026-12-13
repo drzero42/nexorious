@@ -215,28 +215,24 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (*EpicAccoun
 }
 
 // GetLibrary lists the library with legendary (listLibrary: one or more runs
-// of `legendary list --json`), parses the output, skips DLC entries, and
-// streams results to onBatch. The caller is responsible for restoring the
+// of `legendary list --json`), parses the output and returns it without DLC
+// entries. The caller is responsible for restoring the
 // sign-in and metadata cache before calling this method and capturing them
 // afterward, and must not store the capture when the error is
 // errSnapshotTainted.
-func (s *session) GetLibrary(ctx context.Context, onBatch func([]ExternalGameEntry) error) error {
+func (s *session) GetLibrary(ctx context.Context) ([]ExternalGameEntry, error) {
 	out, err := s.listLibrary(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	entries, err := parseLegendaryList(out)
 	if err != nil {
-		return fmt.Errorf("epic: parse legendary list output: %w", err)
+		return nil, fmt.Errorf("epic: parse legendary list output: %w", err)
 	}
 
 	slog.InfoContext(ctx, "epic: library parsed", "after_dlc_filter", len(entries))
-
-	if len(entries) == 0 {
-		return nil
-	}
-	return onBatch(entries)
+	return entries, nil
 }
 
 // parseLegendaryList parses `legendary list --json` output into owned-game
