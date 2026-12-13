@@ -416,40 +416,6 @@ func TestDeleteJob_AnotherUsersJobReturns404(t *testing.T) {
 	}
 }
 
-// ─── TestJobsSummary ──────────────────────────────────────────────────────────
-
-func TestJobsSummary(t *testing.T) {
-	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-
-	userID, token := setupTagUser(t, testDB, e, "jobs-summary")
-
-	insertJob(t, testDB, "job-sum-1", userID, "sync", "steam", "processing")
-	insertJob(t, testDB, "job-sum-2", userID, "import", "csv", "pending")
-	insertJob(t, testDB, "job-sum-3", userID, "sync", "playstation-store", "failed")
-	insertJob(t, testDB, "job-sum-4", userID, "import", "steam", "completed")
-
-	rec := getAuth(t, e, "/api/jobs/summary", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-
-	running := resp["running"].(float64)
-	failed := resp["failed"].(float64)
-
-	if running != 2 {
-		t.Fatalf("expected running=2, got %v", running)
-	}
-	if failed != 1 {
-		t.Fatalf("expected failed=1, got %v", failed)
-	}
-}
-
 // ─── TestPendingReviewCount ───────────────────────────────────────────────────
 
 func TestPendingReviewCount_Empty(t *testing.T) {

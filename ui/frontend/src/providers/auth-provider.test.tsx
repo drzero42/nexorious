@@ -6,7 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { server } from '@/test/mocks/server';
 import { localStorageMock, sessionStorageMock } from '@/test/setup';
 import { settingsKey, useSettings } from '@/hooks/use-settings';
-import { gameKeys, useUserGameGenres } from '@/hooks/use-games';
+import { gameKeys, useFilterOptions } from '@/hooks/use-games';
 import { AuthProvider, useAuth } from './auth-provider';
 
 // One navigate for the whole provider, so a test can make it fail.
@@ -70,11 +70,11 @@ function SignedInData() {
 
 function UserDataProbe() {
   const { data: settings } = useSettings();
-  const { data: genres } = useUserGameGenres();
+  const { data: filterOptions } = useFilterOptions();
   return (
     <>
       <div data-testid="deal-region">{settings?.dealRegion ?? 'none'}</div>
-      <div data-testid="genres">{genres?.join(',') ?? 'none'}</div>
+      <div data-testid="genres">{filterOptions?.genres.join(',') ?? 'none'}</div>
     </>
   );
 }
@@ -425,8 +425,13 @@ describe('AuthProvider', () => {
             language: 'en',
           }),
         ),
-        http.get(`${API_URL}/user-games/genres`, () =>
-          HttpResponse.json({ genres: current.genres }),
+        http.get(`${API_URL}/user-games/filter-options`, () =>
+          HttpResponse.json({
+            genres: current.genres,
+            game_modes: [],
+            themes: [],
+            player_perspectives: [],
+          }),
         ),
         http.post(`${API_URL}/auth/login`, () => HttpResponse.json(current.user)),
         http.post(`${API_URL}/auth/logout`, () => HttpResponse.json({})),

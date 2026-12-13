@@ -57,20 +57,6 @@ func TestAddPlatform_InvalidPlatformSlug(t *testing.T) {
 	}
 }
 
-func TestAddPlatformBulk_InvalidPlatformSlug(t *testing.T) {
-	truncateAllTables(t)
-	u := seedUser(t)
-	ugID := seedUserGame(t, u, 1103)
-
-	_, err := AddPlatformBulk(context.Background(), testDB, BulkAddPlatformParams{
-		UserID: u, UserGameIDs: []string{ugID},
-		Platform: PlatformInput{Platform: strptr("PS5")},
-	})
-	if !errors.Is(err, ErrUnprocessable) {
-		t.Fatalf("expected ErrUnprocessable, got %v", err)
-	}
-}
-
 func TestMoveToLibrary_InvalidPlatformSlug(t *testing.T) {
 	truncateAllTables(t)
 	u := seedUser(t)
@@ -134,11 +120,6 @@ func TestAddPaths_EmptySlugs(t *testing.T) {
 		"AddPlatform": func(t *testing.T, u string, in PlatformInput) (string, error) {
 			ugID := seedUserGame(t, u, gameID)
 			_, err := AddPlatform(ctx, testDB, AddPlatformParams{UserID: u, UserGameID: ugID, Platform: in})
-			return ugID, err
-		},
-		"AddPlatformBulk": func(t *testing.T, u string, in PlatformInput) (string, error) {
-			ugID := seedUserGame(t, u, gameID)
-			_, err := AddPlatformBulk(ctx, testDB, BulkAddPlatformParams{UserID: u, UserGameIDs: []string{ugID}, Platform: in})
 			return ugID, err
 		},
 		"MoveToLibrary": func(t *testing.T, u string, in PlatformInput) (string, error) {

@@ -186,52 +186,6 @@ func (h *PlatformsHandler) HandlePlatformStorefronts(c *echo.Context) error {
 	return c.JSON(http.StatusOK, resp)
 }
 
-// defaultStorefrontResponse is the response for GET /api/platforms/:platform/default-storefront.
-type defaultStorefrontResponse struct {
-	Platform            string              `json:"platform"`
-	PlatformDisplayName string              `json:"platform_display_name"`
-	DefaultStorefront   *storefrontResponse `json:"default_storefront"`
-}
-
-// HandleDefaultStorefront handles GET /api/platforms/:platform/default-storefront.
-func (h *PlatformsHandler) HandleDefaultStorefront(c *echo.Context) error {
-	name := c.Param("platform")
-
-	var platform models.Platform
-	err := h.db.NewSelect().
-		Model(&platform).
-		Where("\"platform\".name = ?", name).
-		Scan(c.Request().Context())
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return apierror.New(apierror.PlatformNotFound)
-		}
-		return dbError(c.Request().Context(), "platforms: get platform", err)
-	}
-
-	resp := defaultStorefrontResponse{
-		Platform:            platform.Name,
-		PlatformDisplayName: platform.DisplayName,
-	}
-
-	if platform.DefaultStorefront != nil {
-		var sf models.Storefront
-		err = h.db.NewSelect().
-			Model(&sf).
-			Where("\"storefront\".name = ?", *platform.DefaultStorefront).
-			Scan(c.Request().Context())
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return dbError(c.Request().Context(), "platforms: get default storefront", err)
-		}
-		if err == nil {
-			sfResp := toStorefrontResponse(sf)
-			resp.DefaultStorefront = &sfResp
-		}
-	}
-
-	return c.JSON(http.StatusOK, resp)
-}
-
 // HandleListStorefronts handles GET /api/platforms/storefronts.
 // Returns all storefronts ordered by display_name.
 func (h *PlatformsHandler) HandleListStorefronts(c *echo.Context) error {

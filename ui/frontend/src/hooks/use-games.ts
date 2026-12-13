@@ -21,7 +21,6 @@ export const gameKeys = {
   detail: (id: string) => [...gameKeys.details(), id] as const,
   stats: () => [...gameKeys.all, 'stats'] as const,
   filterOptions: () => [...gameKeys.all, 'filterOptions'] as const,
-  genres: () => [...gameKeys.all, 'genres'] as const,
   active: () => [...gameKeys.all, 'active'] as const,
   igdbSearch: (query: string) => ['igdbSearch', query] as const,
   igdbById: (id: number) => ['igdbById', id] as const,
@@ -84,14 +83,6 @@ export function useCollectionStats() {
   return useQuery({
     queryKey: gameKeys.stats(),
     queryFn: () => gamesApi.getCollectionStats(),
-  });
-}
-
-export function useUserGameGenres() {
-  return useQuery<string[], Error>({
-    queryKey: gameKeys.genres(),
-    queryFn: () => gamesApi.getUserGameGenres(),
-    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 }
 

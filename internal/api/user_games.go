@@ -813,75 +813,6 @@ func (h *UserGamesHandler) HandleBulkDelete(c *echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]any{"deleted": deleted})
 }
 
-type bulkAddPlatformsRequest struct {
-	UserGameIDs []string `json:"user_game_ids"`
-	Platform    string   `json:"platform"`
-	Storefront  string   `json:"storefront"`
-}
-
-func (h *UserGamesHandler) HandleBulkAddPlatforms(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
-
-	var req bulkAddPlatformsRequest
-	if err := c.Bind(&req); err != nil {
-		return apierror.New(apierror.InvalidRequestBody)
-	}
-	if len(req.UserGameIDs) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids is required")
-	}
-
-	ctx := c.Request().Context()
-	added, err := usergame.AddPlatformBulk(context.WithoutCancel(ctx), h.db, usergame.BulkAddPlatformParams{
-		UserID:      userID,
-		UserGameIDs: req.UserGameIDs,
-		Platform: usergame.PlatformInput{
-			Platform:   &req.Platform,
-			Storefront: &req.Storefront,
-		},
-	})
-	if err != nil {
-		return h.httpError(c, err)
-	}
-
-	return c.JSON(http.StatusOK, map[string]int{"added": added})
-}
-
-type bulkRemovePlatformsRequest struct {
-	UserGameIDs []string `json:"user_game_ids"`
-	Platform    string   `json:"platform"`
-	Storefront  string   `json:"storefront"`
-}
-
-func (h *UserGamesHandler) HandleBulkRemovePlatforms(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
-
-	var req bulkRemovePlatformsRequest
-	if err := c.Bind(&req); err != nil {
-		return apierror.New(apierror.InvalidRequestBody)
-	}
-	if len(req.UserGameIDs) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids is required")
-	}
-
-	ctx := context.WithoutCancel(c.Request().Context())
-	removed, err := usergame.RemovePlatformBulk(ctx, h.db, usergame.BulkRemovePlatformParams{
-		UserID:      userID,
-		UserGameIDs: req.UserGameIDs,
-		Platform:    req.Platform,
-		Storefront:  req.Storefront,
-	})
-	if err != nil {
-		return h.httpError(c, err)
-	}
-	return c.JSON(http.StatusOK, map[string]int{"removed": removed})
-}
-
 // verifyUserGameOwnership checks that userGameID belongs to userID.
 // Returns sql.ErrNoRows if not found or not owned.
 func (h *UserGamesHandler) verifyUserGameOwnership(ctx context.Context, userGameID, userID string) error {
@@ -1231,11 +1162,6 @@ type UserGameIDsResponse struct {
 	IDs []string `json:"ids"`
 }
 
-// GenresResponse is the response for GET /api/user-games/genres.
-type GenresResponse struct {
-	Genres []string `json:"genres"`
-}
-
 // FilterOptionsResponse is the response for GET /api/user-games/filter-options.
 type FilterOptionsResponse struct {
 	Genres             []string `json:"genres"`
@@ -1459,35 +1385,6 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, UserGameIDsResponse{IDs: ids})
-}
-
-// HandleListGenres handles GET /api/user-games/genres.
-func (h *UserGamesHandler) HandleListGenres(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
-
-	ctx := c.Request().Context()
-
-	var rawGenres []string
-	err := h.db.NewSelect().
-		TableExpr("games AS g").
-		Join("JOIN user_games AS ug ON g.id = ug.game_id").
-		ColumnExpr("g.genre").
-		Where("ug.user_id = ?", userID).
-		Where("g.genre IS NOT NULL").
-		Scan(ctx, &rawGenres)
-	if err != nil {
-		return dbError(ctx, "list genres: query", err)
-	}
-
-	set := make(map[string]bool)
-	for _, raw := range rawGenres {
-		splitAndCollectStr(raw, set)
-	}
-
-	return c.JSON(http.StatusOK, GenresResponse{Genres: sortedKeys(set)})
 }
 
 // HandleFilterOptions handles GET /api/user-games/filter-options.

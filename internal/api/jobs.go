@@ -247,33 +247,6 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	})
 }
 
-// HandleJobsSummary handles GET /api/jobs/summary.
-func (h *JobsHandler) HandleJobsSummary(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
-
-	var result struct {
-		Running int `bun:"running" json:"running"`
-		Failed  int `bun:"failed" json:"failed"`
-	}
-	err := h.db.NewRaw(`
-		SELECT
-			COUNT(*) FILTER (WHERE status IN (?)) AS running,
-			COUNT(*) FILTER (WHERE status = ?) AS failed
-		FROM jobs
-		WHERE user_id = ?`,
-		bun.List(models.ActiveJobStatuses()), models.JobStatusFailed,
-		userID,
-	).Scan(c.Request().Context(), &result)
-	if err != nil {
-		return dbError(c.Request().Context(), "jobs: get job summary", err)
-	}
-
-	return c.JSON(http.StatusOK, result)
-}
-
 // HandlePendingReviewCount handles GET /api/jobs/pending-review-count.
 func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)

@@ -4,7 +4,6 @@ export {
   useUserGames,
   useUserGame,
   useUserGameIds,
-  useUserGameGenres,
   useFilterOptions,
   useSearchIGDB,
   useCollectionStats,

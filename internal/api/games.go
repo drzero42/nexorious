@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v5"
@@ -19,7 +18,6 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/dbutil"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -39,15 +37,6 @@ type GamesHandler struct {
 // NewGamesHandler creates a GamesHandler.
 func NewGamesHandler(db *bun.DB, igdbClient *igdb.Client, cfg *config.Config, riverClient *river.Client[pgx.Tx], lc *joblifecycle.Module) *GamesHandler {
 	return &GamesHandler{db: db, igdb: igdbClient, cfg: cfg, riverClient: riverClient, lc: lc}
-}
-
-// GameListResponse is the paginated response for game listings.
-type GameListResponse struct {
-	Games   []models.Game `json:"games"`
-	Total   int           `json:"total"`
-	Page    int           `json:"page"`
-	PerPage int           `json:"per_page"`
-	Pages   int           `json:"pages"`
 }
 
 // IGDBGameCandidate is the response shape for IGDB search results.
@@ -92,122 +81,6 @@ type IGDBSearchRequest struct {
 // whether to download the cover.
 type IGDBImportRequest struct {
 	IgdbID int `json:"igdb_id"`
-}
-
-// allowedSortFields is the whitelist of sortable columns.
-var allowedSortFields = map[string]bool{
-	"title":          true,
-	"release_date":   true,
-	"created_at":     true,
-	"rating_average": true,
-}
-
-// HandleListGames handles GET /api/games.
-func (h *GamesHandler) HandleListGames(c *echo.Context) error {
-	page, _ := strconv.Atoi(c.QueryParam("page")) //nolint:errcheck // invalid/empty query param clamped to default below
-	if page < 1 {
-		page = 1
-	}
-	perPage, _ := strconv.Atoi(c.QueryParam("per_page")) //nolint:errcheck // invalid/empty query param clamped to default below
-	if perPage < 1 || perPage > 100 {
-		perPage = 20
-	}
-
-	q := c.QueryParam("q")
-	genre := c.QueryParam("genre")
-	developer := c.QueryParam("developer")
-	publisher := c.QueryParam("publisher")
-	releaseYearStr := c.QueryParam("release_year")
-	sortBy := c.QueryParam("sort_by")
-	sortOrder := c.QueryParam("sort_order")
-
-	if sortBy == "" {
-		sortBy = "title"
-	}
-	if !allowedSortFields[sortBy] {
-		return c.JSON(http.StatusBadRequest, map[string]string{
-			"error": "invalid sort_by field: " + sortBy,
-		})
-	}
-	if sortOrder == "" {
-		sortOrder = "asc"
-	}
-	if sortOrder != "asc" && sortOrder != "desc" {
-		return c.JSON(http.StatusBadRequest, map[string]string{
-			"error": "sort_order must be 'asc' or 'desc'",
-		})
-	}
-
-	ctx := c.Request().Context()
-	query := h.db.NewSelect().Model((*models.Game)(nil))
-
-	if q != "" {
-		likeQ := dbutil.LikeContains(q)
-		query = query.Where("title ILIKE ? OR description ILIKE ?", likeQ, likeQ)
-	}
-	if genre != "" {
-		query = query.Where("genre ILIKE ?", dbutil.LikeContains(genre))
-	}
-	if developer != "" {
-		query = query.Where("developer ILIKE ?", dbutil.LikeContains(developer))
-	}
-	if publisher != "" {
-		query = query.Where("publisher ILIKE ?", dbutil.LikeContains(publisher))
-	}
-	if releaseYearStr != "" {
-		if year, err := strconv.Atoi(releaseYearStr); err == nil {
-			query = query.Where("EXTRACT(year FROM release_date) = ?", year)
-		}
-	}
-
-	total, err := query.Count(ctx)
-	if err != nil {
-		logDBError(ctx, "games: count failed", err)
-		return apierror.New(apierror.DatabaseError).InErrorField()
-	}
-
-	// Every sort column can tie (and release_date/rating_average are nullable),
-	// so end on the unique id or offset paging repeats and drops rows.
-	dir := strings.ToUpper(sortOrder)
-	orderExpr := sortBy + " " + dir + ", id " + dir
-	offset := (page - 1) * perPage
-
-	var games []models.Game
-	err = query.OrderExpr(orderExpr).Offset(int64(offset)).Limit(int64(perPage)).Scan(ctx, &games)
-	if err != nil {
-		logDBError(ctx, "games: list failed", err)
-		return apierror.New(apierror.DatabaseError).InErrorField()
-	}
-	if games == nil {
-		games = []models.Game{}
-	}
-
-	pages := (int(total) + perPage - 1) / perPage
-
-	return c.JSON(http.StatusOK, GameListResponse{
-		Games:   games,
-		Total:   int(total),
-		Page:    page,
-		PerPage: perPage,
-		Pages:   pages,
-	})
-}
-
-// HandleGetGame handles GET /api/games/:id.
-func (h *GamesHandler) HandleGetGame(c *echo.Context) error {
-	idStr := c.Param("id")
-	id, err := strconv.Atoi(idStr)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid game ID"})
-	}
-
-	var game models.Game
-	err = h.db.NewSelect().Model(&game).Where("id = ?", id).Scan(c.Request().Context())
-	if err != nil {
-		return apierror.New(apierror.CatalogGameNotFound).InErrorField()
-	}
-
-	return c.JSON(http.StatusOK, game)
 }
 
 // HandleSearchIGDB handles POST /api/games/search/igdb.
