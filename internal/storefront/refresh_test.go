@@ -77,8 +77,8 @@ func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 }
 
 // A missing, undecryptable or undecodable sign-in is a credentials failure
-// for every storefront, as is a Humble Bundle sign-in of the old shape; an
-// unknown storefront is not.
+// for every storefront, and so is a Humble Bundle sign-in of the old shape
+// once the sync fetches; an unknown storefront is not.
 func TestAdapterFactory_UnusableSignIn(t *testing.T) {
 	enc := testEncrypter(t)
 	factory := NewConnections(nil, enc, Clients{}).AdapterFactory()
@@ -102,7 +102,12 @@ func TestAdapterFactory_UnusableSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := factory(context.Background(), "humble-bundle", models.UserSyncConfig{UserID: "u1", StorefrontCredentials: &oldHumble}); !errors.Is(err, storefrontadapter.ErrCredentials) {
+	// Its adapter refuses it before calling Humble.
+	humble, err := factory(context.Background(), "humble-bundle", models.UserSyncConfig{UserID: "u1", StorefrontCredentials: &oldHumble})
+	if err != nil {
+		t.Fatalf("old Humble Bundle cookie: factory err = %v", err)
+	}
+	if err := humble.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error { return nil }); !errors.Is(err, storefrontadapter.ErrCredentials) {
 		t.Errorf("old Humble Bundle cookie: err = %v, want ErrCredentials", err)
 	}
 	if _, err := factory(context.Background(), "nope", models.UserSyncConfig{StorefrontCredentials: &notJSON}); err == nil || errors.Is(err, storefrontadapter.ErrCredentials) {
