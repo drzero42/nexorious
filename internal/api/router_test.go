@@ -780,28 +780,27 @@ func TestDBVersionUnsupported_Gate(t *testing.T) {
 }
 
 // The endpoints left over from the Python port that no client called were
-// removed (#1823). A signed-in request to each must not reach a handler.
+// removed (#1823). A request to one of them could still answer 404 from a
+// live /:id route, so check the route table rather than the response.
 func TestRemovedEndpointsAreNotRegistered(t *testing.T) {
-	truncateAllTables(t)
-	e := newTestEcho(t, testDB, testCfg())
-	insertAuthTestUser(t, testDB, "u-removed-routes", "removedroutes", "pass123", true, false)
-	token := loginAndGetToken(t, e, "removedroutes", "pass123")
+	e := api.New(testEncrypter, testCfg(), migrate.NewMigratorForTest(migrate.AppStateReady), testDB, "", nil, nil, "dev", "unknown", nil)
 
-	for _, rt := range []struct{ method, path string }{
-		{http.MethodGet, "/api/games"},
-		{http.MethodGet, "/api/games/1"},
-		{http.MethodGet, "/api/user-games/genres"},
-		{http.MethodGet, "/api/platforms/pc-windows/default-storefront"},
-		{http.MethodGet, "/api/jobs/summary"},
-		{http.MethodPost, "/api/user-games/bulk-add-platforms"},
-		{http.MethodDelete, "/api/user-games/bulk-remove-platforms"},
-	} {
-		req := httptest.NewRequest(rt.method, rt.path, nil)
-		req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
-		rec := httptest.NewRecorder()
-		e.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
-			t.Errorf("%s %s: got %d, want 404 or 405: %s", rt.method, rt.path, rec.Code, rec.Body.String())
+	removed := map[string]bool{
+		http.MethodGet + " /api/games":                                  true,
+		http.MethodGet + " /api/games/:id":                              true,
+		http.MethodGet + " /api/user-games/genres":                      true,
+		http.MethodGet + " /api/platforms/:platform/default-storefront": true,
+		http.MethodGet + " /api/jobs/summary":                           true,
+		http.MethodPost + " /api/user-games/bulk-add-platforms":         true,
+		http.MethodDelete + " /api/user-games/bulk-remove-platforms":    true,
+	}
+	routes := e.Router().Routes()
+	if len(routes) == 0 {
+		t.Fatal("router has no routes")
+	}
+	for _, r := range routes {
+		if removed[r.Method+" "+r.Path] {
+			t.Errorf("%s %s is still registered", r.Method, r.Path)
 		}
 	}
 }

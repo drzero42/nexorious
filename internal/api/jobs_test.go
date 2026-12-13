@@ -416,8 +416,6 @@ func TestDeleteJob_AnotherUsersJobReturns404(t *testing.T) {
 	}
 }
 
-// ─── TestJobsSummary ──────────────────────────────────────────────────────────
-
 // ─── TestPendingReviewCount ───────────────────────────────────────────────────
 
 func TestPendingReviewCount_Empty(t *testing.T) {
