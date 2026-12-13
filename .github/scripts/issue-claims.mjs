@@ -32,7 +32,9 @@ export const NOTICE_DAYS = 7;
 const EXEMPT_LABELS = ['epic'];
 
 const reminderMarker = (login) => `<!-- issue-claim-reminder @${login} -->`;
-const CONFLICT_MARKER = '<!-- issue-claim-conflict -->';
+// Finds the bot's one comment on a PR. It predates the notes beyond the
+// conflict warning; the text stays so existing comments are still found.
+export const PR_NOTE_MARKER = '<!-- issue-claim-conflict -->';
 
 // The command in a comment: its first non-blank line must be exactly
 // `/assign` or `/unassign`, optionally followed by one `@user` (for a
@@ -138,14 +140,15 @@ export function prCommentBody({ author, notes, hasExisting, link }) {
   }
   if (notes.notClaimed.length > 0) {
     sections.push(
-      `**Not claimed.** Comment \`/assign\` on ${notes.notClaimed.map((i) => `#${i.number}`).join(', ')} so it shows as yours.`,
+      `**Not claimed.** Comment \`/assign\` on ${notes.notClaimed.map((i) => `#${i.number}`).join(', ')} ` +
+        `so ${notes.notClaimed.length > 1 ? 'they show' : 'it shows'} as yours.`,
     );
   }
   if (sections.length === 0) {
-    return hasExisting ? `${CONFLICT_MARKER}\nThere's nothing to flag about this PR's linked issues any more.` : null;
+    return hasExisting ? `${PR_NOTE_MARKER}\nThere's nothing to flag about this PR's linked issues any more.` : null;
   }
   return (
-    `${CONFLICT_MARKER}\n@${author} thanks for the PR! A few notes about the issues it links:\n\n` +
+    `${PR_NOTE_MARKER}\n@${author} thanks for the PR! A few notes about the issues it links:\n\n` +
     `${sections.join('\n\n')}\n\n([how claims work](${link}))`
   );
 }
@@ -155,14 +158,14 @@ export function prCommentBody({ author, notes, hasExisting, link }) {
 // optional colon, one keyword per issue (`Part of #12, #13` links only #12),
 // and only a same-repo `#N` (an `owner/repo#N` reference is ignored).
 export function partOfLinks(body) {
-  const found = [...(body ?? '').matchAll(/\bpart of:?\s+#(\d+)(?![\w/])/gi)].map((m) => Number(m[1]));
+  const found = [...(body ?? '').matchAll(/\bpart\s+of:?\s+#(\d+)(?![\w/])/gi)].map((m) => Number(m[1]));
   return [...new Set(found)];
 }
 
 // The issues the given open PRs (drafts included) link with `Part of #N`.
 // GitHub's closing references can't see these links, so the expiry reads them
 // from the PR descriptions.
-export function issuesLinkedByOpenPRs(prs) {
+export function partOfLinksOfOpenPRs(prs) {
   return new Set(prs.flatMap((p) => partOfLinks(p.body)));
 }
 
@@ -320,7 +323,7 @@ async function expireClaims() {
   const issues = (await ghAll(`/repos/${repo()}/issues?state=open&assignee=*`)).filter(
     (i) => !i.pull_request && !i.labels.some((l) => EXEMPT_LABELS.includes(l.name)),
   );
-  const partOf = issuesLinkedByOpenPRs(await ghAll(`/repos/${repo()}/pulls?state=open`));
+  const partOf = partOfLinksOfOpenPRs(await ghAll(`/repos/${repo()}/pulls?state=open`));
   for (const issue of issues) {
     const holders = issue.assignees.filter((a) => a.type !== 'Bot').map((a) => a.login);
     if (holders.length === 0) continue;
@@ -396,7 +399,7 @@ async function checkPR() {
   const notes = prNotes({ author, authorCanWrite, issues });
 
   const existing = (await ghAll(`/repos/${repo()}/issues/${number}/comments`)).find(
-    (c) => c.user?.type === 'Bot' && (c.body ?? '').includes(CONFLICT_MARKER),
+    (c) => c.user?.type === 'Bot' && (c.body ?? '').includes(PR_NOTE_MARKER),
   );
   const body = prCommentBody({ author, notes, hasExisting: Boolean(existing), link: contributing() });
   if (!body) return;

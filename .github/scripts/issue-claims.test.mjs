@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   NOTICE_DAYS,
+  PR_NOTE_MARKER,
   RELEASE_AFTER_DAYS,
   REMIND_AFTER_DAYS,
   claimDecision,
   claimStart,
-  issuesLinkedByOpenPRs,
+  partOfLinksOfOpenPRs,
   conflicts,
   parseCommand,
   partOfLinks,
@@ -112,6 +113,7 @@ test('a PR conflicts only with issues claimed by someone other than its author',
 
 test('Part of links are case-insensitive, one keyword per issue, same-repo only', () => {
   assert.deepEqual(partOfLinks('Part of #12'), [12]);
+  assert.deepEqual(partOfLinks('Part  of\t#3'), [3]);
   assert.deepEqual(partOfLinks('Some work.\n\nPART OF #7 and part of: #8'), [7, 8]);
   assert.deepEqual(partOfLinks('Part of #12, part of #13'), [12, 13]);
   assert.deepEqual(partOfLinks('Part of #12, #13'), [12]);
@@ -155,7 +157,7 @@ test('an author with write access only gets the claimed-by-someone-else note', (
   assert.deepEqual(notes.notClaimed, []);
 });
 
-const MARKER = '<!-- issue-claim-conflict -->';
+const MARKER = PR_NOTE_MARKER;
 const none = { claimed: [], notReady: [], notClaimed: [] };
 
 test('one PR comment carries a section per note that applies, listing its issues', () => {
@@ -169,7 +171,7 @@ test('one PR comment carries a section per note that applies, listing its issues
   const notReady = body.indexOf('#12');
   const notClaimed = body.indexOf('#13');
   assert.ok(notReady > 0 && notClaimed > notReady, body);
-  assert.match(body, /#14/);
+  assert.match(body, /#13, #14 so they show as yours/);
   assert.match(body, /\/assign/);
   assert.doesNotMatch(body, /claimed by @/);
   assert.match(body, /https:\/\/example\.test\/claims/);
@@ -186,8 +188,8 @@ test('with nothing to flag, an existing comment becomes one neutral line and no 
   assert.equal(neutral.split('\n').length, 2);
 });
 
-test('the expiry sees issues an open PR, draft or not, links with Part of', () => {
-  const linked = issuesLinkedByOpenPRs([
+test('the expiry keeps a claim on an issue an open PR links with Part of', () => {
+  const linked = partOfLinksOfOpenPRs([
     { number: 100, draft: false, body: 'Part of #12' },
     { number: 101, draft: true, body: 'part of #13, #14' },
     { number: 102, draft: false, body: null },
