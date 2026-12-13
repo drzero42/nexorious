@@ -250,45 +250,6 @@ func TestPlatformStorefronts(t *testing.T) {
 	})
 }
 
-func TestDefaultStorefront(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	e := newTestEcho(t, testDB, cfg)
-
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
-
-	t.Run("with default storefront", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/pc-windows/default-storefront", token)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp map[string]any
-		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-			t.Fatalf("unmarshal: %v", err)
-		}
-		if resp["platform"] != "pc-windows" {
-			t.Fatalf("expected platform=pc-windows, got %v", resp["platform"])
-		}
-		if resp["platform_display_name"] == nil {
-			t.Fatal("expected platform_display_name")
-		}
-		defaultSF, ok := resp["default_storefront"].(map[string]any)
-		if !ok || defaultSF == nil {
-			t.Fatalf("expected default_storefront object, got %v", resp["default_storefront"])
-		}
-		if defaultSF["name"] != "steam" {
-			t.Fatalf("expected steam as default storefront, got %v", defaultSF["name"])
-		}
-	})
-
-	t.Run("platform not found", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/nonexistent-platform/default-storefront", token)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected 404, got %d", rec.Code)
-		}
-	})
-}
-
 // ─── Storefront tests ─────────────────────────────────────────────────────────
 
 func TestListStorefronts(t *testing.T) {

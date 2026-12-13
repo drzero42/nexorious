@@ -22,7 +22,7 @@ import { syncKeys } from './use-sync';
 import { jobsKeys } from './use-jobs';
 
 // What a change to the Library makes stale: game lists, details, stats, active
-// games, filter options and genres (all under gameKeys.all), pools (lists,
+// games and filter options (all under gameKeys.all), pools (lists,
 // details, suggestions, memberships), tag lists and Library health.
 function libraryViews(): QueryKey[] {
   return [gameKeys.all, poolKeys.all, tagKeys.lists(), smellKeys.all];

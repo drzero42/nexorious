@@ -26,14 +26,6 @@ type RemovePlatformParams struct {
 	PlatformID string
 }
 
-// BulkRemovePlatformParams is the parameter struct for RemovePlatformBulk.
-type BulkRemovePlatformParams struct {
-	UserID      string
-	UserGameIDs []string
-	Platform    string
-	Storefront  string
-}
-
 // UpdatePlatform verifies ownership, applies a PATCH-style partial update to
 // the named platform row, then runs promoteToInProgressIfPlayed (hours may
 // have changed). RowsAffected==0 → ErrNotFound.
@@ -195,30 +187,6 @@ func validatePlatformRef(ctx context.Context, tx bun.IDB, platform, storefront *
 // table. The table name is always a fixed internal literal, never user input.
 func refExists(ctx context.Context, tx bun.IDB, table, name string) (bool, error) {
 	return tx.NewSelect().Table(table).Where("name = ?", name).Exists(ctx)
-}
-
-// RemovePlatformBulk deletes the named platform/storefront combination from
-// all owned user_games in one transaction and returns the number of rows
-// deleted.
-func RemovePlatformBulk(ctx context.Context, db *bun.DB, p BulkRemovePlatformParams) (int, error) {
-	var removed int
-	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		result, err := tx.NewRaw(
-			`DELETE FROM user_game_platforms
-			 WHERE user_game_id IN (
-			   SELECT id FROM user_games WHERE id IN (?) AND user_id = ?
-			 )
-			 AND platform = ? AND storefront = ?`,
-			bun.List(p.UserGameIDs), p.UserID, p.Platform, p.Storefront,
-		).Exec(ctx)
-		if err != nil {
-			return fmt.Errorf("bulk delete platforms: %w", err)
-		}
-		rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pgdriver; count is advisory
-		removed = int(rows)
-		return nil
-	})
-	return removed, err
 }
 
 // RemoveStorefrontPlatforms deletes every user_game_platforms row on the given

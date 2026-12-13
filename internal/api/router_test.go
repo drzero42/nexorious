@@ -38,7 +38,7 @@ func TestAppStateMiddleware_ApiReturnsJSON503(t *testing.T) {
 	m := migrate.NewMigratorForTest(migrate.AppStateNeedsMigration)
 	e := api.New(testEncrypter, testCfg(), m, nil, "", nil, nil, "dev", "unknown", nil)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/games", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/user-games", nil)
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 
@@ -61,7 +61,7 @@ func TestDBUnavailable_ApiReturnsJSON503(t *testing.T) {
 	m := migrate.NewMigratorForTest(migrate.AppStateDBUnavailable)
 	e := api.New(testEncrypter, testCfg(), m, nil, "", nil, nil, "dev", "unknown", nil)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/games", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/user-games", nil)
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 
@@ -85,7 +85,7 @@ func TestSetupGate_ApiReturnsJSON503(t *testing.T) {
 	m.SetNeedsSetup(true)
 	e := api.New(testEncrypter, testCfg(), m, nil, "", nil, nil, "dev", "unknown", nil)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/games", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/user-games", nil)
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
 
@@ -694,7 +694,7 @@ func TestRestoreFailed_Gate(t *testing.T) {
 		return rec
 	}
 
-	for _, path := range []string{"/api/games", "/api/migrate/status"} {
+	for _, path := range []string{"/api/user-games", "/api/migrate/status"} {
 		rec := get(path)
 		var body map[string]string
 		_ = json.Unmarshal(rec.Body.Bytes(), &body)
@@ -745,7 +745,7 @@ func TestDBVersionUnsupported_Gate(t *testing.T) {
 		return rec
 	}
 
-	for _, path := range []string{"/api/games", "/api/migrate/status"} {
+	for _, path := range []string{"/api/user-games", "/api/migrate/status"} {
 		rec := get(path)
 		var body map[string]string
 		_ = json.Unmarshal(rec.Body.Bytes(), &body)
@@ -776,5 +776,32 @@ func TestDBVersionUnsupported_Gate(t *testing.T) {
 	}
 	if health.Code != http.StatusOK || body["status"] != "db_version_unsupported" || body["postgres_version"] != "14.25" {
 		t.Errorf("/health: got %d %v, want 200 db_version_unsupported with postgres_version 14.25", health.Code, body)
+	}
+}
+
+// The endpoints left over from the Python port that no client called were
+// removed (#1823). A signed-in request to each must not reach a handler.
+func TestRemovedEndpointsAreNotRegistered(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "u-removed-routes", "removedroutes", "pass123", true, false)
+	token := loginAndGetToken(t, e, "removedroutes", "pass123")
+
+	for _, rt := range []struct{ method, path string }{
+		{http.MethodGet, "/api/games"},
+		{http.MethodGet, "/api/games/1"},
+		{http.MethodGet, "/api/user-games/genres"},
+		{http.MethodGet, "/api/platforms/pc-windows/default-storefront"},
+		{http.MethodGet, "/api/jobs/summary"},
+		{http.MethodPost, "/api/user-games/bulk-add-platforms"},
+		{http.MethodDelete, "/api/user-games/bulk-remove-platforms"},
+	} {
+		req := httptest.NewRequest(rt.method, rt.path, nil)
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Errorf("%s %s: got %d, want 404 or 405: %s", rt.method, rt.path, rec.Code, rec.Body.String())
+		}
 	}
 }

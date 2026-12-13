@@ -39,7 +39,7 @@ func TestSecurityHeaders_OnEveryResponse(t *testing.T) {
 		{"db-error page", func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateDBUnavailable) }, "/db-error"},
 		{"db-error gate redirect", func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateDBUnavailable) }, "/games"},
 		{"migrate page", func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateNeedsMigration) }, "/migrate"},
-		{"migrate gate JSON", func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateNeedsMigration) }, "/api/games"},
+		{"migrate gate JSON", func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateNeedsMigration) }, "/api/user-games"},
 		{"setup page", needsSetup, "/setup"},
 		{"setup gate redirect", needsSetup, "/games"},
 	}

@@ -913,85 +913,6 @@ func TestBulkDelete(t *testing.T) {
 	})
 }
 
-func TestBulkAddPlatforms(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "bulk-plat-add")
-	g1 := insertTestGame(t, testDB, "Bulk Plat Add 1")
-	g2 := insertTestGame(t, testDB, "Bulk Plat Add 2")
-	insertTestUserGame(t, testDB, "ug-bpa-1", userID, int(g1))
-	insertTestUserGame(t, testDB, "ug-bpa-2", userID, int(g2))
-
-	t.Run("success", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/user-games/bulk-add-platforms", map[string]any{
-			"user_game_ids": []string{"ug-bpa-1", "ug-bpa-2"},
-			"platform":      "pc-windows",
-			"storefront":    "steam",
-		}, token)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		added := int(resp["added"].(float64))
-		if added != 2 {
-			t.Fatalf("expected added=2, got %d", added)
-		}
-	})
-
-	t.Run("duplicate skipped", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/user-games/bulk-add-platforms", map[string]any{
-			"user_game_ids": []string{"ug-bpa-1"},
-			"platform":      "pc-windows",
-			"storefront":    "steam",
-		}, token)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		added := int(resp["added"].(float64))
-		if added != 0 {
-			t.Fatalf("expected added=0 for duplicate, got %d", added)
-		}
-	})
-}
-
-func TestBulkRemovePlatforms(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "bulk-plat-rm")
-	g1 := insertTestGame(t, testDB, "Bulk Plat Rm 1")
-	insertTestUserGame(t, testDB, "ug-bpr-1", userID, int(g1))
-	pc := "pc-windows"
-	steam := "steam"
-	insertTestUserGamePlatform(t, testDB, "ugp-bpr-1", "ug-bpr-1", &pc, &steam)
-
-	t.Run("success", func(t *testing.T) {
-		body, _ := json.Marshal(map[string]any{
-			"user_game_ids": []string{"ug-bpr-1"},
-			"platform":      "pc-windows",
-			"storefront":    "steam",
-		})
-		req := httptest.NewRequest(http.MethodDelete, "/api/user-games/bulk-remove-platforms", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
-		rec := httptest.NewRecorder()
-		e.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		removed := int(resp["removed"].(float64))
-		if removed != 1 {
-			t.Fatalf("expected removed=1, got %d", removed)
-		}
-	})
-}
-
 func TestPlatformCRUD(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
@@ -1361,7 +1282,7 @@ func TestUpdatePlatform_EmptyPlatformAndStorefront(t *testing.T) {
 	}
 }
 
-// TestAddPlatform_EmptySlugs guards #1501 on the add endpoints: an empty
+// TestAddPlatform_EmptySlugs guards #1501 on the add endpoint: an empty
 // storefront adds the platform with no storefront and an empty platform is a
 // 422, where both used to fail the foreign keys with a 500.
 func TestAddPlatform_EmptySlugs(t *testing.T) {
@@ -1384,13 +1305,6 @@ func TestAddPlatform_EmptySlugs(t *testing.T) {
 	}, token)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("empty storefront expected 201, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	rec = postJSONAuth(t, e, "/api/user-games/bulk-add-platforms", map[string]any{
-		"user_game_ids": []string{"ug-add-plat-empty-slugs"}, "platform": "pc-linux", "storefront": "",
-	}, token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("bulk add with empty storefront expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	var withStorefront int
@@ -1611,85 +1525,6 @@ func TestListUserGameIDs(t *testing.T) {
 }
 
 // ── TestListGenres ──────────────────────────────────────────────────────
-
-func TestListGenres(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "genres")
-
-	t.Run("basic", func(t *testing.T) {
-		g1 := insertTestGameWithGenre(t, testDB, "Genre Game 1", "Action, RPG")
-		g2 := insertTestGameWithGenre(t, testDB, "Genre Game 2", "RPG, Simulation")
-		insertTestUserGame(t, testDB, "ug-genre-1", userID, int(g1))
-		insertTestUserGame(t, testDB, "ug-genre-2", userID, int(g2))
-
-		rec := getAuth(t, e, "/api/user-games/genres", token)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp map[string]any
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		genres := resp["genres"].([]any)
-		if len(genres) != 3 {
-			t.Fatalf("expected 3 genres, got %d: %v", len(genres), genres)
-		}
-		// Check alphabetical order
-		if genres[0] != "Action" || genres[1] != "RPG" || genres[2] != "Simulation" {
-			t.Fatalf("expected [Action, RPG, Simulation], got %v", genres)
-		}
-	})
-
-	t.Run("comma separation", func(t *testing.T) {
-		// "Action, RPG" on g1 should produce both Action and RPG individually
-		rec := getAuth(t, e, "/api/user-games/genres", token)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d", rec.Code)
-		}
-		var resp struct {
-			Genres []string `json:"genres"`
-		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		found := map[string]bool{}
-		for _, g := range resp.Genres {
-			found[g] = true
-		}
-		if !found["Action"] || !found["RPG"] {
-			t.Fatalf("expected both Action and RPG from comma-separated genre, got %v", resp.Genres)
-		}
-	})
-
-	t.Run("empty", func(t *testing.T) {
-		_, token2 := setupUserGamesUser(t, testDB, e, "genres-empty")
-		rec := getAuth(t, e, "/api/user-games/genres", token2)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		body := rec.Body.String()
-		if !bytes.Contains([]byte(body), []byte(`"genres":[]`)) {
-			t.Fatalf("expected empty array, got %s", body)
-		}
-	})
-
-	t.Run("null genres excluded", func(t *testing.T) {
-		_, token3 := setupUserGamesUser(t, testDB, e, "genres-null")
-		userID3 := "u-ug-genres-null"
-		gNull := insertTestGame(t, testDB, "No Genre Game")
-		insertTestUserGame(t, testDB, "ug-genre-null", userID3, int(gNull))
-
-		rec := getAuth(t, e, "/api/user-games/genres", token3)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var resp struct {
-			Genres []string `json:"genres"`
-		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-		if len(resp.Genres) != 0 {
-			t.Fatalf("expected empty genres for user with only null-genre game, got %v", resp.Genres)
-		}
-	})
-}
 
 // ── TestFilterOptions ───────────────────────────────────────────────────
 

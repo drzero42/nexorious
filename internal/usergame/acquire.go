@@ -224,13 +224,6 @@ type AddPlatformParams struct {
 	Platform   PlatformInput
 }
 
-// BulkAddPlatformParams is the parameter struct for AddPlatformBulk.
-type BulkAddPlatformParams struct {
-	UserID      string
-	UserGameIDs []string
-	Platform    PlatformInput
-}
-
 // MoveParams is the parameter struct for MoveToLibrary.
 type MoveParams struct {
 	UserID     string
@@ -266,46 +259,6 @@ func AddPlatform(ctx context.Context, db *bun.DB, p AddPlatformParams) (Result, 
 		return Result{}, err
 	}
 	return res, nil
-}
-
-// AddPlatformBulk inserts a platform onto each owned user_game in one
-// transaction, skipping rows not owned by UserID and rows where the platform
-// already exists. Returns the number of newly inserted rows.
-func AddPlatformBulk(ctx context.Context, db *bun.DB, p BulkAddPlatformParams) (int, error) {
-	var added int
-	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		plat, err := prepareNewPlatform(ctx, tx, p.Platform)
-		if err != nil {
-			return err
-		}
-		for _, ugID := range p.UserGameIDs {
-			if err := assertOwned(ctx, tx, ugID, p.UserID); err != nil {
-				if errors.Is(err, ErrNotFound) {
-					continue // skip rows not owned
-				}
-				return err
-			}
-			result, insertErr := tx.NewRaw(
-				`INSERT INTO user_game_platforms
-				 (id, user_game_id, platform, storefront, is_available, hours_played, ownership_status, external_game_id, acquired_date, sync_from_source, created_at, updated_at)
-				 VALUES (?, ?, ?, ?, true, NULL, ?, NULL, NULL, false, now(), now())
-				 ON CONFLICT (user_game_id, platform, storefront) DO NOTHING`,
-				uuid.NewString(), ugID, plat.Platform, plat.Storefront, enum.OwnershipOwned,
-			).Exec(ctx)
-			if insertErr != nil {
-				return fmt.Errorf("bulk insert platform: %w", insertErr)
-			}
-			rows, _ := result.RowsAffected() //nolint:errcheck // RowsAffected never errors for the pgdriver; count is advisory
-			if rows > 0 {
-				added++
-				if err := clearWishlistOnAcquire(ctx, tx, ugID); err != nil {
-					return fmt.Errorf("clear wishlist: %w", err)
-				}
-			}
-		}
-		return nil
-	})
-	return added, err
 }
 
 // MoveToLibrary asserts the row exists and is_wishlisted, inserts each
