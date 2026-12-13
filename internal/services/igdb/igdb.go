@@ -281,7 +281,7 @@ func (c *Client) GetGameByID(ctx context.Context, igdbID int) (*GameMetadata, er
 		return nil, ErrIGDBNotConfigured
 	}
 
-	query := fmt.Sprintf(`fields name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name; where id = %d;`, igdbID)
+	query := fmt.Sprintf(`fields %s; where id = %d;`, igdbGameFields, igdbID)
 	results, err := c.searchIGDB(ctx, query)
 	if err != nil {
 		return nil, err
@@ -294,34 +294,20 @@ func (c *Client) GetGameByID(ctx context.Context, igdbID int) (*GameMetadata, er
 	return &md, nil
 }
 
-// FetchFullMetadata fetches complete game data including time-to-beat.
+// FetchFullMetadata fetches a game like GetGameByID and adds its time-to-beat.
+// A failed time-to-beat request is not an error: the game is returned without it.
 func (c *Client) FetchFullMetadata(ctx context.Context, igdbID int) (*GameMetadata, error) {
-	if !c.configured {
-		return nil, ErrIGDBNotConfigured
-	}
-
-	// Fetch game data (same fields as GetGameByID)
-	query := fmt.Sprintf(`fields name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name; where id = %d;`, igdbID)
-	results, err := c.searchIGDB(ctx, query)
+	md, err := c.GetGameByID(ctx, igdbID)
 	if err != nil {
 		return nil, err
 	}
-	if len(results) == 0 {
-		return nil, ErrGameNotFound
-	}
-
-	md := convertToGameMetadata(results[0])
-
-	// Fetch time-to-beat from separate endpoint
 	ttb, err := c.fetchTimeToBeat(ctx, igdbID)
 	if err == nil && ttb != nil {
 		md.HowlongtobeatMain = ttb.hastily
 		md.HowlongtobeatExtra = ttb.normally
 		md.HowlongtobeatCompletionist = ttb.completely
 	}
-	// Non-fatal if time-to-beat fails — game still imports without it
-
-	return &md, nil
+	return md, nil
 }
 
 // CoverArtPath is the URL path a downloaded cover with imageID is served at,
