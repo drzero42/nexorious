@@ -192,11 +192,11 @@ _Avoid_: owned games (a Library Game's Copies may be borrowed, rented or no long
 The Games a user wants but has not Acquired. A Game leaves the Wishlist when it is Acquired.
 
 **Copy**:
-One way a user has a Game: one Platform, optionally the Storefront it came from, with its own Ownership status, acquired date and hours played. A Game can have several Copies, for instance on PC from Steam and on PS5 as a physical disc.
+One way a user has a Game, as in a Copy of Celeste: one Platform and, optionally, the Storefront it came from, with its own Ownership status, acquired date and hours played. A Game can have several Copies, on different Platforms or on one Platform from different Storefronts: Celeste on PC from Steam, on PC from Epic, and on Nintendo Switch as a cartridge is three Copies of Celeste.
 _Avoid_: platform (the hardware a Copy runs on), platform row, platform entry, ownership
 
 **Platform**:
-What a Copy runs on, such as PC (Windows) or PlayStation 5.
+What a user has a Game on, such as PC (Windows) or PlayStation 5. One Platform can have several Copies of a Game, from different Storefronts, such as Steam, GOG and Epic on PC (Windows).
 _Avoid_: storefront (where a Copy came from), system, console
 
 **Storefront**:
