@@ -295,13 +295,14 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		Offset(offset).
 		Limit(int64(perPage))
 
-	// Wrap in subquery to get only IDs.
-	var ids []string
-	if err := h.db.NewSelect().
-		TableExpr("(?) AS sub", idQ).
-		ColumnExpr("id").
-		Scan(ctx, &ids); err != nil {
+	// Scan the id query itself, so the ids keep its ORDER BY.
+	var idRows []map[string]any
+	if err := idQ.Scan(ctx, &idRows); err != nil {
 		return dbError(ctx, "list user games: query ids", err)
+	}
+	ids := make([]string, len(idRows))
+	for i, row := range idRows {
+		ids[i], _ = row["id"].(string)
 	}
 
 	// Load the page's cards by id and put them in the id query's order.

@@ -246,9 +246,6 @@ func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
 // HandleListEventTypes handles GET /api/notifications/event-types.
 // Admin-scoped event types are only returned to admins.
 func (h *NotificationsHandler) HandleListEventTypes(c *echo.Context) error {
-	if auth.UserIDFromContext(c) == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	isAdmin := auth.IsAdminFromContext(c)
 	out := []notify.EventTypeMeta{}
 	for _, m := range notify.Registry() {
