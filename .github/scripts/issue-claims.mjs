@@ -1,23 +1,27 @@
 // Issue claims: who is working on which issue (CONTRIBUTING.md).
 //
-// An issue is taken when it has an assignee or an open PR that closes it.
+// An issue is taken when it has an assignee or an open PR linked to it: one
+// that closes it (a closing keyword) or says `Part of #N` (partOfLinks).
 // Contributors without write access can't assign themselves, so a comment of
 // `/assign` claims a free issue and `/unassign` releases it; someone with write
 // access can act for another user with `/assign @user` / `/unassign @user`
 // (GitHub only assigns a user who has commented or has write access). A claim with no
-// open PR gets a reminder after REMIND_AFTER_DAYS and is released once it is
+// open linked PR gets a reminder after REMIND_AFTER_DAYS and is released once it is
 // RELEASE_AFTER_DAYS old and the reminder has stood for NOTICE_DAYS. The
 // holder commenting `/assign` again restarts the clock. Maintainers are held
 // to the same rules; `epic` issues are exempt, since no single PR closes one.
+// The bot never assigns a PR's author: GitHub only assigns someone who has
+// commented on the issue, so `/assign` stays the way to claim.
 //
 // Modes (first argument):
 //   command   handle an /assign or /unassign issue comment
 //   expire    remind and release stale claims (daily)
-//   check-pr  warn on a PR that closes an issue someone else has claimed
+//   check-pr  note on a PR the linked issues that are claimed by someone
+//             else, not ready, or not claimed (prNotes)
 //
 // The decisions are pure functions, exported for the tests; the rest talks to
 // the GitHub API with the workflow's token. Untrusted text (comment bodies)
-// arrives only through the environment.
+// arrives only through the environment, and PR descriptions are only parsed.
 
 import { pathToFileURL } from 'node:url';
 
@@ -28,7 +32,9 @@ export const NOTICE_DAYS = 7;
 const EXEMPT_LABELS = ['epic'];
 
 const reminderMarker = (login) => `<!-- issue-claim-reminder @${login} -->`;
-const CONFLICT_MARKER = '<!-- issue-claim-conflict -->';
+// Finds the bot's one comment on a PR. It predates the notes beyond the
+// conflict warning; the text stays so existing comments are still found.
+export const PR_NOTE_MARKER = '<!-- issue-claim-conflict -->';
 
 // The command in a comment: its first non-blank line must be exactly
 // `/assign` or `/unassign`, optionally followed by one `@user` (for a
@@ -84,9 +90,83 @@ export function claimDecision({ start, reminder, hasOpenPR, now }) {
   return now >= releaseAt ? { action: 'release' } : { action: 'keep' };
 }
 
-// The issues a PR closes that are claimed by someone other than its author.
+// The issues a PR links that are claimed by someone other than its author.
 export function conflicts(prAuthor, issues) {
-  return issues.filter((i) => i.assignees.length > 0 && !i.assignees.includes(prAuthor));
+  return issues.filter((i) => i.assignees.length > 0 && !i.assignees.some((a) => sameLogin(a, prAuthor)));
+}
+
+// The labels that mark an issue as triaged and ready to be worked on.
+const READY_LABELS = ['ready-for-agent', 'ready-for-human', 'help wanted'];
+
+// The notes a PR gets about the open issues it links, each a list of issues
+// ({ number, state, labels, assignees }, labels and assignees as names):
+//   claimed     claimed by someone other than the author (every author)
+//   notReady    not labelled ready, so it may still change in triage
+//   notClaimed  ready but nobody has claimed it
+// notReady and notClaimed skip authors with write access and exempt issues.
+export function prNotes({ author, authorCanWrite, issues }) {
+  const open = issues.filter((i) => i.state === 'open');
+  const nudged = authorCanWrite ? [] : open.filter((i) => !i.labels.some((l) => EXEMPT_LABELS.includes(l)));
+  const ready = (i) => i.labels.some((l) => READY_LABELS.includes(l));
+  return {
+    claimed: conflicts(author, open),
+    notReady: nudged.filter((i) => !ready(i)),
+    notClaimed: nudged.filter((i) => ready(i) && i.assignees.length === 0),
+  };
+}
+
+// The bot's one comment on a PR for the notes it gets: a section per note
+// that applies, each listing its issues. With nothing to flag it is one
+// neutral line when a comment exists to rewrite, and null (post nothing)
+// otherwise. link points at CONTRIBUTING.md's claiming rules.
+export function prCommentBody({ author, notes, hasExisting, link }) {
+  const list = (issues, line) => issues.map((i) => `- ${line(i)}`).join('\n');
+  const sections = [];
+  if (notes.claimed.length > 0) {
+    sections.push(
+      `**Claimed by someone else.** This PR links an issue someone else has claimed:\n\n` +
+        `${list(notes.claimed, (i) => `#${i.number} is claimed by ${i.assignees.map((a) => `@${a}`).join(', ')}`)}\n\n` +
+        `Please check with them in the issue before going further, so the work isn't done twice.`,
+    );
+  }
+  if (notes.notReady.length > 0) {
+    sections.push(
+      `**Not ready yet.** This PR links an issue that hasn't been triaged, so it may still change:\n\n` +
+        `${list(notes.notReady, (i) => `#${i.number}`)}\n\n` +
+        `It's worth waiting for triage, or asking in the issue, before going further. ` +
+        `Next time, pick an issue labelled \`ready-for-agent\`, \`ready-for-human\` or \`help wanted\`, ` +
+        `and comment \`/assign\` on it before you start.`,
+    );
+  }
+  if (notes.notClaimed.length > 0) {
+    sections.push(
+      `**Not claimed.** Comment \`/assign\` on ${notes.notClaimed.map((i) => `#${i.number}`).join(', ')} ` +
+        `so ${notes.notClaimed.length > 1 ? 'they show' : 'it shows'} as yours.`,
+    );
+  }
+  if (sections.length === 0) {
+    return hasExisting ? `${PR_NOTE_MARKER}\nThere's nothing to flag about this PR's linked issues any more.` : null;
+  }
+  return (
+    `${PR_NOTE_MARKER}\n@${author} thanks for the PR! A few notes about the issues it links:\n\n` +
+    `${sections.join('\n\n')}\n\n([how claims work](${link}))`
+  );
+}
+
+// The issues a PR description links with `Part of #N`, matched the way GitHub
+// matches closing keywords: case-insensitive, anywhere in the text, an
+// optional colon, one keyword per issue (`Part of #12, #13` links only #12),
+// and only a same-repo `#N` (an `owner/repo#N` reference is ignored).
+export function partOfLinks(body) {
+  const found = [...(body ?? '').matchAll(/\bpart\s+of:?\s+#(\d+)(?![\w/])/gi)].map((m) => Number(m[1]));
+  return [...new Set(found)];
+}
+
+// The issues the given open PRs (drafts included) link with `Part of #N`.
+// GitHub's closing references can't see these links, so the expiry reads them
+// from the PR descriptions.
+export function partOfLinksOfOpenPRs(prs) {
+  return new Set(prs.flatMap((p) => partOfLinks(p.body)));
 }
 
 // --- GitHub API ---
@@ -129,7 +209,7 @@ const comment = (number, body) => gh(`/repos/${repo()}/issues/${number}/comments
 const contributing = () => `https://github.com/${repo()}/blob/main/CONTRIBUTING.md#claiming-an-issue`;
 const day = (d) => d.toISOString().slice(0, 10);
 
-async function openPRsClosing(number) {
+async function hasOpenPRClosing(number) {
   const [owner, name] = repo().split('/');
   const data = await graphql(
     `query($owner: String!, $name: String!, $number: Int!) {
@@ -139,7 +219,7 @@ async function openPRsClosing(number) {
     }`,
     { owner, name, number },
   );
-  return data.repository.issue.closedByPullRequestsReferences.nodes.filter((p) => p.state === 'OPEN');
+  return data.repository.issue.closedByPullRequestsReferences.nodes.some((p) => p.state === 'OPEN');
 }
 
 // --- modes ---
@@ -193,7 +273,7 @@ async function handleCommand() {
   if (holder && self) {
     await comment(
       number,
-      `@${author} this issue is already yours. Your claim now runs ${RELEASE_AFTER_DAYS} days from today, or for as long as an open PR closes it.`,
+      `@${author} this issue is already yours. Your claim now runs ${RELEASE_AFTER_DAYS} days from today, or for as long as an open PR with \`Closes #${number}\` or \`Part of #${number}\` is open.`,
     );
     return;
   }
@@ -231,7 +311,8 @@ async function handleCommand() {
   }
   await comment(
     number,
-    `@${user} this issue is ${self ? 'yours' : `now yours (assigned by @${author})`}. Open a PR with \`Closes #${number}\` when it's ready: ` +
+    `@${user} this issue is ${self ? 'yours' : `now yours (assigned by @${author})`}. Open a PR with \`Closes #${number}\` ` +
+      `(or \`Part of #${number}\` if it moves the issue forward without finishing it) when it's ready: ` +
       `an open PR keeps the claim, and without one it is released after ${RELEASE_AFTER_DAYS} days ` +
       `(with a reminder first). Comment \`/assign\` to renew it, or \`/unassign\` if you stop working on it.`,
   );
@@ -242,10 +323,11 @@ async function expireClaims() {
   const issues = (await ghAll(`/repos/${repo()}/issues?state=open&assignee=*`)).filter(
     (i) => !i.pull_request && !i.labels.some((l) => EXEMPT_LABELS.includes(l.name)),
   );
+  const partOf = partOfLinksOfOpenPRs(await ghAll(`/repos/${repo()}/pulls?state=open`));
   for (const issue of issues) {
     const holders = issue.assignees.filter((a) => a.type !== 'Bot').map((a) => a.login);
     if (holders.length === 0) continue;
-    const hasOpenPR = (await openPRsClosing(issue.number)).length > 0;
+    const hasOpenPR = partOf.has(issue.number) || (await hasOpenPRClosing(issue.number));
     if (hasOpenPR) continue;
     const events = await ghAll(`/repos/${repo()}/issues/${issue.number}/events`);
     const comments = await ghAll(`/repos/${repo()}/issues/${issue.number}/comments`);
@@ -258,8 +340,9 @@ async function expireClaims() {
         console.log(`#${issue.number}: reminding @${login}`);
         await comment(
           issue.number,
-          `${reminderMarker(login)}\n@${login} you claimed this issue on ${day(start)} and no open PR closes it yet. ` +
-            `The claim will be released on ${day(decision.releaseAt)} unless a PR with \`Closes #${issue.number}\` is open by then. ` +
+          `${reminderMarker(login)}\n@${login} you claimed this issue on ${day(start)} and no open PR is linked to it yet. ` +
+            `The claim will be released on ${day(decision.releaseAt)} unless a PR with \`Closes #${issue.number}\` ` +
+            `or \`Part of #${issue.number}\` is open by then. ` +
             `Comment \`/assign\` to keep it for another ${RELEASE_AFTER_DAYS} days, or \`/unassign\` to release it now.`,
         );
       } else if (decision.action === 'release') {
@@ -282,31 +365,44 @@ async function checkPR() {
   const data = await graphql(
     `query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-        closingIssuesReferences(first: 20) { nodes { number assignees(first: 10) { nodes { login } } } }
+        body
+        closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } }
       } }
     }`,
     { owner, name, number },
   );
-  const issues = data.repository.pullRequest.closingIssuesReferences.nodes.map((n) => ({
-    number: n.number,
-    assignees: n.assignees.nodes.map((a) => a.login),
-  }));
-  const found = conflicts(author, issues);
+  const pr = data.repository.pullRequest;
+  const closing = pr.closingIssuesReferences.nodes
+    .filter((n) => n.repository.nameWithOwner.toLowerCase() === repo().toLowerCase())
+    .map((n) => n.number);
+  const linked = [...new Set([...closing, ...partOfLinks(pr.body)])];
+
+  const issues = [];
+  for (const n of linked) {
+    // A `Part of` number may be a PR, or no issue at all.
+    const res = await gh(`/repos/${repo()}/issues/${n}`).then(
+      (r) => r.data,
+      (e) => (console.error(e.message), null),
+    );
+    if (!res || res.pull_request) continue;
+    issues.push({
+      number: n,
+      state: res.state,
+      labels: res.labels.map((l) => l.name),
+      assignees: res.assignees.map((a) => a.login),
+    });
+  }
+  // A failed lookup counts as no write access: the author then gets the notes.
+  const authorCanWrite =
+    issues.length > 0 &&
+    (await canWrite(author).catch((e) => (console.error(e.message), false)));
+  const notes = prNotes({ author, authorCanWrite, issues });
 
   const existing = (await ghAll(`/repos/${repo()}/issues/${number}/comments`)).find(
-    (c) => c.user?.type === 'Bot' && (c.body ?? '').includes(CONFLICT_MARKER),
+    (c) => c.user?.type === 'Bot' && (c.body ?? '').includes(PR_NOTE_MARKER),
   );
-  let body;
-  if (found.length > 0) {
-    const lines = found.map((i) => `- #${i.number} is claimed by ${i.assignees.map((a) => `@${a}`).join(', ')}`);
-    body =
-      `${CONFLICT_MARKER}\n@${author} this PR closes an issue someone else has claimed:\n\n${lines.join('\n')}\n\n` +
-      `Please check with them in the issue before going further, so the work isn't done twice ([how claims work](${contributing()})).`;
-  } else if (existing) {
-    body = `${CONFLICT_MARKER}\nThis PR no longer closes an issue claimed by someone else.`;
-  } else {
-    return;
-  }
+  const body = prCommentBody({ author, notes, hasExisting: Boolean(existing), link: contributing() });
+  if (!body) return;
   if (existing) {
     if (existing.body !== body) await gh(`/repos/${repo()}/issues/comments/${existing.id}`, { method: 'PATCH', body: { body } });
   } else {

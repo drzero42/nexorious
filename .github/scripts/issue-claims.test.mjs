@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   NOTICE_DAYS,
+  PR_NOTE_MARKER,
   RELEASE_AFTER_DAYS,
   REMIND_AFTER_DAYS,
   claimDecision,
   claimStart,
+  partOfLinksOfOpenPRs,
   conflicts,
   parseCommand,
+  partOfLinks,
+  prCommentBody,
+  prNotes,
   reminderSince,
   sameLogin,
 } from './issue-claims.mjs';
@@ -104,4 +109,92 @@ test('a PR conflicts only with issues claimed by someone other than its author',
     conflicts('author', issues).map((i) => i.number),
     [3],
   );
+});
+
+test('Part of links are case-insensitive, one keyword per issue, same-repo only', () => {
+  assert.deepEqual(partOfLinks('Part of #12'), [12]);
+  assert.deepEqual(partOfLinks('Part  of\t#3'), [3]);
+  assert.deepEqual(partOfLinks('Some work.\n\nPART OF #7 and part of: #8'), [7, 8]);
+  assert.deepEqual(partOfLinks('Part of #12, part of #13'), [12, 13]);
+  assert.deepEqual(partOfLinks('Part of #12, #13'), [12]);
+  assert.deepEqual(partOfLinks('Part of #12. Also part of #12'), [12]);
+  assert.deepEqual(partOfLinks('Part of other/repo#5, part of drzero42/nexorious#6'), []);
+  assert.deepEqual(partOfLinks('the counterpart of #9, part of #10x, partof #11'), []);
+  assert.deepEqual(partOfLinks(null), []);
+});
+
+const issue = (number, { state = 'open', labels = [], assignees = [] } = {}) => ({ number, state, labels, assignees });
+
+test('a PR gets a note for each linked issue that is not ready, not claimed or claimed by someone else', () => {
+  const notes = prNotes({
+    author: 'Author',
+    authorCanWrite: false,
+    issues: [
+      issue(1, { labels: ['needs-triage'] }),
+      issue(2, { labels: ['needs-info', 'bug'] }),
+      issue(3, { labels: ['bug'] }),
+      issue(4, { labels: ['ready-for-agent'] }),
+      issue(5, { labels: ['help wanted'], assignees: ['other'] }),
+      issue(6, { labels: ['ready-for-human'], assignees: ['author'] }),
+      issue(7, { state: 'closed', labels: ['needs-triage'], assignees: ['other'] }),
+      issue(8, { labels: ['epic'] }),
+      issue(9, { labels: ['epic', 'needs-triage'], assignees: ['other'] }),
+    ],
+  });
+  assert.deepEqual(notes.claimed.map((i) => i.number), [5, 9]);
+  assert.deepEqual(notes.notReady.map((i) => i.number), [1, 2, 3]);
+  assert.deepEqual(notes.notClaimed.map((i) => i.number), [4]);
+});
+
+test('an author with write access only gets the claimed-by-someone-else note', () => {
+  const notes = prNotes({
+    author: 'maint',
+    authorCanWrite: true,
+    issues: [issue(1, { labels: ['needs-triage'] }), issue(2, { labels: ['ready-for-agent'] }), issue(3, { assignees: ['other'] })],
+  });
+  assert.deepEqual(notes.claimed.map((i) => i.number), [3]);
+  assert.deepEqual(notes.notReady, []);
+  assert.deepEqual(notes.notClaimed, []);
+});
+
+const MARKER = PR_NOTE_MARKER;
+const none = { claimed: [], notReady: [], notClaimed: [] };
+
+test('one PR comment carries a section per note that applies, listing its issues', () => {
+  const body = prCommentBody({
+    author: 'alice',
+    notes: { ...none, notReady: [issue(12, { labels: ['needs-triage'] })], notClaimed: [issue(13), issue(14)] },
+    hasExisting: false,
+    link: 'https://example.test/claims',
+  });
+  assert.ok(body.startsWith(`${MARKER}\n@alice`));
+  const notReady = body.indexOf('#12');
+  const notClaimed = body.indexOf('#13');
+  assert.ok(notReady > 0 && notClaimed > notReady, body);
+  assert.match(body, /#13, #14 so they show as yours/);
+  assert.match(body, /\/assign/);
+  assert.doesNotMatch(body, /claimed by @/);
+  assert.match(body, /https:\/\/example\.test\/claims/);
+
+  const claimed = prCommentBody({ author: 'alice', notes: { ...none, claimed: [issue(5, { assignees: ['bob', 'carol'] })] }, hasExisting: false, link: 'x' });
+  assert.match(claimed, /#5 is claimed by @bob, @carol/);
+  assert.doesNotMatch(claimed, /triage/);
+});
+
+test('with nothing to flag, an existing comment becomes one neutral line and no new one is posted', () => {
+  assert.equal(prCommentBody({ author: 'alice', notes: none, hasExisting: false, link: 'x' }), null);
+  const neutral = prCommentBody({ author: 'alice', notes: none, hasExisting: true, link: 'x' });
+  assert.ok(neutral.startsWith(`${MARKER}\n`));
+  assert.equal(neutral.split('\n').length, 2);
+});
+
+test('the expiry keeps a claim on an issue an open PR links with Part of', () => {
+  const linked = partOfLinksOfOpenPRs([
+    { number: 100, draft: false, body: 'Part of #12' },
+    { number: 101, draft: true, body: 'part of #13, #14' },
+    { number: 102, draft: false, body: null },
+    { number: 103, draft: false, body: 'Closes #15' },
+  ]);
+  assert.deepEqual([...linked].sort((a, b) => a - b), [12, 13]);
+  assert.equal(claimDecision({ start: t0, reminder: at(7), hasOpenPR: linked.has(12), now: at(100) }).action, 'keep');
 });
