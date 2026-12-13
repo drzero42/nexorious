@@ -165,19 +165,19 @@ func NewSyncHandler(d SyncDeps) *SyncHandler {
 func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/steam/connection", h.HandleSteamConnect)
 	g.GET("/steam/connection", h.getConnection("steam"))
-	g.DELETE("/steam/connection", h.HandleSteamDisconnect)
+	g.DELETE("/steam/connection", h.disconnect("steam"))
 	g.PUT("/playstation-store/connection", h.HandlePlaystationStoreConnect)
 	g.GET("/playstation-store/connection", h.getConnection("playstation-store"))
-	g.DELETE("/playstation-store/connection", h.HandlePlaystationStoreDisconnect)
+	g.DELETE("/playstation-store/connection", h.disconnect("playstation-store"))
 	g.PUT("/epic-games-store/connection", h.HandleEpicGamesStoreConnect)
 	g.DELETE("/epic-games-store/connection", h.HandleEpicGamesStoreDisconnect)
 	g.GET("/epic-games-store/connection", h.getConnection("epic-games-store"))
 	g.PUT("/gog/connection", h.HandleGOGConnect)
 	g.GET("/gog/connection", h.getConnection("gog"))
-	g.DELETE("/gog/connection", h.HandleGOGDisconnect)
+	g.DELETE("/gog/connection", h.disconnect("gog"))
 	g.PUT("/humble-bundle/connection", h.HandleHumbleConnect)
 	g.GET("/humble-bundle/connection", h.getConnection("humble-bundle"))
-	g.DELETE("/humble-bundle/connection", h.HandleHumbleDisconnect)
+	g.DELETE("/humble-bundle/connection", h.disconnect("humble-bundle"))
 	g.POST("/amazon-games/connection/login", h.HandleAmazonGamesLoginStart)
 	g.PUT("/amazon-games/connection", h.HandleAmazonGamesConnect)
 	g.GET("/amazon-games/connection", h.getConnection("amazon-games"))
@@ -198,20 +198,19 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.GET("/:storefront/external-games", h.HandleListExternalGames)
 }
 
-// disconnectStorefront is the shared handler body for the simple
-// DELETE /sync/<sf>/connection endpoints: authenticate, disconnect, and
-// respond 204. Storefronts that need extra teardown (Epic's legendary
-// cleanup, Amazon's device sign-out) have their own disconnect instead.
-func (h *SyncHandler) disconnectStorefront(c *echo.Context, sf string) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
+// disconnect is DELETE /sync/<sf>/connection for a storefront whose
+// disconnect only forgets the stored sign-in, and answers 204. Storefronts
+// that need extra teardown (Epic's legendary cleanup, Amazon's device
+// sign-out) have their own disconnect instead.
+func (h *SyncHandler) disconnect(sf string) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		userID := auth.UserIDFromContext(c)
+		if err := h.connections.Disconnect(context.WithoutCancel(c.Request().Context()), userID, sf); err != nil {
+			slog.ErrorContext(c.Request().Context(), "sync: disconnect failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect "+sf)
+		}
+		return c.NoContent(http.StatusNoContent)
 	}
-	if err := h.connections.Disconnect(context.WithoutCancel(c.Request().Context()), userID, sf); err != nil {
-		slog.ErrorContext(c.Request().Context(), "sync: disconnect failed", logging.KeyErr, err, logging.KeySource, sf, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect "+sf)
-	}
-	return c.NoContent(http.StatusNoContent)
 }
 
 // storefrontParam is the :storefront path parameter, or a 400 when it names
@@ -230,9 +229,6 @@ func storefrontParam(c *echo.Context) (string, error) {
 func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
-		if userID == "" {
-			return apierror.New(apierror.Unauthorized)
-		}
 
 		st, err := h.connections.Status(c.Request().Context(), userID, sf)
 		if errors.Is(err, storefront.ErrUndecodable) {
@@ -254,9 +250,6 @@ func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 
 func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := c.Request().Context()
 
 	var rows []models.UserSyncConfig
@@ -282,9 +275,6 @@ func (h *SyncHandler) HandleListConfig(c *echo.Context) error {
 
 func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -304,9 +294,6 @@ func (h *SyncHandler) HandleGetConfig(c *echo.Context) error {
 
 func (h *SyncHandler) HandleUpdateConfig(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -381,9 +368,6 @@ func (h *SyncHandler) syncConfigResponse(row models.UserSyncConfig) syncConfigRe
 
 func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -425,9 +409,6 @@ func (h *SyncHandler) HandleTriggerSync(c *echo.Context) error {
 
 func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -488,9 +469,6 @@ func (h *SyncHandler) HandleGetSyncStatus(c *echo.Context) error {
 // HandleSteamConnect is PUT /sync/steam/connection.
 func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var req struct {
 		SteamID   string `json:"steam_id"`
@@ -520,15 +498,8 @@ func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(name))
 }
 
-func (h *SyncHandler) HandleSteamDisconnect(c *echo.Context) error {
-	return h.disconnectStorefront(c, "steam")
-}
-
 func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var req struct {
 		NpssoToken string `json:"npsso_token"`
@@ -551,19 +522,12 @@ func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(account.OnlineID))
 }
 
-func (h *SyncHandler) HandlePlaystationStoreDisconnect(c *echo.Context) error {
-	return h.disconnectStorefront(c, "playstation-store")
-}
-
 // HandleHumbleConnect is PUT /sync/humble-bundle/connection: it verifies the
 // pasted ory_session_… cookie against Humble's login service and, on success,
 // stores it (create-or-replace). A malformed or rejected cookie returns 400
 // before anything is stored.
 func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var req struct {
 		SessionCookie string `json:"session_cookie"`
 	}
@@ -590,18 +554,10 @@ func (h *SyncHandler) HandleHumbleConnect(c *echo.Context) error {
 	return c.JSON(http.StatusOK, connectedResponse(""))
 }
 
-// HandleHumbleDisconnect is DELETE /sync/humble-bundle/connection.
-func (h *SyncHandler) HandleHumbleDisconnect(c *echo.Context) error {
-	return h.disconnectStorefront(c, "humble-bundle")
-}
-
 // HandleEpicGamesStoreConnect exchanges an Epic auth code via legendary and stores the
 // resulting legendary sign-in in the DB.
 func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	// Checked before the body, so an unconfigured server answers 503 to any
 	// request.
 	if !h.connections.EpicGamesStoreConfigured() {
@@ -646,9 +602,6 @@ func (h *SyncHandler) HandleEpicGamesStoreConnect(c *echo.Context) error {
 // those is logged but still answers 204.
 func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	if err := h.connections.DisconnectEpicGamesStore(c.Request().Context(), userID); err != nil {
 		slog.ErrorContext(c.Request().Context(), "sync: epic disconnect failed", logging.KeyErr, err, logging.KeySource, "epic-games-store", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect Epic")
@@ -661,9 +614,6 @@ func (h *SyncHandler) HandleEpicGamesStoreDisconnect(c *echo.Context) error {
 // finish it with.
 func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	signIn, err := h.connections.StartAmazonGamesSignIn(c.Request().Context(), userID)
 	switch {
 	case errors.Is(err, storefront.ErrAmazonGamesNotInstalled):
@@ -686,9 +636,6 @@ func (h *SyncHandler) HandleAmazonGamesLoginStart(c *echo.Context) error {
 // through nile, and stores nile's user data encrypted.
 func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	// Checked before the body, so a server without nile answers 503 to any
 	// request.
 	if !h.connections.AmazonGamesConfigured() {
@@ -729,9 +676,6 @@ func (h *SyncHandler) HandleAmazonGamesConnect(c *echo.Context) error {
 // signs that device out of Amazon in the background.
 func (h *SyncHandler) HandleAmazonGamesDisconnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	if err := h.connections.DisconnectAmazonGames(c.Request().Context(), userID); err != nil {
 		slog.ErrorContext(c.Request().Context(), "sync: disconnect failed", logging.KeyErr, err, logging.KeySource, "amazon-games", logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect amazon-games")
@@ -741,9 +685,6 @@ func (h *SyncHandler) HandleAmazonGamesDisconnect(c *echo.Context) error {
 
 func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	// One row per set of editions, its representative, as the storefront list
 	// shows it (ADR 0007, #1438).
@@ -768,9 +709,6 @@ func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {
 
 func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
 	reqCtx := c.Request().Context()
@@ -874,9 +812,6 @@ func skipEditions(ctx context.Context, tx bun.Tx, userID, id, jobID string, only
 
 func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -1001,9 +936,6 @@ var externalGameListQuery = syncEditionSets(`eg.user_id = ? AND eg.storefront = 
 // and resets last_synced_at. Credentials are not affected.
 func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -1060,9 +992,6 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 // reopened) is left as it is. It answers 204 either way.
 func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	sf, err := storefrontParam(c)
 	if err != nil {
 		return err
@@ -1109,9 +1038,6 @@ func (h *SyncHandler) HandleRetryFailedExternalGames(c *echo.Context) error {
 
 func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var body struct {
 		AuthCode string `json:"auth_code"`
@@ -1136,8 +1062,4 @@ func (h *SyncHandler) HandleGOGConnect(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, connectedResponse(username))
-}
-
-func (h *SyncHandler) HandleGOGDisconnect(c *echo.Context) error {
-	return h.disconnectStorefront(c, "gog")
 }

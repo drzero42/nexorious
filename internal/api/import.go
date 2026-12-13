@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
-	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
@@ -77,14 +76,13 @@ func (h *ImportHandler) igdbGuard(displayName string) error {
 
 // ImportHandler handles import-related endpoints.
 type ImportHandler struct {
-	db         *bun.DB
 	lc         *joblifecycle.Module
 	igdbClient *igdb.Client
 }
 
 // NewImportHandler returns a new ImportHandler.
-func NewImportHandler(db *bun.DB, lc *joblifecycle.Module, igdbClient *igdb.Client) *ImportHandler {
-	return &ImportHandler{db: db, lc: lc, igdbClient: igdbClient}
+func NewImportHandler(lc *joblifecycle.Module, igdbClient *igdb.Client) *ImportHandler {
+	return &ImportHandler{lc: lc, igdbClient: igdbClient}
 }
 
 // nexoriousExport is the expected structure of a nexorious export file.
@@ -98,9 +96,6 @@ type nexoriousExport struct {
 // HandleImportNexorious handles POST /api/import/nexorious.
 func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	// Prerequisite: IGDB must be configured. Each game is re-hydrated from its
 	// igdb_id; with no client an import cannot construct usable games.
@@ -268,9 +263,6 @@ func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source,
 func (h *ImportHandler) handleImportSource(src importsource.Source) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
-		if userID == "" {
-			return apierror.New(apierror.Unauthorized)
-		}
 		if err := h.igdbGuard(src.DisplayName); err != nil {
 			return err
 		}

@@ -19,7 +19,6 @@ import (
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
-	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
@@ -31,14 +30,13 @@ import (
 
 // UserGamesHandler handles /api/user-games endpoints.
 type UserGamesHandler struct {
-	db  *bun.DB
-	cfg *config.Config
-	lc  *joblifecycle.Module
+	db *bun.DB
+	lc *joblifecycle.Module
 }
 
 // NewUserGamesHandler creates a UserGamesHandler.
-func NewUserGamesHandler(db *bun.DB, cfg *config.Config, lc *joblifecycle.Module) *UserGamesHandler {
-	return &UserGamesHandler{db: db, cfg: cfg, lc: lc}
+func NewUserGamesHandler(db *bun.DB, lc *joblifecycle.Module) *UserGamesHandler {
+	return &UserGamesHandler{db: db, lc: lc}
 }
 
 // createUserGameRequest is the body for POST /api/user-games.
@@ -188,18 +186,10 @@ var sortFieldsNullsLast = map[string]bool{
 // HandleListUserGames handles GET /api/user-games.
 func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	// Parse pagination.
 	page := pageNumber(c.QueryParam("page"))
-	perPage := 25
-	if pp := c.QueryParam("per_page"); pp != "" {
-		if v, err := strconv.Atoi(pp); (err == nil || errors.Is(err, strconv.ErrRange)) && v >= 1 {
-			perPage = min(v, 500)
-		}
-	}
+	perPage := pageSize(c.QueryParam("per_page"), 25, 500)
 
 	// Parse sort.
 	sortBy := c.QueryParam("sort_by")
@@ -215,8 +205,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	if sortOrder != "asc" && sortOrder != "desc" {
 		sortOrder = "desc"
 	}
-	// Compose the ORDER BY expression once so both phases of the two-phase
-	// list query stay in sync. NULLS LAST is opt-in per field.
+	// The ORDER BY expression of the id query. NULLS LAST is opt-in per field.
 	var orderExpr string
 	if sortCol != "" {
 		orderExpr = sortCol + " " + sortOrder
@@ -315,39 +304,21 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		return dbError(ctx, "list user games: query ids", err)
 	}
 
-	if len(ids) == 0 {
-		return c.JSON(http.StatusOK, UserGameListResponse{
-			UserGames: []userGameWithPlatformsResponse{},
-			Total:     total,
-			Page:      page,
-			PerPage:   perPage,
-			Pages:     pages,
-		})
-	}
-
-	// Fetch full records with relations, preserving sort order.
+	// Load the page's cards by id and put them in the id query's order.
 	var userGames []models.UserGame
-	q := withUserGameRelations(h.db.NewSelect().
+	if err := withUserGameRelations(h.db.NewSelect().
 		Model(&userGames).
-		Where("user_game.id IN (?)", bun.List(ids)))
-
-	// Re-apply sort on the Model query.
-	if sortCol != "" {
-		// For game-table sorts, join games again on the model query.
-		if sortFieldsRequiringGamesJoin[sortBy] {
-			q = q.Join("LEFT JOIN games AS g ON g.id = user_game.game_id")
-		}
-		if sortFieldsRequiringHoursJoin[sortBy] {
-			q = q.Join("LEFT JOIN (SELECT user_game_id, COALESCE(SUM(hours_played), 0) AS total FROM user_game_platforms GROUP BY user_game_id) hp ON hp.user_game_id = user_game.id")
-		}
-		// The model query uses Bun's user_game alias; the ID query uses ug.
-		q = q.OrderExpr(strings.ReplaceAll(orderExpr, "ug.", "user_game."))
-	}
-	q = q.OrderExpr("user_game.created_at DESC, user_game.id DESC")
-
-	if err := q.Scan(ctx); err != nil {
+		Where("user_game.id IN (?)", bun.List(ids))).
+		Scan(ctx); err != nil {
 		return dbError(ctx, "list user games: load games", err)
 	}
+	position := make(map[string]int, len(ids))
+	for i, id := range ids {
+		position[id] = i
+	}
+	slices.SortFunc(userGames, func(a, b models.UserGame) int {
+		return position[a.ID] - position[b.ID]
+	})
 
 	dtos := make([]userGameWithPlatformsResponse, len(userGames))
 	for i, ug := range userGames {
@@ -427,9 +398,6 @@ func validateOwnershipStatus(s *enum.OwnershipStatus) error {
 // HandleCreateUserGame handles POST /api/user-games.
 func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var req createUserGameRequest
 	if err := c.Bind(&req); err != nil {
@@ -507,9 +475,6 @@ func (h *UserGamesHandler) HandleCreateUserGame(c *echo.Context) error {
 // HandleGetUserGame handles GET /api/user-games/:id.
 func (h *UserGamesHandler) HandleGetUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	id := c.Param("id")
 	ctx := c.Request().Context()
@@ -542,9 +507,6 @@ var immutableUpdateFields = map[string]bool{
 // HandleUpdateUserGame handles PUT /api/user-games/:id.
 func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	id := c.Param("id")
 
@@ -633,9 +595,6 @@ func (h *UserGamesHandler) HandleUpdateUserGame(c *echo.Context) error {
 // HandleDeleteUserGame handles DELETE /api/user-games/:id.
 func (h *UserGamesHandler) HandleDeleteUserGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	id := c.Param("id")
 	ctx := context.WithoutCancel(c.Request().Context())
@@ -661,9 +620,6 @@ type replaceTagsRequest struct {
 // user game with its Tags relation.
 func (h *UserGamesHandler) HandleReplaceTags(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 
 	var req replaceTagsRequest
@@ -712,9 +668,6 @@ type updateProgressRequest struct {
 
 func (h *UserGamesHandler) HandleUpdateProgress(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	id := c.Param("id")
 	var req updateProgressRequest
@@ -839,36 +792,6 @@ func (h *UserGamesHandler) ownershipError(c *echo.Context, err error) error {
 	return apierror.New(apierror.DatabaseError)
 }
 
-// validatePlatformRefs checks that a non-empty platform and storefront in req
-// name existing rows: 404 when one does not, 500 when the lookup failed.
-func (h *UserGamesHandler) validatePlatformRefs(ctx context.Context, req platformRequest) error {
-	if req.Platform != nil && *req.Platform != "" {
-		if err := h.checkNameExists(ctx, (*models.Platform)(nil), "platform", *req.Platform); err != nil {
-			return err
-		}
-	}
-	if req.Storefront != nil && *req.Storefront != "" {
-		if err := h.checkNameExists(ctx, (*models.Storefront)(nil), "storefront", *req.Storefront); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// checkNameExists answers 404 "<kind> not found: <name>" when model's table
-// has no row with that name, and 500 when the lookup failed.
-func (h *UserGamesHandler) checkNameExists(ctx context.Context, model any, kind, name string) error {
-	exists, err := h.db.NewSelect().Model(model).Where("name = ?", name).Exists(ctx)
-	if err != nil {
-		slog.ErrorContext(ctx, "user_games: "+kind+" lookup failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return apierror.New(apierror.DatabaseError)
-	}
-	if !exists {
-		return echo.NewHTTPError(http.StatusNotFound, kind+" not found: "+name)
-	}
-	return nil
-}
-
 // platformRequest is the bind target for platform create/update.
 type platformRequest struct {
 	Platform        *string               `json:"platform"`
@@ -933,10 +856,6 @@ func (h *UserGamesHandler) HandleCreatePlatform(c *echo.Context) error {
 		return err
 	}
 
-	if err := h.validatePlatformRefs(ctx, req); err != nil {
-		return err
-	}
-
 	var acquiredDate *time.Time
 	if req.AcquiredDate != nil && *req.AcquiredDate != "" {
 		acquired, err := parseAcquiredDate(*req.AcquiredDate)
@@ -983,35 +902,12 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 	platformID := c.Param("platform_id")
 	ctx := c.Request().Context()
 
-	if err := h.verifyUserGameOwnership(ctx, userGameID, userID); err != nil {
-		return h.ownershipError(c, err)
-	}
-
-	var plat models.UserGamePlatform
-	err := h.db.NewSelect().Model(&plat).
-		Where("id = ?", platformID).
-		Where("user_game_id = ?", userGameID).
-		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		return apierror.New(apierror.PlatformNotFound)
-	}
-	if err != nil {
-		slog.ErrorContext(ctx, "user_games: load platform failed", logging.KeyErr, err, "platform_id", platformID, logging.Cat(logging.CategoryDB))
-		return apierror.New(apierror.DatabaseError)
-	}
-
 	var req platformRequest
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 
 	if err := validateOwnershipStatus(req.OwnershipStatus); err != nil {
-		return err
-	}
-
-	// An empty platform or ownership_status is "not provided";
-	// usergame.UpdatePlatform leaves those columns unchanged.
-	if err := h.validatePlatformRefs(ctx, req); err != nil {
 		return err
 	}
 
@@ -1031,6 +927,8 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 		// empty string → acquiredDate stays nil → stored as NULL
 	}
 
+	// An empty platform or ownership_status is "not provided";
+	// usergame.UpdatePlatform leaves those columns unchanged.
 	fields := usergame.PlatformInput{
 		Platform:        req.Platform,
 		Storefront:      req.Storefront,
@@ -1060,12 +958,13 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 		return h.httpError(c, err)
 	}
 
+	var plat models.UserGamePlatform
 	if err := h.db.NewSelect().Model(&plat).
-		Where("id = ?", plat.ID).
+		Where("id = ?", platformID).
 		Relation("PlatformRecord").
 		Relation("StorefrontRecord").
 		Scan(ctx); err != nil {
-		slog.ErrorContext(ctx, "user_games: load platform relations failed", logging.KeyErr, err, "platform_id", plat.ID, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "user_games: load platform relations failed", logging.KeyErr, err, "platform_id", platformID, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load platform")
 	}
 	return c.JSON(http.StatusOK, toUserGamePlatformResponse(plat))
@@ -1098,9 +997,6 @@ type moveToLibraryRequest struct {
 // stay on the same row and so carry over automatically.
 func (h *UserGamesHandler) HandleMoveToLibrary(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	userGameID := c.Param("id")
 	ctx := c.Request().Context()
 
@@ -1190,9 +1086,6 @@ type CollectionStatsResponse struct {
 // intentionally preserved so storefronts can be re-synced to repopulate the library.
 func (h *UserGamesHandler) HandleClearLibrary(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	ctx := context.WithoutCancel(c.Request().Context())
 	deleted, err := usergame.ClearLibrary(ctx, h.db, h.lc, userID)
@@ -1345,9 +1238,6 @@ func (h *UserGamesHandler) applyPoolFilter(ctx context.Context, fb *filter.Filte
 // HandleListUserGameIDs handles GET /api/user-games/ids.
 func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	ctx := c.Request().Context()
 
@@ -1390,9 +1280,6 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 // HandleFilterOptions handles GET /api/user-games/filter-options.
 func (h *UserGamesHandler) HandleFilterOptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	ctx := c.Request().Context()
 
@@ -1437,9 +1324,6 @@ func (h *UserGamesHandler) HandleFilterOptions(c *echo.Context) error {
 // HandleCollectionStats handles GET /api/user-games/stats.
 func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	ctx := c.Request().Context()
 	resp := CollectionStatsResponse{

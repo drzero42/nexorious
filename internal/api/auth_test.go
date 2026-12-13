@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -18,7 +17,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/drzero42/nexorious/internal/api"
-	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/migrate"
@@ -342,23 +340,6 @@ func TestGetMe_Success(t *testing.T) {
 	}
 	if _, ok := fields["preferences"]; ok {
 		t.Error("response leaked dropped preferences field")
-	}
-}
-
-func TestGetMe_Unauthorized_NoUserID(t *testing.T) {
-	truncateAllTables(t)
-	ah := api.NewAuthHandler(testDB, testCfg())
-	e := echo.New()
-	req := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
-	rec := httptest.NewRecorder()
-	c := e.NewContext(req, rec)
-	err := ah.HandleGetMe(c)
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	var ae *apierror.Error
-	if !errors.As(err, &ae) || ae.Code() != apierror.Unauthorized {
-		t.Fatalf("expected the unauthorized API error, got %T: %v", err, err)
 	}
 }
 

@@ -54,9 +54,6 @@ type updateChannelRequest struct {
 // HandleListChannels handles GET /api/notifications/channels.
 func (h *NotificationsHandler) HandleListChannels(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var rows []channelResponse
 	if err := h.db.NewRaw(
 		`SELECT id, name, created_at FROM notification_channels WHERE user_id = ? ORDER BY created_at`, userID,
@@ -72,9 +69,6 @@ func (h *NotificationsHandler) HandleListChannels(c *echo.Context) error {
 // HandleCreateChannel handles POST /api/notifications/channels.
 func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var req createChannelRequest
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
@@ -116,9 +110,6 @@ func (h *NotificationsHandler) HandleCreateChannel(c *echo.Context) error {
 // HandleUpdateChannel handles PATCH /api/notifications/channels/:id.
 func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 	var req updateChannelRequest
 	if err := c.Bind(&req); err != nil {
@@ -173,9 +164,6 @@ func (h *NotificationsHandler) HandleUpdateChannel(c *echo.Context) error {
 // HandleDeleteChannel handles DELETE /api/notifications/channels/:id.
 func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 	res, err := h.db.NewRaw(
 		`DELETE FROM notification_channels WHERE id = ? AND user_id = ?`, id, userID,
@@ -195,9 +183,6 @@ func (h *NotificationsHandler) HandleDeleteChannel(c *echo.Context) error {
 // language named by the lang query parameter (English when it is absent).
 func (h *NotificationsHandler) HandleTestChannel(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	id := c.Param("id")
 	var encURL string
 	err := h.db.NewRaw(
@@ -240,10 +225,6 @@ type testURLRequest struct {
 // no encryption needed — it's the user's own URL being tried out), in the
 // language named by the lang query parameter (English when it is absent).
 func (h *NotificationsHandler) HandleTestURL(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var req testURLRequest
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
@@ -282,9 +263,6 @@ func (h *NotificationsHandler) HandleListEventTypes(c *echo.Context) error {
 // HandleListSubscriptions handles GET /api/notifications/subscriptions.
 func (h *NotificationsHandler) HandleListSubscriptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var types []string
 	if err := h.db.NewRaw(
 		`SELECT event_type FROM notification_subscriptions WHERE user_id = ? ORDER BY event_type`, userID,
@@ -306,9 +284,6 @@ type putSubscriptionsRequest struct {
 // rejected for non-admin users.
 func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	isAdmin := auth.IsAdminFromContext(c)
 	var req putSubscriptionsRequest
 	if err := c.Bind(&req); err != nil {
@@ -353,9 +328,6 @@ func (h *NotificationsHandler) HandlePutSubscriptions(c *echo.Context) error {
 // It destructively resets the user's subscriptions to the registry defaults.
 func (h *NotificationsHandler) HandleResetSubscriptions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := context.WithoutCancel(c.Request().Context())
 	isAdmin := auth.IsAdminFromContext(c)
 	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {

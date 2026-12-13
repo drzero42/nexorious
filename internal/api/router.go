@@ -448,7 +448,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		docsGroup.GET("/:slug", dch.HandleGetDoc)
 
 		// Games routes (all auth-protected)
-		gh := NewGamesHandler(db, igdbClient, cfg, riverClient, lifecycle)
+		gh := NewGamesHandler(db, igdbClient, cfg, lifecycle)
 		gamesGroup := e.Group("/api/games", auth.AuthMiddleware(db))
 		gamesGroup.POST("/metadata/refresh-job", gh.HandleStartMetadataRefreshJob)
 		gamesGroup.POST("/store-links/refresh-job", gh.HandleStartStoreLinkRefreshJob)
@@ -457,7 +457,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.POST("/igdb-import", gh.HandleImportFromIGDB)
 
 		// User Games routes (all auth-protected)
-		ugh := NewUserGamesHandler(db, cfg, lifecycle)
+		ugh := NewUserGamesHandler(db, lifecycle)
 		userGamesGroup := e.Group("/api/user-games", auth.AuthMiddleware(db))
 		userGamesGroup.GET("", ugh.HandleListUserGames)
 		userGamesGroup.POST("", ugh.HandleCreateUserGame)
@@ -500,7 +500,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		jobItemsGroup.POST("/:id/skip", jih.HandleSkipItem)
 
 		// Import routes (all auth-protected)
-		imh := NewImportHandler(db, lifecycle, igdbClient)
+		imh := NewImportHandler(lifecycle, igdbClient)
 		importGroup := e.Group("/api/import", auth.AuthMiddleware(db))
 		importGroup.GET("/sources", imh.HandleListImportSources)
 		importGroup.POST("/nexorious", imh.HandleImportNexorious)
@@ -511,7 +511,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		}
 
 		// Export routes (all auth-protected)
-		exh := NewExportHandler(db, lifecycle, cfg)
+		exh := NewExportHandler(db, lifecycle)
 		exportGroup := e.Group("/api/export", auth.AuthMiddleware(db))
 		exportGroup.POST("/json", exh.HandleExportJSON)
 		exportGroup.POST("/csv", exh.HandleExportCSV)

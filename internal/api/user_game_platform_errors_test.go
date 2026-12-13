@@ -68,16 +68,16 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 			send: func() *httptest.ResponseRecorder {
 				return postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", map[string]any{"platform": "no-such-platform"}, token)
 			},
-			wantStatus: http.StatusNotFound,
-			wantMsg:    "platform not found: no-such-platform",
+			wantStatus: http.StatusUnprocessableEntity,
+			wantMsg:    `invalid platform "no-such-platform": not a known platform slug`,
 		},
 		{
 			name: "create: unknown storefront",
 			send: func() *httptest.ResponseRecorder {
 				return postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", map[string]any{"platform": "pc-windows", "storefront": "no-such-store"}, token)
 			},
-			wantStatus: http.StatusNotFound,
-			wantMsg:    "storefront not found: no-such-store",
+			wantStatus: http.StatusUnprocessableEntity,
+			wantMsg:    `invalid storefront "no-such-store": not a known storefront slug`,
 		},
 		{
 			name: "create: invalid acquired_date",
@@ -114,16 +114,16 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 			send: func() *httptest.ResponseRecorder {
 				return putJSONAuth(t, e, platformURL, map[string]any{"platform": "no-such-platform"}, token)
 			},
-			wantStatus: http.StatusNotFound,
-			wantMsg:    "platform not found: no-such-platform",
+			wantStatus: http.StatusUnprocessableEntity,
+			wantMsg:    `invalid platform "no-such-platform": not a known platform slug`,
 		},
 		{
 			name: "update: unknown storefront",
 			send: func() *httptest.ResponseRecorder {
 				return putJSONAuth(t, e, platformURL, map[string]any{"storefront": "no-such-store"}, token)
 			},
-			wantStatus: http.StatusNotFound,
-			wantMsg:    "storefront not found: no-such-store",
+			wantStatus: http.StatusUnprocessableEntity,
+			wantMsg:    `invalid storefront "no-such-store": not a known storefront slug`,
 		},
 		{
 			name: "update: invalid acquired_date",
@@ -164,7 +164,7 @@ func TestPlatformHandlers_DBFailureIs500(t *testing.T) {
 	if err := closedDB.Close(); err != nil {
 		t.Fatalf("close db: %v", err)
 	}
-	h := api.NewUserGamesHandler(closedDB, testCfg(), nil)
+	h := api.NewUserGamesHandler(closedDB, nil)
 
 	newCtx := func(method string, body string, params echo.PathValues) *echo.Context {
 		req := httptest.NewRequest(method, "/", strings.NewReader(body))

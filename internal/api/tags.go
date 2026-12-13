@@ -65,9 +65,6 @@ func toTagResponse(t models.Tag) tagResponse {
 // Returns all tags for the authenticated user with their game_count.
 func (h *TagsHandler) HandleListTags(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var tags []tagListItem
 	err := h.db.NewRaw(`
@@ -114,9 +111,6 @@ func tagWriteError(c *echo.Context, msg, logMsg string, err error) error {
 // HandleCreateTag handles POST /api/tags.
 func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var req createTagRequest
 	if err := c.Bind(&req); err != nil {
@@ -133,9 +127,6 @@ func (h *TagsHandler) HandleCreateTag(c *echo.Context) error {
 // HandleUpdateTag handles PUT /api/tags/:id.
 func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	tagID := c.Param("id")
 
@@ -172,9 +163,6 @@ func (h *TagsHandler) HandleUpdateTag(c *echo.Context) error {
 // HandleDeleteTag handles DELETE /api/tags/:id.
 func (h *TagsHandler) HandleDeleteTag(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	if err := usergame.DeleteTag(context.WithoutCancel(c.Request().Context()), h.db, userID, c.Param("id")); err != nil {
 		return tagWriteError(c, "failed to delete tag", "tags: delete failed", err)

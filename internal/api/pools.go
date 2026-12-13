@@ -53,9 +53,6 @@ type poolResponse struct {
 // HandleListPools handles GET /api/pools.
 func (h *PoolsHandler) HandleListPools(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var pools []poolListItem
 	err := h.db.NewRaw(`
@@ -89,9 +86,6 @@ type createPoolRequest struct {
 // HandleCreatePool handles POST /api/pools.
 func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	var req createPoolRequest
 	if err := c.Bind(&req); err != nil {
@@ -118,9 +112,6 @@ func (h *PoolsHandler) HandleCreatePool(c *echo.Context) error {
 // HandleUpdatePool handles PUT /api/pools/:id.
 func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 
 	var raw map[string]json.RawMessage
@@ -164,9 +155,6 @@ func (h *PoolsHandler) HandleUpdatePool(c *echo.Context) error {
 // HandleDeletePool handles DELETE /api/pools/:id.
 func (h *PoolsHandler) HandleDeletePool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 
 	if err := pool.Delete(context.WithoutCancel(c.Request().Context()), h.db, userID, poolID); err != nil {
@@ -184,9 +172,6 @@ type reorderRequest struct {
 // contiguous in the given order, in a txn. Only the caller's own pools move.
 func (h *PoolsHandler) HandleReorderPools(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	var req reorderRequest
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
@@ -230,9 +215,6 @@ func loadPoolMembers(ctx context.Context, db *bun.DB, poolID, userID string) ([]
 // HandleGetPool handles GET /api/pools/:id — pool meta + members inline.
 func (h *PoolsHandler) HandleGetPool(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 	ctx := c.Request().Context()
 
@@ -313,9 +295,6 @@ type poolMembershipResponse struct {
 // not exist or is not the caller's.
 func (h *PoolsHandler) HandleListGameMemberships(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	userGameID := c.QueryParam("user_game_id")
 	if userGameID == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "user_game_id is required")
@@ -357,9 +336,6 @@ type addPoolGameRequest struct {
 // user_games; the user_game must already exist and belong to the user.
 func (h *PoolsHandler) HandleAddPoolGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 
 	var req addPoolGameRequest
@@ -389,9 +365,6 @@ type bulkAddPoolGamesRequest struct {
 // (pool_id, user_game_id). Returns {"added": <newly-inserted count>}.
 func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 
 	var req bulkAddPoolGamesRequest
@@ -410,9 +383,6 @@ func (h *PoolsHandler) HandleBulkAddPoolGames(c *echo.Context) error {
 // HandleRemovePoolGame handles DELETE /api/pools/:id/games/:userGameId.
 func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 	userGameID := c.Param("userGameId")
 
@@ -428,9 +398,6 @@ func (h *PoolsHandler) HandleRemovePoolGame(c *echo.Context) error {
 // the list is demoted to Candidate (position NULL). Atomic.
 func (h *PoolsHandler) HandleSetQueue(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	poolID := c.Param("id")
 
 	var req reorderRequest

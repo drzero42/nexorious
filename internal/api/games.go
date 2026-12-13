@@ -9,9 +9,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v5"
-	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
@@ -27,16 +25,15 @@ import (
 
 // GamesHandler handles /api/games endpoints.
 type GamesHandler struct {
-	db          *bun.DB
-	igdb        *igdb.Client
-	cfg         *config.Config
-	riverClient *river.Client[pgx.Tx]
-	lc          *joblifecycle.Module
+	db   *bun.DB
+	igdb *igdb.Client
+	cfg  *config.Config
+	lc   *joblifecycle.Module
 }
 
 // NewGamesHandler creates a GamesHandler.
-func NewGamesHandler(db *bun.DB, igdbClient *igdb.Client, cfg *config.Config, riverClient *river.Client[pgx.Tx], lc *joblifecycle.Module) *GamesHandler {
-	return &GamesHandler{db: db, igdb: igdbClient, cfg: cfg, riverClient: riverClient, lc: lc}
+func NewGamesHandler(db *bun.DB, igdbClient *igdb.Client, cfg *config.Config, lc *joblifecycle.Module) *GamesHandler {
+	return &GamesHandler{db: db, igdb: igdbClient, cfg: cfg, lc: lc}
 }
 
 // IGDBGameCandidate is the response shape for IGDB search results.
@@ -104,9 +101,6 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 
 	var platformIDs []int
 	if req.ExternalGameID != nil && *req.ExternalGameID != "" {
-		if userID == "" {
-			return apierror.New(apierror.Unauthorized).InErrorField()
-		}
 		var exists bool
 		if err := h.db.NewRaw(
 			`SELECT EXISTS(SELECT 1 FROM external_games WHERE id = ? AND user_id = ?)`,
@@ -339,9 +333,6 @@ func (h *GamesHandler) startMaintenanceRefresh(ctx context.Context, userID, jobT
 // Admin-only: creates the refresh Job with its dispatch.
 func (h *GamesHandler) HandleStartMetadataRefreshJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	if !auth.IsAdminFromContext(c) {
 		return apierror.New(apierror.Forbidden)
@@ -365,9 +356,6 @@ func (h *GamesHandler) HandleStartMetadataRefreshJob(c *echo.Context) error {
 // Admin-only: creates a global, forced store-link re-resolution Job with its dispatch.
 func (h *GamesHandler) HandleStartStoreLinkRefreshJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	if !auth.IsAdminFromContext(c) {
 		return apierror.New(apierror.Forbidden)
 	}
@@ -403,9 +391,9 @@ func (h *GamesHandler) mapIGDBError(c *echo.Context, err error) error {
 // every candidate that already exists in userID's library, so the Add Game UI
 // can surface "already in library"/"already in wishlist" and link to the detail
 // page instead of re-adding (#856). Candidates not in the library are left with
-// nil fields. A nil/empty userID or empty candidate slice is a no-op.
+// nil fields. An empty candidate slice is a no-op.
 func (h *GamesHandler) annotateLibraryMembership(ctx context.Context, userID string, candidates []IGDBGameCandidate) error {
-	if userID == "" || len(candidates) == 0 {
+	if len(candidates) == 0 {
 		return nil
 	}
 

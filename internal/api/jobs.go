@@ -144,9 +144,6 @@ func invalidValue[S ~string](param string, value S, valid []S) error {
 // HandleListJobs handles GET /api/jobs.
 func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	status := models.JobStatus(c.QueryParam("status"))
 	if status != "" && !status.Valid() {
@@ -161,13 +158,7 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 	source := c.QueryParam("source")
 
 	page := pageNumber(c.QueryParam("page"))
-	perPage, _ := strconv.Atoi(c.QueryParam("per_page")) //nolint:errcheck // invalid/empty query param clamped to default below
-	if perPage < 1 {
-		perPage = 20
-	}
-	if perPage > 100 {
-		perPage = 100
-	}
+	perPage := pageSize(c.QueryParam("per_page"), 20, 100)
 
 	sortBy := c.QueryParam("sort_by")
 	if sortBy == "" {
@@ -250,9 +241,6 @@ func (h *JobsHandler) HandleListJobs(c *echo.Context) error {
 // HandlePendingReviewCount handles GET /api/jobs/pending-review-count.
 func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	type sourceCount struct {
 		Source string `bun:"source"`
@@ -304,9 +292,6 @@ func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 // completion via the active_job_id non-null → null transition.
 func (h *JobsHandler) HandleJobTypeStatus(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	jobType := c.Param("job_type")
 	if !slices.Contains(models.JobTypes(), jobType) {
 		return invalidValue("job_type", jobType, models.JobTypes())
@@ -395,9 +380,6 @@ func groupLines(lines []jobdiff.Line) diffLists {
 // HandleRecentJobs handles GET /api/jobs/recent (filters: source, job_type, days_back, limit).
 func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 	ctx := c.Request().Context()
 
 	source := c.QueryParam("source")
@@ -493,9 +475,6 @@ func (h *JobsHandler) HandleRecentJobs(c *echo.Context) error {
 // HandleGetJob handles GET /api/jobs/:id.
 func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	jobID := c.Param("id")
 	ctx := c.Request().Context()
@@ -523,9 +502,6 @@ func (h *JobsHandler) HandleGetJob(c *echo.Context) error {
 // HandleGetJobItems handles GET /api/jobs/:id/items.
 func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	status := models.JobItemStatus(c.QueryParam("status"))
 	if status != "" && !status.Valid() {
@@ -549,13 +525,7 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 	}
 
 	page := pageNumber(c.QueryParam("page"))
-	perPage, _ := strconv.Atoi(c.QueryParam("per_page")) //nolint:errcheck // invalid/empty query param clamped to default below
-	if perPage < 1 {
-		perPage = 20
-	}
-	if perPage > 100 {
-		perPage = 100
-	}
+	perPage := pageSize(c.QueryParam("per_page"), 20, 100)
 
 	q := h.db.NewSelect().TableExpr("job_items").Where("job_id = ?", jobID).Where("item_key <> ?", tasks.PoolsItemKey)
 	countQ := h.db.NewSelect().TableExpr("job_items").Where("job_id = ?", jobID).Where("item_key <> ?", tasks.PoolsItemKey)
@@ -614,9 +584,6 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 // HandleCancelJob handles POST /api/jobs/:id/cancel.
 func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	jobID := c.Param("id")
 
@@ -643,9 +610,6 @@ func (h *JobsHandler) HandleCancelJob(c *echo.Context) error {
 // HandleDeleteJob handles DELETE /api/jobs/:id.
 func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	jobID := c.Param("id")
 	ctx := logging.WithJobID(c.Request().Context(), jobID)
@@ -659,9 +623,6 @@ func (h *JobsHandler) HandleDeleteJob(c *echo.Context) error {
 // HandleRetryFailed handles POST /api/jobs/:id/retry-failed.
 func (h *JobsHandler) HandleRetryFailed(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
-	if userID == "" {
-		return apierror.New(apierror.Unauthorized)
-	}
 
 	jobID := c.Param("id")
 
