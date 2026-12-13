@@ -9,38 +9,21 @@ import (
 	"github.com/drzero42/nexorious/internal/services/importsource"
 )
 
-func TestLookup_Unknown(t *testing.T) {
-	if _, ok := importsource.Lookup("nope"); ok {
-		t.Error("unknown slug reported as registered")
-	}
-}
-
-func TestIsRegistered(t *testing.T) {
-	if !importsource.IsRegistered(models.JobSourceVglist) {
-		t.Error("vglist should be registered")
-	}
-	if importsource.IsRegistered(models.JobSourceNexorious) {
-		t.Error("nexorious is not a mapper-based migration source")
-	}
-}
-
-func TestAll_IncludesVglist(t *testing.T) {
-	found := false
+// vglistSource returns the registered vglist source, failing the test when
+// All() omits it.
+func vglistSource(t *testing.T) importsource.Source {
+	t.Helper()
 	for _, s := range importsource.All() {
 		if s.Slug == models.JobSourceVglist {
-			found = true
+			return s
 		}
 	}
-	if !found {
-		t.Error("All() omits vglist")
-	}
+	t.Fatal("All() omits vglist")
+	return importsource.Source{}
 }
 
-func TestLookup_Vglist(t *testing.T) {
-	src, ok := importsource.Lookup(models.JobSourceVglist)
-	if !ok {
-		t.Fatal("vglist not registered")
-	}
+func TestAll_Vglist(t *testing.T) {
+	src := vglistSource(t)
 	if src.DisplayName != "vglist" {
 		t.Errorf("DisplayName = %q, want vglist", src.DisplayName)
 	}
@@ -50,16 +33,14 @@ func TestLookup_Vglist(t *testing.T) {
 }
 
 func TestVglistMapper_RejectsWrongFile(t *testing.T) {
-	src, _ := importsource.Lookup(models.JobSourceVglist)
-	_, err := src.Mapper.Parse([]byte("Name,Added\nGame,2020\n"))
+	_, err := vglistSource(t).Mapper.Parse([]byte("Name,Added\nGame,2020\n"))
 	if !errors.Is(err, importmodel.ErrInvalidSignature) {
 		t.Errorf("err = %v, want wrapping ErrInvalidSignature", err)
 	}
 }
 
 func TestVglistMapper_ParsesMinimalExport(t *testing.T) {
-	src, _ := importsource.Lookup(models.JobSourceVglist)
-	games, err := src.Mapper.Parse([]byte(`[{"game":{"name":"Celeste"},"platforms":[],"stores":[]}]`))
+	games, err := vglistSource(t).Mapper.Parse([]byte(`[{"game":{"name":"Celeste"},"platforms":[],"stores":[]}]`))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}

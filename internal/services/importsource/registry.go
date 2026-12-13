@@ -50,25 +50,9 @@ var registry = []Source{
 	},
 }
 
-// Lookup returns the source for a slug.
-func Lookup(slug string) (Source, bool) {
-	for _, s := range registry {
-		if s.Slug == slug {
-			return s, true
-		}
-	}
-	return Source{}, false
-}
-
 // All returns every registered source in stable order.
 func All() []Source {
 	out := make([]Source, len(registry))
 	copy(out, registry)
 	return out
-}
-
-// IsRegistered reports whether slug is a mapper-based import source.
-func IsRegistered(slug string) bool {
-	_, ok := Lookup(slug)
-	return ok
 }
