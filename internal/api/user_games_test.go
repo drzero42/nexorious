@@ -1351,10 +1351,10 @@ func TestUpdatePlatform_ClearStorefrontConflict(t *testing.T) {
 	}
 }
 
-// TestPlatformUnknownNames: creating or updating a user-game platform with a
-// platform or storefront that does not exist answers usergame's coded 422
-// (#1823), not a plain 404.
-func TestPlatformUnknownNames(t *testing.T) {
+// TestCopyUnknownNames: creating or updating a Copy with a Platform or
+// Storefront that does not exist answers usergame's coded 422 (#1823), not a
+// plain 404.
+func TestCopyUnknownNames(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
 	userID, token := setupUserGamesUser(t, testDB, e, "plat-unknown-names")
@@ -1408,10 +1408,10 @@ func TestPlatformUnknownNames(t *testing.T) {
 	}
 }
 
-// TestUpdatePlatform_OtherUsersGame: updating a platform on another user's
-// game answers 404 and leaves the row alone, now that the ownership check is
-// usergame's alone (#1823).
-func TestUpdatePlatform_OtherUsersGame(t *testing.T) {
+// TestUpdateCopy_OtherUsersGame: updating a Copy of another user's game answers
+// 404 and leaves the Copy alone, now that the ownership check is usergame's
+// alone (#1823).
+func TestUpdateCopy_OtherUsersGame(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
 	ownerID, ownerToken := setupUserGamesUser(t, testDB, e, "plat-owner")

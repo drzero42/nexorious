@@ -884,16 +884,23 @@ func (h *UserGamesHandler) HandleCreatePlatform(c *echo.Context) error {
 		return h.httpError(c, err)
 	}
 
+	return h.respondWithCopy(c, http.StatusCreated, res.PlatformID)
+}
+
+// respondWithCopy answers status with the Copy platformID, its Platform and
+// Storefront loaded, after a create or update.
+func (h *UserGamesHandler) respondWithCopy(c *echo.Context, status int, platformID string) error {
+	ctx := c.Request().Context()
 	var plat models.UserGamePlatform
 	if err := h.db.NewSelect().Model(&plat).
-		Where("id = ?", res.PlatformID).
+		Where("id = ?", platformID).
 		Relation("PlatformRecord").
 		Relation("StorefrontRecord").
 		Scan(ctx); err != nil {
-		slog.ErrorContext(ctx, "user_games: load platform relations failed", logging.KeyErr, err, "platform_id", res.PlatformID, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "user_games: load platform relations failed", logging.KeyErr, err, "platform_id", platformID, logging.Cat(logging.CategoryDB))
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load platform")
 	}
-	return c.JSON(http.StatusCreated, toUserGamePlatformResponse(plat))
+	return c.JSON(status, toUserGamePlatformResponse(plat))
 }
 
 // HandleUpdatePlatform handles PUT /api/user-games/:id/platforms/:platform_id.
@@ -959,16 +966,7 @@ func (h *UserGamesHandler) HandleUpdatePlatform(c *echo.Context) error {
 		return h.httpError(c, err)
 	}
 
-	var plat models.UserGamePlatform
-	if err := h.db.NewSelect().Model(&plat).
-		Where("id = ?", platformID).
-		Relation("PlatformRecord").
-		Relation("StorefrontRecord").
-		Scan(ctx); err != nil {
-		slog.ErrorContext(ctx, "user_games: load platform relations failed", logging.KeyErr, err, "platform_id", platformID, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load platform")
-	}
-	return c.JSON(http.StatusOK, toUserGamePlatformResponse(plat))
+	return h.respondWithCopy(c, http.StatusOK, platformID)
 }
 
 // HandleDeletePlatform handles DELETE /api/user-games/:id/platforms/:platform_id.

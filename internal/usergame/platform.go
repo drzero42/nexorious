@@ -28,8 +28,8 @@ type RemovePlatformParams struct {
 
 // UpdatePlatform verifies ownership, applies a PATCH-style partial update to
 // the named platform row, then runs promoteToInProgressIfPlayed (hours may
-// have changed). A platform row that is not on the user game is ErrNotFound,
-// coded as platform_not_found.
+// have changed). A Copy that is not on the user game is ErrNotFound, coded as
+// platform_not_found.
 //
 // Nil and empty platform, storefront and ownership status are all "not
 // provided" and leave the column unchanged (#1493, #1501); writing an empty
