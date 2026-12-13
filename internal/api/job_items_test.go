@@ -11,14 +11,14 @@ import (
 
 func TestGetJobItem(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "ji-get")
+	userID, token := loginNewUser(t, e, "ji-get", false)
 
 	insertJob(t, testDB, "job-ji-get", userID, "import", "steam", "processing")
 	insertJobItem(t, testDB, "ji-get-1", "job-ji-get", userID, "key1", "My Game", "pending_review")
 
-	rec := getAuth(t, e, "/api/job-items/ji-get-1", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/job-items/ji-get-1", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -43,7 +43,7 @@ func TestGetJobItem(t *testing.T) {
 
 func TestGetJobItem_WrongOwner(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
 	ownerID := "u-ji-owner"
 	insertAuthTestUser(t, testDB, ownerID, "jiowner", "pass123", true, false)
@@ -51,9 +51,9 @@ func TestGetJobItem_WrongOwner(t *testing.T) {
 	insertJob(t, testDB, "job-ji-wrong", ownerID, "import", "steam", "processing")
 	insertJobItem(t, testDB, "ji-wrong-1", "job-ji-wrong", ownerID, "key2", "Other Game", "pending_review")
 
-	_, token2 := setupTagUser(t, testDB, e, "ji-other")
+	_, token2 := loginNewUser(t, e, "ji-other", false)
 
-	rec := getAuth(t, e, "/api/job-items/ji-wrong-1", token2)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/job-items/ji-wrong-1", token2)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -63,16 +63,16 @@ func TestGetJobItem_WrongOwner(t *testing.T) {
 
 func TestRetryItem(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "ji-retry")
+	userID, token := loginNewUser(t, e, "ji-retry", false)
 
 	// An import is on the lifecycle module: only an active or completed Job's
 	// items are retried.
 	insertJob(t, testDB, "job-ji-retry", userID, "import", "steam", "completed")
 	insertJobItem(t, testDB, "ji-retry-1", "job-ji-retry", userID, "key6", "Retry Game", "failed")
 
-	rec := postJSONAuth(t, e, "/api/job-items/ji-retry-1/retry", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/ji-retry-1/retry", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -94,14 +94,14 @@ func TestRetryItem(t *testing.T) {
 
 func TestRetryItem_NotFailed(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "ji-retry-409")
+	userID, token := loginNewUser(t, e, "ji-retry-409", false)
 
 	insertJob(t, testDB, "job-ji-retry-409", userID, "import", "steam", "completed")
 	insertJobItem(t, testDB, "ji-retry-409-1", "job-ji-retry-409", userID, "key7", "Complete Game", "completed")
 
-	rec := postJSONAuth(t, e, "/api/job-items/ji-retry-409-1/retry", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/ji-retry-409-1/retry", token, nil)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -111,13 +111,13 @@ func TestRetryItem_NotFailed(t *testing.T) {
 
 func TestResolveItem_ImportScopedRejectsSyncJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-resolve-sync")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-resolve-sync", false)
 
 	insertJob(t, testDB, "job-rs", userID, "sync", "steam", "processing")
 	insertJobItem(t, testDB, "rs-1", "job-rs", userID, "k", "Sync Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/rs-1/resolve", map[string]any{"igdb_id": 1}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/rs-1/resolve", token, map[string]any{"igdb_id": 1})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 (sync rejected), got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -133,13 +133,13 @@ func TestResolveItem_ImportScopedRejectsSyncJob(t *testing.T) {
 
 func TestResolveItem_SetsResolvedAndMovesOutOfReview(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-resolve-dk")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-resolve-dk", false)
 
 	insertJob(t, testDB, "job-rd", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "rd-1", "job-rd", userID, "k", "CSV Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/rd-1/resolve", map[string]any{"igdb_id": 42}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/rd-1/resolve", token, map[string]any{"igdb_id": 42})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -159,13 +159,13 @@ func TestResolveItem_SetsResolvedAndMovesOutOfReview(t *testing.T) {
 
 func TestSkipItem_ImportScoped(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-skip-dk")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-skip-dk", false)
 
 	insertJob(t, testDB, "job-sd", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "sd-1", "job-sd", userID, "k", "Skip Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/sd-1/skip", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/sd-1/skip", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -184,13 +184,13 @@ func TestSkipItem_ImportScoped(t *testing.T) {
 // skip through the import-scoped endpoints (regression for the resolve 400).
 func TestResolveItem_AcceptsCSVImport(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-resolve-csv")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-resolve-csv", false)
 
 	insertJob(t, testDB, "job-rc", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "rc-1", "job-rc", userID, "k", "CSV Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/rc-1/resolve", map[string]any{"igdb_id": 7}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/rc-1/resolve", token, map[string]any{"igdb_id": 7})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -210,13 +210,13 @@ func TestResolveItem_AcceptsCSVImport(t *testing.T) {
 
 func TestSkipItem_AcceptsCSVImport(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-skip-csv")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-skip-csv", false)
 
 	insertJob(t, testDB, "job-sc", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "sc-1", "job-sc", userID, "k", "Skip CSV Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/sc-1/skip", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/sc-1/skip", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -232,13 +232,13 @@ func TestSkipItem_AcceptsCSVImport(t *testing.T) {
 
 func TestSkipItem_RejectsSyncJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-skip-sync")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-skip-sync", false)
 
 	insertJob(t, testDB, "job-ss", userID, "sync", "playstation-store", "processing")
 	insertJobItem(t, testDB, "ss-1", "job-ss", userID, "k", "Sync Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/ss-1/skip", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/ss-1/skip", token, nil)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 (sync rejected), got %d: %s", rec.Code, rec.Body.String())
 	}

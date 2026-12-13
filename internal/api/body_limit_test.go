@@ -131,7 +131,7 @@ func TestBodyLimit_RefusesOversizedUploadUpFront(t *testing.T) {
 	t.Run("import", func(t *testing.T) {
 		truncateAllTables(t)
 		e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-		_, token := setupTagUser(t, testDB, e, "bodylimit-upfront")
+		_, token := loginNewUser(t, e, "bodylimit-upfront", false)
 
 		rec := send(e, "/api/import/nexorious", wantImportLimit+1, token)
 		if rec.Code != http.StatusRequestEntityTooLarge {
@@ -156,7 +156,7 @@ func TestBodyLimit_RefusesOversizedUploadUpFront(t *testing.T) {
 		truncateAllTables(t)
 		useMatchingClient(t)
 		e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
-		_, token := setupAdminUser(t, testDB, e, "bodylimit-restore")
+		_, token := loginNewUser(t, e, "bodylimit-restore", true)
 
 		rec := send(e, "/api/admin/backups/restore/upload", wantRestoreLimit+1, token)
 		if rec.Code != http.StatusBadRequest {
@@ -172,7 +172,7 @@ func TestBodyLimit_RefusesChunkedUploadOverLimit(t *testing.T) {
 	truncateAllTables(t)
 	tmp := useTempDir(t)
 	e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "bodylimit-chunked")
+	_, token := loginNewUser(t, e, "bodylimit-chunked", false)
 
 	body, contentType, _ := streamedUpload(t, wantImportLimit+mib)
 	req := httptest.NewRequest(http.MethodPost, "/api/import/nexorious", body)
@@ -196,7 +196,7 @@ func TestBodyLimit_RemovesUploadTempFiles(t *testing.T) {
 		truncateAllTables(t)
 		tmp := useTempDir(t)
 		e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-		_, token := setupTagUser(t, testDB, e, "bodylimit-import")
+		_, token := loginNewUser(t, e, "bodylimit-import", false)
 
 		// Within the route's limit but over the import's 50 MB file limit,
 		// so the form is spooled to disk and then refused.

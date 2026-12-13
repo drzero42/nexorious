@@ -67,26 +67,18 @@ func riverJobState(t *testing.T, db *bun.DB, id int64) string {
 	return state
 }
 
-func newTestEchoWithPool(t *testing.T, db *bun.DB) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
-	t.Helper()
-	cfg := testCfg()
-	return newTestEchoPool(t, db, cfg)
-}
-
 // ─── TestListJobs ─────────────────────────────────────────────────────────────
 
 func TestListJobs(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-list")
+	userID, token := loginNewUser(t, e, "jobs-list", false)
 
 	insertJob(t, testDB, "job-list-1", userID, "import", "steam", "completed")
 	insertJob(t, testDB, "job-list-2", userID, "sync", "playstation-store", "processing")
 
-	rec := getAuth(t, e, "/api/jobs", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -118,11 +110,11 @@ func TestListJobs(t *testing.T) {
 // failed to parse as JSON — leaving the import/export Recent Activity blank.
 func TestUnmatchedAPIPathReturns404(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-unmatched")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-unmatched", false)
 
 	for _, path := range []string{"/api/jobs/", "/api/does-not-exist"} {
-		rec := getAuth(t, e, path, token)
+		rec := sessionRequest(t, e, http.MethodGet, path, token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("GET %s: expected 404, got %d (body[:60]=%q)",
 				path, rec.Code, rec.Body.String()[:min(60, len(rec.Body.String()))])
@@ -137,9 +129,9 @@ func TestUnmatchedAPIPathReturns404(t *testing.T) {
 
 func TestListJobs_ProgressCounts(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-progress")
+	userID, token := loginNewUser(t, e, "jobs-progress", false)
 
 	jobID := uuid.New().String()
 	insertJob(t, testDB, jobID, userID, "import", "steam", "completed")
@@ -149,7 +141,7 @@ func TestListJobs_ProgressCounts(t *testing.T) {
 	insertJobItem(t, testDB, uuid.New().String(), jobID, userID, "key-4", "Game D", "skipped")
 	insertJobItem(t, testDB, uuid.New().String(), jobID, userID, "key-5", "Game E", "pending_review")
 
-	rec := getAuth(t, e, "/api/jobs", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -195,13 +187,13 @@ func TestListJobs_ProgressCounts(t *testing.T) {
 
 func TestGetJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-get")
+	userID, token := loginNewUser(t, e, "jobs-get", false)
 
 	insertJob(t, testDB, "job-get-1", userID, "import", "steam", "completed")
 
-	rec := getAuth(t, e, "/api/jobs/job-get-1", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-get-1", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -223,8 +215,8 @@ func TestGetJob(t *testing.T) {
 // and for its items; both are null for a failure without a code.
 func TestGetJob_FailureCodes(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-codes")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-codes", false)
 	ctx := context.Background()
 
 	insertJob(t, testDB, "job-codes", userID, "sync", "gog", "failed")
@@ -240,7 +232,7 @@ func TestGetJob_FailureCodes(t *testing.T) {
 		}
 	}
 
-	rec := getAuth(t, e, "/api/jobs/job-codes", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-codes", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("get job: %d %s", rec.Code, rec.Body.String())
 	}
@@ -253,7 +245,7 @@ func TestGetJob_FailureCodes(t *testing.T) {
 		t.Errorf("job error_code = %v, error_params = %v", job["error_code"], job["error_params"])
 	}
 
-	rec = getAuth(t, e, "/api/jobs/job-codes/items", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/jobs/job-codes/items", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("get items: %d %s", rec.Code, rec.Body.String())
 	}
@@ -283,15 +275,15 @@ func TestGetJob_FailureCodes(t *testing.T) {
 
 func TestGetJob_WrongOwner(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
 	userID1 := "u-jobs-owner1"
 	insertAuthTestUser(t, testDB, userID1, "jobowner1", "pass123", true, false)
 	insertJob(t, testDB, "job-wrong-owner", userID1, "import", "steam", "completed")
 
-	_, token2 := setupTagUser(t, testDB, e, "jobs-wrong")
+	_, token2 := loginNewUser(t, e, "jobs-wrong", false)
 
-	rec := getAuth(t, e, "/api/jobs/job-wrong-owner", token2)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-wrong-owner", token2)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -301,16 +293,16 @@ func TestGetJob_WrongOwner(t *testing.T) {
 
 func TestCancelJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-cancel")
+	userID, token := loginNewUser(t, e, "jobs-cancel", false)
 
 	insertJob(t, testDB, "job-cancel-1", userID, "sync", "steam", "processing")
 	insertJobItem(t, testDB, "ji-cancel-1", "job-cancel-1", userID, "key-1", "Game 1", "pending")
 	// A sync item's River job: Cancel cancels the River jobs of the Job's kind.
 	riverID := insertRiverJob(t, testDB, "igdb_match", "available", "ji-cancel-1")
 
-	rec := postJSONAuth(t, e, "/api/jobs/job-cancel-1/cancel", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/job-cancel-1/cancel", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -337,13 +329,13 @@ func TestCancelJob(t *testing.T) {
 
 func TestCancelJob_AlreadyTerminal(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-cancel-term")
+	userID, token := loginNewUser(t, e, "jobs-cancel-term", false)
 
 	insertJob(t, testDB, "job-cancel-term", userID, "sync", "steam", "completed")
 
-	rec := postJSONAuth(t, e, "/api/jobs/job-cancel-term/cancel", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/job-cancel-term/cancel", token, nil)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -353,13 +345,13 @@ func TestCancelJob_AlreadyTerminal(t *testing.T) {
 
 func TestDeleteJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-delete")
+	userID, token := loginNewUser(t, e, "jobs-delete", false)
 
 	insertJob(t, testDB, "job-del-1", userID, "import", "steam", "completed")
 
-	rec := deleteAuth(t, e, "/api/jobs/job-del-1", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/jobs/job-del-1", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -381,13 +373,13 @@ func TestDeleteJob(t *testing.T) {
 
 func TestDeleteJob_ActiveReturns409(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
-	userID, token := setupTagUser(t, testDB, e, "jobs-del-active")
+	userID, token := loginNewUser(t, e, "jobs-del-active", false)
 
 	insertJob(t, testDB, "job-del-active", userID, "sync", "steam", "processing")
 
-	rec := deleteAuth(t, e, "/api/jobs/job-del-active", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/jobs/job-del-active", token)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -396,12 +388,12 @@ func TestDeleteJob_ActiveReturns409(t *testing.T) {
 // Another user's Job answers as a missing one, and is kept.
 func TestDeleteJob_AnotherUsersJobReturns404(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	owner, _ := setupTagUser(t, testDB, e, "jobs-del-owner")
-	_, otherToken := setupTagUser(t, testDB, e, "jobs-del-other")
+	e := newTestEchoPool(t, testDB, testCfg())
+	owner, _ := loginNewUser(t, e, "jobs-del-owner", false)
+	_, otherToken := loginNewUser(t, e, "jobs-del-other", false)
 	insertJob(t, testDB, "job-del-owned", owner, "import", "steam", "completed")
 
-	rec := deleteAuth(t, e, "/api/jobs/job-del-owned", otherToken)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/jobs/job-del-owned", otherToken)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -420,10 +412,10 @@ func TestDeleteJob_AnotherUsersJobReturns404(t *testing.T) {
 
 func TestPendingReviewCount_Empty(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-prc-empty")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-prc-empty", false)
 
-	rec := getAuth(t, e, "/api/jobs/pending-review-count", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/pending-review-count", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -441,14 +433,14 @@ func TestPendingReviewCount_Empty(t *testing.T) {
 
 func TestPendingReviewCount_WithItems(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-prc-items")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-prc-items", false)
 
 	insertJob(t, testDB, "job-prc-1", userID, "import", "steam", "processing")
 	insertJobItem(t, testDB, "ji-prc-1", "job-prc-1", userID, "key-prc-1", "Game A", "pending_review")
 	insertJobItem(t, testDB, "ji-prc-2", "job-prc-1", userID, "key-prc-2", "Game B", "completed")
 
-	rec := getAuth(t, e, "/api/jobs/pending-review-count", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/pending-review-count", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -470,8 +462,8 @@ func TestPendingReviewCount_WithItems(t *testing.T) {
 
 func TestPendingReviewCount_AllJobStatuses(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-prc-allstatuses")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-prc-allstatuses", false)
 
 	// pending_review item under a cancelled job — must be counted
 	insertJob(t, testDB, "job-prc-cancelled", userID, "import", "steam", "cancelled")
@@ -481,7 +473,7 @@ func TestPendingReviewCount_AllJobStatuses(t *testing.T) {
 	insertJob(t, testDB, "job-prc-active", userID, "import", "steam", "processing")
 	insertJobItem(t, testDB, "ji-prc-a1", "job-prc-active", userID, "key-a1", "Game A", "pending_review")
 
-	rec := getAuth(t, e, "/api/jobs/pending-review-count", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/pending-review-count", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -505,8 +497,8 @@ func TestPendingReviewCount_Deduplicates(t *testing.T) {
 	// Two editions with a pending_review job_item each are one set and count
 	// once.
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "prc-dedup")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "prc-dedup", false)
 
 	insertJob(t, testDB, "job-prc-dedup", userID, "sync", "playstation-store", "processing")
 
@@ -532,7 +524,7 @@ func TestPendingReviewCount_Deduplicates(t *testing.T) {
 		t.Fatalf("insert second job_item: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/jobs/pending-review-count", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/pending-review-count", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -553,8 +545,8 @@ func TestPendingReviewCount_AnyEditionInReview_CountsTheSet(t *testing.T) {
 	// A set of editions counts when any edition is in review, also when the
 	// oldest edition has no pending_review item.
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "prc-any-edition")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "prc-any-edition", false)
 
 	insertJob(t, testDB, "job-prc-ed", userID, "sync", "playstation-store", "processing")
 
@@ -568,7 +560,7 @@ func TestPendingReviewCount_AnyEditionInReview_CountsTheSet(t *testing.T) {
 		userID,
 	)
 
-	rec := getAuth(t, e, "/api/jobs/pending-review-count", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/pending-review-count", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -585,10 +577,10 @@ func TestPendingReviewCount_AnyEditionInReview_CountsTheSet(t *testing.T) {
 
 func TestHandleJobTypeStatus_NoJobs(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-status-none")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-status-none", false)
 
-	rec := getAuth(t, e, "/api/jobs/status/import", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/status/import", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -609,12 +601,12 @@ func TestHandleJobTypeStatus_NoJobs(t *testing.T) {
 
 func TestHandleJobTypeStatus_ActiveJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-status-active")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-status-active", false)
 
 	insertJob(t, testDB, "job-status-active", userID, "import", "nexorious", "processing")
 
-	rec := getAuth(t, e, "/api/jobs/status/import", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/status/import", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -632,8 +624,8 @@ func TestHandleJobTypeStatus_ActiveJob(t *testing.T) {
 
 func TestHandleJobTypeStatus_LastCompleted(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-status-completed")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-status-completed", false)
 
 	// Completed job with an explicit completed_at; no active job of this type.
 	_, err := testDB.ExecContext(context.Background(),
@@ -645,7 +637,7 @@ func TestHandleJobTypeStatus_LastCompleted(t *testing.T) {
 		t.Fatalf("insert completed job: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/jobs/status/export", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/status/export", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -666,14 +658,14 @@ func TestHandleJobTypeStatus_LastCompleted(t *testing.T) {
 
 func TestHandleJobTypeStatus_ScopedToUser(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, tokenA := setupTagUser(t, testDB, e, "jobs-status-user-a")
-	userB, _ := setupTagUser(t, testDB, e, "jobs-status-user-b")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, tokenA := loginNewUser(t, e, "jobs-status-user-a", false)
+	userB, _ := loginNewUser(t, e, "jobs-status-user-b", false)
 
 	// User B has an active import job; user A has none.
 	insertJob(t, testDB, "job-other-user", userB, "import", "nexorious", "processing")
 
-	rec := getAuth(t, e, "/api/jobs/status/import", tokenA)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/status/import", tokenA)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -693,10 +685,10 @@ func TestHandleJobTypeStatus_ScopedToUser(t *testing.T) {
 
 func TestHandleRecentJobs_Empty(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-recent-empty")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-recent-empty", false)
 
-	rec := getAuth(t, e, "/api/jobs/recent?source=steam", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent?source=steam", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -712,13 +704,13 @@ func TestHandleRecentJobs_Empty(t *testing.T) {
 
 func TestHandleRecentJobs_WithJobs(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-recent-with")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-recent-with", false)
 
 	insertJob(t, testDB, "job-recent-1", userID, "sync", "steam", "completed")
 	insertJobItem(t, testDB, "ji-recent-1", "job-recent-1", userID, "key-r1", "Recent Game", "completed")
 
-	rec := getAuth(t, e, "/api/jobs/recent?source=steam", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent?source=steam", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -736,14 +728,14 @@ func TestHandleRecentJobs_WithJobs(t *testing.T) {
 
 func TestHandleGetJobItems_Success(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-items-ok")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-items-ok", false)
 
 	insertJob(t, testDB, "job-items-1", userID, "import", "steam", "processing")
 	insertJobItem(t, testDB, "ji-items-1", "job-items-1", userID, "key-i1", "Game 1", "pending_review")
 	insertJobItem(t, testDB, "ji-items-2", "job-items-1", userID, "key-i2", "Game 2", "completed")
 
-	rec := getAuth(t, e, "/api/jobs/job-items-1/items", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-items-1/items", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -758,14 +750,14 @@ func TestHandleGetJobItems_Success(t *testing.T) {
 
 func TestHandleGetJobItems_WithStatusFilter(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-items-filter")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-items-filter", false)
 
 	insertJob(t, testDB, "job-items-f", userID, "import", "steam", "processing")
 	insertJobItem(t, testDB, "ji-items-f1", "job-items-f", userID, "key-f1", "Game X", "pending_review")
 	insertJobItem(t, testDB, "ji-items-f2", "job-items-f", userID, "key-f2", "Game Y", "completed")
 
-	rec := getAuth(t, e, "/api/jobs/job-items-f/items?status=pending_review", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-items-f/items?status=pending_review", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -780,10 +772,10 @@ func TestHandleGetJobItems_WithStatusFilter(t *testing.T) {
 
 func TestHandleGetJobItems_NotFound(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-items-notfound")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-items-notfound", false)
 
-	rec := getAuth(t, e, "/api/jobs/nonexistent-job/items", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/nonexistent-job/items", token)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -795,8 +787,8 @@ func TestHandleGetJobItems_NotFound(t *testing.T) {
 // status, pending_review the other way round.
 func TestListJobsAndItems_RejectUnknownFilter(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-unknown-status")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-unknown-status", false)
 	insertJob(t, testDB, "job-unknown-status", userID, "import", "steam", "processing")
 
 	cases := []struct {
@@ -819,7 +811,7 @@ func TestListJobsAndItems_RejectUnknownFilter(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := getAuth(t, e, tc.path, token)
+			rec := sessionRequest(t, e, http.MethodGet, tc.path, token)
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 			}
@@ -834,13 +826,13 @@ func TestListJobsAndItems_RejectUnknownFilter(t *testing.T) {
 
 func TestHandleRetryFailed_NoFailedItems(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-retry-nofail")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-retry-nofail", false)
 
 	insertJob(t, testDB, "job-retry-nf", userID, "import", "steam", "processing")
 	// No failed items.
 
-	rec := postJSONAuth(t, e, "/api/jobs/job-retry-nf/retry-failed", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/job-retry-nf/retry-failed", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -881,8 +873,8 @@ func TestHandleRetryFailed_WithFailedItems(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			truncateAllTables(t)
-			e := newTestEchoWithPool(t, testDB)
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			e := newTestEchoPool(t, testDB, testCfg())
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 
 			status := tt.status
 			if status == "" {
@@ -895,7 +887,7 @@ func TestHandleRetryFailed_WithFailedItems(t *testing.T) {
 			insertJobItem(t, testDB, failed2, tt.jobID, userID, "key-rf2", "Failed Game 2", "failed")
 			insertJobItem(t, testDB, tt.jobID+"-c1", tt.jobID, userID, "key-rc1", "Completed Game", "completed")
 
-			rec := postJSONAuth(t, e, "/api/jobs/"+tt.jobID+"/retry-failed", nil, token)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/"+tt.jobID+"/retry-failed", token, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 			}
@@ -920,10 +912,10 @@ func TestHandleRetryFailed_WithFailedItems(t *testing.T) {
 
 func TestHandleRetryFailed_NotFound(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-retry-notfound")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-retry-notfound", false)
 
-	rec := postJSONAuth(t, e, "/api/jobs/nonexistent-job/retry-failed", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/nonexistent-job/retry-failed", token, nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -933,15 +925,15 @@ func TestHandleRetryFailed_NotFound(t *testing.T) {
 
 func TestListJobs_WithFilters(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-list-filters")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-list-filters", false)
 
 	insertJob(t, testDB, "job-filter-1", userID, "sync", "steam", "completed")
 	insertJob(t, testDB, "job-filter-2", userID, "import", "csv", "failed")
 	insertJob(t, testDB, "job-filter-3", userID, "sync", "playstation-store", "processing")
 
 	t.Run("filter by job_type", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/jobs?job_type=sync", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/jobs?job_type=sync", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -955,7 +947,7 @@ func TestListJobs_WithFilters(t *testing.T) {
 	})
 
 	t.Run("filter by source", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/jobs?source=steam", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/jobs?source=steam", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -969,7 +961,7 @@ func TestListJobs_WithFilters(t *testing.T) {
 	})
 
 	t.Run("filter by status", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/jobs?status=failed", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/jobs?status=failed", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -983,7 +975,7 @@ func TestListJobs_WithFilters(t *testing.T) {
 	})
 
 	t.Run("sort by job_type asc", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/jobs?sort_by=job_type&sort_order=asc", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/jobs?sort_by=job_type&sort_order=asc", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -994,10 +986,10 @@ func TestListJobs_WithFilters(t *testing.T) {
 
 func TestCancelJob_NotFound(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-cancel-notfound")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-cancel-notfound", false)
 
-	rec := postJSONAuth(t, e, "/api/jobs/nonexistent-job/cancel", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/nonexistent-job/cancel", token, nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1007,10 +999,10 @@ func TestCancelJob_NotFound(t *testing.T) {
 
 func TestDeleteJob_NotFound(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupTagUser(t, testDB, e, "jobs-del-notfound")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "jobs-del-notfound", false)
 
-	rec := deleteAuth(t, e, "/api/jobs/nonexistent-job", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/jobs/nonexistent-job", token)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1018,15 +1010,15 @@ func TestDeleteJob_NotFound(t *testing.T) {
 
 func TestJobProgress_IncludesFailedCount(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "failed-progress")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "failed-progress", false)
 
 	jobID := uuid.NewString()
 	insertJob(t, testDB, jobID, userID, "sync", "steam", "processing")
 	insertJobItem(t, testDB, uuid.NewString(), jobID, userID, "k1", "Game A", "completed")
 	insertJobItem(t, testDB, uuid.NewString(), jobID, userID, "k2", "Game B", "failed")
 
-	rec := getAuth(t, e, "/api/jobs/"+jobID, token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/"+jobID, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1045,8 +1037,8 @@ func TestJobProgress_IncludesFailedCount(t *testing.T) {
 
 func TestRecentJobs_ReturnsProgressAndAddedItems(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "recent-progress")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "recent-progress", false)
 
 	jobID := uuid.NewString()
 	insertJob(t, testDB, jobID, userID, "sync", "steam", "completed")
@@ -1063,7 +1055,7 @@ func TestRecentJobs_ReturnsProgressAndAddedItems(t *testing.T) {
 		t.Fatalf("insert changes: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/jobs/recent?source=steam", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent?source=steam", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1136,11 +1128,11 @@ func TestRecentJobs_ReturnsProgressAndAddedItems(t *testing.T) {
 // /games/$id), while a change without one (e.g. removed) omits the field.
 func TestRecentJobs_SurfacesUserGameID(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "recent-usergame-link")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "recent-usergame-link", false)
 
-	insertGame(t, testDB, 4242, "Game A")
-	insertUserGame(t, testDB, "ug-link-1", userID, 4242)
+	insertTestGameWithID(t, testDB, 4242, "Game A")
+	insertTestUserGame(t, testDB, "ug-link-1", userID, 4242)
 
 	jobID := uuid.NewString()
 	insertJob(t, testDB, jobID, userID, "sync", "steam", "completed")
@@ -1162,7 +1154,7 @@ func TestRecentJobs_SurfacesUserGameID(t *testing.T) {
 		t.Fatalf("insert removed change: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/jobs/recent?source=steam", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent?source=steam", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1193,8 +1185,8 @@ func TestRecentJobs_SurfacesUserGameID(t *testing.T) {
 
 func TestHandleGetJobItems_SortsPendingReviewAlphabetically(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "items-sort")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "items-sort", false)
 
 	insertJob(t, testDB, "job-sort", userID, "import", "steam", "processing")
 	// Insert in reverse alphabetical order to prove sorting isn't by insertion order.
@@ -1202,7 +1194,7 @@ func TestHandleGetJobItems_SortsPendingReviewAlphabetically(t *testing.T) {
 	insertJobItem(t, testDB, "ji-sort-a", "job-sort", userID, "key-a", "Apple Game", "pending_review")
 	insertJobItem(t, testDB, "ji-sort-m", "job-sort", userID, "key-m", "Mango Game", "pending_review")
 
-	rec := getAuth(t, e, "/api/jobs/job-sort/items?status=pending_review", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-sort/items?status=pending_review", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1227,8 +1219,8 @@ func TestHandleGetJobItems_SortsPendingReviewAlphabetically(t *testing.T) {
 
 func TestHandleRecentJobs_FiltersByJobType(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-recent-type")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-recent-type", false)
 
 	insertJob(t, testDB, "job-imp-1", userID, "import", "nexorious", "completed")
 	insertJobItem(t, testDB, "ji-imp-1", "job-imp-1", userID, "key-imp", "Imp Game", "completed")
@@ -1236,7 +1228,7 @@ func TestHandleRecentJobs_FiltersByJobType(t *testing.T) {
 	insertJobItem(t, testDB, "ji-exp-1", "job-exp-1", userID, "key-exp", "Exp Game", "completed")
 	insertJob(t, testDB, "job-syn-1", userID, "sync", "steam", "completed")
 
-	rec := getAuth(t, e, "/api/jobs/recent?job_type=import,export", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent?job_type=import,export", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1252,8 +1244,8 @@ func TestHandleRecentJobs_FiltersByJobType(t *testing.T) {
 
 func TestHandleRecentJobs_GroupsUpdatedItems(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-recent-updated")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-recent-updated", false)
 
 	insertJob(t, testDB, "job-upd-1", userID, "import", "nexorious", "completed")
 	if _, err := testDB.NewRaw(
@@ -1264,7 +1256,7 @@ func TestHandleRecentJobs_GroupsUpdatedItems(t *testing.T) {
 		t.Fatalf("insert change: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/jobs/recent?source=nexorious", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent?source=nexorious", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1283,8 +1275,8 @@ func TestHandleRecentJobs_GroupsUpdatedItems(t *testing.T) {
 
 func TestHandleRecentJobs_FiltersByDaysBack(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-recent-days")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-recent-days", false)
 
 	insertJob(t, testDB, "job-new", userID, "sync", "steam", "completed")
 	insertJob(t, testDB, "job-old", userID, "sync", "steam", "completed")
@@ -1296,7 +1288,7 @@ func TestHandleRecentJobs_FiltersByDaysBack(t *testing.T) {
 	}
 
 	countJobs := func(url string) int {
-		rec := getAuth(t, e, url, token)
+		rec := sessionRequest(t, e, http.MethodGet, url, token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 for %s, got %d: %s", url, rec.Code, rec.Body.String())
 		}
@@ -1320,8 +1312,8 @@ func TestHandleRecentJobs_FiltersByDaysBack(t *testing.T) {
 
 func TestHandleGetJobItems_DeduplicatesPendingReview(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "items-dedup")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "items-dedup", false)
 
 	insertJob(t, testDB, "job-dedup", userID, "sync", "playstation-store", "processing")
 	// Same source_title, different item_key (PS4 and PS5 SKUs of the same game).
@@ -1336,7 +1328,7 @@ func TestHandleGetJobItems_DeduplicatesPendingReview(t *testing.T) {
 	// A distinct title to verify other items still appear.
 	insertJobItem(t, testDB, "ji-dedup-other", "job-dedup", userID, "CUSA99999_00", "Other Game", "pending_review")
 
-	rec := getAuth(t, e, "/api/jobs/job-dedup/items?status=pending_review", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/job-dedup/items?status=pending_review", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1383,8 +1375,8 @@ func insertTiedJobItems(t *testing.T, jobID, userID, prefix string) []string {
 
 func TestHandleGetJobItems_TiedCreatedAt_PagesByIDAsc(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-items-tie")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-items-tie", false)
 	insertJob(t, testDB, "job-tie", userID, "import", "csv", "processing")
 	want := insertTiedJobItems(t, "job-tie", userID, "ji-tie")
 
@@ -1396,8 +1388,8 @@ func TestHandleGetJobItems_TiedCreatedAt_PagesByIDAsc(t *testing.T) {
 
 func TestHandleGetJobItems_TiedCreatedAt_OnePageInIDOrder(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-items-tone")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-items-tone", false)
 	insertJob(t, testDB, "job-tone", userID, "import", "csv", "processing")
 	want := insertTiedJobItems(t, "job-tone", userID, "ji-tone")
 
@@ -1413,7 +1405,7 @@ func pageThroughIDs(t *testing.T, e http.Handler, basePath, listKey, token strin
 	t.Helper()
 	ids := make([]string, 0, total)
 	for page := 1; page <= total; page++ {
-		rec := getAuth(t, e, fmt.Sprintf("%s&per_page=1&page=%d", basePath, page), token)
+		rec := sessionRequest(t, e, http.MethodGet, fmt.Sprintf("%s&per_page=1&page=%d", basePath, page), token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET %s page %d: status %d: %s", basePath, page, rec.Code, rec.Body.String())
 		}
@@ -1435,8 +1427,8 @@ func pageThroughIDs(t *testing.T, e http.Handler, basePath, listKey, token strin
 // row (#1313). Job ids are random UUIDs, hence created_at before id.
 func TestListJobs_TiedSortPagesDeterministically(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "jobs-tiebreak")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "jobs-tiebreak", false)
 
 	// Inserted in an order that is neither the ascending nor the descending
 	// expected order. Two pairs share a created_at, so id must break those.
@@ -1467,8 +1459,8 @@ func TestListJobs_TiedSortPagesDeterministically(t *testing.T) {
 
 func TestListPagination_PastTheEnd(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "past-end")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "past-end", false)
 	insertJob(t, testDB, "job-past-end", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "ji-past-end", "job-past-end", userID, "key", "Title", "pending_review")
 	gameID := insertTestGame(t, testDB, "Title")
@@ -1482,7 +1474,7 @@ func TestListPagination_PastTheEnd(t *testing.T) {
 	} {
 		for _, page := range []string{"2", "4611686018427387905", "18446744073709551616"} {
 			t.Run(endpoint.url+page, func(t *testing.T) {
-				rec := getAuth(t, e, endpoint.url+"page="+page+"&per_page=4", token)
+				rec := sessionRequest(t, e, http.MethodGet, endpoint.url+"page="+page+"&per_page=4", token)
 				if rec.Code != http.StatusOK {
 					t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
 				}
@@ -1507,15 +1499,15 @@ func TestListPagination_PastTheEnd(t *testing.T) {
 func TestHandleRecentJobs_ListsEachLibraryEntryOnce(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "recent-per-game")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "recent-per-game", false)
 
-	insertGame(t, testDB, 100, "Hades")
-	insertGame(t, testDB, 200, "Celeste")
-	insertGame(t, testDB, 300, "Inside")
-	insertUserGame(t, testDB, "ug-hades", userID, 100)
-	insertUserGame(t, testDB, "ug-celeste", userID, 200)
-	insertUserGame(t, testDB, "ug-inside", userID, 300)
+	insertTestGameWithID(t, testDB, 100, "Hades")
+	insertTestGameWithID(t, testDB, 200, "Celeste")
+	insertTestGameWithID(t, testDB, 300, "Inside")
+	insertTestUserGame(t, testDB, "ug-hades", userID, 100)
+	insertTestUserGame(t, testDB, "ug-celeste", userID, 200)
+	insertTestUserGame(t, testDB, "ug-inside", userID, 300)
 
 	syncJob := uuid.NewString()
 	importJob := uuid.NewString()
@@ -1555,7 +1547,7 @@ func TestHandleRecentJobs_ListsEachLibraryEntryOnce(t *testing.T) {
 	insertChange(importJob, "ug-hades", "updated", "Hades", nil, nil)
 	insertChange(importJob, "ug-hades", "added", "Hades", nil, nil)
 
-	rec := getAuth(t, e, "/api/jobs/recent", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/jobs/recent", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}

@@ -11,13 +11,13 @@ import (
 // The member query names the pool's owner: run for another user, it returns nothing.
 func TestPoolMembers_QueryNamesTheOwner(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	owner, _ := setupTagUser(t, testDB, e, "pool-mem-owner")
-	other, _ := setupTagUser(t, testDB, e, "pool-mem-other")
+	e := newTestEchoPool(t, testDB, testCfg())
+	owner, _ := loginNewUser(t, e, "pool-mem-owner", false)
+	other, _ := loginNewUser(t, e, "pool-mem-other", false)
 	insertPool(t, testDB, "pool-owned", owner, "Backlog", 0)
 	ctx := context.Background()
-	insertGame(t, testDB, 730, "CS2")
-	insertUserGame(t, testDB, "ug-owned", owner, 730)
+	insertTestGameWithID(t, testDB, 730, "CS2")
+	insertTestUserGame(t, testDB, "ug-owned", owner, 730)
 	insertPoolGame(t, testDB, "pool-owned", "ug-owned", nil)
 
 	got, err := api.PoolMemberIDsForTest(ctx, testDB, "pool-owned", other)

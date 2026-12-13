@@ -15,11 +15,9 @@ var tiedInsertOrder = []int{2, 4, 1, 3}
 
 // listIDs GETs path (query included) and returns the "id" of every element of
 // the response's listKey array, in order.
-func listIDs(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path, token, listKey string) []string {
+func listIDs(t *testing.T, handler http.Handler, path, token, listKey string) []string {
 	t.Helper()
-	rec := getAuth(t, handler, path, token)
+	rec := sessionRequest(t, handler, http.MethodGet, path, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s: status %d: %s", path, rec.Code, rec.Body.String())
 	}
@@ -41,9 +39,7 @@ func listIDs(t *testing.T, handler interface {
 }
 
 // pagedIDs reads pages 1..n of path with per_page=1 and returns every id seen.
-func pagedIDs(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path, token, listKey string, n int) []string {
+func pagedIDs(t *testing.T, handler http.Handler, path, token, listKey string, n int) []string {
 	t.Helper()
 	sep := "?"
 	if strings.Contains(path, "?") {

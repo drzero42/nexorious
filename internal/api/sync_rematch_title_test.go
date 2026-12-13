@@ -20,8 +20,7 @@ func rematchTitleFixture(t *testing.T, igdbGame map[string]any, igdbID int) (row
 	token := loginAndGetToken(t, e, "rmtitle", "pass123")
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-title", UserID: "u-rm-title", Storefront: "playstation-store", ExternalID: "ps-1", Title: "Gauntlet™"})
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-rm-title/rematch",
-		map[string]any{"igdb_id": igdbID}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-title/rematch", token, map[string]any{"igdb_id": igdbID})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("rematch: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -29,7 +28,7 @@ func rematchTitleFixture(t *testing.T, igdbGame map[string]any, igdbID int) (row
 	if err := testDB.NewRaw(`SELECT title FROM games WHERE id = ?`, igdbID).Scan(context.Background(), &rowTitle); err != nil {
 		t.Fatalf("read games row: %v", err)
 	}
-	rec = getAuth(t, e, "/api/sync/playstation-store/external-games", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -105,8 +104,7 @@ func TestRematchExternalGame_OtherUsersGame_NoLookup(t *testing.T) {
 	token := loginAndGetToken(t, e, "rmother", "pass123")
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-foreign", UserID: "u-rm-owner", Storefront: "playstation-store", ExternalID: "ps-1", Title: "Gauntlet™"})
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-rm-foreign/rematch",
-		map[string]any{"igdb_id": 295728}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-foreign/rematch", token, map[string]any{"igdb_id": 295728})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}

@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/uptrace/bun"
 )
 
 // ─── Platform list tests ──────────────────────────────────────────────────────
@@ -21,7 +19,7 @@ func TestListPlatforms(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-plat-list-1", "platlistuser", "pass123", true, false)
 	token := loginAndGetToken(t, e, "platlistuser", "pass123")
 
-	rec := getAuth(t, e, "/api/platforms", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/platforms", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -83,9 +81,9 @@ func TestListPlatforms(t *testing.T) {
 func TestListPlatforms_CaseInsensitiveOrder(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
-	rec := getAuth(t, e, "/api/platforms", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/platforms", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -147,9 +145,9 @@ func TestPlatformSimpleList(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
-	rec := getAuth(t, e, "/api/platforms/simple-list", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/simple-list", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -182,10 +180,10 @@ func TestGetPlatform(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
 	t.Run("found", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/pc-windows", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/pc-windows", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -203,7 +201,7 @@ func TestGetPlatform(t *testing.T) {
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/nonexistent-platform", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/nonexistent-platform", token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", rec.Code)
 		}
@@ -215,10 +213,10 @@ func TestPlatformStorefronts(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
 	t.Run("found with storefronts", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/pc-windows/storefronts", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/pc-windows/storefronts", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -243,7 +241,7 @@ func TestPlatformStorefronts(t *testing.T) {
 	})
 
 	t.Run("platform not found", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/nonexistent-platform/storefronts", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/nonexistent-platform/storefronts", token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", rec.Code)
 		}
@@ -257,9 +255,9 @@ func TestListStorefronts(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
-	rec := getAuth(t, e, "/api/platforms/storefronts", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/storefronts", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -279,9 +277,9 @@ func TestStorefrontSimpleList(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
-	rec := getAuth(t, e, "/api/platforms/storefronts/simple-list", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/storefronts/simple-list", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -311,10 +309,10 @@ func TestGetStorefront(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
 	t.Run("found", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/storefronts/steam", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/storefronts/steam", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -328,7 +326,7 @@ func TestGetStorefront(t *testing.T) {
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/platforms/storefronts/nonexistent-sf", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/storefronts/nonexistent-sf", token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", rec.Code)
 		}
@@ -337,18 +335,8 @@ func TestGetStorefront(t *testing.T) {
 
 // ─── Test helper utilities ────────────────────────────────────────────────────
 
-// setupUser inserts a test user and returns the username.
-func setupUser(t *testing.T, db *bun.DB) string {
-	t.Helper()
-	username := "testuserplatforms"
-	insertAuthTestUser(t, db, "u-plat-helper-1", username, "pass123", true, false)
-	return username
-}
-
 // loginAndGetToken logs in and returns the session ID cookie value.
-func loginAndGetToken(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, username, password string) string {
+func loginAndGetToken(t *testing.T, handler http.Handler, username, password string) string {
 	t.Helper()
 	rec := postJSON(t, handler, "/api/auth/login", map[string]string{
 		"username": username,
@@ -370,9 +358,9 @@ func TestListStorefronts_HasIconURL(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	token := loginAndGetToken(t, e, setupUser(t, testDB), "pass123")
+	_, token := loginNewUser(t, e, "testuserplatforms", false)
 
-	rec := getAuth(t, e, "/api/platforms/storefronts", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/platforms/storefronts", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}

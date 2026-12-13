@@ -11,7 +11,7 @@ func TestHandleListImportSources(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoPool(t, testDB, cfg)
-	_, token := setupTagUser(t, testDB, e, "import-sources")
+	_, token := loginNewUser(t, e, "import-sources", false)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/import/sources", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})

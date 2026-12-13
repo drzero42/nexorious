@@ -25,9 +25,7 @@ import (
 // ─── Import test helpers ──────────────────────────────────────────────────────
 
 // postMultipartFile posts a multipart/form-data request with a file field.
-func postMultipartFile(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, filename string, fileContent []byte, sessionID string) *httptest.ResponseRecorder {
+func postMultipartFile(t *testing.T, handler http.Handler, path string, filename string, fileContent []byte, sessionID string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	var buf bytes.Buffer
@@ -100,9 +98,7 @@ func testIGDBClient(configured bool) *igdb.Client {
 // newTestEchoConfiguredIGDB returns an Echo instance wired with the provided
 // igdb.Client and a real River client. Used by import tests that need the
 // handler's IGDB guard to pass.
-func newTestEchoConfiguredIGDB(t *testing.T, db *bun.DB, cfg *config.Config, igdbClient *igdb.Client) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newTestEchoConfiguredIGDB(t *testing.T, db *bun.DB, cfg *config.Config, igdbClient *igdb.Client) http.Handler {
 	t.Helper()
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
 	rc := testdb.RiverClient(t, testConnStr)
@@ -116,7 +112,7 @@ func TestImportNexorious_NoFile(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-nofile")
+	_, token := loginNewUser(t, e, "imp-nofile", false)
 
 	// Post multipart without any file field.
 	var buf bytes.Buffer
@@ -138,7 +134,7 @@ func TestImportNexorious_InvalidJSON(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-badjson")
+	_, token := loginNewUser(t, e, "imp-badjson", false)
 
 	rec := postMultipartFile(t, e, "/api/import/nexorious", "export.json", []byte("not valid json{{{"), token)
 
@@ -152,7 +148,7 @@ func TestImportNexorious_WrongVersion(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-wrongver")
+	_, token := loginNewUser(t, e, "imp-wrongver", false)
 
 	legacy := map[string]any{
 		"export_version": "1.2",
@@ -175,7 +171,7 @@ func TestImportNexorious_EmptyGames(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-empty")
+	_, token := loginNewUser(t, e, "imp-empty", false)
 
 	emptyGames := map[string]any{
 		"format":  "nexorious-library",
@@ -196,7 +192,7 @@ func TestImportNexorious_Success(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-success")
+	_, token := loginNewUser(t, e, "imp-success", false)
 
 	data := validExportJSON(t, 3)
 	rec := postMultipartFile(t, e, "/api/import/nexorious", "export.json", data, token)
@@ -231,7 +227,7 @@ func TestImportNexorious_Conflict(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-conflict")
+	_, token := loginNewUser(t, e, "imp-conflict", false)
 
 	data := validExportJSON(t, 2)
 
@@ -253,7 +249,7 @@ func TestImportNexorious_MalformedRecord(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "imp-malformed")
+	_, token := loginNewUser(t, e, "imp-malformed", false)
 
 	// Build an export where the second game entry is a JSON string, not an object.
 	// The outer json.Unmarshal into []json.RawMessage succeeds (each element is a
@@ -303,7 +299,7 @@ func TestImportNexorious_RefusesWhenIGDBNotConfigured(t *testing.T) {
 	// newTestEchoPool wires a nil IGDB client, so the handler's guard fires.
 	e := newTestEchoPool(t, testDB, cfg)
 
-	_, token := setupTagUser(t, testDB, e, "imp-noigdb")
+	_, token := loginNewUser(t, e, "imp-noigdb", false)
 
 	data := validExportJSON(t, 1)
 	rec := postMultipartFile(t, e, "/api/import/nexorious", "export.json", data, token)
@@ -325,7 +321,7 @@ func TestImportSource_UnregisteredSlugNotRouted(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
 
-	_, token := setupTagUser(t, testDB, e, "import-unknown")
+	_, token := loginNewUser(t, e, "import-unknown", false)
 
 	rec := postMultipartFile(t, e, "/api/import/grouvee", "x.csv", []byte("a,b\n1,2\n"), token)
 
@@ -349,7 +345,7 @@ func TestImportNexorious_AcceptsVersion21(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "imp-v21")
+	_, token := loginNewUser(t, e, "imp-v21", false)
 
 	export := map[string]any{
 		"format":  "nexorious-library",
@@ -370,7 +366,7 @@ func TestImportNexorious_CreatesPoolsItemHiddenFromListing(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "imp-pools")
+	_, token := loginNewUser(t, e, "imp-pools", false)
 
 	export := map[string]any{
 		"format":  "nexorious-library",
@@ -489,7 +485,7 @@ func TestImportNexorious_ItemsFollowFileOrder(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "imp-createdat")
+	_, token := loginNewUser(t, e, "imp-createdat", false)
 
 	export := map[string]any{
 		"format":  "nexorious-library",

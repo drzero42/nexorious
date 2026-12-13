@@ -78,7 +78,7 @@ func TestAdminEvents_KeysetPaging(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "events-paging")
+	adminID, adminTok := loginNewUser(t, e, "events-paging", true)
 
 	base := time.Date(2026, 6, 2, 12, 0, 0, 0, time.UTC)
 	for i := 0; i < 5; i++ {
@@ -90,7 +90,7 @@ func TestAdminEvents_KeysetPaging(t *testing.T) {
 	}
 
 	// Page 1: newest 2.
-	rec := getAuth(t, e, "/api/admin/events?limit=2", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/events?limit=2", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("page1: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -109,7 +109,7 @@ func TestAdminEvents_KeysetPaging(t *testing.T) {
 	}
 
 	// Page 2: strictly older, no dupes.
-	rec = getAuth(t, e, "/api/admin/events?limit=2&before="+*page1.NextCursor, adminTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/admin/events?limit=2&before="+*page1.NextCursor, adminTok)
 	var page2 eventsListResp
 	if err := json.Unmarshal(rec.Body.Bytes(), &page2); err != nil {
 		t.Fatalf("unmarshal page2: %v", err)
@@ -119,7 +119,7 @@ func TestAdminEvents_KeysetPaging(t *testing.T) {
 	}
 
 	// Page 3: last row, next_cursor null.
-	rec = getAuth(t, e, "/api/admin/events?limit=2&before="+*page2.NextCursor, adminTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/admin/events?limit=2&before="+*page2.NextCursor, adminTok)
 	var page3 eventsListResp
 	if err := json.Unmarshal(rec.Body.Bytes(), &page3); err != nil {
 		t.Fatalf("unmarshal page3: %v", err)
@@ -136,9 +136,9 @@ func TestAdminEvents_NonAdminForbidden(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "events-forbid")
+	_, regTok := loginNewUser(t, e, "events-forbid", false)
 
-	rec := getAuth(t, e, "/api/admin/events", regTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/events", regTok)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("expected 403 for non-admin, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -161,12 +161,12 @@ func TestAdminEvents_SystemEventNullActor(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "events-null")
+	_, adminTok := loginNewUser(t, e, "events-null", true)
 
 	insertEvent(t, testDB, "evt-sys", notify.TypeAdminMaintCompleted, notify.ScopeAdmin, nil,
 		`{}`, time.Date(2026, 6, 2, 8, 0, 0, 0, time.UTC))
 
-	rec := getAuth(t, e, "/api/admin/events", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/events", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -187,9 +187,9 @@ func TestAdminEvents_MalformedCursor(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "events-badcur")
+	_, adminTok := loginNewUser(t, e, "events-badcur", true)
 
-	rec := getAuth(t, e, "/api/admin/events?before=not-a-cursor!!", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/events?before=not-a-cursor!!", adminTok)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for malformed cursor, got %d", rec.Code)
 	}
@@ -199,7 +199,7 @@ func TestAdminEvents_Filters(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "events-filters")
+	adminID, adminTok := loginNewUser(t, e, "events-filters", true)
 	insertAuthTestUser(t, testDB, "u-bob-filt", "bobfilt", "password123", true, false)
 	bobID := "u-bob-filt"
 
@@ -210,7 +210,7 @@ func TestAdminEvents_Filters(t *testing.T) {
 
 	get := func(query string) eventsListResp {
 		t.Helper()
-		rec := getAuth(t, e, "/api/admin/events"+query, adminTok)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/admin/events"+query, adminTok)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("query %q: expected 200, got %d: %s", query, rec.Code, rec.Body.String())
 		}
@@ -274,7 +274,7 @@ func TestAdminEvents_Language(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "events-lang")
+	adminID, adminTok := loginNewUser(t, e, "events-lang", true)
 	insertEvent(t, testDB, "evt-lang", notify.TypeSyncCompleted, notify.ScopeUser, &adminID,
 		`{"storefront":"Steam"}`, time.Now().UTC())
 
@@ -285,7 +285,7 @@ func TestAdminEvents_Language(t *testing.T) {
 		{"?lang=%3C%3E", "Sync completed"},
 	}
 	for _, tc := range cases {
-		rec := getAuth(t, e, "/api/admin/events"+tc.query, adminTok)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/admin/events"+tc.query, adminTok)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%q: expected 200, got %d: %s", tc.query, rec.Code, rec.Body.String())
 		}

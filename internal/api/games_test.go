@@ -59,38 +59,10 @@ func insertTestGameWithID(t *testing.T, db *bun.DB, id int32, title string) {
 	}
 }
 
-// postAuth issues an authenticated POST with a JSON body and a session cookie.
-func postAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, sessionID string, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
-// putAuth issues an authenticated PUT with a JSON body and a session cookie.
-func putAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, sessionID string, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodPut, path, strings.NewReader(body))
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
 // newTestEchoWithIGDB returns an Echo instance wired with an unconfigured IGDB
 // client (credentials absent → configured=false). Use this for tests that
 // exercise the IGDB-not-configured → 503 path.
-func newTestEchoWithIGDB(t *testing.T, db *bun.DB) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newTestEchoWithIGDB(t *testing.T, db *bun.DB) http.Handler {
 	t.Helper()
 	cfg := testCfg() // no IGDB credentials
 	igdbClient := igdb.NewClient(cfg, ratelimit.NewLocal(100, 100))
@@ -105,38 +77,30 @@ func TestIGDB_NotConfigured(t *testing.T) {
 		name   string
 		userID string
 		user   string
-		do     func(t *testing.T, e interface {
-			ServeHTTP(http.ResponseWriter, *http.Request)
-		}, token string) *httptest.ResponseRecorder
+		do     func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder
 	}{
 		{
 			name:   "search",
 			userID: "u-igdb-1",
 			user:   "igdbuser",
-			do: func(t *testing.T, e interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			}, token string) *httptest.ResponseRecorder {
-				return postAuth(t, e, "/api/games/search/igdb", token, `{"query": "Zelda", "limit": 10}`)
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "Zelda", "limit": 10}`))
 			},
 		},
 		{
 			name:   "get game",
 			userID: "u-igdb-2",
 			user:   "igdbuser2",
-			do: func(t *testing.T, e interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			}, token string) *httptest.ResponseRecorder {
-				return getAuth(t, e, "/api/games/igdb/12345", token)
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodGet, "/api/games/igdb/12345", token)
 			},
 		},
 		{
 			name:   "import",
 			userID: "u-igdb-3",
 			user:   "igdbuser3",
-			do: func(t *testing.T, e interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			}, token string) *httptest.ResponseRecorder {
-				return postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345}`)
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(`{"igdb_id": 12345}`))
 			},
 		},
 	}
@@ -165,38 +129,30 @@ func TestIGDB_NilClient(t *testing.T) {
 		name   string
 		userID string
 		user   string
-		do     func(t *testing.T, e interface {
-			ServeHTTP(http.ResponseWriter, *http.Request)
-		}, token string) *httptest.ResponseRecorder
+		do     func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder
 	}{
 		{
 			name:   "search",
 			userID: "u-igdbnil-1",
 			user:   "igdbniluser",
-			do: func(t *testing.T, e interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			}, token string) *httptest.ResponseRecorder {
-				return postAuth(t, e, "/api/games/search/igdb", token, `{"query": "Zelda", "limit": 10}`)
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "Zelda", "limit": 10}`))
 			},
 		},
 		{
 			name:   "get game",
 			userID: "u-igdbnil-2",
 			user:   "igdbniluser2",
-			do: func(t *testing.T, e interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			}, token string) *httptest.ResponseRecorder {
-				return getAuth(t, e, "/api/games/igdb/12345", token)
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodGet, "/api/games/igdb/12345", token)
 			},
 		},
 		{
 			name:   "import",
 			userID: "u-igdbnil-3",
 			user:   "igdbniluser3",
-			do: func(t *testing.T, e interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			}, token string) *httptest.ResponseRecorder {
-				return postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345}`)
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(`{"igdb_id": 12345}`))
 			},
 		},
 	}
@@ -226,7 +182,7 @@ func TestSearchIGDB_EmptyQuery(t *testing.T) {
 	token := loginAndGetToken(t, e, "igdbuser4", "pass123")
 
 	body := `{"query": "", "limit": 10}`
-	rec := postAuth(t, e, "/api/games/search/igdb", token, body)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(body))
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for empty query, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -239,7 +195,7 @@ func TestGetIGDBGame_InvalidID(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-igdb-5", "igdbuser5", "pass123", true, false)
 	token := loginAndGetToken(t, e, "igdbuser5", "pass123")
 
-	rec := getAuth(t, e, "/api/games/igdb/not-a-number", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/games/igdb/not-a-number", token)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for invalid IGDB ID, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -254,7 +210,7 @@ func TestImportFromIGDB_MissingIGDBID(t *testing.T) {
 
 	// Missing igdb_id (0 value) should return bad request.
 	body := `{"igdb_id": 0}`
-	rec := postAuth(t, e, "/api/games/igdb-import", token, body)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(body))
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for missing igdb_id, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -284,7 +240,7 @@ func TestImportFromIGDB_IgnoresCustomOverrides(t *testing.T) {
 	token := loginAndGetToken(t, e, "igdbovruser", "pass123")
 
 	body := `{"igdb_id": 12345, "custom_overrides": {"title": "Hijacked", "description": "Hijacked", "genre": "Hijacked", "developer": "Hijacked", "publisher": "Hijacked"}}`
-	rec := postAuth(t, e, "/api/games/igdb-import", token, body)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(body))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -337,7 +293,7 @@ func TestImportFromIGDB_LeavesExistingRowAlone(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-igdb-exist", "igdbexistuser", "pass123", true, false)
 	token := loginAndGetToken(t, e, "igdbexistuser", "pass123")
 
-	rec := postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(`{"igdb_id": 12345}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -383,7 +339,7 @@ func TestImportFromIGDB_AcceptsLegacyCoverFlag(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-igdb-legacy", "igdblegacyuser", "pass123", true, false)
 	token := loginAndGetToken(t, e, "igdblegacyuser", "pass123")
 
-	rec := postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345, "download_cover_art": false}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(`{"igdb_id": 12345, "download_cover_art": false}`))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -423,7 +379,7 @@ func TestImportFromIGDB_FillsInStub(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-igdb-stub", "igdbstubuser", "pass123", true, false)
 	token := loginAndGetToken(t, e, "igdbstubuser", "pass123")
 
-	rec := postAuth(t, e, "/api/games/igdb-import", token, `{"igdb_id": 12345}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/igdb-import", token, json.RawMessage(`{"igdb_id": 12345}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -484,7 +440,7 @@ func TestSearchIGDB_AnnotatesLibraryMembership(t *testing.T) {
 	}
 
 	body := `{"query": "game", "limit": 10}`
-	rec := postAuth(t, e, "/api/games/search/igdb", token, body)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(body))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -583,7 +539,7 @@ func TestSearchIGDB_ExplicitIDForm(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-inf-1", "infuser1", "pass123", true, false)
 	token := loginAndGetToken(t, e, "infuser1", "pass123")
 
-	rec := postAuth(t, e, "/api/games/search/igdb", token, `{"query": "igdb:1020", "limit": 10}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "igdb:1020", "limit": 10}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -614,7 +570,7 @@ func TestSearchIGDB_ExplicitIDForm_CaseInsensitive(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-inf-2", "infuser2", "pass123", true, false)
 	token := loginAndGetToken(t, e, "infuser2", "pass123")
 
-	rec := postAuth(t, e, "/api/games/search/igdb", token, `{"query": "IGDB:1020", "limit": 10}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "IGDB:1020", "limit": 10}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -636,7 +592,7 @@ func TestSearchIGDB_ExplicitIDForm_NotFound(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-inf-3", "infuser3", "pass123", true, false)
 	token := loginAndGetToken(t, e, "infuser3", "pass123")
 
-	rec := postAuth(t, e, "/api/games/search/igdb", token, `{"query": "igdb:99999999", "limit": 10}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "igdb:99999999", "limit": 10}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -667,7 +623,7 @@ func TestSearchIGDB_BareNumber_MergesIDAndName(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-inf-4", "infuser4", "pass123", true, false)
 	token := loginAndGetToken(t, e, "infuser4", "pass123")
 
-	rec := postAuth(t, e, "/api/games/search/igdb", token, `{"query": "2048", "limit": 10}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "2048", "limit": 10}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -703,7 +659,7 @@ func TestSearchIGDB_BareNumber_IDNotFound_NameOnly(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-inf-5", "infuser5", "pass123", true, false)
 	token := loginAndGetToken(t, e, "infuser5", "pass123")
 
-	rec := postAuth(t, e, "/api/games/search/igdb", token, `{"query": "2048", "limit": 10}`)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "2048", "limit": 10}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -721,9 +677,7 @@ func TestSearchIGDB_BareNumber_IDNotFound_NameOnly(t *testing.T) {
 // newTestEchoWithLiveIGDB builds a test Echo instance with a configured IGDB
 // client pointing at srvURL (both token endpoint and API endpoint). Use this
 // when tests need to intercept outbound IGDB calls.
-func newTestEchoWithLiveIGDB(t *testing.T, db *bun.DB, srvURL string) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newTestEchoWithLiveIGDB(t *testing.T, db *bun.DB, srvURL string) http.Handler {
 	t.Helper()
 	cfg := &config.Config{
 		DBEncryptionKey:   "test-db-encryption-key-32-bytes!!",
@@ -783,7 +737,7 @@ func TestSearchIGDB_ExternalGameID_Returns403(t *testing.T) {
 			token := loginAndGetToken(t, e, tt.caller, "pass123")
 
 			body := fmt.Sprintf(`{"query": "x", "limit": 10, "external_game_id": %q}`, extGameID)
-			rec := postAuth(t, e, "/api/games/search/igdb", token, body)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(body))
 			if rec.Code != http.StatusForbidden {
 				t.Errorf("expected 403, got %d: %s", rec.Code, rec.Body.String())
 			}
@@ -815,7 +769,7 @@ func TestSearchIGDB_ExternalGameID_OwnedPassesPlatformIDs(t *testing.T) {
 	egtest.InsertPlatform(t, testDB, egID, "pc-windows", 0)
 
 	body := fmt.Sprintf(`{"query": "x", "limit": 10, "external_game_id": %q}`, egID)
-	rec := postAuth(t, e, "/api/games/search/igdb", token, body)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(body))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -854,7 +808,7 @@ func TestSearchIGDB_NoExternalGameID_UnfilteredCall(t *testing.T) {
 	token := loginAndGetToken(t, e, "caller4", "pass123")
 
 	body := `{"query": "x", "limit": 10}`
-	rec := postAuth(t, e, "/api/games/search/igdb", token, body)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(body))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -869,19 +823,19 @@ func TestSearchIGDB_NoExternalGameID_UnfilteredCall(t *testing.T) {
 
 func TestHandleStartStoreLinkRefreshJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
 	t.Run("non-admin gets 403", func(t *testing.T) {
-		_, regTok := setupRegularUser(t, testDB, e, "slr-nonadmin")
-		rec := postJSONAuth(t, e, "/api/games/store-links/refresh-job", nil, regTok)
+		_, regTok := loginNewUser(t, e, "slr-nonadmin", false)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/games/store-links/refresh-job", regTok, nil)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body)
 		}
 	})
 
 	t.Run("admin gets 200 with a real job_id, a pending row, and a dispatch", func(t *testing.T) {
-		_, adminTok := setupAdminUser(t, testDB, e, "slr-admin")
-		rec := postJSONAuth(t, e, "/api/games/store-links/refresh-job", nil, adminTok)
+		_, adminTok := loginNewUser(t, e, "slr-admin", true)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/games/store-links/refresh-job", adminTok, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
 		}
@@ -915,19 +869,19 @@ func TestHandleStartStoreLinkRefreshJob(t *testing.T) {
 
 func TestHandleStartMetadataRefreshJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
+	e := newTestEchoPool(t, testDB, testCfg())
 
 	t.Run("non-admin gets 403", func(t *testing.T) {
-		_, regTok := setupRegularUser(t, testDB, e, "mr-nonadmin")
-		rec := postJSONAuth(t, e, "/api/games/metadata/refresh-job", nil, regTok)
+		_, regTok := loginNewUser(t, e, "mr-nonadmin", false)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/games/metadata/refresh-job", regTok, nil)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body)
 		}
 	})
 
 	t.Run("admin gets 200 with a real job_id and a pending row", func(t *testing.T) {
-		_, adminTok := setupAdminUser(t, testDB, e, "mr-admin")
-		rec := postJSONAuth(t, e, "/api/games/metadata/refresh-job", nil, adminTok)
+		_, adminTok := loginNewUser(t, e, "mr-admin", true)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/games/metadata/refresh-job", adminTok, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
 		}
@@ -952,11 +906,11 @@ func TestHandleStartMetadataRefreshJob(t *testing.T) {
 
 	t.Run("second start while active returns the same id and no duplicate", func(t *testing.T) {
 		truncateAllTables(t)
-		e := newTestEchoWithPool(t, testDB)
-		_, adminTok := setupAdminUser(t, testDB, e, "mr-admin2")
+		e := newTestEchoPool(t, testDB, testCfg())
+		_, adminTok := loginNewUser(t, e, "mr-admin2", true)
 
-		first := postJSONAuth(t, e, "/api/games/metadata/refresh-job", nil, adminTok)
-		second := postJSONAuth(t, e, "/api/games/metadata/refresh-job", nil, adminTok)
+		first := sessionRequest(t, e, http.MethodPost, "/api/games/metadata/refresh-job", adminTok, nil)
+		second := sessionRequest(t, e, http.MethodPost, "/api/games/metadata/refresh-job", adminTok, nil)
 		if second.Code != http.StatusOK {
 			t.Fatalf("expected 200 on second call, got %d: %s", second.Code, second.Body)
 		}
@@ -979,8 +933,8 @@ func TestHandleStartMetadataRefreshJob(t *testing.T) {
 
 	t.Run("concurrent starts create exactly one job (no TOCTOU duplicates)", func(t *testing.T) {
 		truncateAllTables(t)
-		e := newTestEchoWithPool(t, testDB)
-		_, adminTok := setupAdminUser(t, testDB, e, "mr-admin-race")
+		e := newTestEchoPool(t, testDB, testCfg())
+		_, adminTok := loginNewUser(t, e, "mr-admin-race", true)
 
 		const n = 16
 		var wg sync.WaitGroup
@@ -990,7 +944,7 @@ func TestHandleStartMetadataRefreshJob(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				<-start // release all goroutines at once to maximise the race window
-				rec := postJSONAuth(t, e, "/api/games/metadata/refresh-job", nil, adminTok)
+				rec := sessionRequest(t, e, http.MethodPost, "/api/games/metadata/refresh-job", adminTok, nil)
 				if rec.Code != http.StatusOK {
 					t.Errorf("expected 200, got %d: %s", rec.Code, rec.Body)
 				}

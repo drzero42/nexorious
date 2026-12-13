@@ -59,7 +59,7 @@ func TestCompletionRemovesFromPools(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "complete")
+	userID, token := loginNewUser(t, e, "complete", false)
 
 	t.Run("single update to finished removes from all pools", func(t *testing.T) {
 		gameID := insertTestGame(t, testDB, "Done Single")
@@ -74,8 +74,7 @@ func TestCompletionRemovesFromPools(t *testing.T) {
 			t.Fatalf("setup: expected 2 memberships")
 		}
 
-		rec := putJSONAuth(t, e, "/api/user-games/ug-done-1",
-			map[string]any{"play_status": "completed"}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-done-1", token, map[string]any{"play_status": "completed"})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -90,8 +89,7 @@ func TestCompletionRemovesFromPools(t *testing.T) {
 		insertPool(t, testDB, "pool-c", userID, "Pool C", 2)
 		insertPoolGame(t, testDB, "pool-c", "ug-play-1", nil)
 
-		rec := putJSONAuth(t, e, "/api/user-games/ug-play-1",
-			map[string]any{"play_status": "in_progress"}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-play-1", token, map[string]any{"play_status": "in_progress"})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -106,8 +104,7 @@ func TestCompletionRemovesFromPools(t *testing.T) {
 		insertPool(t, testDB, "pool-d", userID, "Pool D", 3)
 		insertPoolGame(t, testDB, "pool-d", "ug-drop-1", nil)
 
-		rec := putJSONAuth(t, e, "/api/user-games/ug-drop-1",
-			map[string]any{"play_status": "dropped"}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-drop-1", token, map[string]any{"play_status": "dropped"})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -125,10 +122,10 @@ func TestCompletionRemovesFromPools(t *testing.T) {
 		insertPoolGame(t, testDB, "pool-e", "ug-bulk-1", nil)
 		insertPoolGame(t, testDB, "pool-e", "ug-bulk-2", nil)
 
-		rec := putJSONAuth(t, e, "/api/user-games/bulk-update", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/bulk-update", token, map[string]any{
 			"ids":     []string{"ug-bulk-1", "ug-bulk-2"},
 			"updates": map[string]any{"play_status": "mastered"},
-		}, token)
+		})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -142,17 +139,17 @@ func TestPoolCRUD(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, token := setupUserGamesUser(t, testDB, e, "crud")
+	_, token := loginNewUser(t, e, "crud", false)
 
 	t.Run("create requires name", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("create and list", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Backlog"}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Backlog"})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -166,7 +163,7 @@ func TestPoolCRUD(t *testing.T) {
 			t.Fatalf("unexpected create response: %+v", created)
 		}
 
-		rec2 := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Co-op"}, token)
+		rec2 := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Co-op"})
 		var created2 struct {
 			Position int `json:"position"`
 		}
@@ -175,7 +172,7 @@ func TestPoolCRUD(t *testing.T) {
 			t.Fatalf("expected appended position > %d, got %d", created.Position, created2.Position)
 		}
 
-		listRec := getAuth(t, e, "/api/pools", token)
+		listRec := sessionRequest(t, e, http.MethodGet, "/api/pools", token)
 		var list []struct {
 			Name           string `json:"name"`
 			HasFilter      bool   `json:"has_filter"`
@@ -189,38 +186,38 @@ func TestPoolCRUD(t *testing.T) {
 	})
 
 	t.Run("duplicate name conflicts", func(t *testing.T) {
-		postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Unique"}, token)
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Unique"}, token)
+		sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Unique"})
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Unique"})
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("empty card rejected", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 			"name":   "BadFilter",
 			"filter": map[string]any{"filters": []any{map[string]any{}}},
-		}, token)
+		})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 for empty card, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("unknown filter key rejected", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 			"name":   "BadKey",
 			"filter": map[string]any{"filters": []any{map[string]any{"nope": "x"}}},
-		}, token)
+		})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 for unknown key, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("empty filters coerced to null", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 			"name":   "ManualPool",
 			"filter": map[string]any{"filters": []any{}},
-		}, token)
+		})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -235,24 +232,24 @@ func TestPoolCRUD(t *testing.T) {
 	})
 
 	t.Run("update and delete", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "ToEdit"}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "ToEdit"})
 		var created struct {
 			ID string `json:"id"`
 		}
 		mustUnmarshal(t, rec, &created)
 
 		newName := "Edited"
-		upd := putJSONAuth(t, e, "/api/pools/"+created.ID, map[string]any{"name": newName}, token)
+		upd := sessionRequest(t, e, http.MethodPut, "/api/pools/"+created.ID, token, map[string]any{"name": newName})
 		if upd.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", upd.Code, upd.Body.String())
 		}
 
-		del := deleteAuth(t, e, "/api/pools/"+created.ID, token)
+		del := sessionRequest(t, e, http.MethodDelete, "/api/pools/"+created.ID, token)
 		if del.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d: %s", del.Code, del.Body.String())
 		}
 
-		del2 := deleteAuth(t, e, "/api/pools/"+created.ID, token)
+		del2 := sessionRequest(t, e, http.MethodDelete, "/api/pools/"+created.ID, token)
 		if del2.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d: %s", del2.Code, del2.Body.String())
 		}
@@ -260,10 +257,10 @@ func TestPoolCRUD(t *testing.T) {
 
 	t.Run("reorder renumbers contiguous", func(t *testing.T) {
 		truncateAllTables(t)
-		_, tok := setupUserGamesUser(t, testDB, e, "reorder")
+		_, tok := loginNewUser(t, e, "reorder", false)
 		var ids []string
 		for _, n := range []string{"P1", "P2", "P3"} {
-			rec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": n}, tok)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/pools", tok, map[string]any{"name": n})
 			var c struct {
 				ID string `json:"id"`
 			}
@@ -271,11 +268,11 @@ func TestPoolCRUD(t *testing.T) {
 			ids = append(ids, c.ID)
 		}
 		reordered := []string{ids[2], ids[1], ids[0]}
-		rec := postJSONAuth(t, e, "/api/pools/reorder", map[string]any{"ids": reordered}, tok)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools/reorder", tok, map[string]any{"ids": reordered})
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
-		listRec := getAuth(t, e, "/api/pools", tok)
+		listRec := sessionRequest(t, e, http.MethodGet, "/api/pools", tok)
 		var list []struct {
 			ID       string `json:"id"`
 			Position int    `json:"position"`
@@ -296,11 +293,11 @@ func TestPoolUpdate(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, token := setupUserGamesUser(t, testDB, e, "poolupd")
+	_, token := loginNewUser(t, e, "poolupd", false)
 
 	createPool := func(t *testing.T, body map[string]any) string {
 		t.Helper()
-		rec := postJSONAuth(t, e, "/api/pools", body, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, body)
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("create pool: expected 201, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -314,7 +311,7 @@ func TestPoolUpdate(t *testing.T) {
 	t.Run("partial color update leaves name untouched", func(t *testing.T) {
 		id := createPool(t, map[string]any{"name": "Colorful"})
 		color := "#abcdef"
-		rec := putJSONAuth(t, e, "/api/pools/"+id, map[string]any{"color": color}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+id, token, map[string]any{"color": color})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -333,7 +330,7 @@ func TestPoolUpdate(t *testing.T) {
 
 	t.Run("color cleared to null", func(t *testing.T) {
 		id := createPool(t, map[string]any{"name": "ClearMe", "color": "#123456"})
-		rec := putJSONAuth(t, e, "/api/pools/"+id, map[string]any{"color": nil}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+id, token, map[string]any{"color": nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -348,7 +345,7 @@ func TestPoolUpdate(t *testing.T) {
 
 	t.Run("empty body rejected with 400", func(t *testing.T) {
 		id := createPool(t, map[string]any{"name": "NoChange"})
-		rec := putJSONAuth(t, e, "/api/pools/"+id, map[string]any{}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+id, token, map[string]any{})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 for no fields, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -360,7 +357,7 @@ func TestPoolUpdate(t *testing.T) {
 		for i := range long {
 			long[i] = 'a'
 		}
-		rec := putJSONAuth(t, e, "/api/pools/"+id, map[string]any{"name": string(long)}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+id, token, map[string]any{"name": string(long)})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 for name >100, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -368,8 +365,8 @@ func TestPoolUpdate(t *testing.T) {
 
 	t.Run("wrong owner gets 404", func(t *testing.T) {
 		id := createPool(t, map[string]any{"name": "Mine"})
-		_, otherTok := setupUserGamesUser(t, testDB, e, "poolupd-other")
-		rec := putJSONAuth(t, e, "/api/pools/"+id, map[string]any{"name": "Stolen"}, otherTok)
+		_, otherTok := loginNewUser(t, e, "poolupd-other", false)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+id, otherTok, map[string]any{"name": "Stolen"})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404 for wrong owner, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -380,9 +377,9 @@ func TestPoolMembershipAndQueue(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "queue")
+	userID, token := loginNewUser(t, e, "queue", false)
 
-	poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Queue Pool"}, token)
+	poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Queue Pool"})
 	var pool struct {
 		ID string `json:"id"`
 	}
@@ -398,19 +395,17 @@ func TestPoolMembershipAndQueue(t *testing.T) {
 
 	t.Run("add lands as candidate, idempotent", func(t *testing.T) {
 		for _, ugID := range ugIDs {
-			rec := postJSONAuth(t, e, "/api/pools/"+pool.ID+"/games",
-				map[string]any{"user_game_id": ugID}, token)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/pools/"+pool.ID+"/games", token, map[string]any{"user_game_id": ugID})
 			if rec.Code != http.StatusOK {
 				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 			}
 		}
-		rec := postJSONAuth(t, e, "/api/pools/"+pool.ID+"/games",
-			map[string]any{"user_game_id": ugIDs[0]}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools/"+pool.ID+"/games", token, map[string]any{"user_game_id": ugIDs[0]})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected idempotent 200, got %d: %s", rec.Code, rec.Body.String())
 		}
 
-		detail := getAuth(t, e, "/api/pools/"+pool.ID, token)
+		detail := sessionRequest(t, e, http.MethodGet, "/api/pools/"+pool.ID, token)
 		var d struct {
 			Queue      []map[string]any `json:"queue"`
 			Candidates []map[string]any `json:"candidates"`
@@ -422,20 +417,18 @@ func TestPoolMembershipAndQueue(t *testing.T) {
 	})
 
 	t.Run("add rejects non-existent user_game", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/pools/"+pool.ID+"/games",
-			map[string]any{"user_game_id": "does-not-exist"}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/pools/"+pool.ID+"/games", token, map[string]any{"user_game_id": "does-not-exist"})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("queue promote, reorder, demote in one PUT", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/pools/"+pool.ID+"/queue",
-			map[string]any{"ids": []string{ugIDs[0], ugIDs[1]}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+pool.ID+"/queue", token, map[string]any{"ids": []string{ugIDs[0], ugIDs[1]}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
-		detail := getAuth(t, e, "/api/pools/"+pool.ID, token)
+		detail := sessionRequest(t, e, http.MethodGet, "/api/pools/"+pool.ID, token)
 		var d struct {
 			Queue []struct {
 				ID string `json:"id"`
@@ -452,12 +445,11 @@ func TestPoolMembershipAndQueue(t *testing.T) {
 			t.Fatalf("unexpected candidates: %+v", d.Candidates)
 		}
 
-		rec2 := putJSONAuth(t, e, "/api/pools/"+pool.ID+"/queue",
-			map[string]any{"ids": []string{ugIDs[1]}}, token)
+		rec2 := sessionRequest(t, e, http.MethodPut, "/api/pools/"+pool.ID+"/queue", token, map[string]any{"ids": []string{ugIDs[1]}})
 		if rec2.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec2.Code, rec2.Body.String())
 		}
-		detail2 := getAuth(t, e, "/api/pools/"+pool.ID, token)
+		detail2 := sessionRequest(t, e, http.MethodGet, "/api/pools/"+pool.ID, token)
 		var d2 struct {
 			Queue []struct {
 				ID string `json:"id"`
@@ -472,19 +464,18 @@ func TestPoolMembershipAndQueue(t *testing.T) {
 	t.Run("queue rejects a non-member id", func(t *testing.T) {
 		gid := insertTestGame(t, testDB, "Outsider")
 		insertTestUserGame(t, testDB, "ug-outsider", userID, int(gid))
-		rec := putJSONAuth(t, e, "/api/pools/"+pool.ID+"/queue",
-			map[string]any{"ids": []string{"ug-outsider"}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/pools/"+pool.ID+"/queue", token, map[string]any{"ids": []string{"ug-outsider"}})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 for non-member, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("remove membership", func(t *testing.T) {
-		rec := deleteAuth(t, e, "/api/pools/"+pool.ID+"/games/"+ugIDs[2], token)
+		rec := sessionRequest(t, e, http.MethodDelete, "/api/pools/"+pool.ID+"/games/"+ugIDs[2], token)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
-		rec2 := deleteAuth(t, e, "/api/pools/"+pool.ID+"/games/"+ugIDs[2], token)
+		rec2 := sessionRequest(t, e, http.MethodDelete, "/api/pools/"+pool.ID+"/games/"+ugIDs[2], token)
 		if rec2.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d: %s", rec2.Code, rec2.Body.String())
 		}
@@ -495,9 +486,9 @@ func TestPoolBulkAddGames(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "bulkadd")
+	userID, token := loginNewUser(t, e, "bulkadd", false)
 
-	poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Bulk Pool"}, token)
+	poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Bulk Pool"})
 	var pool struct {
 		ID string `json:"id"`
 	}
@@ -521,7 +512,7 @@ func TestPoolBulkAddGames(t *testing.T) {
 	}
 
 	t.Run("empty set is a 0-added no-op", func(t *testing.T) {
-		rec := postJSONAuth(t, e, bulkURL, map[string]any{"user_game_ids": []string{}}, token)
+		rec := sessionRequest(t, e, http.MethodPost, bulkURL, token, map[string]any{"user_game_ids": []string{}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -531,14 +522,14 @@ func TestPoolBulkAddGames(t *testing.T) {
 	})
 
 	t.Run("adds all as candidates", func(t *testing.T) {
-		rec := postJSONAuth(t, e, bulkURL, map[string]any{"user_game_ids": ugIDs}, token)
+		rec := sessionRequest(t, e, http.MethodPost, bulkURL, token, map[string]any{"user_game_ids": ugIDs})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
 		if got := added(rec); got != 3 {
 			t.Fatalf("expected added=3, got %d", got)
 		}
-		detail := getAuth(t, e, "/api/pools/"+pool.ID, token)
+		detail := sessionRequest(t, e, http.MethodGet, "/api/pools/"+pool.ID, token)
 		var d struct {
 			Queue      []map[string]any `json:"queue"`
 			Candidates []map[string]any `json:"candidates"`
@@ -553,8 +544,7 @@ func TestPoolBulkAddGames(t *testing.T) {
 		gid := insertTestGame(t, testDB, "B4")
 		insertTestUserGame(t, testDB, "ug-b-3", userID, int(gid))
 		// ugIDs[0..2] already members; only ug-b-3 is new.
-		rec := postJSONAuth(t, e, bulkURL,
-			map[string]any{"user_game_ids": append(append([]string{}, ugIDs...), "ug-b-3")}, token)
+		rec := sessionRequest(t, e, http.MethodPost, bulkURL, token, map[string]any{"user_game_ids": append(append([]string{}, ugIDs...), "ug-b-3")})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -564,15 +554,14 @@ func TestPoolBulkAddGames(t *testing.T) {
 	})
 
 	t.Run("foreign user_game ids are silently skipped", func(t *testing.T) {
-		otherID, _ := setupUserGamesUser(t, testDB, e, "bulkadd-other")
+		otherID, _ := loginNewUser(t, e, "bulkadd-other", false)
 		gid := insertTestGame(t, testDB, "Foreign")
 		insertTestUserGame(t, testDB, "ug-foreign", otherID, int(gid))
 
 		gid2 := insertTestGame(t, testDB, "Mine New")
 		insertTestUserGame(t, testDB, "ug-mine-new", userID, int(gid2))
 
-		rec := postJSONAuth(t, e, bulkURL,
-			map[string]any{"user_game_ids": []string{"ug-foreign", "ug-mine-new", "does-not-exist"}}, token)
+		rec := sessionRequest(t, e, http.MethodPost, bulkURL, token, map[string]any{"user_game_ids": []string{"ug-foreign", "ug-mine-new", "does-not-exist"}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -585,8 +574,8 @@ func TestPoolBulkAddGames(t *testing.T) {
 	})
 
 	t.Run("another user's pool is 404", func(t *testing.T) {
-		_, otherToken := setupUserGamesUser(t, testDB, e, "bulkadd-other2")
-		rec := postJSONAuth(t, e, bulkURL, map[string]any{"user_game_ids": ugIDs}, otherToken)
+		_, otherToken := loginNewUser(t, e, "bulkadd-other2", false)
+		rec := sessionRequest(t, e, http.MethodPost, bulkURL, otherToken, map[string]any{"user_game_ids": ugIDs})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -604,7 +593,7 @@ func TestPoolSuggestionView(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "suggest")
+	userID, token := loginNewUser(t, e, "suggest", false)
 
 	rpg1 := insertTestGameWithGenre(t, testDB, "RPG One", "Role-playing (RPG)")
 	rpg2 := insertTestGameWithGenre(t, testDB, "RPG Two", "Role-playing (RPG)")
@@ -620,19 +609,19 @@ func TestPoolSuggestionView(t *testing.T) {
 		t.Fatalf("set completed: %v", err)
 	}
 
-	poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{
+	poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 		"name": "RPG Pool",
 		"filter": map[string]any{
 			"filters": []any{map[string]any{"genre": []string{"Role-playing (RPG)"}}},
 		},
-	}, token)
+	})
 	var pool struct {
 		ID string `json:"id"`
 	}
 	mustUnmarshal(t, poolRec, &pool)
-	postJSONAuth(t, e, "/api/pools/"+pool.ID+"/games", map[string]any{"user_game_id": "ug-rpg1"}, token)
+	sessionRequest(t, e, http.MethodPost, "/api/pools/"+pool.ID+"/games", token, map[string]any{"user_game_id": "ug-rpg1"})
 
-	rec := getAuth(t, e, "/api/user-games?pool="+pool.ID, token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games?pool="+pool.ID, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -667,11 +656,9 @@ func TestPoolSuggestionView(t *testing.T) {
 }
 
 // idsForPool returns the id set from GET /api/user-games/ids?pool=.
-func idsForPool(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, poolID, token string) map[string]bool {
+func idsForPool(t *testing.T, e http.Handler, poolID, token string) map[string]bool {
 	t.Helper()
-	rec := getAuth(t, e, "/api/user-games/ids?pool="+poolID, token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/ids?pool="+poolID, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("ids: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -687,11 +674,9 @@ func idsForPool(t *testing.T, e interface {
 }
 
 // listIDsForPool returns the id set from GET /api/user-games?pool= (the list view).
-func listIDsForPool(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, poolID, token string) map[string]bool {
+func listIDsForPool(t *testing.T, e http.Handler, poolID, token string) map[string]bool {
 	t.Helper()
-	rec := getAuth(t, e, "/api/user-games?pool="+poolID, token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games?pool="+poolID, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -716,7 +701,7 @@ func TestPoolIDsMatchesListView(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "poolids")
+	userID, token := loginNewUser(t, e, "poolids", false)
 
 	rpg1 := insertTestGameWithGenre(t, testDB, "RPG One", "Role-playing (RPG)")
 	rpg2 := insertTestGameWithGenre(t, testDB, "RPG Two", "Role-playing (RPG)")
@@ -733,12 +718,12 @@ func TestPoolIDsMatchesListView(t *testing.T) {
 	}
 
 	t.Run("filter-backed pool", func(t *testing.T) {
-		poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{
+		poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 			"name": "RPG Pool",
 			"filter": map[string]any{
 				"filters": []any{map[string]any{"genre": []string{"Role-playing (RPG)"}}},
 			},
-		}, token)
+		})
 		var pool struct {
 			ID string `json:"id"`
 		}
@@ -762,15 +747,15 @@ func TestPoolIDsMatchesListView(t *testing.T) {
 	})
 
 	t.Run("pure manual pool returns empty", func(t *testing.T) {
-		poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{
+		poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 			"name": "Manual Pool",
-		}, token)
+		})
 		var pool struct {
 			ID string `json:"id"`
 		}
 		mustUnmarshal(t, poolRec, &pool)
 		// A manual pool with a member still yields no suggestions in the list view.
-		postJSONAuth(t, e, "/api/pools/"+pool.ID+"/games", map[string]any{"user_game_id": "ug-rpg1"}, token)
+		sessionRequest(t, e, http.MethodPost, "/api/pools/"+pool.ID+"/games", token, map[string]any{"user_game_id": "ug-rpg1"})
 
 		want := listIDsForPool(t, e, pool.ID, token)
 		if len(want) != 0 {
@@ -787,7 +772,7 @@ func TestPoolSuggestionMultiPlayStatus(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "multistatus")
+	userID, token := loginNewUser(t, e, "multistatus", false)
 
 	g1 := insertTestGame(t, testDB, "Backlog Game")
 	g2 := insertTestGame(t, testDB, "Shelved Game")
@@ -802,18 +787,18 @@ func TestPoolSuggestionMultiPlayStatus(t *testing.T) {
 		t.Fatalf("set statuses: %v", err)
 	}
 
-	poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{
+	poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{
 		"name": "Backlog or Shelved",
 		"filter": map[string]any{
 			"filters": []any{map[string]any{"play_status": []string{"not_started", "shelved"}}},
 		},
-	}, token)
+	})
 	var pool struct {
 		ID string `json:"id"`
 	}
 	mustUnmarshal(t, poolRec, &pool)
 
-	rec := getAuth(t, e, "/api/user-games?pool="+pool.ID, token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games?pool="+pool.ID, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -841,7 +826,7 @@ func TestPoolSuggestionLegacyStringPlayStatus(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "legacystatus")
+	userID, token := loginNewUser(t, e, "legacystatus", false)
 
 	g1 := insertTestGame(t, testDB, "Shelved Game")
 	g2 := insertTestGame(t, testDB, "Backlog Game")
@@ -861,7 +846,7 @@ func TestPoolSuggestionLegacyStringPlayStatus(t *testing.T) {
 		t.Fatalf("insert legacy pool: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/user-games?pool=pool-legacy", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games?pool=pool-legacy", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -880,17 +865,17 @@ func TestPoolSuggestionNullFilterEmpty(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "nullfilter")
+	userID, token := loginNewUser(t, e, "nullfilter", false)
 	gid := insertTestGame(t, testDB, "Lonely")
 	insertTestUserGame(t, testDB, "ug-lonely", userID, int(gid))
 
-	poolRec := postJSONAuth(t, e, "/api/pools", map[string]any{"name": "Manual"}, token)
+	poolRec := sessionRequest(t, e, http.MethodPost, "/api/pools", token, map[string]any{"name": "Manual"})
 	var pool struct {
 		ID string `json:"id"`
 	}
 	mustUnmarshal(t, poolRec, &pool)
 
-	rec := getAuth(t, e, "/api/user-games?pool="+pool.ID, token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games?pool="+pool.ID, token)
 	var resp struct {
 		Total int `json:"total"`
 	}
@@ -910,13 +895,13 @@ func TestPoolMembershipsForGame(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "memberships")
+	userID, token := loginNewUser(t, e, "memberships", false)
 
 	gid := insertTestGame(t, testDB, "Mem Game")
 	insertTestUserGame(t, testDB, "ug-mem", userID, int(gid))
 
 	t.Run("game in no pools returns empty array", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/pools/memberships?user_game_id=ug-mem", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/pools/memberships?user_game_id=ug-mem", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -938,7 +923,7 @@ func TestPoolMembershipsForGame(t *testing.T) {
 		insertPoolGame(t, testDB, "pool-queued", "ug-mem", &pos) // queued at position 0
 		insertPoolGame(t, testDB, "pool-cand", "ug-mem", nil)    // candidate
 
-		rec := getAuth(t, e, "/api/pools/memberships?user_game_id=ug-mem", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/pools/memberships?user_game_id=ug-mem", token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -965,18 +950,18 @@ func TestPoolMembershipsForGame(t *testing.T) {
 	})
 
 	t.Run("another user's game returns 404", func(t *testing.T) {
-		otherID, _ := setupUserGamesUser(t, testDB, e, "memberships-other")
+		otherID, _ := loginNewUser(t, e, "memberships-other", false)
 		ogid := insertTestGame(t, testDB, "Other Mem Game")
 		insertTestUserGame(t, testDB, "ug-other-mem", otherID, int(ogid))
 
-		rec := getAuth(t, e, "/api/pools/memberships?user_game_id=ug-other-mem", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/pools/memberships?user_game_id=ug-other-mem", token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404 for another user's game, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("missing user_game_id is a 400", func(t *testing.T) {
-		rec := getAuth(t, e, "/api/pools/memberships", token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/pools/memberships", token)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}

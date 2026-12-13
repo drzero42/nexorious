@@ -14,9 +14,7 @@ import (
 
 // postCSVImport posts a multipart request with a "file" field and, when mapping
 // is non-empty, a "mapping" form field. Used by the /api/import/csv tests.
-func postCSVImport(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path, filename string, fileContent []byte, mapping, sessionID string) *httptest.ResponseRecorder {
+func postCSVImport(t *testing.T, handler http.Handler, path, filename string, fileContent []byte, mapping, sessionID string) *httptest.ResponseRecorder {
 	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
@@ -51,7 +49,7 @@ func TestImportCSVInspect_ReturnsHeadersDistinctAndCount(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-inspect")
+	_, token := loginNewUser(t, e, "csv-inspect", false)
 
 	csvData := []byte("Name,Status\nCeleste,Beaten\nHades,Playing\nTunic,Beaten\nDanger, \n")
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "lib.csv", csvData, token)
@@ -92,7 +90,7 @@ func TestImportCSVInspect_CapsDistinctValues(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-cap")
+	_, token := loginNewUser(t, e, "csv-cap", false)
 
 	var b strings.Builder
 	b.WriteString("Name,Tag\n")
@@ -126,7 +124,7 @@ func TestImportCSVInspect_RefusesWhenIGDBNotConfigured(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(false))
-	_, token := setupTagUser(t, testDB, e, "csv-noigdb")
+	_, token := loginNewUser(t, e, "csv-noigdb", false)
 
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "lib.csv", []byte("Name\nCeleste\n"), token)
 	if rec.Code != http.StatusBadRequest {
@@ -138,7 +136,7 @@ func TestImportCSVInspect_HeaderlessEmpty(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-empty")
+	_, token := loginNewUser(t, e, "csv-empty", false)
 
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "lib.csv", []byte(""), token)
 	if rec.Code != http.StatusBadRequest {
@@ -170,7 +168,7 @@ func TestImportCSV_CreatesJobAndItems(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-success")
+	_, token := loginNewUser(t, e, "csv-success", false)
 
 	csvData := []byte("Name,Status\nCeleste,Beaten\nHades,Playing\n")
 	mapping := validMapping(t, map[string]string{"Beaten": "completed", "Playing": "in_progress"})
@@ -207,7 +205,7 @@ func TestImportCSV_Conflict(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-conflict")
+	_, token := loginNewUser(t, e, "csv-conflict", false)
 
 	csvData := []byte("Name,Status\nCeleste,Beaten\n")
 	mapping := validMapping(t, map[string]string{"Beaten": "completed"})
@@ -224,7 +222,7 @@ func TestImportCSV_RefusesWhenIGDBNotConfigured(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(false))
-	_, token := setupTagUser(t, testDB, e, "csv-imp-noigdb")
+	_, token := loginNewUser(t, e, "csv-imp-noigdb", false)
 
 	rec := postCSVImport(t, e, "/api/import/csv", "lib.csv", []byte("Name\nCeleste\n"), validMapping(t, nil), token)
 	if rec.Code != http.StatusBadRequest {
@@ -236,7 +234,7 @@ func TestImportCSV_MissingTitleMapping(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-notitle")
+	_, token := loginNewUser(t, e, "csv-notitle", false)
 
 	mapping := `{"columns":{"title":""},"status":{"column":"","value_map":{}},"rating_scale":5,"merge_by_title":true}`
 	rec := postCSVImport(t, e, "/api/import/csv", "lib.csv", []byte("Name\nCeleste\n"), mapping, token)
@@ -249,7 +247,7 @@ func TestImportCSV_InvalidPlayStatus_400(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-badstatus")
+	_, token := loginNewUser(t, e, "csv-badstatus", false)
 
 	mapping := validMapping(t, map[string]string{"Beaten": "compelted"})
 	rec := postCSVImport(t, e, "/api/import/csv", "lib.csv", []byte("Name,Status\nCeleste,Beaten\n"), mapping, token)
@@ -269,7 +267,7 @@ func TestImportCSV_NoDataRows(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-norows")
+	_, token := loginNewUser(t, e, "csv-norows", false)
 
 	rec := postCSVImport(t, e, "/api/import/csv", "lib.csv", []byte("Name,Status\n"), validMapping(t, nil), token)
 	if rec.Code != http.StatusBadRequest {
@@ -281,7 +279,7 @@ func TestImportCSVInspect_MalformedCompletionatorQuotes(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-inspect-malformed")
+	_, token := loginNewUser(t, e, "csv-inspect-malformed", false)
 
 	// Fully quote-wrapped, with a bare-quoted title strict encoding/csv rejects.
 	csvData := []byte("\"Name\",\"Platform\"\n" +
@@ -326,7 +324,7 @@ func TestImportCSVInspect_SuggestsMapping(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-suggest")
+	_, token := loginNewUser(t, e, "csv-suggest", false)
 
 	csvData := []byte("Name,Platform,Status,Score\nCeleste,Switch,Beaten,9\nHades,PC,Playing,8\n")
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "lib.csv", csvData, token)
@@ -378,7 +376,7 @@ func TestImportCSVInspect_ReturnsPresets(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-presets")
+	_, token := loginNewUser(t, e, "csv-presets", false)
 
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "x.csv", []byte("Name,Status\nA,Beaten\n"), token)
 	if rec.Code != http.StatusOK {
@@ -408,7 +406,7 @@ func TestImportCSVInspect_DetectsRegisteredPreset(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-detect")
+	_, token := loginNewUser(t, e, "csv-detect", false)
 
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "c.csv",
 		[]byte(completionatorCSV+"\"Celeste\",,,,,Yes,No,Owned,Beaten,,,,,,,,,,2024-01-01,,,,2024-01-02,"), token)
@@ -436,7 +434,7 @@ func TestImportCSVInspect_NoDetectionForUnknownHeader(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-no-detect")
+	_, token := loginNewUser(t, e, "csv-no-detect", false)
 
 	rec := postMultipartFile(t, e, "/api/import/csv/inspect", "x.csv",
 		[]byte("Title,Console\nCeleste,PC\n"), token)
@@ -460,7 +458,7 @@ func TestImportCSV_PresetFormat_UsesServerConfig(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-preset-import")
+	_, token := loginNewUser(t, e, "csv-preset-import", false)
 
 	rec := postCSVImportFormat(t, e, "completionator.csv", []byte(completionatorCSV), "completionator", token)
 	if rec.Code != http.StatusOK {
@@ -481,7 +479,7 @@ func TestImportCSV_UnknownFormat_400(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-bad-format")
+	_, token := loginNewUser(t, e, "csv-bad-format", false)
 
 	rec := postCSVImportFormat(t, e, "x.csv", []byte(completionatorCSV), "bogus", token)
 	if rec.Code != http.StatusBadRequest {
@@ -493,7 +491,7 @@ func TestImportCSV_PresetFormat_SignatureMismatch_400(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-sig-mismatch")
+	_, token := loginNewUser(t, e, "csv-sig-mismatch", false)
 
 	rec := postCSVImportFormat(t, e, "x.csv", []byte("Title,Console\nCeleste,PC\n"), "completionator", token)
 	if rec.Code != http.StatusBadRequest {
@@ -505,7 +503,7 @@ func TestImportCSV_Auto_DetectsPreset(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-auto-preset")
+	_, token := loginNewUser(t, e, "csv-auto-preset", false)
 
 	// completionatorCSV header matches the completionator signature; append a data row.
 	data := []byte(completionatorCSV + "\"Celeste\",,,,,Yes,No,Owned,Beaten,,,,,,,,,,2024-01-01,,,,2024-01-02,")
@@ -538,7 +536,7 @@ func TestImportCSV_Auto_GuessesMapping(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-auto-guess")
+	_, token := loginNewUser(t, e, "csv-auto-guess", false)
 
 	data := []byte("Name,Status\nCeleste,Beaten\nHades,Playing\n")
 	rec := postMultipartFile(t, e, "/api/import/csv", "g.csv", data, token)
@@ -571,7 +569,7 @@ func TestImportCSV_Auto_NoTitle_400(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-auto-notitle")
+	_, token := loginNewUser(t, e, "csv-auto-notitle", false)
 
 	// "Console" guesses to platform, no title-like header, no preset signature.
 	data := []byte("Console\nPC\nSwitch\n")
@@ -588,7 +586,7 @@ func TestImportCSV_GenericNoMapping_StillMissingMapping_400(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-generic-nomap")
+	_, token := loginNewUser(t, e, "csv-generic-nomap", false)
 
 	rec := postCSVImportFormat(t, e, "x.csv", []byte("Name,Status\nCeleste,Beaten\n"), "generic", token)
 	if rec.Code != http.StatusBadRequest {
@@ -600,9 +598,7 @@ func TestImportCSV_GenericNoMapping_StillMissingMapping_400(t *testing.T) {
 }
 
 // postCSVImportFormat posts a CSV with a "format" form field (preset path), no mapping.
-func postCSVImportFormat(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, filename string, fileContent []byte, format, sessionID string) *httptest.ResponseRecorder {
+func postCSVImportFormat(t *testing.T, e http.Handler, filename string, fileContent []byte, format, sessionID string) *httptest.ResponseRecorder {
 	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
@@ -635,7 +631,7 @@ func TestImportCSV_ItemsFollowFileOrder(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "csv-createdat")
+	_, token := loginNewUser(t, e, "csv-createdat", false)
 
 	csvData := []byte("Name,Status\nCeleste,Beaten\nHades,Playing\nTunic,Beaten\n")
 	mapping := validMapping(t, map[string]string{"Beaten": "completed", "Playing": "in_progress"})

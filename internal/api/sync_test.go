@@ -60,18 +60,14 @@ type stubHumbleBundleClient struct{ err error }
 
 func (s *stubHumbleBundleClient) Verify(context.Context, string) error { return s.err }
 
-func newSyncTestApp(t *testing.T, db *bun.DB, steam storefront.SteamClient, psn storefront.PlayStationStoreClient) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newSyncTestApp(t *testing.T, db *bun.DB, steam storefront.SteamClient, psn storefront.PlayStationStoreClient) http.Handler {
 	t.Helper()
 	return newSyncTestAppWithClients(t, db, storefront.Clients{Steam: steam, PlayStationStore: psn})
 }
 
 // newSyncTestAppWithClients builds the sync app whose Connections reach the
 // storefronts through clients.
-func newSyncTestAppWithClients(t *testing.T, db *bun.DB, clients storefront.Clients) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newSyncTestAppWithClients(t *testing.T, db *bun.DB, clients storefront.Clients) http.Handler {
 	t.Helper()
 	cfg := testCfg()
 	e := echo.New()
@@ -123,9 +119,9 @@ func readConnection(t *testing.T, rec *httptest.ResponseRecorder) connectionBody
 func TestSyncConfig_ListDefaults(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "cfg-list-1")
+	_, token := loginNewUser(t, e, "cfg-list-1", false)
 
-	rec := getAuth(t, e, "/api/sync/config", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -161,11 +157,11 @@ func TestSyncConfig_ListDefaults(t *testing.T) {
 func TestSyncConfig_Put_CreatesRow(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "cfg-put-1")
+	_, token := loginNewUser(t, e, "cfg-put-1", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/steam", token, map[string]any{
 		"frequency": "daily",
-	}, token)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -184,7 +180,7 @@ func TestSyncConfig_Put_DoesNotSendSignIn(t *testing.T) {
 	truncateAllTables(t)
 	db, sent := testdb.Logged(testDB)
 	e := newSyncTestApp(t, db, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "cfg-signin-1")
+	userID, token := loginNewUser(t, e, "cfg-signin-1", false)
 	const ciphertext = "enc:v1:stored-sign-in-must-stay-put"
 	if _, err := testDB.NewRaw(
 		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials) VALUES (gen_random_uuid(), ?, 'steam', 'manual', ?)`,
@@ -193,7 +189,7 @@ func TestSyncConfig_Put_DoesNotSendSignIn(t *testing.T) {
 		t.Fatalf("seed config: %v", err)
 	}
 
-	if rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{"frequency": "daily"}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/steam", token, map[string]any{"frequency": "daily"}); rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
@@ -217,14 +213,14 @@ func TestSyncConfig_Put_DoesNotSendSignIn(t *testing.T) {
 func TestSyncConfig_Put_UnknownFrequencyRefused(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "cfg-freq-1")
+	_, token := loginNewUser(t, e, "cfg-freq-1", false)
 
-	if rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{"frequency": "daily"}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/steam", token, map[string]any{"frequency": "daily"}); rec.Code != http.StatusOK {
 		t.Fatalf("save daily: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	for _, freq := range []string{"dayly", "", "DAILY"} {
-		rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{"frequency": freq}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/steam", token, map[string]any{"frequency": freq})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("frequency %q: expected 400, got %d: %s", freq, rec.Code, rec.Body.String())
 		}
@@ -246,9 +242,9 @@ func TestSyncConfig_Put_UnknownFrequencyRefused(t *testing.T) {
 func TestSyncConfig_Put_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "cfg-invalid-1")
+	_, token := loginNewUser(t, e, "cfg-invalid-1", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/config/battle-net", map[string]any{"frequency": "daily"}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/battle-net", token, map[string]any{"frequency": "daily"})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -257,9 +253,9 @@ func TestSyncConfig_Put_InvalidStorefront(t *testing.T) {
 func TestSyncConfig_Put_EpicGamesStoreAllowed(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "cfg-epic-1")
+	_, token := loginNewUser(t, e, "cfg-epic-1", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/config/epic-games-store", map[string]any{"frequency": "weekly"}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/epic-games-store", token, map[string]any{"frequency": "weekly"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for epic-games-store config, got %d", rec.Code)
 	}
@@ -287,10 +283,10 @@ func TestSyncTrigger_CreatesJob(t *testing.T) {
 				Steam: &stubSteamClient{}, PlayStationStore: &stubPlaystationStoreClient{},
 				Epic: epicgamesstoresvc.NewClient(t.TempDir()),
 			})
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 			seedConnected(t, userID, tt.storefront)
 
-			rec := postJSONAuth(t, e, "/api/sync/"+tt.storefront, nil, token)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/sync/"+tt.storefront, token, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("expected 200 for %s trigger, got %d: %s", tt.storefront, rec.Code, rec.Body.String())
 			}
@@ -314,11 +310,11 @@ func TestSyncTrigger_CreatesJob(t *testing.T) {
 func TestSyncTrigger_DuplicateReturns409(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "trig-dup-1")
+	userID, token := loginNewUser(t, e, "trig-dup-1", false)
 	seedConnected(t, userID, "steam")
 
-	postJSONAuth(t, e, "/api/sync/steam", nil, token)
-	rec := postJSONAuth(t, e, "/api/sync/steam", nil, token)
+	sessionRequest(t, e, http.MethodPost, "/api/sync/steam", token, nil)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/steam", token, nil)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 on duplicate, got %d", rec.Code)
 	}
@@ -353,10 +349,10 @@ func TestSyncTrigger_RefusesStoreThatCannotSync(t *testing.T) {
 			truncateAllTables(t)
 			// No Epic or Amazon client: both are disabled on this server.
 			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-			userID, token := setupTagUser(t, testDB, e, "trig-refuse")
+			userID, token := loginNewUser(t, e, "trig-refuse", false)
 			tc.seed(t, userID)
 
-			rec := postJSONAuth(t, e, "/api/sync/"+tc.storefront, nil, token)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/sync/"+tc.storefront, token, nil)
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, rec.Code, rec.Body.String())
 			}
@@ -385,7 +381,7 @@ func seedConnected(t *testing.T, userID, sf string) {
 func TestSyncTrigger_ConcurrentCreatesOneJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "trig-race-1")
+	userID, token := loginNewUser(t, e, "trig-race-1", false)
 	seedConnected(t, userID, "steam")
 
 	const n = 16
@@ -396,7 +392,7 @@ func TestSyncTrigger_ConcurrentCreatesOneJob(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start // release together to maximise the TOCTOU race window
-			postJSONAuth(t, e, "/api/sync/steam", nil, token)
+			sessionRequest(t, e, http.MethodPost, "/api/sync/steam", token, nil)
 		}()
 	}
 	close(start)
@@ -416,11 +412,11 @@ func TestSyncTrigger_ConcurrentCreatesOneJob(t *testing.T) {
 func TestSyncTrigger_RejectsOldSlugs(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "trig-oldslug-1")
+	_, token := loginNewUser(t, e, "trig-oldslug-1", false)
 
 	// Clean cutover: the pre-rename slugs are no longer valid storefronts.
 	for _, sf := range []string{"psn", "epic"} {
-		rec := postJSONAuth(t, e, "/api/sync/"+sf, nil, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/sync/"+sf, token, nil)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("old slug %q: got %d, want 400", sf, rec.Code)
 		}
@@ -430,10 +426,10 @@ func TestSyncTrigger_RejectsOldSlugs(t *testing.T) {
 func TestSyncStatus_ReflectsActiveJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "stat-1")
+	userID, token := loginNewUser(t, e, "stat-1", false)
 	seedConnected(t, userID, "steam")
 
-	rec := getAuth(t, e, "/api/sync/steam/status", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/status", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
@@ -448,9 +444,9 @@ func TestSyncStatus_ReflectsActiveJob(t *testing.T) {
 		t.Fatalf("expected external_game_count=0, got %v", status["external_game_count"])
 	}
 
-	postJSONAuth(t, e, "/api/sync/steam", nil, token)
+	sessionRequest(t, e, http.MethodPost, "/api/sync/steam", token, nil)
 
-	rec2 := getAuth(t, e, "/api/sync/steam/status", token)
+	rec2 := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/status", token)
 	if err := json.Unmarshal(rec2.Body.Bytes(), &status); err != nil {
 		t.Fatalf("unmarshal status2: %v", err)
 	}
@@ -469,7 +465,7 @@ func TestSyncStatus_DoesNotReadSignIn(t *testing.T) {
 	truncateAllTables(t)
 	db, sent := testdb.Logged(testDB)
 	e := newSyncTestApp(t, db, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "stat-signin-1")
+	userID, token := loginNewUser(t, e, "stat-signin-1", false)
 	if _, err := testDB.NewRaw(
 		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, storefront_credentials, last_synced_at)
 		 VALUES (gen_random_uuid(), ?, 'steam', 'daily', 'enc:v1:stored', '2026-01-02T03:04:05Z')`,
@@ -479,7 +475,7 @@ func TestSyncStatus_DoesNotReadSignIn(t *testing.T) {
 	}
 	sent.Reset()
 
-	rec := getAuth(t, e, "/api/sync/steam/status", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/status", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -519,7 +515,7 @@ func TestSyncStatus_CountsSetsOfEditions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-			userID, token := setupTagUser(t, testDB, e, "stat-editions")
+			userID, token := loginNewUser(t, e, "stat-editions", false)
 			insertTestGameWithID(t, testDB, 9101, "Astro Bot")
 			insertTestGameWithID(t, testDB, 9102, "Astro Bot (2024)")
 			egtest.Insert(t, testDB, egtest.Game{ID: "eg-a", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA1", Title: "Astro Bot", CreatedAt: time.Now().Add(-24 * time.Hour)})
@@ -531,7 +527,7 @@ func TestSyncStatus_CountsSetsOfEditions(t *testing.T) {
 				}
 			}
 
-			rec := getAuth(t, e, "/api/sync/playstation-store/status", token)
+			rec := sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/status", token)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status: got %d %s, want 200", rec.Code, rec.Body.String())
 			}
@@ -553,14 +549,14 @@ func TestSyncStatus_DatabaseErrorIs500(t *testing.T) {
 		t.Run(table, func(t *testing.T) {
 			truncateAllTables(t)
 			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-			_, token := setupTagUser(t, testDB, e, "stat-err-"+table)
+			_, token := loginNewUser(t, e, "stat-err-"+table, false)
 			ctx := context.Background()
 			if _, err := testDB.ExecContext(ctx, "ALTER TABLE "+table+" RENAME TO "+table+"_r25"); err != nil {
 				t.Fatal(err)
 			}
 			restore := func() { _, _ = testDB.ExecContext(ctx, "ALTER TABLE IF EXISTS "+table+"_r25 RENAME TO "+table) }
 			t.Cleanup(restore)
-			rec := getAuth(t, e, "/api/sync/steam/status", token)
+			rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/status", token)
 			restore()
 			if rec.Code != http.StatusInternalServerError {
 				t.Errorf("status with %s unreadable: got %d %s, want 500", table, rec.Code, rec.Body.String())
@@ -572,12 +568,12 @@ func TestSyncStatus_DatabaseErrorIs500(t *testing.T) {
 func TestSteamConnect_BadSteamID(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "sv-bad-id")
+	_, token := loginNewUser(t, e, "sv-bad-id", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/steam/connection", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/steam/connection", token, map[string]any{
 		"steam_id":    "12345",
 		"web_api_key": "AABBCCDD00112233445566778899AABB",
-	}, token)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -587,12 +583,12 @@ func TestSteamConnect_BadSteamID(t *testing.T) {
 func TestSteamConnect_BadAPIKey(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "sv-bad-key")
+	_, token := loginNewUser(t, e, "sv-bad-key", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/steam/connection", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/steam/connection", token, map[string]any{
 		"steam_id":    "76561198012345678",
 		"web_api_key": "tooshort",
-	}, token)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -605,12 +601,12 @@ func TestSteamConnect_StubSuccess(t *testing.T) {
 		summary: &steamsvc.SteamPlayerSummary{PersonaName: "Frostbyte", CommunityVisibilityState: 3},
 	}
 	e := newSyncTestApp(t, testDB, stub, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "sv-ok")
+	userID, token := loginNewUser(t, e, "sv-ok", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/steam/connection", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/steam/connection", token, map[string]any{
 		"steam_id":    "76561198012345678",
 		"web_api_key": "AABBCCDD00112233445566778899AABB",
-	}, token)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -655,12 +651,12 @@ func TestSteamConnect_RejectionCodes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := newSyncTestApp(t, testDB, tc.stub, &stubPlaystationStoreClient{})
-			_, token := setupTagUser(t, testDB, e, "sv-reject")
+			_, token := loginNewUser(t, e, "sv-reject", false)
 
-			rec := putJSONAuth(t, e, "/api/sync/steam/connection", map[string]any{
+			rec := sessionRequest(t, e, http.MethodPut, "/api/sync/steam/connection", token, map[string]any{
 				"steam_id":    "76561198012345678",
 				"web_api_key": "AABBCCDD00112233445566778899AABB",
-			}, token)
+			})
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, rec.Code, rec.Body.String())
 			}
@@ -679,9 +675,9 @@ func TestSteamConnect_RejectionCodes(t *testing.T) {
 func TestSteamDisconnect_Idempotent(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "sd-1")
+	_, token := loginNewUser(t, e, "sd-1", false)
 
-	rec := deleteAuth(t, e, "/api/sync/steam/connection", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/steam/connection", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 even with no row, got %d", rec.Code)
 	}
@@ -692,11 +688,11 @@ func TestSteamDisconnect_Idempotent(t *testing.T) {
 func TestPlaystationStoreConnect_ShortToken(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "psn-short")
+	_, token := loginNewUser(t, e, "psn-short", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/playstation-store/connection", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/playstation-store/connection", token, map[string]any{
 		"npsso_token": "tooshort",
-	}, token)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -708,12 +704,12 @@ func TestPlaystationStoreConnect_StubSuccess(t *testing.T) {
 		info: &playstationstoresvc.PSNAccountInfo{OnlineID: "MyPSNName", AccountID: "123456"},
 	}
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, stub)
-	userID, token := setupTagUser(t, testDB, e, "psn-ok")
+	userID, token := loginNewUser(t, e, "psn-ok", false)
 
 	token64 := strings.Repeat("a", 64)
-	rec := putJSONAuth(t, e, "/api/sync/playstation-store/connection", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/playstation-store/connection", token, map[string]any{
 		"npsso_token": token64,
-	}, token)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -734,9 +730,9 @@ func TestPlaystationStoreConnect_StubSuccess(t *testing.T) {
 func TestPlaystationStoreStatus_NoRow(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "psn-stat-empty")
+	_, token := loginNewUser(t, e, "psn-stat-empty", false)
 
-	rec := getAuth(t, e, "/api/sync/playstation-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/connection", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
@@ -748,9 +744,9 @@ func TestPlaystationStoreStatus_NoRow(t *testing.T) {
 func TestPlaystationStoreDisconnect_Idempotent(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "psn-disc-1")
+	_, token := loginNewUser(t, e, "psn-disc-1", false)
 
-	rec := deleteAuth(t, e, "/api/sync/playstation-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/playstation-store/connection", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d", rec.Code)
 	}
@@ -761,9 +757,9 @@ func TestPlaystationStoreDisconnect_Idempotent(t *testing.T) {
 func TestIgnored_EmptyList(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "ign-empty")
+	_, token := loginNewUser(t, e, "ign-empty", false)
 
-	rec := getAuth(t, e, "/api/sync/ignored", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/ignored", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
@@ -779,20 +775,20 @@ func TestIgnored_EmptyList(t *testing.T) {
 func TestIgnored_SkipAndUnskip(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "ign-roundtrip")
+	userID, token := loginNewUser(t, e, "ign-roundtrip", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-1", UserID: userID, Storefront: "steam", ExternalID: "730", Title: "CS2"})
 
-	rec := postJSONAuth(t, e, "/api/sync/ignored/eg-1", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/ignored/eg-1", token, nil)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d", rec.Code)
 	}
 
-	rec2 := postJSONAuth(t, e, "/api/sync/ignored/eg-1", nil, token)
+	rec2 := sessionRequest(t, e, http.MethodPost, "/api/sync/ignored/eg-1", token, nil)
 	if rec2.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 on idempotent skip, got %d", rec2.Code)
 	}
 
-	rec3 := getAuth(t, e, "/api/sync/ignored", token)
+	rec3 := sessionRequest(t, e, http.MethodGet, "/api/sync/ignored", token)
 	var resp []map[string]any
 	if err := json.Unmarshal(rec3.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal resp: %v", err)
@@ -801,7 +797,7 @@ func TestIgnored_SkipAndUnskip(t *testing.T) {
 		t.Fatalf("expected eg-1 in ignored list, got %v", resp)
 	}
 
-	rec4 := deleteAuth(t, e, "/api/sync/ignored/eg-1", token)
+	rec4 := sessionRequest(t, e, http.MethodDelete, "/api/sync/ignored/eg-1", token)
 	if rec4.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 on unskip, got %d", rec4.Code)
 	}
@@ -823,7 +819,7 @@ func TestIgnored_ListsASetOfEditionsOnce(t *testing.T) {
 		t.Run("skip via "+skipVia, func(t *testing.T) {
 			truncateAllTables(t)
 			e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-			userID, token := setupTagUser(t, testDB, e, "ign-editions")
+			userID, token := loginNewUser(t, e, "ign-editions", false)
 			// The PS4 edition is older but has left the library, so the PS5
 			// edition represents the set.
 			egtest.Insert(t, testDB, egtest.Game{
@@ -832,11 +828,11 @@ func TestIgnored_ListsASetOfEditionsOnce(t *testing.T) {
 			})
 			egtest.Insert(t, testDB, egtest.Game{ID: "eg-ps5", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA1", Title: "Astro Bot"})
 
-			if rec := postJSONAuth(t, e, "/api/sync/ignored/"+skipVia, nil, token); rec.Code != http.StatusNoContent {
+			if rec := sessionRequest(t, e, http.MethodPost, "/api/sync/ignored/"+skipVia, token, nil); rec.Code != http.StatusNoContent {
 				t.Fatalf("skip: got %d %s, want 204", rec.Code, rec.Body.String())
 			}
 
-			rec := getAuth(t, e, "/api/sync/ignored", token)
+			rec := sessionRequest(t, e, http.MethodGet, "/api/sync/ignored", token)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("list: got %d, want 200", rec.Code)
 			}
@@ -854,7 +850,7 @@ func TestIgnored_ListsASetOfEditionsOnce(t *testing.T) {
 func TestSkipGame_MarksJobItemSkippedAndCompletesJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "skip-jobitem")
+	userID, token := loginNewUser(t, e, "skip-jobitem", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-skip-ji", UserID: userID, Storefront: "steam", ExternalID: "777", Title: "Skip Me"})
 	insertJob(t, testDB, "job-skip-ji", userID, "sync", "steam", "processing")
 	// Insert a pending_review job_item linked to the external_game.
@@ -867,7 +863,7 @@ func TestSkipGame_MarksJobItemSkippedAndCompletesJob(t *testing.T) {
 		t.Fatalf("insert job_item: %v", err)
 	}
 
-	rec := postJSONAuth(t, e, "/api/sync/ignored/eg-skip-ji", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/ignored/eg-skip-ji", token, nil)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -903,7 +899,7 @@ func TestSkipGame_SkipsEveryEdition(t *testing.T) {
 	// Skipping a game also skips its editions and their open job_items.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "skip-cascade")
+	userID, token := loginNewUser(t, e, "skip-cascade", false)
 
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-skip-game", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA001", Title: "Horizon"})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-skip-edition", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA001", Title: "Horizon"})
@@ -918,7 +914,7 @@ func TestSkipGame_SkipsEveryEdition(t *testing.T) {
 		t.Fatalf("insert edition job_item: %v", err)
 	}
 
-	rec := postJSONAuth(t, e, "/api/sync/ignored/eg-skip-game", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/ignored/eg-skip-game", token, nil)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -948,13 +944,13 @@ func TestUnskipGame_UnskipsEveryEdition(t *testing.T) {
 	// Unskipping a game also unskips its editions.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "unskip-cascade")
+	userID, token := loginNewUser(t, e, "unskip-cascade", false)
 
 	// Two editions, both skipped.
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-unskip-game", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA002", Title: "Ratchet", Skipped: true})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-unskip-edition", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA002", Title: "Ratchet", Skipped: true})
 
-	rec := deleteAuth(t, e, "/api/sync/ignored/eg-unskip-game", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/ignored/eg-unskip-game", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -971,9 +967,9 @@ func TestUnskipGame_UnskipsEveryEdition(t *testing.T) {
 func TestIgnored_404ForUnknown(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "ign-404")
+	_, token := loginNewUser(t, e, "ign-404", false)
 
-	rec := postJSONAuth(t, e, "/api/sync/ignored/nonexistent", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/ignored/nonexistent", token, nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", rec.Code)
 	}
@@ -984,18 +980,18 @@ func TestIgnored_404ForUnknown(t *testing.T) {
 func TestSyncListConfig_AfterPut(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "listcfg-afterput")
+	_, token := loginNewUser(t, e, "listcfg-afterput", false)
 
 	// Create a steam config.
-	rec := putJSONAuth(t, e, "/api/sync/config/steam", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/steam", token, map[string]any{
 		"frequency": "daily",
-	}, token)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// List configs — steam row should now exist, others default.
-	rec = getAuth(t, e, "/api/sync/config", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/config", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("LIST expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1026,9 +1022,9 @@ func TestSyncListConfig_AfterPut(t *testing.T) {
 func TestSyncGetConfig_NoRow_ReturnsDefault(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "getcfg-norow")
+	_, token := loginNewUser(t, e, "getcfg-norow", false)
 
-	rec := getAuth(t, e, "/api/sync/config/steam", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config/steam", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1048,18 +1044,18 @@ func TestSyncGetConfig_NoRow_ReturnsDefault(t *testing.T) {
 func TestSyncGetConfig_AfterPut(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "getcfg-afterput")
+	_, token := loginNewUser(t, e, "getcfg-afterput", false)
 
 	// Create a config first.
-	rec := putJSONAuth(t, e, "/api/sync/config/playstation-store", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/playstation-store", token, map[string]any{
 		"frequency": "weekly",
-	}, token)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Now GET the same config.
-	rec = getAuth(t, e, "/api/sync/config/playstation-store", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/config/playstation-store", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1092,7 +1088,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	truncateAllTables(t)
 	// No Epic or Amazon client: both are disabled on this server.
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "cfg-credserr")
+	userID, token := loginNewUser(t, e, "cfg-credserr", false)
 
 	encrypt := func(plain string) string {
 		ct, err := testEncrypter.Encrypt([]byte(plain))
@@ -1116,7 +1112,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		"amazon-games":      false, // not connected
 	}
 
-	rec := getAuth(t, e, "/api/sync/config", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1150,7 +1146,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	}
 
 	for sf, w := range want {
-		rec := getAuth(t, e, "/api/sync/config/"+sf, token)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config/"+sf, token)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("get %s: expected 200, got %d: %s", sf, rec.Code, rec.Body.String())
 		}
@@ -1164,7 +1160,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	}
 
 	for _, sf := range []string{"humble-bundle", "gog", "amazon-games"} {
-		rec := putJSONAuth(t, e, "/api/sync/config/"+sf, map[string]any{"frequency": "daily"}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/sync/config/"+sf, token, map[string]any{"frequency": "daily"})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("put %s: expected 200, got %d: %s", sf, rec.Code, rec.Body.String())
 		}
@@ -1183,9 +1179,9 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 func TestSyncGetConfig_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "getcfg-invalid")
+	_, token := loginNewUser(t, e, "getcfg-invalid", false)
 
-	rec := getAuth(t, e, "/api/sync/config/battle-net", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config/battle-net", token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1199,7 +1195,7 @@ func TestPlaystationStoreStatus_WithCredentials(t *testing.T) {
 		info: &playstationstoresvc.PSNAccountInfo{OnlineID: "MyPSNName", AccountID: "123456"},
 	}
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, stub)
-	userID, token := setupTagUser(t, testDB, e, "psn-stat-cred")
+	userID, token := loginNewUser(t, e, "psn-stat-cred", false)
 
 	rawCreds := `{"npsso_token":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","online_id":"MyPSNName","account_id":"123456","region":"GB","is_verified":true,"token_expired_at":null}`
 	credsCiphertext, err := testEncrypter.Encrypt([]byte(rawCreds))
@@ -1215,7 +1211,7 @@ func TestPlaystationStoreStatus_WithCredentials(t *testing.T) {
 		t.Fatalf("seed user_sync_configs: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/sync/playstation-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "MyPSNName"}); got != want {
 		t.Errorf("connection = %+v, want %+v", got, want)
 	}
@@ -1237,18 +1233,14 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 		suffix     string
 		storefront string
 		path       string
-		newApp     func(t *testing.T) interface {
-			ServeHTTP(http.ResponseWriter, *http.Request)
-		}
+		newApp     func(t *testing.T) http.Handler
 	}{
 		{
 			name:       "playstation-store",
 			suffix:     "psn-corrupt-creds",
 			storefront: "playstation-store",
 			path:       "/api/sync/playstation-store/connection",
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				return newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 			},
 		},
@@ -1257,9 +1249,7 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			suffix:     "epic-corrupt-creds",
 			storefront: "epic-games-store",
 			path:       "/api/sync/epic-games-store/connection",
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				return newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 			},
 		},
@@ -1268,9 +1258,7 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			suffix:     "gog-corrupt-creds",
 			storefront: "gog",
 			path:       "/api/sync/gog/connection",
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				gog, _ := newFakeGOG(t, http.StatusOK, "")
 				return newSyncTestAppWithGOG(t, gog)
 			},
@@ -1280,9 +1268,7 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 			suffix:     "steam-conn-corrupt",
 			storefront: "steam",
 			path:       "/api/sync/steam/connection",
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				return newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 			},
 		},
@@ -1292,11 +1278,11 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := tt.newApp(t)
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 			insertCorruptedSyncConfig(t, userID, tt.storefront)
 
 			// Decrypt failure must surface credentials_error=true without clearing the row.
-			rec := getAuth(t, e, tt.path, token)
+			rec := sessionRequest(t, e, http.MethodGet, tt.path, token)
 			if got, want := readConnection(t, rec), (connectionBody{Connected: true, CredentialsError: true}); got != want {
 				t.Errorf("connection = %+v, want %+v", got, want)
 			}
@@ -1321,9 +1307,9 @@ func TestStatus_CorruptedCredentials(t *testing.T) {
 func TestListExternalGames_EmptyList(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "eg-empty")
+	_, token := loginNewUser(t, e, "eg-empty", false)
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1339,9 +1325,9 @@ func TestListExternalGames_EmptyList(t *testing.T) {
 func TestListExternalGames_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "eg-bad-sf")
+	_, token := loginNewUser(t, e, "eg-bad-sf", false)
 
-	rec := getAuth(t, e, "/api/sync/notaplatform/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/notaplatform/external-games", token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -1350,18 +1336,18 @@ func TestListExternalGames_InvalidStorefront(t *testing.T) {
 func TestListExternalGames_IsolatedByUser(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userA, tokenA := setupTagUser(t, testDB, e, "eg-user-a")
-	_, tokenB := setupTagUser(t, testDB, e, "eg-user-b")
+	userA, tokenA := loginNewUser(t, e, "eg-user-a", false)
+	_, tokenB := loginNewUser(t, e, "eg-user-b", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-a1", UserID: userA, Storefront: "steam", ExternalID: "730", Title: "CS2"})
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", tokenA)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", tokenA)
 	var respA []map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &respA)
 	if len(respA) != 1 {
 		t.Fatalf("user A should see 1 game, got %d", len(respA))
 	}
 
-	rec2 := getAuth(t, e, "/api/sync/steam/external-games", tokenB)
+	rec2 := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", tokenB)
 	var respB []map[string]any
 	_ = json.Unmarshal(rec2.Body.Bytes(), &respB)
 	if len(respB) != 0 {
@@ -1374,12 +1360,12 @@ func TestListExternalGames_IsolatedByUser(t *testing.T) {
 func TestListExternalGames_LibraryEntryLookupIsScopedToUser(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userA, tokenA := setupTagUser(t, testDB, e, "eg-scope-a")
-	userB, _ := setupTagUser(t, testDB, e, "eg-scope-b")
+	userA, tokenA := loginNewUser(t, e, "eg-scope-a", false)
+	userB, _ := loginNewUser(t, e, "eg-scope-b", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-a1", UserID: userA, Storefront: "steam", ExternalID: "730", Title: "CS2"})
 	insertUserGameAndPlatform(t, testDB, "ug-b", userB, "730", "ugp-b", "eg-a1")
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", tokenA)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", tokenA)
 	var resp []struct {
 		ID          string  `json:"id"`
 		HasUserGame bool    `json:"has_user_game"`
@@ -1396,7 +1382,7 @@ func TestListExternalGames_LibraryEntryLookupIsScopedToUser(t *testing.T) {
 	}
 
 	insertUserGameAndPlatform(t, testDB, "ug-a", userA, "730", "ugp-a", "eg-a1")
-	rec = getAuth(t, e, "/api/sync/steam/external-games", tokenA)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", tokenA)
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v: %s", err, rec.Body.String())
 	}
@@ -1409,12 +1395,12 @@ func TestListExternalGames_OneEntryPerSetOfEditions(t *testing.T) {
 	// Two editions are one entry: the oldest.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "list-one-entry")
+	userID, token := loginNewUser(t, e, "list-one-entry", false)
 
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-ed-1", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA001", Title: "Horizon"})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-ed-2", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA001", Title: "Horizon"})
 
-	rec := getAuth(t, e, "/api/sync/playstation-store/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1434,14 +1420,14 @@ func TestListExternalGames_AggregatesEditionPlatforms(t *testing.T) {
 	// The entry includes the platform slugs of every edition.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "list-agg-platforms")
+	userID, token := loginNewUser(t, e, "list-agg-platforms", false)
 
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-gow-1", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA002", Title: "God of War"})
 	egtest.InsertPlatform(t, testDB, "eg-gow-1", "playstation-4", 0)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-gow-2", UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA002", Title: "God of War"})
 	egtest.InsertPlatform(t, testDB, "eg-gow-2", "playstation-5", 0)
 
-	rec := getAuth(t, e, "/api/sync/playstation-store/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1470,13 +1456,13 @@ func TestListExternalGames_IsSubscriptionFollowsOwnershipStatus(t *testing.T) {
 	// ownership_status, and a game without one is not a subscription.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "list-is-sub")
+	userID, token := loginNewUser(t, e, "list-is-sub", false)
 
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-sub", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA010", Title: "Subscribed", OwnershipStatus: "subscription"})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-owned", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA011", Title: "Bought", OwnershipStatus: "owned"})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-unset", UserID: userID, Storefront: "playstation-store", ExternalID: "CUSA012", Title: "Unclassified"})
 
-	rec := getAuth(t, e, "/api/sync/playstation-store/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/playstation-store/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1501,13 +1487,13 @@ func TestListExternalGames_StoreURL(t *testing.T) {
 	// one (NULL store_link) gets a null store_url.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "list-store-url")
+	userID, token := loginNewUser(t, e, "list-store-url", false)
 
 	storeLink := "2520"
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-link", UserID: userID, Storefront: "steam", ExternalID: "2520", Title: "Alone in the Dark", StoreLink: &storeLink})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-nolink", UserID: userID, Storefront: "steam", ExternalID: "9999", Title: "Mystery Game"})
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1557,10 +1543,9 @@ func insertUserGameAndPlatform(t *testing.T, db *bun.DB, ugID, userID, gameIDInt
 func TestRematchExternalGame_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "rm-404")
+	_, token := loginNewUser(t, e, "rm-404", false)
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/nonexistent/rematch",
-		map[string]any{"igdb_id": 1234}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/nonexistent/rematch", token, map[string]any{"igdb_id": 1234})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", rec.Code)
 	}
@@ -1569,12 +1554,11 @@ func TestRematchExternalGame_NotFound(t *testing.T) {
 func TestRematchExternalGame_OtherUsersGame(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userA, _ := setupTagUser(t, testDB, e, "rm-userA")
-	_, tokenB := setupTagUser(t, testDB, e, "rm-userB")
+	userA, _ := loginNewUser(t, e, "rm-userA", false)
+	_, tokenB := loginNewUser(t, e, "rm-userB", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-a", UserID: userA, Storefront: "steam", ExternalID: "42", Title: "Some Game"})
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-rm-a/rematch",
-		map[string]any{"igdb_id": 1234}, tokenB)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-a/rematch", tokenB, map[string]any{"igdb_id": 1234})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for other user's game, got %d", rec.Code)
 	}
@@ -1583,13 +1567,12 @@ func TestRematchExternalGame_OtherUsersGame(t *testing.T) {
 func TestRematchExternalGame_OrphanRequiresAction(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "rm-orphan")
+	userID, token := loginNewUser(t, e, "rm-orphan", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-1", UserID: userID, Storefront: "steam", ExternalID: "1", Title: "Game"})
 	// Link to a user_game that has only this one platform
 	insertUserGameAndPlatform(t, testDB, "ug-rm-1", userID, "1111", "ugp-rm-1", "eg-rm-1")
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-rm-1/rematch",
-		map[string]any{"igdb_id": 9999}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-1/rematch", token, map[string]any{"igdb_id": 9999})
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 when orphan_action missing, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1598,7 +1581,7 @@ func TestRematchExternalGame_OrphanRequiresAction(t *testing.T) {
 func TestRematchExternalGame_KeepOrphan(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "rm-keep")
+	userID, token := loginNewUser(t, e, "rm-keep", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-2", UserID: userID, Storefront: "steam", ExternalID: "2", Title: "Game Two"})
 	insertUserGameAndPlatform(t, testDB, "ug-rm-2", userID, "2222", "ugp-rm-2", "eg-rm-2")
 	// Insert a recent sync job so HandleRematchExternalGame can create a job_item attached to it
@@ -1608,8 +1591,7 @@ func TestRematchExternalGame_KeepOrphan(t *testing.T) {
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (8888, 'New IGDB Game', now(), now()) ON CONFLICT DO NOTHING`)
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-rm-2/rematch",
-		map[string]any{"igdb_id": 8888, "orphan_action": "keep"}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-2/rematch", token, map[string]any{"igdb_id": 8888, "orphan_action": "keep"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1637,7 +1619,7 @@ func TestRematchExternalGame_KeepOrphan(t *testing.T) {
 func TestRematchExternalGame_RemoveOrphan(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "rm-remove")
+	userID, token := loginNewUser(t, e, "rm-remove", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-3", UserID: userID, Storefront: "steam", ExternalID: "3", Title: "Game Three"})
 	insertUserGameAndPlatform(t, testDB, "ug-rm-3", userID, "3333", "ugp-rm-3", "eg-rm-3")
 	// Insert a recent sync job so HandleRematchExternalGame can create a job_item attached to it
@@ -1646,8 +1628,7 @@ func TestRematchExternalGame_RemoveOrphan(t *testing.T) {
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (7777, 'Another Game', now(), now()) ON CONFLICT DO NOTHING`)
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-rm-3/rematch",
-		map[string]any{"igdb_id": 7777, "orphan_action": "remove"}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-3/rematch", token, map[string]any{"igdb_id": 7777, "orphan_action": "remove"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1664,8 +1645,8 @@ func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
 	// title of another user is not an edition and must NOT be affected.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userA, tokenA := setupTagUser(t, testDB, e, "rm-fk-userA")
-	userB, _ := setupTagUser(t, testDB, e, "rm-fk-userB")
+	userA, tokenA := loginNewUser(t, e, "rm-fk-userA", false)
+	userB, _ := loginNewUser(t, e, "rm-fk-userB", false)
 
 	// User A: two editions.
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-fk-a", UserID: userA, Storefront: "playstation-store", ExternalID: "CUSA100", Title: "Spider-Man"})
@@ -1683,8 +1664,7 @@ func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
 	// User B: unrelated game with same title — must NOT be touched.
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-fk-other", UserID: userB, Storefront: "playstation-store", ExternalID: "CUSA200", Title: "Spider-Man"})
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-fk-a/rematch",
-		map[string]any{"igdb_id": 4242}, tokenA)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-fk-a/rematch", tokenA, map[string]any{"igdb_id": 4242})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1735,7 +1715,7 @@ func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
 func TestRematchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "rm-mp-orphan")
+	userID, token := loginNewUser(t, e, "rm-mp-orphan", false)
 
 	// Wrong IGDB match — the games row must exist before the match, and the
 	// external_game before UGPs (FK constraints).
@@ -1760,8 +1740,7 @@ func TestRematchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (2222, 'Another World', now(), now()) ON CONFLICT DO NOTHING`)
 
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-mp-1/rematch",
-		map[string]any{"igdb_id": 2222, "orphan_action": "remove"}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-mp-1/rematch", token, map[string]any{"igdb_id": 2222, "orphan_action": "remove"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1797,7 +1776,7 @@ func TestRematchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
 func TestRematchExternalGame_EditionAlreadyMatchedWrong(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "rm-sib-wrong")
+	userID, token := loginNewUser(t, e, "rm-sib-wrong", false)
 
 	// Two Steam entries for "Another World" — both previously matched to the wrong IGDB game (id 1111).
 	// The games row must exist before setting resolved_igdb_id (FK constraint).
@@ -1828,8 +1807,7 @@ func TestRematchExternalGame_EditionAlreadyMatchedWrong(t *testing.T) {
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (2222, 'Another World', now(), now()) ON CONFLICT DO NOTHING`)
 
 	// Rematch the Windows entry to the correct game.
-	rec := postJSONAuth(t, e, "/api/sync/external-games/eg-aw-win/rematch",
-		map[string]any{"igdb_id": 2222}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-aw-win/rematch", token, map[string]any{"igdb_id": 2222})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1852,7 +1830,7 @@ func TestRematchExternalGame_EditionAlreadyMatchedWrong(t *testing.T) {
 func TestResetSyncData_DeletesDataAndResetsTimestamp(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "reset-data")
+	userID, token := loginNewUser(t, e, "reset-data", false)
 
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency, last_synced_at, created_at, updated_at)
@@ -1862,7 +1840,7 @@ func TestResetSyncData_DeletesDataAndResetsTimestamp(t *testing.T) {
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-reset-1", UserID: userID, Storefront: "steam", ExternalID: "730", Title: "CS2"})
 	insertUserGameAndPlatform(t, testDB, "ug-reset-1", userID, "12345", "ugp-reset-1", "eg-reset-1")
 
-	rec := deleteAuth(t, e, "/api/sync/steam/data", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/steam/data", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1898,13 +1876,13 @@ func TestResetSyncData_DeletesDataAndResetsTimestamp(t *testing.T) {
 func TestResetSyncData_CancelsActiveJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "reset-cancel")
+	userID, token := loginNewUser(t, e, "reset-cancel", false)
 
 	insertJob(t, testDB, "job-reset-active", userID, "sync", "steam", "processing")
 	insertJobItem(t, testDB, "ji-reset-active", "job-reset-active", userID, "key-1", "Game 1", "pending")
 	riverID := insertRiverJob(t, testDB, "igdb_match", "available", "ji-reset-active")
 
-	rec := deleteAuth(t, e, "/api/sync/steam/data", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/steam/data", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1923,9 +1901,9 @@ func TestResetSyncData_CancelsActiveJob(t *testing.T) {
 func TestResetSyncData_InvalidStorefront(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "reset-invalid")
+	_, token := loginNewUser(t, e, "reset-invalid", false)
 
-	rec := deleteAuth(t, e, "/api/sync/fakefront/data", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/fakefront/data", token)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -1946,9 +1924,9 @@ func TestResetSyncData_Unauthorized(t *testing.T) {
 func TestResetSyncData_EmptyState(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "reset-empty")
+	_, token := loginNewUser(t, e, "reset-empty", false)
 
-	rec := deleteAuth(t, e, "/api/sync/steam/data", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/steam/data", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 on empty reset (idempotent), got %d", rec.Code)
 	}
@@ -1957,14 +1935,14 @@ func TestResetSyncData_EmptyState(t *testing.T) {
 func TestListExternalGames_AllStates(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "eg-states")
+	userID, token := loginNewUser(t, e, "eg-states", false)
 	// The match needs its games row first (FK).
 	insertTestGameWithID(t, testDB, 9999, "IGDB Title")
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-matched", UserID: userID, Storefront: "steam", ExternalID: "1", Title: "Matched Game", ResolvedIGDBID: 9999})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-unmatched", UserID: userID, Storefront: "steam", ExternalID: "2", Title: "Unmatched Game"})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-skipped", UserID: userID, Storefront: "steam", ExternalID: "3", Title: "Skipped Game", Skipped: true})
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1998,7 +1976,7 @@ func TestListExternalGames_AllStates(t *testing.T) {
 func TestListExternalGames_ExcludesInFlight(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "eg-inflight")
+	userID, token := loginNewUser(t, e, "eg-inflight", false)
 
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-stable", UserID: userID, Storefront: "steam", ExternalID: "10", Title: "Stable Game"})
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-inflight-1", UserID: userID, Storefront: "steam", ExternalID: "20", Title: "In-Flight Game"})
@@ -2014,7 +1992,7 @@ func TestListExternalGames_ExcludesInFlight(t *testing.T) {
 		t.Fatalf("insert in-flight job_item: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2034,7 +2012,7 @@ func TestListExternalGames_ExcludesInFlight(t *testing.T) {
 	if _, err := testDB.ExecContext(context.Background(), `UPDATE jobs SET status = 'cancelled' WHERE id = 'job-inflight'`); err != nil {
 		t.Fatalf("cancel job: %v", err)
 	}
-	rec = getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -2046,7 +2024,7 @@ func TestListExternalGames_ExcludesInFlight(t *testing.T) {
 func TestListExternalGames_ReturnsPlatforms(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "eg-plat")
+	userID, token := loginNewUser(t, e, "eg-plat", false)
 
 	insertTestGameWithID(t, testDB, 8888, "CS2")
 	egtest.Insert(t, testDB, egtest.Game{
@@ -2054,7 +2032,7 @@ func TestListExternalGames_ReturnsPlatforms(t *testing.T) {
 		ResolvedIGDBID: 8888, Platforms: []string{"pc-windows", "pc-linux"},
 	})
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2085,11 +2063,11 @@ func TestListExternalGames_ReturnsPlatforms(t *testing.T) {
 func TestListExternalGames_NoPlatforms_ReturnsEmptyArray(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "eg-noplat")
+	userID, token := loginNewUser(t, e, "eg-noplat", false)
 
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-np1", UserID: userID, Storefront: "steam", ExternalID: "999", Title: "Orphan Game"})
 
-	rec := getAuth(t, e, "/api/sync/steam/external-games", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
 	var resp []map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if len(resp) != 1 {
@@ -2115,9 +2093,7 @@ var epicAccount = epictest.Account{DisplayName: "EpicTester", AccountID: "acct-1
 
 // newSyncTestAppWithEpicGamesStore builds the sync app with an Epic client.
 // Used by the Epic connection tests.
-func newSyncTestAppWithEpicGamesStore(t *testing.T, epic *epicgamesstoresvc.Client) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newSyncTestAppWithEpicGamesStore(t *testing.T, epic *epicgamesstoresvc.Client) http.Handler {
 	t.Helper()
 	return newSyncTestAppWithClients(t, testDB, storefront.Clients{Epic: epic})
 }
@@ -2148,10 +2124,10 @@ func newFakeGOG(t *testing.T, status int, username string) (*gogsvc.Client, *str
 func TestSyncTrigger_CreatesJobWithItsDispatch(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "trigger-dispatch")
+	userID, token := loginNewUser(t, e, "trigger-dispatch", false)
 	seedConnected(t, userID, "steam")
 
-	rec := postJSONAuth(t, e, "/api/sync/steam", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/steam", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2184,9 +2160,7 @@ func TestSyncTrigger_CreatesJobWithItsDispatch(t *testing.T) {
 	}
 }
 
-func newSyncTestAppWithGOG(t *testing.T, gog *gogsvc.Client) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newSyncTestAppWithGOG(t *testing.T, gog *gogsvc.Client) http.Handler {
 	t.Helper()
 	return newSyncTestAppWithClients(t, testDB, storefront.Clients{GOG: gog})
 }
@@ -2195,9 +2169,9 @@ func TestHandleEpicGamesStoreConnect_503WhenNotConfigured(t *testing.T) {
 	truncateAllTables(t)
 	legendary := epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(""))
-	_, token := setupTagUser(t, testDB, e, "epic-conn-503")
+	_, token := loginNewUser(t, e, "epic-conn-503", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "abc"}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": "abc"})
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2210,9 +2184,9 @@ func TestHandleEpicGamesStoreConnect_400OnMissingAuthCode(t *testing.T) {
 	truncateAllTables(t)
 	legendary := epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := setupTagUser(t, testDB, e, "epic-conn-400")
+	_, token := loginNewUser(t, e, "epic-conn-400", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
@@ -2225,9 +2199,9 @@ func TestHandleEpicGamesStoreConnect_400OnAuthError(t *testing.T) {
 	truncateAllTables(t)
 	epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := setupTagUser(t, testDB, e, "epic-conn-auth-fail")
+	_, token := loginNewUser(t, e, "epic-conn-auth-fail", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": "secret-bad-code"}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": "secret-bad-code"})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2241,9 +2215,9 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryMissing(t *testing.T) {
 	truncateAllTables(t)
 	t.Setenv("PATH", t.TempDir())
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := setupTagUser(t, testDB, e, "epic-conn-no-legendary")
+	_, token := loginNewUser(t, e, "epic-conn-no-legendary", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeGood}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeGood})
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2257,9 +2231,9 @@ func TestHandleEpicGamesStoreConnect_500WhenLegendaryCrashes(t *testing.T) {
 	truncateAllTables(t)
 	epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := setupTagUser(t, testDB, e, "epic-conn-crash")
+	_, token := loginNewUser(t, e, "epic-conn-crash", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeCrash}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeCrash})
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2271,7 +2245,7 @@ func TestHandleEpicGamesStoreConnect_AbandonedSignInIsNotAnError(t *testing.T) {
 	truncateAllTables(t)
 	legendary := epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := setupTagUser(t, testDB, e, "epic-conn-abandoned")
+	_, token := loginNewUser(t, e, "epic-conn-abandoned", false)
 
 	logs := &syncBuffer{}
 	prev := slog.Default()
@@ -2309,9 +2283,9 @@ func TestHandleEpicGamesStoreConnect_HappyPathPersistsConfig(t *testing.T) {
 	truncateAllTables(t)
 	epictest.Install(t, epicAccount)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	userID, token := setupTagUser(t, testDB, e, "epic-conn-ok")
+	userID, token := loginNewUser(t, e, "epic-conn-ok", false)
 
-	rec := putJSONAuth(t, e, "/api/sync/epic-games-store/connection", map[string]any{"auth_code": epictest.CodeGood}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/epic-games-store/connection", token, map[string]any{"auth_code": epictest.CodeGood})
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: epicAccount.DisplayName}); got != want {
 		t.Errorf("connection = %+v, want %+v", got, want)
 	}
@@ -2345,7 +2319,7 @@ func TestHandleEpicGamesStoreDisconnect_ClearsCredsSnapshotAndCallsCleanup(t *te
 	truncateAllTables(t)
 	workDir := t.TempDir()
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(workDir))
-	userID, token := setupTagUser(t, testDB, e, "epic-disc")
+	userID, token := loginNewUser(t, e, "epic-disc", false)
 
 	// Pre-populate a connected Epic row: storefront_credentials holds the encrypted snapshot.
 	snapJSON := `{"user.json":"{}"}`
@@ -2367,7 +2341,7 @@ func TestHandleEpicGamesStoreDisconnect_ClearsCredsSnapshotAndCallsCleanup(t *te
 		t.Fatal(err)
 	}
 
-	rec := deleteAuth(t, e, "/api/sync/epic-games-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/epic-games-store/connection", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2394,15 +2368,15 @@ func TestHandleEpicGamesStoreDisconnect_ClearsCredsSnapshotAndCallsCleanup(t *te
 func TestHandleGetEpicGamesStoreConnection_DisabledWhenNotConfigured(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(""))
-	userID, token := setupTagUser(t, testDB, e, "epic-status-disabled")
+	userID, token := loginNewUser(t, e, "epic-status-disabled", false)
 
-	rec := getAuth(t, e, "/api/sync/epic-games-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Disabled: true}); got != want {
 		t.Errorf("nothing stored: connection = %+v, want %+v", got, want)
 	}
 
 	seedSyncConfig(t, userID, "epic-games-store", "enc:v1:not-ciphertext", true)
-	rec = getAuth(t, e, "/api/sync/epic-games-store/connection", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Disabled: true}); got != want {
 		t.Errorf("sign-in stored: connection = %+v, want %+v", got, want)
 	}
@@ -2411,9 +2385,9 @@ func TestHandleGetEpicGamesStoreConnection_DisabledWhenNotConfigured(t *testing.
 func TestHandleGetEpicGamesStoreConnection_NotConnectedWhenNoRow(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	_, token := setupTagUser(t, testDB, e, "epic-status-noconn")
+	_, token := loginNewUser(t, e, "epic-status-noconn", false)
 
-	rec := getAuth(t, e, "/api/sync/epic-games-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
 	if got := readConnection(t, rec); got != (connectionBody{}) {
 		t.Errorf("connection = %+v, want not connected", got)
 	}
@@ -2422,7 +2396,7 @@ func TestHandleGetEpicGamesStoreConnection_NotConnectedWhenNoRow(t *testing.T) {
 func TestHandleGetEpicGamesStoreConnection_ConnectedReturnsDisplayName(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
-	userID, token := setupTagUser(t, testDB, e, "epic-status-conn")
+	userID, token := loginNewUser(t, e, "epic-status-conn", false)
 
 	// Seed the realistic legendary snapshot shape the connect flow actually
 	// persists: a map[relPath]content where user.json holds displayName/account_id.
@@ -2440,7 +2414,7 @@ func TestHandleGetEpicGamesStoreConnection_ConnectedReturnsDisplayName(t *testin
 		t.Fatalf("seed user_sync_configs: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/sync/epic-games-store/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "PlayerOne"}); got != want {
 		t.Errorf("connection = %+v, want %+v", got, want)
 	}
@@ -2530,9 +2504,7 @@ func (s *stubAmazonGamesClient) Register(_ context.Context, code string, login a
 
 const amazonTestUserData = `{"tokens":{"bearer":{"refresh_token":"Atnr|R"}},"extensions":{"customer_info":{"user_id":"amzn1.account.X","given_name":"Ama"}}}`
 
-func newSyncTestAppWithAmazonGames(t *testing.T, amazon *stubAmazonGamesClient) (interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, *storefront.Connections) {
+func newSyncTestAppWithAmazonGames(t *testing.T, amazon *stubAmazonGamesClient) (http.Handler, *storefront.Connections) {
 	t.Helper()
 	e := echo.New()
 	ah := api.NewAuthHandler(testDB, testCfg())
@@ -2545,11 +2517,9 @@ func newSyncTestAppWithAmazonGames(t *testing.T, amazon *stubAmazonGamesClient) 
 }
 
 // startAmazonLogin starts a sign-in and returns its attempt id.
-func startAmazonLogin(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, token string) string {
+func startAmazonLogin(t *testing.T, e http.Handler, token string) string {
 	t.Helper()
-	rec := postJSONAuth(t, e, "/api/sync/amazon-games/connection/login", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/amazon-games/connection/login", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("start: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2568,9 +2538,9 @@ const amazonLanding = "https://www.amazon.com/?openid.oa2.authorization_code=ANc
 func TestAmazonGamesLoginStart_ReturnsURLAndKeepsSecretsServerSide(t *testing.T) {
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: true})
-	_, token := setupTagUser(t, testDB, e, "amz-start")
+	_, token := loginNewUser(t, e, "amz-start", false)
 
-	rec := postJSONAuth(t, e, "/api/sync/amazon-games/connection/login", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/amazon-games/connection/login", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2589,8 +2559,8 @@ func TestAmazonGamesLoginStart_ReturnsURLAndKeepsSecretsServerSide(t *testing.T)
 func TestAmazonGamesLoginStart_503WhenNileMissing(t *testing.T) {
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
-	_, token := setupTagUser(t, testDB, e, "amz-start-503")
-	rec := postJSONAuth(t, e, "/api/sync/amazon-games/connection/login", nil, token)
+	_, token := loginNewUser(t, e, "amz-start-503", false)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/amazon-games/connection/login", token, nil)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("expected 503, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2600,10 +2570,10 @@ func TestAmazonGamesConnect_FinishPersistsEncryptedUserData(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, e, "amz-finish")
+	userID, token := loginNewUser(t, e, "amz-finish", false)
 
 	attempt := startAmazonLogin(t, e, token)
-	rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2636,9 +2606,9 @@ func TestAmazonGamesConnect_BareCodeAccepted(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	_, token := setupTagUser(t, testDB, e, "amz-bare")
+	_, token := loginNewUser(t, e, "amz-bare", false)
 	attempt := startAmazonLogin(t, e, token)
-	rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": "ANbare"}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": "ANbare"})
 	if rec.Code != http.StatusOK || stub.gotCode != "ANbare" {
 		t.Errorf("expected 200 with code ANbare, got %d code=%q: %s", rec.Code, stub.gotCode, rec.Body.String())
 	}
@@ -2648,13 +2618,13 @@ func TestAmazonGamesConnect_400WithoutCode(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	_, token := setupTagUser(t, testDB, e, "amz-nocode")
+	_, token := loginNewUser(t, e, "amz-nocode", false)
 	attempt := startAmazonLogin(t, e, token)
 	for landing, code := range map[string]string{
 		"https://www.amazon.com/?openid.mode=cancel": "amazon_no_code_in_address",
 		"": "amazon_address_missing",
 	} {
-		rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": landing}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": landing})
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("landing %q: expected 400, got %d: %s", landing, rec.Code, rec.Body.String())
 		}
@@ -2700,8 +2670,8 @@ func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, e, "amz-409")
-	otherID, _ := setupTagUser(t, testDB, e, "amz-409-other")
+	userID, token := loginNewUser(t, e, "amz-409", false)
+	otherID, _ := loginNewUser(t, e, "amz-409-other", false)
 
 	real := startAmazonLogin(t, e, token)
 	// One base64 character flipped in the middle of the attempt.
@@ -2739,7 +2709,7 @@ func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 		{"no serial", with("serial", "")},
 		{"no expiry", without("expires_at")},
 	} {
-		rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": tc.attempt, "redirect_url": amazonLanding}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": tc.attempt, "redirect_url": amazonLanding})
 		if rec.Code != http.StatusConflict {
 			t.Errorf("%s: expected 409, got %d: %s", tc.name, rec.Code, rec.Body.String())
 		}
@@ -2761,7 +2731,7 @@ func TestAmazonGamesConnect_409ForUnusableAttempt(t *testing.T) {
 	if len(real) > 1024 {
 		t.Errorf("a real attempt_id is %d characters; the cap assumes about 450", len(real))
 	}
-	if rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": amazonAttemptPayload(t, validAmazonAttemptFields(userID)), "redirect_url": amazonLanding}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": amazonAttemptPayload(t, validAmazonAttemptFields(userID)), "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
 		t.Errorf("a well-formed attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
@@ -2771,15 +2741,15 @@ func TestAmazonGamesConnect_AttemptExpiresAfterFifteenMinutes(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
 	e, h := newSyncTestAppWithAmazonGames(t, stub)
-	_, token := setupTagUser(t, testDB, e, "amz-expiry")
+	_, token := loginNewUser(t, e, "amz-expiry", false)
 	attempt := startAmazonLogin(t, e, token)
 
 	h.SetAmazonLoginClockForTest(func() time.Time { return time.Now().Add(16 * time.Minute) })
-	if rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token); rec.Code != http.StatusConflict {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}); rec.Code != http.StatusConflict {
 		t.Errorf("after 16 minutes: expected 409, got %d", rec.Code)
 	}
 	h.SetAmazonLoginClockForTest(func() time.Time { return time.Now().Add(14 * time.Minute) })
-	if rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
 		t.Errorf("after 14 minutes: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
@@ -2790,11 +2760,11 @@ func TestAmazonGamesConnect_SurvivesRestart(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
 	first, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, first, "amz-restart")
+	userID, token := loginNewUser(t, first, "amz-restart", false)
 	attempt := startAmazonLogin(t, first, token)
 
 	restarted, _ := newSyncTestAppWithAmazonGames(t, stub)
-	rec := putJSONAuth(t, restarted, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token)
+	rec := sessionRequest(t, restarted, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("finishing on a new handler: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2816,18 +2786,18 @@ func TestAmazonGamesConnect_LastFinishWins(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, e, "amz-last")
+	userID, token := loginNewUser(t, e, "amz-last", false)
 	firstAttempt := startAmazonLogin(t, e, token)
 	secondAttempt := startAmazonLogin(t, e, token)
 
 	second := strings.Replace(amazonTestUserData, "Atnr|R", "Atnr|second", 1)
 	stub.userData = json.RawMessage(second)
-	if rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": secondAttempt, "redirect_url": amazonLanding}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": secondAttempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
 		t.Fatalf("second attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	firstData := strings.Replace(amazonTestUserData, "Atnr|R", "Atnr|first", 1)
 	stub.userData = json.RawMessage(firstData)
-	if rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": firstAttempt, "redirect_url": amazonLanding}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": firstAttempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
 		t.Fatalf("first attempt, finished last: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	if stub.gotLogin.ClientID != "client-1" {
@@ -2851,10 +2821,10 @@ func TestAmazonGamesConnect_AttemptsAreUserScoped(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, userData: json.RawMessage(amazonTestUserData)}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	_, tokenA := setupTagUser(t, testDB, e, "amz-user-a")
-	_, tokenB := setupTagUser(t, testDB, e, "amz-user-b")
+	_, tokenA := loginNewUser(t, e, "amz-user-a", false)
+	_, tokenB := loginNewUser(t, e, "amz-user-b", false)
 	attemptA := startAmazonLogin(t, e, tokenA)
-	rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attemptA, "redirect_url": amazonLanding}, tokenB)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", tokenB, map[string]any{"attempt_id": attemptA, "redirect_url": amazonLanding})
 	if rec.Code != http.StatusConflict {
 		t.Errorf("another user's attempt: expected 409, got %d", rec.Code)
 	}
@@ -2864,9 +2834,9 @@ func TestAmazonGamesConnect_RegisterFailure(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true, registerErr: fmt.Errorf("amazon: device registration failed: [redacted]")}
 	e, _ := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, e, "amz-regfail")
+	userID, token := loginNewUser(t, e, "amz-regfail", false)
 	attempt := startAmazonLogin(t, e, token)
-	rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token)
+	rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2881,7 +2851,7 @@ func TestAmazonGamesConnect_RegisterFailure(t *testing.T) {
 	// The attempt survives a failed paste, so the user can paste again.
 	stub.registerErr = nil
 	stub.userData = json.RawMessage(amazonTestUserData)
-	rec = putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token)
+	rec = sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding})
 	if rec.Code != http.StatusOK {
 		t.Errorf("retry on the same attempt: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -2899,9 +2869,9 @@ func seedAmazonConnection(t *testing.T, userID string, credentialsError bool) {
 func TestGetAmazonGamesConnection(t *testing.T) {
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: true})
-	userID, token := setupTagUser(t, testDB, e, "amz-status")
+	userID, token := loginNewUser(t, e, "amz-status", false)
 	get := func() connectionBody {
-		return readConnection(t, getAuth(t, e, "/api/sync/amazon-games/connection", token))
+		return readConnection(t, sessionRequest(t, e, http.MethodGet, "/api/sync/amazon-games/connection", token))
 	}
 	if got := get(); got != (connectionBody{}) {
 		t.Errorf("not connected: connection = %+v", got)
@@ -2915,8 +2885,8 @@ func TestGetAmazonGamesConnection(t *testing.T) {
 func TestGetAmazonGamesConnection_DisabledWhenNileMissing(t *testing.T) {
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
-	_, token := setupTagUser(t, testDB, e, "amz-status-disabled")
-	rec := getAuth(t, e, "/api/sync/amazon-games/connection", token)
+	_, token := loginNewUser(t, e, "amz-status-disabled", false)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/amazon-games/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Disabled: true}); got != want {
 		t.Errorf("connection = %+v, want %+v", got, want)
 	}
@@ -2927,9 +2897,9 @@ func TestGetAmazonGamesConnection_DisabledWhenNileMissing(t *testing.T) {
 func TestGetAmazonGamesConnection_DisabledStillReportsStoredSignIn(t *testing.T) {
 	truncateAllTables(t)
 	e, _ := newSyncTestAppWithAmazonGames(t, &stubAmazonGamesClient{configured: false})
-	userID, token := setupTagUser(t, testDB, e, "amz-status-disabled-stored")
+	userID, token := loginNewUser(t, e, "amz-status-disabled-stored", false)
 	seedAmazonConnection(t, userID, true)
-	rec := getAuth(t, e, "/api/sync/amazon-games/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/amazon-games/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Disabled: true}); got != want {
 		t.Errorf("connection = %+v, want %+v", got, want)
 	}
@@ -2975,10 +2945,10 @@ func TestAmazonGamesDisconnect_SignsTheDeviceOutBestEffort(t *testing.T) {
 			}
 			e, h := newSyncTestAppWithAmazonGames(t, stub)
 			h.SetAmazonSignOutTimeoutForTest(100 * time.Millisecond)
-			userID, token := setupTagUser(t, testDB, e, "amz-disc")
+			userID, token := loginNewUser(t, e, "amz-disc", false)
 			seedAmazonConnection(t, userID, false)
 
-			rec := deleteAuth(t, e, "/api/sync/amazon-games/connection", token)
+			rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token)
 			if rec.Code != http.StatusNoContent {
 				t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 			}
@@ -3018,11 +2988,11 @@ func TestAmazonGamesDisconnect_NoSignOutWithoutSignInOrNile(t *testing.T) {
 			truncateAllTables(t)
 			stub := &stubAmazonGamesClient{configured: tc.configured}
 			e, h := newSyncTestAppWithAmazonGames(t, stub)
-			userID, token := setupTagUser(t, testDB, e, "amz-disc-none")
+			userID, token := loginNewUser(t, e, "amz-disc-none", false)
 			if tc.seed {
 				seedAmazonConnection(t, userID, false)
 			}
-			if rec := deleteAuth(t, e, "/api/sync/amazon-games/connection", token); rec.Code != http.StatusNoContent {
+			if rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token); rec.Code != http.StatusNoContent {
 				t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 			}
 			h.WaitForAmazonSignOutsForTest()
@@ -3042,7 +3012,7 @@ func TestAmazonGamesDisconnect_FailedRemovalSignsNothingOut(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubAmazonGamesClient{configured: true}
 	e, h := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, e, "amz-disc-fail")
+	userID, token := loginNewUser(t, e, "amz-disc-fail", false)
 	seedAmazonConnection(t, userID, false)
 	ctx := context.Background()
 	if _, err := testDB.ExecContext(ctx, `CREATE FUNCTION r25_refuse_update() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''forced failure''; END'`); err != nil {
@@ -3056,7 +3026,7 @@ func TestAmazonGamesDisconnect_FailedRemovalSignsNothingOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rec := deleteAuth(t, e, "/api/sync/amazon-games/connection", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -3079,7 +3049,7 @@ func TestAmazonGamesDisconnect_ReconnectDuringSignOutIsKept(t *testing.T) {
 		logoutHold: make(chan struct{}), logoutBegan: make(chan struct{}), logoutEnded: make(chan struct{}),
 	}
 	e, h := newSyncTestAppWithAmazonGames(t, stub)
-	userID, token := setupTagUser(t, testDB, e, "amz-disc-reconnect")
+	userID, token := loginNewUser(t, e, "amz-disc-reconnect", false)
 	seedAmazonConnection(t, userID, false)
 	stillRunning := func(when string) {
 		t.Helper()
@@ -3090,7 +3060,7 @@ func TestAmazonGamesDisconnect_ReconnectDuringSignOutIsKept(t *testing.T) {
 		}
 	}
 
-	if rec := deleteAuth(t, e, "/api/sync/amazon-games/connection", token); rec.Code != http.StatusNoContent {
+	if rec := sessionRequest(t, e, http.MethodDelete, "/api/sync/amazon-games/connection", token); rec.Code != http.StatusNoContent {
 		t.Fatalf("disconnect: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 	select {
@@ -3100,7 +3070,7 @@ func TestAmazonGamesDisconnect_ReconnectDuringSignOutIsKept(t *testing.T) {
 	}
 	stillRunning("after the disconnect answered")
 	attempt := startAmazonLogin(t, e, token)
-	if rec := putJSONAuth(t, e, "/api/sync/amazon-games/connection", map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}, token); rec.Code != http.StatusOK {
+	if rec := sessionRequest(t, e, http.MethodPut, "/api/sync/amazon-games/connection", token, map[string]any{"attempt_id": attempt, "redirect_url": amazonLanding}); rec.Code != http.StatusOK {
 		t.Fatalf("reconnect: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	stillRunning("after the reconnect committed")
@@ -3135,9 +3105,9 @@ func TestHumbleConnect_Rejections(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			app := newSyncTestAppWithClients(t, testDB, storefront.Clients{HumbleBundle: &stubHumbleBundleClient{err: tc.verifyErr}})
-			userID, token := setupTagUser(t, testDB, app, "humble-conn-reject")
+			userID, token := loginNewUser(t, app, "humble-conn-reject", false)
 
-			rec := putJSONAuth(t, app, "/api/sync/humble-bundle/connection", map[string]any{"session_cookie": tc.cookie}, token)
+			rec := sessionRequest(t, app, http.MethodPut, "/api/sync/humble-bundle/connection", token, map[string]any{"session_cookie": tc.cookie})
 			if rec.Code != tc.wantStatus || !strings.Contains(rec.Body.String(), tc.wantBody) {
 				t.Fatalf("got %d %s, want %d %q", rec.Code, rec.Body.String(), tc.wantStatus, tc.wantBody)
 			}
@@ -3156,16 +3126,16 @@ func TestHumbleConnect_Rejections(t *testing.T) {
 func TestHumbleConnect_Success(t *testing.T) {
 	truncateAllTables(t)
 	app := newSyncTestAppWithClients(t, testDB, storefront.Clients{HumbleBundle: &stubHumbleBundleClient{}})
-	_, token := setupTagUser(t, testDB, app, "humble-conn-ok")
+	_, token := loginNewUser(t, app, "humble-conn-ok", false)
 
-	rec := putJSONAuth(t, app, "/api/sync/humble-bundle/connection", map[string]any{"session_cookie": " ory_session_x=sess "}, token)
+	rec := sessionRequest(t, app, http.MethodPut, "/api/sync/humble-bundle/connection", token, map[string]any{"session_cookie": " ory_session_x=sess "})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true}); got != want {
 		t.Errorf("connect: connection = %+v, want %+v", got, want)
 	}
-	rec = getAuth(t, app, "/api/sync/humble-bundle/connection", token)
+	rec = sessionRequest(t, app, http.MethodGet, "/api/sync/humble-bundle/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true}); got != want {
 		t.Errorf("status after connect: connection = %+v, want %+v", got, want)
 	}
@@ -3177,9 +3147,9 @@ func TestGOGConnect_MissingAuthCode(t *testing.T) {
 	truncateAllTables(t)
 	gog, _ := newFakeGOG(t, http.StatusOK, "")
 	app := newSyncTestAppWithGOG(t, gog)
-	_, token := setupTagUser(t, testDB, app, "gog-conn-missing")
+	_, token := loginNewUser(t, app, "gog-conn-missing", false)
 
-	rec := putJSONAuth(t, app, "/api/sync/gog/connection", map[string]any{}, token)
+	rec := sessionRequest(t, app, http.MethodPut, "/api/sync/gog/connection", token, map[string]any{})
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -3189,9 +3159,9 @@ func TestGOGConnect_ExchangeFailure(t *testing.T) {
 	truncateAllTables(t)
 	gog, _ := newFakeGOG(t, http.StatusBadRequest, "")
 	app := newSyncTestAppWithGOG(t, gog)
-	_, token := setupTagUser(t, testDB, app, "gog-conn-fail")
+	_, token := loginNewUser(t, app, "gog-conn-fail", false)
 
-	rec := putJSONAuth(t, app, "/api/sync/gog/connection", map[string]any{"auth_code": "bad"}, token)
+	rec := sessionRequest(t, app, http.MethodPut, "/api/sync/gog/connection", token, map[string]any{"auth_code": "bad"})
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("want 400, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -3204,11 +3174,11 @@ func TestGOGConnect_FullURL(t *testing.T) {
 	truncateAllTables(t)
 	gog, gotCode := newFakeGOG(t, http.StatusOK, "goguser")
 	app := newSyncTestAppWithGOG(t, gog)
-	_, token := setupTagUser(t, testDB, app, "gog-conn-url")
+	_, token := loginNewUser(t, app, "gog-conn-url", false)
 
-	rec := putJSONAuth(t, app, "/api/sync/gog/connection", map[string]any{
+	rec := sessionRequest(t, app, http.MethodPut, "/api/sync/gog/connection", token, map[string]any{
 		"auth_code": "https://embed.gog.com/on_login_success?origin=client&code=XXX",
-	}, token)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -3224,7 +3194,7 @@ func TestGOGDisconnect_Idempotent(t *testing.T) {
 	truncateAllTables(t)
 	gog, _ := newFakeGOG(t, http.StatusOK, "")
 	app := newSyncTestAppWithGOG(t, gog)
-	_, token := setupTagUser(t, testDB, app, "gog-disc")
+	_, token := loginNewUser(t, app, "gog-disc", false)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/sync/gog/connection", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
@@ -3239,7 +3209,7 @@ func TestGOGConnection_NotConnected(t *testing.T) {
 	truncateAllTables(t)
 	gog, _ := newFakeGOG(t, http.StatusOK, "")
 	app := newSyncTestAppWithGOG(t, gog)
-	_, token := setupTagUser(t, testDB, app, "gog-status-notconn")
+	_, token := loginNewUser(t, app, "gog-status-notconn", false)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/sync/gog/connection", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
@@ -3254,9 +3224,9 @@ func TestGOGConnection_NotConnected(t *testing.T) {
 func TestGOGConnection_NoClient(t *testing.T) {
 	truncateAllTables(t)
 	app := newSyncTestAppWithClients(t, testDB, storefront.Clients{})
-	_, token := setupTagUser(t, testDB, app, "gog-status-noclient")
+	_, token := loginNewUser(t, app, "gog-status-noclient", false)
 
-	rec := getAuth(t, app, "/api/sync/gog/connection", token)
+	rec := sessionRequest(t, app, http.MethodGet, "/api/sync/gog/connection", token)
 	if got := readConnection(t, rec); got != (connectionBody{}) {
 		t.Errorf("connection = %+v, want not connected", got)
 	}
@@ -3282,9 +3252,9 @@ func TestGOGConnect_RejectionMessages(t *testing.T) {
 			truncateAllTables(t)
 			gog, _ := newFakeGOG(t, tc.status, "")
 			app := newSyncTestAppWithGOG(t, gog)
-			_, token := setupTagUser(t, testDB, app, "gog-conn-msg")
+			_, token := loginNewUser(t, app, "gog-conn-msg", false)
 
-			rec := putJSONAuth(t, app, "/api/sync/gog/connection", tc.body, token)
+			rec := sessionRequest(t, app, http.MethodPut, "/api/sync/gog/connection", token, tc.body)
 			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.wantBody) {
 				t.Errorf("got %d %s, want 400 %q", rec.Code, rec.Body.String(), tc.wantBody)
 			}
@@ -3303,7 +3273,7 @@ func TestGOGConnection_Connected(t *testing.T) {
 	truncateAllTables(t)
 	gog, _ := newFakeGOG(t, http.StatusOK, "goguser")
 	app := newSyncTestAppWithGOG(t, gog)
-	userID, token := setupTagUser(t, testDB, app, "gog-status-conn")
+	userID, token := loginNewUser(t, app, "gog-status-conn", false)
 
 	rawCreds := `{"access_token":"a","refresh_token":"r","user_id":"u1","username":"goguser"}`
 	credsCiphertext, err := testEncrypter.Encrypt([]byte(rawCreds))
@@ -3333,9 +3303,9 @@ func TestGOGConnection_Connected(t *testing.T) {
 func TestGetSteamConnection_NotConnected(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	_, token := setupTagUser(t, testDB, e, "steam-conn-notconn")
+	_, token := loginNewUser(t, e, "steam-conn-notconn", false)
 
-	rec := getAuth(t, e, "/api/sync/steam/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/connection", token)
 	if got := readConnection(t, rec); got != (connectionBody{}) {
 		t.Errorf("connection = %+v, want not connected", got)
 	}
@@ -3344,7 +3314,7 @@ func TestGetSteamConnection_NotConnected(t *testing.T) {
 func TestGetSteamConnection_Connected(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := setupTagUser(t, testDB, e, "steam-conn-ok")
+	userID, token := loginNewUser(t, e, "steam-conn-ok", false)
 
 	rawCreds := `{"web_api_key":"AABBCCDD00112233445566778899AABB","steam_id":"76561198012345678","display_name":"Frostbyte"}`
 	credsCiphertext, err := testEncrypter.Encrypt([]byte(rawCreds))
@@ -3360,7 +3330,7 @@ func TestGetSteamConnection_Connected(t *testing.T) {
 		t.Fatalf("seed user_sync_configs: %v", err)
 	}
 
-	rec := getAuth(t, e, "/api/sync/steam/connection", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/connection", token)
 	if got, want := readConnection(t, rec), (connectionBody{Connected: true, Account: "Frostbyte"}); got != want {
 		t.Errorf("connection = %+v, want %+v", got, want)
 	}
@@ -3376,9 +3346,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 		storefront string
 		path       string
 		rawCreds   string
-		newApp     func(t *testing.T) interface {
-			ServeHTTP(http.ResponseWriter, *http.Request)
-		}
+		newApp     func(t *testing.T) http.Handler
 	}{
 		{
 			name:       "steam",
@@ -3386,9 +3354,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			storefront: "steam",
 			path:       "/api/sync/steam/connection",
 			rawCreds:   `{"steam_id":"76561198000000001","web_api_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","display_name":"TestUser"}`,
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				return newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 			},
 		},
@@ -3398,9 +3364,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			storefront: "playstation-store",
 			path:       "/api/sync/playstation-store/connection",
 			rawCreds:   `{"npsso_token":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","online_id":"MyPSN","account_id":"123","region":"GB","is_verified":true,"token_expired_at":null}`,
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				return newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 			},
 		},
@@ -3410,9 +3374,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			storefront: "gog",
 			path:       "/api/sync/gog/connection",
 			rawCreds:   `{"access_token":"aaa","refresh_token":"bbb","user_id":"u1","username":"GogUser"}`,
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				gog, _ := newFakeGOG(t, http.StatusOK, "")
 				return newSyncTestAppWithGOG(t, gog)
 			},
@@ -3423,9 +3385,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 			storefront: "epic-games-store",
 			path:       "/api/sync/epic-games-store/connection",
 			rawCreds:   `{"user.json":"{\"displayName\":\"EpicUser\",\"account_id\":\"abc123\"}"}`,
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				return newSyncTestAppWithEpicGamesStore(t, epicgamesstoresvc.NewClient(t.TempDir()))
 			},
 		},
@@ -3435,7 +3395,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := tt.newApp(t)
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 
 			ciphertext, err := testEncrypter.Encrypt([]byte(tt.rawCreds))
 			if err != nil {
@@ -3447,7 +3407,7 @@ func TestGetConnection_DBCredentialsErrorFlag(t *testing.T) {
 				uuid.NewString(), userID, tt.storefront, ciphertext,
 			)
 
-			rec := getAuth(t, e, tt.path, token)
+			rec := sessionRequest(t, e, http.MethodGet, tt.path, token)
 			if got := readConnection(t, rec); !got.Connected || !got.CredentialsError || got.Disabled {
 				t.Errorf("connection = %+v, want connected with credentials error", got)
 			}
@@ -3464,9 +3424,7 @@ func TestConnect_ClearsCredentialsErrorFlag(t *testing.T) {
 		storefront string
 		path       string
 		body       string
-		newApp     func(t *testing.T) interface {
-			ServeHTTP(http.ResponseWriter, *http.Request)
-		}
+		newApp     func(t *testing.T) http.Handler
 	}{
 		{
 			name:       "steam",
@@ -3474,9 +3432,7 @@ func TestConnect_ClearsCredentialsErrorFlag(t *testing.T) {
 			storefront: "steam",
 			path:       "/api/sync/steam/connection",
 			body:       `{"steam_id":"76561198000000001","web_api_key":"AABBCCDD00112233445566778899AABB"}`,
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				stub := &stubSteamClient{
 					summary: &steamsvc.SteamPlayerSummary{PersonaName: "TestUser", CommunityVisibilityState: 3},
 				}
@@ -3489,9 +3445,7 @@ func TestConnect_ClearsCredentialsErrorFlag(t *testing.T) {
 			storefront: "playstation-store",
 			path:       "/api/sync/playstation-store/connection",
 			body:       `{"npsso_token":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}`,
-			newApp: func(t *testing.T) interface {
-				ServeHTTP(http.ResponseWriter, *http.Request)
-			} {
+			newApp: func(t *testing.T) http.Handler {
 				stub := &stubPlaystationStoreClient{
 					info: &playstationstoresvc.PSNAccountInfo{OnlineID: "MyPSN", AccountID: "123"},
 				}
@@ -3504,7 +3458,7 @@ func TestConnect_ClearsCredentialsErrorFlag(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := tt.newApp(t)
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 
 			// Seed a pre-existing row with credentials_error=true.
 			_, _ = testDB.ExecContext(context.Background(),
@@ -3513,7 +3467,7 @@ func TestConnect_ClearsCredentialsErrorFlag(t *testing.T) {
 				uuid.NewString(), userID, tt.storefront,
 			)
 
-			rec := putAuth(t, e, tt.path, token, tt.body)
+			rec := sessionRequest(t, e, http.MethodPut, tt.path, token, json.RawMessage(tt.body))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 			}

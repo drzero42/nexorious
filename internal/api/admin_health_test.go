@@ -14,9 +14,9 @@ func TestAdminHealthWarnings_ReportsPrivilegedDBRole(t *testing.T) {
 	useMatchingClient(t)
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, adminTok := setupAdminUser(t, testDB, e, "health-admin")
+	_, adminTok := loginNewUser(t, e, "health-admin", true)
 
-	rec := getAuth(t, e, "/api/admin/health-warnings", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/health-warnings", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -38,9 +38,9 @@ func TestAdminHealthWarnings_ReportsPrivilegedDBRole(t *testing.T) {
 func TestAdminHealthWarnings_NonAdminForbidden(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, regTok := setupRegularUser(t, testDB, e, "health-regular")
+	_, regTok := loginNewUser(t, e, "health-regular", false)
 
-	rec := getAuth(t, e, "/api/admin/health-warnings", regTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/health-warnings", regTok)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("expected 403 for non-admin, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -52,9 +52,9 @@ func TestAdminHealthWarnings_ReportsMissingClient(t *testing.T) {
 	useNoMatchingClient(t)
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, adminTok := setupAdminUser(t, testDB, e, "health-admin-client")
+	_, adminTok := loginNewUser(t, e, "health-admin-client", true)
 
-	rec := getAuth(t, e, "/api/admin/health-warnings", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/admin/health-warnings", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}

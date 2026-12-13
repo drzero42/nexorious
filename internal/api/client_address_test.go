@@ -48,7 +48,7 @@ func TestClientAddress_TrustedProxyForwardsTheClient(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	cfg.TrustedProxies = []config.ProxyRange{proxyRange(t, "10.0.0.1/32")}
-	e := newTestEcho(t, testDB, cfg).(http.Handler)
+	e := newTestEcho(t, testDB, cfg)
 	insertAuthTestUser(t, testDB, "u-ca-1", "gina", "rightpass1", true, false)
 
 	for range 20 {
@@ -82,7 +82,7 @@ func TestClientAddress_UnlistedProxyIsTheClient(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	truncateAllTables(t)
-	e := newTestEcho(t, testDB, testCfg()).(http.Handler)
+	e := newTestEcho(t, testDB, testCfg())
 	insertAuthTestUser(t, testDB, "u-ca-2", "hank", "rightpass1", true, false)
 
 	if rec := loginVia(t, e, "10.0.0.1", "203.0.113.9", "hank", "rightpass1"); rec.Code != http.StatusOK {
