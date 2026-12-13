@@ -199,7 +199,7 @@ func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemAr
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
 			res, err := usergame.Acquire(ctx, tx, usergame.AcquireParams{
 				UserID: item.UserID, GameID: gd.IGDBID, Mode: usergame.ModeImport,
-				Platforms: plats, Tags: tags, TagMode: usergame.TagMerge,
+				Platforms: plats, Tags: tags,
 				PlayStatus: playStatus, PersonalRating: personalRating,
 				IsLoved: gd.IsLoved, IsWishlisted: gd.IsWishlisted, PersonalNotes: gd.PersonalNotes,
 				CreatedAt: createdAt, UpdatedAt: updatedAt,

@@ -226,10 +226,7 @@ func (m *Module) recoverDispatch(ctx context.Context, tx bun.Tx, k *Kind, job *m
 	}
 	// Cancelled, gone, or never recorded.
 	if k.DispatchArgs == nil {
-		if k.DispatchLost.Message != "" {
-			return k.DispatchLost, nil
-		}
-		return jobfailure.DispatchLost, nil
+		return k.DispatchLost, nil
 	}
 	args, err := k.DispatchArgs(job)
 	if err != nil {

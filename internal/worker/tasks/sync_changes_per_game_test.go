@@ -143,7 +143,9 @@ func TestSyncDiff_MergesEditionPlatforms(t *testing.T) {
 	}
 
 	endSyncItem(t, lc, items[0], "completed")
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	var raw string
 	if err := testDB.NewRaw(`SELECT payload::text FROM events WHERE dedup_key = ?`, jobID+":sync.diff").Scan(ctx, &raw); err != nil {

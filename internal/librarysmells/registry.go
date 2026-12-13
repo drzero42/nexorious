@@ -56,15 +56,15 @@ type Check struct {
 	Title       string
 	Description string
 	Tier        Tier
-	AutoFixable bool
 
 	// Detect returns this Check's flagged games for userID, leaving out games
 	// the user has Ignored for this Check (smell_ignores). Read-only.
 	Detect func(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error)
 
 	// Apply performs the one-click fix for the given user_game IDs, routing
-	// through internal/usergame. Non-nil only when AutoFixable. Returns
-	// (applied, skipped). nil for deep-link-only checks.
+	// through internal/usergame, and returns (applied, skipped). A Check is
+	// auto-fixable exactly when Apply is non-nil; it is nil for deep-link-only
+	// checks.
 	Apply func(ctx context.Context, db *bun.DB, userID string, userGameIDs []string) (applied, skipped int, err error)
 }
 

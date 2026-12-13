@@ -196,7 +196,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
 			res, err := usergame.Acquire(ctx, tx, usergame.AcquireParams{
 				UserID: item.UserID, GameID: igdbID, Mode: usergame.ModeImport,
-				Platforms: plats, Tags: tags, TagMode: usergame.TagMerge,
+				Platforms: plats, Tags: tags,
 				PlayStatus: ps, PersonalRating: payload.PersonalRating,
 				IsLoved: payload.IsLoved, IsWishlisted: payload.IsWishlisted, PersonalNotes: payload.PersonalNotes,
 				CreatedAt: createdAt,

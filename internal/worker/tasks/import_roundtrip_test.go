@@ -20,16 +20,6 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
-	// Seed platform + storefront referenced by the source game.
-	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT (name) DO NOTHING`); err != nil {
-		t.Fatalf("seed platform: %v", err)
-	}
-	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO storefronts (name, display_name) VALUES ('steam', 'Steam') ON CONFLICT (name) DO NOTHING`); err != nil {
-		t.Fatalf("seed storefront: %v", err)
-	}
-
 	// Source user with one fully-populated game.
 	srcUser := uuid.NewString()
 	insertTestUser(t, testDB, srcUser)
@@ -162,7 +152,9 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 			t.Fatalf("import work: %v", err)
 		}
 	}
-	runEffects(t, newTestLC(t))
+	if err := runEffects(t, newTestLC(t)); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	// Assert destination user-owned data.
 	var got models.UserGame

@@ -45,7 +45,9 @@ func TestSyncCompletion_EnqueuesStoreLinkRefresh(t *testing.T) {
 	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 		t.Fatalf("job: want completed, got %q", got)
 	}
-	runSyncEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	var n int
 	if err := testDB.NewRaw(

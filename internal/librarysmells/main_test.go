@@ -107,11 +107,3 @@ func ignore(t *testing.T, userID, ugID, checkID string) {
 		t.Fatalf("ignore: %v", err)
 	}
 }
-
-func flaggedIDs(items []FlaggedItem) map[string]bool {
-	m := make(map[string]bool, len(items))
-	for _, it := range items {
-		m[it.UserGameID] = true
-	}
-	return m
-}

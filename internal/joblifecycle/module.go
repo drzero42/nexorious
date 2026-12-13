@@ -26,8 +26,8 @@
 // fails on a jobs delete, a raw river_job write or a raw jobs.status write
 // outside the module, internal/restoremarker and internal/backup.
 //
-// Some operations belong to one caller. StartDispatch, AddItems, AddNewItems
-// and MarkDispatched are for the dispatch owner; Owns, EndItem, NextStage and
+// Some operations belong to one caller. StartDispatch, AddNewItems and
+// MarkDispatched are for the dispatch owner; Owns, EndItem, NextStage and
 // AwaitReview for the item owner. Resolve and Skip are the review decisions;
 // SkipItems and CompleteItems carry a sync's own writes in a Selector. A
 // refused transition is typed (IsRefusal), and a worker that gets one exits
@@ -152,7 +152,7 @@ type Kind struct {
 	DispatchArgs func(job *models.Job) (river.JobArgs, error)
 	// DispatchLost is the failure recovery fails a Job with when its
 	// dispatch is not done, has no live owner, and cannot be run again
-	// (DispatchArgs is nil). The zero Reason means jobfailure.DispatchLost.
+	// (DispatchArgs is nil). A kind with nil DispatchArgs must set it.
 	DispatchLost jobfailure.Reason
 	// DuplicateKey returns the Job's duplicate key; ok=false means Jobs of
 	// the kind are never duplicates.
@@ -196,10 +196,14 @@ func New(db *bun.DB, rc *river.Client[*sql.Tx]) *Module {
 
 // Register adds a Job kind. Kinds are found by job_type first, then source: a
 // kind that names the Job's source wins over one with no Sources, whatever the
-// order they were registered in.
+// order they were registered in. It panics on a kind without ItemArgs or
+// DuplicateKey, or with neither DispatchArgs nor DispatchLost.
 func (m *Module) Register(k *Kind) {
 	if k.ItemArgs == nil || k.DuplicateKey == nil {
 		panic(fmt.Sprintf("joblifecycle: kind %q needs ItemArgs and DuplicateKey", k.JobType))
+	}
+	if k.DispatchArgs == nil && k.DispatchLost.Message == "" {
+		panic(fmt.Sprintf("joblifecycle: kind %q needs DispatchArgs or DispatchLost", k.JobType))
 	}
 	m.kinds = append(m.kinds, k)
 }

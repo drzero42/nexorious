@@ -51,7 +51,7 @@ func Acquire(ctx context.Context, db bun.IDB, p AcquireParams) (Result, error) {
 			return fmt.Errorf("promote if played: %w", err)
 		}
 		if len(p.Tags) > 0 {
-			added, err := reconcileTags(ctx, tx, ugID, p.UserID, p.Tags, p.TagMode)
+			added, err := mergeTags(ctx, tx, ugID, p.UserID, p.Tags)
 			if err != nil {
 				return err
 			}
@@ -411,19 +411,11 @@ func deref(s *string) string {
 	return *s
 }
 
-// reconcileTags applies tags in mode and, for TagMerge, returns how many tag
-// links it inserted (links the game already had are not counted). TagReplace
-// returns 0.
-func reconcileTags(ctx context.Context, tx bun.IDB, ugID, userID string, tags []TagInput, mode TagMode) (int, error) {
-	if mode == TagReplace {
-		names := make([]string, 0, len(tags))
-		for _, t := range tags {
-			names = append(names, t.Name)
-		}
-		return 0, ReplaceTags(ctx, tx, ugID, userID, names)
-	}
+// mergeTags resolves or creates each tag, links it to the game if it is not
+// linked yet, and returns how many links it inserted (links the game already
+// had are not counted).
+func mergeTags(ctx context.Context, tx bun.IDB, ugID, userID string, tags []TagInput) (int, error) {
 	added := 0
-	// TagMerge: resolve/create each tag and insert the link if absent.
 	for _, t := range normalizeTagInputs(tags) {
 		tagID, err := ResolveOrCreateTag(ctx, tx, userID, t.Name, t.Color)
 		if err != nil {

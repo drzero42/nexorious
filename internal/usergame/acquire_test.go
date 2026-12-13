@@ -28,30 +28,55 @@ func fetchUG(t *testing.T, id string) models.UserGame {
 	return ug
 }
 
-func TestAcquire_CreateInsertsPlatformsClearsWishlistPromotes(t *testing.T) {
-	truncateAllTables(t)
-	u := seedUser(t)
-	seedGame(t, 100, "Celeste")
-	// Pre-existing wishlist row to prove clear-on-acquire.
-	_, err := testDB.NewRaw(`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, play_status, created_at, updated_at)
-		VALUES (gen_random_uuid(), ?, 100, true, 'not_started', now(), now())`, u).Exec(context.Background())
-	if err != nil {
-		t.Fatal(err)
+// Acquiring a platform promotes the game: playtime moves a not-started game to
+// in progress, a status the user set is never overwritten, and a wishlisted
+// game becomes owned. Sync and import both acquire through here.
+func TestAcquire_PromotionRules(t *testing.T) {
+	type existing struct {
+		playStatus string
+		wishlisted bool
 	}
+	cases := []struct {
+		name         string
+		existing     *existing // nil: the user does not have the game yet
+		hours        *float64
+		wantStatus   string
+		wantWishlist bool
+	}{
+		{name: "new game with hours", hours: fptr(10), wantStatus: "in_progress"},
+		{name: "new game without hours", wantStatus: "not_started"},
+		{name: "existing not started, promoted by hours", existing: &existing{playStatus: "not_started"}, hours: fptr(5), wantStatus: "in_progress"},
+		{name: "user-set status never overwritten", existing: &existing{playStatus: "completed"}, hours: fptr(50), wantStatus: "completed"},
+		{name: "wishlisted game promoted to owned", existing: &existing{playStatus: "not_started", wishlisted: true}, wantStatus: "not_started"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			u := seedUser(t)
+			seedGame(t, 100, "Celeste")
+			if tc.existing != nil {
+				if _, err := testDB.NewRaw(`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, play_status, created_at, updated_at)
+					VALUES (gen_random_uuid(), ?, 100, ?, ?, now(), now())`, u, tc.existing.wishlisted, tc.existing.playStatus).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
 
-	res, err := Acquire(context.Background(), testDB, AcquireParams{
-		UserID: u, GameID: 100, Mode: ModeUpsert,
-		Platforms: []PlatformInput{{Platform: strptr("pc-windows"), Storefront: strptr("steam"), HoursPlayed: fptr(3)}},
-	})
-	if err != nil {
-		t.Fatalf("acquire: %v", err)
-	}
-	ug := fetchUG(t, res.UserGameID)
-	if ug.IsWishlisted {
-		t.Error("wishlist should be cleared")
-	}
-	if ug.PlayStatus == nil || *ug.PlayStatus != "in_progress" {
-		t.Errorf("expected promote to in_progress, got %v", ug.PlayStatus)
+			res, err := Acquire(ctx, testDB, AcquireParams{
+				UserID: u, GameID: 100, Mode: ModeUpsert,
+				Platforms: []PlatformInput{{Platform: strptr("pc-windows"), Storefront: strptr("steam"), HoursPlayed: tc.hours}},
+			})
+			if err != nil {
+				t.Fatalf("acquire: %v", err)
+			}
+			ug := fetchUG(t, res.UserGameID)
+			if ug.PlayStatus == nil || string(*ug.PlayStatus) != tc.wantStatus {
+				t.Errorf("play_status = %v, want %s", ug.PlayStatus, tc.wantStatus)
+			}
+			if ug.IsWishlisted != tc.wantWishlist {
+				t.Errorf("is_wishlisted = %v, want %v", ug.IsWishlisted, tc.wantWishlist)
+			}
+		})
 	}
 }
 

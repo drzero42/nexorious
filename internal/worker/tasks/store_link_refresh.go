@@ -2,9 +2,7 @@ package tasks
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -123,31 +121,24 @@ func (w *StoreLinkRefreshDispatchWorker) Work(ctx context.Context, job *river.Jo
 	return w.dispatchWithoutJob(ctx, job)
 }
 
+func (w *StoreLinkRefreshDispatchWorker) dispatcher() refreshDispatch {
+	return refreshDispatch{action: "store_link_refresh_dispatch", db: w.DB, lc: w.LC}
+}
+
 // dispatchJob fills a Job an admin created. Its args come from the Job row
 // (DispatchArgs of the kind), so a re-run dispatch is the same dispatch.
 func (w *StoreLinkRefreshDispatchWorker) dispatchJob(ctx context.Context, rj *river.Job[StoreLinkRefreshDispatchArgs]) error {
-	jobID := rj.Args.JobID
-	ctx, _, err := w.LC.StartDispatch(ctx, jobID, rj.ID)
-	if err != nil {
-		return exitOrRetry(ctx, err)
-	}
-	groups, total, err := w.SelectGroups(ctx, rj.Args)
-	if err != nil {
-		if ctx.Err() == nil && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "store_link_refresh_dispatch", jobfailure.Raw(err.Error()))
+	return w.dispatcher().fill(ctx, rj.JobRow, rj.Args.JobID, func(ctx context.Context, _ *models.Job) (refreshFill, error) {
+		groups, total, err := w.SelectGroups(ctx, rj.Args)
+		if err != nil {
+			return refreshFill{}, err
 		}
-		return exitOrRetry(ctx, err)
-	}
-	n := len(groups)
-	err = w.LC.MarkDispatched(ctx, jobID, rj.ID, joblifecycle.Dispatched{Items: storeLinkItems(groups, rj.Args.Force), TotalItems: &n})
-	if err != nil {
-		if ctx.Err() == nil && !joblifecycle.IsRefusal(err) && lastAttempt(rj.JobRow) {
-			return failMaintDispatch(ctx, w.LC, jobID, rj.JobRow, "store_link_refresh_dispatch", jobfailure.Raw(err.Error()))
-		}
-		return exitOrRetry(ctx, err)
-	}
-	slog.InfoContext(ctx, "store_link_refresh_dispatch: dispatched", "groups", n, "rows", total)
-	return nil
+		n := len(groups)
+		return refreshFill{
+			dispatched: joblifecycle.Dispatched{Items: storeLinkItems(groups, rj.Args.Force), TotalItems: &n},
+			logAttrs:   []any{"groups", n, "rows", total},
+		}, nil
+	})
 }
 
 // dispatchWithoutJob runs before any Job exists (the refresh after a sync):
@@ -159,37 +150,24 @@ func (w *StoreLinkRefreshDispatchWorker) dispatchWithoutJob(ctx context.Context,
 	if args.Storefront != "" {
 		source = args.Storefront
 	}
+	d := w.dispatcher()
 	groups, total, err := w.SelectGroups(ctx, args)
 	if err != nil {
-		return maintDispatchError(ctx, w.DB, rj.JobRow, "store_link_refresh_dispatch", err)
+		return d.fail(ctx, rj.JobRow, err)
 	}
 	if len(groups) == 0 {
 		return nil
 	}
 	ownerID := args.UserID
 	if ownerID == "" {
-		err := w.DB.NewRaw(`SELECT id FROM users WHERE is_admin = true ORDER BY created_at LIMIT 1`).Scan(ctx, &ownerID)
-		if errors.Is(err, sql.ErrNoRows) {
-			slog.WarnContext(ctx, "store_link_refresh_dispatch: no admin user, skipping")
-			return nil
-		}
-		if err != nil {
-			return maintDispatchError(ctx, w.DB, rj.JobRow, "store_link_refresh_dispatch", fmt.Errorf("query admin user: %w", err))
+		if ownerID, err = d.firstAdmin(ctx, rj.JobRow); ownerID == "" {
+			return err
 		}
 	}
-	c, err := w.LC.CreateWithItems(ctx, joblifecycle.NewJob{
+	return d.create(ctx, rj.JobRow, joblifecycle.NewJob{
 		UserID: ownerID, JobType: models.JobTypeStoreLinkRefresh, Source: source,
-		Priority: models.JobPriorityLow, TotalItems: len(groups),
-	}, storeLinkItems(groups, args.Force), nil)
-	if err != nil {
-		return maintDispatchError(ctx, w.DB, rj.JobRow, "store_link_refresh_dispatch", err)
-	}
-	if !c.Created {
-		slog.InfoContext(ctx, "store_link_refresh_dispatch: equivalent job active, skipping", "existing_job_id", c.JobID)
-		return nil
-	}
-	slog.InfoContext(logging.WithJobID(ctx, c.JobID), "store_link_refresh_dispatch: job created", "groups", len(groups), "rows", total)
-	return nil
+		Priority: models.JobPriorityLow,
+	}, storeLinkItems(groups, args.Force), nil, "groups", len(groups), "rows", total)
 }
 
 // ── Item worker ───────────────────────────────────────────────────────────────

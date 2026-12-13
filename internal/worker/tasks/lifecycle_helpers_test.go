@@ -77,6 +77,39 @@ func itemStatus(t *testing.T, itemID string) (status models.JobItemStatus, msg *
 	return status, msg
 }
 
+// runEffects runs each queued ending-effects River job once, as River would:
+// one that succeeds is marked completed, and one that fails stays available
+// for a retry. It returns the first error.
+func runEffects(t *testing.T, lc *joblifecycle.Module) error {
+	t.Helper()
+	ctx := context.Background()
+	var rows []struct {
+		ID   int64           `bun:"id"`
+		Args json.RawMessage `bun:"args"`
+	}
+	if err := testDB.NewRaw(`SELECT id, args FROM river_job WHERE kind = ? AND state = 'available' ORDER BY id`, joblifecycle.EffectsArgs{}.Kind()).Scan(ctx, &rows); err != nil {
+		t.Fatalf("list effects jobs: %v", err)
+	}
+	w := &joblifecycle.EffectsWorker{Module: lc}
+	var first error
+	for _, r := range rows {
+		var args joblifecycle.EffectsArgs
+		if err := json.Unmarshal(r.Args, &args); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Work(ctx, riverJob(r.ID, 1, args)); err != nil {
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		if _, err := testDB.ExecContext(ctx, `UPDATE river_job SET state = 'completed', finalized_at = now() WHERE id = ?`, r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return first
+}
+
 // storedPayload decodes the payload of the event stored under dedupKey into v,
 // as notify.Format reads it back.
 func storedPayload(t *testing.T, dedupKey string, v any) {

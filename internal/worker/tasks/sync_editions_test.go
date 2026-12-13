@@ -151,18 +151,6 @@ func edGet(t *testing.T, userID, extID string) (string, edEG) {
 	return row.ID, row.edEG
 }
 
-func edItemStatus(t *testing.T, itemID string) (status models.JobItemStatus, msg *string) {
-	t.Helper()
-	var row struct {
-		Status models.JobItemStatus `bun:"status"`
-		Msg    *string              `bun:"error_message"`
-	}
-	if err := testDB.NewRaw(`SELECT status, error_message FROM job_items WHERE id = ?`, itemID).Scan(context.Background(), &row); err != nil {
-		t.Fatalf("load item: %v", err)
-	}
-	return row.Status, row.Msg
-}
-
 func edItemsFor(t *testing.T, jobID, egID string) []string {
 	t.Helper()
 	var ids []string
@@ -170,35 +158,6 @@ func edItemsFor(t *testing.T, jobID, egID string) []string {
 		t.Fatalf("load items: %v", err)
 	}
 	return ids
-}
-
-func edJobStatus(t *testing.T, jobID string) models.JobStatus {
-	t.Helper()
-	var s models.JobStatus
-	if err := testDB.NewRaw(`SELECT status FROM jobs WHERE id = ?`, jobID).Scan(context.Background(), &s); err != nil {
-		t.Fatalf("load job: %v", err)
-	}
-	return s
-}
-
-func edLiveRiverJobs(t *testing.T, itemID string) int {
-	t.Helper()
-	var n int
-	if err := testDB.NewRaw(
-		`SELECT COUNT(*) FROM river_job WHERE args->>'job_item_id' = ? AND state NOT IN ('completed', 'cancelled', 'discarded')`, itemID,
-	).Scan(context.Background(), &n); err != nil {
-		t.Fatalf("count river jobs: %v", err)
-	}
-	return n
-}
-
-func edCount(t *testing.T, q string, args ...any) int {
-	t.Helper()
-	var n int
-	if err := testDB.NewRaw(q, args...).Scan(context.Background(), &n); err != nil {
-		t.Fatalf("count: %v", err)
-	}
-	return n
 }
 
 // ── The status guard ──────────────────────────────────────────────────────────
@@ -222,15 +181,15 @@ func TestSyncItemWorkers_ItemNotPending_WritesNothing(t *testing.T) {
 				t.Fatalf("igdb_match: %v", err)
 			}
 
-			if n := edCount(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ?`, userID); n != 0 {
+			if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ?`, userID); n != 0 {
 				t.Errorf("user_games: want 0, got %d", n)
 			}
 			for _, id := range []string{writeItem, matchItem} {
-				if got, _ := edItemStatus(t, id); got != status {
+				if got, _ := itemStatus(t, id); got != status {
 					t.Errorf("item status: want %q, got %q", status, got)
 				}
 			}
-			if n := edCount(t, `SELECT COUNT(*) FROM river_job`); n != 0 {
+			if n := countRows(t, `SELECT COUNT(*) FROM river_job`); n != 0 {
 				t.Errorf("river jobs: want 0, got %d", n)
 			}
 		})
@@ -307,13 +266,13 @@ func TestSync_NewEditionOfSkippedGame_TakesTheSkip(t *testing.T) {
 			if !eg.IsSkipped || !sameInt32(eg.Resolved, tc.resolved) {
 				t.Errorf("new edition = skipped %v, match %v; want skipped with match %d", eg.IsSkipped, eg.Resolved, tc.resolved)
 			}
-			if s, _ := edItemStatus(t, items[0]); s != models.JobItemStatusSkipped {
+			if s, _ := itemStatus(t, items[0]); s != models.JobItemStatusSkipped {
 				t.Errorf("item = %q, want skipped", s)
 			}
-			if n := edCount(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ?`, userID); n != 0 {
+			if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ?`, userID); n != 0 {
 				t.Errorf("user_games: want 0, got %d", n)
 			}
-			if got := edJobStatus(t, jobID); got != models.JobStatusCompleted {
+			if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 				t.Errorf("job = %q, want completed", got)
 			}
 		})
@@ -352,16 +311,16 @@ func TestSync_NewEditionOfMatchedGame_TakesTheMatch(t *testing.T) {
 			if !sameInt32(eg.Resolved, 701) || eg.IsSkipped {
 				t.Errorf("new edition = match %v skipped %v, want 701", eg.Resolved, eg.IsSkipped)
 			}
-			if s, _ := edItemStatus(t, edItemsFor(t, jobID, newID)[0]); s != models.JobItemStatusCompleted {
+			if s, _ := itemStatus(t, edItemsFor(t, jobID, newID)[0]); s != models.JobItemStatusCompleted {
 				t.Errorf("item = %q, want completed", s)
 			}
 			// Both editions are on the same platform, so the library has one
 			// platform row, linked to whichever edition wrote it first.
-			if n := edCount(t, `SELECT COUNT(*) FROM user_game_platforms ugp
+			if n := countRows(t, `SELECT COUNT(*) FROM user_game_platforms ugp
 				JOIN external_games eg ON eg.id = ugp.external_game_id WHERE eg.user_id = ?`, userID); n != 1 {
 				t.Errorf("library links of the editions = %d, want 1", n)
 			}
-			if n := ugCountFor(t, userID, 701); n != 1 {
+			if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 701); n != 1 {
 				t.Errorf("user games on 701 = %d, want 1", n)
 			}
 		})
@@ -391,7 +350,7 @@ func TestSync_NoPrecedent_NewGameIsSearched(t *testing.T) {
 			if eg.Resolved != nil || eg.IsSkipped {
 				t.Errorf("new game = match %v skipped %v, want no decision", eg.Resolved, eg.IsSkipped)
 			}
-			if s, _ := edItemStatus(t, edItemsFor(t, jobID, newID)[0]); s != models.JobItemStatusPendingReview {
+			if s, _ := itemStatus(t, edItemsFor(t, jobID, newID)[0]); s != models.JobItemStatusPendingReview {
 				t.Errorf("item = %q, want pending_review (searched, no IGDB)", s)
 			}
 		})
@@ -449,14 +408,14 @@ func TestSync_UndecidedGameBesideADecidedOne_TakesItAtTheNextSync(t *testing.T) 
 		if !sameInt32(eg.Resolved, 300) {
 			t.Errorf("%s: match %v, want 300", ext, eg.Resolved)
 		}
-		if s, _ := edItemStatus(t, edItemsFor(t, jobID, id)[0]); s != models.JobItemStatusCompleted {
+		if s, _ := itemStatus(t, edItemsFor(t, jobID, id)[0]); s != models.JobItemStatusCompleted {
 			t.Errorf("%s: item %q, want completed", ext, s)
 		}
 	}
-	if n := ugCountFor(t, userID, 300); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 300); n != 1 {
 		t.Errorf("user games on 300 = %d, want 1", n)
 	}
-	if got := edJobStatus(t, jobID); got != models.JobStatusCompleted {
+	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 		t.Errorf("job = %q, want completed", got)
 	}
 }
@@ -484,10 +443,10 @@ func TestIGDBMatchWorker_EditionDecidedDuringTheSearch_IsTaken(t *testing.T) {
 			if _, b := edGet(t, userID, "B"); !sameInt32(b.Resolved, 200) {
 				t.Errorf("B match = %v, want A's 200", b.Resolved)
 			}
-			if s, _ := edItemStatus(t, itemID); s != models.JobItemStatusPending {
+			if s, _ := itemStatus(t, itemID); s != models.JobItemStatusPending {
 				t.Errorf("item = %q, want pending (on to the write stage)", s)
 			}
-			if n := edCount(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
+			if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
 				t.Errorf("user_game_write jobs = %d, want 1", n)
 			}
 		})
@@ -512,33 +471,33 @@ func TestSync_OneEditionMatchesConfidently_SettlesTheOther(t *testing.T) {
 	if err := (&tasks.IGDBMatchWorker{DB: testDB, LC: lc}).Work(ctx, matchJob(t, tasks.IGDBMatchArgs{JobItemID: itemB})); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := edItemStatus(t, itemB); s != models.JobItemStatusPendingReview {
+	if s, _ := itemStatus(t, itemB); s != models.JobItemStatusPendingReview {
 		t.Fatalf("B's item = %q, want pending_review", s)
 	}
 	if err := edIGDBWorker(t, lc, confident(500)).Work(ctx, matchJob(t, tasks.IGDBMatchArgs{JobItemID: itemA})); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := edItemStatus(t, itemB); s != models.JobItemStatusCompleted {
+	if s, _ := itemStatus(t, itemB); s != models.JobItemStatusCompleted {
 		t.Errorf("B's item = %q, want completed by settle", s)
 	}
 	if _, b := edGet(t, userID, "B"); !sameInt32(b.Resolved, 500) {
 		t.Errorf("B match = %v, want 500", b.Resolved)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM user_game_platforms WHERE external_game_id = ?`, bID); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_game_platforms WHERE external_game_id = ?`, bID); n != 1 {
 		t.Errorf("B's library links = %d, want 1", n)
 	}
 
 	edDrain(t, lc)
-	if s, _ := edItemStatus(t, itemA); s != models.JobItemStatusCompleted {
+	if s, _ := itemStatus(t, itemA); s != models.JobItemStatusCompleted {
 		t.Errorf("A's item = %q, want completed", s)
 	}
-	if n := ugCountFor(t, userID, 500); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 500); n != 1 {
 		t.Errorf("user games on 500 = %d, want 1", n)
 	}
 	if n := len(jdtest.Lines(t, testDB, jobID, enum.ChangeAdded)); n != 1 {
 		t.Errorf("added lines = %d, want 1", n)
 	}
-	if got := edJobStatus(t, jobID); got != models.JobStatusCompleted {
+	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 		t.Errorf("job = %q, want completed", got)
 	}
 }
@@ -563,7 +522,7 @@ func TestSettle_OldestDecisionIsASkip_LeavesTheGameInReview(t *testing.T) {
 	if _, b := edGet(t, userID, "B"); b.Resolved != nil || b.IsSkipped {
 		t.Errorf("B = match %v skipped %v, want unchanged", b.Resolved, b.IsSkipped)
 	}
-	if s, _ := edItemStatus(t, itemB); s != models.JobItemStatusPendingReview {
+	if s, _ := itemStatus(t, itemB); s != models.JobItemStatusPendingReview {
 		t.Errorf("B's item = %q, want pending_review", s)
 	}
 }
@@ -585,17 +544,17 @@ func TestSyncRecovery_ItemThatWaitedBeforeTheUpgrade_IsQueued(t *testing.T) {
 	if _, err := lc.Recover(ctx); err != nil {
 		t.Fatalf("recover: %v", err)
 	}
-	if n := edLiveRiverJobs(t, itemID); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE args->>'job_item_id' = ? AND state NOT IN ('completed', 'cancelled', 'discarded')`, itemID); n != 1 {
 		t.Fatalf("live River jobs for the item = %d, want 1", n)
 	}
 	edDrain(t, lc)
 	if _, c := edGet(t, userID, "C"); !sameInt32(c.Resolved, 900) {
 		t.Errorf("C match = %v, want 900", c.Resolved)
 	}
-	if s, _ := edItemStatus(t, itemID); s != models.JobItemStatusCompleted {
+	if s, _ := itemStatus(t, itemID); s != models.JobItemStatusCompleted {
 		t.Errorf("item = %q, want completed", s)
 	}
-	if got := edJobStatus(t, jobID); got != models.JobStatusCompleted {
+	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 		t.Errorf("job = %q, want completed", got)
 	}
 }
@@ -657,14 +616,14 @@ func TestIGDBMatchWorker_TwoEditionsAtOnce_EndOnOneMatch(t *testing.T) {
 					t.Fatalf("round %d: A = %+v, B = %+v, want one match", round, a, b)
 				}
 				for _, it := range []string{itemA, itemB} {
-					if s, msg := edItemStatus(t, it); s != models.JobItemStatusCompleted {
+					if s, msg := itemStatus(t, it); s != models.JobItemStatusCompleted {
 						t.Fatalf("round %d: item %q %v, want completed", round, s, msg)
 					}
 				}
-				if n := edCount(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ?`, userID); n != 1 {
+				if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ?`, userID); n != 1 {
 					t.Fatalf("round %d: user games = %d, want 1", round, n)
 				}
-				if got := edJobStatus(t, jobID); got != models.JobStatusCompleted {
+				if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
 					t.Fatalf("round %d: job = %q, want completed", round, got)
 				}
 			}
@@ -695,7 +654,7 @@ func TestDispatchSync_RunAgain_GivesNoItemASecondRiverJob(t *testing.T) {
 		t.Fatalf("want 2 items, got %d", len(items))
 	}
 	for _, id := range items {
-		if n := edCount(t, `SELECT COUNT(*) FROM river_job WHERE args->>'job_item_id' = ?`, id); n != 1 {
+		if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE args->>'job_item_id' = ?`, id); n != 1 {
 			t.Errorf("item %s: want one River job, got %d", id, n)
 		}
 	}
@@ -731,19 +690,19 @@ func TestDispatchSync_CancelledDuringDispatch(t *testing.T) {
 		t.Fatalf("dispatch: %v", err)
 	}
 
-	if got := edJobStatus(t, jobID); got != "cancelled" {
+	if got := jobStatus(t, jobID); got != "cancelled" {
 		t.Fatalf("job: want cancelled, got %q", got)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM external_games WHERE user_id = ? AND external_id = 'B'`, userID); n != 0 {
+	if n := countRows(t, `SELECT COUNT(*) FROM external_games WHERE user_id = ? AND external_id = 'B'`, userID); n != 0 {
 		t.Errorf("the dispatch went on after the cancel: B was written")
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM job_items WHERE job_id = ? AND status IN ('pending', 'pending_review')`, jobID); n != 0 {
+	if n := countRows(t, `SELECT COUNT(*) FROM job_items WHERE job_id = ? AND status IN ('pending', 'pending_review')`, jobID); n != 0 {
 		t.Errorf("%d open items left", n)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM river_job WHERE state IN ('available', 'scheduled', 'retryable', 'pending')`); n != 0 {
+	if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE state IN ('available', 'scheduled', 'retryable', 'pending')`); n != 0 {
 		t.Errorf("%d River jobs left queued", n)
 	}
-	if n := edCount(t, `SELECT COUNT(*) FROM external_games WHERE user_id = ? AND external_id = 'X' AND is_available`, userID); n != 1 {
+	if n := countRows(t, `SELECT COUNT(*) FROM external_games WHERE user_id = ? AND external_id = 'X' AND is_available`, userID); n != 1 {
 		t.Errorf("the removed-game sweep ran after the cancel")
 	}
 }

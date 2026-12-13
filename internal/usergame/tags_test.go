@@ -150,9 +150,9 @@ func TestDeleteTag(t *testing.T) {
 	}
 }
 
-// An import (TagMerge) trims a name onto an existing case variant, and skips
+// An import trims a name onto an existing case variant, and skips
 // an invalid name rather than failing the game.
-func TestAcquire_TagMergeAppliesNameRule(t *testing.T) {
+func TestAcquire_TagsApplyNameRule(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	u := seedUser(t)
@@ -169,7 +169,6 @@ func TestAcquire_TagMergeAppliesNameRule(t *testing.T) {
 			{Name: "  rpg  "}, {Name: "RPG"}, {Name: "   "},
 			{Name: hundred}, {Name: hundred + "ø"},
 		},
-		TagMode: TagMerge,
 	})
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
@@ -230,7 +229,7 @@ func TestResolveOrCreateTag_Concurrent(t *testing.T) {
 
 // Two imports adding the same new tags in opposite orders, each in its own
 // transaction, both commit onto one set of tags rather than deadlocking.
-func TestAcquire_ConcurrentTagMergeOppositeOrders(t *testing.T) {
+func TestAcquire_ConcurrentTagsOppositeOrders(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	u := seedUser(t)
@@ -248,7 +247,7 @@ func TestAcquire_ConcurrentTagMergeOppositeOrders(t *testing.T) {
 				_, errs[j] = Acquire(ctx, testDB, AcquireParams{
 					UserID: u, GameID: gameID, Mode: ModeImport,
 					Platforms: []PlatformInput{{Platform: strptr("pc-windows")}},
-					Tags:      orders[j], TagMode: TagMerge,
+					Tags:      orders[j],
 				})
 			})
 		}

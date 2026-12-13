@@ -126,7 +126,6 @@ var wishlistedYetOwnedCheck = Check{
 	Title:       "Wishlisted yet owned",
 	Description: "Still on your wishlist even though it's already in your library.",
 	Tier:        TierInconsistency,
-	AutoFixable: true,
 	Detect:      detectWishlistedYetOwned,
 	Apply:       applyClearWishlist,
 }
@@ -182,7 +181,6 @@ var playedButNotStartedCheck = Check{
 	Title:       "Played but \"not started\"",
 	Description: "Marked as not started, but it already has playtime logged.",
 	Tier:        TierSmell,
-	AutoFixable: true,
 	Detect:      detectPlayedButNotStarted,
 	Apply:       applyPlayedButNotStarted,
 }
@@ -211,7 +209,6 @@ var inProgressUntouchedCheck = Check{
 	Title:       "In progress but never touched",
 	Description: "Marked as in progress, but it has no playtime logged.",
 	Tier:        TierSmell,
-	AutoFixable: true,
 	Detect:      detectInProgressUntouched,
 	Apply:       applyInProgressUntouched,
 }

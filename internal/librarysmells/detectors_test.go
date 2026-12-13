@@ -24,7 +24,7 @@ func TestDetectOrphanGame(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[orphan] {
 		t.Error("orphan game should flag")
 	}
@@ -59,10 +59,10 @@ func TestDetectStorefrontLess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	if !flaggedIDs(items)[flagged] {
+	if !flaggedIDSet(items)[flagged] {
 		t.Fatal("storefront-less platform should flag")
 	}
-	if flaggedIDs(items)[clean] {
+	if flaggedIDSet(items)[clean] {
 		t.Fatal("platform with a storefront must not flag")
 	}
 	n := 0
@@ -93,10 +93,10 @@ func TestDetectMissingOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	if !flaggedIDs(items)[flagged] {
+	if !flaggedIDSet(items)[flagged] {
 		t.Fatal("missing ownership_status should flag")
 	}
-	if flaggedIDs(items)[clean] {
+	if flaggedIDSet(items)[clean] {
 		t.Fatal("row with ownership_status must not flag")
 	}
 }
@@ -118,7 +118,7 @@ func TestDetectInvalidStorefront(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[flagged] {
 		t.Error("invalid (platform, storefront) pair should flag")
 	}
@@ -168,7 +168,7 @@ func TestDetectImpossibleAcquiredDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[future] {
 		t.Error("future acquired date should flag")
 	}
@@ -208,7 +208,7 @@ func TestDetectWishlistedYetOwned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[flagged] {
 		t.Error("wishlisted-yet-owned should flag")
 	}
@@ -269,7 +269,7 @@ func TestDetectPlayedButNotStarted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[played] {
 		t.Error("played not_started game should flag")
 	}
@@ -301,7 +301,7 @@ func TestDetectInProgressUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[untouched] {
 		t.Error("in_progress with 0 hours should flag")
 	}
@@ -340,7 +340,7 @@ func TestDetectUnratedAfterFinishing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("detect: %v", err)
 	}
-	got := flaggedIDs(items)
+	got := flaggedIDSet(items)
 	if !got[unrated] {
 		t.Error("completed unrated game should flag")
 	}

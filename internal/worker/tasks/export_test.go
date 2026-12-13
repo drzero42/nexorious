@@ -345,7 +345,9 @@ func TestExportJSON_EmitsExportCompleted(t *testing.T) {
 	if err := w.Work(ctx, riverJob(rid, 1, tasks.ExportJSONArgs{JobID: jobID})); err != nil {
 		t.Fatalf("worker returned error: %v", err)
 	}
-	runEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 
 	dedupKey := jobID + ":" + notify.TypeExportCompleted
 	var count int
@@ -393,7 +395,9 @@ func TestExportJSON_EmitsExportFailed(t *testing.T) {
 	}
 
 	// …and emit the export.failed event, as its ending effect.
-	runEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	dedupKey := jobID + ":" + notify.TypeExportFailed
 	var count int
 	if err := testDB.QueryRowContext(ctx,
@@ -423,7 +427,9 @@ func TestExportRecovery_DiscardedDispatch_SendsCode(t *testing.T) {
 	if _, err := lc.Recover(ctx); err != nil {
 		t.Fatalf("recover: %v", err)
 	}
-	runEffects(t, lc)
+	if err := runEffects(t, lc); err != nil {
+		t.Fatalf("effects: %v", err)
+	}
 	var p notify.ExportFailedPayload
 	storedPayload(t, jobID+":"+notify.TypeExportFailed, &p)
 	if code := jobErrorCode(t, jobID); code == "" || p.Code != code || p.Error == "" {
@@ -435,10 +441,6 @@ func TestBuildJSONDoc_ScalarFieldsAndVersion(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
-	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO platforms (name, display_name) VALUES ('pc-windows', 'PC (Windows)') ON CONFLICT (name) DO NOTHING`); err != nil {
-		t.Fatalf("seed platform: %v", err)
-	}
 	userID := uuid.NewString()
 	insertTestUser(t, testDB, userID)
 	g := &models.Game{ID: 4242, Title: "Wishlist Game", LastUpdated: time.Now(), CreatedAt: time.Now()}
@@ -557,28 +559,6 @@ func createExportJob(t *testing.T, lc *joblifecycle.Module, userID, source strin
 		t.Fatalf("create export job: %v", err)
 	}
 	return c.JobID, dispatchOwner(t, c.JobID)
-}
-
-// runEffects runs every queued ending-effects River job.
-func runEffects(t *testing.T, lc *joblifecycle.Module) {
-	t.Helper()
-	var rows []struct {
-		ID   int64           `bun:"id"`
-		Args json.RawMessage `bun:"args"`
-	}
-	if err := testDB.NewRaw(`SELECT id, args FROM river_job WHERE kind = ? AND state = 'available' ORDER BY id`, joblifecycle.EffectsArgs{}.Kind()).Scan(context.Background(), &rows); err != nil {
-		t.Fatalf("list effects jobs: %v", err)
-	}
-	w := &joblifecycle.EffectsWorker{Module: lc}
-	for _, r := range rows {
-		var args joblifecycle.EffectsArgs
-		if err := json.Unmarshal(r.Args, &args); err != nil {
-			t.Fatal(err)
-		}
-		if err := w.Work(context.Background(), riverJob(r.ID, 1, args)); err != nil {
-			t.Fatalf("effects: %v", err)
-		}
-	}
 }
 
 func insertExportableGame(t *testing.T, userID string, gameID int32) {

@@ -8,7 +8,6 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -58,41 +57,6 @@ func matchJob(t *testing.T, args tasks.IGDBMatchArgs) *river.Job[tasks.IGDBMatch
 func writeJob(t *testing.T, args tasks.UserGameArgs) *river.Job[tasks.UserGameArgs] {
 	t.Helper()
 	return riverJob(ownItem(t, args.JobItemID), 1, args)
-}
-
-// runSyncEffects runs every queued ending-effects River job, as River would,
-// and marks each completed. It returns how many it ran.
-func runSyncEffects(t *testing.T, lc *joblifecycle.Module) int {
-	t.Helper()
-	ctx := context.Background()
-	var rows []struct {
-		ID          int64           `bun:"id"`
-		Args        json.RawMessage `bun:"args"`
-		Attempt     int             `bun:"attempt"`
-		MaxAttempts int             `bun:"max_attempts"`
-	}
-	if err := testDB.NewRaw(
-		`SELECT id, args, attempt, max_attempts FROM river_job WHERE kind = ? AND state = 'available' ORDER BY id`,
-		joblifecycle.EffectsArgs{}.Kind(),
-	).Scan(ctx, &rows); err != nil {
-		t.Fatalf("load effects: %v", err)
-	}
-	w := &joblifecycle.EffectsWorker{Module: lc}
-	for _, r := range rows {
-		var args joblifecycle.EffectsArgs
-		if err := json.Unmarshal(r.Args, &args); err != nil {
-			t.Fatalf("effects args: %v", err)
-		}
-		if err := w.Work(ctx, &river.Job[joblifecycle.EffectsArgs]{
-			JobRow: &rivertype.JobRow{ID: r.ID, Attempt: 1, MaxAttempts: r.MaxAttempts}, Args: args,
-		}); err != nil {
-			t.Fatalf("effects: %v", err)
-		}
-		if _, err := testDB.ExecContext(ctx, `UPDATE river_job SET state = 'completed', finalized_at = now() WHERE id = ?`, r.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return len(rows)
 }
 
 // drainSync runs the queued igdb_match and user_game_write River jobs of the
