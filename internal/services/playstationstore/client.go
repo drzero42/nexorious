@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -73,31 +72,12 @@ func NewClient() *Client {
 // account information for the authenticated user.
 // Returns ErrInvalidNPSSOToken if authentication fails.
 func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (*PSNAccountInfo, error) {
-	psnClient, err := psnsdk.NewClient(&psnsdk.Options{
-		Lang:   "en",
-		Region: "us",
-		Npsso:  npssoToken,
-	})
+	accessToken, err := c.Authenticate(ctx, npssoToken)
 	if err != nil {
-		return nil, fmt.Errorf("psn: failed to create client: %w", err)
+		return nil, err
 	}
-
-	if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
-		// Auth failure indicates invalid/expired NPSSO token.
-		if strings.Contains(err.Error(), "authentication failed") ||
-			strings.Contains(err.Error(), "expected redirect") ||
-			strings.Contains(err.Error(), "npsso") {
-			return nil, ErrInvalidNPSSOToken
-		}
-		return nil, ErrInvalidNPSSOToken
-	}
-
 	// Fetch the authenticated user's own profile using the "me" alias supported
 	// by Sony's profile API.
-	accessToken, _ := psnClient.AccessToken()
-	if accessToken == "" {
-		return nil, fmt.Errorf("psn: access token unavailable after authentication")
-	}
 	profile, err := fetchMyProfile(ctx, accessToken)
 	if err != nil {
 		// If we can't fetch the profile, auth itself still succeeded.
@@ -111,19 +91,19 @@ func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (*PSNAcc
 	}, nil
 }
 
+// profile is the user's own Sony profile.
+type profile struct {
+	OnlineID string `json:"onlineId"`
+	NpID     string `json:"npId"`
+}
+
 // profileSelf is the shape of a Sony "me" profile response.
 type profileSelf struct {
-	Profile struct {
-		OnlineID string `json:"onlineId"`
-		NpID     string `json:"npId"`
-	} `json:"profile"`
+	Profile profile `json:"profile"`
 }
 
 // fetchMyProfile calls Sony's profile API with the "me" path alias.
-func fetchMyProfile(ctx context.Context, accessToken string) (*struct {
-	OnlineID string
-	NpID     string
-}, error) {
+func fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
 	const meURL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,npId"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, meURL, nil)
@@ -147,13 +127,7 @@ func fetchMyProfile(ctx context.Context, accessToken string) (*struct {
 		return nil, fmt.Errorf("psn: profile decode error: %w", err)
 	}
 
-	return &struct {
-		OnlineID string
-		NpID     string
-	}{
-		OnlineID: body.Profile.OnlineID,
-		NpID:     body.Profile.NpID,
-	}, nil
+	return &body.Profile, nil
 }
 
 type playHistoryResponse struct {
@@ -352,7 +326,9 @@ func applyPlaytimeToOwned(owned, played map[string]storefrontadapter.ExternalGam
 	return all
 }
 
-// Authenticate exchanges an NPSSO token for a PSN access token.
+// Authenticate exchanges an NPSSO token for a PSN access token: the one
+// sign-in GetAccountInfo, GetLibrary and the store-link resolver share. A
+// token PSN refuses is ErrInvalidNPSSOToken.
 func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, error) {
 	if c.authFn != nil {
 		return c.authFn(ctx, npssoToken)
@@ -362,6 +338,9 @@ func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, e
 		return "", fmt.Errorf("psn: failed to create client: %w", err)
 	}
 	if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
+		slog.WarnContext(ctx, "psn: sign-in refused",
+			logging.KeySource, "playstation-store",
+			logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
 		return "", ErrInvalidNPSSOToken
 	}
 	token, _ := psnClient.AccessToken()
@@ -439,32 +418,9 @@ func (c *Client) ResolveConceptID(ctx context.Context, accessToken, titleID stri
 // onBatch is called for each page of batchSize entries and may return an error to abort.
 func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	// ── Auth ─────────────────────────────────────────────────────────────
-	var accessToken string
-	if c.authFn != nil {
-		var err error
-		accessToken, err = c.authFn(ctx, npssoToken)
-		if err != nil {
-			return ErrInvalidNPSSOToken
-		}
-	} else {
-		psnClient, err := psnsdk.NewClient(&psnsdk.Options{
-			Lang:   "en",
-			Region: "us",
-			Npsso:  npssoToken,
-		})
-		if err != nil {
-			return fmt.Errorf("psn: failed to create client: %w", err)
-		}
-		if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
-			slog.WarnContext(ctx, "psn: auth failed",
-				logging.KeySource, "playstation-store",
-				logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
-			return ErrInvalidNPSSOToken
-		}
-		accessToken, _ = psnClient.AccessToken()
-		if accessToken == "" {
-			return fmt.Errorf("psn: access token unavailable after authentication")
-		}
+	accessToken, err := c.Authenticate(ctx, npssoToken)
+	if err != nil {
+		return err
 	}
 	slog.DebugContext(ctx, "psn: auth succeeded")
 
