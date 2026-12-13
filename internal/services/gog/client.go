@@ -10,13 +10,9 @@ import (
 // ErrGOGAuthExpired is returned when GOG rejects the token as expired.
 var ErrGOGAuthExpired = errors.New("gog: auth token expired")
 
-// ErrGOGUnauthorized is returned for other authorization failures.
-var ErrGOGUnauthorized = errors.New("gog: unauthorized")
-
 // Client is an HTTP client for the GOG API.
 type Client struct {
 	httpClient *http.Client
-	authBase   string
 	tokenBase  string
 	embedBase  string
 }
@@ -25,7 +21,6 @@ type Client struct {
 func NewClient() *Client {
 	return &Client{
 		httpClient: &http.Client{Transport: observability.HTTPTransport()},
-		authBase:   defaultAuthBase,
 		tokenBase:  defaultTokenBase,
 		embedBase:  defaultEmbedBase,
 	}
@@ -36,7 +31,6 @@ func NewClient() *Client {
 func NewClientWithURLs(tokenBase, embedBase string) *Client {
 	return &Client{
 		httpClient: &http.Client{Transport: observability.HTTPTransport()},
-		authBase:   defaultAuthBase,
 		tokenBase:  tokenBase,
 		embedBase:  embedBase,
 	}

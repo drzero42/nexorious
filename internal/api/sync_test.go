@@ -32,7 +32,6 @@ import (
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
-	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/testdb"
@@ -48,12 +47,12 @@ func (s *stubSteamClient) GetPlayerSummaries(_ context.Context, _, _ string) (*s
 }
 
 type stubPlaystationStoreClient struct {
-	info *playstationstoresvc.PSNAccountInfo
-	err  error
+	onlineID string
+	err      error
 }
 
-func (s *stubPlaystationStoreClient) GetAccountInfo(_ context.Context, _ string) (*playstationstoresvc.PSNAccountInfo, error) {
-	return s.info, s.err
+func (s *stubPlaystationStoreClient) GetAccountInfo(_ context.Context, _ string) (string, error) {
+	return s.onlineID, s.err
 }
 
 type stubHumbleBundleClient struct{ err error }
@@ -701,7 +700,7 @@ func TestPlaystationStoreConnect_ShortToken(t *testing.T) {
 func TestPlaystationStoreConnect_StubSuccess(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubPlaystationStoreClient{
-		info: &playstationstoresvc.PSNAccountInfo{OnlineID: "MyPSNName", AccountID: "123456"},
+		onlineID: "MyPSNName",
 	}
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, stub)
 	userID, token := loginNewUser(t, e, "psn-ok", false)
@@ -1192,7 +1191,7 @@ func TestSyncGetConfig_InvalidStorefront(t *testing.T) {
 func TestPlaystationStoreStatus_WithCredentials(t *testing.T) {
 	truncateAllTables(t)
 	stub := &stubPlaystationStoreClient{
-		info: &playstationstoresvc.PSNAccountInfo{OnlineID: "MyPSNName", AccountID: "123456"},
+		onlineID: "MyPSNName",
 	}
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, stub)
 	userID, token := loginNewUser(t, e, "psn-stat-cred", false)
@@ -3447,7 +3446,7 @@ func TestConnect_ClearsCredentialsErrorFlag(t *testing.T) {
 			body:       `{"npsso_token":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}`,
 			newApp: func(t *testing.T) http.Handler {
 				stub := &stubPlaystationStoreClient{
-					info: &playstationstoresvc.PSNAccountInfo{OnlineID: "MyPSN", AccountID: "123"},
+					onlineID: "MyPSN",
 				}
 				return newSyncTestApp(t, testDB, &stubSteamClient{}, stub)
 			},

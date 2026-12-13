@@ -32,12 +32,6 @@ var (
 	ErrEpicGamesStoreSignInBroken = errors.New("epic games store: sign-in broken on the server")
 )
 
-// EpicGamesStoreAccount is the Epic account a connected sign-in belongs to.
-type EpicGamesStoreAccount struct {
-	DisplayName string
-	AccountID   string
-}
-
 // EpicGamesStoreConfigured reports whether Epic can be signed in to and
 // synced: there is an Epic client and LEGENDARY_WORK_DIR is set.
 func (c *Connections) EpicGamesStoreConfigured() bool {
@@ -46,27 +40,28 @@ func (c *Connections) EpicGamesStoreConfigured() bool {
 
 // ConnectEpicGamesStore signs in to Epic through legendary with an auth code
 // and stores legendary's sign-in (user.json) as the user's Epic Games Store
-// Connection. A metadata cache from an earlier Connection is kept.
-func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCode string) (EpicGamesStoreAccount, error) {
+// Connection, and returns the account's display name. A metadata cache from
+// an earlier Connection is kept.
+func (c *Connections) ConnectEpicGamesStore(ctx context.Context, userID, authCode string) (string, error) {
 	if !c.EpicGamesStoreConfigured() {
-		return EpicGamesStoreAccount{}, ErrEpicGamesStoreNotConfigured
+		return "", ErrEpicGamesStoreNotConfigured
 	}
 	if authCode == "" {
-		return EpicGamesStoreAccount{}, ErrEpicGamesStoreAuthCodeMissing
+		return "", ErrEpicGamesStoreAuthCodeMissing
 	}
-	info, signIn, err := c.clients.Epic.Authenticate(ctx, authCode)
+	displayName, signIn, err := c.clients.Epic.Authenticate(ctx, authCode)
 	switch {
 	case errors.Is(err, epicgamesstoresvc.ErrCodeRejected):
-		return EpicGamesStoreAccount{}, reasonError{sentinel: ErrEpicGamesStoreSignInFailed, reason: err}
+		return "", reasonError{sentinel: ErrEpicGamesStoreSignInFailed, reason: err}
 	case err != nil:
-		return EpicGamesStoreAccount{}, fmt.Errorf("%w: %w", ErrEpicGamesStoreSignInBroken, err)
+		return "", fmt.Errorf("%w: %w", ErrEpicGamesStoreSignInBroken, err)
 	}
 	// Epic accepted the sign-in; storing it does not depend on the caller
 	// still waiting.
 	if err := c.Store(context.WithoutCancel(ctx), userID, "epic-games-store", signIn); err != nil {
-		return EpicGamesStoreAccount{}, err
+		return "", err
 	}
-	return EpicGamesStoreAccount{DisplayName: info.DisplayName, AccountID: info.AccountID}, nil
+	return displayName, nil
 }
 
 // DisconnectEpicGamesStore removes the user's stored Epic sign-in and

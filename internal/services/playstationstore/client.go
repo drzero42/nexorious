@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -19,13 +18,8 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/observability"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
-
-// PSNAccountInfo is the psn-local type — does NOT import the api package.
-type PSNAccountInfo struct {
-	OnlineID  string
-	AccountID string
-}
 
 // ErrInvalidNPSSOToken is returned when authentication with the NPSSO token fails.
 var ErrInvalidNPSSOToken = errors.New("invalid npsso token")
@@ -69,61 +63,37 @@ func NewClient() *Client {
 }
 
 // GetAccountInfo authenticates with PSN using the given NPSSO token and returns
-// account information for the authenticated user.
+// the authenticated user's online ID.
 // Returns ErrInvalidNPSSOToken if authentication fails.
-func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (*PSNAccountInfo, error) {
-	psnClient, err := psnsdk.NewClient(&psnsdk.Options{
-		Lang:   "en",
-		Region: "us",
-		Npsso:  npssoToken,
-	})
+func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (string, error) {
+	accessToken, err := c.Authenticate(ctx, npssoToken)
 	if err != nil {
-		return nil, fmt.Errorf("psn: failed to create client: %w", err)
+		return "", err
 	}
-
-	if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
-		// Auth failure indicates invalid/expired NPSSO token.
-		if strings.Contains(err.Error(), "authentication failed") ||
-			strings.Contains(err.Error(), "expected redirect") ||
-			strings.Contains(err.Error(), "npsso") {
-			return nil, ErrInvalidNPSSOToken
-		}
-		return nil, ErrInvalidNPSSOToken
-	}
-
 	// Fetch the authenticated user's own profile using the "me" alias supported
 	// by Sony's profile API.
-	accessToken, _ := psnClient.AccessToken()
-	if accessToken == "" {
-		return nil, fmt.Errorf("psn: access token unavailable after authentication")
-	}
 	profile, err := fetchMyProfile(ctx, accessToken)
 	if err != nil {
 		// If we can't fetch the profile, auth itself still succeeded.
-		// This can happen if the profile API changes; return an empty result.
-		return &PSNAccountInfo{}, nil
+		// This can happen if the profile API changes; return no online ID.
+		return "", nil
 	}
+	return profile.OnlineID, nil
+}
 
-	return &PSNAccountInfo{
-		OnlineID:  profile.OnlineID,
-		AccountID: profile.NpID,
-	}, nil
+// profile is the user's own Sony profile.
+type profile struct {
+	OnlineID string `json:"onlineId"`
 }
 
 // profileSelf is the shape of a Sony "me" profile response.
 type profileSelf struct {
-	Profile struct {
-		OnlineID string `json:"onlineId"`
-		NpID     string `json:"npId"`
-	} `json:"profile"`
+	Profile profile `json:"profile"`
 }
 
 // fetchMyProfile calls Sony's profile API with the "me" path alias.
-func fetchMyProfile(ctx context.Context, accessToken string) (*struct {
-	OnlineID string
-	NpID     string
-}, error) {
-	const meURL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,npId"
+func fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
+	const meURL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, meURL, nil)
 	if err != nil {
@@ -146,13 +116,7 @@ func fetchMyProfile(ctx context.Context, accessToken string) (*struct {
 		return nil, fmt.Errorf("psn: profile decode error: %w", err)
 	}
 
-	return &struct {
-		OnlineID string
-		NpID     string
-	}{
-		OnlineID: body.Profile.OnlineID,
-		NpID:     body.Profile.NpID,
-	}, nil
+	return &body.Profile, nil
 }
 
 type playHistoryResponse struct {
@@ -167,9 +131,9 @@ type playHistoryResponse struct {
 	TotalItemCount int `json:"totalItemCount"`
 }
 
-func (c *Client) fetchPlayHistory(ctx context.Context, accessToken string) (map[string]ExternalGameEntry, error) {
+func (c *Client) fetchPlayHistory(ctx context.Context, accessToken string) (map[string]storefrontadapter.ExternalGameEntry, error) {
 	const limit = 200
-	result := make(map[string]ExternalGameEntry)
+	result := make(map[string]storefrontadapter.ExternalGameEntry)
 
 	for offset := 0; ; offset += limit {
 		if err := c.limiter.Wait(ctx); err != nil {
@@ -213,7 +177,7 @@ func (c *Client) fetchPlayHistory(ctx context.Context, accessToken string) (map[
 
 			// Play history contributes playtime only; ownership / subscription
 			// classification comes entirely from the owned endpoint (issue #753).
-			result[t.TitleID] = ExternalGameEntry{
+			result[t.TitleID] = storefrontadapter.ExternalGameEntry{
 				ExternalID:    t.TitleID,
 				Title:         t.Name,
 				Platforms:     []string{rawPlatform},
@@ -247,9 +211,9 @@ type purchasedGamesResponse struct {
 
 const graphqlHash = "827a423f6a8ddca4107ac01395af2ec0eafd8396fc7fa204aaf9b7ed2eefa168"
 
-func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (map[string]ExternalGameEntry, error) {
+func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (map[string]storefrontadapter.ExternalGameEntry, error) {
 	size := c.graphqlPageSize
-	result := make(map[string]ExternalGameEntry)
+	result := make(map[string]storefrontadapter.ExternalGameEntry)
 
 	for start := 0; ; start += size {
 		if err := c.limiter.Wait(ctx); err != nil {
@@ -313,7 +277,7 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 				ownership = enum.OwnershipSubscription
 			}
 
-			result[g.TitleID] = ExternalGameEntry{
+			result[g.TitleID] = storefrontadapter.ExternalGameEntry{
 				ExternalID:      g.TitleID,
 				Title:           g.Name,
 				Platforms:       []string{rawPlatform},
@@ -333,15 +297,6 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 	return result, nil
 }
 
-// ExternalGameEntry is a normalised game entry from PSN.
-type ExternalGameEntry struct {
-	ExternalID      string
-	Title           string
-	Platforms       []string // single element per entry; PSN creates one ExternalGame per title ID
-	PlaytimeHours   float64
-	OwnershipStatus enum.OwnershipStatus
-}
-
 // applyPlaytimeToOwned returns the user's library using the owned (purchased)
 // endpoint as the single source of truth. Library membership and ownership /
 // subscription classification come entirely from owned. Play history is
@@ -349,8 +304,8 @@ type ExternalGameEntry struct {
 // play-history entry whose title is not owned is ignored entirely (no playtime,
 // no classification, not added). Owned titles that were never played keep zero
 // playtime.
-func applyPlaytimeToOwned(owned, played map[string]ExternalGameEntry) []ExternalGameEntry {
-	all := make([]ExternalGameEntry, 0, len(owned))
+func applyPlaytimeToOwned(owned, played map[string]storefrontadapter.ExternalGameEntry) []storefrontadapter.ExternalGameEntry {
+	all := make([]storefrontadapter.ExternalGameEntry, 0, len(owned))
 	for id, e := range owned {
 		if p, ok := played[id]; ok {
 			e.PlaytimeHours = p.PlaytimeHours
@@ -360,7 +315,9 @@ func applyPlaytimeToOwned(owned, played map[string]ExternalGameEntry) []External
 	return all
 }
 
-// Authenticate exchanges an NPSSO token for a PSN access token.
+// Authenticate exchanges an NPSSO token for a PSN access token: the one
+// sign-in GetAccountInfo, GetLibrary and the store-link resolver share. A
+// token PSN refuses is ErrInvalidNPSSOToken.
 func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, error) {
 	if c.authFn != nil {
 		return c.authFn(ctx, npssoToken)
@@ -370,6 +327,9 @@ func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, e
 		return "", fmt.Errorf("psn: failed to create client: %w", err)
 	}
 	if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
+		slog.WarnContext(ctx, "psn: sign-in refused",
+			logging.KeySource, "playstation-store",
+			logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
 		return "", ErrInvalidNPSSOToken
 	}
 	token, _ := psnClient.AccessToken()
@@ -445,34 +405,11 @@ func (c *Client) ResolveConceptID(ctx context.Context, accessToken, titleID stri
 // subscription classification; play history (gamelist/v2) is used only to enrich
 // playtime for titles already owned. Played-but-not-owned titles are dropped.
 // onBatch is called for each page of batchSize entries and may return an error to abort.
-func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize int, onBatch func([]ExternalGameEntry) error) error {
+func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	// ── Auth ─────────────────────────────────────────────────────────────
-	var accessToken string
-	if c.authFn != nil {
-		var err error
-		accessToken, err = c.authFn(ctx, npssoToken)
-		if err != nil {
-			return ErrInvalidNPSSOToken
-		}
-	} else {
-		psnClient, err := psnsdk.NewClient(&psnsdk.Options{
-			Lang:   "en",
-			Region: "us",
-			Npsso:  npssoToken,
-		})
-		if err != nil {
-			return fmt.Errorf("psn: failed to create client: %w", err)
-		}
-		if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
-			slog.WarnContext(ctx, "psn: auth failed",
-				logging.KeySource, "playstation-store",
-				logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
-			return ErrInvalidNPSSOToken
-		}
-		accessToken, _ = psnClient.AccessToken()
-		if accessToken == "" {
-			return fmt.Errorf("psn: access token unavailable after authentication")
-		}
+	accessToken, err := c.Authenticate(ctx, npssoToken)
+	if err != nil {
+		return err
 	}
 	slog.DebugContext(ctx, "psn: auth succeeded")
 
@@ -497,7 +434,8 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	// ── Dispatch in batches ───────────────────────────────────────────────
 	for i := 0; i < len(all); i += batchSize {
 		end := min(i+batchSize, len(all))
-		if err := onBatch(all[i:end]); err != nil {
+		// Capped, so appending to a batch cannot overwrite the next one.
+		if err := onBatch(all[i:end:end]); err != nil {
 			return err
 		}
 	}

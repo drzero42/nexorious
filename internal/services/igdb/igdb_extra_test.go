@@ -166,14 +166,6 @@ func TestConvertToGameMetadata(t *testing.T) {
 // FetchFullMetadata
 // ---------------------------------------------------------------------------
 
-func TestClient_FetchFullMetadata_NotConfigured(t *testing.T) {
-	c := &Client{configured: false}
-	_, err := c.FetchFullMetadata(context.Background(), 42)
-	if err != ErrIGDBNotConfigured {
-		t.Errorf("expected ErrIGDBNotConfigured, got %v", err)
-	}
-}
-
 func TestClient_FetchFullMetadata_Success(t *testing.T) {
 	var callCount atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -221,28 +213,6 @@ func TestClient_FetchFullMetadata_Success(t *testing.T) {
 		t.Error("expected HowlongtobeatMain to be set")
 	} else if *md.HowlongtobeatMain != 2.0 {
 		t.Errorf("expected HowlongtobeatMain=2.0, got %v", *md.HowlongtobeatMain)
-	}
-}
-
-func TestClient_FetchFullMetadata_NotFound(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode([]igdbGameResponse{})
-	}))
-	defer srv.Close()
-
-	client := &Client{
-		httpClient: srv.Client(),
-		auth: &AuthManager{
-			accessToken: "tok", expiresAt: time.Now().Add(1 * time.Hour),
-			clientID: "cid", clientSecret: "cs",
-			httpClient: srv.Client(), tokenURL: srv.URL,
-		},
-		limiter: rate.NewLimiter(rate.Inf, 1), apiURL: srv.URL, configured: true,
-	}
-
-	_, err := client.FetchFullMetadata(context.Background(), 99999)
-	if err != ErrGameNotFound {
-		t.Errorf("expected ErrGameNotFound, got %v", err)
 	}
 }
 

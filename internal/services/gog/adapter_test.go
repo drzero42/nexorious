@@ -13,7 +13,7 @@ type fakeGOGClient struct {
 	refreshResult  *TokenResponse
 	refreshErr     error
 	libraryErr     error
-	libraryEntries []ExternalGameEntry
+	libraryEntries []storefrontadapter.ExternalGameEntry
 
 	refreshCalled         bool
 	getLibraryCalled      bool
@@ -27,7 +27,7 @@ func (f *fakeGOGClient) RefreshToken(_ context.Context, refreshToken string) (*T
 	return f.refreshResult, f.refreshErr
 }
 
-func (f *fakeGOGClient) GetLibrary(_ context.Context, accessToken string, _ int, onBatch func([]ExternalGameEntry) error) error {
+func (f *fakeGOGClient) GetLibrary(_ context.Context, accessToken string, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	f.getLibraryCalled = true
 	f.getLibraryAccessToken = accessToken
 	if f.libraryErr != nil {

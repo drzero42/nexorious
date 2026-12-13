@@ -16,11 +16,11 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
-	"github.com/drzero42/nexorious/internal/services/platformresolution"
 )
 
 // GamesHandler handles /api/games endpoints.
@@ -113,7 +113,7 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 			return c.JSON(http.StatusForbidden, map[string]string{"error": "external_game not found or not owned by user"})
 		}
 
-		if ids, perErr := platformresolution.IGDBPlatformIDsForExternalGame(ctx, h.db, *req.ExternalGameID); perErr == nil {
+		if ids, perErr := externalgame.IGDBPlatformIDs(ctx, h.db, *req.ExternalGameID); perErr == nil {
 			platformIDs = ids
 		} else {
 			slog.DebugContext(ctx, "HandleSearchIGDB: platform resolution failed, falling back to unfiltered",

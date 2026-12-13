@@ -22,7 +22,6 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 	igdbsvc "github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/matching"
-	"github.com/drzero42/nexorious/internal/services/platformresolution"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/usergame"
@@ -515,7 +514,7 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 		slog.DebugContext(ctx, "igdb_match: no IGDB client configured, marking pending_review", logging.KeyJobItemID, item.ID, "title", eg.Title)
 		return w.toReview(ctx, rj, item.ID, eg.ID, nil, nil)
 	}
-	platformIDs, perErr := platformresolution.IGDBPlatformIDsForExternalGame(ctx, w.DB, eg.ID)
+	platformIDs, perErr := externalgame.IGDBPlatformIDs(ctx, w.DB, eg.ID)
 	if perErr != nil {
 		slog.DebugContext(ctx, "igdb_match: platform resolution failed, falling back to unfiltered",
 			logging.KeyJobItemID, item.ID, logging.KeyExternalGameID, eg.ID, logging.KeyErr, perErr)

@@ -22,14 +22,14 @@ import (
 )
 
 type fakePlayStationStoreClient struct {
-	info  *playstationstoresvc.PSNAccountInfo
-	err   error
-	calls int
+	onlineID string
+	err      error
+	calls    int
 }
 
-func (f *fakePlayStationStoreClient) GetAccountInfo(context.Context, string) (*playstationstoresvc.PSNAccountInfo, error) {
+func (f *fakePlayStationStoreClient) GetAccountInfo(context.Context, string) (string, error) {
 	f.calls++
-	return f.info, f.err
+	return f.onlineID, f.err
 }
 
 type fakeHumbleBundleClient struct {
@@ -122,14 +122,14 @@ func TestConnectPlayStationStore(t *testing.T) {
 	t.Run("stores the token", func(t *testing.T) {
 		truncateAllTables(t)
 		userID := seedUser(t)
-		client := &fakePlayStationStoreClient{info: &playstationstoresvc.PSNAccountInfo{OnlineID: "ana_psn", AccountID: "42"}}
+		client := &fakePlayStationStoreClient{onlineID: "ana_psn"}
 		conns := NewConnections(testDB, testEncrypter(t), Clients{PlayStationStore: client})
-		account, err := conns.ConnectPlayStationStore(ctx, userID, validNPSSO)
+		onlineID, err := conns.ConnectPlayStationStore(ctx, userID, validNPSSO)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (PlayStationStoreAccount{OnlineID: "ana_psn", AccountID: "42"}); account != want {
-			t.Errorf("account = %+v, want %+v", account, want)
+		if onlineID != "ana_psn" {
+			t.Errorf("online ID = %q, want ana_psn", onlineID)
 		}
 		if got, want := loadedAs[PlayStationStoreCredentials](t, conns, userID, "playstation-store"), (PlayStationStoreCredentials{NPSSOToken: validNPSSO, OnlineID: "ana_psn"}); got != want {
 			t.Errorf("stored %+v, want %+v", got, want)
@@ -306,12 +306,12 @@ func TestConnectEpicGamesStore(t *testing.T) {
 		truncateAllTables(t)
 		userID := seedUser(t)
 		conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
-		account, err := conns.ConnectEpicGamesStore(ctx, userID, epictest.CodeGood)
+		displayName, err := conns.ConnectEpicGamesStore(ctx, userID, epictest.CodeGood)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (EpicGamesStoreAccount{DisplayName: epicAccount.DisplayName, AccountID: epicAccount.AccountID}); account != want {
-			t.Errorf("account = %+v, want %+v", account, want)
+		if displayName != epicAccount.DisplayName {
+			t.Errorf("display name = %q, want %q", displayName, epicAccount.DisplayName)
 		}
 		snapshot := loadedAs[map[string]string](t, conns, userID, "epic-games-store")
 		if !strings.Contains(snapshot["user.json"], `"displayName":"`+epicAccount.DisplayName+`"`) {

@@ -64,14 +64,14 @@ func syncAchievements(t *testing.T, ctx context.Context, fake *fakeEpicClient) (
 
 func TestAdapterAchievements_CountsPerNamespace(t *testing.T) {
 	fake := &fakeEpicClient{
-		libraryBatches: [][]ExternalGameEntry{{
+		library: []ExternalGameEntry{
 			game("none", "ns-none", nil),
 			game("a1", "ns-a", intp(10)),
 			game("a2", "ns-a", intp(4)),
 			{ExternalID: "a3", Namespace: "ns-a", AchievementsTotal: intp(7)}, // no definitions
 			game("unplayed", "ns-u", intp(5)),
 			game("zero", "ns-z", intp(3)),
-		}},
+		},
 		unlocked: func(ns, _ string) (*int, error) {
 			switch ns {
 			case "ns-a":
@@ -104,9 +104,9 @@ func TestAdapterAchievements_CountsPerNamespace(t *testing.T) {
 }
 
 func TestAdapterAchievements_NamespaceWithoutDefinitionsNeedsNoRun(t *testing.T) {
-	fake := &fakeEpicClient{libraryBatches: [][]ExternalGameEntry{{
+	fake := &fakeEpicClient{library: []ExternalGameEntry{
 		{ExternalID: "x", Namespace: "ns-x", AchievementsTotal: intp(3)},
-	}}}
+	}}
 	got, _, err := syncAchievements(t, context.Background(), fake)
 	if err != nil || got["x"] != "-" {
 		t.Fatalf("err = %v, x = %s; want no counts", err, got["x"])
@@ -117,12 +117,12 @@ func TestAdapterAchievements_NamespaceWithoutDefinitionsNeedsNoRun(t *testing.T)
 }
 
 // library of n namespaces with one game each, g0..g(n-1).
-func runLibrary(n int) [][]ExternalGameEntry {
+func runLibrary(n int) []ExternalGameEntry {
 	var games []ExternalGameEntry
 	for i := range n {
 		games = append(games, game(fmt.Sprintf("g%d", i), fmt.Sprintf("ns%d", i), intp(5)))
 	}
-	return [][]ExternalGameEntry{games}
+	return games
 }
 
 func runsOf(events []string) int {
@@ -196,7 +196,7 @@ func TestAdapterAchievements_EndsEarly(t *testing.T) {
 				ctx, cancel = tc.ctx()
 				defer cancel()
 			}
-			fake := &fakeEpicClient{libraryBatches: runLibrary(5), unlocked: tc.unlocked}
+			fake := &fakeEpicClient{library: runLibrary(5), unlocked: tc.unlocked}
 			got, _, err := syncAchievements(t, ctx, fake)
 			if err != nil {
 				t.Fatalf("err = %v, want the sync to succeed", err)
@@ -231,7 +231,7 @@ func TestAdapterAchievements_RefusedSignInEndsTheSync(t *testing.T) {
 	for name, refusal := range refusals {
 		t.Run(name, func(t *testing.T) {
 			fake := &fakeEpicClient{
-				libraryBatches: runLibrary(4),
+				library: runLibrary(4),
 				unlocked: func(ns, _ string) (*int, error) {
 					if ns == "ns1" {
 						return nil, refusal
@@ -262,7 +262,7 @@ func TestAdapterAchievements_RefusedSignInEndsTheSync(t *testing.T) {
 func TestAdapterAchievements_TaintedRunLogsNoRunFailure(t *testing.T) {
 	lines, raw := captureLogs(t)
 	fake := &fakeEpicClient{
-		libraryBatches: runLibrary(4),
+		library: runLibrary(4),
 		unlocked: func(ns, _ string) (*int, error) {
 			if ns == "ns1" {
 				return nil, fmt.Errorf("%w: disk", errSnapshotTainted)
@@ -292,7 +292,7 @@ func TestAdapterAchievements_TaintedRunLogsNoRunFailure(t *testing.T) {
 }
 
 func TestAdapterAchievements_ShuffledOrder(t *testing.T) {
-	fake := &fakeEpicClient{configured: true, libraryBatches: runLibrary(3), captureSnapshot: refreshed()}
+	fake := &fakeEpicClient{configured: true, library: runLibrary(3), captureSnapshot: refreshed()}
 	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil).(*Adapter)
 	a.shuffle = func(n int, swap func(i, j int)) {
 		for i := range n / 2 {

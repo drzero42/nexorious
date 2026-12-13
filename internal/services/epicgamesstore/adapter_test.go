@@ -22,7 +22,7 @@ type fakeEpicClient struct {
 	getLibraryErr   error
 	captureSnapshot map[string]string
 	captureErr      error
-	libraryBatches  [][]ExternalGameEntry
+	library         []ExternalGameEntry
 
 	openErr error
 
@@ -63,17 +63,12 @@ func (f *fakeEpicClient) RestoreSnapshot(snapshot map[string]string) error {
 	return f.restoreErr
 }
 
-func (f *fakeEpicClient) GetLibrary(_ context.Context, onBatch func([]ExternalGameEntry) error) error {
+func (f *fakeEpicClient) GetLibrary(context.Context) ([]ExternalGameEntry, error) {
 	f.getLibraryCalled = true
 	if f.getLibraryErr != nil {
-		return f.getLibraryErr
+		return nil, f.getLibraryErr
 	}
-	for _, batch := range f.libraryBatches {
-		if err := onBatch(batch); err != nil {
-			return err
-		}
-	}
-	return nil
+	return f.library, nil
 }
 
 func (f *fakeEpicClient) FetchUnlocked(_ context.Context, namespace, appName string) (*int, error) {
@@ -183,8 +178,6 @@ func assertSkipLine(t *testing.T, lines []map[string]any, raw string, wantReason
 }
 
 func noBatch([]storefrontadapter.ExternalGameEntry) error { return nil }
-
-func noEntries([]ExternalGameEntry) error { return nil }
 
 func TestEpicAdapter_NotConfigured_ReturnsError(t *testing.T) {
 	fake := &fakeEpicClient{configured: false}
@@ -317,8 +310,8 @@ func TestEpicAdapter_LegendaryAuthFailure_ReturnsErrCredentials(t *testing.T) {
 func TestEpicAdapter_MapsEntriesToStorefrontFormat(t *testing.T) {
 	fake := &fakeEpicClient{
 		configured: true,
-		libraryBatches: [][]ExternalGameEntry{
-			{{ExternalID: "fortnite", Title: "Fortnite", OwnershipStatus: "owned"}},
+		library: []ExternalGameEntry{
+			{ExternalID: "fortnite", Title: "Fortnite", OwnershipStatus: "owned"},
 		},
 		captureSnapshot: map[string]string{},
 	}
@@ -350,7 +343,7 @@ func TestEpicAdapter_MapsEntriesToStorefrontFormat(t *testing.T) {
 // docs/sync.md § Epic: the adapter must re-chunk the client's single big
 // batch into chunks of ≤10 before invoking the outer onBatch.
 func TestEpicAdapter_ChunksLibraryIntoBatches(t *testing.T) {
-	// Build one client-side batch of 25 entries.
+	// A library of 25 entries.
 	big := make([]ExternalGameEntry, 25)
 	for i := range big {
 		big[i] = ExternalGameEntry{
@@ -361,7 +354,7 @@ func TestEpicAdapter_ChunksLibraryIntoBatches(t *testing.T) {
 	}
 	fake := &fakeEpicClient{
 		configured:      true,
-		libraryBatches:  [][]ExternalGameEntry{big},
+		library:         big,
 		captureSnapshot: map[string]string{},
 	}
 	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
