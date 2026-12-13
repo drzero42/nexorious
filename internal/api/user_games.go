@@ -302,7 +302,11 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	}
 	ids := make([]string, len(idRows))
 	for i, row := range idRows {
-		ids[i], _ = row["id"].(string)
+		id, ok := row["id"].(string)
+		if !ok {
+			return dbError(ctx, "list user games: query ids", fmt.Errorf("id is %T, not a string", row["id"]))
+		}
+		ids[i] = id
 	}
 
 	// Load the page's cards by id and put them in the id query's order.
