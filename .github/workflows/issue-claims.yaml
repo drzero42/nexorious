@@ -1,14 +1,15 @@
 ---
 # Issue claims (CONTRIBUTING.md#claiming-an-issue): an issue is taken when it
-# has an assignee or an open PR that closes it. The rules live in
+# has an assignee or an open PR linked to it with `Closes` or `Part of`. The rules live in
 # .github/scripts/issue-claims.mjs:
 #
 # - command:  `/assign` / `/unassign` comments claim and release an issue, so
 #             contributors without write access can assign themselves.
 #             With write access, `/assign @user` / `/unassign @user` act
 #             for someone else.
-# - expire:   daily, remind and then release claims with no open PR.
-# - check-pr: warn on a PR that closes an issue someone else has claimed.
+# - expire:   daily, remind and then release claims with no open linked PR.
+# - check-pr: note on a PR the linked issues that someone else has claimed,
+#             that aren't ready, or that nobody has claimed.
 # - test:     the rule tests, on PRs that change them.
 #
 # issue_comment, schedule and pull_request_target all run the script from the
@@ -112,7 +113,7 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
-      - name: Warn if the PR closes an issue someone else claimed
+      - name: Note linked issues that are claimed, not ready or unclaimed
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
