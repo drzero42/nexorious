@@ -42,7 +42,7 @@ func assertLimited(t *testing.T, rec *httptest.ResponseRecorder) {
 func newLoginTestEcho(t *testing.T) http.Handler {
 	t.Helper()
 	truncateAllTables(t)
-	return newTestEcho(t, testDB, testCfg()).(http.Handler)
+	return newTestEcho(t, testDB, testCfg())
 }
 
 // 20 failed logins from one address block every login from it, a correct

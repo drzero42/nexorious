@@ -20,9 +20,9 @@ func TestExportJSON_NoGames(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoPool(t, testDB, cfg)
 
-	_, token := setupTagUser(t, testDB, e, "exp-nojson")
+	_, token := loginNewUser(t, e, "exp-nojson", false)
 
-	rec := postJSONAuth(t, e, "/api/export/json", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/export/json", token, nil)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
@@ -64,7 +64,7 @@ func TestExport_Success(t *testing.T) {
 			cfg := testCfg()
 			e := newTestEchoPool(t, testDB, cfg)
 
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 
 			// Insert a game and user_game so the user has something to export.
 			ctx := context.Background()
@@ -78,7 +78,7 @@ func TestExport_Success(t *testing.T) {
 				t.Fatalf("insert user_game: %v", err)
 			}
 
-			rec := postJSONAuth(t, e, tt.endpoint, nil, token)
+			rec := sessionRequest(t, e, http.MethodPost, tt.endpoint, token, nil)
 
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
@@ -138,9 +138,9 @@ func TestDownload_NotFound(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoPool(t, testDB, cfg)
 
-	_, token := setupTagUser(t, testDB, e, "dl-notfound")
+	_, token := loginNewUser(t, e, "dl-notfound", false)
 
-	rec := getAuth(t, e, "/api/export/nonexistent-id/download", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/export/nonexistent-id/download", token)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404; body: %s", rec.Code, rec.Body)
 	}
@@ -181,10 +181,10 @@ func TestDownload_BadJobState(t *testing.T) {
 			cfg := testCfg()
 			e := newTestEchoPool(t, testDB, cfg)
 
-			userID, token := setupTagUser(t, testDB, e, tt.suffix)
+			userID, token := loginNewUser(t, e, tt.suffix, false)
 			insertJob(t, testDB, tt.jobID, userID, tt.jobType, tt.source, tt.status)
 
-			rec := getAuth(t, e, "/api/export/"+tt.jobID+"/download", token)
+			rec := sessionRequest(t, e, http.MethodGet, "/api/export/"+tt.jobID+"/download", token)
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
 			}
@@ -197,7 +197,7 @@ func TestDownload_Success(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEchoPool(t, testDB, cfg)
 
-	userID, token := setupTagUser(t, testDB, e, "dl-success")
+	userID, token := loginNewUser(t, e, "dl-success", false)
 
 	// Create a temp dir with a real JSON file.
 	dir := t.TempDir()
@@ -209,7 +209,7 @@ func TestDownload_Success(t *testing.T) {
 	now := time.Now()
 	insertCompletedExportJob(t, testDB, "dl-success-job", userID, "export", filePath, &now)
 
-	rec := getAuth(t, e, "/api/export/dl-success-job/download", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/export/dl-success-job/download", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
 	}
@@ -230,9 +230,9 @@ func TestDownload_WrongOwner(t *testing.T) {
 	now := time.Now()
 	insertCompletedExportJob(t, testDB, "dl-wrong-owner-job", userID2, "export", "/tmp/fake.json", &now)
 
-	_, token1 := setupTagUser(t, testDB, e, "dl-wrongowner")
+	_, token1 := loginNewUser(t, e, "dl-wrongowner", false)
 
-	rec := getAuth(t, e, "/api/export/dl-wrong-owner-job/download", token1)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/export/dl-wrong-owner-job/download", token1)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404; body: %s", rec.Code, rec.Body)
 	}

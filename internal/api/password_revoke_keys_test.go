@@ -6,9 +6,7 @@ import (
 )
 
 // keyWorks reports whether key still authenticates.
-func keyWorks(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, key string) bool {
+func keyWorks(t *testing.T, e http.Handler, key string) bool {
 	t.Helper()
 	rec := bearerReq(t, e, http.MethodGet, "/api/auth/me", nil, key)
 	switch rec.Code {
@@ -47,7 +45,7 @@ func TestHandleChangePassword_RevokeAPIKeys(t *testing.T) {
 			if tc.revoke != nil {
 				body["revoke_api_keys"] = tc.revoke
 			}
-			if rec := putJSONAuth(t, e, "/api/auth/change-password", body, session); rec.Code != http.StatusOK {
+			if rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", session, body); rec.Code != http.StatusOK {
 				t.Fatalf("change password: status %d: %s", rec.Code, rec.Body)
 			}
 
@@ -77,7 +75,7 @@ func TestAdminResetPassword_RevokeAPIKeys(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := newTestEcho(t, testDB, testCfg())
-			_, adminTok := setupAdminUser(t, testDB, e, "rp-rk")
+			_, adminTok := loginNewUser(t, e, "adm-rp-rk", true)
 			adminKey := createAPIKeyWithScope(t, e, adminTok, "write")
 			insertAuthTestUser(t, testDB, "u-rp-rk", "rprk", "oldpassword", true, false)
 			userKey := createAPIKeyWithScope(t, e, insertAuthTestSession(t, testDB, "u-rp-rk"), "write")
@@ -86,7 +84,7 @@ func TestAdminResetPassword_RevokeAPIKeys(t *testing.T) {
 			if tc.revoke != nil {
 				body["revoke_api_keys"] = tc.revoke
 			}
-			if rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-rk/password", body, adminTok); rec.Code != http.StatusOK {
+			if rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-rp-rk/password", adminTok, body); rec.Code != http.StatusOK {
 				t.Fatalf("reset password: status %d: %s", rec.Code, rec.Body)
 			}
 

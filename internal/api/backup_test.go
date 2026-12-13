@@ -88,9 +88,7 @@ func assertNoClientRefusal(t *testing.T, rec *httptest.ResponseRecorder, setupZo
 }
 
 // newTestEchoBackup creates an Echo instance with a real backup service.
-func newTestEchoBackup(t *testing.T, db *bun.DB, svc *backup.Service) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newTestEchoBackup(t *testing.T, db *bun.DB, svc *backup.Service) http.Handler {
 	t.Helper()
 	cfg := testCfg()
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
@@ -165,7 +163,7 @@ func TestHandleSetupRestoreFromDisk_PreV0171ShowsMessage(t *testing.T) {
 func TestHandleGetConfig_Success(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "backup-getcfg")
+	_, tok := loginNewUser(t, e, "backup-getcfg", true)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backups/config", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -191,7 +189,7 @@ func TestHandleGetConfig_Success(t *testing.T) {
 func TestHandleUpdateConfig_InvalidSchedule(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-sch")
+	_, tok := loginNewUser(t, e, "backup-ucfg-sch", true)
 
 	body, _ := json.Marshal(map[string]any{
 		"schedule":        "biweekly",
@@ -217,7 +215,7 @@ func TestHandleUpdateConfig_InvalidSchedule(t *testing.T) {
 func TestHandleUpdateConfig_InvalidScheduleDay(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-day")
+	_, tok := loginNewUser(t, e, "backup-ucfg-day", true)
 
 	body, _ := json.Marshal(map[string]any{
 		"schedule":        "weekly",
@@ -241,7 +239,7 @@ func TestHandleUpdateConfig_InvalidScheduleDay(t *testing.T) {
 func TestHandleUpdateConfig_InvalidRetentionMode(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-ret")
+	_, tok := loginNewUser(t, e, "backup-ucfg-ret", true)
 
 	body, _ := json.Marshal(map[string]any{
 		"schedule":        "daily",
@@ -265,7 +263,7 @@ func TestHandleUpdateConfig_InvalidRetentionMode(t *testing.T) {
 func TestHandleUpdateConfig_InvalidRetentionValue(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-retval")
+	_, tok := loginNewUser(t, e, "backup-ucfg-retval", true)
 
 	body, _ := json.Marshal(map[string]any{
 		"schedule":        "daily",
@@ -288,7 +286,7 @@ func TestHandleUpdateConfig_InvalidRetentionValue(t *testing.T) {
 func TestHandleUpdateConfig_InvalidCronTime(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-cron")
+	_, tok := loginNewUser(t, e, "backup-ucfg-cron", true)
 
 	body, _ := json.Marshal(map[string]any{
 		"schedule":        "weekly",
@@ -311,7 +309,7 @@ func TestHandleUpdateConfig_InvalidCronTime(t *testing.T) {
 func TestHandleUpdateConfig_Success(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
-	_, tok := setupAdminUser(t, testDB, e, "backup-ucfg-ok")
+	_, tok := loginNewUser(t, e, "backup-ucfg-ok", true)
 
 	body, _ := json.Marshal(map[string]any{
 		"schedule":        "daily",
@@ -341,7 +339,7 @@ func TestHandleListBackups_EmptyList(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-list-empty")
+	_, tok := loginNewUser(t, e, "backup-list-empty", true)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backups", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -370,7 +368,7 @@ func TestHandleDeleteBackup_NotFound(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-del-notfound")
+	_, tok := loginNewUser(t, e, "backup-del-notfound", true)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/admin/backups/nonexistent-backup", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -394,7 +392,7 @@ func TestHandleDeleteBackup_FailureDoesNotLeakCause(t *testing.T) {
 	}
 	svc := backup.NewService(testDB, "", backupDir, t.TempDir(), "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-del-fail")
+	_, tok := loginNewUser(t, e, "backup-del-fail", true)
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/admin/backups/stuck", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -423,7 +421,7 @@ func TestHandleDownloadBackup_NotFound(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-dl-notfound")
+	_, tok := loginNewUser(t, e, "backup-dl-notfound", true)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/admin/backups/nonexistent/download", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -447,7 +445,7 @@ func TestHandleRestore_MissingConfirm(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-restore-noconfirm")
+	_, tok := loginNewUser(t, e, "backup-restore-noconfirm", true)
 
 	body, _ := json.Marshal(map[string]any{"confirm": false})
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/backups/backup-123/restore", bytes.NewReader(body))
@@ -470,7 +468,7 @@ func TestHandleRestore_NoMatchingClient(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-restore-nopsql")
+	_, tok := loginNewUser(t, e, "backup-restore-nopsql", true)
 
 	body, _ := json.Marshal(map[string]any{"confirm": true})
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/backups/backup-123/restore", bytes.NewReader(body))
@@ -514,7 +512,7 @@ func TestHandleRestoreUpload_MissingFile(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-upload-nofile")
+	_, tok := loginNewUser(t, e, "backup-upload-nofile", true)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/backups/restore/upload", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -539,7 +537,7 @@ func TestHandleCreateBackup_NoMatchingClient(t *testing.T) {
 	storageDir := t.TempDir()
 	svc := backup.NewService(testDB, "", backupDir, storageDir, "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-create-nopgdump")
+	_, tok := loginNewUser(t, e, "backup-create-nopgdump", true)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/backups", nil)
 	req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
@@ -618,7 +616,7 @@ func TestHandleSetupListBackups_RejectsWhenUsersExist(t *testing.T) {
 	e := newTestEchoBackup(t, testDB, svc)
 
 	// Create one admin so the gate is closed.
-	_, _ = setupAdminUser(t, testDB, e, "setup-gate-list")
+	_, _ = loginNewUser(t, e, "setup-gate-list", true)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/setup/backups", nil)
 	rec := httptest.NewRecorder()
@@ -641,7 +639,7 @@ func TestHandleSetupRestoreFromDisk_RejectsWhenUsersExist(t *testing.T) {
 	e := newTestEchoBackup(t, testDB, svc)
 
 	// Create one admin so the gate is closed.
-	_, _ = setupAdminUser(t, testDB, e, "setup-gate-disk")
+	_, _ = loginNewUser(t, e, "setup-gate-disk", true)
 
 	body, _ := json.Marshal(map[string]string{"filename": "anything.tar.gz"})
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/restore/disk", bytes.NewReader(body))
@@ -664,7 +662,7 @@ func TestHandleSetupRestore_RejectsWhenUsersExist(t *testing.T) {
 
 	svc := backup.NewService(testDB, "", t.TempDir(), "", "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, _ = setupAdminUser(t, testDB, e, "setup-gate-upload")
+	_, _ = loginNewUser(t, e, "setup-gate-upload", true)
 
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, setupUploadRequest(t))
@@ -774,7 +772,7 @@ func TestBackupChangesRefusedWhileLocked(t *testing.T) {
 	truncateAllTables(t)
 	svc := backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0")
 	e := newTestEchoBackup(t, testDB, svc)
-	_, tok := setupAdminUser(t, testDB, e, "backup-locked")
+	_, tok := loginNewUser(t, e, "backup-locked", true)
 
 	requests := map[string]func() *http.Request{
 		"delete": func() *http.Request {
@@ -866,7 +864,7 @@ func TestRestore_DamagedArchiveStatus(t *testing.T) {
 			e := newTestEchoBackup(t, testDB, svc)
 			req := tc.req()
 			if tc.admin {
-				_, tok := setupAdminUser(t, testDB, e, "damaged-"+strings.ReplaceAll(tc.name, " ", "-"))
+				_, tok := loginNewUser(t, e, "damaged-"+strings.ReplaceAll(tc.name, " ", "-"), true)
 				req.AddCookie(&http.Cookie{Name: "session_id", Value: tok})
 			}
 			rec := httptest.NewRecorder()

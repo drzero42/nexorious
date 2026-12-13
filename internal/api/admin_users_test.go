@@ -18,44 +18,19 @@ import (
 
 // ─── Admin users test helpers ────────────────────────────────────────────────
 
-// setupAdminUser inserts an admin user, logs them in via the /api/auth/login
-// route on `handler`, and returns (userID, accessToken).
-func setupAdminUser(t *testing.T, db *bun.DB, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, suffix string) (string, string) {
-	t.Helper()
-	userID := "u-admin-" + suffix
-	username := "adm-" + suffix
-	insertAuthTestUser(t, db, userID, username, "password123", true, true)
-	token := loginAndGetToken(t, handler, username, "password123")
-	return userID, token
-}
-
-// setupRegularUser inserts a non-admin user and returns its access token.
-func setupRegularUser(t *testing.T, db *bun.DB, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, suffix string) (string, string) {
-	t.Helper()
-	userID := "u-reg-" + suffix
-	username := "reg-" + suffix
-	insertAuthTestUser(t, db, userID, username, "password123", true, false)
-	token := loginAndGetToken(t, handler, username, "password123")
-	return userID, token
-}
-
 // ─── HandleCreate tests ──────────────────────────────────────────────────────
 
 func TestAdminCreateUser_HappyPath(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-hp")
+	_, adminTok := loginNewUser(t, e, "create-hp", true)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "newbie",
 		"password": "secret123",
 		"is_admin": false,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201; body=%s", rec.Code, rec.Body)
 	}
@@ -96,13 +71,13 @@ func TestAdminCreateUser_DuplicateUsername(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-dup")
+	_, adminTok := loginNewUser(t, e, "create-dup", true)
 	insertAuthTestUser(t, testDB, "u-existing-dup", "taken", "pw123456", true, false)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "taken",
 		"password": "secret123",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -117,12 +92,12 @@ func TestAdminCreateUser_ShortUsername(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-shortuser")
+	_, adminTok := loginNewUser(t, e, "create-shortuser", true)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "ab",
 		"password": "secret123",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -137,12 +112,12 @@ func TestAdminCreateUser_EmptyUsername(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-emptyuser")
+	_, adminTok := loginNewUser(t, e, "create-emptyuser", true)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "   ",
 		"password": "secret123",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -157,12 +132,12 @@ func TestAdminCreateUser_ShortPassword(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-shortpw")
+	_, adminTok := loginNewUser(t, e, "create-shortpw", true)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "validuser",
 		"password": "12345",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -177,12 +152,12 @@ func TestAdminCreateUser_PasswordTooLong(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-longpw")
+	_, adminTok := loginNewUser(t, e, "create-longpw", true)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "validuser",
 		"password": strings.Repeat("a", auth.MaxPasswordLen+1),
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -197,12 +172,12 @@ func TestAdminCreateUser_EmptyPassword(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "create-emptypw")
+	_, adminTok := loginNewUser(t, e, "create-emptypw", true)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
 		"username": "validuser",
 		"password": "",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -229,12 +204,12 @@ func TestAdminCreateUser_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "create-nonadm")
+	_, regTok := loginNewUser(t, e, "create-nonadm", false)
 
-	rec := postJSONAuth(t, e, "/api/auth/admin/users", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", regTok, map[string]any{
 		"username": "newbie",
 		"password": "secret123",
-	}, regTok)
+	})
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403; body=%s", rec.Code, rec.Body)
 	}
@@ -246,10 +221,10 @@ func TestAdminListUsers_HappyPath(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "list-hp")
+	_, adminTok := loginNewUser(t, e, "list-hp", true)
 	insertAuthTestUser(t, testDB, "u-list-other", "bob", "pw123456", true, false)
 
-	rec := getAuth(t, e, "/api/auth/admin/users", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -271,9 +246,9 @@ func TestAdminListUsers_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "list-nonadm")
+	_, regTok := loginNewUser(t, e, "list-nonadm", false)
 
-	rec := getAuth(t, e, "/api/auth/admin/users", regTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users", regTok)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
 	}
@@ -296,10 +271,10 @@ func TestAdminGetUser_HappyPath(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "get-hp")
+	_, adminTok := loginNewUser(t, e, "get-hp", true)
 	insertAuthTestUser(t, testDB, "u-get-1", "targetuser", "pw123456", true, false)
 
-	rec := getAuth(t, e, "/api/auth/admin/users/u-get-1", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/u-get-1", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -320,9 +295,9 @@ func TestAdminGetUser_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "get-nf")
+	_, adminTok := loginNewUser(t, e, "get-nf", true)
 
-	rec := getAuth(t, e, "/api/auth/admin/users/nonexistent-id", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/nonexistent-id", adminTok)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404; body=%s", rec.Code, rec.Body)
 	}
@@ -337,9 +312,9 @@ func TestAdminGetUser_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "get-nonadm")
+	_, regTok := loginNewUser(t, e, "get-nonadm", false)
 
-	rec := getAuth(t, e, "/api/auth/admin/users/any-id", regTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/any-id", regTok)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
 	}
@@ -351,13 +326,13 @@ func TestAdminUpdateUser_ToggleAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "upd-toggle")
+	_, adminTok := loginNewUser(t, e, "upd-toggle", true)
 	insertAuthTestUser(t, testDB, "u-upd-1", "targetuser", "pw123456", true, false)
 
 	tru := true
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-upd-1", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-1", adminTok, map[string]any{
 		"is_admin": tru,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -372,12 +347,12 @@ func TestAdminUpdateUser_RenameUsername(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "upd-rename")
+	_, adminTok := loginNewUser(t, e, "upd-rename", true)
 	insertAuthTestUser(t, testDB, "u-upd-rn", "oldname", "pw123456", true, false)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-upd-rn", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-rn", adminTok, map[string]any{
 		"username": "newname",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -392,13 +367,13 @@ func TestAdminUpdateUser_DuplicateUsername(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "upd-dup")
+	_, adminTok := loginNewUser(t, e, "upd-dup", true)
 	insertAuthTestUser(t, testDB, "u-upd-a", "alice", "pw123456", true, false)
 	insertAuthTestUser(t, testDB, "u-upd-b", "bob", "pw123456", true, false)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-upd-a", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-a", adminTok, map[string]any{
 		"username": "bob",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -413,11 +388,11 @@ func TestAdminUpdateUser_DeactivateSelf_Rejected(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "upd-self-deact")
+	adminID, adminTok := loginNewUser(t, e, "upd-self-deact", true)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/"+adminID, map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/"+adminID, adminTok, map[string]any{
 		"is_active": false,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -432,11 +407,11 @@ func TestAdminUpdateUser_DemoteSelf_Rejected(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "upd-self-demote")
+	adminID, adminTok := loginNewUser(t, e, "upd-self-demote", true)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/"+adminID, map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/"+adminID, adminTok, map[string]any{
 		"is_admin": false,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -451,12 +426,12 @@ func TestAdminUpdateUser_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "upd-404")
+	_, adminTok := loginNewUser(t, e, "upd-404", true)
 
 	tru := true
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/missing-id", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/missing-id", adminTok, map[string]any{
 		"is_admin": tru,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
@@ -466,21 +441,21 @@ func TestAdminUpdateUser_DeactivateInvalidatesSessions(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "upd-deact-sess")
+	_, adminTok := loginNewUser(t, e, "upd-deact-sess", true)
 
 	insertAuthTestUser(t, testDB, "u-upd-deact", "target", "pw123456", true, false)
 	targetTok := loginAndGetToken(t, e, "target", "pw123456")
 
 	// Confirm target token works.
-	rec := getAuth(t, e, "/api/auth/me", targetTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/me", targetTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("precondition: target token should work; got %d", rec.Code)
 	}
 
 	// Admin deactivates the target user.
-	rec = putJSONAuth(t, e, "/api/auth/admin/users/u-upd-deact", map[string]any{
+	rec = sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-deact", adminTok, map[string]any{
 		"is_active": false,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("deactivate status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -497,7 +472,7 @@ func TestAdminUpdateUser_DeactivateInvalidatesSessions(t *testing.T) {
 	}
 
 	// Old token must not work any more.
-	rec = getAuth(t, e, "/api/auth/me", targetTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/auth/me", targetTok)
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("after deactivate, /me with old token status = %d, want 401", rec.Code)
 	}
@@ -507,16 +482,16 @@ func TestAdminUpdateUser_PromoteDoesNotInvalidateSessions(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "upd-promote")
+	_, adminTok := loginNewUser(t, e, "upd-promote", true)
 
 	insertAuthTestUser(t, testDB, "u-upd-promo", "promote-target", "pw123456", true, false)
 	targetTok := loginAndGetToken(t, e, "promote-target", "pw123456")
 
 	// Promote.
 	tru := true
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-upd-promo", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-promo", adminTok, map[string]any{
 		"is_admin": tru,
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("promote status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -533,7 +508,7 @@ func TestAdminUpdateUser_PromoteDoesNotInvalidateSessions(t *testing.T) {
 	}
 
 	// Session still works on an auth-protected route, and the new role is reflected.
-	rec = getAuth(t, e, "/api/auth/me", targetTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/auth/me", targetTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("after promotion, /me status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -548,12 +523,12 @@ func TestAdminUpdateUser_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "upd-nonadm")
+	_, regTok := loginNewUser(t, e, "upd-nonadm", false)
 
 	tru := true
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/any-id", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/any-id", regTok, map[string]any{
 		"is_admin": tru,
-	}, regTok)
+	})
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
 	}
@@ -565,14 +540,14 @@ func TestAdminResetPassword_HappyPath(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "rp-hp")
+	_, adminTok := loginNewUser(t, e, "rp-hp", true)
 
 	insertAuthTestUser(t, testDB, "u-rp-1", "rpuser", "oldpassword", true, false)
 	oldTok := loginAndGetToken(t, e, "rpuser", "oldpassword")
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-1/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-rp-1/password", adminTok, map[string]any{
 		"new_password": "newpassword456",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -583,7 +558,7 @@ func TestAdminResetPassword_HappyPath(t *testing.T) {
 	}
 
 	// Old session must be gone — next /me call should 401.
-	rec = getAuth(t, e, "/api/auth/me", oldTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/auth/me", oldTok)
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("after reset, /me with old token status = %d, want 401", rec.Code)
 	}
@@ -599,12 +574,12 @@ func TestAdminResetPassword_ShortPassword(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "rp-short")
+	_, adminTok := loginNewUser(t, e, "adm-rp-short", true)
 	insertAuthTestUser(t, testDB, "u-rp-short", "rpshort", "pw123456", true, false)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-short/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-rp-short/password", adminTok, map[string]any{
 		"new_password": "12345",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -619,12 +594,12 @@ func TestAdminResetPassword_PasswordTooLong(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "rp-long")
+	_, adminTok := loginNewUser(t, e, "adm-rp-long", true)
 	insertAuthTestUser(t, testDB, "u-rp-long", "rplong", "pw123456", true, false)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-long/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-rp-long/password", adminTok, map[string]any{
 		"new_password": strings.Repeat("a", auth.MaxPasswordLen+1),
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -639,12 +614,12 @@ func TestAdminResetPassword_EmptyPassword(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "rp-empty")
+	_, adminTok := loginNewUser(t, e, "adm-rp-empty", true)
 	insertAuthTestUser(t, testDB, "u-rp-empty", "rpempty", "pw123456", true, false)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-rp-empty/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-rp-empty/password", adminTok, map[string]any{
 		"new_password": "",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -659,11 +634,11 @@ func TestAdminResetPassword_UnknownUser(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "rp-nf")
+	_, adminTok := loginNewUser(t, e, "rp-nf", true)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/missing/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/missing/password", adminTok, map[string]any{
 		"new_password": "newpassword456",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
@@ -673,17 +648,17 @@ func TestAdminResetPassword_AdminResetsOwnPassword(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "rp-self")
+	adminID, adminTok := loginNewUser(t, e, "rp-self", true)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/"+adminID+"/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/"+adminID+"/password", adminTok, map[string]any{
 		"new_password": "newadminpass",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
 
 	// Admin's own session is invalidated by the reset.
-	rec = getAuth(t, e, "/api/auth/me", adminTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/auth/me", adminTok)
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("after self-reset, /me status = %d, want 401 (admin's own session wiped)", rec.Code)
 	}
@@ -693,11 +668,11 @@ func TestAdminResetPassword_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "rp-nonadm")
+	_, regTok := loginNewUser(t, e, "rp-nonadm", false)
 
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/any-id/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/any-id/password", regTok, map[string]any{
 		"new_password": "newpassword456",
-	}, regTok)
+	})
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
 	}
@@ -709,12 +684,12 @@ func TestAdminDeletionImpact_HappyPath(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "di-hp")
+	_, adminTok := loginNewUser(t, e, "di-hp", true)
 	insertAuthTestUser(t, testDB, "u-di-1", "ditarget", "pw123456", true, false)
 
 	seedDeletionImpactRows(t, testDB, "u-di-1")
 
-	rec := getAuth(t, e, "/api/auth/admin/users/u-di-1/deletion-impact", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/u-di-1/deletion-impact", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -754,9 +729,9 @@ func TestAdminDeletionImpact_Self_Rejected(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "di-self")
+	adminID, adminTok := loginNewUser(t, e, "di-self", true)
 
-	rec := getAuth(t, e, "/api/auth/admin/users/"+adminID+"/deletion-impact", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/"+adminID+"/deletion-impact", adminTok)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -771,9 +746,9 @@ func TestAdminDeletionImpact_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "di-nf")
+	_, adminTok := loginNewUser(t, e, "di-nf", true)
 
-	rec := getAuth(t, e, "/api/auth/admin/users/missing-id/deletion-impact", adminTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/missing-id/deletion-impact", adminTok)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
@@ -783,9 +758,9 @@ func TestAdminDeletionImpact_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "di-nonadm")
+	_, regTok := loginNewUser(t, e, "di-nonadm", false)
 
-	rec := getAuth(t, e, "/api/auth/admin/users/any-id/deletion-impact", regTok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/any-id/deletion-impact", regTok)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
 	}
@@ -797,10 +772,10 @@ func TestAdminDeleteUser_HappyPath(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "del-hp")
+	_, adminTok := loginNewUser(t, e, "del-hp", true)
 	insertAuthTestUser(t, testDB, "u-del-1", "deltarget", "pw123456", true, false)
 
-	rec := deleteAuth(t, e, "/api/auth/admin/users/u-del-1", adminTok)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/admin/users/u-del-1", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -826,7 +801,7 @@ func TestAdminDeleteUser_CascadesToRelatedTables(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "del-cascade")
+	_, adminTok := loginNewUser(t, e, "adm-del-cascade", true)
 	insertAuthTestUser(t, testDB, "u-del-cascade", "cascadetarget", "pw123456", true, false)
 	seedDeletionImpactRows(t, testDB, "u-del-cascade")
 
@@ -843,7 +818,7 @@ func TestAdminDeleteUser_CascadesToRelatedTables(t *testing.T) {
 		}
 	}
 
-	rec := deleteAuth(t, e, "/api/auth/admin/users/u-del-cascade", adminTok)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/admin/users/u-del-cascade", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -869,13 +844,13 @@ func TestAdminDeleteUser_CancelsTheUsersRiverJobs(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "del-river")
+	_, adminTok := loginNewUser(t, e, "adm-del-river", true)
 	insertAuthTestUser(t, testDB, "u-del-river", "rivertarget", "pw123456", true, false)
 	insertJob(t, testDB, "job-del-river", "u-del-river", "sync", "steam", "processing")
 	insertJobItem(t, testDB, "ji-del-river", "job-del-river", "u-del-river", "key-1", "Game 1", "pending")
 	riverID := insertRiverJob(t, testDB, "igdb_match", "available", "ji-del-river")
 
-	rec := deleteAuth(t, e, "/api/auth/admin/users/u-del-river", adminTok)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/admin/users/u-del-river", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -893,9 +868,9 @@ func TestAdminDeleteUser_Self_Rejected(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	adminID, adminTok := setupAdminUser(t, testDB, e, "del-self")
+	adminID, adminTok := loginNewUser(t, e, "del-self", true)
 
-	rec := deleteAuth(t, e, "/api/auth/admin/users/"+adminID, adminTok)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/admin/users/"+adminID, adminTok)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
 	}
@@ -919,9 +894,9 @@ func TestAdminDeleteUser_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "del-nf")
+	_, adminTok := loginNewUser(t, e, "del-nf", true)
 
-	rec := deleteAuth(t, e, "/api/auth/admin/users/missing", adminTok)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/admin/users/missing", adminTok)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
@@ -931,9 +906,9 @@ func TestAdminDeleteUser_RequiresAdmin(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, regTok := setupRegularUser(t, testDB, e, "del-nonadm")
+	_, regTok := loginNewUser(t, e, "del-nonadm", false)
 
-	rec := deleteAuth(t, e, "/api/auth/admin/users/any-id", regTok)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/admin/users/any-id", regTok)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
 	}
@@ -945,14 +920,14 @@ func TestAdminUsers_RouteOrdering_PasswordVsID(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	_, adminTok := setupAdminUser(t, testDB, e, "ro")
+	_, adminTok := loginNewUser(t, e, "ro", true)
 	insertAuthTestUser(t, testDB, "u-ro-1", "rotarget", "pw123456", true, false)
 
 	// PUT /:id/password must not collide with PUT /:id — it should still reset
 	// the password rather than running a partial-update.
-	rec := putJSONAuth(t, e, "/api/auth/admin/users/u-ro-1/password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-ro-1/password", adminTok, map[string]any{
 		"new_password": "freshpassword",
-	}, adminTok)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (route ordering bug?); body=%s", rec.Code, rec.Body)
 	}
@@ -963,7 +938,7 @@ func TestAdminUsers_RouteOrdering_PasswordVsID(t *testing.T) {
 	}
 
 	// GET /:id/deletion-impact must hit the deletion-impact handler, not GET /:id.
-	rec = getAuth(t, e, "/api/auth/admin/users/u-ro-1/deletion-impact", adminTok)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/auth/admin/users/u-ro-1/deletion-impact", adminTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -1062,7 +1037,7 @@ func seedDeletionImpactRows(t *testing.T, db *bun.DB, userID string) {
 	}
 
 	// user_sessions (1) — use a unique session hash so it doesn't collide with
-	// any session issued by setupAdminUser/loginAndGetToken in this test.
+	// any session issued by loginNewUser in this test.
 	if _, err := db.ExecContext(ctx,
 		`INSERT INTO user_sessions (id, user_id, session_id_hash, expires_at)
 		 VALUES (gen_random_uuid()::text, ?, ?, now() + interval '30 days')`,

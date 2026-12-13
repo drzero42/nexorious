@@ -31,8 +31,8 @@ func jobItemRow(t *testing.T, id string) (status string, owner *int64) {
 // never reopened.
 func TestRetryFailed_LifecycleKindEndedJobIs409(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "lc-retry-409")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "lc-retry-409", false)
 
 	for _, tc := range []struct{ id, jobType, source, status string }{
 		{"lc-meta-failed", "metadata_refresh", "system", "failed"},
@@ -43,14 +43,14 @@ func TestRetryFailed_LifecycleKindEndedJobIs409(t *testing.T) {
 		if tc.jobType != "export" {
 			insertJobItem(t, testDB, tc.id+"-f", tc.id, userID, "k", "G", "failed")
 		}
-		rec := postJSONAuth(t, e, "/api/jobs/"+tc.id+"/retry-failed", nil, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/"+tc.id+"/retry-failed", token, nil)
 		if rec.Code != http.StatusConflict {
 			t.Errorf("%s: expected 409, got %d: %s", tc.id, rec.Code, rec.Body.String())
 		}
 	}
 	// A completed export with no failed items: 200, nothing to retry.
 	insertJobWithCompletedAt(t, "lc-export-done", userID, "export", "csv", "completed")
-	rec := postJSONAuth(t, e, "/api/jobs/lc-export-done/retry-failed", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/lc-export-done/retry-failed", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("completed export: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -60,13 +60,13 @@ func TestRetryFailed_LifecycleKindEndedJobIs409(t *testing.T) {
 // item its own River job.
 func TestRetryFailed_LifecycleKindReopensCompletedJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "lc-retry-reopen")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "lc-retry-reopen", false)
 	insertJobWithCompletedAt(t, "lc-meta-done", userID, "metadata_refresh", "system", "completed")
 	insertJobItem(t, testDB, "lc-meta-done-f", "lc-meta-done", userID, "k1", "G", "failed")
 	insertJobItem(t, testDB, "lc-meta-done-c", "lc-meta-done", userID, "k2", "G", "completed")
 
-	rec := postJSONAuth(t, e, "/api/jobs/lc-meta-done/retry-failed", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/lc-meta-done/retry-failed", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -84,14 +84,14 @@ func TestRetryFailed_LifecycleKindReopensCompletedJob(t *testing.T) {
 // progress counts report them.
 func TestCancelJob_LifecycleKindCancelsItems(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "lc-cancel")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "lc-cancel", false)
 	insertJob(t, testDB, "lc-cancel-job", userID, "metadata_refresh", "system", "processing")
 	insertJobItem(t, testDB, "lc-cancel-i1", "lc-cancel-job", userID, "k1", "G1", "pending")
 	insertJobItem(t, testDB, "lc-cancel-i2", "lc-cancel-job", userID, "k2", "G2", "pending")
 	insertJobItem(t, testDB, "lc-cancel-i3", "lc-cancel-job", userID, "k3", "G3", "completed")
 
-	rec := postJSONAuth(t, e, "/api/jobs/lc-cancel-job/cancel", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/lc-cancel-job/cancel", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cancel: %d %s", rec.Code, rec.Body.String())
 	}
@@ -100,7 +100,7 @@ func TestCancelJob_LifecycleKindCancelsItems(t *testing.T) {
 			t.Errorf("%s = %s, want cancelled", id, s)
 		}
 	}
-	rec = getAuth(t, e, "/api/jobs/lc-cancel-job", token)
+	rec = sessionRequest(t, e, http.MethodGet, "/api/jobs/lc-cancel-job", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("get job: %d", rec.Code)
 	}
@@ -114,7 +114,7 @@ func TestCancelJob_LifecycleKindCancelsItems(t *testing.T) {
 		t.Errorf("progress = %v, want cancelled 2 of 3", resp.Progress)
 	}
 	// A second cancel finds the Job ended.
-	if rec := postJSONAuth(t, e, "/api/jobs/lc-cancel-job/cancel", nil, token); rec.Code != http.StatusConflict {
+	if rec := sessionRequest(t, e, http.MethodPost, "/api/jobs/lc-cancel-job/cancel", token, nil); rec.Code != http.StatusConflict {
 		t.Errorf("second cancel: %d", rec.Code)
 	}
 }
@@ -125,19 +125,19 @@ func TestCancelJob_LifecycleKindCancelsItems(t *testing.T) {
 // admin's Job.
 func TestRetryItem_LifecycleKindAuthorisedOnJobOwner(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	adminID, adminToken := setupAdminUser(t, testDB, e, "lc-retry-item")
-	userID, userToken := setupRegularUser(t, testDB, e, "lc-retry-item")
+	e := newTestEchoPool(t, testDB, testCfg())
+	adminID, adminToken := loginNewUser(t, e, "adm-lc-retry-item", true)
+	userID, userToken := loginNewUser(t, e, "lc-retry-item", false)
 	insertJobWithCompletedAt(t, "lc-sl-job", adminID, "store_link_refresh", "system", "completed")
 	insertJobItem(t, testDB, "lc-sl-item", "lc-sl-job", userID, "steam", "steam", "failed")
 
-	if rec := postJSONAuth(t, e, "/api/job-items/lc-sl-item/retry", nil, userToken); rec.Code != http.StatusNotFound {
+	if rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/lc-sl-item/retry", userToken, nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("item's user: expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
 	if s, _ := jobItemRow(t, "lc-sl-item"); s != "failed" {
 		t.Fatalf("refused retry changed the item: %s", s)
 	}
-	rec := postJSONAuth(t, e, "/api/job-items/lc-sl-item/retry", nil, adminToken)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/lc-sl-item/retry", adminToken, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("job owner: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -151,7 +151,7 @@ func TestRetryItem_LifecycleKindAuthorisedOnJobOwner(t *testing.T) {
 		t.Errorf("retried item queued as %q, want store_link_refresh_item", kind)
 	}
 	// Retrying an item that is not failed: 409.
-	if rec := postJSONAuth(t, e, "/api/job-items/lc-sl-item/retry", nil, adminToken); rec.Code != http.StatusConflict {
+	if rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/lc-sl-item/retry", adminToken, nil); rec.Code != http.StatusConflict {
 		t.Errorf("retry of a pending item: %d", rec.Code)
 	}
 }
@@ -161,13 +161,13 @@ func TestRetryItem_LifecycleKindAuthorisedOnJobOwner(t *testing.T) {
 // Job.
 func TestStartMaintenanceRefresh_CreatesJobWithDispatch(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	_, token := setupAdminUser(t, testDB, e, "lc-refresh")
+	e := newTestEchoPool(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "lc-refresh", true)
 
 	for _, path := range []string{"/api/games/metadata/refresh-job", "/api/games/store-links/refresh-job"} {
 		var ids []string
 		for range 2 {
-			rec := postJSONAuth(t, e, path, nil, token)
+			rec := sessionRequest(t, e, http.MethodPost, path, token, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
 			}

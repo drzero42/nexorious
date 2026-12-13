@@ -127,7 +127,7 @@ func TestUploadDeadline_SlowUploadSucceeds(t *testing.T) {
 	t.Run("import", func(t *testing.T) {
 		truncateAllTables(t)
 		e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-		_, token := setupTagUser(t, testDB, e, "deadline-import")
+		_, token := loginNewUser(t, e, "deadline-import", false)
 		srv := startDeadlineServer(t, e, testUploadTimeout)
 
 		body, contentType := multipartFile(t, []byte("title,platform\nHalf-Life,pc\n"))
@@ -193,7 +193,7 @@ func TestUploadDeadline_TooSlowUploadIsTimeout(t *testing.T) {
 			token := ""
 			if tc.auth {
 				e = newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-				_, token = setupTagUser(t, testDB, e, "deadline-timeout")
+				_, token = loginNewUser(t, e, "deadline-timeout", false)
 			} else {
 				useMatchingClient(t)
 				e = newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))

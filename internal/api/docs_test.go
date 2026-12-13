@@ -10,9 +10,9 @@ import (
 func TestGetDoc_AuthedUserGetsUserGuide(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupRegularUser(t, testDB, e, "doc-ug")
+	_, tok := loginNewUser(t, e, "doc-ug", false)
 
-	rec := getAuth(t, e, "/api/docs/user-guide", tok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/docs/user-guide", tok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -39,9 +39,9 @@ func TestGetDoc_AnonymousIsUnauthorized(t *testing.T) {
 func TestGetDoc_AdminGuideForbiddenForRegularUser(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupRegularUser(t, testDB, e, "doc-ag-reg")
+	_, tok := loginNewUser(t, e, "doc-ag-reg", false)
 
-	rec := getAuth(t, e, "/api/docs/admin-guide", tok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/docs/admin-guide", tok)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403; body=%s", rec.Code, rec.Body)
 	}
@@ -50,9 +50,9 @@ func TestGetDoc_AdminGuideForbiddenForRegularUser(t *testing.T) {
 func TestGetDoc_AdminGuideAllowedForAdmin(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupAdminUser(t, testDB, e, "doc-ag-adm")
+	_, tok := loginNewUser(t, e, "doc-ag-adm", true)
 
-	rec := getAuth(t, e, "/api/docs/admin-guide", tok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/docs/admin-guide", tok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 	}
@@ -61,9 +61,9 @@ func TestGetDoc_AdminGuideAllowedForAdmin(t *testing.T) {
 func TestGetDoc_UnknownSlugIs404(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupRegularUser(t, testDB, e, "doc-404")
+	_, tok := loginNewUser(t, e, "doc-404", false)
 
-	rec := getAuth(t, e, "/api/docs/does-not-exist", tok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/docs/does-not-exist", tok)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404; body=%s", rec.Code, rec.Body)
 	}
@@ -74,10 +74,10 @@ func TestGetDoc_UnknownSlugIs404(t *testing.T) {
 func TestGetDoc_ReferenceDocsNotServed(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupRegularUser(t, testDB, e, "doc-ref")
+	_, tok := loginNewUser(t, e, "doc-ref", false)
 
 	for _, slug := range []string{"sync", "maintenance", "import-export-format", "darkadia-import"} {
-		rec := getAuth(t, e, "/api/docs/"+slug, tok)
+		rec := sessionRequest(t, e, http.MethodGet, "/api/docs/"+slug, tok)
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("/api/docs/%s = %d, want 404; body=%s", slug, rec.Code, rec.Body)
 		}
@@ -87,9 +87,9 @@ func TestGetDoc_ReferenceDocsNotServed(t *testing.T) {
 func TestGetDoc_InvalidSlugRejected(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	_, tok := setupRegularUser(t, testDB, e, "doc-bad")
+	_, tok := loginNewUser(t, e, "doc-bad", false)
 
-	rec := getAuth(t, e, "/api/docs/..%2f..%2fgo.mod", tok)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/docs/..%2f..%2fgo.mod", tok)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("traversal slug returned %d, want 404; body=%s", rec.Code, rec.Body)
 	}

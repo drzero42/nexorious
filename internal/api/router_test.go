@@ -348,9 +348,7 @@ func TestHealth_ReportsIGDBStatusInvalidCredentials(t *testing.T) {
 // version/commit/update state, seeds a user, logs in, and returns the handler
 // plus the session token. The /api/version endpoint requires authentication
 // (issue #1108), so version tests must present a session.
-func newVersionTestEcho(t *testing.T, cfg *config.Config, version, commit string, st *updatecheck.State) (interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, string) {
+func newVersionTestEcho(t *testing.T, cfg *config.Config, version, commit string, st *updatecheck.State) (http.Handler, string) {
 	t.Helper()
 	truncateAllTables(t)
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
@@ -381,7 +379,7 @@ func TestVersionEndpoint_APIKeyBearer(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-version-key", "versionkeyuser", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-version-key")
 
-	createRec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{"name": "version-test"}, sessionID)
+	createRec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{"name": "version-test"})
 	var createResp map[string]any
 	_ = json.NewDecoder(createRec.Body).Decode(&createResp)
 	rawKey, _ := createResp["key"].(string)
@@ -406,7 +404,7 @@ func TestVersionEndpoint_APIKeyBearer(t *testing.T) {
 func TestVersionEndpoint(t *testing.T) {
 	e, token := newVersionTestEcho(t, testCfg(), "1.2.3", "abc1234", nil)
 
-	rec := getAuth(t, e, "/api/version", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/version", token)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
@@ -427,11 +425,9 @@ func TestVersionEndpoint(t *testing.T) {
 	}
 }
 
-func getVersion(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, token string) map[string]any {
+func getVersion(t *testing.T, e http.Handler, token string) map[string]any {
 	t.Helper()
-	rec := getAuth(t, e, "/api/version", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/version", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/version = %d, want 200", rec.Code)
 	}

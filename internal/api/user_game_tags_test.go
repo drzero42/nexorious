@@ -13,7 +13,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupUserGamesUser(t, testDB, e, "rtags")
+	userID, token := loginNewUser(t, e, "rtags", false)
 
 	countLinks := func(t *testing.T, ugID string) int {
 		t.Helper()
@@ -32,8 +32,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("creates links from names, auto-creating tags", func(t *testing.T) {
 		newUG(t, "ug-rt-1", "RT Game 1")
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-1/tags",
-			map[string]any{"tags": []string{"RPG", "Backlog"}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-1/tags", token, map[string]any{"tags": []string{"RPG", "Backlog"}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -51,8 +50,8 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("replace with subset removes surplus, keeps rest", func(t *testing.T) {
 		newUG(t, "ug-rt-2", "RT Game 2")
-		putJSONAuth(t, e, "/api/user-games/ug-rt-2/tags", map[string]any{"tags": []string{"A", "B", "C"}}, token)
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-2/tags", map[string]any{"tags": []string{"B"}}, token)
+		sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-2/tags", token, map[string]any{"tags": []string{"A", "B", "C"}})
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-2/tags", token, map[string]any{"tags": []string{"B"}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -63,8 +62,8 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("empty set clears all tags", func(t *testing.T) {
 		newUG(t, "ug-rt-3", "RT Game 3")
-		putJSONAuth(t, e, "/api/user-games/ug-rt-3/tags", map[string]any{"tags": []string{"X"}}, token)
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-3/tags", map[string]any{"tags": []string{}}, token)
+		sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-3/tags", token, map[string]any{"tags": []string{"X"}})
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-3/tags", token, map[string]any{"tags": []string{}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -76,7 +75,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 	t.Run("existing tag reused case-insensitively", func(t *testing.T) {
 		newUG(t, "ug-rt-4", "RT Game 4")
 		insertTag(t, testDB, "tag-existing-rt", userID, "Shooter", nil)
-		putJSONAuth(t, e, "/api/user-games/ug-rt-4/tags", map[string]any{"tags": []string{"shooter"}}, token)
+		sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-4/tags", token, map[string]any{"tags": []string{"shooter"}})
 		var tagID string
 		if err := testDB.NewSelect().Table("user_game_tags").Column("tag_id").
 			Where("user_game_id = ?", "ug-rt-4").Scan(context.Background(), &tagID); err != nil {
@@ -89,8 +88,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("duplicate names de-duped", func(t *testing.T) {
 		newUG(t, "ug-rt-5", "RT Game 5")
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-5/tags",
-			map[string]any{"tags": []string{"Dup", "dup", "DUP"}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-5/tags", token, map[string]any{"tags": []string{"Dup", "dup", "DUP"}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -101,7 +99,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("empty name rejected", func(t *testing.T) {
 		newUG(t, "ug-rt-6", "RT Game 6")
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-6/tags", map[string]any{"tags": []string{"  "}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-6/tags", token, map[string]any{"tags": []string{"  "}})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d", rec.Code)
 		}
@@ -109,8 +107,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("name over 100 chars rejected", func(t *testing.T) {
 		newUG(t, "ug-rt-7", "RT Game 7")
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-7/tags",
-			map[string]any{"tags": []string{strings.Repeat("x", 101)}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-7/tags", token, map[string]any{"tags": []string{strings.Repeat("x", 101)}})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d", rec.Code)
 		}
@@ -119,8 +116,7 @@ func TestReplaceUserGameTags(t *testing.T) {
 	// #1744: the length limit counts characters, not bytes.
 	t.Run("100 non-ASCII characters accepted", func(t *testing.T) {
 		newUG(t, "ug-rt-8", "RT Game 8")
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-8/tags",
-			map[string]any{"tags": []string{strings.Repeat("é", 100)}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-8/tags", token, map[string]any{"tags": []string{strings.Repeat("é", 100)}})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -128,25 +124,24 @@ func TestReplaceUserGameTags(t *testing.T) {
 
 	t.Run("101 non-ASCII characters rejected", func(t *testing.T) {
 		newUG(t, "ug-rt-9", "RT Game 9")
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-9/tags",
-			map[string]any{"tags": []string{strings.Repeat("é", 101)}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-9/tags", token, map[string]any{"tags": []string{strings.Repeat("é", 101)}})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d", rec.Code)
 		}
 	})
 
 	t.Run("unknown user game returns 404", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/user-games/does-not-exist/tags", map[string]any{"tags": []string{"A"}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/does-not-exist/tags", token, map[string]any{"tags": []string{"A"}})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", rec.Code)
 		}
 	})
 
 	t.Run("cannot tag another user's game", func(t *testing.T) {
-		otherID, _ := setupUserGamesUser(t, testDB, e, "rtags-other")
+		otherID, _ := loginNewUser(t, e, "rtags-other", false)
 		gameID := insertTestGame(t, testDB, "RT Game Other")
 		insertTestUserGame(t, testDB, "ug-rt-other", otherID, int(gameID))
-		rec := putJSONAuth(t, e, "/api/user-games/ug-rt-other/tags", map[string]any{"tags": []string{"A"}}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-rt-other/tags", token, map[string]any{"tags": []string{"A"}})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", rec.Code)
 		}

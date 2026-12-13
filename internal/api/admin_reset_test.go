@@ -15,9 +15,9 @@ func TestHandleAdminReset(t *testing.T) {
 	e := newTestEcho(t, testDB, cfg)
 
 	// Seed admin and two regular users.
-	adminID, adminTok := setupAdminUser(t, testDB, e, "reset")
-	user1ID, _ := setupRegularUser(t, testDB, e, "reset-u1")
-	user2ID, _ := setupRegularUser(t, testDB, e, "reset-u2")
+	adminID, adminTok := loginNewUser(t, e, "reset", true)
+	user1ID, _ := loginNewUser(t, e, "reset-u1", false)
+	user2ID, _ := loginNewUser(t, e, "reset-u2", false)
 
 	// Seed games (catalog — must survive reset).
 	g1 := insertTestGame(t, testDB, "Catalog Game 1")
@@ -101,7 +101,7 @@ func TestHandleAdminReset(t *testing.T) {
 	}
 
 	t.Run("admin can reset", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/auth/admin/reset", nil, adminTok)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/reset", adminTok, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 		}
@@ -289,7 +289,7 @@ func TestHandleAdminReset(t *testing.T) {
 	})
 
 	t.Run("idempotent on empty state", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/auth/admin/reset", nil, adminTok)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/reset", adminTok, nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
 		}
@@ -305,9 +305,9 @@ func TestHandleAdminReset(t *testing.T) {
 	t.Run("non-admin gets 403", func(t *testing.T) {
 		truncateAllTables(t)
 		e2 := newTestEcho(t, testDB, cfg)
-		_, regTok := setupRegularUser(t, testDB, e2, "reset-403")
+		_, regTok := loginNewUser(t, e2, "reset-403", false)
 
-		rec := postJSONAuth(t, e2, "/api/auth/admin/reset", nil, regTok)
+		rec := sessionRequest(t, e2, http.MethodPost, "/api/auth/admin/reset", regTok, nil)
 		if rec.Code != http.StatusForbidden {
 			t.Errorf("status = %d, want 403", rec.Code)
 		}

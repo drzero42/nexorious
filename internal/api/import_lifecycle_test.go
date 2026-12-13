@@ -30,7 +30,7 @@ func TestImportNexorious_RejectsUnusableFiles(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)
 			e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-			_, token := setupTagUser(t, testDB, e, "imp-unusable")
+			_, token := loginNewUser(t, e, "imp-unusable", false)
 			rec := postMultipartFile(t, e, "/api/import/nexorious", "export.json", []byte(tc.body), token)
 			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tc.want) {
 				t.Fatalf("status %d body %s, want 400 %q", rec.Code, rec.Body, tc.want)
@@ -47,7 +47,7 @@ func TestImportNexorious_RejectsUnusableFiles(t *testing.T) {
 func TestImportNexorious_ConcurrentUploadsCreateOneJob(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "imp-concurrent")
+	_, token := loginNewUser(t, e, "imp-concurrent", false)
 	data := validExportJSON(t, 20)
 
 	const n = 5
@@ -79,7 +79,7 @@ func TestImportNexorious_ConcurrentUploadsCreateOneJob(t *testing.T) {
 func TestImportNexorious_FailedUploadCreatesNothing(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
-	_, token := setupTagUser(t, testDB, e, "imp-partway")
+	_, token := loginNewUser(t, e, "imp-partway", false)
 	ctx := context.Background()
 	exec := func(q string) {
 		t.Helper()
@@ -108,8 +108,8 @@ func TestImportNexorious_FailedUploadCreatesNothing(t *testing.T) {
 
 func TestResolveAndSkip_Refusals(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-refusals")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-refusals", false)
 
 	insertJob(t, testDB, "job-csv", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "csv-pending", "job-csv", userID, "k1", "Pending", "pending")
@@ -128,7 +128,7 @@ func TestResolveAndSkip_Refusals(t *testing.T) {
 		{"no-such-item", http.StatusNotFound}, // not found
 	} {
 		for _, action := range []string{"resolve", "skip"} {
-			rec := postJSONAuth(t, e, fmt.Sprintf("/api/job-items/%s/%s", tc.item, action), map[string]any{"igdb_id": 9}, token)
+			rec := sessionRequest(t, e, http.MethodPost, fmt.Sprintf("/api/job-items/%s/%s", tc.item, action), token, map[string]any{"igdb_id": 9})
 			if rec.Code != tc.want {
 				t.Errorf("%s %s: status %d, want %d: %s", action, tc.item, rec.Code, tc.want, rec.Body)
 			}
@@ -140,12 +140,12 @@ func TestResolveAndSkip_Refusals(t *testing.T) {
 // from the registry is still an import with a review stage.
 func TestResolveItem_PendingWithFinalizeOwner(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-resolve-owner")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-resolve-owner", false)
 	insertJob(t, testDB, "job-old", userID, "import", "darkadia", "processing")
 	insertJobItem(t, testDB, "old-1", "job-old", userID, "k", "Old Game", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/old-1/resolve", map[string]any{"igdb_id": 7}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/old-1/resolve", token, map[string]any{"igdb_id": 7})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
@@ -157,13 +157,13 @@ func TestResolveItem_PendingWithFinalizeOwner(t *testing.T) {
 
 func TestSkipItem_LastReviewItemCompletesJob(t *testing.T) {
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB)
-	userID, token := setupTagUser(t, testDB, e, "ji-skip-last")
+	e := newTestEchoPool(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ji-skip-last", false)
 	insertJob(t, testDB, "job-last", userID, "import", "csv", "processing")
 	insertJobItem(t, testDB, "last-done", "job-last", userID, "k1", "Done", "completed")
 	insertJobItem(t, testDB, "last-review", "job-last", userID, "k2", "Review", "pending_review")
 
-	rec := postJSONAuth(t, e, "/api/job-items/last-review/skip", nil, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/job-items/last-review/skip", token, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}

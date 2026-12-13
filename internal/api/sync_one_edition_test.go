@@ -27,17 +27,17 @@ func (f *rmFixture) rematchOne(id string, igdbID int, orphan string) *httptest.R
 	if orphan != "" {
 		body["orphan_action"] = orphan
 	}
-	return postJSONAuth(f.t, f.e, "/api/sync/external-games/"+id+"/rematch"+onlyThis, body, f.token)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/external-games/"+id+"/rematch"+onlyThis, f.token, body)
 }
 
 func (f *rmFixture) skipOne(id string) *httptest.ResponseRecorder {
 	f.t.Helper()
-	return postJSONAuth(f.t, f.e, "/api/sync/ignored/"+id+onlyThis, nil, f.token)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/ignored/"+id+onlyThis, f.token, nil)
 }
 
 func (f *rmFixture) unskipOne(id string) *httptest.ResponseRecorder {
 	f.t.Helper()
-	return deleteAuth(f.t, f.e, "/api/sync/ignored/"+id+onlyThis, f.token)
+	return sessionRequest(f.t, f.e, http.MethodDelete, "/api/sync/ignored/"+id+onlyThis, f.token)
 }
 
 // match is egID's resolved IGDB id, 0 when unmatched.
@@ -424,7 +424,7 @@ type listedEdition struct {
 
 func (f *rmFixture) editions() map[string][]listedEdition {
 	f.t.Helper()
-	rec := getAuth(f.t, f.e, "/api/sync/"+rmStore+"/external-games", f.token)
+	rec := sessionRequest(f.t, f.e, http.MethodGet, "/api/sync/"+rmStore+"/external-games", f.token)
 	wantCode(f.t, rec, http.StatusOK)
 	var games []struct {
 		ID       string          `json:"id"`

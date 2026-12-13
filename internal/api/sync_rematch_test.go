@@ -28,10 +28,8 @@ import (
 const rmStore = "playstation-store"
 
 type rmFixture struct {
-	t *testing.T
-	e interface {
-		ServeHTTP(http.ResponseWriter, *http.Request)
-	}
+	t      *testing.T
+	e      http.Handler
 	userID string
 	token  string
 	seq    int // games inserted later are younger
@@ -40,8 +38,8 @@ type rmFixture struct {
 func newRM(t *testing.T, name string) *rmFixture {
 	t.Helper()
 	truncateAllTables(t)
-	e := newTestEchoWithPool(t, testDB) // every route: sync, and the jobs badge
-	userID, token := setupTagUser(t, testDB, e, name)
+	e := newTestEchoPool(t, testDB, testCfg()) // every route: sync, and the jobs badge
+	userID, token := loginNewUser(t, e, name, false)
 	return &rmFixture{t: t, e: e, userID: userID, token: token}
 }
 
@@ -131,12 +129,12 @@ func (f *rmFixture) rematch(id string, igdbID int, orphan string) *httptest.Resp
 	if orphan != "" {
 		body["orphan_action"] = orphan
 	}
-	return postJSONAuth(f.t, f.e, "/api/sync/external-games/"+id+"/rematch", body, f.token)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/external-games/"+id+"/rematch", f.token, body)
 }
 
 func (f *rmFixture) unskip(id string) *httptest.ResponseRecorder {
 	f.t.Helper()
-	return deleteAuth(f.t, f.e, "/api/sync/ignored/"+id, f.token)
+	return sessionRequest(f.t, f.e, http.MethodDelete, "/api/sync/ignored/"+id, f.token)
 }
 
 func wantCode(t *testing.T, rec *httptest.ResponseRecorder, code int) {
@@ -728,7 +726,7 @@ type listedGame struct {
 // list returns the storefront's listed games by id.
 func (f *rmFixture) list() map[string]listedGame {
 	f.t.Helper()
-	rec := getAuth(f.t, f.e, "/api/sync/"+rmStore+"/external-games", f.token)
+	rec := sessionRequest(f.t, f.e, http.MethodGet, "/api/sync/"+rmStore+"/external-games", f.token)
 	wantCode(f.t, rec, http.StatusOK)
 	var games []listedGame
 	if err := json.Unmarshal(rec.Body.Bytes(), &games); err != nil {
@@ -743,7 +741,7 @@ func (f *rmFixture) list() map[string]listedGame {
 
 func (f *rmFixture) badge() int {
 	f.t.Helper()
-	rec := getAuth(f.t, f.e, "/api/jobs/pending-review-count", f.token)
+	rec := sessionRequest(f.t, f.e, http.MethodGet, "/api/jobs/pending-review-count", f.token)
 	wantCode(f.t, rec, http.StatusOK)
 	var resp struct {
 		Count int `json:"pending_review_count"`
@@ -944,7 +942,7 @@ func TestRetryFailedExternalGames_RetriesOnlyGamesShownAsFailed(t *testing.T) {
 	f.game("sk", 0, true, "playstation-4")
 	f.item("i-sk", "j1", "sk", "failed", time.Hour)
 
-	wantCode(t, postJSONAuth(t, f.e, "/api/sync/"+rmStore+"/external-games/retry-failed", nil, f.token), http.StatusNoContent)
+	wantCode(t, sessionRequest(t, f.e, http.MethodPost, "/api/sync/"+rmStore+"/external-games/retry-failed", f.token, nil), http.StatusNoContent)
 
 	for id, want := range map[string]string{"i-eg": "pending", "i-ed": "pending", "i-old": "failed", "i-sk": "failed"} {
 		if s := f.itemStatus(id); s != want {
@@ -1010,7 +1008,7 @@ func TestListExternalGames_EntryIsTheOldestAvailableEdition(t *testing.T) {
 		IsAvailable bool     `json:"is_available"`
 		Platforms   []string `json:"platforms"`
 	}
-	rec := getAuth(t, f.e, "/api/sync/"+rmStore+"/external-games", f.token)
+	rec := sessionRequest(t, f.e, http.MethodGet, "/api/sync/"+rmStore+"/external-games", f.token)
 	wantCode(t, rec, http.StatusOK)
 	var entries []entry
 	if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
@@ -1025,7 +1023,7 @@ func TestListExternalGames_EntryIsTheOldestAvailableEdition(t *testing.T) {
 
 	// None left in the library: the oldest, unavailable.
 	f.exec(`UPDATE external_games SET is_available = false`)
-	rec = getAuth(t, f.e, "/api/sync/"+rmStore+"/external-games", f.token)
+	rec = sessionRequest(t, f.e, http.MethodGet, "/api/sync/"+rmStore+"/external-games", f.token)
 	entries = nil
 	if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
 		t.Fatal(err)

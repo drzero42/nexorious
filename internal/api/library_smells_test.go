@@ -1,51 +1,21 @@
 package api_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
-// deleteJSONAuth fires a DELETE request with a JSON body and a session cookie.
-func deleteJSONAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, body any, sessionID string) *httptest.ResponseRecorder {
-	t.Helper()
-	b, err := json.Marshal(body)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader(b))
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
-func setupSmellsUser(t *testing.T, suffix string) (string, string, interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}) {
-	t.Helper()
-	cfg := testCfg()
-	e := newTestEcho(t, testDB, cfg)
-	userID := "u-smell-" + suffix
-	insertAuthTestUser(t, testDB, userID, "smelluser-"+suffix, "pass123", true, false)
-	token := loginAndGetToken(t, e, "smelluser-"+suffix, "pass123")
-	return userID, token, e
-}
-
 func TestSmellsSummary(t *testing.T) {
 	truncateAllTables(t)
-	userID, token, e := setupSmellsUser(t, "summary")
+	e := newTestEcho(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "summary", false)
 
 	// One orphan game (no platform, not wishlisted).
 	gid := insertTestGame(t, testDB, "Orphan")
 	insertTestUserGame(t, testDB, "ug-orphan", userID, int(gid))
 
-	rec := getAuth(t, e, "/api/library/smells", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/library/smells", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -69,11 +39,12 @@ func TestSmellsSummary(t *testing.T) {
 
 func TestSmellsListAndUnknownCheck(t *testing.T) {
 	truncateAllTables(t)
-	userID, token, e := setupSmellsUser(t, "list")
+	e := newTestEcho(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "list", false)
 	gid := insertTestGame(t, testDB, "Orphan")
 	insertTestUserGame(t, testDB, "ug-orphan", userID, int(gid))
 
-	rec := getAuth(t, e, "/api/library/smells/orphan-game", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/library/smells/orphan-game", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -92,7 +63,7 @@ func TestSmellsListAndUnknownCheck(t *testing.T) {
 	}
 
 	// Unknown check → 404.
-	rec404 := getAuth(t, e, "/api/library/smells/not-a-check", token)
+	rec404 := sessionRequest(t, e, http.MethodGet, "/api/library/smells/not-a-check", token)
 	if rec404.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for unknown check, got %d", rec404.Code)
 	}
@@ -100,9 +71,9 @@ func TestSmellsListAndUnknownCheck(t *testing.T) {
 
 func TestSmellsApplyNotAutoFixable(t *testing.T) {
 	truncateAllTables(t)
-	_, token, e := setupSmellsUser(t, "apply422")
-	rec := postJSONAuth(t, e, "/api/library/smells/orphan-game/apply",
-		map[string]any{"user_game_ids": []string{"x"}}, token)
+	e := newTestEcho(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "apply422", false)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/library/smells/orphan-game/apply", token, map[string]any{"user_game_ids": []string{"x"}})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 for non-auto-fixable check, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -110,13 +81,13 @@ func TestSmellsApplyNotAutoFixable(t *testing.T) {
 
 func TestSmellsIgnoreOverCap(t *testing.T) {
 	truncateAllTables(t)
-	_, token, e := setupSmellsUser(t, "overcap")
+	e := newTestEcho(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "overcap", false)
 	ids := make([]string, 201)
 	for i := range ids {
 		ids[i] = "ug-fake"
 	}
-	rec := postJSONAuth(t, e, "/api/library/smells/wishlisted-yet-owned/ignore",
-		map[string]any{"user_game_ids": ids}, token)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/library/smells/wishlisted-yet-owned/ignore", token, map[string]any{"user_game_ids": ids})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for over-cap list, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -124,18 +95,18 @@ func TestSmellsIgnoreOverCap(t *testing.T) {
 
 func TestSmellsIgnoreRestoreAndListDismissed(t *testing.T) {
 	truncateAllTables(t)
-	userID, token, e := setupSmellsUser(t, "ignore")
+	e := newTestEcho(t, testDB, testCfg())
+	userID, token := loginNewUser(t, e, "ignore", false)
 	gid := insertTestGame(t, testDB, "Orphan")
 	insertTestUserGame(t, testDB, "ug-orphan", userID, int(gid))
 
 	// Ignore it → listing drops to 0, dismissed listing shows 1.
-	recIg := postJSONAuth(t, e, "/api/library/smells/orphan-game/ignore",
-		map[string]any{"user_game_ids": []string{"ug-orphan"}}, token)
+	recIg := sessionRequest(t, e, http.MethodPost, "/api/library/smells/orphan-game/ignore", token, map[string]any{"user_game_ids": []string{"ug-orphan"}})
 	if recIg.Code != http.StatusOK {
 		t.Fatalf("ignore: expected 200, got %d: %s", recIg.Code, recIg.Body.String())
 	}
 
-	recList := getAuth(t, e, "/api/library/smells/orphan-game", token)
+	recList := sessionRequest(t, e, http.MethodGet, "/api/library/smells/orphan-game", token)
 	var listResp struct {
 		Total int `json:"total"`
 	}
@@ -144,7 +115,7 @@ func TestSmellsIgnoreRestoreAndListDismissed(t *testing.T) {
 		t.Fatalf("expected 0 flagged after ignore, got %d", listResp.Total)
 	}
 
-	recDismissed := getAuth(t, e, "/api/library/smells/orphan-game/ignored", token)
+	recDismissed := sessionRequest(t, e, http.MethodGet, "/api/library/smells/orphan-game/ignored", token)
 	var dis struct {
 		Total int `json:"total"`
 	}
@@ -154,12 +125,11 @@ func TestSmellsIgnoreRestoreAndListDismissed(t *testing.T) {
 	}
 
 	// Restore → flagged again.
-	recRestore := deleteJSONAuth(t, e, "/api/library/smells/orphan-game/ignore",
-		map[string]any{"user_game_ids": []string{"ug-orphan"}}, token)
+	recRestore := sessionRequest(t, e, http.MethodDelete, "/api/library/smells/orphan-game/ignore", token, map[string]any{"user_game_ids": []string{"ug-orphan"}})
 	if recRestore.Code != http.StatusOK {
 		t.Fatalf("restore: expected 200, got %d: %s", recRestore.Code, recRestore.Body.String())
 	}
-	recList2 := getAuth(t, e, "/api/library/smells/orphan-game", token)
+	recList2 := sessionRequest(t, e, http.MethodGet, "/api/library/smells/orphan-game", token)
 	var l2 struct {
 		Total int `json:"total"`
 	}

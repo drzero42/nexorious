@@ -1036,7 +1036,7 @@ func TestNewNotificationSender(t *testing.T) {
 		e := api.New(testEncrypter, testCfg(), migrate.NewMigratorForTest(migrate.AppStateReady), testDB,
 			"", nil, nil, "dev", "unknown", nil, api.WithNotifySender(rec))
 
-		resp := postJSONSession(t, e, "/api/notifications/test", map[string]any{"url": "noop://x"}, session)
+		resp := sessionRequest(t, e, http.MethodPost, "/api/notifications/test", session, map[string]any{"url": "noop://x"})
 		if resp.Code != http.StatusNoContent {
 			t.Fatalf("POST /api/notifications/test = %d: %s", resp.Code, resp.Body)
 		}
@@ -1053,7 +1053,7 @@ func TestNewNotificationSender(t *testing.T) {
 		e := api.New(testEncrypter, testCfg(), migrate.NewMigratorForTest(migrate.AppStateReady), testDB,
 			"", nil, nil, "dev", "unknown", nil)
 
-		resp := postJSONSession(t, e, "/api/notifications/test", map[string]any{"url": "generic+" + srv.URL + "/hook"}, session)
+		resp := sessionRequest(t, e, http.MethodPost, "/api/notifications/test", session, map[string]any{"url": "generic+" + srv.URL + "/hook"})
 		if resp.Code != http.StatusUnprocessableEntity || !strings.Contains(resp.Body.String(), apierror.NotificationDestinationBlocked.ID()) {
 			t.Fatalf("POST /api/notifications/test to loopback = %d: %s; want 422 %s", resp.Code, resp.Body, apierror.NotificationDestinationBlocked.ID())
 		}

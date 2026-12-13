@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -13,23 +12,6 @@ import (
 )
 
 // ─── Extra HTTP helpers ───────────────────────────────────────────────────────
-
-// postJSONAuth fires a POST request with a JSON body and a session cookie.
-func postJSONAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, body any, sessionID string) *httptest.ResponseRecorder {
-	t.Helper()
-	b, err := json.Marshal(body)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(b))
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
 
 // ─── DB helpers ───────────────────────────────────────────────────────────────
 
@@ -46,29 +28,6 @@ func insertTag(t *testing.T, db *bun.DB, id, userID, name string, color *string)
 	}
 }
 
-// insertGame inserts a minimal game row with the given id.
-func insertGame(t *testing.T, db *bun.DB, id int, title string) {
-	t.Helper()
-	_, err := db.ExecContext(context.Background(),
-		`INSERT INTO games (id, title) VALUES (?, ?)`, id, title,
-	)
-	if err != nil {
-		t.Fatalf("insertGame: %v", err)
-	}
-}
-
-// insertUserGame inserts a user_game row.
-func insertUserGame(t *testing.T, db *bun.DB, id, userID string, gameID int) {
-	t.Helper()
-	_, err := db.ExecContext(context.Background(),
-		`INSERT INTO user_games (id, user_id, game_id) VALUES (?, ?, ?)`,
-		id, userID, gameID,
-	)
-	if err != nil {
-		t.Fatalf("insertUserGame: %v", err)
-	}
-}
-
 // insertUserGameTag inserts a user_game_tag row.
 func insertUserGameTag(t *testing.T, db *bun.DB, id, userGameID, tagID string) {
 	t.Helper()
@@ -81,18 +40,6 @@ func insertUserGameTag(t *testing.T, db *bun.DB, id, userGameID, tagID string) {
 	}
 }
 
-// setupTagUser inserts a user and session, logs in, and returns (userID, token).
-func setupTagUser(t *testing.T, db *bun.DB, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, suffix string) (string, string) {
-	t.Helper()
-	userID := "u-tags-" + suffix
-	username := "taguser-" + suffix
-	insertAuthTestUser(t, db, userID, username, "pass123", true, false)
-	token := loginAndGetToken(t, handler, username, "pass123")
-	return userID, token
-}
-
 // ─── TestListTags_Empty ───────────────────────────────────────────────────────
 
 func TestListTags_Empty(t *testing.T) {
@@ -100,9 +47,9 @@ func TestListTags_Empty(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	_, token := setupTagUser(t, testDB, e, "empty")
+	_, token := loginNewUser(t, e, "empty", false)
 
-	rec := getAuth(t, e, "/api/tags", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/tags", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -126,12 +73,12 @@ func TestListTags_WithTags(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	userID, token := setupTagUser(t, testDB, e, "withtags")
+	userID, token := loginNewUser(t, e, "withtags", false)
 	red := "red"
 	insertTag(t, testDB, "tag-wt-1", userID, "Zebra", &red)
 	insertTag(t, testDB, "tag-wt-2", userID, "Alpha", nil)
 
-	rec := getAuth(t, e, "/api/tags", token)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/tags", token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -165,13 +112,13 @@ func TestListTags_UserScoped(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	userID1, token1 := setupTagUser(t, testDB, e, "scoped1")
-	_, token2 := setupTagUser(t, testDB, e, "scoped2")
+	userID1, token1 := loginNewUser(t, e, "scoped1", false)
+	_, token2 := loginNewUser(t, e, "scoped2", false)
 
 	insertTag(t, testDB, "tag-scope-1", userID1, "User1Tag", nil)
 
 	// user1 sees their tag
-	rec := getAuth(t, e, "/api/tags", token1)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/tags", token1)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
@@ -184,7 +131,7 @@ func TestListTags_UserScoped(t *testing.T) {
 	}
 
 	// user2 sees empty list
-	rec2 := getAuth(t, e, "/api/tags", token2)
+	rec2 := sessionRequest(t, e, http.MethodGet, "/api/tags", token2)
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec2.Code)
 	}
@@ -203,13 +150,13 @@ func TestCreateTag(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
-	userID, token := setupTagUser(t, testDB, e, "create")
+	userID, token := loginNewUser(t, e, "create", false)
 
 	t.Run("success", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/tags", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{
 			"name":  "My Tag",
 			"color": "#ff0000",
-		}, token)
+		})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -235,9 +182,9 @@ func TestCreateTag(t *testing.T) {
 			userID,
 		)
 		// Create again with same name
-		rec := postJSONAuth(t, e, "/api/tags", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{
 			"name": "My Tag",
-		}, token)
+		})
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -253,18 +200,18 @@ func TestCreateTag(t *testing.T) {
 	})
 
 	t.Run("missing name", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/tags", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{
 			"color": "blue",
-		}, token)
+		})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("name too long", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/tags", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{
 			"name": strings.Repeat("x", 101),
-		}, token)
+		})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -272,7 +219,7 @@ func TestCreateTag(t *testing.T) {
 
 	// #1744: names are unique per user ignoring case.
 	t.Run("case variant of an existing name", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/tags", map[string]any{"name": "my tag"}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{"name": "my tag"})
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -280,11 +227,11 @@ func TestCreateTag(t *testing.T) {
 
 	// #1744: the length limit counts characters, not bytes.
 	t.Run("100 non-ASCII characters accepted, 101 rejected", func(t *testing.T) {
-		rec := postJSONAuth(t, e, "/api/tags", map[string]any{"name": strings.Repeat("å", 100)}, token)
+		rec := sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{"name": strings.Repeat("å", 100)})
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("100 characters: expected 201, got %d: %s", rec.Code, rec.Body.String())
 		}
-		rec = postJSONAuth(t, e, "/api/tags", map[string]any{"name": strings.Repeat("ø", 101)}, token)
+		rec = sessionRequest(t, e, http.MethodPost, "/api/tags", token, map[string]any{"name": strings.Repeat("ø", 101)})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("101 characters: expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -298,16 +245,16 @@ func TestUpdateTag(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	userID, token := setupTagUser(t, testDB, e, "update")
+	userID, token := loginNewUser(t, e, "update", false)
 	insertTag(t, testDB, "tag-upd-1", userID, "Original", nil)
 	insertTag(t, testDB, "tag-upd-2", userID, "Other", nil)
 
 	t.Run("success full update", func(t *testing.T) {
 		newColor := "#aabbcc"
-		rec := putJSONAuth(t, e, "/api/tags/tag-upd-1", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-upd-1", token, map[string]any{
 			"name":  "Updated",
 			"color": newColor,
-		}, token)
+		})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -324,9 +271,9 @@ func TestUpdateTag(t *testing.T) {
 	})
 
 	t.Run("partial update name only", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/tag-upd-1", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-upd-1", token, map[string]any{
 			"name": "Renamed",
-		}, token)
+		})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -340,19 +287,19 @@ func TestUpdateTag(t *testing.T) {
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/nonexistent-tag-id", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/nonexistent-tag-id", token, map[string]any{
 			"name": "Whatever",
-		}, token)
+		})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("wrong owner", func(t *testing.T) {
-		_, token2 := setupTagUser(t, testDB, e, "update-other")
-		rec := putJSONAuth(t, e, "/api/tags/tag-upd-2", map[string]any{
+		_, token2 := loginNewUser(t, e, "update-other", false)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-upd-2", token2, map[string]any{
 			"name": "Stolen",
-		}, token2)
+		})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404 (wrong owner), got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -360,9 +307,9 @@ func TestUpdateTag(t *testing.T) {
 
 	t.Run("duplicate name", func(t *testing.T) {
 		// try to rename tag-upd-1 to "Other" (tag-upd-2's name)
-		rec := putJSONAuth(t, e, "/api/tags/tag-upd-1", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-upd-1", token, map[string]any{
 			"name": "Other",
-		}, token)
+		})
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -370,14 +317,14 @@ func TestUpdateTag(t *testing.T) {
 
 	// #1744: a case variant of another tag's name is taken; of its own is not.
 	t.Run("case variant of another tag's name", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/tag-upd-1", map[string]any{"name": "OTHER"}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-upd-1", token, map[string]any{"name": "OTHER"})
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("case variant of its own name", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/tag-upd-2", map[string]any{"name": "other"}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-upd-2", token, map[string]any{"name": "other"})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -392,14 +339,14 @@ func TestUpdateTag_PresenceDetection(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	userID, token := setupTagUser(t, testDB, e, "presence")
+	userID, token := loginNewUser(t, e, "presence", false)
 	color := "#abcdef"
 	insertTag(t, testDB, "tag-pres-1", userID, "Colored", &color)
 
 	t.Run("explicit null clears color", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/tag-pres-1", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-pres-1", token, map[string]any{
 			"color": nil,
-		}, token)
+		})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -419,9 +366,9 @@ func TestUpdateTag_PresenceDetection(t *testing.T) {
 			`UPDATE tags SET color = ? WHERE id = ?`, newColor, "tag-pres-1"); err != nil {
 			t.Fatalf("seed color: %v", err)
 		}
-		rec := putJSONAuth(t, e, "/api/tags/tag-pres-1", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-pres-1", token, map[string]any{
 			"name": "Renamed",
-		}, token)
+		})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -435,16 +382,16 @@ func TestUpdateTag_PresenceDetection(t *testing.T) {
 	})
 
 	t.Run("explicit null name is rejected", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/tag-pres-1", map[string]any{
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-pres-1", token, map[string]any{
 			"name": nil,
-		}, token)
+		})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("no fields to update", func(t *testing.T) {
-		rec := putJSONAuth(t, e, "/api/tags/tag-pres-1", map[string]any{}, token)
+		rec := sessionRequest(t, e, http.MethodPut, "/api/tags/tag-pres-1", token, map[string]any{})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -458,18 +405,18 @@ func TestDeleteTag(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	userID, token := setupTagUser(t, testDB, e, "delete")
+	userID, token := loginNewUser(t, e, "delete", false)
 	insertTag(t, testDB, "tag-del-1", userID, "ToDelete", nil)
 
 	t.Run("success", func(t *testing.T) {
-		rec := deleteAuth(t, e, "/api/tags/tag-del-1", token)
+		rec := sessionRequest(t, e, http.MethodDelete, "/api/tags/tag-del-1", token)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		rec := deleteAuth(t, e, "/api/tags/nonexistent-tag-id", token)
+		rec := sessionRequest(t, e, http.MethodDelete, "/api/tags/nonexistent-tag-id", token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -481,7 +428,7 @@ func TestDeleteTag(t *testing.T) {
 		insertAuthTestUser(t, testDB, userID2, "taguser-del-other", "pass123", true, false)
 		insertTag(t, testDB, "tag-del-other", userID2, "OtherUserTag", nil)
 
-		rec := deleteAuth(t, e, "/api/tags/tag-del-other", token)
+		rec := sessionRequest(t, e, http.MethodDelete, "/api/tags/tag-del-other", token)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404 (wrong owner), got %d: %s", rec.Code, rec.Body.String())
 		}
@@ -495,11 +442,11 @@ func TestDeleteTag_CascadesUserGameTags(t *testing.T) {
 	cfg := testCfg()
 	e := newTestEcho(t, testDB, cfg)
 
-	userID, token := setupTagUser(t, testDB, e, "cascade")
+	userID, token := loginNewUser(t, e, "cascade", false)
 	insertTag(t, testDB, "tag-cas-1", userID, "CascadeTag", nil)
 
-	insertGame(t, testDB, 999001, "Test Game")
-	insertUserGame(t, testDB, "ug-cas-1", userID, 999001)
+	insertTestGameWithID(t, testDB, 999001, "Test Game")
+	insertTestUserGame(t, testDB, "ug-cas-1", userID, 999001)
 	insertUserGameTag(t, testDB, "ugt-cas-1", "ug-cas-1", "tag-cas-1")
 
 	// Verify the user_game_tag exists before deletion.
@@ -513,7 +460,7 @@ func TestDeleteTag_CascadesUserGameTags(t *testing.T) {
 		t.Fatalf("expected user_game_tag to exist before deletion, count=%d", count)
 	}
 
-	rec := deleteAuth(t, e, "/api/tags/tag-cas-1", token)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/tags/tag-cas-1", token)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}

@@ -22,13 +22,13 @@ import (
 func TestPlatformHandlers_ErrorShape(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
-	userID, token := setupUserGamesUser(t, testDB, e, "err-shape")
+	userID, token := loginNewUser(t, e, "err-shape", false)
 	gameID := insertTestGame(t, testDB, "Error Shape Game")
 	insertTestUserGame(t, testDB, "ug-err-shape", userID, int(gameID))
 
-	rec := postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/user-games/ug-err-shape/platforms", token, map[string]any{
 		"platform": "pc-windows", "storefront": "steam",
-	}, token)
+	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create platform: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -50,15 +50,17 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		wantMsg    string
 	}{
 		{
-			name:       "list: unknown user game",
-			send:       func() *httptest.ResponseRecorder { return getAuth(t, e, "/api/user-games/ug-missing/platforms", token) },
+			name: "list: unknown user game",
+			send: func() *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodGet, "/api/user-games/ug-missing/platforms", token)
+			},
 			wantStatus: http.StatusNotFound,
 			wantMsg:    "user game not found",
 		},
 		{
 			name: "create: invalid body",
 			send: func() *httptest.ResponseRecorder {
-				return postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", badBody, token)
+				return sessionRequest(t, e, http.MethodPost, "/api/user-games/ug-err-shape/platforms", token, badBody)
 			},
 			wantStatus: http.StatusBadRequest,
 			wantMsg:    "invalid request body",
@@ -66,7 +68,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "create: unknown platform",
 			send: func() *httptest.ResponseRecorder {
-				return postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", map[string]any{"platform": "no-such-platform"}, token)
+				return sessionRequest(t, e, http.MethodPost, "/api/user-games/ug-err-shape/platforms", token, map[string]any{"platform": "no-such-platform"})
 			},
 			wantStatus: http.StatusUnprocessableEntity,
 			wantMsg:    `invalid platform "no-such-platform": not a known platform slug`,
@@ -74,7 +76,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "create: unknown storefront",
 			send: func() *httptest.ResponseRecorder {
-				return postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", map[string]any{"platform": "pc-windows", "storefront": "no-such-store"}, token)
+				return sessionRequest(t, e, http.MethodPost, "/api/user-games/ug-err-shape/platforms", token, map[string]any{"platform": "pc-windows", "storefront": "no-such-store"})
 			},
 			wantStatus: http.StatusUnprocessableEntity,
 			wantMsg:    `invalid storefront "no-such-store": not a known storefront slug`,
@@ -82,7 +84,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "create: invalid acquired_date",
 			send: func() *httptest.ResponseRecorder {
-				return postJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms", map[string]any{"platform": "pc-windows", "acquired_date": "yesterday"}, token)
+				return sessionRequest(t, e, http.MethodPost, "/api/user-games/ug-err-shape/platforms", token, map[string]any{"platform": "pc-windows", "acquired_date": "yesterday"})
 			},
 			wantStatus: http.StatusBadRequest,
 			wantMsg:    `invalid acquired_date "yesterday" (want YYYY-MM-DD)`,
@@ -90,7 +92,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "update: unknown user game",
 			send: func() *httptest.ResponseRecorder {
-				return putJSONAuth(t, e, "/api/user-games/ug-missing/platforms/"+created.ID, map[string]any{}, token)
+				return sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-missing/platforms/"+created.ID, token, map[string]any{})
 			},
 			wantStatus: http.StatusNotFound,
 			wantMsg:    "user game not found",
@@ -98,21 +100,23 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "update: unknown platform id",
 			send: func() *httptest.ResponseRecorder {
-				return putJSONAuth(t, e, "/api/user-games/ug-err-shape/platforms/no-such-id", map[string]any{}, token)
+				return sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-err-shape/platforms/no-such-id", token, map[string]any{})
 			},
 			wantStatus: http.StatusNotFound,
 			wantMsg:    "platform not found",
 		},
 		{
-			name:       "update: invalid body",
-			send:       func() *httptest.ResponseRecorder { return putJSONAuth(t, e, platformURL, badBody, token) },
+			name: "update: invalid body",
+			send: func() *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodPut, platformURL, token, badBody)
+			},
 			wantStatus: http.StatusBadRequest,
 			wantMsg:    "invalid request body",
 		},
 		{
 			name: "update: unknown platform",
 			send: func() *httptest.ResponseRecorder {
-				return putJSONAuth(t, e, platformURL, map[string]any{"platform": "no-such-platform"}, token)
+				return sessionRequest(t, e, http.MethodPut, platformURL, token, map[string]any{"platform": "no-such-platform"})
 			},
 			wantStatus: http.StatusUnprocessableEntity,
 			wantMsg:    `invalid platform "no-such-platform": not a known platform slug`,
@@ -120,7 +124,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "update: unknown storefront",
 			send: func() *httptest.ResponseRecorder {
-				return putJSONAuth(t, e, platformURL, map[string]any{"storefront": "no-such-store"}, token)
+				return sessionRequest(t, e, http.MethodPut, platformURL, token, map[string]any{"storefront": "no-such-store"})
 			},
 			wantStatus: http.StatusUnprocessableEntity,
 			wantMsg:    `invalid storefront "no-such-store": not a known storefront slug`,
@@ -128,7 +132,7 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 		{
 			name: "update: invalid acquired_date",
 			send: func() *httptest.ResponseRecorder {
-				return putJSONAuth(t, e, platformURL, map[string]any{"acquired_date": "yesterday"}, token)
+				return sessionRequest(t, e, http.MethodPut, platformURL, token, map[string]any{"acquired_date": "yesterday"})
 			},
 			wantStatus: http.StatusBadRequest,
 			wantMsg:    `invalid acquired_date "yesterday" (want YYYY-MM-DD)`,

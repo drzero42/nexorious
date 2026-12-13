@@ -60,9 +60,7 @@ func insertAuthTestSession(t *testing.T, db *bun.DB, userID string) string {
 }
 
 // newTestEcho returns an Echo instance wired with a real db and a ready migrator.
-func newTestEcho(t *testing.T, db *bun.DB, cfg *config.Config) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newTestEcho(t *testing.T, db *bun.DB, cfg *config.Config) http.Handler {
 	t.Helper()
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
 	return api.New(testEncrypter, cfg, m, db, "", nil, nil, "dev", "unknown", nil)
@@ -71,9 +69,7 @@ func newTestEcho(t *testing.T, db *bun.DB, cfg *config.Config) interface {
 // newTestEchoPool returns an Echo instance wired with a real db, ready
 // migrator, and a real River client backed by the shared test container so
 // handler tests exercise production-realistic enqueue paths.
-func newTestEchoPool(t *testing.T, db *bun.DB, cfg *config.Config) interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-} {
+func newTestEchoPool(t *testing.T, db *bun.DB, cfg *config.Config) http.Handler {
 	t.Helper()
 	m := migrate.NewMigratorForTest(migrate.AppStateReady)
 	rc := testdb.RiverClient(t, testConnStr)
@@ -90,9 +86,7 @@ func testCfg() *config.Config {
 }
 
 // postJSON fires a POST request with a JSON body and returns the recorder.
-func postJSON(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, body any) *httptest.ResponseRecorder {
+func postJSON(t *testing.T, handler http.Handler, path string, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -100,27 +94,6 @@ func postJSON(t *testing.T, handler interface {
 	}
 	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(b))
 	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
-// postJSONSession fires a POST request with a JSON body and a session cookie.
-func postJSONSession(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, body any, sessionID string) *httptest.ResponseRecorder {
-	t.Helper()
-	var bodyReader io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal: %v", err)
-		}
-		bodyReader = bytes.NewReader(b)
-	}
-	req := httptest.NewRequest(http.MethodPost, path, bodyReader)
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
@@ -261,7 +234,7 @@ func TestHandleLogout_Valid(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-020", "ivan", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-020")
 
-	rec := postJSONSession(t, e, "/api/auth/logout", nil, sessionID)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/logout", sessionID)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
@@ -351,10 +324,10 @@ func TestHandleChangePassword_Success(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-cp-001", "pwduser", "oldpass123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-cp-001")
 
-	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", sessionID, map[string]any{
 		"current_password": "oldpass123",
 		"new_password":     "newpass456",
-	}, sessionID)
+	})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
@@ -375,10 +348,10 @@ func TestHandleChangePassword_WrongCurrentPassword(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-cp-002", "pwduser2", "oldpass123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-cp-002")
 
-	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", sessionID, map[string]any{
 		"current_password": "wrongpass",
 		"new_password":     "newpass456",
-	}, sessionID)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
 	}
@@ -390,10 +363,10 @@ func TestHandleChangePassword_SamePassword(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-cp-003", "pwduser3", "samepass1", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-cp-003")
 
-	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", sessionID, map[string]any{
 		"current_password": "samepass1",
 		"new_password":     "samepass1",
-	}, sessionID)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
 	}
@@ -405,10 +378,10 @@ func TestHandleChangePassword_TooShort(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-cp-004", "pwduser4", "oldpass123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-cp-004")
 
-	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", sessionID, map[string]any{
 		"current_password": "oldpass123",
 		"new_password":     "short",
-	}, sessionID)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
 	}
@@ -424,10 +397,10 @@ func TestHandleChangePassword_TooLong(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-cp-005", "pwduser5", "oldpass123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-cp-005")
 
-	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", sessionID, map[string]any{
 		"current_password": "oldpass123",
 		"new_password":     strings.Repeat("a", auth.MaxPasswordLen+1),
-	}, sessionID)
+	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400: %s", rec.Code, rec.Body)
 	}
@@ -462,10 +435,10 @@ func TestHandleChangePassword_InvalidatesOtherSessions(t *testing.T) {
 	currentSession := insertAuthTestSession(t, testDB, "user-cp-005")
 	_ = insertAuthTestSession(t, testDB, "user-cp-005")
 
-	rec := putJSONAuth(t, e, "/api/auth/change-password", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/change-password", currentSession, map[string]any{
 		"current_password": "oldpass123",
 		"new_password":     "newpass456",
-	}, currentSession)
+	})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
@@ -490,7 +463,7 @@ func TestHandleCheckUsername_Available(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "existinguser", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := getAuth(t, e, "/api/auth/username/check/newname", sessionID)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/username/check/newname", sessionID)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
@@ -519,7 +492,7 @@ func TestHandleCheckUsername_Taken(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "takenname", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := getAuth(t, e, "/api/auth/username/check/takenname", sessionID)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/username/check/takenname", sessionID)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
@@ -544,7 +517,7 @@ func TestHandleCheckUsername_TooShort(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "someuser", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := getAuth(t, e, "/api/auth/username/check/ab", sessionID)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/username/check/ab", sessionID)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
@@ -561,9 +534,9 @@ func TestHandleChangeUsername_Success(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "oldname", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := putJSONAuth(t, e, "/api/auth/username", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
 		"new_username": "newname",
-	}, sessionID)
+	})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
@@ -589,9 +562,9 @@ func TestHandleChangeUsername_SameAsCurrent(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "samename", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := putJSONAuth(t, e, "/api/auth/username", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
 		"new_username": "samename",
-	}, sessionID)
+	})
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
@@ -607,9 +580,9 @@ func TestHandleChangeUsername_AlreadyTaken(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-chusr-004", "othername", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := putJSONAuth(t, e, "/api/auth/username", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
 		"new_username": "othername",
-	}, sessionID)
+	})
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
@@ -624,9 +597,9 @@ func TestHandleChangeUsername_TooShort(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "validname", "password123", true, false)
 	sessionID := insertAuthTestSession(t, testDB, userID)
 
-	rec := putJSONAuth(t, e, "/api/auth/username", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
 		"new_username": "ab",
-	}, sessionID)
+	})
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
@@ -635,45 +608,39 @@ func TestHandleChangeUsername_TooShort(t *testing.T) {
 
 // ─── Session management test helpers ──────────────────────────────────────────
 
-// getAuth fires a GET request with a session cookie.
-func getAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, sessionID string) *httptest.ResponseRecorder {
+// sessionRequest sends method to path with the session cookie token. An
+// optional body is sent as JSON: a json.RawMessage as is, anything else
+// marshalled.
+func sessionRequest(t *testing.T, handler http.Handler, method, path, token string, body ...any) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
-// putJSONAuth fires a PUT request with a JSON body and a session cookie.
-func putJSONAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, body any, sessionID string) *httptest.ResponseRecorder {
-	t.Helper()
-	b, err := json.Marshal(body)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
+	var bodyReader io.Reader
+	if len(body) > 0 {
+		raw, ok := body[0].(json.RawMessage)
+		if !ok {
+			var err error
+			if raw, err = json.Marshal(body[0]); err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+		}
+		bodyReader = bytes.NewReader(raw)
 	}
-	req := httptest.NewRequest(http.MethodPut, path, bytes.NewReader(b))
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+	req := httptest.NewRequest(method, path, bodyReader)
+	if bodyReader != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.AddCookie(&http.Cookie{Name: "session_id", Value: token})
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
 }
 
-// deleteAuth fires a DELETE request with a session cookie.
-func deleteAuth(t *testing.T, handler interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, path string, sessionID string) *httptest.ResponseRecorder {
+// loginNewUser inserts an active user named name (id "u-"+name, password
+// "pass123"), logs them in through handler and returns (userID, token).
+func loginNewUser(t *testing.T, handler http.Handler, name string, isAdmin bool) (string, string) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodDelete, path, nil)
-	req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
+	userID := "u-" + name
+	insertAuthTestUser(t, testDB, userID, name, "pass123", true, isAdmin)
+	return userID, loginAndGetToken(t, handler, name, "pass123")
 }
 
 // ─── Session management tests ─────────────────────────────────────────────
@@ -685,7 +652,7 @@ func TestHandleListSessions_ReturnsSessions(t *testing.T) {
 	sessionID := insertAuthTestSession(t, testDB, "user-sess-001")
 	_ = insertAuthTestSession(t, testDB, "user-sess-001")
 
-	rec := getAuth(t, e, "/api/auth/sessions", sessionID)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/sessions", sessionID)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
 	}
@@ -721,7 +688,7 @@ func TestHandleRevokeSession_DeletesSession(t *testing.T) {
 		auth.HashToken(otherSession),
 	).Scan(&otherID)
 
-	rec := deleteAuth(t, e, "/api/auth/sessions/"+otherID, sessionID)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/sessions/"+otherID, sessionID)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204; body: %s", rec.Code, rec.Body)
 	}
@@ -749,7 +716,7 @@ func TestHandleRevokeSession_OtherUserForbidden(t *testing.T) {
 		auth.HashToken(theirSession),
 	).Scan(&theirID)
 
-	rec := deleteAuth(t, e, "/api/auth/sessions/"+theirID, mySession)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/sessions/"+theirID, mySession)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404 (other user's session)", rec.Code)
 	}
@@ -763,7 +730,7 @@ func TestHandleRevokeAllOtherSessions(t *testing.T) {
 	_ = insertAuthTestSession(t, testDB, "user-sess-010")
 	_ = insertAuthTestSession(t, testDB, "user-sess-010")
 
-	rec := deleteAuth(t, e, "/api/auth/sessions", currentSession)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/sessions", currentSession)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204; body: %s", rec.Code, rec.Body)
 	}
@@ -798,7 +765,7 @@ func TestHandleCreateAPIKey_BodyErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := postJSONSession(t, e, "/api/auth/api-keys", tt.body, sessionID)
+			rec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, tt.body)
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
 			}
@@ -813,9 +780,9 @@ func TestHandleCreateAPIKey_ReturnsRawKey(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-key-001", "keyuser", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-key-001")
 
-	rec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{
 		"name": "my-cli-key",
-	}, sessionID)
+	})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
@@ -849,9 +816,9 @@ func TestHandleListAPIKeys_HidesRawKey(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-key-002", "keyuser2", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-key-002")
 
-	postJSONSession(t, e, "/api/auth/api-keys", map[string]any{"name": "test-key"}, sessionID)
+	sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{"name": "test-key"})
 
-	rec := getAuth(t, e, "/api/auth/api-keys", sessionID)
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/api-keys", sessionID)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
 	}
@@ -877,12 +844,12 @@ func TestHandleRevokeAPIKey(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-key-003", "keyuser3", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-key-003")
 
-	createRec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{"name": "revoke-me"}, sessionID)
+	createRec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{"name": "revoke-me"})
 	var createResp map[string]any
 	_ = json.NewDecoder(createRec.Body).Decode(&createResp)
 	keyID, _ := createResp["id"].(string)
 
-	rec := deleteAuth(t, e, "/api/auth/api-keys/"+keyID, sessionID)
+	rec := sessionRequest(t, e, http.MethodDelete, "/api/auth/api-keys/"+keyID, sessionID)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204; body: %s", rec.Code, rec.Body)
 	}
@@ -902,7 +869,7 @@ func TestAPIKeyAuth_BearerToken(t *testing.T) {
 	insertAuthTestUser(t, testDB, "user-key-010", "keyuser10", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "user-key-010")
 
-	createRec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{"name": "bearer-test"}, sessionID)
+	createRec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{"name": "bearer-test"})
 	var createResp map[string]any
 	_ = json.NewDecoder(createRec.Body).Decode(&createResp)
 	rawKey, _ := createResp["key"].(string)
@@ -921,14 +888,12 @@ func TestAPIKeyAuth_BearerToken(t *testing.T) {
 
 // createAPIKeyWithScope creates a key with the given scope via the real
 // endpoint and returns the raw key value.
-func createAPIKeyWithScope(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, sessionID, scope string) string {
+func createAPIKeyWithScope(t *testing.T, e http.Handler, sessionID, scope string) string {
 	t.Helper()
-	rec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{
 		"name":   "key-" + scope,
 		"scopes": scope,
-	}, sessionID)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("create %s key: status = %d; body: %s", scope, rec.Code, rec.Body)
 	}
@@ -945,9 +910,7 @@ func createAPIKeyWithScope(t *testing.T, e interface {
 
 // bearerReq fires a request authenticated with a Bearer API key and an optional
 // JSON body, returning the recorder.
-func bearerReq(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, method, path string, body any, key string) *httptest.ResponseRecorder {
+func bearerReq(t *testing.T, e http.Handler, method, path string, body any, key string) *httptest.ResponseRecorder {
 	t.Helper()
 	var r io.Reader
 	if body != nil {
@@ -1021,7 +984,7 @@ func TestAPIKeyScope_DefaultScopeIsWrite(t *testing.T) {
 	insertAuthTestUser(t, testDB, "scope-u4", "scopeu4", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "scope-u4")
 	// Omit "scopes" entirely → server defaults to "write".
-	rec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{"name": "default-key"}, sessionID)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{"name": "default-key"})
 	var resp map[string]any
 	_ = json.NewDecoder(rec.Body).Decode(&resp)
 	key, _ := resp["key"].(string)
@@ -1077,7 +1040,7 @@ func TestAPIKeyScope_SessionCookieImpliesWrite(t *testing.T) {
 	insertAuthTestUser(t, testDB, "scope-u7", "scopeu7", "pw", true, false)
 	sessionID := insertAuthTestSession(t, testDB, "scope-u7")
 
-	rec := postJSONSession(t, e, "/api/tags", map[string]any{"name": "session-write"}, sessionID)
+	rec := sessionRequest(t, e, http.MethodPost, "/api/tags", sessionID, map[string]any{"name": "session-write"})
 	if rec.Code == http.StatusForbidden {
 		t.Fatalf("session cookie POST /api/tags: got 403, want success; body: %s", rec.Body)
 	}
@@ -1129,14 +1092,12 @@ func TestAPIKeyScope_NonAdminKeyBlockedOnAdminGet(t *testing.T) {
 
 // createAPIKeyWithScopeAndID is createAPIKeyWithScope that also returns the
 // key's server-side id.
-func createAPIKeyWithScopeAndID(t *testing.T, e interface {
-	ServeHTTP(http.ResponseWriter, *http.Request)
-}, sessionID, scope string) (id, key string) {
+func createAPIKeyWithScopeAndID(t *testing.T, e http.Handler, sessionID, scope string) (id, key string) {
 	t.Helper()
-	rec := postJSONSession(t, e, "/api/auth/api-keys", map[string]any{
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]any{
 		"name":   "key-" + scope,
 		"scopes": scope,
-	}, sessionID)
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("create %s key: status = %d; body: %s", scope, rec.Code, rec.Body)
 	}

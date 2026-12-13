@@ -46,7 +46,7 @@ func completedSyncWithFailedItem(t *testing.T, f *rmFixture, lc *joblifecycle.Mo
 
 func (f *rmFixture) retryStorefront() *httptest.ResponseRecorder {
 	f.t.Helper()
-	return postJSONAuth(f.t, f.e, "/api/sync/"+rmStore+"/external-games/retry-failed", nil, f.token)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/"+rmStore+"/external-games/retry-failed", f.token, nil)
 }
 
 // Storefront retry retries a failed item of a completed Job (reopening it)
@@ -106,7 +106,7 @@ func TestStorefrontRetry_AnotherSyncActive(t *testing.T) {
 		t.Errorf("old job: want completed, got %s", s)
 	}
 
-	wantCode(t, postJSONAuth(t, f.e, "/api/jobs/"+oldJob+"/retry-failed", nil, f.token), http.StatusConflict)
+	wantCode(t, sessionRequest(t, f.e, http.MethodPost, "/api/jobs/"+oldJob+"/retry-failed", f.token, nil), http.StatusConflict)
 	if s := f.itemStatus(item); s != "failed" {
 		t.Errorf("item after job retry: want failed, got %s", s)
 	}
@@ -114,7 +114,7 @@ func TestStorefrontRetry_AnotherSyncActive(t *testing.T) {
 
 func (f *rmFixture) skip(id string) *httptest.ResponseRecorder {
 	f.t.Helper()
-	return postJSONAuth(f.t, f.e, "/api/sync/ignored/"+id, nil, f.token)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/ignored/"+id, f.token, nil)
 }
 
 // A Skip that finds no open item of the game in an active Job sets only
@@ -245,7 +245,7 @@ func TestResetSyncData_DuringASync(t *testing.T) {
 	job := newSyncJob(t, lc, f.userID, rmStore)
 	job.add(t, f.userID, "eg")
 
-	wantCode(t, deleteAuth(t, f.e, "/api/sync/"+rmStore+"/data", f.token), http.StatusNoContent)
+	wantCode(t, sessionRequest(t, f.e, http.MethodDelete, "/api/sync/"+rmStore+"/data", f.token), http.StatusNoContent)
 
 	if s := f.str(`SELECT status FROM jobs WHERE id = ?`, job.ID); s != "cancelled" {
 		t.Errorf("job: want cancelled, got %s", s)
