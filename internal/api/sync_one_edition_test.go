@@ -1,6 +1,6 @@
 package api_test
 
-// A decision on one edition alone: Rematch, Skip and Unskip with
+// A decision on one edition alone: Match, Skip and Unskip with
 // only_this_edition=true (#1452).
 
 import (
@@ -21,13 +21,13 @@ import (
 
 const onlyThis = "?only_this_edition=true"
 
-func (f *rmFixture) rematchOne(id string, igdbID int, orphan string) *httptest.ResponseRecorder {
+func (f *rmFixture) matchOne(id string, igdbID int, orphan string) *httptest.ResponseRecorder {
 	f.t.Helper()
 	body := map[string]any{"igdb_id": igdbID}
 	if orphan != "" {
 		body["orphan_action"] = orphan
 	}
-	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/external-games/"+id+"/rematch"+onlyThis, f.token, body)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/external-games/"+id+"/match"+onlyThis, f.token, body)
 }
 
 func (f *rmFixture) skipOne(id string) *httptest.ResponseRecorder {
@@ -78,7 +78,7 @@ func wantOrphanConflict(t *testing.T, rec *httptest.ResponseRecorder) {
 	}
 }
 
-// ── Rematch ───────────────────────────────────────────────────────────────────
+// ── Match ─────────────────────────────────────────────────────────────────────
 
 // Each edition on its own platform, both on one library game.
 func (f *rmFixture) twoPlatformSet() {
@@ -91,11 +91,11 @@ func (f *rmFixture) twoPlatformSet() {
 // Rematching the non-representative edition alone gives two entries and two
 // library games, with no orphan question while the other edition holds the
 // old library game; the representative is not changed.
-func TestRematchOne_TwoEntriesTwoLibraryGames(t *testing.T) {
-	f := newRM(t, "one-rematch")
+func TestMatchOne_TwoEntriesTwoLibraryGames(t *testing.T) {
+	f := newRM(t, "one-match")
 	f.twoPlatformSet()
 
-	wantCode(t, f.rematchOne("ed", 200, ""), http.StatusNoContent)
+	wantCode(t, f.matchOne("ed", 200, ""), http.StatusNoContent)
 
 	if m := f.match("eg"); m != 100 {
 		t.Errorf("representative's match: want 100, got %d", m)
@@ -115,8 +115,8 @@ func TestRematchOne_TwoEntriesTwoLibraryGames(t *testing.T) {
 
 	// It holds: a later Rematch of the one does not move the other, and the
 	// old library game, now linked to eg alone, is an orphan.
-	wantOrphanConflict(t, f.rematch("eg", 300, ""))
-	wantCode(t, f.rematch("eg", 300, "keep"), http.StatusNoContent)
+	wantOrphanConflict(t, f.postMatch("eg", 300, ""))
+	wantCode(t, f.postMatch("eg", 300, "keep"), http.StatusNoContent)
 	if m := f.match("ed"); m != 200 {
 		t.Errorf("the other edition moved: match %d", m)
 	}
@@ -124,12 +124,12 @@ func TestRematchOne_TwoEntriesTwoLibraryGames(t *testing.T) {
 
 // With the staying edition on another platform, it has its own link on the
 // library game: no orphan question, whichever edition leaves.
-func TestRematchOne_StayingEditionOnAnotherPlatform_NoOrphanQuestion(t *testing.T) {
+func TestMatchOne_StayingEditionOnAnotherPlatform_NoOrphanQuestion(t *testing.T) {
 	for _, leaving := range []string{"eg", "ed"} {
 		t.Run(leaving, func(t *testing.T) {
 			f := newRM(t, "one-other-platform")
 			f.twoPlatformSet()
-			wantCode(t, f.rematchOne(leaving, 200, ""), http.StatusNoContent)
+			wantCode(t, f.matchOne(leaving, 200, ""), http.StatusNoContent)
 			if n := f.count(`SELECT COUNT(*) FROM user_games WHERE id = 'ug'`); n != 1 {
 				t.Error("the staying library game is gone")
 			}
@@ -140,7 +140,7 @@ func TestRematchOne_StayingEditionOnAnotherPlatform_NoOrphanQuestion(t *testing.
 // Rematching one edition back onto the other's game gives one entry again,
 // and the next Rematch through either id moves both. The library game it was
 // on alone is then an orphan.
-func TestRematchOne_BackOntoTheOthersGame_JoinsTheSetAgain(t *testing.T) {
+func TestMatchOne_BackOntoTheOthersGame_JoinsTheSetAgain(t *testing.T) {
 	for _, tc := range []struct {
 		action    string
 		userGames int
@@ -148,10 +148,10 @@ func TestRematchOne_BackOntoTheOthersGame_JoinsTheSetAgain(t *testing.T) {
 		t.Run(tc.action, func(t *testing.T) {
 			f := newRM(t, "one-rejoin")
 			f.twoPlatformSet()
-			wantCode(t, f.rematchOne("ed", 200, ""), http.StatusNoContent)
+			wantCode(t, f.matchOne("ed", 200, ""), http.StatusNoContent)
 
-			wantOrphanConflict(t, f.rematchOne("ed", 100, ""))
-			wantCode(t, f.rematchOne("ed", 100, tc.action), http.StatusNoContent)
+			wantOrphanConflict(t, f.matchOne("ed", 100, ""))
+			wantCode(t, f.matchOne("ed", 100, tc.action), http.StatusNoContent)
 			if l := f.list(); len(l) != 1 {
 				t.Errorf("entries: want 1, got %+v", l)
 			}
@@ -159,7 +159,7 @@ func TestRematchOne_BackOntoTheOthersGame_JoinsTheSetAgain(t *testing.T) {
 				t.Errorf("user games: want %d, got %d", tc.userGames, n)
 			}
 
-			wantCode(t, f.rematch("ed", 300, "keep"), http.StatusNoContent)
+			wantCode(t, f.postMatch("ed", 300, "keep"), http.StatusNoContent)
 			if f.match("eg") != 300 || f.match("ed") != 300 {
 				t.Errorf("matches after a set Rematch: eg %d, ed %d; want 300", f.match("eg"), f.match("ed"))
 			}
@@ -167,9 +167,9 @@ func TestRematchOne_BackOntoTheOthersGame_JoinsTheSetAgain(t *testing.T) {
 	}
 }
 
-// Both editions in review: rematching one alone completes only its item; the
+// Both editions in review: matching one alone completes only its item; the
 // other stays its own entry, the badge counts it, and the Job waits for it.
-func TestRematchOne_BothInReview_CompletesOnlyItsItem(t *testing.T) {
+func TestMatchOne_BothInReview_CompletesOnlyItsItem(t *testing.T) {
 	f := newRM(t, "one-review")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
@@ -177,7 +177,7 @@ func TestRematchOne_BothInReview_CompletesOnlyItsItem(t *testing.T) {
 	f.item("ji", "job", "eg", "pending_review", 0)
 	f.item("ji-ed", "job", "ed", "pending_review", 0)
 
-	wantCode(t, f.rematchOne("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.matchOne("eg", 200, ""), http.StatusNoContent)
 
 	if s := f.itemStatus("ji"); s != "completed" {
 		t.Errorf("own item: want completed, got %s", s)
@@ -206,12 +206,12 @@ func (f *rmFixture) sharedLinkSet(skipped bool, stayingPlatform string) {
 // The leaving edition held the shared link: the staying edition takes it over,
 // with its dates and hours, and its library game survives with no orphan
 // question.
-func TestRematchOne_LeavingHeldTheSharedLink_StayingTakesItOver(t *testing.T) {
+func TestMatchOne_LeavingHeldTheSharedLink_StayingTakesItOver(t *testing.T) {
 	f := newRM(t, "one-shared")
 	f.sharedLinkSet(false, "playstation-4")
 	f.exec(`UPDATE user_game_platforms SET created_at = '2020-01-02', acquired_date = '2020-01-03', hours_played = 42 WHERE id = 'ug-playstation-4'`)
 
-	wantCode(t, f.rematchOne("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.matchOne("eg", 200, ""), http.StatusNoContent)
 
 	if h := f.holder("ug", "playstation-4"); h != "ed" {
 		t.Errorf("shared link holder: want ed, got %q", h)
@@ -230,7 +230,7 @@ func TestRematchOne_LeavingHeldTheSharedLink_StayingTakesItOver(t *testing.T) {
 
 // The leaving edition held the link and no staying edition can take it: the
 // orphan question is asked.
-func TestRematchOne_NoStayingEditionCanTakeTheLink_AsksTheOrphanQuestion(t *testing.T) {
+func TestMatchOne_NoStayingEditionCanTakeTheLink_AsksTheOrphanQuestion(t *testing.T) {
 	cases := []struct {
 		name            string
 		skipped         bool
@@ -243,7 +243,7 @@ func TestRematchOne_NoStayingEditionCanTakeTheLink_AsksTheOrphanQuestion(t *test
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRM(t, "one-no-taker")
 			f.sharedLinkSet(tc.skipped, tc.stayingPlatform)
-			wantOrphanConflict(t, f.rematchOne("eg", 200, ""))
+			wantOrphanConflict(t, f.matchOne("eg", 200, ""))
 			if h := f.holder("ug", "playstation-4"); h != "eg" {
 				t.Errorf("refused rematch changed the link: holder %q", h)
 			}
@@ -252,13 +252,13 @@ func TestRematchOne_NoStayingEditionCanTakeTheLink_AsksTheOrphanQuestion(t *test
 }
 
 // On an entry of one edition the option changes nothing.
-func TestRematchOne_SingleEdition_SameAsTheSet(t *testing.T) {
+func TestMatchOne_SingleEdition_SameAsTheSet(t *testing.T) {
 	f := newRM(t, "one-single")
 	f.game("eg", 100, false, "playstation-4")
 	f.link("ug", 100, "eg", "playstation-4")
 
-	wantOrphanConflict(t, f.rematchOne("eg", 200, ""))
-	wantCode(t, f.rematchOne("eg", 200, "remove"), http.StatusNoContent)
+	wantOrphanConflict(t, f.matchOne("eg", 200, ""))
+	wantCode(t, f.matchOne("eg", 200, "remove"), http.StatusNoContent)
 	if f.match("eg") != 200 || f.userGames() != 1 {
 		t.Errorf("match %d, user games %d; want 200 and 1", f.match("eg"), f.userGames())
 	}
@@ -336,7 +336,7 @@ func TestSkipOne_HeldTheSharedLink_StayingTakesItOver(t *testing.T) {
 	if g := f.list()["ed"]; !g.HasUserGame {
 		t.Error("the staying entry shows no library game")
 	}
-	wantOrphanConflict(t, f.rematch("ed", 200, ""))
+	wantOrphanConflict(t, f.postMatch("ed", 200, ""))
 
 	wantCode(t, f.unskipOne("eg"), http.StatusNoContent)
 	if l := f.list(); len(l) != 1 {
@@ -469,13 +469,13 @@ func TestListExternalGames_Editions(t *testing.T) {
 
 // ── Concurrency ───────────────────────────────────────────────────────────────
 
-// A Skip of one edition racing a Skip, an Unskip or a Rematch of the set does
+// A Skip of one edition racing a Skip, an Unskip or a Match of the set does
 // not deadlock.
 func TestSkipOne_RacingASetDecision_NoDeadlock(t *testing.T) {
 	ops := map[string]func(f *rmFixture) *httptest.ResponseRecorder{
-		"skip":    func(f *rmFixture) *httptest.ResponseRecorder { return f.skip("eg") },
-		"unskip":  func(f *rmFixture) *httptest.ResponseRecorder { return f.unskip("eg") },
-		"rematch": func(f *rmFixture) *httptest.ResponseRecorder { return f.rematch("eg", 200, "keep") },
+		"skip":   func(f *rmFixture) *httptest.ResponseRecorder { return f.skip("eg") },
+		"unskip": func(f *rmFixture) *httptest.ResponseRecorder { return f.unskip("eg") },
+		"match":  func(f *rmFixture) *httptest.ResponseRecorder { return f.postMatch("eg", 200, "keep") },
 	}
 	for name, op := range ops {
 		t.Run(name, func(t *testing.T) {
@@ -502,17 +502,17 @@ func TestSkipOne_RacingASetDecision_NoDeadlock(t *testing.T) {
 // A Rematch of one edition racing a Rematch of the set through another id
 // does not deadlock and ends as either order would: the two orders end the
 // same here.
-func TestRematchOne_RacingASetRematch_EndsAsOneOrder(t *testing.T) {
+func TestMatchOne_RacingASetRematch_EndsAsOneOrder(t *testing.T) {
 	for range 10 {
-		f := newRM(t, "one-rematch-race")
+		f := newRM(t, "one-match-race")
 		f.twoPlatformSet()
 		f.igdbGame(200)
 		f.igdbGame(300)
 		var wg sync.WaitGroup
 		recs := make([]*httptest.ResponseRecorder, 2)
 		wg.Add(2)
-		go func() { defer wg.Done(); recs[0] = f.rematchOne("ed", 200, "keep") }()
-		go func() { defer wg.Done(); recs[1] = f.rematch("eg", 300, "keep") }()
+		go func() { defer wg.Done(); recs[0] = f.matchOne("ed", 200, "keep") }()
+		go func() { defer wg.Done(); recs[1] = f.postMatch("eg", 300, "keep") }()
 		wg.Wait()
 		both := true
 		for _, rec := range recs {

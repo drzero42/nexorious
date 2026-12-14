@@ -43,10 +43,10 @@ func TestListExternalGames(t *testing.T) {
 	}
 }
 
-func TestRematchExternalGame(t *testing.T) {
+func TestMatchExternalGame(t *testing.T) {
 	var receivedBodies []map[string]any
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/sync/external-games/eg-42/rematch", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/sync/external-games/eg-42/match", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			t.Errorf("method = %s, want POST", r.Method)
 		}
@@ -60,8 +60,8 @@ func TestRematchExternalGame(t *testing.T) {
 	c := New(srv.URL)
 
 	// without orphan_action: body must have igdb_id but NOT orphan_action
-	if err := c.RematchExternalGame(t.Context(), "k", "eg-42", 1234, "", false); err != nil {
-		t.Fatalf("RematchExternalGame (no orphan): %v", err)
+	if err := c.MatchExternalGame(t.Context(), "k", "eg-42", 1234, "", false); err != nil {
+		t.Fatalf("MatchExternalGame (no orphan): %v", err)
 	}
 	if len(receivedBodies) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(receivedBodies))
@@ -75,8 +75,8 @@ func TestRematchExternalGame(t *testing.T) {
 	}
 
 	// with orphan_action: body must have both
-	if err := c.RematchExternalGame(t.Context(), "k", "eg-42", 5678, "remove", false); err != nil {
-		t.Fatalf("RematchExternalGame (with orphan): %v", err)
+	if err := c.MatchExternalGame(t.Context(), "k", "eg-42", 5678, "remove", false); err != nil {
+		t.Fatalf("MatchExternalGame (with orphan): %v", err)
 	}
 	if len(receivedBodies) != 2 {
 		t.Fatalf("expected 2 requests, got %d", len(receivedBodies))

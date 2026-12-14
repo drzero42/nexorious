@@ -1514,7 +1514,7 @@ func TestListExternalGames_StoreURL(t *testing.T) {
 	}
 }
 
-// ─── TestRematchExternalGame ──────────────────────────────────────────────────
+// ─── TestMatchExternalGame ────────────────────────────────────────────────────
 
 func insertUserGameAndPlatform(t *testing.T, db *bun.DB, ugID, userID, gameIDInt, ugpID, externalGameID string) {
 	t.Helper()
@@ -1541,31 +1541,52 @@ func insertUserGameAndPlatform(t *testing.T, db *bun.DB, ugID, userID, gameIDInt
 	}
 }
 
-func TestRematchExternalGame_NotFound(t *testing.T) {
+func TestMatchExternalGame_NotFound(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	_, token := loginNewUser(t, e, "rm-404", false)
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/nonexistent/rematch", token, map[string]any{"igdb_id": 1234})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/nonexistent/match", token, map[string]any{"igdb_id": 1234})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", rec.Code)
 	}
 }
 
-func TestRematchExternalGame_OtherUsersGame(t *testing.T) {
+// The route was renamed from …/rematch to …/match (#1861) with no alias: the
+// old path is not routed, even for the user's own game.
+func TestMatchExternalGame_OldRematchPathNotRouted(t *testing.T) {
+	truncateAllTables(t)
+	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := loginNewUser(t, e, "rm-old-path", false)
+	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-old", UserID: userID, Storefront: "steam", ExternalID: "42", Title: "Some Game"})
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-old/rematch", token, map[string]any{"igdb_id": 1234})
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for the old path, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resolved *int
+	if err := testDB.NewRaw(`SELECT resolved_igdb_id FROM external_games WHERE id = 'eg-rm-old'`).Scan(context.Background(), &resolved); err != nil {
+		t.Fatalf("read match: %v", err)
+	}
+	if resolved != nil {
+		t.Errorf("old path set the match to %d", *resolved)
+	}
+}
+
+func TestMatchExternalGame_OtherUsersGame(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userA, _ := loginNewUser(t, e, "rm-userA", false)
 	_, tokenB := loginNewUser(t, e, "rm-userB", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-a", UserID: userA, Storefront: "steam", ExternalID: "42", Title: "Some Game"})
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-a/rematch", tokenB, map[string]any{"igdb_id": 1234})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-a/match", tokenB, map[string]any{"igdb_id": 1234})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for other user's game, got %d", rec.Code)
 	}
 }
 
-func TestRematchExternalGame_OrphanRequiresAction(t *testing.T) {
+func TestMatchExternalGame_OrphanRequiresAction(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "rm-orphan", false)
@@ -1573,26 +1594,26 @@ func TestRematchExternalGame_OrphanRequiresAction(t *testing.T) {
 	// Link to a user_game that has only this one platform
 	insertUserGameAndPlatform(t, testDB, "ug-rm-1", userID, "1111", "ugp-rm-1", "eg-rm-1")
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-1/rematch", token, map[string]any{"igdb_id": 9999})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-1/match", token, map[string]any{"igdb_id": 9999})
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 when orphan_action missing, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
-func TestRematchExternalGame_KeepOrphan(t *testing.T) {
+func TestMatchExternalGame_KeepOrphan(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "rm-keep", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-2", UserID: userID, Storefront: "steam", ExternalID: "2", Title: "Game Two"})
 	insertUserGameAndPlatform(t, testDB, "ug-rm-2", userID, "2222", "ugp-rm-2", "eg-rm-2")
-	// Insert a recent sync job so HandleRematchExternalGame can create a job_item attached to it
+	// Insert a recent sync job so HandleMatchExternalGame can create a job_item attached to it
 	insertJob(t, testDB, "job-rm-keep", userID, "sync", "steam", "pending")
 
 	// Insert the target games row so FK is satisfied
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (8888, 'New IGDB Game', now(), now()) ON CONFLICT DO NOTHING`)
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-2/rematch", token, map[string]any{"igdb_id": 8888, "orphan_action": "keep"})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-2/match", token, map[string]any{"igdb_id": 8888, "orphan_action": "keep"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1617,19 +1638,19 @@ func TestRematchExternalGame_KeepOrphan(t *testing.T) {
 	}
 }
 
-func TestRematchExternalGame_RemoveOrphan(t *testing.T) {
+func TestMatchExternalGame_RemoveOrphan(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "rm-remove", false)
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-rm-3", UserID: userID, Storefront: "steam", ExternalID: "3", Title: "Game Three"})
 	insertUserGameAndPlatform(t, testDB, "ug-rm-3", userID, "3333", "ugp-rm-3", "eg-rm-3")
-	// Insert a recent sync job so HandleRematchExternalGame can create a job_item attached to it
+	// Insert a recent sync job so HandleMatchExternalGame can create a job_item attached to it
 	insertJob(t, testDB, "job-rm-remove", userID, "sync", "steam", "pending")
 
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (7777, 'Another Game', now(), now()) ON CONFLICT DO NOTHING`)
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-3/rematch", token, map[string]any{"igdb_id": 7777, "orphan_action": "remove"})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-rm-3/match", token, map[string]any{"igdb_id": 7777, "orphan_action": "remove"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1641,8 +1662,8 @@ func TestRematchExternalGame_RemoveOrphan(t *testing.T) {
 	}
 }
 
-func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
-	// Rematching a game gives its editions the match too. A game with the same
+func TestMatchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
+	// Matching a game gives its editions the match too. A game with the same
 	// title of another user is not an edition and must NOT be affected.
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
@@ -1665,7 +1686,7 @@ func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
 	// User B: unrelated game with same title — must NOT be touched.
 	egtest.Insert(t, testDB, egtest.Game{ID: "eg-fk-other", UserID: userB, Storefront: "playstation-store", ExternalID: "CUSA200", Title: "Spider-Man"})
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-fk-a/rematch", tokenA, map[string]any{"igdb_id": 4242})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-fk-a/match", tokenA, map[string]any{"igdb_id": 4242})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1690,7 +1711,7 @@ func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
 		t.Errorf("other user's game must not be resolved, got %v", *otherResolved)
 	}
 
-	// The other edition's open item: the rematch writes that edition and
+	// The other edition's open item: the Match writes that edition and
 	// completes the item itself, queueing no worker (#1338).
 	var editionStatus string
 	if err := testDB.NewRaw(`SELECT status FROM job_items WHERE id = 'ji-fk-b'`).Scan(ctx, &editionStatus); err != nil {
@@ -1708,12 +1729,12 @@ func TestRematchExternalGame_ActsOnTheUsersEditionsOnly(t *testing.T) {
 	}
 }
 
-// TestRematchExternalGame_MultiPlatformOrphanRemove reproduces the bug where
+// TestMatchExternalGame_MultiPlatformOrphanRemove reproduces the bug where
 // a Steam game with both Windows and Linux platform rows only had one UGP
 // deleted (LIMIT 1), leaving the user_game alive despite orphan_action=remove.
 // The backend otherCount also disagreed with the frontend's count because it
 // used id != ugpID instead of external_game_id IS DISTINCT FROM eg.id.
-func TestRematchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
+func TestMatchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "rm-mp-orphan", false)
@@ -1741,7 +1762,7 @@ func TestRematchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
 	_, _ = testDB.ExecContext(context.Background(),
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (2222, 'Another World', now(), now()) ON CONFLICT DO NOTHING`)
 
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-mp-1/rematch", token, map[string]any{"igdb_id": 2222, "orphan_action": "remove"})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-mp-1/match", token, map[string]any{"igdb_id": 2222, "orphan_action": "remove"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1771,10 +1792,10 @@ func TestRematchExternalGame_MultiPlatformOrphanRemove(t *testing.T) {
 	}
 }
 
-// TestRematchExternalGame_EditionAlreadyMatchedWrong: rematching one edition
+// TestMatchExternalGame_EditionAlreadyMatchedWrong: rematching one edition
 // of a game must not leave the other editions on the wrong match (an old bug:
 // the lookup of the other editions filtered resolved_igdb_id IS NULL).
-func TestRematchExternalGame_EditionAlreadyMatchedWrong(t *testing.T) {
+func TestMatchExternalGame_EditionAlreadyMatchedWrong(t *testing.T) {
 	truncateAllTables(t)
 	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
 	userID, token := loginNewUser(t, e, "rm-sib-wrong", false)
@@ -1808,7 +1829,7 @@ func TestRematchExternalGame_EditionAlreadyMatchedWrong(t *testing.T) {
 		`INSERT INTO games (id, title, last_updated, created_at) VALUES (2222, 'Another World', now(), now()) ON CONFLICT DO NOTHING`)
 
 	// Rematch the Windows entry to the correct game.
-	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-aw-win/rematch", token, map[string]any{"igdb_id": 2222})
+	rec := sessionRequest(t, e, http.MethodPost, "/api/sync/external-games/eg-aw-win/match", token, map[string]any{"igdb_id": 2222})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}

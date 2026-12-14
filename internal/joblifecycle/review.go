@@ -69,7 +69,7 @@ type Review struct {
 	MatchConfidence *float64
 	// Divert, when set, runs first in the transaction. When it returns args,
 	// the item is handed to that next stage instead of Pending review (the
-	// work was done meanwhile, for instance a sync game matched by a rematch).
+	// work was done meanwhile, for instance a sync game the user matched).
 	Divert func(ctx context.Context, tx bun.Tx) (river.JobArgs, error)
 }
 

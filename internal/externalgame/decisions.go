@@ -15,7 +15,7 @@ import (
 	"github.com/drzero42/nexorious/internal/usergame"
 )
 
-// The decisions on a set of editions: Rematch, Skip and Unskip (#1412). Each
+// The decisions on a set of editions: Match, Skip and Unskip (#1412). Each
 // acts on every edition of the game it is given or, with only-this-edition
 // (#1452), on that game alone: the whole set is still locked, but only that
 // game is changed. A decision is made on the handle LockEditions returns, so
@@ -67,10 +67,10 @@ func (e *Editions) scope(onlyThis bool) (changed, staying []string) {
 	return []string{e.game.ID}, staying
 }
 
-// RematchRequest is a Rematch: the new match, what to do with a user game the
-// rematch leaves without a storefront link ("" refuses with
+// MatchRequest is a Match: the new match, what to do with a user game the
+// Match leaves without a storefront link ("" refuses with
 // ErrOrphanActionRequired, OrphanRemove deletes it, anything else keeps it),
-// and whether to rematch the given game alone.
+// and whether to match the given game alone.
 //
 // IGDBID is the id as the request gave it. Only the games row takes it as
 // int32; the match is written as given, so an id outside int32 is refused by
@@ -79,14 +79,14 @@ func (e *Editions) scope(onlyThis bool) (changed, staying []string) {
 // IGDBTitle is the IGDB game's title, for the games row when the IGDB game is
 // new to the database (#1455). The caller looks it up in IGDB; "" falls back
 // to the External game's title until the metadata fetch replaces it.
-type RematchRequest struct {
+type MatchRequest struct {
 	IGDBID          int
 	IGDBTitle       string
 	OrphanAction    string
 	OnlyThisEdition bool
 }
 
-// Rematch re-resolves the changed games to the new match, unskips them and
+// Match resolves the changed games to the new match, unskips them and
 // writes them to the library. It returns the library write of each changed
 // game that was written (one with no platform rows is not, see WriteMatched).
 //
@@ -94,7 +94,7 @@ type RematchRequest struct {
 // take over the links they share with the leaving game first, so the orphan
 // rule, applied to the leaving game alone, counts their links as links from
 // outside.
-func (e *Editions) Rematch(ctx context.Context, req RematchRequest) (map[string]LibraryWrite, error) {
+func (e *Editions) Match(ctx context.Context, req MatchRequest) (map[string]LibraryWrite, error) {
 	changed, staying := e.scope(req.OnlyThisEdition)
 	// A stub takes the IGDB title, or the storefront's when the caller has
 	// none (#1455).
@@ -243,7 +243,7 @@ func (e *Editions) write(ctx context.Context, ids []string) (map[string]LibraryW
 }
 
 // WriteMatched writes the matched External game id to the library, as
-// Rematch, Unskip and the match worker's completion of same-title reviews do.
+// Match, Unskip and the match worker's completion of same-title reviews do.
 // A game with no platform rows has nothing to write: that is logged and
 // reported as wrote=false without an error, since its match stands and its
 // item can still complete (without diff rows).

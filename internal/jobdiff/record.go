@@ -12,10 +12,10 @@ import (
 	"github.com/drzero42/nexorious/internal/usergame"
 )
 
-// RecordLibraryWrite records a sync's or a Rematch's library write: one
+// RecordLibraryWrite records a sync's or a Match's library write: one
 // status changed row per ownership upgrade, otherwise one added row (when
 // added) or one already in library row. The sync worker passes
-// w.Result.Created; a Rematch passes whether any write of the editions created
+// w.Result.Created; a Match passes whether any write of the editions created
 // the user game and this is the first item it completes in that Job.
 func RecordLibraryWrite(ctx context.Context, db bun.IDB, jobID, userID string, w externalgame.LibraryWrite, added bool) error {
 	ugID := w.Result.UserGameID

@@ -28,8 +28,8 @@ func TestSyncResolveByID(t *testing.T) {
 	mux := http.NewServeMux()
 	serveSyncConfigs(mux, "steam")
 	serveExternalGames(mux, "steam", reviewUUID, "Hollow Knight")
-	var rematched bool
-	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/rematch", func(w http.ResponseWriter, r *http.Request) {
+	var matched bool
+	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/match", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			t.Errorf("method = %s, want POST", r.Method)
 		}
@@ -41,7 +41,7 @@ func TestSyncResolveByID(t *testing.T) {
 		if _, ok := body["orphan_action"]; ok {
 			t.Errorf("orphan_action should be omitted, got %v", body["orphan_action"])
 		}
-		rematched = true
+		matched = true
 		w.WriteHeader(http.StatusNoContent)
 	})
 	srv := httptest.NewServer(mux)
@@ -50,8 +50,8 @@ func TestSyncResolveByID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v\n%s", err, out)
 	}
-	if !rematched {
-		t.Fatal("rematch not received")
+	if !matched {
+		t.Fatal("match not received")
 	}
 	if !strings.Contains(out, "Hollow Knight") || !strings.Contains(out, "42") {
 		t.Fatalf("output = %q", out)
@@ -62,14 +62,14 @@ func TestSyncResolveByTitle(t *testing.T) {
 	mux := http.NewServeMux()
 	serveSyncConfigs(mux, "steam")
 	serveExternalGames(mux, "steam", reviewUUID, "Celeste")
-	var rematched bool
-	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/rematch", func(w http.ResponseWriter, r *http.Request) {
+	var matched bool
+	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/match", func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if body["igdb_id"] != float64(7) {
 			t.Errorf("igdb_id = %v, want 7", body["igdb_id"])
 		}
-		rematched = true
+		matched = true
 		w.WriteHeader(http.StatusNoContent)
 	})
 	srv := httptest.NewServer(mux)
@@ -78,8 +78,8 @@ func TestSyncResolveByTitle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve by title: %v\n%s", err, out)
 	}
-	if !rematched {
-		t.Fatal("rematch not received")
+	if !matched {
+		t.Fatal("match not received")
 	}
 }
 
@@ -87,7 +87,7 @@ func TestSyncResolveOrphanAction(t *testing.T) {
 	mux := http.NewServeMux()
 	serveSyncConfigs(mux, "steam")
 	serveExternalGames(mux, "steam", reviewUUID, "Braid")
-	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/rematch", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/match", func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if body["orphan_action"] != "remove" {
@@ -107,8 +107,8 @@ func TestSyncResolveMissingIgdbID(t *testing.T) {
 	mux := http.NewServeMux()
 	serveSyncConfigs(mux, "steam")
 	serveExternalGames(mux, "steam", reviewUUID, "Hades")
-	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/rematch", func(http.ResponseWriter, *http.Request) {
-		t.Error("rematch must not be called without --igdb-id")
+	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/match", func(http.ResponseWriter, *http.Request) {
+		t.Error("match must not be called without --igdb-id")
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -183,20 +183,20 @@ func TestSyncReviewOffTTY(t *testing.T) {
 	}
 }
 
-func TestRematchErrHint_OnlyForTheOrphan409(t *testing.T) {
+func TestMatchErrHint_OnlyForTheOrphan409(t *testing.T) {
 	cases := []struct {
 		err  error
 		want bool
 	}{
 		{&cliclient.HTTPError{Status: 409, Message: "orphan_action required: game would lose its only storefront link"}, true},
 		{&cliclient.HTTPError{Status: 409, Message: "a sync is still working on this game"}, false},
-		{&cliclient.HTTPError{Status: 500, Message: "failed to rematch external game"}, false},
+		{&cliclient.HTTPError{Status: 500, Message: "failed to match external game"}, false},
 		{fmt.Errorf("wrapped: %w", &cliclient.HTTPError{Status: 409, Message: "orphan_action required: x"}), true},
 		{errors.New("orphan_action required"), false},
 	}
 	for _, tc := range cases {
-		if got := rematchErrHint(tc.err) != ""; got != tc.want {
-			t.Errorf("rematchErrHint(%v): hint=%v, want %v", tc.err, got, tc.want)
+		if got := matchErrHint(tc.err) != ""; got != tc.want {
+			t.Errorf("matchErrHint(%v): hint=%v, want %v", tc.err, got, tc.want)
 		}
 	}
 }
@@ -211,9 +211,9 @@ func TestSyncResolveUnmatchedGameByTitle(t *testing.T) {
 			{"id": reviewUUID, "storefront": "steam", "external_id": "ext-1", "title": "Celeste", "sync_status": "unmatched"},
 		})
 	})
-	var rematched bool
-	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/rematch", func(w http.ResponseWriter, _ *http.Request) {
-		rematched = true
+	var matched bool
+	mux.HandleFunc("/api/sync/external-games/"+reviewUUID+"/match", func(w http.ResponseWriter, _ *http.Request) {
+		matched = true
 		w.WriteHeader(http.StatusNoContent)
 	})
 	srv := httptest.NewServer(mux)
@@ -222,8 +222,8 @@ func TestSyncResolveUnmatchedGameByTitle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v\n%s", err, out)
 	}
-	if !rematched {
-		t.Fatal("rematch not received")
+	if !matched {
+		t.Fatal("match not received")
 	}
 }
 
@@ -281,13 +281,13 @@ func TestSyncOnlyThisEdition_SendsTheEditionsID(t *testing.T) {
 		want string
 	}{
 		{"resolve, edition id", []string{"sync", "resolve", "steam", editionUUID, "--igdb-id", "5", "--only-this-edition"},
-			"POST /api/sync/external-games/" + editionUUID + "/rematch?only_this_edition=true"},
+			"POST /api/sync/external-games/" + editionUUID + "/match?only_this_edition=true"},
 		{"resolve, representative's id", []string{"sync", "resolve", "steam", reviewUUID, "--igdb-id", "5", "--only-this-edition"},
-			"POST /api/sync/external-games/" + reviewUUID + "/rematch?only_this_edition=true"},
+			"POST /api/sync/external-games/" + reviewUUID + "/match?only_this_edition=true"},
 		{"skip, edition id", []string{"sync", "skip", "steam", editionUUID, "-y", "--only-this-edition"},
 			"POST /api/sync/ignored/" + editionUUID + "?only_this_edition=true"},
 		{"resolve without the option, edition id", []string{"sync", "resolve", "steam", editionUUID, "--igdb-id", "5"},
-			"POST /api/sync/external-games/" + editionUUID + "/rematch?"},
+			"POST /api/sync/external-games/" + editionUUID + "/match?"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

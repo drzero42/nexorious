@@ -2,7 +2,7 @@
 // (external_games) and their platform rows (external_game_platforms), and the
 // rules about a game's editions (#1449, ADR 0008): the definition of a set of
 // editions, locking a game's editions
-// (LockEditions), the decisions on a locked set (Rematch, Skip and Unskip on
+// (LockEditions), the decisions on a locked set (Match, Skip and Unskip on
 // Editions), and taking a same-title game's decision (TakePrecedent). It sits
 // between internal/joblifecycle, which owns the sync Job, and
 // internal/usergame, which owns the library.
@@ -41,7 +41,7 @@ import (
 )
 
 // Errors from WriteToLibrary for games it cannot write. Callers decide what
-// each means: the sync worker fails (or skips) its item, a rematch or unskip
+// each means: the sync worker fails (or skips) its item, a Match or Unskip
 // records the match and writes nothing for that game.
 var (
 	// ErrNotFound: no external game with that id for the user.
@@ -67,9 +67,9 @@ type LibraryWrite struct {
 // platforms with usergame.ModeUpsert, and stamps library_written_at.
 //
 // It locks the external_games row FOR UPDATE first and reads the match and the
-// skip flag under that lock, so a writer that loaded the game before a rematch
-// committed writes the rematch's match, never the old one. Run it inside a
-// transaction (the sync worker, rematch and unskip all do); every failed
+// skip flag under that lock, so a writer that loaded the game before a Match
+// committed writes that Match, never the old one. Run it inside a
+// transaction (the sync worker, Match and Unskip all do); every failed
 // statement is returned, because inside a transaction it aborts the rest.
 func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID string) (LibraryWrite, error) {
 	var eg models.ExternalGame
@@ -143,10 +143,10 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	return out, nil
 }
 
-// NeedsGameRow reports whether a Rematch of the user's External game id onto
+// NeedsGameRow reports whether a Match of the user's External game id onto
 // igdbID would create the games row: the game is the user's and igdbID has no
 // games row yet. Only then is the IGDB title worth looking up. A plain read
-// with no lock: the Rematch checks the game again under its lock.
+// with no lock: the Match checks the game again under its lock.
 func NeedsGameRow(ctx context.Context, db bun.IDB, userID, id string, igdbID int) (bool, error) {
 	var needs bool
 	if err := db.NewRaw(

@@ -332,7 +332,7 @@ export async function retryJobItem(itemId: string): Promise<void> {
 
 /**
  * Resolve a pending-review import item to a chosen IGDB game. Import-scoped:
- * the backend rejects sync items (those use the external_games rematch flow).
+ * the backend rejects sync items (those use the external_games match flow).
  */
 export async function resolveJobItem(itemId: string, igdbId: number): Promise<void> {
   await api.post(`/job-items/${itemId}/resolve`, { igdb_id: igdbId });

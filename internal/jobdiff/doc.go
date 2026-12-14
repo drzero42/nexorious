@@ -6,7 +6,7 @@
 // A Diff lists each game once (ADR 0007). Each part of that rule is kept
 // where it can be decided:
 //
-//   - Recording. A sync, a Rematch, a Skip and an import record what they did
+//   - Recording. A sync, a Match, a Skip and an import record what they did
 //     through RecordLibraryWrite, RecordSkipped, RecordRemoved and
 //     RecordImport. Each takes the caller's transaction, so a row commits with
 //     the item's outcome.

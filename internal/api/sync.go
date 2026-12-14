@@ -146,7 +146,7 @@ type SyncDeps struct {
 	// storefronts through the clients it was built with. A client may be
 	// left nil as long as no route that reaches that storefront is called.
 	Connections *storefront.Connections
-	// IGDB, nil or unconfigured: a Rematch stubs with the storefront title.
+	// IGDB, nil or unconfigured: a Match stubs with the storefront title.
 	IGDB *igdb.Client
 }
 
@@ -185,7 +185,7 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored/:id", h.HandleSkipGame)
 	g.DELETE("/ignored/:id", h.HandleUnskipGame)
-	g.POST("/external-games/:id/rematch", h.HandleRematchExternalGame)
+	g.POST("/external-games/:id/match", h.HandleMatchExternalGame)
 	g.POST("/:storefront/external-games/retry-failed", h.HandleRetryFailedExternalGames)
 	g.GET("/config", h.HandleListConfig)
 	g.GET("/config/:storefront", h.HandleGetConfig)
@@ -756,7 +756,7 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 // isHTTPError reports whether err, or an error it wraps, is an HTTP error a
 // handler answers with as it is: an *echo.HTTPError or a coded
 // *apierror.Error raised inside a transaction. A module's coded error, which
-// wraps the module's sentinel (apierror Wrap), is not: a rematch or skip that
+// wraps the module's sentinel (apierror Wrap), is not: a Match or Skip that
 // hits one answers with its own 500, as before codes.
 func isHTTPError(err error) bool {
 	var he *echo.HTTPError

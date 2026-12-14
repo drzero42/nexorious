@@ -269,7 +269,7 @@ export async function getExternalGames(platform: SyncStorefront): Promise<Extern
 }
 
 // The query parameters of a decision on one edition alone (#1452); without
-// them a Rematch, Skip or Unskip acts on the edition's whole set.
+// them a Match, Skip or Unskip acts on the edition's whole set.
 function editionParams(onlyThisEdition?: boolean) {
   return onlyThisEdition ? { only_this_edition: true } : undefined;
 }
@@ -282,14 +282,14 @@ export async function unskipExternalGame(id: string, onlyThisEdition?: boolean):
   await api.delete(`/sync/ignored/${id}`, { params: editionParams(onlyThisEdition) });
 }
 
-export async function rematchExternalGame(
+export async function matchExternalGame(
   id: string,
   igdbId: number,
   orphanAction?: 'keep' | 'remove',
   onlyThisEdition?: boolean,
 ): Promise<void> {
   await api.post(
-    `/sync/external-games/${id}/rematch`,
+    `/sync/external-games/${id}/match`,
     {
       igdb_id: igdbId,
       orphan_action: orphanAction ?? '',

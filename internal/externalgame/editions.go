@@ -136,7 +136,7 @@ var errRelock = errors.New("editions changed; lock again")
 
 // LockEditions locks the user's External game id and its editions FOR UPDATE,
 // in id order, and returns the locked set, on which a decision is made
-// (Rematch, Skip, Unskip). A missing game, or another user's, is ErrNotFound;
+// (Match, Skip, Unskip). A missing game, or another user's, is ErrNotFound;
 // a set that kept changing is ErrEditionsChanged.
 //
 // It reads the game's state without a lock, locks the set by that state, then
@@ -230,7 +230,7 @@ func HasPrecedent(ctx context.Context, db bun.IDB, id string) (bool, error) {
 // TakePrecedent gives the External game id, when it has no decision (unmatched
 // and not skipped), the match and the skip of its precedent, the oldest
 // same-title game that has one, and reports whether it did. The precedent is
-// read FOR SHARE, so a Rematch, Skip or Unskip in progress on it is waited for.
+// read FOR SHARE, so a Match, Skip or Unskip in progress on it is waited for.
 func TakePrecedent(ctx context.Context, db bun.IDB, id string) (bool, error) {
 	return takePrecedent(ctx, db, id, false)
 }

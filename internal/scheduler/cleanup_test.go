@@ -321,7 +321,7 @@ func TestCleanupUnreferencedGames_DeletesOrphans(t *testing.T) {
 	}
 }
 
-// A game that only an External game's match points to (a rematch with no
+// A game that only an External game's match points to (a Match with no
 // platform rows, skipped editions, a game removed from the library, or the gap
 // between a sync's match and write stages) is referenced: the cleanup keeps it
 // and the match survives (#1423).

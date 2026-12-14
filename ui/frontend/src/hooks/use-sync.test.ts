@@ -16,7 +16,7 @@ import {
   useConnectEpicGamesStore,
   useSyncStatusRefreshingOnEnd,
   useConnection,
-  useRematchExternalGame,
+  useMatchExternalGame,
   useRetryExternalGame,
   useRetryFailedExternalGames,
   syncKeys,
@@ -570,14 +570,14 @@ describe('use-sync hooks', () => {
     });
   });
 
-  describe('useRematchExternalGame', () => {
-    it('refreshes the review badge after a rematch', async () => {
+  describe('useMatchExternalGame', () => {
+    it('refreshes the review badge after a match', async () => {
       let count = 1;
       server.use(
         http.get(`${API_URL}/jobs/pending-review-count`, () =>
           HttpResponse.json({ pending_review_count: count, counts_by_source: { steam: count } }),
         ),
-        http.post(`${API_URL}/sync/external-games/:id/rematch`, () => {
+        http.post(`${API_URL}/sync/external-games/:id/match`, () => {
           count = 0;
           return new HttpResponse(null, { status: 204 });
         }),
@@ -587,13 +587,13 @@ describe('use-sync hooks', () => {
         createElement(QueryClientProvider, { client: queryClient }, children);
 
       const { result } = renderHook(
-        () => ({ badge: usePendingReviewCount(), rematch: useRematchExternalGame() }),
+        () => ({ badge: usePendingReviewCount(), match: useMatchExternalGame() }),
         { wrapper },
       );
       await waitFor(() => expect(result.current.badge.data?.pendingReviewCount).toBe(1));
 
       await act(async () => {
-        await result.current.rematch.mutateAsync({ id: 'eg-1', igdbId: 7 });
+        await result.current.match.mutateAsync({ id: 'eg-1', igdbId: 7 });
       });
 
       await waitFor(() => expect(result.current.badge.data?.pendingReviewCount).toBe(0));

@@ -29,7 +29,7 @@ import {
   useExternalGames,
   useSkipExternalGame,
   useUnskipExternalGame,
-  useRematchExternalGame,
+  useMatchExternalGame,
   useRetryFailedExternalGames,
   useRetryExternalGame,
 } from '@/hooks/use-sync';
@@ -45,10 +45,10 @@ interface ExternalGamesSectionProps {
 }
 
 /**
- * A Rematch request: to an entry's id (all editions) or to one edition's id.
+ * A Match request: to an entry's id (all editions) or to one edition's id.
  * game, edition and newTitle name what the keep-or-remove question is about.
  */
-interface RematchRequest {
+interface MatchRequest {
   id: string;
   igdbId: number;
   onlyThisEdition: boolean;
@@ -78,7 +78,7 @@ function hasSeveralEditions(game: ExternalGame) {
  * the library game of the current match is left with no copies, and the
  * chosen game is added either way.
  */
-function OrphanQuestion({ req }: { req: RematchRequest }) {
+function OrphanQuestion({ req }: { req: MatchRequest }) {
   const { t } = useTranslation('sync');
   const editionLabel = useEditionLabel();
   const current = req.game.igdb_title ?? t('externalGames.orphan.currentFallback');
@@ -234,7 +234,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   });
   const { mutate: skip, isPending: isSkipping } = useSkipExternalGame();
   const { mutate: unskip, isPending: isUnskipping } = useUnskipExternalGame();
-  const { mutate: rematch, isPending: isRematching } = useRematchExternalGame();
+  const { mutate: match, isPending: isMatching } = useMatchExternalGame();
   const { mutate: retryAll, isPending: isRetryingAll } = useRetryFailedExternalGames();
   const {
     mutate: retryGame,
@@ -246,7 +246,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const { t } = useTranslation('sync');
 
   const [matching, setMatching] = useState<Matching | null>(null);
-  const [pendingRematch, setPendingRematch] = useState<RematchRequest | null>(null);
+  const [pendingMatch, setPendingMatch] = useState<MatchRequest | null>(null);
   const [editionDecision, setEditionDecision] = useState<EditionDecision | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [matchedOpen, setMatchedOpen] = useState(false);
@@ -276,11 +276,11 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
     retryGame({ storefront, gameId: game.id, jobItemId: game.failed_job_item_id });
   }
 
-  // sendRematch sends a Rematch; when the server asks what to do with a
+  // sendMatch sends a Match; when the server asks what to do with a
   // library game it would leave with no storefront link, the keep-or-remove
   // question opens and the request is repeated with the answer.
-  function sendRematch(req: RematchRequest, orphanAction?: 'keep' | 'remove') {
-    rematch(
+  function sendMatch(req: MatchRequest, orphanAction?: 'keep' | 'remove') {
+    match(
       {
         id: req.id,
         igdbId: req.igdbId,
@@ -289,7 +289,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
       },
       {
         onError: (err) => {
-          if (isOrphanActionRequired(err)) setPendingRematch(req);
+          if (isOrphanActionRequired(err)) setPendingMatch(req);
         },
       },
     );
@@ -300,7 +300,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   // matched unlinks nothing, and which edition keeps a shared link.
   function handleSelect({ game, editionId }: Matching, candidate: IGDBGameCandidate) {
     setMatching(null);
-    sendRematch({
+    sendMatch({
       id: editionId ?? game.id,
       igdbId: candidate.igdb_id,
       onlyThisEdition: editionId !== null,
@@ -347,7 +347,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                       sameTitle={sameTitle(game)}
                       onFindMatch={() => setMatching({ game, editionId: null })}
                       onSkip={() => handleSkip(game)}
-                      findMatchDisabled={isRematching}
+                      findMatchDisabled={isMatching}
                       skipDisabled={isSkipping}
                     />
                   ))}
@@ -416,7 +416,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                       sameTitle={sameTitle(game)}
                       onFindMatch={() => setMatching({ game, editionId: null })}
                       onSkip={() => handleSkip(game)}
-                      findMatchDisabled={isRematching}
+                      findMatchDisabled={isMatching}
                       skipDisabled={isSkipping}
                     />
                   ))}
@@ -468,7 +468,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                               size="sm"
                               variant="outline"
                               onClick={() => setMatching({ game, editionId: null })}
-                              disabled={isRematching}
+                              disabled={isMatching}
                             >
                               {t('externalGames.changeMatch')}
                             </Button>
@@ -561,24 +561,24 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         />
       )}
 
-      {pendingRematch && (
+      {pendingMatch && (
         <AlertDialog
           open
           onOpenChange={(o) => {
-            if (!o) setPendingRematch(null);
+            if (!o) setPendingMatch(null);
           }}
         >
           <AlertDialogContent>
-            <OrphanQuestion req={pendingRematch} />
+            <OrphanQuestion req={pendingMatch} />
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setPendingRematch(null)}>
+              <AlertDialogCancel onClick={() => setPendingMatch(null)}>
                 {t('cancel', { ns: 'common' })}
               </AlertDialogCancel>
               <AlertDialogAction
                 variant="outline"
                 onClick={() => {
-                  sendRematch(pendingRematch, 'keep');
-                  setPendingRematch(null);
+                  sendMatch(pendingMatch, 'keep');
+                  setPendingMatch(null);
                 }}
               >
                 {t('externalGames.orphan.keep')}
@@ -586,8 +586,8 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
               <AlertDialogAction
                 variant="destructive-solid"
                 onClick={() => {
-                  sendRematch(pendingRematch, 'remove');
-                  setPendingRematch(null);
+                  sendMatch(pendingMatch, 'remove');
+                  setPendingMatch(null);
                 }}
               >
                 {t('externalGames.orphan.remove')}

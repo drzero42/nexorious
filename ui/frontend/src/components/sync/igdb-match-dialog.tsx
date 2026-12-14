@@ -18,7 +18,7 @@ interface IGDBMatchDialogProps {
   externalGameId?: string;
   /**
    * The editions of the sync entry being matched. With more than one, the
-   * dialog offers to rematch all of them (the default) or one alone (#1452).
+   * dialog offers to match all of them (the default) or one alone (#1452).
    * Absent for import review.
    */
   editions?: ExternalGameEdition[];
@@ -52,7 +52,7 @@ export function IGDBMatchDialog({
         </DialogHeader>
         {editions && editions.length > 1 && onEditionChange && (
           <EditionChoice
-            name="rematch-edition"
+            name="match-edition"
             editions={editions}
             value={editionId}
             onChange={onEditionChange}
