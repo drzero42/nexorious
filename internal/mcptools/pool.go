@@ -11,30 +11,8 @@ import (
 	"github.com/drzero42/nexorious/internal/clientops"
 )
 
-type poolBrief struct {
-	ID             string  `json:"id"`
-	Name           string  `json:"name"`
-	Color          *string `json:"color,omitempty"`
-	Position       int     `json:"position"`
-	HasFilter      bool    `json:"has_filter"`
-	QueueCount     int64   `json:"queue_count"`
-	CandidateCount int64   `json:"candidate_count"`
-}
-
-func poolBriefOf(p cliclient.PoolListItem) poolBrief {
-	return poolBrief{
-		ID:             p.ID,
-		Name:           p.Name,
-		Color:          p.Color,
-		Position:       p.Position,
-		HasFilter:      p.HasFilter,
-		QueueCount:     p.QueueCount,
-		CandidateCount: p.CandidateCount,
-	}
-}
-
 type poolListOutput struct {
-	Pools []poolBrief `json:"pools"`
+	Pools []cliclient.PoolListItem `json:"pools"`
 }
 
 type poolShowInput struct {
@@ -42,26 +20,26 @@ type poolShowInput struct {
 }
 
 type poolShowOutput struct {
-	Pool       *cliclient.PoolDetail `json:"pool,omitempty"`
-	Candidates []poolBrief           `json:"candidates,omitempty"`
-	Message    string                `json:"message,omitempty"`
+	Pool    *cliclient.PoolDetail    `json:"pool,omitempty"`
+	Matches []cliclient.PoolListItem `json:"matches,omitempty"`
+	Message string                   `json:"message,omitempty"`
 }
 
 // poolWriteOutput is the standard output for pool write tools.
 type poolWriteOutput struct {
-	Pool       *poolBrief  `json:"pool,omitempty"`
-	Pools      []poolBrief `json:"pools,omitempty"`
-	Candidates []poolBrief `json:"candidates,omitempty"`
-	Message    string      `json:"message,omitempty"`
+	Pool    *cliclient.PoolListItem  `json:"pool,omitempty"`
+	Pools   []cliclient.PoolListItem `json:"pools,omitempty"`
+	Matches []cliclient.PoolListItem `json:"matches,omitempty"`
+	Message string                   `json:"message,omitempty"`
 }
 
 // poolGamesOutput is the output for pool membership tools.
 type poolGamesOutput struct {
-	Pool       *poolBrief  `json:"pool,omitempty"`
-	Candidates []poolBrief `json:"candidates,omitempty"`
-	GameCands  []gameBrief `json:"game_candidates,omitempty"`
-	Count      int64       `json:"count,omitempty"`
-	Message    string      `json:"message,omitempty"`
+	Pool        *cliclient.PoolListItem  `json:"pool,omitempty"`
+	Matches     []cliclient.PoolListItem `json:"matches,omitempty"`
+	GameMatches []gameBrief              `json:"game_matches,omitempty"`
+	Count       int64                    `json:"count,omitempty"`
+	Message     string                   `json:"message,omitempty"`
 }
 
 // poolFilter is a pool's saved filter as an MCP input. It must be a map, not
@@ -113,35 +91,28 @@ type poolReorderInput struct {
 	Pools []string `json:"pools" jsonschema:"pool ids (UUID) or names in desired order"`
 }
 
-// resolvePoolForWrite resolves a single pool from ref; returns candidates output if ambiguous.
-func resolvePoolForWrite(ctx context.Context, c *cliclient.Client, key, ref, tool string) (*cliclient.PoolListItem, *poolWriteOutput, error) {
+// resolvePoolRef resolves a single pool from ref. A ref that matches several
+// pools gives a nil pool, the matches and a message for the agent (no
+// mutation); one that matches none is a tool error.
+func resolvePoolRef(ctx context.Context, c *cliclient.Client, key, ref, tool string) (pool *cliclient.PoolListItem, matches []cliclient.PoolListItem, msg string, err error) {
 	pools, err := clientops.FindPoolsByRef(ctx, c, key, ref)
 	if err != nil {
-		return nil, nil, toolError(tool, err)
+		return nil, nil, "", toolError(tool, err)
 	}
 	switch len(pools) {
 	case 0:
-		return nil, nil, fmt.Errorf("%s: no pool matching %q", tool, ref)
+		return nil, nil, "", fmt.Errorf("%s: no pool matching %q", tool, ref)
 	case 1:
-		return &pools[0], nil, nil
-	default:
-		cands := make([]poolBrief, len(pools))
-		for i, p := range pools {
-			cands[i] = poolBriefOf(p)
-		}
-		out := &poolWriteOutput{
-			Candidates: cands,
-			Message:    fmt.Sprintf("%q matches %d pools; call again with one of these ids", ref, len(pools)),
-		}
-		return nil, out, nil
+		return &pools[0], nil, "", nil
 	}
+	return nil, pools, fmt.Sprintf("%q matches %d pools; call again with one of these ids", ref, len(pools)), nil
 }
 
-// freshPoolBriefs re-reads the pool list after a successful mutation and
-// returns the current brief for each id, in the given order. Only the list
-// endpoint carries position/queue_count/candidate_count, so the pool resolved
-// before the mutation (or the Pool a write returns) can't be projected.
-func freshPoolBriefs(ctx context.Context, c *cliclient.Client, key, tool string, ids ...string) ([]poolBrief, error) {
+// freshPools re-reads the pool list after a successful mutation and returns
+// each id's pool as it is now, in the given order. Only the list endpoint
+// carries position/queue_count/candidate_count, so the pool resolved before
+// the mutation (or the Pool a write returns) is out of date.
+func freshPools(ctx context.Context, c *cliclient.Client, key, tool string, ids ...string) ([]cliclient.PoolListItem, error) {
 	pools, err := c.ListPools(ctx, key)
 	if err != nil {
 		return nil, toolError(tool+" (change applied; re-reading the pool failed)", err)
@@ -150,48 +121,24 @@ func freshPoolBriefs(ctx context.Context, c *cliclient.Client, key, tool string,
 	for _, p := range pools {
 		byID[p.ID] = p
 	}
-	out := make([]poolBrief, 0, len(ids))
+	out := make([]cliclient.PoolListItem, 0, len(ids))
 	for _, id := range ids {
 		p, ok := byID[id]
 		if !ok {
 			return nil, fmt.Errorf("%s: change applied, but pool %s is missing when re-reading the pool list", tool, id)
 		}
-		out = append(out, poolBriefOf(p))
+		out = append(out, p)
 	}
 	return out, nil
 }
 
-// freshPoolBrief is freshPoolBriefs for a single pool.
-func freshPoolBrief(ctx context.Context, c *cliclient.Client, key, tool, id string) (*poolBrief, error) {
-	briefs, err := freshPoolBriefs(ctx, c, key, tool, id)
+// freshPool is freshPools for a single pool.
+func freshPool(ctx context.Context, c *cliclient.Client, key, tool, id string) (*cliclient.PoolListItem, error) {
+	pools, err := freshPools(ctx, c, key, tool, id)
 	if err != nil {
 		return nil, err
 	}
-	return &briefs[0], nil
-}
-
-// resolveGamesForPool resolves each game ref to a user-game; returns game candidates if any are ambiguous.
-func resolveGamesForPool(ctx context.Context, c *cliclient.Client, key string, refs []string, tool string) (ids []string, cands []gameBrief, msg string, err error) {
-	var resolved []string
-	for _, ref := range refs {
-		matches, err := clientops.FindUserGamesByRef(ctx, c, key, ref)
-		if err != nil {
-			return nil, nil, "", toolError(tool, err)
-		}
-		switch len(matches) {
-		case 0:
-			return nil, nil, fmt.Sprintf("no game matching %q in your library", ref), nil
-		case 1:
-			resolved = append(resolved, matches[0].ID)
-		default:
-			briefs := make([]gameBrief, len(matches))
-			for i := range matches {
-				briefs[i] = briefOf(&matches[i])
-			}
-			return nil, briefs, fmt.Sprintf("%q matches %d games; call again with one of these ids", ref, len(matches)), nil
-		}
-	}
-	return resolved, nil, "", nil
+	return &pools[0], nil
 }
 
 func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
@@ -202,39 +149,21 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err != nil {
 				return nil, poolListOutput{}, toolError("pool_list", err)
 			}
-			out := poolListOutput{Pools: make([]poolBrief, len(pools))}
-			for i, p := range pools {
-				out.Pools[i] = poolBriefOf(p)
-			}
-			return nil, out, nil
+			return nil, poolListOutput{Pools: pools}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_show", Description: "Show a pool's full detail including its ordered queue and candidates. If the name matches multiple pools, returns the matching pools in `candidates` to choose from."},
+	addTool(s, &mcp.Tool{Name: "pool_show", Description: "Show a pool's full detail including its ordered queue and candidates. If the name matches multiple pools, returns the matching pools in `matches` to choose from."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolShowInput) (*mcp.CallToolResult, poolShowOutput, error) {
 			key := apiKey(ctx)
-			pools, err := clientops.FindPoolsByRef(ctx, c, key, in.Ref)
+			pool, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_show")
+			if pool == nil {
+				return nil, poolShowOutput{Matches: matches, Message: msg}, err
+			}
+			detail, err := c.GetPool(ctx, key, pool.ID)
 			if err != nil {
 				return nil, poolShowOutput{}, toolError("pool_show", err)
 			}
-			switch len(pools) {
-			case 0:
-				return nil, poolShowOutput{}, fmt.Errorf("pool_show: no pool matching %q", in.Ref)
-			case 1:
-				detail, err := c.GetPool(ctx, key, pools[0].ID)
-				if err != nil {
-					return nil, poolShowOutput{}, toolError("pool_show", err)
-				}
-				return nil, poolShowOutput{Pool: detail}, nil
-			default:
-				candidates := make([]poolBrief, len(pools))
-				for i, p := range pools {
-					candidates[i] = poolBriefOf(p)
-				}
-				return nil, poolShowOutput{
-					Candidates: candidates,
-					Message:    fmt.Sprintf("%q matches %d pools; call again with one of these ids", in.Ref, len(pools)),
-				}, nil
-			}
+			return nil, poolShowOutput{Pool: detail}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "pool_create", Description: "Create a new play-planning pool."},
@@ -252,22 +181,19 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err != nil {
 				return nil, poolWriteOutput{}, toolError("pool_create", err)
 			}
-			brief, err := freshPoolBrief(ctx, c, key, "pool_create", pool.ID)
+			fresh, err := freshPool(ctx, c, key, "pool_create", pool.ID)
 			if err != nil {
 				return nil, poolWriteOutput{}, err
 			}
-			return nil, poolWriteOutput{Pool: brief, Message: fmt.Sprintf("Created pool %q (%s).", pool.Name, pool.ID)}, nil
+			return nil, poolWriteOutput{Pool: fresh, Message: fmt.Sprintf("Created pool %q (%s).", pool.Name, pool.ID)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_edit", Description: "Edit a pool's name, color, or saved filter. Ambiguous names return the matching pools in `candidates` — call again with the id."},
+	addTool(s, &mcp.Tool{Name: "pool_edit", Description: "Edit a pool's name, color, or saved filter. Ambiguous names return the matching pools in `matches` — call again with the id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolEditInput) (*mcp.CallToolResult, poolWriteOutput, error) {
 			key := apiKey(ctx)
-			ref, cands, err := resolvePoolForWrite(ctx, c, key, in.Ref, "pool_edit")
-			if err != nil {
-				return nil, poolWriteOutput{}, err
-			}
-			if cands != nil {
-				return nil, *cands, nil
+			ref, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_edit")
+			if ref == nil {
+				return nil, poolWriteOutput{Matches: matches, Message: msg}, err
 			}
 			fields := map[string]any{}
 			if in.Name != nil {
@@ -288,22 +214,19 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err != nil {
 				return nil, poolWriteOutput{}, toolError("pool_edit", err)
 			}
-			brief, err := freshPoolBrief(ctx, c, key, "pool_edit", updated.ID)
+			fresh, err := freshPool(ctx, c, key, "pool_edit", updated.ID)
 			if err != nil {
 				return nil, poolWriteOutput{}, err
 			}
-			return nil, poolWriteOutput{Pool: brief, Message: fmt.Sprintf("Updated pool %q.", updated.Name)}, nil
+			return nil, poolWriteOutput{Pool: fresh, Message: fmt.Sprintf("Updated pool %q.", updated.Name)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_rm", Description: "Delete a pool. Ambiguous names return the matching pools in `candidates` — call again with the id."},
+	addTool(s, &mcp.Tool{Name: "pool_rm", Description: "Delete a pool. Ambiguous names return the matching pools in `matches` — call again with the id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolRmInput) (*mcp.CallToolResult, poolWriteOutput, error) {
 			key := apiKey(ctx)
-			ref, cands, err := resolvePoolForWrite(ctx, c, key, in.Ref, "pool_rm")
-			if err != nil {
-				return nil, poolWriteOutput{}, err
-			}
-			if cands != nil {
-				return nil, *cands, nil
+			ref, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_rm")
+			if ref == nil {
+				return nil, poolWriteOutput{Matches: matches, Message: msg}, err
 			}
 			if err := c.DeletePool(ctx, key, ref.ID); err != nil {
 				return nil, poolWriteOutput{}, toolError("pool_rm", err)
@@ -311,27 +234,22 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, poolWriteOutput{Message: fmt.Sprintf("Deleted pool %q (%s).", ref.Name, ref.ID)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_add", Description: "Add games to a pool as candidates. Ambiguous pool or game refs return the matching pools or games in `candidates` — call again with ids."},
+	addTool(s, &mcp.Tool{Name: "pool_add", Description: "Add games to a pool as candidates. Ambiguous pool refs return the matching pools in `matches`, and ambiguous game refs the matching games in `game_matches` — call again with ids."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolAddInput) (*mcp.CallToolResult, poolGamesOutput, error) {
 			key := apiKey(ctx)
 			if len(in.Games) == 0 {
 				return nil, poolGamesOutput{}, fmt.Errorf("pool_add: provide at least one game")
 			}
-			pool, cands, err := resolvePoolForWrite(ctx, c, key, in.Pool, "pool_add")
+			pool, matches, msg, err := resolvePoolRef(ctx, c, key, in.Pool, "pool_add")
+			if pool == nil {
+				return nil, poolGamesOutput{Matches: matches, Message: msg}, err
+			}
+			ids, gameMatches, msg, err := resolveGameIDs(ctx, c, key, in.Games)
 			if err != nil {
-				return nil, poolGamesOutput{}, err
+				return nil, poolGamesOutput{}, toolError("pool_add", err)
 			}
-			if cands != nil {
-				poolCands := cands.Candidates
-				return nil, poolGamesOutput{Candidates: poolCands, Message: cands.Message}, nil
-			}
-			ids, gameCands, msg, err := resolveGamesForPool(ctx, c, key, in.Games, "pool_add")
-			if err != nil {
-				return nil, poolGamesOutput{}, err
-			}
-			if gameCands != nil || msg != "" {
-				brief := poolBriefOf(*pool)
-				return nil, poolGamesOutput{Pool: &brief, GameCands: gameCands, Message: msg}, nil
+			if msg != "" {
+				return nil, poolGamesOutput{Pool: pool, GameMatches: gameMatches, Message: msg}, nil
 			}
 			var n int64 = 1
 			if len(ids) == 1 {
@@ -343,63 +261,55 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 					return nil, poolGamesOutput{}, toolError("pool_add", err)
 				}
 			}
-			pb, err := freshPoolBrief(ctx, c, key, "pool_add", pool.ID)
+			pb, err := freshPool(ctx, c, key, "pool_add", pool.ID)
 			if err != nil {
 				return nil, poolGamesOutput{}, err
 			}
 			return nil, poolGamesOutput{Pool: pb, Count: n, Message: fmt.Sprintf("Added %d game(s) to %q.", n, pool.Name)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_remove", Description: "Remove games from a pool. Ambiguous pool or game refs return the matching pools or games in `candidates` — call again with ids."},
+	addTool(s, &mcp.Tool{Name: "pool_remove", Description: "Remove games from a pool. Ambiguous pool refs return the matching pools in `matches`, and ambiguous game refs the matching games in `game_matches` — call again with ids."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolRemoveInput) (*mcp.CallToolResult, poolGamesOutput, error) {
 			key := apiKey(ctx)
 			if len(in.Games) == 0 {
 				return nil, poolGamesOutput{}, fmt.Errorf("pool_remove: provide at least one game")
 			}
-			pool, cands, err := resolvePoolForWrite(ctx, c, key, in.Pool, "pool_remove")
+			pool, matches, msg, err := resolvePoolRef(ctx, c, key, in.Pool, "pool_remove")
+			if pool == nil {
+				return nil, poolGamesOutput{Matches: matches, Message: msg}, err
+			}
+			ids, gameMatches, msg, err := resolveGameIDs(ctx, c, key, in.Games)
 			if err != nil {
-				return nil, poolGamesOutput{}, err
+				return nil, poolGamesOutput{}, toolError("pool_remove", err)
 			}
-			if cands != nil {
-				return nil, poolGamesOutput{Candidates: cands.Candidates, Message: cands.Message}, nil
-			}
-			ids, gameCands, msg, err := resolveGamesForPool(ctx, c, key, in.Games, "pool_remove")
-			if err != nil {
-				return nil, poolGamesOutput{}, err
-			}
-			if gameCands != nil || msg != "" {
-				brief := poolBriefOf(*pool)
-				return nil, poolGamesOutput{Pool: &brief, GameCands: gameCands, Message: msg}, nil
+			if msg != "" {
+				return nil, poolGamesOutput{Pool: pool, GameMatches: gameMatches, Message: msg}, nil
 			}
 			for _, id := range ids {
 				if err := c.RemovePoolGame(ctx, key, pool.ID, id); err != nil {
 					return nil, poolGamesOutput{}, toolError(fmt.Sprintf("pool_remove %s", id), err)
 				}
 			}
-			pb, err := freshPoolBrief(ctx, c, key, "pool_remove", pool.ID)
+			pb, err := freshPool(ctx, c, key, "pool_remove", pool.ID)
 			if err != nil {
 				return nil, poolGamesOutput{}, err
 			}
 			return nil, poolGamesOutput{Pool: pb, Count: int64(len(ids)), Message: fmt.Sprintf("Removed %d game(s) from %q.", len(ids), pool.Name)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_queue", Description: "Set a pool's ordered queue (declarative — BulkAdd then SetQueue). Ambiguous pool or game refs return the matching pools or games in `candidates` — call again with ids."},
+	addTool(s, &mcp.Tool{Name: "pool_queue", Description: "Set a pool's ordered queue (declarative — BulkAdd then SetQueue). Ambiguous pool refs return the matching pools in `matches`, and ambiguous game refs the matching games in `game_matches` — call again with ids."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolQueueInput) (*mcp.CallToolResult, poolGamesOutput, error) {
 			key := apiKey(ctx)
-			pool, cands, err := resolvePoolForWrite(ctx, c, key, in.Pool, "pool_queue")
+			pool, matches, msg, err := resolvePoolRef(ctx, c, key, in.Pool, "pool_queue")
+			if pool == nil {
+				return nil, poolGamesOutput{Matches: matches, Message: msg}, err
+			}
+			ids, gameMatches, msg, err := resolveGameIDs(ctx, c, key, in.Games)
 			if err != nil {
-				return nil, poolGamesOutput{}, err
+				return nil, poolGamesOutput{}, toolError("pool_queue", err)
 			}
-			if cands != nil {
-				return nil, poolGamesOutput{Candidates: cands.Candidates, Message: cands.Message}, nil
-			}
-			ids, gameCands, msg, err := resolveGamesForPool(ctx, c, key, in.Games, "pool_queue")
-			if err != nil {
-				return nil, poolGamesOutput{}, err
-			}
-			if gameCands != nil || msg != "" {
-				brief := poolBriefOf(*pool)
-				return nil, poolGamesOutput{Pool: &brief, GameCands: gameCands, Message: msg}, nil
+			if msg != "" {
+				return nil, poolGamesOutput{Pool: pool, GameMatches: gameMatches, Message: msg}, nil
 			}
 			if len(ids) > 0 {
 				if _, err := c.BulkAddPoolGames(ctx, key, pool.ID, ids); err != nil {
@@ -409,7 +319,7 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err := c.SetQueue(ctx, key, pool.ID, ids); err != nil {
 				return nil, poolGamesOutput{}, toolError("pool_queue (set-queue)", err)
 			}
-			pb, err := freshPoolBrief(ctx, c, key, "pool_queue", pool.ID)
+			pb, err := freshPool(ctx, c, key, "pool_queue", pool.ID)
 			if err != nil {
 				return nil, poolGamesOutput{}, err
 			}
@@ -419,7 +329,7 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, poolGamesOutput{Pool: pb, Count: int64(len(ids)), Message: fmt.Sprintf("Queued %d game(s) in %q.", len(ids), pool.Name)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "pool_reorder", Description: "Reorder pools — positions follow argument order. Ambiguous pool refs return the matching pools in `candidates` — call again with ids."},
+	addTool(s, &mcp.Tool{Name: "pool_reorder", Description: "Reorder pools — positions follow argument order. Ambiguous pool refs return the matching pools in `matches` — call again with ids."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolReorderInput) (*mcp.CallToolResult, poolWriteOutput, error) {
 			key := apiKey(ctx)
 			if len(in.Pools) == 0 {
@@ -427,22 +337,19 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			}
 			var ids []string
 			for _, ref := range in.Pools {
-				pool, cands, err := resolvePoolForWrite(ctx, c, key, ref, "pool_reorder")
-				if err != nil {
-					return nil, poolWriteOutput{}, err
-				}
-				if cands != nil {
-					return nil, *cands, nil
+				pool, matches, msg, err := resolvePoolRef(ctx, c, key, ref, "pool_reorder")
+				if pool == nil {
+					return nil, poolWriteOutput{Matches: matches, Message: msg}, err
 				}
 				ids = append(ids, pool.ID)
 			}
 			if err := c.ReorderPools(ctx, key, ids); err != nil {
 				return nil, poolWriteOutput{}, toolError("pool_reorder", err)
 			}
-			briefs, err := freshPoolBriefs(ctx, c, key, "pool_reorder", ids...)
+			fresh, err := freshPools(ctx, c, key, "pool_reorder", ids...)
 			if err != nil {
 				return nil, poolWriteOutput{}, err
 			}
-			return nil, poolWriteOutput{Pools: briefs, Message: fmt.Sprintf("Reordered %d pool(s).", len(ids))}, nil
+			return nil, poolWriteOutput{Pools: fresh, Message: fmt.Sprintf("Reordered %d pool(s).", len(ids))}, nil
 		})
 }

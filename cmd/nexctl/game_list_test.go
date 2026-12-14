@@ -76,3 +76,30 @@ func TestGameListQuiet(t *testing.T) {
 		t.Fatalf("quiet = %q", out)
 	}
 }
+
+// --tag takes a tag id as well as a name, and filters by the tag's id.
+func TestGameListTagIDOrName(t *testing.T) {
+	const tagID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+	for _, ref := range []string{tagID, "favourites"} {
+		t.Run(ref, func(t *testing.T) {
+			mux := http.NewServeMux()
+			mux.HandleFunc("/api/tags", func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode([]map[string]any{
+					{"id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", "name": "Backlog"},
+					{"id": tagID, "name": "Favourites"},
+				})
+			})
+			mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, r *http.Request) {
+				if got := r.URL.Query().Get("tag"); got != tagID {
+					t.Errorf("tag query = %q, want %s", got, tagID)
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"user_games": []map[string]any{}, "total": 0})
+			})
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+			if out, err := runNexctl(t, srv.URL, "", "game", "list", "--tag", ref); err != nil {
+				t.Fatalf("list --tag: %v\n%s", err, out)
+			}
+		})
+	}
+}

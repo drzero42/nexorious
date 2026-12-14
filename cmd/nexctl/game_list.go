@@ -66,11 +66,11 @@ func newGameListCmd() *cobra.Command {
 				params.Set("page", strconv.Itoa(page))
 			}
 			if tag != "" {
-				id, err := clientops.ResolveTagID(cmd.Context(), c, p.Key, tag)
+				t, err := clientops.ResolveTagRef(cmd.Context(), c, p.Key, tag)
 				if err != nil {
 					return err
 				}
-				params.Set("tag", id)
+				params.Set("tag", t.ID)
 			}
 			if pool != "" {
 				ref, err := resolvePoolRef(cmd, c, p.Key, pool)
@@ -116,7 +116,7 @@ func newGameListCmd() *cobra.Command {
 	f := cmd.Flags()
 	f.StringVar(&status, "status", "", "Filter by play status")
 	f.StringVar(&ownership, "ownership", "", "Filter by ownership status")
-	f.StringVar(&tag, "tag", "", "Filter by tag name")
+	f.StringVar(&tag, "tag", "", "Filter by tag id or name")
 	f.StringVar(&platform, "platform", "", "Filter by platform slug")
 	f.StringVar(&storefront, "storefront", "", "Filter by storefront slug")
 	f.StringVar(&genre, "genre", "", "Filter by genre")

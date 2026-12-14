@@ -37,17 +37,17 @@ type smellsDetailOutput struct {
 }
 
 type smellsApplyOutput struct {
-	Applied    int         `json:"applied,omitempty"`
-	Skipped    int         `json:"skipped,omitempty"`
-	Candidates []gameBrief `json:"candidates,omitempty"`
-	Message    string      `json:"message,omitempty"`
+	Applied int         `json:"applied,omitempty"`
+	Skipped int         `json:"skipped,omitempty"`
+	Matches []gameBrief `json:"matches,omitempty"`
+	Message string      `json:"message,omitempty"`
 }
 
 type smellsMutateOutput struct {
-	Ignored    int         `json:"ignored,omitempty"`
-	Restored   int         `json:"restored,omitempty"`
-	Candidates []gameBrief `json:"candidates,omitempty"`
-	Message    string      `json:"message,omitempty"`
+	Ignored  int         `json:"ignored,omitempty"`
+	Restored int         `json:"restored,omitempty"`
+	Matches  []gameBrief `json:"matches,omitempty"`
+	Message  string      `json:"message,omitempty"`
 }
 
 type smellsIgnoredOutput struct {
@@ -55,20 +55,6 @@ type smellsIgnoredOutput struct {
 	Total int                     `json:"total"`
 	Page  int                     `json:"page"`
 	Pages int                     `json:"pages"`
-}
-
-// resolveSmellRefIDs resolves refs to user-game ids, returning candidates (no
-// mutation) when any ref is ambiguous or unmatched.
-func resolveSmellRefIDs(ctx context.Context, c *cliclient.Client, key string, refs []string) (ids []string, cands []gameBrief, msg string, err error) {
-	games, cands, msg, err := mcpResolveEditTargets(ctx, c, key, refs, nil)
-	if err != nil || cands != nil || msg != "" {
-		return nil, cands, msg, err
-	}
-	ids = make([]string, len(games))
-	for i := range games {
-		ids[i] = games[i].ID
-	}
-	return ids, nil, "", nil
 }
 
 func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
@@ -92,7 +78,7 @@ func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, smellsDetailOutput{Items: res.Items, Total: res.Total, Page: res.Page, Pages: res.Pages}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "library_smells_apply", Description: "Apply an auto-fixable check's fix. With refs, fixes those games; with no refs, fixes every game the check flags. Ambiguous refs return the matching games in `candidates` — call again with an id. Non-fixable checks return an error."},
+	addTool(s, &mcp.Tool{Name: "library_smells_apply", Description: "Apply an auto-fixable check's fix. With refs, fixes those games; with no refs, fixes every game the check flags. Ambiguous refs return the matching games in `matches` — call again with an id. Non-fixable checks return an error."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in smellsRefsInput) (*mcp.CallToolResult, smellsApplyOutput, error) {
 			key := apiKey(ctx)
 			var ids []string
@@ -106,12 +92,12 @@ func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 					return nil, smellsApplyOutput{Message: "no games flagged by this check"}, nil
 				}
 			} else {
-				resolved, cands, msg, err := resolveSmellRefIDs(ctx, c, key, in.Refs)
+				resolved, matches, msg, err := resolveGameIDs(ctx, c, key, in.Refs)
 				if err != nil {
 					return nil, smellsApplyOutput{}, toolError("library_smells_apply", err)
 				}
-				if cands != nil || msg != "" {
-					return nil, smellsApplyOutput{Candidates: cands, Message: msg}, nil
+				if msg != "" {
+					return nil, smellsApplyOutput{Matches: matches, Message: msg}, nil
 				}
 				ids = resolved
 			}
@@ -123,15 +109,15 @@ func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 				Message: fmt.Sprintf("applied %d, skipped %d", res.Applied, res.Skipped)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "library_smells_ignore", Description: "Ignore flagged games for a check so they stop appearing. Ambiguous refs return the matching games in `candidates` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "library_smells_ignore", Description: "Ignore flagged games for a check so they stop appearing. Ambiguous refs return the matching games in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in smellsRefsInput) (*mcp.CallToolResult, smellsMutateOutput, error) {
 			key := apiKey(ctx)
-			ids, cands, msg, err := resolveSmellRefIDs(ctx, c, key, in.Refs)
+			ids, matches, msg, err := resolveGameIDs(ctx, c, key, in.Refs)
 			if err != nil {
 				return nil, smellsMutateOutput{}, toolError("library_smells_ignore", err)
 			}
-			if cands != nil || msg != "" {
-				return nil, smellsMutateOutput{Candidates: cands, Message: msg}, nil
+			if msg != "" {
+				return nil, smellsMutateOutput{Matches: matches, Message: msg}, nil
 			}
 			n, err := clientops.IgnoreSmell(ctx, c, key, in.CheckID, ids)
 			if err != nil {
@@ -140,15 +126,15 @@ func registerDoctorTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, smellsMutateOutput{Ignored: n, Message: fmt.Sprintf("ignored %d game(s)", n)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "library_smells_restore", Description: "Restore ignored games for a check so it flags them again. Ambiguous refs return the matching games in `candidates` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "library_smells_restore", Description: "Restore ignored games for a check so it flags them again. Ambiguous refs return the matching games in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in smellsRefsInput) (*mcp.CallToolResult, smellsMutateOutput, error) {
 			key := apiKey(ctx)
-			ids, cands, msg, err := resolveSmellRefIDs(ctx, c, key, in.Refs)
+			ids, matches, msg, err := resolveGameIDs(ctx, c, key, in.Refs)
 			if err != nil {
 				return nil, smellsMutateOutput{}, toolError("library_smells_restore", err)
 			}
-			if cands != nil || msg != "" {
-				return nil, smellsMutateOutput{Candidates: cands, Message: msg}, nil
+			if msg != "" {
+				return nil, smellsMutateOutput{Matches: matches, Message: msg}, nil
 			}
 			n, err := clientops.RestoreSmell(ctx, c, key, in.CheckID, ids)
 			if err != nil {

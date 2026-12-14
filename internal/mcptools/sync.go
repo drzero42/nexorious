@@ -27,7 +27,7 @@ type syncReviewInput struct {
 }
 
 // externalGameBrief is one entry of a storefront's External game list, or one
-// candidate of an ambiguous ref: an entry, or (with only_this_edition) one
+// match of an ambiguous ref: an entry, or (with only_this_edition) one
 // edition, carrying its game's title and IGDB title so same-title games can be
 // told apart.
 type externalGameBrief struct {
@@ -83,22 +83,22 @@ func reviewBriefOf(eg *cliclient.ExternalGame) externalGameBrief {
 	return b
 }
 
-// candidateBriefOf is the brief of a candidate of an ambiguous ref: its id,
+// matchBriefOf is the brief of one match of an ambiguous ref: its id,
 // storefront id, platforms and store link (the edition's when it is one), with
 // its entry's title and IGDB title.
-func candidateBriefOf(cand clientops.ExternalCandidate) externalGameBrief {
-	b := externalBriefOf(&cand.Game)
-	b.ID, b.ExternalID, b.Platforms, b.StoreURL = cand.ID, cand.ExternalID, platformsOrEmpty(cand.Platforms), cand.StoreURL
+func matchBriefOf(m clientops.ExternalCandidate) externalGameBrief {
+	b := externalBriefOf(&m.Game)
+	b.ID, b.ExternalID, b.Platforms, b.StoreURL = m.ID, m.ExternalID, platformsOrEmpty(m.Platforms), m.StoreURL
 	return b
 }
 
 // mcpResolveExternalRef resolves an external-game ref within a storefront to
 // the id a decision is sent to, and the entry's title
 // (clientops.ResolveExternalDecision). On ambiguity or no match it returns
-// candidates/message for the agent to disambiguate, without mutating anything:
-// one candidate per matching entry, or with onlyThisEdition one per edition of
-// the matching entries.
-func mcpResolveExternalRef(ctx context.Context, c *cliclient.Client, key, sf, ref string, onlyThisEdition bool) (id, title string, cands []externalGameBrief, msg string, err error) {
+// matches/message for the agent to disambiguate, without mutating anything:
+// one match per matching entry, or with onlyThisEdition one per edition of the
+// matching entries.
+func mcpResolveExternalRef(ctx context.Context, c *cliclient.Client, key, sf, ref string, onlyThisEdition bool) (id, title string, matches []externalGameBrief, msg string, err error) {
 	target, found, err := clientops.ResolveExternalDecision(ctx, c, key, sf, ref, onlyThisEdition)
 	if errors.Is(err, clientops.ErrNoExternalGame) {
 		return "", "", nil, fmt.Sprintf("no external game matching %q in %s", ref, sf), nil
@@ -109,15 +109,15 @@ func mcpResolveExternalRef(ctx context.Context, c *cliclient.Client, key, sf, re
 	if found == nil {
 		return target.ID, target.Title, nil, "", nil
 	}
-	cands = make([]externalGameBrief, len(found))
+	matches = make([]externalGameBrief, len(found))
 	for i := range found {
-		cands[i] = candidateBriefOf(found[i])
+		matches[i] = matchBriefOf(found[i])
 	}
 	what := "external games"
 	if onlyThisEdition {
 		what = "editions"
 	}
-	return "", "", cands, fmt.Sprintf("%q matches %d %s; call again with one of these ids", ref, len(cands), what), nil
+	return "", "", matches, fmt.Sprintf("%q matches %d %s; call again with one of these ids", ref, len(matches), what), nil
 }
 
 type syncRunInput struct {
@@ -156,8 +156,8 @@ type syncSkipInput struct {
 }
 
 type syncMatchOutput struct {
-	Candidates []externalGameBrief `json:"candidates,omitempty"`
-	Message    string              `json:"message,omitempty"`
+	Matches []externalGameBrief `json:"matches,omitempty"`
+	Message string              `json:"message,omitempty"`
 }
 
 type syncReviewOutput struct {
@@ -221,19 +221,19 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, syncJobOutput{JobID: res.JobID, Storefront: res.Storefront, Status: res.Status, Message: res.Message}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "sync_resolve", Description: "Match an external game to an IGDB id: one in review, an unmatched one (e.g. after an unskip), or a matched one to correct it. Writes it and its other editions to the library at once; with only_this_edition, only the edition the ref names, which takes two same-title games apart (rematching it back onto the others' match puts them together again). Refused while a sync is still working on the game; retry once the sync is done. Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `candidates` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "sync_resolve", Description: "Match an external game to an IGDB id: one in review, an unmatched one (e.g. after an unskip), or a matched one to correct it. Writes it and its other editions to the library at once; with only_this_edition, only the edition the ref names, which takes two same-title games apart (rematching it back onto the others' match puts them together again). Refused while a sync is still working on the game; retry once the sync is done. Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in syncResolveInput) (*mcp.CallToolResult, syncMatchOutput, error) {
 			key := apiKey(ctx)
 			sf, err := clientops.ResolveStorefront(ctx, c, key, in.Storefront)
 			if err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_resolve", err)
 			}
-			id, title, cands, msg, err := mcpResolveExternalRef(ctx, c, key, sf, in.Ref, in.OnlyThisEdition)
+			id, title, matches, msg, err := mcpResolveExternalRef(ctx, c, key, sf, in.Ref, in.OnlyThisEdition)
 			if err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_resolve", err)
 			}
-			if cands != nil || msg != "" {
-				return nil, syncMatchOutput{Candidates: cands, Message: msg}, nil
+			if msg != "" {
+				return nil, syncMatchOutput{Matches: matches, Message: msg}, nil
 			}
 			if err := c.RematchExternalGame(ctx, key, id, in.IgdbID, in.OrphanAction, in.OnlyThisEdition); err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_resolve", err)
@@ -241,19 +241,19 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, syncMatchOutput{Message: fmt.Sprintf("resolved %q to IGDB id %d", title, in.IgdbID)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "sync_skip", Description: "Skip an external game and its other editions: the sync leaves them as they are and their open review items end; the library is not changed. With only_this_edition, skip only the edition the ref names (e.g. one platform of a package). Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `candidates` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "sync_skip", Description: "Skip an external game and its other editions: the sync leaves them as they are and their open review items end; the library is not changed. With only_this_edition, skip only the edition the ref names (e.g. one platform of a package). Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in syncSkipInput) (*mcp.CallToolResult, syncMatchOutput, error) {
 			key := apiKey(ctx)
 			sf, err := clientops.ResolveStorefront(ctx, c, key, in.Storefront)
 			if err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_skip", err)
 			}
-			id, title, cands, msg, err := mcpResolveExternalRef(ctx, c, key, sf, in.Ref, in.OnlyThisEdition)
+			id, title, matches, msg, err := mcpResolveExternalRef(ctx, c, key, sf, in.Ref, in.OnlyThisEdition)
 			if err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_skip", err)
 			}
-			if cands != nil || msg != "" {
-				return nil, syncMatchOutput{Candidates: cands, Message: msg}, nil
+			if msg != "" {
+				return nil, syncMatchOutput{Matches: matches, Message: msg}, nil
 			}
 			if err := c.SkipExternalGame(ctx, key, id, in.OnlyThisEdition); err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_skip", err)

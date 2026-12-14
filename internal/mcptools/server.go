@@ -18,9 +18,9 @@
 // gets a server that never registered the write tools.
 //
 // Tools return a concise JSON projection (human fields plus the id, for
-// chaining). An ambiguous ref returns a candidates list and changes nothing,
+// chaining). An ambiguous ref returns its matches and changes nothing,
 // for the agent to disambiguate; with only_this_edition, sync_resolve and
-// sync_skip return one flat candidate per edition (#1452). REST errors go
+// sync_skip return one flat match per edition (#1452). REST errors go
 // through toolError (a 403 tells the agent to mint a write-scoped key).
 //
 // Tests run in-process over the SDK's mcp.NewInMemoryTransports against an
