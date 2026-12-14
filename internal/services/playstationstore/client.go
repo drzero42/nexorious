@@ -89,6 +89,9 @@ type profileSelf struct {
 
 // fetchMyProfile reads the signed-in user's own profile.
 func (c *Client) fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
+	if err := c.limiter.Wait(ctx); err != nil {
+		return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.profileURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("psn: failed to create profile request: %w", err)
@@ -313,6 +316,11 @@ func applyPlaytimeToOwned(owned, played map[string]storefrontadapter.ExternalGam
 // sign-in GetAccountInfo, GetLibrary and the store-link resolver share. A
 // token PSN refuses is ErrInvalidNPSSOToken.
 func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, error) {
+	// The sign-in's own requests are sent by psnsdk, so the limiter paces the
+	// sign-in as a whole rather than each request.
+	if err := c.limiter.Wait(ctx); err != nil {
+		return "", fmt.Errorf("psn: rate limiter wait: %w", err)
+	}
 	if c.authFn != nil {
 		return c.authFn(ctx, npssoToken)
 	}
