@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, afterAll, vi } from 'vitest';
 import type React from 'react';
+import { toast } from 'sonner';
 import { server } from './mocks/server';
 // The real English catalog, so text queries match the English strings.
 import '@/i18n';
@@ -16,12 +17,21 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.info).mockClear();
 });
 
 // Clean up after the tests are finished
 afterAll(() => {
   server.close();
 });
+
+// Toasts are asserted through these spies; no test renders the Toaster.
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  Toaster: () => null,
+}));
 
 // Mock @tanstack/react-router for tests
 vi.mock('@tanstack/react-router', async (importOriginal) => {

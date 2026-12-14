@@ -15,10 +15,6 @@ const h = vi.hoisted(() => ({
   retryFailedItems: vi.fn(),
 }));
 
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
-
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => () => ({}),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,

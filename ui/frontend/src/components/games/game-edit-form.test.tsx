@@ -23,13 +23,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 // Mock sonner toast
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 // Stable, resettable spies + controllable platform data
 const hooks = vi.hoisted(() => ({
   updateGame: vi.fn(),
@@ -87,18 +80,10 @@ const mockGame: UserGame = {
       platform_details: {
         name: 'pc',
         display_name: 'PC',
-        is_active: true,
-        source: 'system',
-        created_at: '2024-01-01T00:00:00Z',
-        updated_at: '2024-01-01T00:00:00Z',
       },
       storefront_details: {
         name: 'steam',
         display_name: 'Steam',
-        is_active: true,
-        source: 'system',
-        created_at: '2024-01-01T00:00:00Z',
-        updated_at: '2024-01-01T00:00:00Z',
       },
       is_available: true,
       hours_played: 10,

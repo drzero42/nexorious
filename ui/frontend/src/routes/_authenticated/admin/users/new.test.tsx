@@ -12,10 +12,6 @@ vi.mock('@/api/admin', () => ({
   createUser: vi.fn(),
 }));
 
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
-
 async function fillForm(password: string) {
   const user = userEvent.setup();
   const Page = Route.options.component as React.ComponentType;

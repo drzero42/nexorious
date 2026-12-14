@@ -24,8 +24,6 @@ const mockPlatforms = [
     name: 'pc',
     display_name: 'PC',
     icon_url: null,
-    is_active: true,
-    source: 'system',
     default_storefront: 'steam',
     storefronts: [
       {
@@ -33,25 +31,15 @@ const mockPlatforms = [
         display_name: 'Steam',
         icon_url: null,
         base_url: 'https://store.steampowered.com',
-        is_active: true,
-        source: 'system',
-        created_at: '2024-01-01T00:00:00Z',
-        updated_at: '2024-01-01T00:00:00Z',
       },
     ],
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
   {
     name: 'playstation-5',
     display_name: 'PlayStation 5',
     icon_url: null,
-    is_active: true,
-    source: 'system',
     default_storefront: null,
     storefronts: [],
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
 ];
 
@@ -147,10 +135,6 @@ export const handlers = [
       display_name: displayName,
       icon_url: null,
       base_url: null,
-      is_active: true,
-      source: 'system',
-      created_at: '2024-01-01T00:00:00Z',
-      updated_at: '2024-01-01T00:00:00Z',
     });
   }),
 

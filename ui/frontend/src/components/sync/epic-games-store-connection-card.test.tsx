@@ -5,8 +5,6 @@ import { EpicGamesStoreConnectionCard } from './epic-games-store-connection-card
 import * as hooks from '@/hooks';
 import { cardProps } from '@/test/connection-card-props';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
 function stubConnect(mutateAsync = vi.fn().mockResolvedValue({ account: 'EpicUser123' })) {
   vi.spyOn(hooks, 'useConnectEpicGamesStore').mockReturnValue({
     mutateAsync,

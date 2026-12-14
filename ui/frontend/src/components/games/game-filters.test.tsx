@@ -73,26 +73,14 @@ const mockPlatforms: Platform[] = [
   {
     name: 'pc',
     display_name: 'PC',
-    is_active: true,
-    source: 'system',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
   {
     name: 'ps5',
     display_name: 'PlayStation 5',
-    is_active: true,
-    source: 'system',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
   {
     name: 'xbox-series-x',
     display_name: 'Xbox Series X',
-    is_active: true,
-    source: 'system',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
 ];
 
@@ -100,18 +88,10 @@ const mockStorefronts: Storefront[] = [
   {
     name: 'steam',
     display_name: 'Steam',
-    is_active: true,
-    source: 'system',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
   {
     name: 'epic-games-store',
     display_name: 'Epic Games Store',
-    is_active: true,
-    source: 'system',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z',
   },
 ];
 
@@ -265,7 +245,7 @@ describe('GameFilters', () => {
           filters={{
             search: '',
             status: [PlayStatus.COMPLETED],
-            platformId: 'platform-1',
+            platforms: ['pc-windows'],
           }}
           onFiltersChange={onFiltersChange}
         />,
@@ -277,7 +257,7 @@ describe('GameFilters', () => {
       expect(onFiltersChange).toHaveBeenCalledWith({
         search: 'T',
         status: [PlayStatus.COMPLETED],
-        platformId: 'platform-1',
+        platforms: ['pc-windows'],
       });
     });
   });
@@ -376,7 +356,7 @@ describe('GameFilters', () => {
           {...defaultProps}
           filters={{
             search: 'Test',
-            platformId: 'platform-1',
+            platforms: ['pc-windows'],
           }}
           onFiltersChange={onFiltersChange}
         />,
@@ -391,7 +371,7 @@ describe('GameFilters', () => {
 
       expect(onFiltersChange).toHaveBeenCalledWith({
         search: 'Test',
-        platformId: 'platform-1',
+        platforms: ['pc-windows'],
         status: [PlayStatus.COMPLETED],
       });
     });
@@ -776,7 +756,6 @@ describe('GameFilters', () => {
       expect(onFiltersChange).toHaveBeenCalledWith({
         search: '',
         status: [],
-        platformId: undefined,
         platforms: [],
         storefronts: [],
         genres: [],

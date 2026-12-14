@@ -8,10 +8,6 @@ vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 const steam: Storefront = {
   name: 'steam',
   display_name: 'Steam',
-  is_active: true,
-  source: 'official',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2024-01-01T00:00:00Z',
   icon_url: '/logos/storefronts/steam/steam-icon-light.svg',
 };
 

@@ -16,10 +16,6 @@ vi.mock('@/hooks', () => ({
   useDateFormat: () => ({ formatDateTime: (s: string) => s }),
 }));
 
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
-
 vi.mock('@/api/backup', () => ({
   getBackupConfig: vi.fn(),
   listBackups: vi.fn(),

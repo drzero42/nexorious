@@ -23,15 +23,9 @@ export {
 export {
   platformKeys,
   storefrontKeys,
-  usePlatforms,
   useAllPlatforms,
-  usePlatform,
-  usePlatformStorefronts,
-  usePlatformNames,
-  useStorefronts,
   useAllStorefronts,
   useStorefront,
-  useStorefrontNames,
 } from './use-platforms';
 
 export { useJobSourceLabel } from './use-job-source-label';
@@ -39,9 +33,7 @@ export { useJobSourceLabel } from './use-job-source-label';
 // Tag hooks
 export {
   tagKeys,
-  useTags,
   useAllTags,
-  useTag,
   useCreateTag,
   useUpdateTag,
   useDeleteTag,
@@ -90,7 +82,6 @@ export {
   jobsKeys,
   useJob,
   useJobItems,
-  useJobTypeStatus,
   markJobTypeActive,
   useCancelJob,
   usePendingReviewCount,

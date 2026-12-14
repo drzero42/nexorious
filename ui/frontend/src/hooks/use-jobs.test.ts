@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
+import { useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import { QueryWrapper } from '@/test/test-utils';
@@ -8,7 +9,7 @@ import {
   useCancelJob,
   useRetryFailedItems,
   useRetryJobItem,
-  useJobTypeStatus,
+  jobTypeStatusQueryOptions,
   jobsKeys,
 } from './use-jobs';
 import { JobType, JobStatus, JobItemStatus } from '@/types';
@@ -188,7 +189,10 @@ describe('use-jobs hooks', () => {
         }),
       );
       const { result } = renderHook(
-        () => ({ retry: useRetryFailedItems(), status: useJobTypeStatus(JobType.IMPORT) }),
+        () => ({
+          retry: useRetryFailedItems(),
+          status: useQuery(jobTypeStatusQueryOptions(JobType.IMPORT)),
+        }),
         { wrapper: QueryWrapper },
       );
       await waitFor(() => expect(result.current.status.isSuccess).toBe(true));
@@ -319,33 +323,6 @@ describe('use-jobs hooks', () => {
       });
 
       expect(result.current.error?.message).toBe('Item is not in failed state');
-    });
-  });
-
-  describe('useJobTypeStatus', () => {
-    it('fetches and transforms job type status', async () => {
-      server.use(
-        http.get(`${API_URL}/jobs/status/import`, () =>
-          HttpResponse.json({
-            is_active: true,
-            active_job_id: 'job-9',
-            last_completed_job_id: 'job-8',
-            last_completed_at: '2026-01-01T00:00:00Z',
-          }),
-        ),
-      );
-
-      const { result } = renderHook(() => useJobTypeStatus(JobType.IMPORT), {
-        wrapper: QueryWrapper,
-      });
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(result.current.data).toEqual({
-        isActive: true,
-        activeJobId: 'job-9',
-        lastCompletedJobId: 'job-8',
-        lastCompletedAt: '2026-01-01T00:00:00Z',
-      });
     });
   });
 });

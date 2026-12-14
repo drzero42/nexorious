@@ -17,13 +17,6 @@ vi.mock('@/hooks', () => ({
   useStorefront: vi.fn(() => ({ data: { display_name: 'PlayStation Store' } })),
 }));
 
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 describe('PlaystationStoreConnectionCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();

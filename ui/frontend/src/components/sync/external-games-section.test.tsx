@@ -8,8 +8,6 @@ import { ExternalGamesSection } from './external-games-section';
 import { SyncStorefront } from '@/types';
 import type { ExternalGame } from '@/types';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>();
   return {

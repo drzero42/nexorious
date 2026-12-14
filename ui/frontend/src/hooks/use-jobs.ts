@@ -90,10 +90,6 @@ export function jobTypeStatusQueryOptions(jobType: JobType) {
   });
 }
 
-export function useJobTypeStatus(jobType: JobType, options?: { enabled?: boolean }) {
-  return useQuery({ ...jobTypeStatusQueryOptions(jobType), enabled: options?.enabled !== false });
-}
-
 /**
  * Marks a kind active with the Job just started, so a page following the kind
  * displays it at once, without waiting for the next status poll, and refreshes
@@ -130,11 +126,10 @@ export function usePendingReviewCount() {
 /**
  * Hook to fetch recent completed/failed jobs (any type) with per-item change details.
  */
-export function useRecentJobs(filters: RecentJobsFilters = {}, options?: { enabled?: boolean }) {
+export function useRecentJobs(filters: RecentJobsFilters = {}) {
   return useQuery({
     queryKey: jobsKeys.recent(filters),
     queryFn: () => jobsApi.getRecentJobs(filters),
-    enabled: options?.enabled !== false,
   });
 }
 

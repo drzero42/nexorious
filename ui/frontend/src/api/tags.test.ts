@@ -1,15 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
-import {
-  getTags,
-  getAllTags,
-  getTag,
-  createTag,
-  updateTag,
-  deleteTag,
-  replaceUserGameTags,
-} from './tags';
+import { getAllTags, createTag, updateTag, deleteTag, replaceUserGameTags } from './tags';
 
 const API_URL = '/api';
 
@@ -37,50 +29,6 @@ const mockTag2Api = {
 describe('tags.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('getTags', () => {
-    it('returns tags list', async () => {
-      server.use(
-        http.get(`${API_URL}/tags`, () => {
-          return HttpResponse.json([mockTagApi, mockTag2Api]);
-        }),
-      );
-
-      const result = await getTags();
-
-      expect(result.tags).toHaveLength(2);
-      expect(result.total).toBe(2);
-      expect(result.page).toBe(1);
-      expect(result.perPage).toBe(2);
-      expect(result.totalPages).toBe(1);
-
-      // Verify tag transformation
-      expect(result.tags[0]).toEqual({
-        id: 'tag-1',
-        user_id: 'user-123',
-        name: 'RPG',
-        color: '#FF5733',
-        created_at: '2024-01-01T00:00:00Z',
-        updated_at: '2024-01-01T00:00:00Z',
-        game_count: 5,
-      });
-    });
-
-    it('passes custom parameters', async () => {
-      server.use(
-        http.get(`${API_URL}/tags`, ({ request }) => {
-          const url = new URL(request.url);
-          expect(url.searchParams.get('page')).toBe('2');
-          expect(url.searchParams.get('per_page')).toBe('50');
-          expect(url.searchParams.get('include_game_count')).toBe('true');
-
-          return HttpResponse.json([]);
-        }),
-      );
-
-      await getTags({ page: 2, perPage: 50, includeGameCount: true });
-    });
   });
 
   describe('getAllTags', () => {
@@ -112,35 +60,6 @@ describe('tags.ts', () => {
       const result = await getAllTags();
 
       expect(result).toEqual([]);
-    });
-  });
-
-  describe('getTag', () => {
-    it('returns single tag by ID', async () => {
-      server.use(
-        http.get(`${API_URL}/tags/tag-1`, () => {
-          return HttpResponse.json(mockTagApi);
-        }),
-      );
-
-      const result = await getTag('tag-1');
-
-      expect(result.id).toBe('tag-1');
-      expect(result.name).toBe('RPG');
-      expect(result.color).toBe('#FF5733');
-    });
-
-    it('throws error for non-existent tag', async () => {
-      server.use(
-        http.get(`${API_URL}/tags/non-existent`, () => {
-          return HttpResponse.json({ detail: 'Tag not found' }, { status: 404 });
-        }),
-      );
-
-      await expect(getTag('non-existent')).rejects.toMatchObject({
-        message: 'Tag not found',
-        status: 404,
-      });
     });
   });
 
@@ -318,28 +237,6 @@ describe('tags.ts', () => {
         message: 'Tag not found',
         status: 404,
       });
-    });
-  });
-
-  describe('transform boundary', () => {
-    it('passes an unexpected new field through getTag untouched', async () => {
-      server.use(
-        http.get(`${API_URL}/tags/tag-1`, () =>
-          HttpResponse.json({
-            id: 'tag-1',
-            user_id: 'user-1',
-            name: 'RPG',
-            color: '#ff0000',
-            created_at: '2024-01-01T00:00:00Z',
-            updated_at: '2024-01-01T00:00:00Z',
-            brand_new_field: 'survives',
-          }),
-        ),
-      );
-
-      const result = await getTag('tag-1');
-
-      expect((result as unknown as Record<string, unknown>).brand_new_field).toBe('survives');
     });
   });
 });
