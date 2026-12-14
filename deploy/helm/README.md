@@ -29,15 +29,26 @@ Image: `ghcr.io/drzero42/nexorious:<appVersion>`.
 
 ## Required values
 
-These two values must be set or the chart will fail rendering:
+These three values must be set or the chart will fail rendering:
 
-| Value                         | Description                                          |
-|-------------------------------|------------------------------------------------------|
-| `nexorious.igdbClientId`      | IGDB OAuth client id                                 |
-| `nexorious.igdbClientSecret`  | IGDB OAuth client secret                             |
+| Value                         | Description                                                                 |
+|-------------------------------|-----------------------------------------------------------------------------|
+| `nexorious.dbEncryptionKey`   | Random secret that encrypts sensitive data at rest; generate one with `openssl rand -base64 32` |
+| `nexorious.igdbClientId`      | IGDB OAuth client id                                                        |
+| `nexorious.igdbClientSecret`  | IGDB OAuth client secret                                                    |
 
-Either can alternatively be supplied via an external Secret — see
+Each can alternatively be supplied via an external Secret
+(`nexorious.dbEncryptionKeyFrom`, `nexorious.igdbClientIdFrom`,
+`nexorious.igdbClientSecretFrom`) — see
 [External secret refs](#external-secret-refs-from-pattern).
+
+> **Keep `nexorious.dbEncryptionKey` safe and unchanged** across upgrades
+> and restores. Users' stored sync credentials, including those in a
+> backup, are encrypted with it. If you lose it or change it, they can no
+> longer be decrypted, and affected users have to reconnect their sync
+> accounts. Generate the key once and keep it with your values or in the
+> Secret you reference, rather than generating a new one on each
+> `helm upgrade`.
 
 `nexorious.postgresql.password` is **optional**. When empty (the default),
 the chart auto-generates a 32-character random password on first install
@@ -55,6 +66,7 @@ pull it from an external Secret.
 ```sh
 helm install nexorious oci://ghcr.io/drzero42/charts/nexorious \
   --version 0.1.0 \
+  --set nexorious.dbEncryptionKey="..." \
   --set nexorious.igdbClientId="..." \
   --set nexorious.igdbClientSecret="..."
 ```
@@ -65,8 +77,8 @@ Upgrade:
 helm upgrade nexorious oci://ghcr.io/drzero42/charts/nexorious --version 0.1.0 -f my-values.yaml
 ```
 
-> **Note on `--set` for secrets:** the snippet above leaves the IGDB
-> credentials in your shell history and process arglist.
+> **Note on `--set` for secrets:** the snippet above leaves the encryption
+> key and IGDB credentials in your shell history and process arglist.
 > For anything beyond local experimentation, use a values file, `--set-file`,
 > or — better — an external Secret referenced via the `*From` fields
 > ([below](#external-secret-refs-from-pattern)). With a GitOps tool
@@ -183,6 +195,9 @@ inline value is ignored.
 
 ```yaml
 nexorious:
+  dbEncryptionKeyFrom:
+    name: my-existing-secret
+    key: db-encryption-key
   igdbClientIdFrom:
     name: my-existing-secret
     key: igdb-client-id
