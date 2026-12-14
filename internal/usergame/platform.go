@@ -27,7 +27,7 @@ type RemovePlatformParams struct {
 }
 
 // UpdatePlatform verifies ownership, applies a PATCH-style partial update to
-// the named platform row, then runs promoteToInProgressIfPlayed (hours may
+// the named Copy, then runs promoteToInProgressIfPlayed (hours may
 // have changed). A Copy that is not on the user game is apierror.CopyNotFound
 // wrapping ErrNotFound.
 //
@@ -103,7 +103,7 @@ func emptyToNil[T ~string](v *T) *T {
 	return v
 }
 
-// RemovePlatform verifies ownership and deletes the named platform row. A Copy
+// RemovePlatform verifies ownership and deletes the named Copy. A Copy
 // that is not on the user game is apierror.CopyNotFound wrapping ErrNotFound.
 func RemovePlatform(ctx context.Context, db *bun.DB, p RemovePlatformParams) error {
 	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {

@@ -7,7 +7,7 @@ import (
 )
 
 var (
-	// ErrNotFound is returned when the target user game (or platform) does not
+	// ErrNotFound is returned when the target user game (or Copy) does not
 	// exist for the given user. Maps to HTTP 404. Its text is the message of
 	// apierror.UserGameNotFound, the code the API answers it with.
 	ErrNotFound = errors.New(apierror.New(apierror.UserGameNotFound).Message())
