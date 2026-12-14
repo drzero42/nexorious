@@ -137,7 +137,7 @@ type SyncHandler struct {
 // SyncDeps holds the dependencies of a SyncHandler.
 type SyncDeps struct {
 	DB *bun.DB
-	// River inserts the immediate metadata fetch after a rematch or an
+	// River inserts the immediate metadata fetch after a Match or an
 	// unskip, which is not Job work.
 	River *river.Client[pgx.Tx]
 	// Lifecycle owns the sync Jobs.

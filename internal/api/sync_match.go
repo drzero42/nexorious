@@ -51,7 +51,7 @@ func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalg
 }
 
 // HandleMatchExternalGame handles POST /api/sync/external-games/:id/match:
-// it re-resolves an External game and its editions (or, with
+// it resolves an External game and its editions (or, with
 // only_this_edition=true, the game alone) to a new IGDB id and writes them to
 // the library, all in one transaction (#1338).
 func (h *SyncHandler) HandleMatchExternalGame(c *echo.Context) error {
@@ -147,14 +147,14 @@ func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string
 	return md.Title
 }
 
-// matchEditions re-resolves an External game and its editions to igdbID and
+// matchEditions resolves an External game and its editions to igdbID and
 // writes them to the library (externalgame.Editions.Match). With jobID set it
 // runs in the module's transaction for that Job and returns the items to
 // complete there, with their diff rows written: every open item of the
 // changed games in that Job. It refuses (409) while the given game's own item
 // is pending: the sync is not done with it.
 //
-// With onlyThis it re-resolves the given game alone and completes only its
+// With onlyThis it resolves the given game alone and completes only its
 // own items.
 func matchEditions(ctx context.Context, tx bun.Tx, userID, id string, req externalgame.MatchRequest, jobID string) ([]string, error) {
 	onlyThis := req.OnlyThisEdition

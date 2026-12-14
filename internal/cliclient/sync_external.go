@@ -24,7 +24,7 @@ func onlyThisEditionQuery(onlyThisEdition bool) string {
 	return ""
 }
 
-// MatchExternalGame re-matches an external game and its editions (with
+// MatchExternalGame matches an external game and its editions (with
 // onlyThisEdition, the game id alone) to the given IGDB id. When orphanAction
 // is non-empty it is included in the request body.
 func (c *Client) MatchExternalGame(ctx context.Context, key, id string, igdbID int, orphanAction string, onlyThisEdition bool) error {

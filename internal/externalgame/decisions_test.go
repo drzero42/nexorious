@@ -90,7 +90,7 @@ func TestEditions_Changed(t *testing.T) {
 // The orphan rule: a Rematch that would leave a user game with no storefront
 // link needs an orphan action, and then keeps or removes that user game.
 func TestEditions_MatchOrphanRule(t *testing.T) {
-	rematch := func(t *testing.T, userID, id string, igdbID int, action string) error {
+	match := func(t *testing.T, userID, id string, igdbID int, action string) error {
 		t.Helper()
 		return inLockedSet(t, userID, id, func(ctx context.Context, e *Editions) error {
 			_, err := e.Match(ctx, MatchRequest{IGDBID: igdbID, OrphanAction: action})
@@ -104,7 +104,7 @@ func TestEditions_MatchOrphanRule(t *testing.T) {
 		eg := seedExternalGame(t, userID, extGame{resolved: 100, platforms: true})
 		ug := libraryGame(t, userID, eg)
 
-		err := rematch(t, userID, eg, 200, "")
+		err := match(t, userID, eg, 200, "")
 		if !errors.Is(err, ErrOrphanActionRequired) {
 			t.Fatalf("want ErrOrphanActionRequired, got %v", err)
 		}
@@ -134,8 +134,8 @@ func TestEditions_MatchOrphanRule(t *testing.T) {
 			eg := seedExternalGame(t, userID, extGame{resolved: 100, platforms: true})
 			ug := libraryGame(t, userID, eg)
 
-			if err := rematch(t, userID, eg, 200, tc.action); err != nil {
-				t.Fatalf("rematch: %v", err)
+			if err := match(t, userID, eg, 200, tc.action); err != nil {
+				t.Fatalf("match: %v", err)
 			}
 			if got := userGameExists(t, ug); got != tc.kept {
 				t.Errorf("old user game kept: got %v, want %v", got, tc.kept)
@@ -154,8 +154,8 @@ func TestEditions_MatchOrphanRule(t *testing.T) {
 		eg := seedExternalGame(t, userID, extGame{resolved: 100, platforms: true})
 		ug := libraryGame(t, userID, eg)
 
-		if err := rematch(t, userID, eg, 100, ""); err != nil {
-			t.Fatalf("rematch: %v", err)
+		if err := match(t, userID, eg, 100, ""); err != nil {
+			t.Fatalf("match: %v", err)
 		}
 		if !userGameExists(t, ug) {
 			t.Error("the user game was removed")
