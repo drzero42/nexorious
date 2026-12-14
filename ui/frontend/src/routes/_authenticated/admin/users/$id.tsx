@@ -48,7 +48,11 @@ import { Trans, useTranslation } from 'react-i18next';
 type PageError =
   | {
       kind: 'invalid';
-      key: 'usernameRequired' | 'cannotDeactivateSelf' | 'editUser.cannotRemoveOwnAdmin';
+      key:
+        | 'usernameRequired'
+        | 'cannotDeactivateSelf'
+        | 'editUser.cannotRemoveOwnAdmin'
+        | 'editUser.passwordTooShort';
     }
   | {
       kind: 'failed';
@@ -239,14 +243,21 @@ function EditUserForm({
 
   // Handle password reset
   const handlePasswordReset = async () => {
-    if (!user || !newPassword.trim()) return;
+    if (!user || !newPassword) return;
+
+    // The server counts characters; length counts UTF-16 units and is never lower,
+    // so this never refuses a password the server accepts.
+    if (newPassword.length < 8) {
+      setError({ kind: 'invalid', key: 'editUser.passwordTooShort' });
+      return;
+    }
 
     try {
       setError(null);
 
       await resetPassword.mutateAsync({
         id: user.id,
-        newPassword: newPassword.trim(),
+        newPassword,
         revokeApiKeys,
       });
 
@@ -500,7 +511,7 @@ function EditUserForm({
                       <Button
                         variant="secondary"
                         onClick={handlePasswordReset}
-                        disabled={!newPassword.trim() || isSaving}
+                        disabled={!newPassword || isSaving}
                       >
                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {t('editUser.resetPassword')}
