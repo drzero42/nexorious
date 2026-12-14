@@ -14,18 +14,10 @@ type tagListOutput struct {
 	Tags []cliclient.Tag `json:"tags"`
 }
 
-// tagBrief is the concise tag projection returned by write tools.
-type tagBrief struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	Color     *string `json:"color,omitempty"`
-	GameCount int64   `json:"game_count"`
-}
-
 // tagWriteOutput is the standard output for tag write tools.
 type tagWriteOutput struct {
-	Tag     *tagBrief `json:"tag,omitempty"`
-	Message string    `json:"message,omitempty"`
+	Tag     *cliclient.Tag `json:"tag,omitempty"`
+	Message string         `json:"message,omitempty"`
 }
 
 // tagCreateInput is the input schema for tag_create.
@@ -63,8 +55,7 @@ func registerTagTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err != nil {
 				return nil, tagWriteOutput{}, toolError("tag_create", err)
 			}
-			brief := &tagBrief{ID: tag.ID, Name: tag.Name, Color: tag.Color, GameCount: tag.GameCount}
-			return nil, tagWriteOutput{Tag: brief, Message: fmt.Sprintf("Created tag %q (%s).", tag.Name, tag.ID)}, nil
+			return nil, tagWriteOutput{Tag: tag, Message: fmt.Sprintf("Created tag %q (%s).", tag.Name, tag.ID)}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "tag_rename", Description: "Rename a tag. Resolves by id (UUID) or name (case-insensitive)."},
@@ -79,8 +70,7 @@ func registerTagTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err != nil {
 				return nil, tagWriteOutput{}, toolError("tag_rename", err)
 			}
-			brief := &tagBrief{ID: updated.ID, Name: updated.Name, Color: updated.Color, GameCount: updated.GameCount}
-			return nil, tagWriteOutput{Tag: brief, Message: fmt.Sprintf("Renamed %q to %q.", oldName, updated.Name)}, nil
+			return nil, tagWriteOutput{Tag: updated, Message: fmt.Sprintf("Renamed %q to %q.", oldName, updated.Name)}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "tag_rm", Description: "Delete a tag. Resolves by id (UUID) or name (case-insensitive)."},

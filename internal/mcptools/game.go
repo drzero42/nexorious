@@ -101,9 +101,9 @@ type gameShowInput struct {
 }
 
 type gameShowOutput struct {
-	Game       *gameDetail `json:"game,omitempty"`
-	Candidates []gameBrief `json:"candidates,omitempty"`
-	Message    string      `json:"message,omitempty"`
+	Game    *gameDetail `json:"game,omitempty"`
+	Matches []gameBrief `json:"matches,omitempty"`
+	Message string      `json:"message,omitempty"`
 }
 
 type gameFiltersOutput struct {
@@ -143,10 +143,10 @@ type gameEditFilter struct {
 
 // gameWriteOutput is the standard output for write tools (edit, rm, acquire).
 type gameWriteOutput struct {
-	Updated    []gameBrief `json:"updated,omitempty"`
-	Removed    []gameBrief `json:"removed,omitempty"`
-	Candidates []gameBrief `json:"candidates,omitempty"`
-	Message    string      `json:"message,omitempty"`
+	Updated []gameBrief `json:"updated,omitempty"`
+	Removed []gameBrief `json:"removed,omitempty"`
+	Matches []gameBrief `json:"matches,omitempty"`
+	Message string      `json:"message,omitempty"`
 }
 
 // gameAddInput is the input schema for game_add.
@@ -162,10 +162,10 @@ type gameAddInput struct {
 	Rating     *int    `json:"rating,omitempty"`
 }
 
-// igdbCandidateBrief is the concise IGDB projection returned when a title search
+// igdbMatchBrief is the concise IGDB projection returned when a title search
 // is ambiguous (multiple results). It uses igdb_id (int) and release_date to
-// help MCP consumers distinguish candidates without confusing play-status fields.
-type igdbCandidateBrief struct {
+// help MCP consumers tell the matches apart without confusing play-status fields.
+type igdbMatchBrief struct {
 	IgdbID      int    `json:"igdb_id"`
 	Title       string `json:"title"`
 	ReleaseDate string `json:"release_date,omitempty"`
@@ -173,9 +173,9 @@ type igdbCandidateBrief struct {
 
 // gameAddOutput is the output for game_add.
 type gameAddOutput struct {
-	Game       *gameBrief           `json:"game,omitempty"`
-	Candidates []igdbCandidateBrief `json:"candidates,omitempty"`
-	Message    string               `json:"message,omitempty"`
+	Game    *gameBrief       `json:"game,omitempty"`
+	Matches []igdbMatchBrief `json:"matches,omitempty"`
+	Message string           `json:"message,omitempty"`
 }
 
 // gameAcquireInput is the input schema for game_acquire.
@@ -192,12 +192,61 @@ type gameRmInput struct {
 	Filter *gameEditFilter `json:"filter,omitempty" jsonschema:"select games by filter instead of refs (not both); refused with nothing changed if it matches more than 200 games"`
 }
 
-// mcpResolveEditTargets resolves game targets from refs or filter for edit/rm tools.
-// Returns candidates (no mutation) if any ref is ambiguous or zero. A filter
-// matching more than one page of games returns a message and no games: unlike
-// the CLI's warning, an agent told to "re-run for the rest" would loop on the
-// same first page whenever the edit doesn't move games out of the filter (#1252).
-func mcpResolveEditTargets(ctx context.Context, c *cliclient.Client, key string, refs []string, filter *gameEditFilter) (games []cliclient.UserGame, candidates []gameBrief, msg string, err error) {
+// resolveGameRef resolves ref to one library game. A ref that matches no game,
+// or several, gives a nil game and a message for the agent instead, with
+// several also the matches to choose from.
+func resolveGameRef(ctx context.Context, c *cliclient.Client, key, ref string) (game *cliclient.UserGame, matches []gameBrief, msg string, err error) {
+	found, err := clientops.FindUserGamesByRef(ctx, c, key, ref)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	switch len(found) {
+	case 0:
+		return nil, nil, fmt.Sprintf("no game matching %q in your library", ref), nil
+	case 1:
+		return &found[0], nil, "", nil
+	}
+	matches = make([]gameBrief, len(found))
+	for i := range found {
+		matches[i] = briefOf(&found[i])
+	}
+	return nil, matches, fmt.Sprintf("%q matches %d games; call again with one of these ids", ref, len(found)), nil
+}
+
+// resolveSingleGame is resolveGameRef for a tool that acts on one game: a ref
+// that matches no game is a tool error.
+func resolveSingleGame(ctx context.Context, c *cliclient.Client, key, ref, tool string) (game *cliclient.UserGame, matches []gameBrief, msg string, err error) {
+	game, matches, msg, err = resolveGameRef(ctx, c, key, ref)
+	if err != nil {
+		return nil, nil, "", toolError(tool, err)
+	}
+	if game == nil && matches == nil {
+		return nil, nil, "", fmt.Errorf("%s: %s", tool, msg)
+	}
+	return game, matches, msg, nil
+}
+
+// resolveGameIDs resolves each ref to a library game's id. A ref that matches
+// no game or several stops it with resolveGameRef's message (no mutation).
+func resolveGameIDs(ctx context.Context, c *cliclient.Client, key string, refs []string) (ids []string, matches []gameBrief, msg string, err error) {
+	games, matches, msg, err := mcpResolveEditTargets(ctx, c, key, refs, nil)
+	if err != nil || msg != "" {
+		return nil, matches, msg, err
+	}
+	ids = make([]string, len(games))
+	for i := range games {
+		ids[i] = games[i].ID
+	}
+	return ids, nil, "", nil
+}
+
+// mcpResolveEditTargets resolves game targets from refs or filter for edit/rm
+// tools. A ref that matches no game or several stops it with resolveGameRef's
+// message (no mutation). A filter matching more than one page of games returns
+// a message and no games: unlike the CLI's warning, an agent told to "re-run
+// for the rest" would loop on the same first page whenever the edit doesn't
+// move games out of the filter (#1252).
+func mcpResolveEditTargets(ctx context.Context, c *cliclient.Client, key string, refs []string, filter *gameEditFilter) (games []cliclient.UserGame, matches []gameBrief, msg string, err error) {
 	if filter != nil && len(refs) > 0 {
 		return nil, nil, "", errors.New("pass refs or filter, not both")
 	}
@@ -220,25 +269,13 @@ func mcpResolveEditTargets(ctx context.Context, c *cliclient.Client, key string,
 		}
 		return gs, nil, "", nil
 	}
-	// resolve each ref individually; collect ambiguous matches as candidates
 	var all []cliclient.UserGame
 	for _, ref := range refs {
-		matches, err := clientops.FindUserGamesByRef(ctx, c, key, ref)
-		if err != nil {
-			return nil, nil, "", err
+		g, matches, msg, err := resolveGameRef(ctx, c, key, ref)
+		if g == nil {
+			return nil, matches, msg, err
 		}
-		switch len(matches) {
-		case 0:
-			return nil, nil, fmt.Sprintf("no game matching %q in your library", ref), nil
-		case 1:
-			all = append(all, matches[0])
-		default:
-			cands := make([]gameBrief, len(matches))
-			for i := range matches {
-				cands[i] = briefOf(&matches[i])
-			}
-			return nil, cands, fmt.Sprintf("%q matches %d games; call again with one of these ids", ref, len(matches)), nil
-		}
+		all = append(all, *g)
 	}
 	return all, nil, "", nil
 }
@@ -276,29 +313,14 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, out, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "game_show", Description: "Show full detail for one game (by id or title). If the title matches multiple games, returns the matching games in `candidates` to choose from."},
+	addTool(s, &mcp.Tool{Name: "game_show", Description: "Show full detail for one game (by id or title). If the title matches multiple games, returns the matching games in `matches` to choose from."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in gameShowInput) (*mcp.CallToolResult, gameShowOutput, error) {
-			key := apiKey(ctx)
-			games, err := clientops.FindUserGamesByRef(ctx, c, key, in.Ref)
-			if err != nil {
-				return nil, gameShowOutput{}, toolError("game_show", err)
+			g, matches, msg, err := resolveSingleGame(ctx, c, apiKey(ctx), in.Ref, "game_show")
+			if g == nil {
+				return nil, gameShowOutput{Matches: matches, Message: msg}, err
 			}
-			switch len(games) {
-			case 0:
-				return nil, gameShowOutput{}, fmt.Errorf("game_show: no game matching %q in your library", in.Ref)
-			case 1:
-				d := detailOf(&games[0])
-				return nil, gameShowOutput{Game: &d}, nil
-			default:
-				candidates := make([]gameBrief, len(games))
-				for i := range games {
-					candidates[i] = briefOf(&games[i])
-				}
-				return nil, gameShowOutput{
-					Candidates: candidates,
-					Message:    fmt.Sprintf("%q matches %d games; call again with one of these ids", in.Ref, len(games)),
-				}, nil
-			}
+			d := detailOf(g)
+			return nil, gameShowOutput{Game: &d}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "game_stats", Description: "Return aggregate collection statistics (total games, completion rate, hours, rating, breakdown by status/platform/genre)."},
@@ -347,7 +369,7 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, out, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "game_add", Description: "Add a game to the collection via IGDB lookup. Provide title or igdb_id. If title matches multiple IGDB games, returns them in `candidates` with their igdb_id — call again with igdb_id to proceed."},
+	addTool(s, &mcp.Tool{Name: "game_add", Description: "Add a game to the collection via IGDB lookup. Provide title or igdb_id. If title matches multiple IGDB games, returns them in `matches` with their igdb_id — call again with igdb_id to proceed."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in gameAddInput) (*mcp.CallToolResult, gameAddOutput, error) {
 			key := apiKey(ctx)
 			if in.IgdbID == 0 && in.Title == "" {
@@ -367,27 +389,27 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if in.IgdbID != 0 {
 				query = fmt.Sprintf("igdb:%d", in.IgdbID)
 			}
-			cands, err := clientops.FindIGDBCandidates(ctx, c, key, query)
+			found, err := clientops.FindIGDBCandidates(ctx, c, key, query)
 			if err != nil {
 				return nil, gameAddOutput{}, toolError("game_add", err)
 			}
-			if len(cands) == 0 {
+			if len(found) == 0 {
 				if in.IgdbID != 0 {
 					return nil, gameAddOutput{}, fmt.Errorf("game_add: no IGDB game with id %d", in.IgdbID)
 				}
 				return nil, gameAddOutput{}, fmt.Errorf("game_add: no IGDB results for %q", in.Title)
 			}
-			if len(cands) > 1 {
-				briefs := make([]igdbCandidateBrief, len(cands))
-				for i, g := range cands {
-					briefs[i] = igdbCandidateBrief{IgdbID: g.IgdbID, Title: g.Title, ReleaseDate: g.ReleaseDate}
+			if len(found) > 1 {
+				matches := make([]igdbMatchBrief, len(found))
+				for i, g := range found {
+					matches[i] = igdbMatchBrief{IgdbID: g.IgdbID, Title: g.Title, ReleaseDate: g.ReleaseDate}
 				}
 				return nil, gameAddOutput{
-					Candidates: briefs,
-					Message:    fmt.Sprintf("%q matches %d IGDB games; call again with igdb_id", in.Title, len(cands)),
+					Matches: matches,
+					Message: fmt.Sprintf("%q matches %d IGDB games; call again with igdb_id", in.Title, len(found)),
 				}, nil
 			}
-			chosen := &cands[0]
+			chosen := &found[0]
 			if _, err := c.ImportIGDBGame(ctx, key, chosen.IgdbID); err != nil {
 				return nil, gameAddOutput{}, toolError("game_add (import)", err)
 			}
@@ -418,18 +440,18 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, gameAddOutput{Game: &b}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "game_edit", Description: "Edit one or more games in the collection (status, rating, notes, platforms, tags). Use refs (ids/title substrings) or filter. Ambiguous refs return the matching games in `candidates` — call again with the id."},
+	addTool(s, &mcp.Tool{Name: "game_edit", Description: "Edit one or more games in the collection (status, rating, notes, platforms, tags). Use refs (ids/title substrings) or filter. Ambiguous refs return the matching games in `matches` — call again with the id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in gameEditInput) (*mcp.CallToolResult, gameWriteOutput, error) {
 			key := apiKey(ctx)
 			if len(in.Refs) == 0 && in.Filter == nil {
 				return nil, gameWriteOutput{}, fmt.Errorf("game_edit: provide refs or filter")
 			}
-			games, cands, msg, err := mcpResolveEditTargets(ctx, c, key, in.Refs, in.Filter)
+			games, matches, msg, err := mcpResolveEditTargets(ctx, c, key, in.Refs, in.Filter)
 			if err != nil {
 				return nil, gameWriteOutput{}, toolError("game_edit", err)
 			}
-			if cands != nil || msg != "" {
-				return nil, gameWriteOutput{Candidates: cands, Message: msg}, nil
+			if msg != "" {
+				return nil, gameWriteOutput{Matches: matches, Message: msg}, nil
 			}
 			opts := clientops.EditOpts{
 				Status:        in.PlayStatus,
@@ -485,24 +507,10 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err := clientops.ValidatePlatform(ctx, c, key, plat); err != nil {
 				return nil, gameWriteOutput{}, toolError("game_acquire", err)
 			}
-			matches, err := clientops.FindUserGamesByRef(ctx, c, key, in.Ref)
-			if err != nil {
-				return nil, gameWriteOutput{}, toolError("game_acquire", err)
+			u, matches, msg, err := resolveSingleGame(ctx, c, key, in.Ref, "game_acquire")
+			if u == nil {
+				return nil, gameWriteOutput{Matches: matches, Message: msg}, err
 			}
-			if len(matches) == 0 {
-				return nil, gameWriteOutput{}, fmt.Errorf("game_acquire: no game matching %q", in.Ref)
-			}
-			if len(matches) > 1 {
-				cands := make([]gameBrief, len(matches))
-				for i := range matches {
-					cands[i] = briefOf(&matches[i])
-				}
-				return nil, gameWriteOutput{
-					Candidates: cands,
-					Message:    fmt.Sprintf("%q matches %d games; call again with one of these ids", in.Ref, len(matches)),
-				}, nil
-			}
-			u := &matches[0]
 			pl, sf := clientops.SplitPlatform(in.Platform)
 			if in.Storefront != "" {
 				sf = in.Storefront
@@ -527,12 +535,12 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if len(in.Refs) == 0 && in.Filter == nil {
 				return nil, gameWriteOutput{}, fmt.Errorf("game_rm: provide refs or filter")
 			}
-			games, cands, msg, err := mcpResolveEditTargets(ctx, c, key, in.Refs, in.Filter)
+			games, matches, msg, err := mcpResolveEditTargets(ctx, c, key, in.Refs, in.Filter)
 			if err != nil {
 				return nil, gameWriteOutput{}, toolError("game_rm", err)
 			}
-			if cands != nil || msg != "" {
-				return nil, gameWriteOutput{Candidates: cands, Message: msg}, nil
+			if msg != "" {
+				return nil, gameWriteOutput{Matches: matches, Message: msg}, nil
 			}
 			removed := make([]gameBrief, 0, len(games))
 			for i := range games {

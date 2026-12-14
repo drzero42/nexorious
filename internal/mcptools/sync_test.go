@@ -81,7 +81,7 @@ func TestMCPSyncOnlyThisEdition_SendsTheEditionsID(t *testing.T) {
 	}
 }
 
-// A title of an entry with more than one edition returns one candidate per
+// A title of an entry with more than one edition returns one match per
 // edition, each with its game's title, and changes nothing.
 func TestMCPSyncOnlyThisEdition_AmbiguousTitle_ReturnsEditions(t *testing.T) {
 	for _, tool := range []string{"sync_resolve", "sync_skip"} {
@@ -100,13 +100,13 @@ func TestMCPSyncOnlyThisEdition_AmbiguousTitle_ReturnsEditions(t *testing.T) {
 			if err := json.Unmarshal(b, &out); err != nil {
 				t.Fatal(err)
 			}
-			if len(out.Candidates) != 2 {
-				t.Fatalf("candidates: want one per edition (2), got %s", b)
+			if len(out.Matches) != 2 {
+				t.Fatalf("matches: want one per edition (2), got %s", b)
 			}
-			c := out.Candidates[1]
+			c := out.Matches[1]
 			if c.ID != syncEditionID || c.ExternalID != "200" || strings.Join(c.Platforms, ",") != "pc-linux" ||
 				c.Title != "Spider-Man" || c.IgdbTitle == nil || *c.IgdbTitle != "Marvel's Spider-Man" || len(c.Editions) != 0 {
-				t.Errorf("edition candidate: %s", b)
+				t.Errorf("edition match: %s", b)
 			}
 		})
 	}

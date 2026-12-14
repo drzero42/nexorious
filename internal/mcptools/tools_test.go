@@ -149,11 +149,11 @@ func TestMCPGameAddAmbiguous(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatalf("unmarshal: %v\n%s", err, b)
 	}
-	if len(out.Candidates) != 2 {
-		t.Fatalf("expected 2 candidates, got %d: %s", len(out.Candidates), b)
+	if len(out.Matches) != 2 {
+		t.Fatalf("expected 2 matches, got %d: %s", len(out.Matches), b)
 	}
-	if out.Candidates[0].IgdbID != 1 || out.Candidates[0].ReleaseDate != "2001" {
-		t.Fatalf("candidate[0] = %+v; want igdb_id=1 release_date=2001", out.Candidates[0])
+	if out.Matches[0].IgdbID != 1 || out.Matches[0].ReleaseDate != "2001" {
+		t.Fatalf("match[0] = %+v; want igdb_id=1 release_date=2001", out.Matches[0])
 	}
 }
 
@@ -264,8 +264,8 @@ func TestMCPGameAcquireAmbiguous(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatalf("unmarshal: %v\n%s", err, b)
 	}
-	if len(out.Candidates) != 2 {
-		t.Fatalf("expected 2 candidates, got %d: %s", len(out.Candidates), b)
+	if len(out.Matches) != 2 {
+		t.Fatalf("expected 2 matches, got %d: %s", len(out.Matches), b)
 	}
 }
 
@@ -459,8 +459,8 @@ func TestMCPGameShowAmbiguous(t *testing.T) {
 	if out.Game != nil {
 		t.Fatalf("expected no Game (ambiguous), got: %+v", out.Game)
 	}
-	if len(out.Candidates) != 2 {
-		t.Fatalf("expected 2 candidates, got %d: %s", len(out.Candidates), b)
+	if len(out.Matches) != 2 {
+		t.Fatalf("expected 2 matches, got %d: %s", len(out.Matches), b)
 	}
 }
 

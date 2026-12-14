@@ -166,7 +166,7 @@ func TestMCPSmellsApplyAll(t *testing.T) {
 	}
 }
 
-func TestMCPSmellsCandidateNoMutation(t *testing.T) {
+func TestMCPSmellsAmbiguousRefNoMutation(t *testing.T) {
 	var ignoreCalled bool
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, _ *http.Request) {
@@ -199,8 +199,8 @@ func TestMCPSmellsCandidateNoMutation(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(out.Candidates) != 2 {
-		t.Fatalf("want 2 candidates, got %d: %s", len(out.Candidates), b)
+	if len(out.Matches) != 2 {
+		t.Fatalf("want 2 matches, got %d: %s", len(out.Matches), b)
 	}
 	if ignoreCalled {
 		t.Fatal("ignore endpoint must NOT be called for an ambiguous ref")

@@ -47,11 +47,11 @@ func GamesByFilter(ctx context.Context, c *cliclient.Client, key string, f GameF
 		params.Set("wishlist", strconv.FormatBool(f.Wishlist))
 	}
 	if f.Tag != "" {
-		id, err := ResolveTagID(ctx, c, key, f.Tag)
+		tag, err := ResolveTagRef(ctx, c, key, f.Tag)
 		if err != nil {
 			return nil, 0, err
 		}
-		params.Set("tag", id)
+		params.Set("tag", tag.ID)
 	}
 	params.Set("per_page", "200")
 	res, err := c.ListUserGames(ctx, key, params)
