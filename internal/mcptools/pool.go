@@ -191,8 +191,8 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 	addTool(s, &mcp.Tool{Name: "pool_edit", Description: "Edit a pool's name, color, or saved filter. Ambiguous names return the matching pools in `matches` — call again with the id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolEditInput) (*mcp.CallToolResult, poolWriteOutput, error) {
 			key := apiKey(ctx)
-			ref, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_edit")
-			if ref == nil {
+			pool, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_edit")
+			if pool == nil {
 				return nil, poolWriteOutput{Matches: matches, Message: msg}, err
 			}
 			fields := map[string]any{}
@@ -210,7 +210,7 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if len(fields) == 0 {
 				return nil, poolWriteOutput{}, fmt.Errorf("pool_edit: nothing to change; provide name, color, filter, or clear_filter")
 			}
-			updated, err := c.UpdatePool(ctx, key, ref.ID, fields)
+			updated, err := c.UpdatePool(ctx, key, pool.ID, fields)
 			if err != nil {
 				return nil, poolWriteOutput{}, toolError("pool_edit", err)
 			}
@@ -224,14 +224,14 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 	addTool(s, &mcp.Tool{Name: "pool_rm", Description: "Delete a pool. Ambiguous names return the matching pools in `matches` — call again with the id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in poolRmInput) (*mcp.CallToolResult, poolWriteOutput, error) {
 			key := apiKey(ctx)
-			ref, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_rm")
-			if ref == nil {
+			pool, matches, msg, err := resolvePoolRef(ctx, c, key, in.Ref, "pool_rm")
+			if pool == nil {
 				return nil, poolWriteOutput{Matches: matches, Message: msg}, err
 			}
-			if err := c.DeletePool(ctx, key, ref.ID); err != nil {
+			if err := c.DeletePool(ctx, key, pool.ID); err != nil {
 				return nil, poolWriteOutput{}, toolError("pool_rm", err)
 			}
-			return nil, poolWriteOutput{Message: fmt.Sprintf("Deleted pool %q (%s).", ref.Name, ref.ID)}, nil
+			return nil, poolWriteOutput{Message: fmt.Sprintf("Deleted pool %q (%s).", pool.Name, pool.ID)}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "pool_add", Description: "Add games to a pool as candidates. Ambiguous pool refs return the matching pools in `matches`, and ambiguous game refs the matching games in `game_matches` — call again with ids."},
@@ -261,11 +261,11 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 					return nil, poolGamesOutput{}, toolError("pool_add", err)
 				}
 			}
-			pb, err := freshPool(ctx, c, key, "pool_add", pool.ID)
+			fresh, err := freshPool(ctx, c, key, "pool_add", pool.ID)
 			if err != nil {
 				return nil, poolGamesOutput{}, err
 			}
-			return nil, poolGamesOutput{Pool: pb, Count: n, Message: fmt.Sprintf("Added %d game(s) to %q.", n, pool.Name)}, nil
+			return nil, poolGamesOutput{Pool: fresh, Count: n, Message: fmt.Sprintf("Added %d game(s) to %q.", n, pool.Name)}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "pool_remove", Description: "Remove games from a pool. Ambiguous pool refs return the matching pools in `matches`, and ambiguous game refs the matching games in `game_matches` — call again with ids."},
@@ -290,11 +290,11 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 					return nil, poolGamesOutput{}, toolError(fmt.Sprintf("pool_remove %s", id), err)
 				}
 			}
-			pb, err := freshPool(ctx, c, key, "pool_remove", pool.ID)
+			fresh, err := freshPool(ctx, c, key, "pool_remove", pool.ID)
 			if err != nil {
 				return nil, poolGamesOutput{}, err
 			}
-			return nil, poolGamesOutput{Pool: pb, Count: int64(len(ids)), Message: fmt.Sprintf("Removed %d game(s) from %q.", len(ids), pool.Name)}, nil
+			return nil, poolGamesOutput{Pool: fresh, Count: int64(len(ids)), Message: fmt.Sprintf("Removed %d game(s) from %q.", len(ids), pool.Name)}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "pool_queue", Description: "Set a pool's ordered queue (declarative — BulkAdd then SetQueue). Ambiguous pool refs return the matching pools in `matches`, and ambiguous game refs the matching games in `game_matches` — call again with ids."},
@@ -319,14 +319,14 @@ func registerPoolTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err := c.SetQueue(ctx, key, pool.ID, ids); err != nil {
 				return nil, poolGamesOutput{}, toolError("pool_queue (set-queue)", err)
 			}
-			pb, err := freshPool(ctx, c, key, "pool_queue", pool.ID)
+			fresh, err := freshPool(ctx, c, key, "pool_queue", pool.ID)
 			if err != nil {
 				return nil, poolGamesOutput{}, err
 			}
 			if len(ids) == 0 {
-				return nil, poolGamesOutput{Pool: pb, Message: fmt.Sprintf("Cleared the queue for %q.", pool.Name)}, nil
+				return nil, poolGamesOutput{Pool: fresh, Message: fmt.Sprintf("Cleared the queue for %q.", pool.Name)}, nil
 			}
-			return nil, poolGamesOutput{Pool: pb, Count: int64(len(ids)), Message: fmt.Sprintf("Queued %d game(s) in %q.", len(ids), pool.Name)}, nil
+			return nil, poolGamesOutput{Pool: fresh, Count: int64(len(ids)), Message: fmt.Sprintf("Queued %d game(s) in %q.", len(ids), pool.Name)}, nil
 		})
 
 	addTool(s, &mcp.Tool{Name: "pool_reorder", Description: "Reorder pools — positions follow argument order. Ambiguous pool refs return the matching pools in `matches` — call again with ids."},

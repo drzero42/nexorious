@@ -17,7 +17,7 @@ func ResolveTagRef(ctx context.Context, c *cliclient.Client, key, ref string) (*
 	}
 	byID := LooksLikeUUID(ref)
 	for i := range tags {
-		if byID && tags[i].ID == ref || !byID && strings.EqualFold(tags[i].Name, ref) {
+		if (byID && tags[i].ID == ref) || (!byID && strings.EqualFold(tags[i].Name, ref)) {
 			return &tags[i], nil
 		}
 	}
