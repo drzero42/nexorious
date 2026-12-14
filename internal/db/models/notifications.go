@@ -31,12 +31,3 @@ type NotificationChannel struct {
 	EncryptedURL string    `bun:"encrypted_url,notnull" json:"-"`
 	CreatedAt    time.Time `bun:"created_at,nullzero,notnull"   json:"created_at"`
 }
-
-// NotificationSubscription mirrors notification_subscriptions (pure presence).
-type NotificationSubscription struct {
-	bun.BaseModel `bun:"table:notification_subscriptions"`
-
-	UserID    string    `bun:"user_id,pk"     json:"user_id"`
-	EventType string    `bun:"event_type,pk"  json:"event_type"`
-	CreatedAt time.Time `bun:"created_at,nullzero,notnull" json:"created_at"`
-}

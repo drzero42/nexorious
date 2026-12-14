@@ -2,8 +2,6 @@ package backup_test
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"testing"
 
 	"github.com/uptrace/bun"
@@ -18,22 +16,12 @@ var testDB *bun.DB
 // It is needed by backup.NewService which passes it to pg_dump.
 var testDSN string
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
-
-func run(m *testing.M) int {
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		}
-	}()
-	testDB = db.DB
-	testDSN = db.DSN
-	return m.Run()
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		testDB = db.DB
+		testDSN = db.DSN
+		return nil
+	}, testdb.WithRiver())
 }
 
 // truncateAllTables truncates every user/application data table with RESTART

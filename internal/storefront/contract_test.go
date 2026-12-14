@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
+	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -32,7 +33,7 @@ func TestConnectionContract(t *testing.T) {
 		t.Run(tc.storefront, func(t *testing.T) {
 			truncateAllTables(t)
 			userID := seedUser(t)
-			conns := NewConnections(testDB, testEncrypter(t), Clients{})
+			conns := NewConnections(testDB, testEncrypter(t), Clients{Steam: steamsvc.NewClient(steamsvc.Options{})})
 			ctx := context.Background()
 			if err := conns.Store(ctx, userID, tc.storefront, tc.stored); err != nil {
 				t.Fatalf("store: %v", err)

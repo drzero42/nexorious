@@ -42,7 +42,6 @@ in
     curl
     git
     gnumake
-    go-task
     golangci-lint
     imagemagick
     jq
@@ -51,8 +50,6 @@ in
     (callPackage ./nix/nile-patched.nix { })
     nodejs_26
     procps
-    uv
-    yamllint
   ];
 
   # https://devenv.sh/languages/

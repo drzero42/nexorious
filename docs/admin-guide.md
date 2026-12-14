@@ -314,8 +314,8 @@ All variables, grouped by area. Anything without a default is unset unless you p
 
 | Variable | Default | Description |
 |---|---|---|
-| `STEAM_REQUESTS_PER_SECOND` | `4.0` | Outbound Steam Web API request rate. |
-| `STEAM_BURST_CAPACITY` | `10` | Burst allowance for the Steam rate limiter. |
+| `STEAM_REQUESTS_PER_SECOND` | `5.0` | Outbound Steam request rate, shared by every Steam sync running at once. Achievement lookups have their own allowance at the same rate. |
+| `STEAM_BURST_CAPACITY` | `1` | Burst allowance for the Steam rate limiter. |
 
 **Storage & paths**
 
@@ -324,7 +324,7 @@ All variables, grouped by area. Anything without a default is unset unless you p
 | `STORAGE_PATH` | `./storage` | Where uploads and other persistent files live. Put this on a persistent volume in containers. |
 | `BACKUP_PATH` | `./storage/backups` | Where backups are written. Also needs to persist. |
 | `PG_CLIENT_PATH` | — | Optional. Directories, separated by `:`, searched first for `pg_dump`/`psql` before the usual install locations and `PATH`. The container image sets it; set it yourself only for clients installed somewhere else. See [PostgreSQL versions](#postgresql-versions). |
-| `TEMP_STORAGE_DIR` | `/tmp/nexorious_uploads` | Scratch space for in-progress uploads. Can be ephemeral. |
+| `TMPDIR` | `/tmp` | Where temporary files go: backups and restores in progress, and uploads. This is the system temp directory, read by the standard library; it can be ephemeral. |
 
 **Application**
 

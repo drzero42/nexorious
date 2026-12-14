@@ -6,12 +6,15 @@ import (
 	"regexp"
 
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
-// SteamClient is the Steam Web API call connecting verifies a key and id with.
-// *steamsvc.Client implements it.
+// SteamClient is the Steam Web API call connecting verifies a key and id with,
+// and the library adapter a sync reads through. *steamsvc.Client implements
+// it; the server passes one, so every Steam sync shares its rate limit.
 type SteamClient interface {
 	GetPlayerSummaries(ctx context.Context, apiKey, steamID string) (*steamsvc.SteamPlayerSummary, error)
+	Adapter(apiKey, steamID string) storefrontadapter.Adapter
 }
 
 // The ways ConnectSteam rejects a sign-in. Nothing is stored after any of them.

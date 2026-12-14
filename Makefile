@@ -34,17 +34,17 @@ docker:
 test: test-backend test-frontend
 
 test-backend:
-	go test ./...
+	go test -timeout 600s ./...
 
 test-frontend:
 	cd ui/frontend && npm run test
 
 coverage:
-	go test -coverprofile=coverage.out ./...
+	go test -timeout 600s -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
 
 deadcode:
-	go run golang.org/x/tools/cmd/deadcode@latest -test ./...
+	go run golang.org/x/tools/cmd/deadcode@latest ./cmd/...
 
 print-version:
 	@echo $(VERSION)

@@ -14,7 +14,6 @@ import (
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
-	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -150,7 +149,7 @@ func steamAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return steamsvc.NewAdapter(steamsvc.NewClient(), creds.WebAPIKey, creds.SteamID), nil
+	return s.clients.Steam.Adapter(creds.WebAPIKey, creds.SteamID), nil
 }
 
 func playStationStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {

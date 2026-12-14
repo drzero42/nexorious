@@ -13,7 +13,7 @@ import (
 
 const modulePath = "github.com/drzero42/nexorious"
 
-var writes = repotest.NewWriteScanner([]string{"pools", "pool_games"}, []string{"Pool", "PoolGame"})
+var writes = repotest.NewWriteScanner([]string{"pools", "pool_games"}, nil)
 
 // TestOnlyThisPackageWritesPools is the write guard: no non-test Go file
 // outside this package writes pools or pool_games.
@@ -68,7 +68,7 @@ func TestWriteGuardMatcher(t *testing.T) {
 
 // TestWriteGuardSourceScan pins the Go-level part of the guard: the
 // query-builder chain the update handler used before this package owned the
-// rows, and the models.
+// rows. The models package has no pool model to write through.
 func TestWriteGuardSourceScan(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -77,8 +77,6 @@ func TestWriteGuardSourceScan(t *testing.T) {
 	}{
 		{"raw literal", "db.NewRaw(`DELETE FROM pool_games WHERE user_game_id = ?`, id)", true},
 		{"builder update on table", `db.NewUpdate().TableExpr("pools").Set("name = ?", n).Where("id = ?", id)`, true},
-		{"builder insert on model", "db.NewInsert().Model(&models.PoolGame{})", true},
-		{"builder delete on model", "db.NewDelete().Model((*models.Pool)(nil)).Where(\"id = ?\", id)", true},
 
 		{"builder read on table", `db.NewSelect().Table("pools").Where("id = ?", id)`, false},
 		{"other model update", "db.NewUpdate().Model((*models.UserGame)(nil)).Set(\"x = 1\")", false},

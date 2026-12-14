@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/uptrace/bun"
@@ -23,26 +22,16 @@ var testDB *bun.DB
 // path) create their own database in the container and swap the dbname.
 var testDSN string
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
-
-func run(m *testing.M) int {
-	// Password hashing at the production cost (12) would dominate the suite;
-	// tests don't exercise the cost factor, so drop it to the cheapest setting.
-	auth.BcryptCost = bcrypt.MinCost
-
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		}
-	}()
-	testDB = db.DB
-	testDSN = db.DSN
-	return m.Run()
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		// Password hashing at the production cost (12) would dominate the
+		// suite; tests don't exercise the cost factor, so drop it to the
+		// cheapest setting.
+		auth.BcryptCost = bcrypt.MinCost
+		testDB = db.DB
+		testDSN = db.DSN
+		return nil
+	}, testdb.WithRiver())
 }
 
 // truncateAllTables resets every application table to an empty state so tests

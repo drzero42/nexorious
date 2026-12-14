@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/riverqueue/river"
@@ -19,27 +18,17 @@ var (
 	testRC *river.Client[*sql.Tx]
 )
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		var err error
+		testDB = db.DB
 
-func run(m *testing.M) int {
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+		testRC, err = river.NewClient(riverdatabasesql.New(testDB.DB), &river.Config{})
+		if err != nil {
+			return fmt.Errorf("river client: %w", err)
 		}
-	}()
-	testDB = db.DB
-
-	testRC, err = river.NewClient(riverdatabasesql.New(testDB.DB), &river.Config{})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "river client: %v\n", err)
-		return 1
-	}
-	return m.Run()
+		return nil
+	}, testdb.WithRiver())
 }
 
 func truncateAllTables(t *testing.T) {

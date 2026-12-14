@@ -106,6 +106,7 @@ type options struct {
 	riverClient  *river.Client[pgx.Tx]
 	lifecycle    *joblifecycle.Module
 	notifySender notify.Sender
+	steamClient  *steamsvc.Client
 }
 
 // WithRiverClient gives the handlers the working River client.
@@ -124,6 +125,13 @@ func WithLifecycle(lc *joblifecycle.Module) Option {
 // refuses local addresses (notify.BlockLocal), never one that allows all.
 func WithNotifySender(s notify.Sender) Option {
 	return func(o *options) { o.notifySender = s }
+}
+
+// WithSteamClient gives the sync handlers the process's Steam client, the one
+// the sync workers use, so they share its rate limit. Without it New builds one
+// with its own limiter at the default rate.
+func WithSteamClient(c *steamsvc.Client) Option {
+	return func(o *options) { o.steamClient = c }
 }
 
 // newDefaultLifecycle builds a lifecycle module on db with the registered
@@ -161,6 +169,10 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	notifySender := o.notifySender
 	if notifySender == nil {
 		notifySender = notify.NewShoutrrrSender(notify.BlockLocal)
+	}
+	steamClient := o.steamClient
+	if steamClient == nil {
+		steamClient = steamsvc.NewClient(steamsvc.Options{})
 	}
 
 	// Before every gate, so a redirect or an error carries the headers too.
@@ -249,12 +261,12 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	}
 
 	mh := migrate.NewHandler(migrator, db)
-	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender)
+	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, steamClient)
 
 	return e
 }
 
-func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender) {
+func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, steamClient *steamsvc.Client) {
 	// Migration routes (bypass gate 2 via prefix)
 	e.GET("/migrate", mh.HandleMigrateUI)
 	e.GET("/api/migrate/status", mh.HandleStatus)
@@ -565,13 +577,12 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		settingsGroup.PATCH("", sh.HandlePatch)
 
 		// Sync routes (all auth-protected)
-		steamSvc := steamsvc.NewClient()
 		synch := NewSyncHandler(SyncDeps{
 			DB:        db,
 			River:     riverClient,
 			Lifecycle: lifecycle,
 			Connections: storefront.NewConnections(db, encrypter, storefront.Clients{
-				Steam:            steamSvc,
+				Steam:            steamClient,
 				PlayStationStore: playstationstoresvc.NewClient(),
 				Epic:             epicgamesstoresvc.NewClient(cfg.LegendaryWorkDir),
 				GOG:              gogsvc.NewClient(),

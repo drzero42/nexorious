@@ -2,8 +2,6 @@ package igdbgame
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"testing"
 
 	"github.com/uptrace/bun"
@@ -17,22 +15,12 @@ var (
 	testConnStr string
 )
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
-
-func run(m *testing.M) int {
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		}
-	}()
-	testDB = db.DB
-	testConnStr = db.DSN
-	return m.Run()
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		testDB = db.DB
+		testConnStr = db.DSN
+		return nil
+	}, testdb.WithRiver())
 }
 
 func truncateAllTables(t *testing.T) {

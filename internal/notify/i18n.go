@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
-	"sort"
 	"strings"
 
 	"github.com/nicksnyder/go-i18n/v2/i18n"
@@ -49,17 +48,6 @@ func init() {
 	if _, ok := localizers[DefaultLanguage]; !ok {
 		panic("notify: no " + DefaultLanguage + " locale embedded")
 	}
-}
-
-// Languages returns the codes of the languages notifications are translated
-// into, sorted.
-func Languages() []string {
-	out := make([]string, 0, len(localizers))
-	for code := range localizers {
-		out = append(out, code)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // ResolveLanguage maps a language tag (a lang query parameter, or the language

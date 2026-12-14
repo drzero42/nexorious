@@ -231,10 +231,6 @@ Never log a credential or PII value. Specifically:
 - The logging `RoundTripper` strips the URL query string before logging — this both
   bounds cardinality and prevents leaking secrets that ride in the query (notably the
   Steam API key, `...?key=...`). This is test-asserted.
-- For the rare case where a value derived from sensitive material must be logged, an
-  available helper `logging.Redact(v)` returns a non-reversible masked string. It has
-  no call sites today — the rule above (log the error, never the secret) plus the
-  URL-query scrubber cover the current code — so reach for it only if such a case arises.
 
 A grep audit (issue #907) confirmed no slog call passes the encryption key,
 `DATABASE_URL`, decrypted credentials, tokens, or session values. Re-run it when

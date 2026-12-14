@@ -8,20 +8,17 @@
 // on one of its databases. The PostgreSQL image is named here and nowhere else
 // in the Go code.
 //
-// TestMain returns through a helper so the deferred Close runs:
+// A package's TestMain hands its setup to Main, which opens the database,
+// runs the setup, runs the tests, closes the database and exits:
 //
-//	func TestMain(m *testing.M) { os.Exit(run(m)) }
-//
-//	func run(m *testing.M) int {
-//		db, err := testdb.Open(context.Background(), testdb.WithRiver())
-//		if err != nil {
-//			fmt.Fprintln(os.Stderr, err)
-//			return 1
-//		}
-//		defer db.Close()
-//		testDB = db.DB
-//		return m.Run()
+//	func TestMain(m *testing.M) {
+//		testdb.Main(m, func(db *testdb.DB) error {
+//			testDB = db.DB
+//			return nil
+//		}, testdb.WithRiver())
 //	}
+//
+// A package on a bare container from Start keeps its own TestMain.
 //
 // Logged wraps a test database so a test can check the SQL the code under
 // test sends, through the QueryLog it returns.
@@ -36,6 +33,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -133,6 +131,32 @@ type DB struct {
 	*Container
 	// DB is the shared handle on the database at DSN.
 	DB *bun.DB
+}
+
+// Main is a package's TestMain: it opens the database as Open does, runs setup
+// on it, runs the package's tests, closes the database and exits with the
+// tests' result. A failed Open or setup exits with 1 before any test runs.
+func Main(m *testing.M, setup func(*DB) error, opts ...MigrateOption) {
+	os.Exit(runMain(m, setup, opts...))
+}
+
+// runMain is Main's body, returning the exit code so the deferred Close runs.
+func runMain(m *testing.M, setup func(*DB) error, opts ...MigrateOption) int {
+	db, err := Open(context.Background(), opts...)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
+	if err := setup(db); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return m.Run()
 }
 
 // Open starts a container with the default superuser, opens its database and

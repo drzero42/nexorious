@@ -20,6 +20,7 @@ import (
 	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/notify"
+	"github.com/drzero42/nexorious/internal/notify/notifytest"
 )
 
 // newNotifTestEncrypter builds a dedicated Encrypter for notification tests.
@@ -86,7 +87,7 @@ func notifSubsList(t *testing.T, h *api.NotificationsHandler, userID string) []s
 func TestCreateChannelEncryptsURL(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userID := "u-notif-enc"
 	insertAuthTestUser(t, testDB, userID, "notif-enc", "pass123", true, false)
@@ -144,7 +145,7 @@ func TestCreateChannelEncryptsURL(t *testing.T) {
 func TestListChannelsHidesURL(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userID := "u-notif-list"
 	insertAuthTestUser(t, testDB, userID, "notif-list", "pass123", true, false)
@@ -191,7 +192,7 @@ func TestListChannelsHidesURL(t *testing.T) {
 
 func TestCreateChannelRejectsBlankName(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-blankname"
 	insertAuthTestUser(t, testDB, userID, "notif-blankname", "pass123", true, false)
@@ -206,7 +207,7 @@ func TestCreateChannelRejectsBlankName(t *testing.T) {
 
 func TestCreateChannelRejectsBlankURL(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-blankurl"
 	insertAuthTestUser(t, testDB, userID, "notif-blankurl", "pass123", true, false)
@@ -221,7 +222,7 @@ func TestCreateChannelRejectsBlankURL(t *testing.T) {
 
 func TestPutSubscriptionsRejectsAdminForNonAdmin(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-nonadmin"
 	insertAuthTestUser(t, testDB, userID, "notif-nonadmin", "pass123", true, false)
@@ -241,7 +242,7 @@ func TestPutSubscriptionsRejectsAdminForNonAdmin(t *testing.T) {
 
 func TestPutSubscriptionsReplacesSet(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-replace"
 	insertAuthTestUser(t, testDB, userID, "notif-replace", "pass123", true, false)
@@ -275,7 +276,7 @@ func TestPutSubscriptionsReplacesSet(t *testing.T) {
 
 func TestResetSubscriptionsRestoresDefaults(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-reset"
 	insertAuthTestUser(t, testDB, userID, "notif-reset", "pass123", true, false)
@@ -311,7 +312,7 @@ func TestResetSubscriptionsRestoresDefaults(t *testing.T) {
 
 func TestEventTypesHidesAdminFromNonAdmin(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-evt"
 	insertAuthTestUser(t, testDB, userID, "notif-evt", "pass123", true, false)
@@ -363,7 +364,7 @@ func TestEventTypesHidesAdminFromNonAdmin(t *testing.T) {
 func TestChannelOwnershipEnforced(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userA := "u-notif-owner-a"
 	userB := "u-notif-owner-b"
@@ -407,7 +408,7 @@ func TestChannelOwnershipEnforced(t *testing.T) {
 func TestTestChannelSendsViaRecorder(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	rec := notify.NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 	h := api.NewNotificationsHandler(testDB, enc, rec)
 
 	userID := "u-notif-test"
@@ -459,7 +460,7 @@ func TestTestURLLanguage(t *testing.T) {
 		{"?lang=%3C%3E", "Nexorious test notification"},
 	}
 	for _, tc := range cases {
-		rec := notify.NewRecorderSender()
+		rec := notifytest.NewRecorderSender()
 		h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), rec)
 		c, testRec := notifCtx(t, http.MethodPost, "/api/notifications/test"+tc.query,
 			map[string]any{"url": "noop://x"}, "u-notif-lang", false, "")
@@ -478,7 +479,7 @@ func TestTestURLLanguage(t *testing.T) {
 // ─── TestTestURLSendsViaRecorder ──────────────────────────────────────────────
 
 func TestTestURLSendsViaRecorder(t *testing.T) {
-	rec := notify.NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), rec)
 
 	userID := "u-notif-testurl"
@@ -503,7 +504,7 @@ func TestTestURLSendsViaRecorder(t *testing.T) {
 // ─── TestTestURLRejectsBlankURL ───────────────────────────────────────────────
 
 func TestTestURLRejectsBlankURL(t *testing.T) {
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-testurl-blank"
 	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/test",
@@ -515,7 +516,7 @@ func TestTestURLRejectsBlankURL(t *testing.T) {
 // ─── TestTestURLReturns502OnSendError ─────────────────────────────────────────
 
 func TestTestURLReturns502OnSendError(t *testing.T) {
-	failRec := notify.NewRecorderSender()
+	failRec := notifytest.NewRecorderSender()
 	failRec.Err = errors.New("smtp down")
 	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), failRec)
 
@@ -678,7 +679,7 @@ func assertStringSetEqual(t *testing.T, got, want []string) {
 func TestUpdateChannelOwnershipEnforced(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userA := "u-notif-upd-owner-a"
 	userB := "u-notif-upd-owner-b"
@@ -727,7 +728,7 @@ func TestUpdateChannelOwnershipEnforced(t *testing.T) {
 func TestUpdateChannelRejectsBlankName(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userID := "u-notif-upd-blank"
 	insertAuthTestUser(t, testDB, userID, "notif-upd-blank", "pass123", true, false)
@@ -758,7 +759,7 @@ func TestUpdateChannelRejectsBlankName(t *testing.T) {
 func TestTestChannelOwnershipEnforced(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	rec := notify.NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 	h := api.NewNotificationsHandler(testDB, enc, rec)
 
 	userA := "u-notif-tst-owner-a"
@@ -797,7 +798,7 @@ func TestTestChannelOwnershipEnforced(t *testing.T) {
 
 func TestPutSubscriptionsRejectsUnknownType(t *testing.T) {
 	truncateAllTables(t)
-	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), notifytest.NewRecorderSender())
 
 	userID := "u-notif-unk-type"
 	insertAuthTestUser(t, testDB, userID, "notif-unk-type", "pass123", true, false)
@@ -824,7 +825,7 @@ func TestPutSubscriptionsRejectsUnknownType(t *testing.T) {
 func TestTestChannelReturns502OnSendError(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	failRec := notify.NewRecorderSender()
+	failRec := notifytest.NewRecorderSender()
 	failRec.Err = errors.New("smtp down")
 	h := api.NewNotificationsHandler(testDB, enc, failRec)
 
@@ -858,7 +859,7 @@ func TestTestChannelReturns502OnSendError(t *testing.T) {
 func TestListChannelsIsolatedPerUser(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userA := "u-notif-iso-a"
 	userB := "u-notif-iso-b"
@@ -917,7 +918,7 @@ func TestListChannelsIsolatedPerUser(t *testing.T) {
 func TestCreateAndUpdateChannelRefuseMQTT(t *testing.T) {
 	truncateAllTables(t)
 	enc := newNotifTestEncrypter(t)
-	h := api.NewNotificationsHandler(testDB, enc, notify.NewRecorderSender())
+	h := api.NewNotificationsHandler(testDB, enc, notifytest.NewRecorderSender())
 
 	userID := "u-notif-mqtt"
 	insertAuthTestUser(t, testDB, userID, "notif-mqtt", "pass123", true, false)
@@ -980,7 +981,7 @@ func TestCreateAndUpdateChannelRefuseMQTT(t *testing.T) {
 }
 
 func TestTestURLRefusesMQTT(t *testing.T) {
-	rec := notify.NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 	h := api.NewNotificationsHandler(testDB, newNotifTestEncrypter(t), rec)
 
 	c, _ := notifCtx(t, http.MethodPost, "/api/notifications/test",
@@ -1032,7 +1033,7 @@ func TestNewNotificationSender(t *testing.T) {
 		truncateAllTables(t)
 		insertAuthTestUser(t, testDB, "u-new-sender", "newsender", "pw-new-sender", true, false)
 		session := insertAuthTestSession(t, testDB, "u-new-sender")
-		rec := notify.NewRecorderSender()
+		rec := notifytest.NewRecorderSender()
 		e := api.New(testEncrypter, testCfg(), migrate.NewMigratorForTest(migrate.AppStateReady), testDB,
 			"", nil, nil, "dev", "unknown", nil, api.WithNotifySender(rec))
 

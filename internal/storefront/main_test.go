@@ -2,8 +2,6 @@ package storefront
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,21 +16,11 @@ import (
 
 var testDB *bun.DB
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
-
-func run(m *testing.M) int {
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		}
-	}()
-	testDB = db.DB
-	return m.Run()
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		testDB = db.DB
+		return nil
+	}, testdb.WithRiver())
 }
 
 func truncateAllTables(t *testing.T) {

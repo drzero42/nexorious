@@ -3,26 +3,19 @@ package middleware
 import (
 	"net/http"
 	"strings"
-	"sync"
+	"sync/atomic"
 
 	"github.com/labstack/echo/v5"
 )
 
-var (
-	mu              sync.RWMutex
-	maintenanceMode bool
-)
+var maintenanceMode atomic.Bool
 
 func SetMaintenanceMode(enabled bool) {
-	mu.Lock()
-	defer mu.Unlock()
-	maintenanceMode = enabled
+	maintenanceMode.Store(enabled)
 }
 
 func IsMaintenanceMode() bool {
-	mu.RLock()
-	defer mu.RUnlock()
-	return maintenanceMode
+	return maintenanceMode.Load()
 }
 
 func MaintenanceMiddleware() echo.MiddlewareFunc {

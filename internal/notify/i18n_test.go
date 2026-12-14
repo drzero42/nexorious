@@ -241,3 +241,14 @@ func TestTestNotification(t *testing.T) {
 		t.Errorf("es-AR: %q", title)
 	}
 }
+
+// Languages returns the codes of the languages notifications are translated
+// into, sorted.
+func Languages() []string {
+	out := make([]string, 0, len(localizers))
+	for code := range localizers {
+		out = append(out, code)
+	}
+	sort.Strings(out)
+	return out
+}

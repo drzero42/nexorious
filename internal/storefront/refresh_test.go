@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -44,7 +45,7 @@ func TestBind(t *testing.T) {
 // The factory initially binds every store to the stored sign-in it decrypted.
 func TestAdapterFactory_BindsStoresToLoadedSignIn(t *testing.T) {
 	enc := testEncrypter(t)
-	factory := NewConnections(nil, enc, Clients{}).AdapterFactory()
+	factory := NewConnections(nil, enc, Clients{Steam: steamsvc.NewClient(steamsvc.Options{})}).AdapterFactory()
 	for _, tc := range []struct {
 		storefront string
 		creds      string

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/time/rate"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
@@ -58,9 +57,9 @@ func TestDispatchSync_SteamPartialOwnedGames_FailsWithoutRemovingGames(t *testin
 		_, _ = w.Write([]byte(`{"response":{"game_count":2,"games":[{"appid":730,"name":"Counter-Strike 2","playtime_forever":60}]}}`))
 	}))
 	defer srv.Close()
-	client := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	client := newSteamTestClient(srv.Client(), srv.URL, srv.URL)
 	factory := func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
-		return steam.NewAdapter(client, "key", "76561198000000001"), nil
+		return client.Adapter("key", "76561198000000001"), nil
 	}
 
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: factory, LC: newTestLC(t)}
@@ -161,12 +160,12 @@ func TestDispatchSync_FailureNotifiesOncePerOutage(t *testing.T) {
 				_, _ = w.Write([]byte(tc.reply))
 			}))
 			defer srv.Close()
-			client := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+			client := newSteamTestClient(srv.Client(), srv.URL, srv.URL)
 			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
 				if tc.credentials {
 					return nil, tasks.ErrCredentials
 				}
-				return steam.NewAdapter(client, "key", "76561198000000001"), nil
+				return client.Adapter("key", "76561198000000001"), nil
 			}, LC: newTestLC(t)}
 			job := syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})
 			if err := w.Work(ctx, job); err != nil {
@@ -250,12 +249,12 @@ func TestDispatchSync_RecoveryNotifiesOncePerOutage(t *testing.T) {
 				_, _ = w.Write([]byte(reply))
 			}))
 			defer srv.Close()
-			client := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+			client := newSteamTestClient(srv.Client(), srv.URL, srv.URL)
 			w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
 				if tc.outcome == credentials {
 					return nil, tasks.ErrCredentials
 				}
-				return steam.NewAdapter(client, "key", "76561198000000001"), nil
+				return client.Adapter("key", "76561198000000001"), nil
 			}, LC: newTestLC(t)}
 			job := syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})
 			if err := w.Work(ctx, job); err != nil {
@@ -343,9 +342,9 @@ func TestDispatchSync_RecoveredNotSentWhenFetchRollsBack(t *testing.T) {
 		_, _ = w.Write([]byte(`{"response":{"game_count":0}}`))
 	}))
 	defer srv.Close()
-	client := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	client := newSteamTestClient(srv.Client(), srv.URL, srv.URL)
 	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: func(_ context.Context, _ string, _ models.UserSyncConfig) (tasks.StorefrontAdapter, error) {
-		return steam.NewAdapter(client, "key", "76561198000000001"), nil
+		return client.Adapter("key", "76561198000000001"), nil
 	}, LC: newTestLC(t)}
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err == nil {
 		t.Fatal("work: no error, want the refused completion")
@@ -362,4 +361,15 @@ func TestDispatchSync_RecoveredNotSentWhenFetchRollsBack(t *testing.T) {
 	if lastFetched != nil {
 		t.Errorf("last_fetched_at = %v after the rollback, want unset", lastFetched)
 	}
+}
+
+// noSteamLimit lets every Steam call through at once.
+type noSteamLimit struct{}
+
+func (noSteamLimit) Wait(context.Context) error { return nil }
+
+// newSteamTestClient returns a Steam client on h that sends Web API calls to
+// webAPI and store calls to store, without a rate limit.
+func newSteamTestClient(h *http.Client, webAPI, store string) *steam.Client {
+	return steam.NewClient(steam.Options{HTTPClient: h, WebAPIBase: webAPI, StoreBase: store, Limiter: noSteamLimit{}, AchievementsLimiter: noSteamLimit{}})
 }

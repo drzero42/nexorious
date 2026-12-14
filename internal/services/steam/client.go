@@ -1,6 +1,7 @@
 package steam
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,43 +12,67 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/time/rate"
-
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 
 	"github.com/drzero42/nexorious/internal/observability"
+	"github.com/drzero42/nexorious/internal/ratelimit"
+)
+
+// The production rate limit, also the defaults of STEAM_REQUESTS_PER_SECOND
+// and STEAM_BURST_CAPACITY.
+const (
+	defaultRequestsPerSecond = 5.0
+	defaultBurstCapacity     = 1
 )
 
 // Client is an HTTP client for the Steam Web API.
 type Client struct {
 	http                *http.Client
-	limiter             *rate.Limiter
-	achievementsLimiter *rate.Limiter
-	ownedGamesBase      string // default "https://api.steampowered.com"
-	appDetailsBase      string // default "https://store.steampowered.com"
+	limiter             ratelimit.Limiter
+	achievementsLimiter ratelimit.Limiter
+	ownedGamesBase      string
+	appDetailsBase      string
+	retryWait           time.Duration // how long an Adapter waits after a 429
 }
 
-// NewClient creates a new Steam API client.
-func NewClient() *Client {
-	return &Client{
-		http:                &http.Client{Transport: observability.HTTPTransport()},
-		limiter:             rate.NewLimiter(rate.Every(200*time.Millisecond), 1),
-		achievementsLimiter: rate.NewLimiter(rate.Every(200*time.Millisecond), 1),
-		ownedGamesBase:      "https://api.steampowered.com",
-		appDetailsBase:      "https://store.steampowered.com",
-	}
+// Options change how NewClient builds a Client. A zero field takes
+// production's default.
+type Options struct {
+	// Limiter is waited on before an appdetails call, AchievementsLimiter
+	// before an achievements call. Clients given the same limiters share one
+	// rate. Nil: a local limiter at the production rate, private to the
+	// client.
+	Limiter, AchievementsLimiter ratelimit.Limiter
+	// HTTPClient sends the requests. Nil: one on the instrumented transport.
+	HTTPClient *http.Client
+	// WebAPIBase replaces https://api.steampowered.com and StoreBase
+	// https://store.steampowered.com.
+	WebAPIBase, StoreBase string
+	// RateLimitRetryWait is how long the client's Adapters wait before
+	// retrying a game Steam answered 429 for. Zero: 10 seconds.
+	RateLimitRetryWait time.Duration
 }
 
-// NewClientForTests creates a Steam API client with custom HTTP client, rate limiter,
-// and base URLs. Only for use in tests.
-func NewClientForTests(httpClient *http.Client, limiter *rate.Limiter, ownedGamesBase, appDetailsBase string) *Client {
-	return &Client{
-		http:                httpClient,
-		limiter:             limiter,
-		achievementsLimiter: rate.NewLimiter(rate.Inf, 1),
-		ownedGamesBase:      ownedGamesBase,
-		appDetailsBase:      appDetailsBase,
+// NewClient creates a Steam API client.
+func NewClient(opts Options) *Client {
+	c := &Client{
+		http:                opts.HTTPClient,
+		limiter:             opts.Limiter,
+		achievementsLimiter: opts.AchievementsLimiter,
+		ownedGamesBase:      cmp.Or(opts.WebAPIBase, "https://api.steampowered.com"),
+		appDetailsBase:      cmp.Or(opts.StoreBase, "https://store.steampowered.com"),
+		retryWait:           cmp.Or(opts.RateLimitRetryWait, defaultRateLimitRetryWait),
 	}
+	if c.http == nil {
+		c.http = &http.Client{Transport: observability.HTTPTransport()}
+	}
+	if c.limiter == nil {
+		c.limiter = ratelimit.NewLocal(defaultRequestsPerSecond, defaultBurstCapacity)
+	}
+	if c.achievementsLimiter == nil {
+		c.achievementsLimiter = ratelimit.NewLocal(defaultRequestsPerSecond, defaultBurstCapacity)
+	}
+	return c
 }
 
 // SteamPlayerSummary holds basic player info from the Steam API.
