@@ -8,7 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	"golang.org/x/time/rate"
 
 	"github.com/drzero42/nexorious/internal/services/playstationstore"
 )
@@ -108,5 +111,37 @@ func TestGetAccountInfo_ProfileReadSuccess_NoWarn(t *testing.T) {
 	}
 	if got := warns(); len(got) != 0 {
 		t.Errorf("got %d warn lines, want 0: %v", len(got), got)
+	}
+}
+
+func TestGetAccountInfo_LimiterWaitFails_SendsNoProfileRequest(t *testing.T) {
+	warns := captureWarns(t)
+	var requests atomic.Int32
+	c := newAccountClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		_, _ = w.Write([]byte(`{"profile":{"onlineId":"Kratos"}}`))
+	})
+	// A zero-burst limiter can never grant a token, so Wait fails at once.
+	c.SetLimiter(rate.NewLimiter(0, 0))
+
+	onlineID, err := c.GetAccountInfo(context.Background(), testNPSSO)
+	if err != nil {
+		t.Fatalf("GetAccountInfo error = %v, want nil", err)
+	}
+	if onlineID != "" {
+		t.Errorf("onlineID = %q, want empty", onlineID)
+	}
+	if n := requests.Load(); n != 0 {
+		t.Errorf("profile endpoint got %d requests, want 0", n)
+	}
+	got := warns()
+	if len(got) != 1 {
+		t.Fatalf("got %d warn lines, want 1: %v", len(got), got)
+	}
+	if msg, _ := got[0]["msg"].(string); !strings.Contains(msg, "profile read failed") {
+		t.Errorf("msg = %q, want the profile-read-failure warning", msg)
+	}
+	if errMsg, _ := got[0]["err"].(string); !strings.Contains(errMsg, "rate limiter wait") {
+		t.Errorf("err = %v, want the limiter wait failure", got[0]["err"])
 	}
 }

@@ -89,6 +89,9 @@ type profileSelf struct {
 
 // fetchMyProfile reads the signed-in user's own profile.
 func (c *Client) fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
+	if err := c.limiter.Wait(ctx); err != nil {
+		return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.profileURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("psn: failed to create profile request: %w", err)
