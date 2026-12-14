@@ -166,7 +166,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 	// The per-field rules every Import source shares.
 	params, err := importer.AcquireParams(ctx, w.DB, item.UserID, igdbID, g)
 	if err != nil {
-		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "look up platforms", err)
+		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "look up platforms and storefronts", err)
 	}
 
 	// Acquire(ModeImport) writes the meta fields and the imported timestamps

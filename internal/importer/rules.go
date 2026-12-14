@@ -92,7 +92,7 @@ func copyInputs(ctx context.Context, idb bun.IDB, ps []importmodel.Platform) ([]
 		if p.Platform == "" {
 			continue
 		}
-		platform, ok, err := known(ctx, idb, "platforms", p.Platform)
+		platform, ok, err := seeded(ctx, idb, "platforms", p.Platform)
 		if err != nil {
 			return nil, err
 		}
@@ -102,7 +102,7 @@ func copyInputs(ctx context.Context, idb bun.IDB, ps []importmodel.Platform) ([]
 		}
 		var storefront *string
 		if p.Storefront != nil && *p.Storefront != "" {
-			name, ok, err := known(ctx, idb, "storefronts", *p.Storefront)
+			name, ok, err := seeded(ctx, idb, "storefronts", *p.Storefront)
 			if err != nil {
 				return nil, err
 			}
@@ -125,9 +125,9 @@ func copyInputs(ctx context.Context, idb bun.IDB, ps []importmodel.Platform) ([]
 	return out, nil
 }
 
-// known looks name up in table (platforms or storefronts) and reports whether
-// it exists.
-func known(ctx context.Context, idb bun.IDB, table, name string) (string, bool, error) {
+// seeded reports whether a platform or storefront slug is in the seed data;
+// table is "platforms" or "storefronts".
+func seeded(ctx context.Context, idb bun.IDB, table, name string) (string, bool, error) {
 	var found string
 	err := idb.NewSelect().Table(table).Column("name").Where("name = ?", name).Scan(ctx, &found)
 	if errors.Is(err, sql.ErrNoRows) {

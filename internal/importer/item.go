@@ -58,9 +58,8 @@ func GameItems(userID string, games []importmodel.Game, start time.Time) ([]jobl
 
 // ReadItem returns the game a game item imports. It also reads the metadata
 // of an item created before the upgrade to one import pipeline: an export's
-// game record, and the earlier shape of importmodel.Game.
-// TODO: drop the legacy shapes one minor release after the import_item
-// adapter lands, with it.
+// game record, and the earlier shape of importmodel.Game. Those shapes go
+// with the import_item adapter in internal/worker/tasks (ImportItemArgs).
 func ReadItem(meta json.RawMessage) (importmodel.Game, error) {
 	var probe struct {
 		V    int             `json:"v"`

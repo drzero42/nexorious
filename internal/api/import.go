@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -113,8 +114,10 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		slog.ErrorContext(reqCtx, "import: build items failed", logging.KeyErr, err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to build job item metadata")
 	}
-	jobID, err := h.createImportJob(reqCtx, userID, models.JobSourceNexorious, now, items, len(games),
-		apierror.New(apierror.NexoriousImportBusy, apierror.P("source", "Nexorious")))
+	jobID, err := h.createImportJob(reqCtx, userID, models.JobSourceNexorious, now, items, len(games))
+	if errors.Is(err, errImportBusy) {
+		return apierror.New(apierror.NexoriousImportBusy, apierror.P("source", "Nexorious"))
+	}
 	if err != nil {
 		return err
 	}
@@ -129,11 +132,15 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 	})
 }
 
+// errImportBusy is createImportJob's refusal of a second active import for
+// (user, source); each caller answers it with its own error.
+var errImportBusy = errors.New("import busy")
+
 // createImportJob creates the processing import Job with its items, each
 // pending one with its match River job, in one transaction. A second active
-// import for (user, source) is refused with busy. It returns the job id, or
-// an error the caller can return directly.
-func (h *ImportHandler) createImportJob(reqCtx context.Context, userID, source string, now time.Time, items []joblifecycle.NewItem, total int, busy error) (string, error) {
+// import for (user, source) is refused with errImportBusy; any other error
+// can be returned directly.
+func (h *ImportHandler) createImportJob(reqCtx context.Context, userID, source string, now time.Time, items []joblifecycle.NewItem, total int) (string, error) {
 	// Detached from the request: a client that disconnects must not roll back
 	// a Job it was about to be told about.
 	created, err := h.lc.CreateWithItems(context.WithoutCancel(reqCtx), joblifecycle.NewJob{
@@ -146,7 +153,7 @@ func (h *ImportHandler) createImportJob(reqCtx context.Context, userID, source s
 		return "", echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
 	}
 	if !created.Created {
-		return "", busy
+		return "", errImportBusy
 	}
 	return created.JobID, nil
 }
@@ -161,8 +168,10 @@ func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source,
 		slog.ErrorContext(reqCtx, "import: build items failed", logging.KeyErr, err)
 		return "", 0, echo.NewHTTPError(http.StatusInternalServerError, "failed to marshal game payload")
 	}
-	jobID, err := h.createImportJob(reqCtx, userID, source, now, items, len(games),
-		apierror.New(apierror.ImportInProgress, apierror.P("source", displayName)))
+	jobID, err := h.createImportJob(reqCtx, userID, source, now, items, len(games))
+	if errors.Is(err, errImportBusy) {
+		return "", 0, apierror.New(apierror.ImportInProgress, apierror.P("source", displayName))
+	}
 	if err != nil {
 		return "", 0, err
 	}

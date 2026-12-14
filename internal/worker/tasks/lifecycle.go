@@ -129,10 +129,10 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 }
 
 // importEffects sends the import notification and, on its Job's first
-// ending, applies the pools the Import carried (a Nexorious export's). The notification goes
-// first so a pools error that never goes away cannot hold it back. Pools are
-// applied on the first ending only: applying the file's pools again after a
-// Retry would recreate pools the user deleted since.
+// ending, applies the pools the Import carried (a Nexorious export's). The
+// notification goes first so a pools error that never goes away cannot hold
+// it back. Pools are applied on the first ending only: applying the file's
+// pools again after a Retry would recreate pools the user deleted since.
 func importEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
 	p := notify.EmitParams{Scope: notify.ScopeUser, ActorUserID: e.Job.UserID}
 	switch e.Outcome {
