@@ -109,7 +109,7 @@ func ApplyPoolFilter(fb *FilterBuilder, pf PoolFilter) {
 	}
 	for _, c := range pf.Filters {
 		if c.needsGamesJoin() {
-			fb.AddJoin("g", joinGames)
+			fb.AddGamesJoin()
 		}
 		if c.needsPlatformsJoin() {
 			fb.AddJoin("ugp", joinUserGamePlatforms)
