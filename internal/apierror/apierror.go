@@ -200,7 +200,6 @@ var (
 // Admin: users, backups, notifications and help.
 var (
 	UsernameRequired         = define("username_required", http.StatusBadRequest, "username is required")
-	UsernameTooShort         = define("username_too_short", http.StatusBadRequest, "username must be at least {{min}} characters")
 	PasswordRequired         = define("password_required", http.StatusBadRequest, "password is required")
 	NewPasswordRequired      = define("password_required", http.StatusBadRequest, "new password is required")
 	PasswordTooShort         = define("password_too_short", http.StatusBadRequest, "password must be at least {{min}} characters")

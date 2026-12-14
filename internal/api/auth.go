@@ -9,7 +9,6 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,34 +45,14 @@ func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
 	return h
 }
 
-// The length limits for a username, in bytes.
-const (
-	minUsernameLen = 3
-	maxUsernameLen = 100
-)
-
-// validateUsername answers username_length when username is outside the
-// username length limits, and nil otherwise.
-func validateUsername(username string) error {
-	if len(username) < minUsernameLen || len(username) > maxUsernameLen {
-		return apierror.New(apierror.UsernameLength, apierror.P("min", minUsernameLen), apierror.P("max", maxUsernameLen))
+// usernameError is the error to answer with when auth.CheckUsername refused
+// a username with err. err must not be nil.
+func usernameError(err error) *apierror.Error {
+	if errors.Is(err, auth.ErrUsernameRequired) {
+		return apierror.New(apierror.UsernameRequired)
 	}
-	return nil
-}
-
-// checkNewUsername checks the username given to a user created by setup or
-// by an admin, or by an admin renaming one: surrounding spaces trimmed, it
-// must be present and at least the minimum username length. It returns the
-// trimmed username, or the error to answer with.
-func checkNewUsername(raw string) (string, *apierror.Error) {
-	username := strings.TrimSpace(raw)
-	if username == "" {
-		return "", apierror.New(apierror.UsernameRequired).InErrorField()
-	}
-	if len(username) < minUsernameLen {
-		return "", apierror.New(apierror.UsernameTooShort, apierror.P("min", minUsernameLen)).InErrorField()
-	}
-	return username, nil
+	return apierror.New(apierror.UsernameLength,
+		apierror.P("min", auth.MinUsernameLen), apierror.P("max", auth.MaxUsernameLen))
 }
 
 type loginRequest struct {
@@ -331,12 +310,12 @@ type usernameAvailabilityResponse struct {
 
 // HandleCheckUsername handles GET /api/auth/username/check/:username.
 func (h *AuthHandler) HandleCheckUsername(c *echo.Context) error {
-	username := c.Param("username")
-	if err := validateUsername(username); err != nil {
-		return err
+	username, err := auth.CheckUsername(c.Param("username"))
+	if err != nil {
+		return usernameError(err)
 	}
 	var exists int
-	err := h.db.QueryRowContext(c.Request().Context(),
+	err = h.db.QueryRowContext(c.Request().Context(),
 		"SELECT 1 FROM users WHERE username = ? LIMIT 1", username,
 	).Scan(&exists)
 	available := errors.Is(err, sql.ErrNoRows)
@@ -357,8 +336,9 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
-	if err := validateUsername(req.NewUsername); err != nil {
-		return err
+	newUsername, checkErr := auth.CheckUsername(req.NewUsername)
+	if errors.Is(checkErr, auth.ErrUsernameRequired) {
+		return usernameError(checkErr)
 	}
 	var currentUsername string
 	err := h.db.QueryRowContext(c.Request().Context(),
@@ -370,12 +350,15 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 		}
 		return dbError(c.Request().Context(), "change username: query current", err)
 	}
-	if req.NewUsername == currentUsername {
+	if newUsername == currentUsername {
 		return apierror.New(apierror.UsernameUnchanged)
+	}
+	if checkErr != nil {
+		return usernameError(checkErr)
 	}
 	var usernameExists int
 	err = h.db.QueryRowContext(c.Request().Context(),
-		"SELECT 1 FROM users WHERE username = ? LIMIT 1", req.NewUsername,
+		"SELECT 1 FROM users WHERE username = ? LIMIT 1", newUsername,
 	).Scan(&usernameExists)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return dbError(c.Request().Context(), "change username: check availability", err)
@@ -385,7 +368,7 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	}
 	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
 		"UPDATE users SET username = ?, updated_at = NOW() WHERE id = ?",
-		req.NewUsername, userID,
+		newUsername, userID,
 	); err != nil {
 		slog.ErrorContext(c.Request().Context(), "change username: update", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError)

@@ -18,6 +18,35 @@ import (
 
 // ─── Admin users test helpers ────────────────────────────────────────────────
 
+// assertUsernameLengthInErrorField checks that rec refused a username with
+// username_length, its English message under "error" as the admin routes
+// answer.
+func assertUsernameLengthInErrorField(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp["code"] != "username_length" || resp["error"] != "username must be between 3 and 100 characters" {
+		t.Errorf("body = %s, want code username_length under \"error\"", rec.Body)
+	}
+}
+
+// storedUsername is the username stored for user id.
+func storedUsername(t *testing.T, id string) string {
+	t.Helper()
+	var username string
+	if err := testDB.QueryRowContext(context.Background(),
+		"SELECT username FROM users WHERE id = ?", id,
+	).Scan(&username); err != nil {
+		t.Fatalf("select username of %s: %v", id, err)
+	}
+	return username
+}
+
 // ─── HandleCreate tests ──────────────────────────────────────────────────────
 
 func TestAdminCreateUser_HappyPath(t *testing.T) {
@@ -103,8 +132,41 @@ func TestAdminCreateUser_ShortUsername(t *testing.T) {
 	}
 	var resp map[string]string
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["error"] != "username must be at least 3 characters" {
-		t.Errorf("error = %q, want %q", resp["error"], "username must be at least 3 characters")
+	if resp["error"] != "username must be between 3 and 100 characters" {
+		t.Errorf("error = %q, want %q", resp["error"], "username must be between 3 and 100 characters")
+	}
+}
+
+func TestAdminCreateUser_LongUsername(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, adminTok := loginNewUser(t, e, "create-longuser", true)
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
+		"username": " " + strings.Repeat("a", 101) + " ",
+		"password": "secret123",
+	})
+	assertUsernameLengthInErrorField(t, rec)
+}
+
+func TestAdminCreateUser_TrimsUsername(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, adminTok := loginNewUser(t, e, "create-trimuser", true)
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/auth/admin/users", adminTok, map[string]any{
+		"username": "  newbie\t",
+		"password": "secret123",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got := storedUsername(t, resp["id"].(string)); got != "newbie" {
+		t.Errorf("stored username = %q, want %q", got, "newbie")
 	}
 }
 
@@ -360,6 +422,67 @@ func TestAdminUpdateUser_RenameUsername(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp["username"] != "newname" {
 		t.Errorf("username = %v, want newname", resp["username"])
+	}
+}
+
+func TestAdminUpdateUser_LongUsername(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, adminTok := loginNewUser(t, e, "admin-upd-long", true)
+	insertAuthTestUser(t, testDB, "u-upd-long", "oldname", "pw123456", true, false)
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-long", adminTok, map[string]any{
+		"username": " " + strings.Repeat("a", 101) + " ",
+	})
+	assertUsernameLengthInErrorField(t, rec)
+	if got := storedUsername(t, "u-upd-long"); got != "oldname" {
+		t.Errorf("stored username = %q, want it unchanged", got)
+	}
+}
+
+func TestAdminUpdateUser_TrimsUsername(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, adminTok := loginNewUser(t, e, "admin-upd-trim", true)
+	insertAuthTestUser(t, testDB, "u-upd-trim", "oldname", "pw123456", true, false)
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-trim", adminTok, map[string]any{
+		"username": "  newname\t",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
+	}
+	if got := storedUsername(t, "u-upd-trim"); got != "newname" {
+		t.Errorf("stored username = %q, want %q", got, "newname")
+	}
+}
+
+// TestAdminUpdateUser_KeepsUnchangedLongUsername pins that a username stored
+// before the length limit applied does not stop an admin saving the user's
+// other fields: the edit form sends the username back unchanged.
+func TestAdminUpdateUser_KeepsUnchangedLongUsername(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, adminTok := loginNewUser(t, e, "admin-upd-keeplong", true)
+	long := strings.Repeat("a", 120)
+	insertAuthTestUser(t, testDB, "u-upd-keeplong", long, "pw123456", true, false)
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-keeplong", adminTok, map[string]any{
+		"username": long,
+		"is_admin": true,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp["is_admin"] != true {
+		t.Errorf("is_admin = %v, want true", resp["is_admin"])
+	}
+	if got := storedUsername(t, "u-upd-keeplong"); got != long {
+		t.Errorf("stored username = %q, want it unchanged", got)
 	}
 }
 

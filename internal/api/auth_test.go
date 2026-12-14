@@ -524,6 +524,46 @@ func TestHandleCheckUsername_TooShort(t *testing.T) {
 	}
 }
 
+func TestHandleCheckUsername_TooLong(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-chkusr-004", "someuser", "password123", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-chkusr-004")
+
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/username/check/%20"+strings.Repeat("a", 101)+"%20", sessionID)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body)
+	}
+	assertErrorBody(t, rec, "username_length", "username must be between 3 and 100 characters",
+		map[string]any{"min": float64(3), "max": float64(100)})
+}
+
+// TestHandleCheckUsername_Trims pins that the availability check looks up
+// the name a rename would store: without its surrounding spaces.
+func TestHandleCheckUsername_Trims(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-chkusr-005", "takenname", "password123", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-chkusr-005")
+
+	rec := sessionRequest(t, e, http.MethodGet, "/api/auth/username/check/%20%20takenname%20", sessionID)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	var body struct {
+		Available bool   `json:"available"`
+		Username  string `json:"username"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Available || body.Username != "takenname" {
+		t.Errorf("body = %+v, want takenname, not available", body)
+	}
+}
+
 // ─── ChangeUsername tests ──────────────────────────────────────────────────
 
 func TestHandleChangeUsername_Success(t *testing.T) {
@@ -604,6 +644,66 @@ func TestHandleChangeUsername_TooShort(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body)
 	}
+}
+
+func TestHandleChangeUsername_TooLong(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-chusr-006", "validname", "password123", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-chusr-006")
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
+		"new_username": " " + strings.Repeat("a", 101) + " ",
+	})
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body)
+	}
+	assertErrorBody(t, rec, "username_length", "username must be between 3 and 100 characters",
+		map[string]any{"min": float64(3), "max": float64(100)})
+}
+
+func TestHandleChangeUsername_StoresTrimmed(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-chusr-007", "oldname", "password123", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-chusr-007")
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
+		"new_username": "  newname\t",
+	})
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	var stored string
+	if err := testDB.QueryRowContext(context.Background(),
+		"SELECT username FROM users WHERE id = ?", "user-chusr-007",
+	).Scan(&stored); err != nil {
+		t.Fatalf("select username: %v", err)
+	}
+	if stored != "newname" {
+		t.Errorf("stored username = %q, want %q", stored, "newname")
+	}
+}
+
+// TestHandleChangeUsername_SameAsCurrentWithSpaces pins that the current
+// name with surrounding spaces is the same name, refused as unchanged rather
+// than stored again.
+func TestHandleChangeUsername_SameAsCurrentWithSpaces(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "user-chusr-008", "samename", "password123", true, false)
+	sessionID := insertAuthTestSession(t, testDB, "user-chusr-008")
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/username", sessionID, map[string]any{
+		"new_username": "  samename ",
+	})
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body)
+	}
+	assertErrorBody(t, rec, "username_unchanged", "new username must be different from current username", nil)
 }
 
 // ─── Session management test helpers ──────────────────────────────────────────
