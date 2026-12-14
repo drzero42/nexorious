@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -121,10 +122,16 @@ func TestGetAccountInfo_LimiterWaitFails_SendsNoProfileRequest(t *testing.T) {
 		requests.Add(1)
 		_, _ = w.Write([]byte(`{"profile":{"onlineId":"Kratos"}}`))
 	})
-	// A zero-burst limiter can never grant a token, so Wait fails at once.
-	c.SetLimiter(rate.NewLimiter(0, 0))
+	// The context is cancelled once sign-in succeeds, so the profile read's
+	// limiter Wait fails before it can send a request.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c.SetAuthFn(func(context.Context, string) (string, error) {
+		cancel()
+		return testAccessToken, nil
+	})
 
-	onlineID, err := c.GetAccountInfo(context.Background(), testNPSSO)
+	onlineID, err := c.GetAccountInfo(ctx, testNPSSO)
 	if err != nil {
 		t.Fatalf("GetAccountInfo error = %v, want nil", err)
 	}
@@ -143,5 +150,30 @@ func TestGetAccountInfo_LimiterWaitFails_SendsNoProfileRequest(t *testing.T) {
 	}
 	if errMsg, _ := got[0]["err"].(string); !strings.Contains(errMsg, "rate limiter wait") {
 		t.Errorf("err = %v, want the limiter wait failure", got[0]["err"])
+	}
+}
+
+func TestAuthenticate_LimiterWaitFails_DoesNotSignIn(t *testing.T) {
+	c := playstationstore.NewClient()
+	var signIns atomic.Int32
+	c.SetAuthFn(func(context.Context, string) (string, error) {
+		signIns.Add(1)
+		return testAccessToken, nil
+	})
+	// A zero-burst limiter can never grant a token, so Wait fails at once.
+	c.SetLimiter(rate.NewLimiter(0, 0))
+
+	token, err := c.Authenticate(context.Background(), testNPSSO)
+	if err == nil || !strings.Contains(err.Error(), "rate limiter wait") {
+		t.Fatalf("Authenticate error = %v, want the limiter wait failure", err)
+	}
+	if errors.Is(err, playstationstore.ErrInvalidNPSSOToken) {
+		t.Errorf("Authenticate error = %v, must not report the NPSSO token as invalid", err)
+	}
+	if token != "" {
+		t.Errorf("token = %q, want empty", token)
+	}
+	if n := signIns.Load(); n != 0 {
+		t.Errorf("sign-in ran %d times, want 0", n)
 	}
 }
