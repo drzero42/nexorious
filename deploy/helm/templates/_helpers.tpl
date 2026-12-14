@@ -111,7 +111,7 @@ Validate required values.
 {{/* --- Non-DB credential checks (bypass when *From is configured) --- */}}
 {{- $dbEncryptionKeyFromConfigured := not (empty (dig "name" "" (default dict .Values.nexorious.dbEncryptionKeyFrom))) -}}
 {{- if not $dbEncryptionKeyFromConfigured -}}
-  {{- if eq .Values.nexorious.dbEncryptionKey "change-me-in-production" }}
+  {{- if or (empty .Values.nexorious.dbEncryptionKey) (eq .Values.nexorious.dbEncryptionKey "change-me-in-production") }}
     {{- fail "nexorious.dbEncryptionKey must be set to a secure random value" }}
   {{- end }}
 {{- end }}
