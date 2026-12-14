@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -55,26 +54,13 @@ func writeTempFile(t *testing.T, name, content string) string {
 	return path
 }
 
-func runImport(t *testing.T, srvURL string, args ...string) (string, error) {
-	t.Helper()
-	seedProfile(t, srvURL)
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
-}
-
 func TestImportSources(t *testing.T) {
 	mux := http.NewServeMux()
 	serveImportSources(mux, "vglist")
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "sources")
+	out, err := runNexctl(t, srv.URL, "", "import", "sources")
 	if err != nil {
 		t.Fatalf("import sources: %v\n%s", err, out)
 	}
@@ -92,7 +78,7 @@ func TestImportSourcesQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "sources", "-q")
+	out, err := runNexctl(t, srv.URL, "", "import", "sources", "-q")
 	if err != nil {
 		t.Fatalf("import sources -q: %v\n%s", err, out)
 	}
@@ -107,7 +93,7 @@ func TestImportSourcesJSON(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "sources", "--json")
+	out, err := runNexctl(t, srv.URL, "", "import", "sources", "--json")
 	if err != nil {
 		t.Fatalf("import sources --json: %v\n%s", err, out)
 	}
@@ -138,7 +124,7 @@ func TestImportNexorious(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "export.json", payload)
-	out, err := runImport(t, srv.URL, "import", "nexorious", file)
+	out, err := runNexctl(t, srv.URL, "", "import", "nexorious", file)
 	if err != nil {
 		t.Fatalf("import nexorious: %v\n%s", err, out)
 	}
@@ -162,7 +148,7 @@ func TestImportNexoriousJSON(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "export.json", `{"version":"2.1","games":[]}`)
-	out, err := runImport(t, srv.URL, "import", "nexorious", file, "--json")
+	out, err := runNexctl(t, srv.URL, "", "import", "nexorious", file, "--json")
 	if err != nil {
 		t.Fatalf("import nexorious --json: %v\n%s", err, out)
 	}
@@ -191,7 +177,7 @@ func TestImportRunCaseInsensitive(t *testing.T) {
 
 	file := writeTempFile(t, "lib.json", "[]")
 	// Mixed-case source must resolve to the canonical slug.
-	out, err := runImport(t, srv.URL, "import", "run", "VGList", file)
+	out, err := runNexctl(t, srv.URL, "", "import", "run", "VGList", file)
 	if err != nil {
 		t.Fatalf("import run VGList: %v\n%s", err, out)
 	}
@@ -205,7 +191,7 @@ func TestImportNexoriousMissingFile(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "nexorious", filepath.Join(t.TempDir(), "nope.json"))
+	out, err := runNexctl(t, srv.URL, "", "import", "nexorious", filepath.Join(t.TempDir(), "nope.json"))
 	if err == nil {
 		t.Fatalf("expected error for missing file, got nil\n%s", out)
 	}
@@ -226,7 +212,7 @@ func TestImportRun(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "lib.json", payload)
-	out, err := runImport(t, srv.URL, "import", "run", "vglist", file)
+	out, err := runNexctl(t, srv.URL, "", "import", "run", "vglist", file)
 	if err != nil {
 		t.Fatalf("import run: %v\n%s", err, out)
 	}
@@ -247,7 +233,7 @@ func TestImportRunUnknownSource(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "lib.json", "[]")
-	out, err := runImport(t, srv.URL, "import", "run", "bogus", file)
+	out, err := runNexctl(t, srv.URL, "", "import", "run", "bogus", file)
 	if err == nil {
 		t.Fatalf("expected error for unknown source, got nil\n%s", out)
 	}

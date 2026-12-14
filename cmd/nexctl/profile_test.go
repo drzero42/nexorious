@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/clicfg"
@@ -10,16 +11,7 @@ import (
 func TestProfileAddUseRm(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	run := func(args ...string) (string, error) {
-		root := newRootCmd()
-		var out bytes.Buffer
-		root.SetOut(&out)
-		root.SetErr(&out)
-		root.SetIn(bytes.NewReader(nil))
-		root.SetArgs(args)
-		err := root.Execute()
-		return out.String(), err
-	}
+	run := func(args ...string) (string, error) { return runNexctl(t, "", "", args...) }
 
 	if _, err := run("profile", "add", "work", "--url", "http://work:8000"); err != nil {
 		t.Fatalf("add: %v", err)
@@ -36,7 +28,7 @@ func TestProfileAddUseRm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if !bytes.Contains([]byte(out), []byte("work")) {
+	if !strings.Contains(out, "work") {
 		t.Fatalf("list -q = %q", out)
 	}
 
@@ -66,16 +58,12 @@ func TestProfileListJSONRedactsKey(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"--json", "profile", "list"})
-	if err := root.Execute(); err != nil {
+	out, err := runNexctl(t, "", "", "--json", "profile", "list")
+	if err != nil {
 		t.Fatalf("list --json: %v", err)
 	}
 
-	got := out.String()
+	got := out
 	if bytes.Contains([]byte(got), []byte("nxr_supersecret_token")) {
 		t.Fatalf("profile list --json leaked the API key: %s", got)
 	}

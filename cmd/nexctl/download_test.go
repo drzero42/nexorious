@@ -48,7 +48,7 @@ func TestBackupDownloadFailureKeepsExistingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := runBackup(t, srv.URL, "backup", "download", "bk-1", "--out", destPath)
+	out, err := runNexctl(t, srv.URL, "", "backup", "download", "bk-1", "--out", destPath)
 	if err == nil {
 		t.Fatalf("expected an error for a truncated download, got nil\n%s", out)
 	}
@@ -82,7 +82,7 @@ func TestExportDownloadFailureLeavesNoFile(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dir := t.TempDir()
-	out, err := runExport(t, srv.URL, "export", "--out", filepath.Join(dir, "out.json"))
+	out, err := runNexctl(t, srv.URL, "", "export", "--out", filepath.Join(dir, "out.json"))
 	if err == nil {
 		t.Fatalf("expected an error for a truncated download, got nil\n%s", out)
 	}

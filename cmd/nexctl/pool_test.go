@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -27,30 +27,22 @@ func TestPoolListAndShow(t *testing.T) {
 	seedProfile(t, srv.URL)
 
 	// list
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"pool", "list"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("pool list: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "pool", "list")
+	if err != nil {
+		t.Fatalf("pool list: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("Backlog")) {
-		t.Fatalf("list = %s", out.String())
+	if !strings.Contains(out, "Backlog") {
+		t.Fatalf("list = %s", out)
 	}
 
 	// show by name → resolves via list, then GET detail
-	out.Reset()
-	root = newRootCmd()
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"pool", "show", "Backlog"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("pool show: %v\n%s", err, out.String())
+	out, err = runNexctl(t, "", "", "pool", "show", "Backlog")
+	if err != nil {
+		t.Fatalf("pool show: %v\n%s", err, out)
 	}
 	for _, want := range []string{"Celeste", "Hades", "QUEUE", "CANDIDATES"} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("show missing %q: %s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("show missing %q: %s", want, out)
 		}
 	}
 }

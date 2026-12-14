@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -25,18 +24,12 @@ func TestGameListTable(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "list", "--status", "completed"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("list: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "list", "--status", "completed")
+	if err != nil {
+		t.Fatalf("list: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("Hollow Knight")) || !bytes.Contains(out.Bytes(), []byte("ug-1")) {
-		t.Fatalf("table = %s", out.String())
+	if !strings.Contains(out, "Hollow Knight") || !strings.Contains(out, "ug-1") {
+		t.Fatalf("table = %s", out)
 	}
 }
 
@@ -59,15 +52,9 @@ func TestGameListPoolName(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "list", "--pool", "Backlog"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("list --pool: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "list", "--pool", "Backlog")
+	if err != nil {
+		t.Fatalf("list --pool: %v\n%s", err, out)
 	}
 }
 
@@ -81,17 +68,11 @@ func TestGameListQuiet(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"-q", "game", "list"})
-	if err := root.Execute(); err != nil {
+	out, err := runNexctl(t, srv.URL, "", "-q", "game", "list")
+	if err != nil {
 		t.Fatalf("list -q: %v", err)
 	}
-	if strings.TrimSpace(out.String()) != "ug-1" {
-		t.Fatalf("quiet = %q", out.String())
+	if strings.TrimSpace(out) != "ug-1" {
+		t.Fatalf("quiet = %q", out)
 	}
 }

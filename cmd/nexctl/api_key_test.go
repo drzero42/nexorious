@@ -27,15 +27,11 @@ func TestAPIKeyListJSON(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"--json", "account", "api-key", "list"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("list: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "--json", "account", "api-key", "list")
+	if err != nil {
+		t.Fatalf("list: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("\"id\": \"key-1\"")) {
-		t.Fatalf("json output = %q", out.String())
+	if !bytes.Contains([]byte(out), []byte("\"id\": \"key-1\"")) {
+		t.Fatalf("json output = %q", out)
 	}
 }

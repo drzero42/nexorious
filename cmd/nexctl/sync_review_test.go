@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,21 +46,15 @@ func TestSyncResolveByID(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "resolve", "steam", reviewUUID, "--igdb-id", "42"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("resolve: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "resolve", "steam", reviewUUID, "--igdb-id", "42")
+	if err != nil {
+		t.Fatalf("resolve: %v\n%s", err, out)
 	}
 	if !rematched {
 		t.Fatal("rematch not received")
 	}
-	if !strings.Contains(out.String(), "Hollow Knight") || !strings.Contains(out.String(), "42") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out, "Hollow Knight") || !strings.Contains(out, "42") {
+		t.Fatalf("output = %q", out)
 	}
 }
 
@@ -81,15 +74,9 @@ func TestSyncResolveByTitle(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "resolve", "steam", "celeste", "--igdb-id", "7"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("resolve by title: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "resolve", "steam", "celeste", "--igdb-id", "7")
+	if err != nil {
+		t.Fatalf("resolve by title: %v\n%s", err, out)
 	}
 	if !rematched {
 		t.Fatal("rematch not received")
@@ -110,15 +97,9 @@ func TestSyncResolveOrphanAction(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "resolve", "steam", reviewUUID, "--igdb-id", "9", "--orphan-action", "remove"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("resolve --orphan-action: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "resolve", "steam", reviewUUID, "--igdb-id", "9", "--orphan-action", "remove")
+	if err != nil {
+		t.Fatalf("resolve --orphan-action: %v\n%s", err, out)
 	}
 }
 
@@ -131,16 +112,9 @@ func TestSyncResolveMissingIgdbID(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "resolve", "steam", reviewUUID})
-	err := root.Execute()
+	out, err := runNexctl(t, srv.URL, "", "sync", "resolve", "steam", reviewUUID)
 	if err == nil {
-		t.Fatalf("expected error for missing --igdb-id, got nil\n%s", out.String())
+		t.Fatalf("expected error for missing --igdb-id, got nil\n%s", out)
 	}
 	if !strings.Contains(err.Error(), "igdb-id") {
 		t.Fatalf("error = %v, want it to mention igdb-id", err)
@@ -161,21 +135,15 @@ func TestSyncSkip(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "skip", "steam", reviewUUID, "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("skip: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "skip", "steam", reviewUUID, "-y")
+	if err != nil {
+		t.Fatalf("skip: %v\n%s", err, out)
 	}
 	if !skipped {
 		t.Fatal("skip not received")
 	}
-	if !strings.Contains(out.String(), "skipped Tunic") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out, "skipped Tunic") {
+		t.Fatalf("output = %q", out)
 	}
 }
 
@@ -192,34 +160,21 @@ func TestSyncRetry(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "retry", "steam"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("retry: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "retry", "steam")
+	if err != nil {
+		t.Fatalf("retry: %v\n%s", err, out)
 	}
 	if !retried {
 		t.Fatal("retry-failed not received")
 	}
-	if !strings.Contains(out.String(), "re-queued") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out, "re-queued") {
+		t.Fatalf("output = %q", out)
 	}
 }
 
 func TestSyncReviewOffTTY(t *testing.T) {
-	seedProfile(t, "http://example.invalid")
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader("")) // non-TTY: review must refuse
-	root.SetArgs([]string{"sync", "review", "steam"})
-	err := root.Execute()
+	// non-TTY: review must refuse
+	_, err := runNexctl(t, "http://example.invalid", "", "sync", "review", "steam")
 	if err == nil {
 		t.Fatalf("expected error for non-interactive review, got nil")
 	}
@@ -263,15 +218,9 @@ func TestSyncResolveUnmatchedGameByTitle(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "resolve", "steam", "celeste", "--igdb-id", "7"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("resolve: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "resolve", "steam", "celeste", "--igdb-id", "7")
+	if err != nil {
+		t.Fatalf("resolve: %v\n%s", err, out)
 	}
 	if !rematched {
 		t.Fatal("rematch not received")
@@ -319,15 +268,8 @@ func runSync(t *testing.T, second bool, args ...string) (requests []string, out 
 	mux.HandleFunc("/api/sync/ignored/", record)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var buf bytes.Buffer
-	root.SetOut(&buf)
-	root.SetErr(&buf)
-	root.SetArgs(args)
-	err = root.Execute()
-	return requests, buf.String(), err
+	out, err = runNexctl(t, srv.URL, "", args...)
+	return requests, out, err
 }
 
 // With --only-this-edition the request goes to the edition's id as given,
@@ -410,14 +352,8 @@ func TestSyncOnlyThisEdition_OlderServer_Refused(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "skip", "steam", reviewUUID, "-y", "--only-this-edition"})
-	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "upgrade") {
+	_, err := runNexctl(t, srv.URL, "", "sync", "skip", "steam", reviewUUID, "-y", "--only-this-edition")
+	if err == nil || !strings.Contains(err.Error(), "upgrade") {
 		t.Fatalf("err = %v, want the older-server refusal", err)
 	}
 }

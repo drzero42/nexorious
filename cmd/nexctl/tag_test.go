@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -24,24 +24,16 @@ func TestTagListAndCreate(t *testing.T) {
 	t.Cleanup(srv.Close)
 	seedProfile(t, srv.URL)
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"tag", "list"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("tag list: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "tag", "list")
+	if err != nil {
+		t.Fatalf("tag list: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("RPG")) || !bytes.Contains(out.Bytes(), []byte("7")) {
-		t.Fatalf("list = %s", out.String())
+	if !strings.Contains(out, "RPG") || !strings.Contains(out, "7") {
+		t.Fatalf("list = %s", out)
 	}
 
-	out.Reset()
-	root = newRootCmd()
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"tag", "create", "Co-op"})
-	if err := root.Execute(); err != nil {
+	_, err = runNexctl(t, "", "", "tag", "create", "Co-op")
+	if err != nil {
 		t.Fatalf("tag create: %v", err)
 	}
 	if !created {

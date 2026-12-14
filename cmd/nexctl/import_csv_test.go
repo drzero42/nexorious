@@ -49,7 +49,7 @@ func TestImportCSVInspect(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Platform,Score,Status\nPortal,PC,9,Beat")
-	out, err := runImport(t, srv.URL, "import", "csv", file, "--inspect")
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file, "--inspect")
 	if err != nil {
 		t.Fatalf("import csv --inspect: %v\n%s", err, out)
 	}
@@ -76,7 +76,7 @@ func TestImportCSVInspectJSON(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Platform,Score,Status\nPortal,PC,9,Beat")
-	out, err := runImport(t, srv.URL, "import", "csv", file, "--inspect", "--json")
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file, "--inspect", "--json")
 	if err != nil {
 		t.Fatalf("import csv --inspect --json: %v\n%s", err, out)
 	}
@@ -110,7 +110,7 @@ func TestImportCSVPreset(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "grouvee.csv", "Name,Platform\nPortal,PC")
-	out, err := runImport(t, srv.URL, "import", "csv", file, "--preset", "grouvee")
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file, "--preset", "grouvee")
 	if err != nil {
 		t.Fatalf("import csv --preset grouvee: %v\n%s", err, out)
 	}
@@ -141,7 +141,7 @@ func TestImportCSVManualMapping(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Platform,Score,Status\nPortal,PC,8,Beat")
-	out, err := runImport(t, srv.URL, "import", "csv", file,
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file,
 		"--title-col", "Name",
 		"--status-col", "Status",
 		"--status-map", "Beat=completed",
@@ -203,7 +203,7 @@ func TestImportCSVManualNoTitleCol(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Platform\nPortal,PC")
-	_, err := runImport(t, srv.URL, "import", "csv", file, "--notes-col", "Notes")
+	_, err := runNexctl(t, srv.URL, "", "import", "csv", file, "--notes-col", "Notes")
 	if err == nil {
 		t.Fatal("expected error when --title-col is missing, got nil")
 	}
@@ -223,7 +223,7 @@ func TestImportCSVInvalidRatingScale(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Score\nPortal,8")
-	_, err := runImport(t, srv.URL, "import", "csv", file,
+	_, err := runNexctl(t, srv.URL, "", "import", "csv", file,
 		"--title-col", "Name", "--rating-col", "Score", "--rating-scale", "7")
 	if err == nil {
 		t.Fatal("expected error for an invalid rating scale, got nil")
@@ -244,7 +244,7 @@ func TestImportCSVStatusMapMissingEquals(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Status\nPortal,Beat")
-	_, err := runImport(t, srv.URL, "import", "csv", file,
+	_, err := runNexctl(t, srv.URL, "", "import", "csv", file,
 		"--title-col", "Name", "--status-col", "Status", "--status-map", "Beat")
 	if err == nil {
 		t.Fatal("expected error for a --status-map entry without '=', got nil")
@@ -265,7 +265,7 @@ func TestImportCSVStatusMapRequiresStatusCol(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Status\nPortal,Beat")
-	_, err := runImport(t, srv.URL, "import", "csv", file,
+	_, err := runNexctl(t, srv.URL, "", "import", "csv", file,
 		"--title-col", "Name", "--status-map", "Beat=completed")
 	if err == nil {
 		t.Fatal("expected error for --status-map without --status-col, got nil")
@@ -294,7 +294,7 @@ func TestImportCSV_AutoPreset(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Status\nPortal,Beat\n")
-	out, err := runImport(t, srv.URL, "import", "csv", file)
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file)
 	if err != nil {
 		t.Fatalf("import csv: %v\n%s", err, out)
 	}
@@ -319,7 +319,7 @@ func TestImportCSV_AutoPresetJSON(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Status\nPortal,Beat\n")
-	out, err := runImport(t, srv.URL, "import", "csv", file, "--json")
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file, "--json")
 	if err != nil {
 		t.Fatalf("import csv --json: %v\n%s", err, out)
 	}
@@ -349,7 +349,7 @@ func TestImportCSV_AutoGuessed(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name\nPortal\n")
-	out, err := runImport(t, srv.URL, "import", "csv", file)
+	out, err := runNexctl(t, srv.URL, "", "import", "csv", file)
 	if err != nil {
 		t.Fatalf("import csv: %v\n%s", err, out)
 	}
@@ -366,7 +366,7 @@ func TestImportCSVPresetAndManualMutualExclusion(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "games.csv", "Name,Platform\nPortal,PC")
-	_, err := runImport(t, srv.URL, "import", "csv", file, "--preset", "grouvee", "--title-col", "Name")
+	_, err := runNexctl(t, srv.URL, "", "import", "csv", file, "--preset", "grouvee", "--title-col", "Name")
 	if err == nil {
 		t.Fatal("expected mutual-exclusion error, got nil")
 	}

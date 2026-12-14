@@ -1,28 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
-
-// runAdmin drives newRootCmd with the given args, pre-seeded against srvURL.
-// Returns stdout+stderr combined and any execution error.
-func runAdmin(t *testing.T, srvURL string, stdin string, args ...string) (string, error) {
-	t.Helper()
-	seedProfile(t, srvURL)
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(stdin))
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
-}
 
 // sampleUser returns a standard admin user payload for reuse across tests.
 func sampleUser(id, username string, active, admin bool) map[string]any {
@@ -50,7 +34,7 @@ func TestAdminUserListTable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "list")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "list")
 	if err != nil {
 		t.Fatalf("admin user list: %v\n%s", err, out)
 	}
@@ -76,7 +60,7 @@ func TestAdminUserListQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "list", "-q")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "list", "-q")
 	if err != nil {
 		t.Fatalf("admin user list -q: %v\n%s", err, out)
 	}
@@ -97,7 +81,7 @@ func TestAdminUserShow(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "show", "u-1")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "show", "u-1")
 	if err != nil {
 		t.Fatalf("admin user show: %v\n%s", err, out)
 	}
@@ -123,7 +107,7 @@ func TestAdminUserCreateSendsCorrectBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "create", "alice", "--admin", "--password", "pw")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "create", "alice", "--admin", "--password", "pw")
 	if err != nil {
 		t.Fatalf("admin user create: %v\n%s", err, out)
 	}
@@ -154,7 +138,7 @@ func TestAdminUserEnableSendsCorrectBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "enable", "u-1")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "enable", "u-1")
 	if err != nil {
 		t.Fatalf("admin user enable: %v\n%s", err, out)
 	}
@@ -182,7 +166,7 @@ func TestAdminUserDisableSendsCorrectBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "disable", "u-1", "-y")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "disable", "u-1", "-y")
 	if err != nil {
 		t.Fatalf("admin user disable -y: %v\n%s", err, out)
 	}
@@ -209,7 +193,7 @@ func TestAdminUserDisableAbort(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "n\n", "admin", "user", "disable", "u-1")
+	out, err := runNexctl(t, srv.URL, "n\n", "admin", "user", "disable", "u-1")
 	if err != nil {
 		t.Fatalf("admin user disable (abort): %v\n%s", err, out)
 	}
@@ -234,7 +218,7 @@ func TestAdminUserSetAdminGrant(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "set-admin", "u-2")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "set-admin", "u-2")
 	if err != nil {
 		t.Fatalf("admin user set-admin: %v\n%s", err, out)
 	}
@@ -259,7 +243,7 @@ func TestAdminUserSetAdminRevoke(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "set-admin", "u-2", "--revoke")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "set-admin", "u-2", "--revoke")
 	if err != nil {
 		t.Fatalf("admin user set-admin --revoke: %v\n%s", err, out)
 	}
@@ -287,7 +271,7 @@ func TestAdminUserPasswdSendsCorrectBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "passwd", "u-1", "--password", "pw")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "passwd", "u-1", "--password", "pw")
 	if err != nil {
 		t.Fatalf("admin user passwd: %v\n%s", err, out)
 	}
@@ -312,7 +296,7 @@ func TestAdminUserPasswdRevokeAPIKeys(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "passwd", "u-1", "--password", "pw", "--revoke-api-keys")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "passwd", "u-1", "--password", "pw", "--revoke-api-keys")
 	if err != nil {
 		t.Fatalf("admin user passwd --revoke-api-keys: %v\n%s", err, out)
 	}
@@ -351,7 +335,7 @@ func TestAdminUserRmWithYesFetchesImpactThenDeletes(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "user", "rm", "u-1", "-y")
+	out, err := runNexctl(t, srv.URL, "", "admin", "user", "rm", "u-1", "-y")
 	if err != nil {
 		t.Fatalf("admin user rm -y: %v\n%s", err, out)
 	}
@@ -390,7 +374,7 @@ func TestAdminUserRmAbortSkipsDelete(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "n\n", "admin", "user", "rm", "u-1")
+	out, err := runNexctl(t, srv.URL, "n\n", "admin", "user", "rm", "u-1")
 	if err != nil {
 		t.Fatalf("admin user rm (abort): %v\n%s", err, out)
 	}
@@ -415,7 +399,7 @@ func TestAdminResetWithYesPrintsCount(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "", "admin", "reset", "-y")
+	out, err := runNexctl(t, srv.URL, "", "admin", "reset", "-y")
 	if err != nil {
 		t.Fatalf("admin reset -y: %v\n%s", err, out)
 	}
@@ -437,7 +421,7 @@ func TestAdminResetAbort(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runAdmin(t, srv.URL, "n\n", "admin", "reset")
+	out, err := runNexctl(t, srv.URL, "n\n", "admin", "reset")
 	if err != nil {
 		t.Fatalf("admin reset (abort): %v\n%s", err, out)
 	}
@@ -460,7 +444,7 @@ func TestAdminUserDisableSelf400Surfaces(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runAdmin(t, srv.URL, "", "admin", "user", "disable", "self", "-y")
+	_, err := runNexctl(t, srv.URL, "", "admin", "user", "disable", "self", "-y")
 	if err == nil {
 		t.Fatal("expected error from 400 response")
 	}

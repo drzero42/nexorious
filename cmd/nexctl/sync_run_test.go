@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -30,18 +29,11 @@ func TestSyncConfigShow(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "config", "gog"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync config gog: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "config", "gog")
+	if err != nil {
+		t.Fatalf("sync config gog: %v\n%s", err, out)
 	}
-	got := out.String()
+	got := out
 	if !strings.Contains(got, "weekly") {
 		t.Errorf("output missing frequency 'weekly': %s", got)
 	}
@@ -79,18 +71,11 @@ func TestSyncConfigUpdate(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "config", "gog", "--frequency", "weekly"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync config gog --frequency weekly: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "config", "gog", "--frequency", "weekly")
+	if err != nil {
+		t.Fatalf("sync config gog --frequency weekly: %v\n%s", err, out)
 	}
-	got := out.String()
+	got := out
 	if !strings.Contains(got, "weekly") {
 		t.Errorf("output missing 'weekly': %s", got)
 	}
@@ -113,18 +98,11 @@ func TestSyncRun(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "run", "steam"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync run steam: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "run", "steam")
+	if err != nil {
+		t.Fatalf("sync run steam: %v\n%s", err, out)
 	}
-	got := out.String()
+	got := out
 	if !strings.Contains(got, jobID) {
 		t.Errorf("output missing job id %q: %s", jobID, got)
 	}
@@ -143,21 +121,15 @@ func TestSyncResetConfirmed(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "reset", "steam", "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync reset steam -y: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "reset", "steam", "-y")
+	if err != nil {
+		t.Fatalf("sync reset steam -y: %v\n%s", err, out)
 	}
 	if !deleted {
 		t.Fatal("DELETE /api/sync/steam/data not received")
 	}
-	if !strings.Contains(out.String(), "reset steam sync data") {
-		t.Errorf("output = %q, want confirmation message", out.String())
+	if !strings.Contains(out, "reset steam sync data") {
+		t.Errorf("output = %q, want confirmation message", out)
 	}
 }
 
@@ -171,21 +143,15 @@ func TestSyncResetAborted(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader("")) // off-TTY: Confirm sees no input → aborts
-	root.SetArgs([]string{"sync", "reset", "steam"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync reset (no -y): unexpected error: %v\n%s", err, out.String())
+	// off-TTY: Confirm sees no input → aborts
+	out, err := runNexctl(t, srv.URL, "", "sync", "reset", "steam")
+	if err != nil {
+		t.Fatalf("sync reset (no -y): unexpected error: %v\n%s", err, out)
 	}
 	if deleteHit {
 		t.Fatal("DELETE must not be sent when aborted")
 	}
-	if !strings.Contains(out.String(), "Aborted.") {
-		t.Errorf("output = %q, want 'Aborted.'", out.String())
+	if !strings.Contains(out, "Aborted.") {
+		t.Errorf("output = %q, want 'Aborted.'", out)
 	}
 }

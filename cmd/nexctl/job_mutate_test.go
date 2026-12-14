@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -25,20 +24,14 @@ func TestJobRetry(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"job", "retry", "job-42"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("job retry: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "job", "retry", "job-42")
+	if err != nil {
+		t.Fatalf("job retry: %v\n%s", err, out)
 	}
 	if !called {
 		t.Fatal("retry-failed endpoint not called")
 	}
-	s := out.String()
+	s := out
 	if !strings.Contains(s, "retrying") {
 		t.Fatalf("output missing message: %s", s)
 	}
@@ -60,21 +53,15 @@ func TestJobCancelWithYesFlag(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"job", "cancel", id, "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("job cancel -y: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "job", "cancel", id, "-y")
+	if err != nil {
+		t.Fatalf("job cancel -y: %v\n%s", err, out)
 	}
 	if !called {
 		t.Fatal("cancel endpoint not called")
 	}
-	if !strings.Contains(out.String(), "cancelled job "+id) {
-		t.Fatalf("output = %s", out.String())
+	if !strings.Contains(out, "cancelled job "+id) {
+		t.Fatalf("output = %s", out)
 	}
 }
 
@@ -87,18 +74,11 @@ func TestJobCancelAbortOffTTY(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"job", "cancel", id})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("job cancel (abort) returned error: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "job", "cancel", id)
+	if err != nil {
+		t.Fatalf("job cancel (abort) returned error: %v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "Aborted.") {
-		t.Fatalf("output = %s", out.String())
+	if !strings.Contains(out, "Aborted.") {
+		t.Fatalf("output = %s", out)
 	}
 }

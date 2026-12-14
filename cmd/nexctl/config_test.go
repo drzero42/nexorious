@@ -1,28 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
-
-// runConfig drives newRootCmd with the given args, pre-seeded against srvURL.
-// Returns stdout+stderr combined and any execution error.
-func runConfig(t *testing.T, srvURL string, args ...string) (string, error) {
-	t.Helper()
-	seedProfile(t, srvURL)
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
-}
 
 func TestConfigGet(t *testing.T) {
 	mux := http.NewServeMux()
@@ -35,7 +19,7 @@ func TestConfigGet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfig(t, srv.URL, "config", "get")
+	out, err := runNexctl(t, srv.URL, "", "config", "get")
 	if err != nil {
 		t.Fatalf("config get: %v\n%s", err, out)
 	}
@@ -52,7 +36,7 @@ func TestConfigGetJSON(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfig(t, srv.URL, "config", "get", "--json")
+	out, err := runNexctl(t, srv.URL, "", "config", "get", "--json")
 	if err != nil {
 		t.Fatalf("config get --json: %v\n%s", err, out)
 	}
@@ -78,7 +62,7 @@ func TestConfigSet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfig(t, srv.URL, "config", "set", "--deal-region", "eu")
+	out, err := runNexctl(t, srv.URL, "", "config", "set", "--deal-region", "eu")
 	if err != nil {
 		t.Fatalf("config set: %v\n%s", err, out)
 	}
@@ -104,7 +88,7 @@ func TestConfigSetJSON(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfig(t, srv.URL, "config", "set", "--deal-region", "us", "--json")
+	out, err := runNexctl(t, srv.URL, "", "config", "set", "--deal-region", "us", "--json")
 	if err != nil {
 		t.Fatalf("config set --json: %v\n%s", err, out)
 	}
@@ -122,7 +106,7 @@ func TestConfigSetMissingFlag(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runConfig(t, srv.URL, "config", "set")
+	_, err := runNexctl(t, srv.URL, "", "config", "set")
 	if err == nil {
 		t.Fatal("expected error when --deal-region is not provided")
 	}
@@ -140,7 +124,7 @@ func TestConfigSetServerError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runConfig(t, srv.URL, "config", "set", "--deal-region", "zz")
+	_, err := runNexctl(t, srv.URL, "", "config", "set", "--deal-region", "zz")
 	if err == nil {
 		t.Fatal("expected error from 422 response")
 	}

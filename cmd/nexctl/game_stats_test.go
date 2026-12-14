@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -32,38 +33,26 @@ func statsServer(t *testing.T) *httptest.Server {
 
 func TestGameStatsTable(t *testing.T) {
 	srv := statsServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "stats"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("stats: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "stats")
+	if err != nil {
+		t.Fatalf("stats: %v\n%s", err, out)
 	}
 	for _, want := range []string{"342", "1280.5", "41.2", "7.5", "not_started", "100", "owned", "340", "PC (Windows)", "200", "RPG", "120"} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("stats table missing %q:\n%s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("stats table missing %q:\n%s", want, out)
 		}
 	}
 }
 
 func TestGameStatsJSON(t *testing.T) {
 	srv := statsServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "stats", "--json"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("stats --json: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "stats", "--json")
+	if err != nil {
+		t.Fatalf("stats --json: %v\n%s", err, out)
 	}
 	var s map[string]any
-	if err := json.Unmarshal(out.Bytes(), &s); err != nil {
-		t.Fatalf("not JSON: %v\n%s", err, out.String())
+	if err := json.Unmarshal([]byte(out), &s); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
 	if s["total_games"].(float64) != 342 || s["completion_rate"].(float64) != 41.2 {
 		t.Fatalf("json = %+v", s)
@@ -72,17 +61,11 @@ func TestGameStatsJSON(t *testing.T) {
 
 func TestGameStatsQuiet(t *testing.T) {
 	srv := statsServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "stats", "-q"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("stats -q: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "stats", "-q")
+	if err != nil {
+		t.Fatalf("stats -q: %v\n%s", err, out)
 	}
-	if got := bytes.TrimSpace(out.Bytes()); string(got) != "342" {
+	if got := bytes.TrimSpace([]byte(out)); string(got) != "342" {
 		t.Fatalf("quiet = %q, want 342", got)
 	}
 }

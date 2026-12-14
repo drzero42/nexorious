@@ -1,28 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
-
-// runConfigNotify drives newRootCmd with the given args pre-seeded against srvURL.
-// Returns stdout+stderr combined and any execution error.
-func runConfigNotify(t *testing.T, srvURL string, args ...string) (string, error) {
-	t.Helper()
-	seedProfile(t, srvURL)
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
-}
 
 // sampleChannels returns a reusable list of notification channels.
 func sampleChannels() []map[string]any {
@@ -51,7 +35,7 @@ func TestNotifyChannelListTable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "list")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "list")
 	if err != nil {
 		t.Fatalf("channel list: %v\n%s", err, out)
 	}
@@ -71,7 +55,7 @@ func TestNotifyChannelListQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "list", "-q")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "list", "-q")
 	if err != nil {
 		t.Fatalf("channel list -q: %v\n%s", err, out)
 	}
@@ -96,7 +80,7 @@ func TestNotifyChannelCreateSendsNameAndURL(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "create", "myhook", "--url", "https://x")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "create", "myhook", "--url", "https://x")
 	if err != nil {
 		t.Fatalf("channel create: %v\n%s", err, out)
 	}
@@ -126,7 +110,7 @@ func TestNotifyChannelEditNameOnly(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "edit", "ch-1", "--name", "New")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "edit", "ch-1", "--name", "New")
 	if err != nil {
 		t.Fatalf("channel edit --name: %v\n%s", err, out)
 	}
@@ -153,7 +137,7 @@ func TestNotifyChannelEditURLOnly(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "edit", "ch-1", "--url", "https://y")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "edit", "ch-1", "--url", "https://y")
 	if err != nil {
 		t.Fatalf("channel edit --url: %v\n%s", err, out)
 	}
@@ -170,7 +154,7 @@ func TestNotifyChannelEditNoFlagsErrors(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "edit", "ch-1")
+	_, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "edit", "ch-1")
 	if err == nil {
 		t.Fatal("expected error when no flags given to channel edit")
 	}
@@ -192,7 +176,7 @@ func TestNotifyChannelRmConfirmed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "rm", "ch-1", "-y")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "rm", "ch-1", "-y")
 	if err != nil {
 		t.Fatalf("channel rm -y: %v\n%s", err, out)
 	}
@@ -214,7 +198,7 @@ func TestNotifyChannelRmAborted(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "rm", "ch-1")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "rm", "ch-1")
 	if err != nil {
 		t.Fatalf("channel rm (no -y): %v\n%s", err, out)
 	}
@@ -239,7 +223,7 @@ func TestNotifyChannelTest(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "channel", "test", "ch-1")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "channel", "test", "ch-1")
 	if err != nil {
 		t.Fatalf("channel test: %v\n%s", err, out)
 	}
@@ -264,7 +248,7 @@ func TestNotifyTestURL(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "test-url", "--url", "https://z")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "test-url", "--url", "https://z")
 	if err != nil {
 		t.Fatalf("test-url: %v\n%s", err, out)
 	}
@@ -289,7 +273,7 @@ func TestNotifySubListTable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "sub", "list")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "sub", "list")
 	if err != nil {
 		t.Fatalf("sub list: %v\n%s", err, out)
 	}
@@ -308,7 +292,7 @@ func TestNotifySubListQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "sub", "list", "-q")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "sub", "list", "-q")
 	if err != nil {
 		t.Fatalf("sub list -q: %v\n%s", err, out)
 	}
@@ -333,7 +317,7 @@ func TestNotifySubSetSendsBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "sub", "set", "a", "b")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "sub", "set", "a", "b")
 	if err != nil {
 		t.Fatalf("sub set: %v\n%s", err, out)
 	}
@@ -361,7 +345,7 @@ func TestNotifySubReset(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "sub", "reset")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "sub", "reset")
 	if err != nil {
 		t.Fatalf("sub reset: %v\n%s", err, out)
 	}
@@ -384,7 +368,7 @@ func TestNotifyEventsTable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "events")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "events")
 	if err != nil {
 		t.Fatalf("events: %v\n%s", err, out)
 	}
@@ -404,7 +388,7 @@ func TestNotifyEventsQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "events", "-q")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "events", "-q")
 	if err != nil {
 		t.Fatalf("events -q: %v\n%s", err, out)
 	}
@@ -424,7 +408,7 @@ func TestNotifyEventsJSONKeepsCategoryID(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runConfigNotify(t, srv.URL, "config", "notify", "events", "--json")
+	out, err := runNexctl(t, srv.URL, "", "config", "notify", "events", "--json")
 	if err != nil {
 		t.Fatalf("events --json: %v\n%s", err, out)
 	}
@@ -449,7 +433,7 @@ func TestNotifySubSetUnknownTypeErrorSurfaces(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runConfigNotify(t, srv.URL, "config", "notify", "sub", "set", "bogus")
+	_, err := runNexctl(t, srv.URL, "", "config", "notify", "sub", "set", "bogus")
 	if err == nil {
 		t.Fatal("expected error for unknown event type")
 	}

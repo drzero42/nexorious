@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -33,15 +32,9 @@ func TestPoolQueueAddsThenOrders(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"pool", "queue", "Backlog", a, b})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("pool queue: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "pool", "queue", "Backlog", a, b)
+	if err != nil {
+		t.Fatalf("pool queue: %v\n%s", err, out)
 	}
 	if len(bulkIDs) != 2 || len(queueIDs) != 2 || queueIDs[0] != a {
 		t.Fatalf("bulk=%v queue=%v", bulkIDs, queueIDs)

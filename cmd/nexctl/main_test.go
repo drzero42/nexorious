@@ -42,15 +42,11 @@ func TestVersionCmd(t *testing.T) {
 	// developer profile; with no profile the server line is just "unavailable".
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	root := newRootCmd()
-	var buf bytes.Buffer
-	root.SetOut(&buf)
-	root.SetErr(&buf)
-	root.SetArgs([]string{"version"})
-	if err := root.Execute(); err != nil {
+	buf, err := runNexctl(t, "", "", "version")
+	if err != nil {
 		t.Fatalf("version: %v", err)
 	}
-	got := buf.String()
+	got := buf
 	if !strings.Contains(got, "nexctl ") || !strings.Contains(got, "9.9.9-test") || !strings.Contains(got, "cafef00d") {
 		t.Errorf("version output = %q", got)
 	}

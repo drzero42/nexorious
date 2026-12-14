@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -27,15 +26,9 @@ func TestPoolAddBulk(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"pool", "add", "Backlog", id, "223e4567-e89b-12d3-a456-426614174000"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("pool add: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "pool", "add", "Backlog", id, "223e4567-e89b-12d3-a456-426614174000")
+	if err != nil {
+		t.Fatalf("pool add: %v\n%s", err, out)
 	}
 	if added != 2 {
 		t.Fatalf("added = %d", added)
