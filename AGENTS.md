@@ -160,6 +160,8 @@ Each package that needs a real database uses a shared PostgreSQL container that 
 ### Out-of-Scope Findings
 Most of what you notice outside the task is not a finding. Raise one only when you can state a concrete failure: given these inputs or this state, the code does the wrong thing (wrong result, data loss, crash, security hole, a guarded rule broken). Style, naming, "could be simpler", untested-but-working code, and risks you have not traced through the code are not findings: say nothing. Before raising one, confirm it in the code and search closed issues for a recorded decision. Report what survives once, at the end of the task, as a short list with each failure scenario, and offer to file a follow-up GitHub issue; create it only once the user agrees. Reporting nothing is the normal outcome.
 
+This bar filters only what you raise unprompted during another task. It is not the test of whether work is worth doing: an architecture improvement, refactor or idea you are asked to review or work on is judged on what it improves against what it costs, not on whether it fixes a failure.
+
 Label an issue at creation (`gh issue create --label ...`), picking from `gh label list` (e.g. `documentation`, `enhancement`, `bug`, `tech-debt`, `security`, `observability`) — a docs feature request is `documentation` + `enhancement`.
 
 ### Branch Workflow (MANDATORY)
