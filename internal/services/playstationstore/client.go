@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"sync"
 	"time"
 
 	psnsdk "github.com/sizovilya/go-psn-api"
@@ -29,19 +28,14 @@ var ErrInvalidNPSSOToken = errors.New("invalid npsso token")
 // query hash is no longer valid and requires a code update.
 var ErrPSNGraphQLSchemaChanged = errors.New("psn graphql schema changed")
 
-// profileHTTPClient lazily builds the package-level client used by the
-// package-level fetchMyProfile helper, which has no access to a *Client
-// receiver. Lazy (sync.OnceValue) so it picks up the otel transport wired by
-// observability.Init, which runs after package init.
-var profileHTTPClient = sync.OnceValue(func() *http.Client {
-	return &http.Client{Transport: observability.HTTPTransport()}
-})
-
 // Client wraps the go-psn-api library.
 type Client struct {
-	httpClient      *http.Client
-	gamelistURL     string
-	graphqlURL      string
+	httpClient  *http.Client
+	gamelistURL string
+	graphqlURL  string
+	// profileURL is Sony's profile API with the "me" alias for the
+	// signed-in user.
+	profileURL      string
 	graphqlPageSize int
 	limiter         *rate.Limiter
 	// authFn overrides psnsdk authentication; used in tests only.
@@ -54,6 +48,7 @@ func NewClient() *Client {
 		httpClient:      &http.Client{Transport: observability.HTTPTransport()},
 		gamelistURL:     "https://m.np.playstation.com",
 		graphqlURL:      "https://web.np.playstation.com",
+		profileURL:      "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId",
 		graphqlPageSize: 200,
 		// 5 req/sec, matching internal/services/steam/client.go.
 		// docs/sync.md § PSN requires a conservative request delay
@@ -70,12 +65,13 @@ func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (string,
 	if err != nil {
 		return "", err
 	}
-	// Fetch the authenticated user's own profile using the "me" alias supported
-	// by Sony's profile API.
-	profile, err := fetchMyProfile(ctx, accessToken)
+	profile, err := c.fetchMyProfile(ctx, accessToken)
 	if err != nil {
-		// If we can't fetch the profile, auth itself still succeeded.
-		// This can happen if the profile API changes; return no online ID.
+		// Sign-in itself succeeded, so the connect goes ahead without an
+		// online ID. The error never carries either token.
+		slog.WarnContext(ctx, "psn: profile read failed, connecting without an online ID",
+			logging.KeySource, "playstation-store",
+			logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
 		return "", nil
 	}
 	return profile.OnlineID, nil
@@ -91,17 +87,15 @@ type profileSelf struct {
 	Profile profile `json:"profile"`
 }
 
-// fetchMyProfile calls Sony's profile API with the "me" path alias.
-func fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
-	const meURL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId"
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, meURL, nil)
+// fetchMyProfile reads the signed-in user's own profile.
+func (c *Client) fetchMyProfile(ctx context.Context, accessToken string) (*profile, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.profileURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("psn: failed to create profile request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := profileHTTPClient().Do(req)
+	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("psn: profile request failed: %w", err)
 	}
