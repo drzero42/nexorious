@@ -160,9 +160,7 @@ func (c *Client) newMultipartRequest(ctx context.Context, method, path, key, fil
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", contentType)
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
+	bearer(key)(req)
 	return req, nil
 }
 

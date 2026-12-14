@@ -27,18 +27,13 @@ type Client struct {
 // client does not follow redirects: a gate's 302 is an observable response, so
 // callers (e.g. setup) can read its Location instead of silently chasing it.
 func New(baseURL string) *Client {
-	return newClient(baseURL, nil)
+	return NewWithTransport(baseURL, nil)
 }
 
 // NewWithTransport is New with a caller-supplied RoundTripper (e.g. one that
-// dispatches in-process instead of over TCP). It keeps New's timeout and
-// no-redirect policy.
+// dispatches in-process instead of over TCP); a nil rt uses
+// http.DefaultTransport. It keeps New's timeout and no-redirect policy.
 func NewWithTransport(baseURL string, rt http.RoundTripper) *Client {
-	return newClient(baseURL, rt)
-}
-
-// newClient is the shared constructor; a nil rt uses http.DefaultTransport.
-func newClient(baseURL string, rt http.RoundTripper) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		hc: &http.Client{
@@ -154,29 +149,9 @@ type createAPIKeyResp struct {
 // "write"), authenticating with the session cookie. Returns the raw key and its
 // server-side id.
 func (c *Client) CreateAPIKey(ctx context.Context, sessionID, name, scope string) (string, string, error) {
-	payload, err := json.Marshal(map[string]string{"name": name, "scopes": scope})
-	if err != nil {
-		return "", "", fmt.Errorf("marshal create key: %w", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/auth/api-keys", bytes.NewReader(payload))
-	if err != nil {
-		return "", "", fmt.Errorf("build create key request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sessionID}) //nolint:gosec // outbound request cookie from a CLI client; Secure/HttpOnly are response-cookie attributes that don't apply here
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return "", "", fmt.Errorf("create key request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", "", httpError(resp)
-	}
 	var out createAPIKeyResp
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", "", fmt.Errorf("decode create key response: %w", err)
+	if err := c.doCookie(ctx, http.MethodPost, "/api/auth/api-keys", sessionID, map[string]string{"name": name, "scopes": scope}, &out); err != nil {
+		return "", "", err
 	}
 	return out.Key, out.ID, nil
 }
@@ -197,24 +172,9 @@ type APIKey struct {
 // ListAPIKeys returns the caller's non-revoked API keys, authenticating with the
 // key itself as a Bearer token.
 func (c *Client) ListAPIKeys(ctx context.Context, key string) ([]APIKey, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/auth/api-keys", nil)
-	if err != nil {
-		return nil, fmt.Errorf("build list keys request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("list keys request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, httpError(resp)
-	}
 	var out []APIKey
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("decode list keys response: %w", err)
+	if err := c.doBearer(ctx, http.MethodGet, "/api/auth/api-keys", key, nil, &out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -228,67 +188,23 @@ func (c *Client) CreateAPIKeyWithBearer(ctx context.Context, key, name, scopes s
 	if expiresAt != nil {
 		body["expires_at"] = *expiresAt
 	}
-	payload, err := json.Marshal(body)
-	if err != nil {
-		return APIKey{}, fmt.Errorf("marshal create key: %w", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/auth/api-keys", bytes.NewReader(payload))
-	if err != nil {
-		return APIKey{}, fmt.Errorf("build create key request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+key)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return APIKey{}, fmt.Errorf("create key request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return APIKey{}, httpError(resp)
-	}
 	var out APIKey
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return APIKey{}, fmt.Errorf("decode create key response: %w", err)
+	if err := c.doBearer(ctx, http.MethodPost, "/api/auth/api-keys", key, body, &out); err != nil {
+		return APIKey{}, err
 	}
 	return out, nil
-}
-
-// revoke issues DELETE /api/auth/api-keys/:id with caller-supplied auth.
-func (c *Client) revoke(ctx context.Context, keyID string, auth func(*http.Request)) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.baseURL+"/api/auth/api-keys/"+keyID, nil)
-	if err != nil {
-		return fmt.Errorf("build revoke request: %w", err)
-	}
-	auth(req)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return fmt.Errorf("revoke request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusNoContent {
-		return httpError(resp)
-	}
-	return nil
 }
 
 // RevokeAPIKeyWithCookie revokes a key using a session cookie (used during
 // login rotation, before the new key exists).
 func (c *Client) RevokeAPIKeyWithCookie(ctx context.Context, sessionID, keyID string) error {
-	return c.revoke(ctx, keyID, func(r *http.Request) {
-		r.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sessionID}) //nolint:gosec // outbound request cookie from a CLI client; Secure/HttpOnly are response-cookie attributes that don't apply here
-	})
+	return c.doCookie(ctx, http.MethodDelete, "/api/auth/api-keys/"+url.PathEscape(keyID), sessionID, nil, nil)
 }
 
 // RevokeAPIKeyWithBearer revokes a key using the key itself as a Bearer token
 // (used by logout).
 func (c *Client) RevokeAPIKeyWithBearer(ctx context.Context, key, keyID string) error {
-	return c.revoke(ctx, keyID, func(r *http.Request) {
-		r.Header.Set("Authorization", "Bearer "+key)
-	})
+	return c.doBearer(ctx, http.MethodDelete, "/api/auth/api-keys/"+url.PathEscape(keyID), key, nil, nil)
 }
 
 // ServerVersionInfo is the GET /api/version response: the server's own build
@@ -305,24 +221,9 @@ type ServerVersionInfo struct {
 // (issue #1108), so the key (when non-empty) is sent as a bearer token; an empty
 // key sends no auth header and the server responds 401, surfaced to the caller.
 func (c *Client) ServerVersion(ctx context.Context, key string) (*ServerVersionInfo, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/version", nil)
-	if err != nil {
-		return nil, fmt.Errorf("build version request: %w", err)
-	}
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("version request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, httpError(resp)
-	}
 	var out ServerVersionInfo
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, fmt.Errorf("decode version response: %w", err)
+	if err := c.doBearer(ctx, http.MethodGet, "/api/version", key, nil, &out); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
@@ -376,22 +277,7 @@ func (c *Client) SetupAdmin(ctx context.Context, username, password string) (*Se
 
 // Logout drops the throwaway session created during login.
 func (c *Client) Logout(ctx context.Context, sessionID string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/auth/logout", nil)
-	if err != nil {
-		return fmt.Errorf("build logout request: %w", err)
-	}
-	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sessionID}) //nolint:gosec // outbound request cookie from a CLI client; Secure/HttpOnly are response-cookie attributes that don't apply here
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return fmt.Errorf("logout request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return httpError(resp)
-	}
-	return nil
+	return c.doCookie(ctx, http.MethodPost, "/api/auth/logout", sessionID, nil, nil)
 }
 
 type meResp struct {
@@ -400,24 +286,9 @@ type meResp struct {
 
 // Me returns the authenticated username for the given API key.
 func (c *Client) Me(ctx context.Context, key string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/auth/me", nil)
-	if err != nil {
-		return "", fmt.Errorf("build me request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("me request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", httpError(resp)
-	}
 	var out meResp
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", fmt.Errorf("decode me response: %w", err)
+	if err := c.doBearer(ctx, http.MethodGet, "/api/auth/me", key, nil, &out); err != nil {
+		return "", err
 	}
 	return out.Username, nil
 }
@@ -458,48 +329,70 @@ type migrationStatusResp struct {
 // detail (the "error" field, populated only in the "migration_failed" state;
 // empty otherwise).
 func (c *Client) MigrationStatus(ctx context.Context) (state, detail string, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/migrate/status", nil)
-	if err != nil {
-		return "", "", fmt.Errorf("build status request: %w", err)
-	}
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return "", "", fmt.Errorf("status request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return "", "", httpError(resp)
-	}
 	var out migrationStatusResp
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", "", fmt.Errorf("decode status response: %w", err)
+	if err := c.doBearer(ctx, http.MethodGet, "/api/migrate/status", "", nil, &out); err != nil {
+		return "", "", err
 	}
 	return out.State, out.Error, nil
 }
 
-// doBearer performs an authenticated JSON request. A non-nil body is JSON-encoded
-// as the request body; on a 2xx response a non-nil out is decoded from the body
-// (skipped for 204). Non-2xx responses become an httpError.
-func (c *Client) doBearer(ctx context.Context, method, path, key string, body, out any) error {
+// bearer authenticates a request with key as a Bearer token; an empty key
+// sends no Authorization header.
+func bearer(key string) func(*http.Request) {
+	return func(r *http.Request) {
+		if key != "" {
+			r.Header.Set("Authorization", "Bearer "+key)
+		}
+	}
+}
+
+// sessionCookie authenticates a request with a login session's cookie.
+func sessionCookie(sessionID string) func(*http.Request) {
+	return func(r *http.Request) {
+		r.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sessionID}) //nolint:gosec // outbound request cookie from a CLI client; Secure/HttpOnly are response-cookie attributes that don't apply here
+	}
+}
+
+// newRequest builds a request to path, authenticated by auth. A non-nil body is
+// JSON-encoded as the request body.
+func (c *Client) newRequest(ctx context.Context, method, path string, body any, auth func(*http.Request)) (*http.Request, error) {
 	var rdr io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("marshal request: %w", err)
+			return nil, fmt.Errorf("marshal request: %w", err)
 		}
 		rdr = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rdr)
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("build request: %w", err)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
+	auth(req)
+	return req, nil
+}
 
+// doBearer performs a JSON request authenticated with key as a Bearer token (no
+// Authorization header when key is empty). A non-nil body is JSON-encoded as
+// the request body; on a 2xx response a non-nil out is decoded from the body
+// (skipped for 204). Non-2xx responses become an httpError.
+func (c *Client) doBearer(ctx context.Context, method, path, key string, body, out any) error {
+	return c.do(ctx, method, path, body, out, bearer(key))
+}
+
+// doCookie is doBearer authenticated with a login session's cookie instead.
+func (c *Client) doCookie(ctx context.Context, method, path, sessionID string, body, out any) error {
+	return c.do(ctx, method, path, body, out, sessionCookie(sessionID))
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body, out any, auth func(*http.Request)) error {
+	req, err := c.newRequest(ctx, method, path, body, auth)
+	if err != nil {
+		return err
+	}
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("request: %w", err)
@@ -549,13 +442,9 @@ func (c *Client) PostMCP(ctx context.Context, key string, msg []byte) (*MCPRespo
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
+	bearer(key)(req)
 
-	hc := *c.hc
-	hc.Timeout = mcpTimeout
-	resp, err := hc.Do(req)
+	resp, err := c.withTimeout(mcpTimeout).hc.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("request: %w", err)
 	}
@@ -1118,32 +1007,27 @@ func (c *Client) GetFilterOptions(ctx context.Context, key string) (*FilterOptio
 	return &out, nil
 }
 
-// Storefront is one entry from GET /api/platforms/storefronts/simple-list.
-type Storefront struct {
+// SimpleListItem is one entry from a seeded-name list: GET
+// /api/platforms/simple-list or /api/platforms/storefronts/simple-list.
+type SimpleListItem struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"display_name"`
 }
 
 // ListStorefronts returns the storefronts seeded on the server (name + display
 // name), the valid values for the --storefront filter.
-func (c *Client) ListStorefronts(ctx context.Context, key string) ([]Storefront, error) {
-	var out []Storefront
+func (c *Client) ListStorefronts(ctx context.Context, key string) ([]SimpleListItem, error) {
+	var out []SimpleListItem
 	if err := c.doBearer(ctx, http.MethodGet, "/api/platforms/storefronts/simple-list", key, nil, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// SimplePlatform is one entry from GET /api/platforms/simple-list.
-type SimplePlatform struct {
-	Name        string `json:"name"`
-	DisplayName string `json:"display_name"`
-}
-
 // ListPlatforms returns the platforms seeded on the server (name + display
 // name), the valid values for a platform slug (e.g. on game add/edit/acquire).
-func (c *Client) ListPlatforms(ctx context.Context, key string) ([]SimplePlatform, error) {
-	var out []SimplePlatform
+func (c *Client) ListPlatforms(ctx context.Context, key string) ([]SimpleListItem, error) {
+	var out []SimpleListItem
 	if err := c.doBearer(ctx, http.MethodGet, "/api/platforms/simple-list", key, nil, &out); err != nil {
 		return nil, err
 	}

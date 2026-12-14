@@ -2,6 +2,7 @@ package cliclient
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -178,20 +179,6 @@ func TestMeReturnsUsername(t *testing.T) {
 	}
 }
 
-func TestMeUnauthorized(t *testing.T) {
-	var cap captured
-	srv := newTestServer(t, &cap)
-	c := New(srv.URL)
-
-	_, err := c.Me(t.Context(), "nxr_wrong")
-	if err == nil {
-		t.Fatal("expected error for bad key")
-	}
-	if !strings.Contains(err.Error(), "unauthorized") {
-		t.Fatalf("error = %q, want server message", err.Error())
-	}
-}
-
 // errServer returns a server that answers every request with the given status
 // and an Echo-style {"message":...} body, for exercising client error paths.
 func errServer(t *testing.T, status int) *httptest.Server {
@@ -204,29 +191,54 @@ func errServer(t *testing.T, status int) *httptest.Server {
 	return srv
 }
 
-func TestCreateAPIKeyServerError(t *testing.T) {
-	c := New(errServer(t, http.StatusInternalServerError).URL)
-	_, _, err := c.CreateAPIKey(t.Context(), "sess-123", "cli@host", "write")
-	if err == nil {
-		t.Fatal("expected error on 500")
+// TestRequestsSurfaceServerErrors checks that every call answers a non-2xx
+// response with an *HTTPError carrying the status and the server's message.
+func TestRequestsSurfaceServerErrors(t *testing.T) {
+	calls := map[string]func(c *Client) error{
+		"CreateAPIKey": func(c *Client) error {
+			_, _, err := c.CreateAPIKey(t.Context(), "sess-123", "cli@host", "write")
+			return err
+		},
+		"ListAPIKeys": func(c *Client) error {
+			_, err := c.ListAPIKeys(t.Context(), "k")
+			return err
+		},
+		"CreateAPIKeyWithBearer": func(c *Client) error {
+			_, err := c.CreateAPIKeyWithBearer(t.Context(), "k", "n", "read", nil)
+			return err
+		},
+		"RevokeAPIKeyWithCookie": func(c *Client) error { return c.RevokeAPIKeyWithCookie(t.Context(), "sess-123", "id") },
+		"RevokeAPIKeyWithBearer": func(c *Client) error { return c.RevokeAPIKeyWithBearer(t.Context(), "k", "id") },
+		"Logout":                 func(c *Client) error { return c.Logout(t.Context(), "sess-123") },
+		"Me": func(c *Client) error {
+			_, err := c.Me(t.Context(), "k")
+			return err
+		},
+		"ServerVersion": func(c *Client) error {
+			_, err := c.ServerVersion(t.Context(), "")
+			return err
+		},
+		"MigrationStatus": func(c *Client) error {
+			_, _, err := c.MigrationStatus(t.Context())
+			return err
+		},
+		"HealthInfo": func(c *Client) error {
+			_, err := c.HealthInfo(t.Context())
+			return err
+		},
 	}
-	if !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("error = %q, want server message", err.Error())
-	}
-}
-
-func TestRevokeWithBearerServerError(t *testing.T) {
-	// A non-204 (here 404) must surface as an error: the key was not found.
-	c := New(errServer(t, http.StatusNotFound).URL)
-	if err := c.RevokeAPIKeyWithBearer(t.Context(), "nxr_rawkey", "missing"); err == nil {
-		t.Fatal("expected error on 404 revoke")
-	}
-}
-
-func TestLogoutServerError(t *testing.T) {
-	c := New(errServer(t, http.StatusInternalServerError).URL)
-	if err := c.Logout(t.Context(), "sess-123"); err == nil {
-		t.Fatal("expected error on 500 logout")
+	srv := errServer(t, http.StatusNotFound)
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			err := call(New(srv.URL))
+			var he *HTTPError
+			if !errors.As(err, &he) {
+				t.Fatalf("err = %v, want *HTTPError", err)
+			}
+			if he.Status != http.StatusNotFound || he.Message != "boom" {
+				t.Fatalf("HTTPError = %d %q, want 404 \"boom\"", he.Status, he.Message)
+			}
+		})
 	}
 }
 
@@ -503,23 +515,5 @@ func TestServerVersionNoKeyOmitsAuthHeader(t *testing.T) {
 	}
 	if gotAuth != "" {
 		t.Fatalf("Authorization header = %q, want empty when no key", gotAuth)
-	}
-}
-
-func TestServerVersionErrorOnNon200(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/version", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		_ = json.NewEncoder(w).Encode(map[string]string{"message": "unauthorized"})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	_, err := New(srv.URL).ServerVersion(t.Context(), "")
-	if err == nil {
-		t.Fatal("expected error on 401")
-	}
-	if !strings.Contains(err.Error(), "unauthorized") {
-		t.Fatalf("error = %q, want server message", err.Error())
 	}
 }
