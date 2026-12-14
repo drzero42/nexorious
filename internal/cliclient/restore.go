@@ -71,7 +71,7 @@ func (c *Client) SetupRestoreUpload(ctx context.Context, filename string, body i
 // SetupRestoreFromDisk restores a fresh instance from a named on-disk backup
 // via POST /api/auth/setup/restore/disk. Unauthenticated (pre-bootstrap).
 func (c *Client) SetupRestoreFromDisk(ctx context.Context, filename string) (*RestoreResult, error) {
-	req, err := c.newRequest(ctx, http.MethodPost, "/api/auth/setup/restore/disk", map[string]string{"filename": filename}, bearer(""))
+	req, err := c.newRequest(ctx, http.MethodPost, "/api/auth/setup/restore/disk", map[string]string{"filename": filename}, noAuth)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ type HealthInfo struct {
 // HealthInfo reads GET /health.
 func (c *Client) HealthInfo(ctx context.Context) (HealthInfo, error) {
 	var out HealthInfo
-	if err := c.doBearer(ctx, http.MethodGet, "/health", "", nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/health", nil, &out, noAuth); err != nil {
 		return HealthInfo{}, err
 	}
 	return out, nil

@@ -330,7 +330,7 @@ type migrationStatusResp struct {
 // empty otherwise).
 func (c *Client) MigrationStatus(ctx context.Context) (state, detail string, err error) {
 	var out migrationStatusResp
-	if err := c.doBearer(ctx, http.MethodGet, "/api/migrate/status", "", nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/api/migrate/status", nil, &out, noAuth); err != nil {
 		return "", "", err
 	}
 	return out.State, out.Error, nil
@@ -345,6 +345,9 @@ func bearer(key string) func(*http.Request) {
 		}
 	}
 }
+
+// noAuth sends a request without credentials, for the routes that need none.
+func noAuth(*http.Request) {}
 
 // sessionCookie authenticates a request with a login session's cookie.
 func sessionCookie(sessionID string) func(*http.Request) {
@@ -388,11 +391,18 @@ func (c *Client) doCookie(ctx context.Context, method, path, sessionID string, b
 	return c.do(ctx, method, path, body, out, sessionCookie(sessionID))
 }
 
+// do builds a JSON request authenticated by auth and sends it.
 func (c *Client) do(ctx context.Context, method, path string, body, out any, auth func(*http.Request)) error {
 	req, err := c.newRequest(ctx, method, path, body, auth)
 	if err != nil {
 		return err
 	}
+	return c.send(req, out)
+}
+
+// send performs req. On a 2xx response a non-nil out is decoded from the body
+// (skipped for 204); non-2xx responses become an httpError.
+func (c *Client) send(req *http.Request, out any) error {
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("request: %w", err)
@@ -1098,7 +1108,7 @@ func (c *Client) SetupListBackups(ctx context.Context) ([]SetupBackupEntry, erro
 	var env struct {
 		Backups []SetupBackupEntry `json:"backups"`
 	}
-	if err := c.doBearer(ctx, http.MethodGet, "/api/auth/setup/backups", "", nil, &env); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/api/auth/setup/backups", nil, &env, noAuth); err != nil {
 		return nil, err
 	}
 	return env.Backups, nil
