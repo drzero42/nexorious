@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.111.0 (2026-12-14)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat: start the bundled databases on PostgreSQL 19 by @drzero42 in https://github.com/drzero42/nexorious/pull/1844
+* fix(mcp): list an ambiguous ref's results as matches, return a missing colour as null, and accept a tag id in tag filters by @drzero42 in https://github.com/drzero42/nexorious/pull/1873
+### Security
+* feat: clean personal notes when they are stored by @drzero42 in https://github.com/drzero42/nexorious/pull/1850
+### Features
+* feat(helm): keep a database's PostgreSQL image on upgrade by @drzero42 in https://github.com/drzero42/nexorious/pull/1840
+* feat(api): remove the endpoints no client calls by @drzero42 in https://github.com/drzero42/nexorious/pull/1864
+* feat: take a pre-migration backup before every migration run, and keep the 3 newest pre-migration and pre-restore backups by @drzero42 in https://github.com/drzero42/nexorious/pull/1881
+* feat(api): answer a missing Copy with "copy not found" by @drzero42 in https://github.com/drzero42/nexorious/pull/1895
+* feat(import): run every Import through one pipeline with one set of per-field rules by @drzero42 in https://github.com/drzero42/nexorious/pull/1901
+### Bug fixes
+* fix(migrate): store the refusal reason before the refused state by @drzero42 in https://github.com/drzero42/nexorious/pull/1837
+* fix(sync): refresh the store's sync status after an External game retry by @drzero42 in https://github.com/drzero42/nexorious/pull/1841
+* fix(notify): make XMPP DNS lookups work behind the guard and refuse MQTT channels by @drzero42 in https://github.com/drzero42/nexorious/pull/1843
+* fix: delete an admin's pools on reset, through each owner module by @drzero42 in https://github.com/drzero42/nexorious/pull/1846
+* fix(backup): limit what reading an archive's manifest and contents can cost by @drzero42 in https://github.com/drzero42/nexorious/pull/1849
+* fix: answer first-run setup's errors with API error codes by @drzero42 in https://github.com/drzero42/nexorious/pull/1855
+* fix(api): answer an unknown Platform or Storefront on a Copy with a coded 422, and simplify the handlers by @drzero42 in https://github.com/drzero42/nexorious/pull/1865
+* fix(filter): add filter joins in first-registration order by @drzero42 in https://github.com/drzero42/nexorious/pull/1879
+* fix(frontend): send an admin-reset password as typed and refuse one under 8 characters by @drzero42 in https://github.com/drzero42/nexorious/pull/1880
+* fix(migrate): hold the app state in one value so it can't be read half-updated by @drzero42 in https://github.com/drzero42/nexorious/pull/1882
+* fix(helm): require nexorious.dbEncryptionKey in the README, refuse an empty key, and drop false install-notes warnings by @drzero42 in https://github.com/drzero42/nexorious/pull/1883
+* fix: check every new username with one rule by @drzero42 in https://github.com/drzero42/nexorious/pull/1884
+* fix(playstationstore): log a warn when the profile read fails during connect by @drzero42 in https://github.com/drzero42/nexorious/pull/1888
+* fix(migrate): unlock the migration lock before closing its session by @drzero42 in https://github.com/drzero42/nexorious/pull/1892
+* fix(playstationstore): wait on the rate limiter before the profile read and sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/1893
+### Dependencies
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1835
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.110.0...v0.111.0
+
 ## 0.110.0 (2026-12-11)
 
 ### Summary
