@@ -486,6 +486,28 @@ func TestAdminUpdateUser_KeepsUnchangedLongUsername(t *testing.T) {
 	}
 }
 
+// TestAdminUpdateUser_KeepsUnchangedUntrimmedUsername pins that a username
+// stored with surrounding spaces, before every rename trimmed, is left as it
+// is when the edit form sends it back unchanged: trimming it would change the
+// name the user logs in with.
+func TestAdminUpdateUser_KeepsUnchangedUntrimmedUsername(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, adminTok := loginNewUser(t, e, "admin-upd-untrimmed", true)
+	insertAuthTestUser(t, testDB, "u-upd-untrimmed", " ab ", "pw123456", true, false)
+
+	rec := sessionRequest(t, e, http.MethodPut, "/api/auth/admin/users/u-upd-untrimmed", adminTok, map[string]any{
+		"username": " ab ",
+		"is_admin": true,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
+	}
+	if got := storedUsername(t, "u-upd-untrimmed"); got != " ab " {
+		t.Errorf("stored username = %q, want it unchanged", got)
+	}
+}
+
 func TestAdminUpdateUser_DuplicateUsername(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()

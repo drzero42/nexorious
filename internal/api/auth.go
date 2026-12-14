@@ -336,6 +336,8 @@ func (h *AuthHandler) HandleChangeUsername(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
+	// The length rule waits until the name is known to differ from the
+	// current one, so an unchanged name answers username_unchanged.
 	newUsername, checkErr := auth.CheckUsername(req.NewUsername)
 	if errors.Is(checkErr, auth.ErrUsernameRequired) {
 		return usernameError(checkErr)

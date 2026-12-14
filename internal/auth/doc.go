@@ -12,7 +12,7 @@
 // sets a password checks it with CheckPasswordLen and maps the result to its
 // own error code.
 //
-// It owns the username rule too: surrounding spaces trimmed, then
+// It owns the username rule too: surrounding whitespace trimmed, then
 // MinUsernameLen to MaxUsernameLen bytes. Every path that sets a username, and
 // the availability check, checks it with CheckUsername and stores or looks up
 // the trimmed name. Login is the exception: it matches the username exactly as

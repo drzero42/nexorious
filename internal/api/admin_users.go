@@ -231,9 +231,11 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 	}
 
 	// Apply username change with validation + uniqueness against other rows.
-	if req.Username != nil {
-		// An unchanged username is left alone, even one outside the length
-		// limits, so the admin can still save the user's other fields.
+	// An unchanged username is left alone, so the admin can still save the
+	// user's other fields: one sent back exactly as stored (a name stored
+	// with surrounding whitespace before every rename trimmed), or one equal
+	// to it once trimmed, even outside the length limits.
+	if req.Username != nil && *req.Username != user.Username {
 		newName, checkErr := auth.CheckUsername(*req.Username)
 		if errors.Is(checkErr, auth.ErrUsernameRequired) {
 			return usernameError(checkErr).InErrorField()

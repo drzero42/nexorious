@@ -676,13 +676,7 @@ func TestHandleChangeUsername_StoresTrimmed(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
 	}
-	var stored string
-	if err := testDB.QueryRowContext(context.Background(),
-		"SELECT username FROM users WHERE id = ?", "user-chusr-007",
-	).Scan(&stored); err != nil {
-		t.Fatalf("select username: %v", err)
-	}
-	if stored != "newname" {
+	if stored := storedUsername(t, "user-chusr-007"); stored != "newname" {
 		t.Errorf("stored username = %q, want %q", stored, "newname")
 	}
 }

@@ -19,7 +19,7 @@ var (
 	ErrUsernameLength   = errors.New("username is outside the length limits")
 )
 
-// CheckUsername trims surrounding spaces from raw and returns the trimmed
+// CheckUsername trims surrounding whitespace from raw and returns the trimmed
 // username. It returns ErrUsernameRequired when nothing is left, and
 // ErrUsernameLength when the trimmed username is shorter than MinUsernameLen
 // or longer than MaxUsernameLen bytes; an accented or non-Latin character
