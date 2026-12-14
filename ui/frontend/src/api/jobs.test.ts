@@ -129,35 +129,14 @@ describe('jobsApi', () => {
   });
 
   describe('retryJobItem', () => {
-    it('should call POST /job-items/{itemId}/retry', async () => {
-      const mockResponse = {
-        id: 'item-123',
-        job_id: 'job-123',
-        item_key: 'game_1',
-        source_title: 'Test Game',
-        status: 'pending',
-        error_message: null,
-        error_code: null,
-        error_params: null,
-        result_game_title: null,
-        result_igdb_id: null,
-        result_user_game_id: null,
-        created_at: '2024-01-01T00:00:00Z',
-        processed_at: null,
-        source_metadata_json: '{}',
-        result_json: '{}',
-        igdb_candidates_json: '[]',
-        resolved_igdb_id: null,
-        resolved_at: null,
-        external_game_id: null,
-      };
-
-      vi.mocked(api.post).mockResolvedValueOnce(mockResponse);
+    it('calls POST /job-items/{itemId}/retry and resolves with nothing', async () => {
+      // The server answers a retry with a status, not the item.
+      vi.mocked(api.post).mockResolvedValueOnce({ status: 'ok' });
 
       const result = await jobsApi.retryJobItem('item-123');
 
       expect(api.post).toHaveBeenCalledWith('/job-items/item-123/retry');
-      expect(result.status).toBe('pending');
+      expect(result).toBeUndefined();
     });
   });
 });

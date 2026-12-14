@@ -12,7 +12,7 @@ import {
   jobTypeStatusQueryOptions,
   jobsKeys,
 } from './use-jobs';
-import { JobType, JobStatus, JobItemStatus } from '@/types';
+import { JobType, JobStatus } from '@/types';
 
 const API_URL = '/api';
 
@@ -260,43 +260,26 @@ describe('use-jobs hooks', () => {
   });
 
   describe('useRetryJobItem', () => {
-    it('should invalidate queries on success', async () => {
+    it('refreshes the Job views on success', async () => {
+      let detailCalls = 0;
       server.use(
-        http.post(`${API_URL}/job-items/item-123/retry`, () => {
-          return HttpResponse.json({
-            id: 'item-123',
-            job_id: 'job-123',
-            item_key: 'game_1',
-            source_title: 'Test Game',
-            status: 'pending',
-            error_message: null,
-            result_game_title: null,
-            result_igdb_id: null,
-            created_at: '2024-01-01T00:00:00Z',
-            processed_at: null,
-            source_metadata_json: '{}',
-            result_json: '{}',
-            igdb_candidates_json: '[]',
-            resolved_igdb_id: null,
-            resolved_at: null,
-          });
+        http.post(`${API_URL}/job-items/item-123/retry`, () => HttpResponse.json({ status: 'ok' })),
+        http.get(`${API_URL}/jobs/job-123`, () => {
+          detailCalls += 1;
+          return HttpResponse.json({ ...mockJobApi, id: 'job-123' });
         }),
       );
-
-      const { result } = renderHook(() => useRetryJobItem(), {
+      const { result } = renderHook(() => ({ retry: useRetryJobItem(), job: useJob('job-123') }), {
         wrapper: QueryWrapper,
       });
+      await waitFor(() => expect(result.current.job.isSuccess).toBe(true));
+      expect(detailCalls).toBe(1);
 
       await act(async () => {
-        await result.current.mutateAsync('item-123');
+        await result.current.retry.mutateAsync('item-123');
       });
 
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      expect(result.current.data?.id).toBe('item-123');
-      expect(result.current.data?.status).toBe(JobItemStatus.PENDING);
+      await waitFor(() => expect(detailCalls).toBe(2));
     });
 
     it('handles retry error for non-failed item', async () => {

@@ -614,25 +614,7 @@ describe('use-sync hooks', () => {
 
     it('refreshes the sync status and External games after a single retry', async () => {
       server.use(
-        http.post(`${API_URL}/job-items/item-1/retry`, () =>
-          HttpResponse.json({
-            id: 'item-1',
-            job_id: 'job-1',
-            item_key: 'game_1',
-            source_title: 'Test Game',
-            status: 'pending',
-            error_message: null,
-            result_game_title: null,
-            result_igdb_id: null,
-            created_at: '2024-01-01T00:00:00Z',
-            processed_at: null,
-            source_metadata_json: '{}',
-            result_json: '{}',
-            igdb_candidates_json: '[]',
-            resolved_igdb_id: null,
-            resolved_at: null,
-          }),
-        ),
+        http.post(`${API_URL}/job-items/item-1/retry`, () => HttpResponse.json({ status: 'ok' })),
       );
       const { wrapper, keys } = invalidatedKeys();
       const { result } = renderHook(() => useRetryExternalGame(), { wrapper });

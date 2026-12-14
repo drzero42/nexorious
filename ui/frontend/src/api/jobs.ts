@@ -12,7 +12,6 @@ import type {
   JobItemStatus,
   JobItemListResponse,
   PendingReviewCountResponse,
-  JobItemDetail,
   RetryFailedResponse,
   SyncChangeItem,
   RecentJobDetail,
@@ -82,7 +81,6 @@ interface JobItemApiResponse {
   result_user_game_id: string | null;
   created_at: string;
   processed_at: string | null;
-  igdb_candidates_json?: string; // Optional - present for PENDING_REVIEW items
   external_game_id: string | null;
 }
 
@@ -97,14 +95,6 @@ interface JobItemListApiResponse {
 interface PendingReviewCountApiResponse {
   pending_review_count: number;
   counts_by_source: Record<string, number>;
-}
-
-interface JobItemDetailApiResponse extends JobItemApiResponse {
-  source_metadata_json: string;
-  result_json: string;
-  igdb_candidates_json: string;
-  resolved_igdb_id: number | null;
-  resolved_at: string | null;
 }
 
 interface RetryFailedApiResponse {
@@ -199,19 +189,7 @@ export function transformJobItem(apiItem: JobItemApiResponse): JobItem {
     resultUserGameId: apiItem.result_user_game_id,
     createdAt: apiItem.created_at,
     processedAt: apiItem.processed_at,
-    igdbCandidatesJson: apiItem.igdb_candidates_json,
     externalGameId: apiItem.external_game_id,
-  };
-}
-
-function transformJobItemDetail(apiItem: JobItemDetailApiResponse): JobItemDetail {
-  return {
-    ...transformJobItem(apiItem),
-    sourceMetadataJson: apiItem.source_metadata_json,
-    resultJson: apiItem.result_json,
-    igdbCandidatesJson: apiItem.igdb_candidates_json,
-    resolvedIgdbId: apiItem.resolved_igdb_id,
-    resolvedAt: apiItem.resolved_at,
   };
 }
 
@@ -348,9 +326,8 @@ export async function retryFailedItems(jobId: string): Promise<RetryFailedRespon
 /**
  * Retry a single failed job item.
  */
-export async function retryJobItem(itemId: string): Promise<JobItemDetail> {
-  const response = await api.post<JobItemDetailApiResponse>(`/job-items/${itemId}/retry`);
-  return transformJobItemDetail(response);
+export async function retryJobItem(itemId: string): Promise<void> {
+  await api.post(`/job-items/${itemId}/retry`);
 }
 
 /**
