@@ -19,6 +19,7 @@ import (
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
 
+	"github.com/drzero42/nexorious/internal/backup"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/migrate"
 )
@@ -31,9 +32,14 @@ func newMigrateCmd() *cobra.Command {
 		Short: "Run pending database migrations and exit",
 		Long: "Run all pending database migrations and exit. Intended for use as a\n" +
 			"Kubernetes initContainer or one-shot migration step. Replaces the\n" +
-			"legacy --migrate-only flag.",
+			"legacy --migrate-only flag.\n\n" +
+			"Before it applies anything it takes a pre-migration backup into\n" +
+			"BACKUP_PATH, and migrates nothing when that fails.",
 		RunE: runMigrate,
 	}
+	cmd.Flags().Bool("skip-backup", false,
+		"Skip the pre-migration backup for this run (as SKIP_PRE_MIGRATION_BACKUP=true does); "+
+			"the migration then has no way back but a backup you took yourself")
 	cmd.AddCommand(&cobra.Command{
 		Use:   "status",
 		Short: "Print pending migration count and current schema version, then exit",
@@ -138,7 +144,17 @@ func runMigrate(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	return migrateDatabase(ctx, migrate.NewMigrator(db, cfg.DatabaseURL))
+	skipBackup, _ := cmd.Flags().GetBool("skip-backup") //nolint:errcheck // "skip-backup" flag is always registered; cannot error
+	migrator := migrate.NewMigrator(db, cfg.DatabaseURL)
+	backupSvc := backup.NewService(db, cfg.DatabaseURL, cfg.BackupPath, cfg.StoragePath, version)
+	migrator.SetPreMigrationBackup(preMigrationBackup(backupSvc, cfg.PreMigrationBackupSkipped() || skipBackup))
+	return migrateDatabase(ctx, migrator)
+}
+
+// preMigrationBackup is the pre-migration backup a migration run takes on svc
+// (#1833), or skips when skip is set.
+func preMigrationBackup(svc *backup.Service, skip bool) migrate.PreMigrationBackup {
+	return migrate.PreMigrationBackup{Take: svc.CreatePreMigrationBackup, Skip: skip}
 }
 
 // migrateDatabase is the migrate command once the database answers: it

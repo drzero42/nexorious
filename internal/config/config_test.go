@@ -275,3 +275,18 @@ func TestLoad_TrustedProxies(t *testing.T) {
 		}
 	}
 }
+
+// Only the exact value "true" skips the pre-migration backup (#1833).
+func TestPreMigrationBackupSkipped(t *testing.T) {
+	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
+	for value, want := range map[string]bool{"": false, "true": true, "TRUE": false, "1": false, "yes": false, "false": false, " true": false} {
+		t.Setenv("SKIP_PRE_MIGRATION_BACKUP", value)
+		cfg, err := config.Load()
+		if err != nil {
+			t.Fatalf("Load() error: %v", err)
+		}
+		if got := cfg.PreMigrationBackupSkipped(); got != want {
+			t.Errorf("SKIP_PRE_MIGRATION_BACKUP=%q: skipped = %v, want %v", value, got, want)
+		}
+	}
+}

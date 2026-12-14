@@ -46,7 +46,7 @@ func (w *CheckScheduledBackupWorker) Work(ctx context.Context, _ *river.Job[Chec
 	if cfg.LastBackupAt != nil && now.Before(sched.Next(*cfg.LastBackupAt)) {
 		return nil
 	}
-	id, err := w.BackupSvc.CreateBackup(ctx, "scheduled")
+	id, err := w.BackupSvc.CreateBackup(ctx, backup.TypeScheduled)
 	if errors.Is(err, backup.ErrOperationInProgress) {
 		// Another backup, restore or deletion holds the lock: the next poll
 		// retries a minute later, so this is no failure.

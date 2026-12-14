@@ -265,7 +265,8 @@
     "type": {
       "scheduled": "Programada",
       "manual": "Manual",
-      "pre_restore": "Previa a la restauración"
+      "pre_restore": "Previa a la restauración",
+      "pre_migration": "Previa a la migración"
     },
     "scheduleTitle": "Programación de copias de seguridad",
     "scheduleDescription": "Configura la programación automática de copias de seguridad y su retención",

@@ -156,7 +156,7 @@ and override them for production. Defaults:
 | Container             | requests        | limits    |
 |-----------------------|-----------------|-----------|
 | nexorious main        | 100m / 384Mi    | – / 384Mi |
-| migrate initContainer | 100m / 128Mi    | – / 128Mi |
+| migrate initContainer | 100m / 256Mi    | – / 256Mi |
 | postgres              | 100m / 256Mi    | – / 256Mi |
 
 Override via standard bjw-s syntax, e.g.:

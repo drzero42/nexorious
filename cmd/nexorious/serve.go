@@ -140,6 +140,10 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// Migrator
 	// -------------------------------------------------------------------------
 	migrator := migrate.NewMigrator(db, resolvedDatabaseURL)
+	// Every run takes a pre-migration backup first: the /migrate page's (and
+	// nexctl setup's through it) and serve --migrate's. A restore's catch-up
+	// migrations take none.
+	migrator.SetPreMigrationBackup(preMigrationBackup(backupSvc, cfg.PreMigrationBackupSkipped()))
 
 	// initAppState runs determineState + InitNeedsSetup.
 	// Called once at startup (if DB is reachable) and as StartDBProbe's onRecovery.

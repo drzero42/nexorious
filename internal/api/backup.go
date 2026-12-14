@@ -201,7 +201,7 @@ func (h *BackupHandler) HandleListBackups(c *echo.Context) error {
 
 // HandleCreateBackup creates a manual backup (POST /api/admin/backups).
 func (h *BackupHandler) HandleCreateBackup(c *echo.Context) error {
-	id, err := h.svc.CreateBackup(c.Request().Context(), "manual")
+	id, err := h.svc.CreateBackup(c.Request().Context(), backup.TypeManual)
 	if err != nil {
 		if errors.Is(err, backup.ErrOperationInProgress) {
 			return apierror.New(apierror.BackupAlreadyRunning).InErrorField()

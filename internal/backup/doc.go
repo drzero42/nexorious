@@ -21,6 +21,15 @@
 // window the server sets (SetMigrationWindow, from internal/migrate);
 // otherwise it is an IncompatibleBackupError.
 //
+// Retention lives here. ApplyRetention applies the admin's count or days
+// policy after a scheduled or manual backup. The backups Nexorious takes
+// before a step it cannot undo, pre-migration (CreatePreMigrationBackup, which
+// a migration run calls through a hook) and pre-restore backups, follow one
+// rule instead: the 3 newest of each kind are kept, whatever their age, and
+// older ones of that kind are pruned under the lock when a new one is taken.
+// ApplyRetention neither deletes nor counts them, and a restore's prune spares
+// the archive being restored.
+//
 // A restore runs in a fixed order (#1341). It validates and extracts the
 // archive and writes the restore marker (internal/restoremarker) before
 // stopping anything, so a failure up to then changes nothing. After that it

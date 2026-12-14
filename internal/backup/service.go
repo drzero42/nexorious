@@ -110,7 +110,7 @@ func (s *Service) Exclusive(fn func() error) error {
 }
 
 // CreateBackup creates a backup archive and returns the backup ID.
-// backupType is "manual" or "scheduled". Without a usable client for the
+// backupType is TypeManual or TypeScheduled. Without a usable client for the
 // database server it returns a *NoClientError.
 func (s *Service) CreateBackup(ctx context.Context, backupType string) (string, error) {
 	if !s.mu.TryLock() {
@@ -540,63 +540,6 @@ func (b *budgetReader) Read(p []byte) (int, error) {
 	n, err := b.r.Read(p)
 	b.left -= int64(n)
 	return n, err
-}
-
-// ApplyRetention deletes backups exceeding the retention policy. Like
-// DeleteBackup it is refused with ErrOperationInProgress while the lock is
-// held.
-func (s *Service) ApplyRetention(retentionMode string, retentionValue int) error {
-	if !s.mu.TryLock() {
-		return ErrOperationInProgress
-	}
-	defer s.mu.Unlock()
-
-	backups, err := s.ListBackups()
-	if err != nil {
-		return err
-	}
-
-	now := time.Now()
-
-	for _, b := range backups {
-		if b.BackupType == "pre_restore" && now.Sub(b.CreatedAt) > 7*24*time.Hour {
-			if err := s.deleteBackupLocked(b.ID); err != nil {
-				slog.Warn("retention: failed to delete old pre-restore backup", "id", b.ID, logging.KeyErr, err)
-			}
-		}
-	}
-
-	backups, err = s.ListBackups()
-	if err != nil {
-		return err
-	}
-
-	switch retentionMode {
-	case "days":
-		cutoff := now.AddDate(0, 0, -retentionValue)
-		for _, b := range backups {
-			if b.BackupType != "pre_restore" && b.CreatedAt.Before(cutoff) {
-				if err := s.deleteBackupLocked(b.ID); err != nil {
-					slog.Warn("retention: failed to delete old backup", "id", b.ID, logging.KeyErr, err)
-				}
-			}
-		}
-	case "count":
-		nonPreRestore := 0
-		for _, b := range backups {
-			if b.BackupType == "pre_restore" {
-				continue
-			}
-			nonPreRestore++
-			if nonPreRestore > retentionValue {
-				if err := s.deleteBackupLocked(b.ID); err != nil {
-					slog.Warn("retention: failed to delete excess backup", "id", b.ID, logging.KeyErr, err)
-				}
-			}
-		}
-	}
-
-	return nil
 }
 
 // --- Helper functions ---

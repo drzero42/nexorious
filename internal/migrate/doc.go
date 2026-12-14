@@ -39,6 +39,14 @@
 // may take longer than the application's queries may), and stops its
 // statement in flight itself when its context is cancelled, returning
 // ErrInterrupted; state, status and the /migrate page's polling keep the
-// application's handle. A backup can only be restored within the migration
-// versions this binary can bring up to date.
+// application's handle.
+//
+// Once it holds the lock, and before it applies anything, a run with
+// something to apply on a database that is not fresh (an adopt run included)
+// takes the pre-migration backup through the PreMigrationBackup hook the
+// server and the migrate command set, so this package does not import
+// internal/backup. A failed backup fails the run with nothing migrated; a
+// later failure names the backup. ReinitAfterRestore's catch-up takes none.
+// A backup can only be restored within the migration versions this binary can
+// bring up to date.
 package migrate

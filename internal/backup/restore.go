@@ -286,10 +286,12 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 
 	// 6. Pre-restore backup.
 	if !opts.SetupZone {
-		pid, err := s.createBackupLocked("pre_restore", client)
+		pid, err := s.createBackupLocked(TypePreRestore, client)
 		if err != nil {
 			return res, fmt.Errorf("pre-restore backup failed, nothing was restored: %w", err)
 		}
+		// The archive being restored may be an old pre-restore backup itself.
+		s.pruneKindLocked(ctx, TypePreRestore, backupID)
 		res.PreRestoreBackupID = pid
 		marker.PreRestoreBackupID = pid
 		if err := restoremarker.Set(ctx, s.db, marker); err != nil {
