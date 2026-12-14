@@ -24,6 +24,11 @@ func (f *FilterBuilder) AddJoin(alias, clause string) {
 	f.joins[alias] = clause
 }
 
+// AddGamesJoin joins the user game (alias ug) to its games row as alias g.
+func (f *FilterBuilder) AddGamesJoin() {
+	f.AddJoin("g", joinGames)
+}
+
 // AddWhere appends a WHERE clause function.
 func (f *FilterBuilder) AddWhere(fn func(*bun.SelectQuery) *bun.SelectQuery) {
 	f.wheres = append(f.wheres, fn)

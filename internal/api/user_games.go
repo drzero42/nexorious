@@ -241,7 +241,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 
 	// If sort field needs games join, add it.
 	if sortBy != "" && sortFieldsRequiringGamesJoin[sortBy] {
-		fb.AddJoin("g", filter.JoinGames)
+		fb.AddGamesJoin()
 	}
 	// If sort field needs the aggregated platform-hours join, add it.
 	if sortBy != "" && sortFieldsRequiringHoursJoin[sortBy] {
