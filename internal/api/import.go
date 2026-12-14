@@ -84,14 +84,6 @@ func NewImportHandler(lc *joblifecycle.Module, igdbClient *igdb.Client) *ImportH
 	return &ImportHandler{lc: lc, igdbClient: igdbClient}
 }
 
-// nexoriousExport is the expected structure of a nexorious export file.
-type nexoriousExport struct {
-	Version       string            `json:"version"`
-	ExportVersion string            `json:"export_version"` // legacy 1.x key, used only for error messages
-	Games         []json.RawMessage `json:"games"`
-	Pools         json.RawMessage   `json:"pools"`
-}
-
 // HandleImportNexorious handles POST /api/import/nexorious.
 func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
@@ -107,20 +99,9 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 		return herr
 	}
 
-	var export nexoriousExport
-	if err := json.Unmarshal(body, &export); err != nil {
-		return apierror.New(apierror.FileNotJSON)
-	}
-
-	if export.Version != "2.0" && export.Version != "2.1" {
-		if export.ExportVersion != "" {
-			return apierror.New(apierror.UnsupportedLegacyFile, apierror.P("version", export.ExportVersion))
-		}
-		return apierror.New(apierror.UnsupportedImportFile)
-	}
-
-	if len(export.Games) == 0 {
-		return apierror.New(apierror.NoGamesArray)
+	export, err := importer.ReadExport(body)
+	if err != nil {
+		return codedOrBadRequest(err)
 	}
 
 	reqCtx := c.Request().Context()
@@ -131,7 +112,7 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 	// River job; the ending effects apply it once the Job first completes.
 	// It is not counted in total_items.
 	gameItemStart := now
-	if len(export.Pools) > 0 && string(export.Pools) != "null" {
+	if export.HasPools() {
 		gameItemStart = now.Add(time.Microsecond)
 		poolsMeta, err := json.Marshal(map[string]any{"item_type": "pools", "data": export.Pools})
 		if err != nil {

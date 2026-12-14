@@ -6,15 +6,16 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/importer"
 )
 
 // BuildJSONDocForTest exposes buildJSONDoc for cross-package tests.
-func BuildJSONDocForTest(ugs []models.UserGame, pools []exportPoolJSON) exportDocJSON {
+func BuildJSONDocForTest(ugs []models.UserGame, pools []importer.ExportPool) importer.ExportFile {
 	return buildJSONDoc(ugs, pools)
 }
 
 // LoadPoolsForExportForTest exposes loadPoolsForExport for cross-package tests.
-func LoadPoolsForExportForTest(ctx context.Context, db *bun.DB, userID string) ([]exportPoolJSON, error) {
+func LoadPoolsForExportForTest(ctx context.Context, db *bun.DB, userID string) ([]importer.ExportPool, error) {
 	return loadPoolsForExport(ctx, db, userID)
 }
 
