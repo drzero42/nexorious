@@ -1,28 +1,28 @@
-package importsource_test
+package importer_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/services/importmodel"
-	"github.com/drzero42/nexorious/internal/services/importsource"
 )
 
 // vglistSource returns the registered vglist source, failing the test when
-// All() omits it.
-func vglistSource(t *testing.T) importsource.Source {
+// Sources() omits it.
+func vglistSource(t *testing.T) importer.Source {
 	t.Helper()
-	for _, s := range importsource.All() {
+	for _, s := range importer.Sources() {
 		if s.Slug == models.JobSourceVglist {
 			return s
 		}
 	}
-	t.Fatal("All() omits vglist")
-	return importsource.Source{}
+	t.Fatal("Sources() omits vglist")
+	return importer.Source{}
 }
 
-func TestAll_Vglist(t *testing.T) {
+func TestSources_Vglist(t *testing.T) {
 	src := vglistSource(t)
 	if src.DisplayName != "vglist" {
 		t.Errorf("DisplayName = %q, want vglist", src.DisplayName)

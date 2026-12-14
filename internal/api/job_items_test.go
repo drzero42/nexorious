@@ -180,7 +180,7 @@ func TestSkipItem_ImportScoped(t *testing.T) {
 }
 
 // CSV import is a generic-pipeline source that is deliberately NOT in the
-// importsource mapper registry; its pending_review items must still resolve and
+// importer Import source registry; its pending_review items must still resolve and
 // skip through the import-scoped endpoints (regression for the resolve 400).
 func TestResolveItem_AcceptsCSVImport(t *testing.T) {
 	truncateAllTables(t)

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,11 +14,11 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/importmodel"
-	"github.com/drzero42/nexorious/internal/services/importsource"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -260,7 +259,7 @@ func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source,
 // It validates IGDB is configured, parses the upload via the source's mapper,
 // creates the job + one job_item per game, and enqueues the match stage. One
 // active import per (user, source) is allowed at a time.
-func (h *ImportHandler) handleImportSource(src importsource.Source) echo.HandlerFunc {
+func (h *ImportHandler) handleImportSource(src importer.Source) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		userID := auth.UserIDFromContext(c)
 		if err := h.igdbGuard(src.DisplayName); err != nil {
@@ -272,15 +271,9 @@ func (h *ImportHandler) handleImportSource(src importsource.Source) echo.Handler
 			return herr
 		}
 
-		games, err := src.Mapper.Parse(body)
+		games, err := src.ParseUpload(body)
 		if err != nil {
-			if errors.Is(err, importmodel.ErrInvalidSignature) {
-				return apierror.New(apierror.NotAnExport, apierror.P("source", src.DisplayName))
-			}
-			return apierror.New(apierror.FileParseFailed, apierror.P("error", err.Error()))
-		}
-		if len(games) == 0 {
-			return apierror.New(apierror.NoGamesInFile)
+			return codedOrBadRequest(err)
 		}
 
 		jobID, total, err := h.enqueueImportJob(c.Request().Context(), userID, src.Slug, src.DisplayName, games)
