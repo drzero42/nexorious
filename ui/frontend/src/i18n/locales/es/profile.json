@@ -155,7 +155,7 @@
     "errors": {
       "required": "Todos los campos de contraseña son obligatorios",
       "mismatch": "Las nuevas contraseñas no coinciden",
-      "tooShort": "La nueva contraseña debe tener al menos 8 caracteres",
+      "tooShort": "La nueva contraseña debe tener al menos {{min}} caracteres",
       "unchanged": "La nueva contraseña debe ser distinta de la actual"
     }
   },
@@ -164,7 +164,7 @@
     "usernameCharacters": "Solo letras, números y guion bajo",
     "usernameNoSpaces": "Sin espacios ni caracteres especiales",
     "usernameUnique": "Debe ser único",
-    "passwordLength": "Mínimo 8 caracteres",
+    "passwordLength": "Mínimo {{min}} caracteres",
     "passwordUppercase": "Al menos una letra mayúscula",
     "passwordNumber": "Al menos un número",
     "passwordSpecial": "Se recomienda un carácter especial"

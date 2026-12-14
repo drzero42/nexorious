@@ -78,7 +78,7 @@
     "usernameTooShort": "El nombre de usuario debe tener al menos 3 caracteres",
     "passwordRequired": "La contraseña es obligatoria",
     "passwordsDoNotMatch": "Las contraseñas no coinciden",
-    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres",
+    "passwordTooShort": "La contraseña debe tener al menos {{min}} caracteres",
     "created": "Usuario creado correctamente",
     "createFailed": "No se pudo crear el usuario",
     "detailsTitle": "Datos del usuario",
@@ -105,7 +105,7 @@
       "unique": "Debe ser único"
     },
     "passwordRules": {
-      "length": "Mínimo 8 caracteres",
+      "length": "Mínimo {{min}} caracteres",
       "uppercase": "Al menos una letra mayúscula (recomendado)",
       "number": "Al menos un número (recomendado)",
       "special": "Un carácter especial (recomendado)"
@@ -149,7 +149,7 @@
     "resetPasswordHint": "Genera una contraseña nueva para este usuario. Tendrá que volver a iniciar sesión con la nueva contraseña.",
     "newPassword": "Nueva contraseña",
     "newPasswordPlaceholder": "Introduce la nueva contraseña",
-    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres",
+    "passwordTooShort": "La contraseña debe tener al menos {{min}} caracteres",
     "revokeApiKeys": "Revocar también todas las claves de API de este usuario",
     "revokeApiKeysHint": "Hazlo si otra persona ha podido acceder a la cuenta. Los scripts y herramientas del usuario dejan de funcionar hasta que cree claves nuevas.",
     "deleteUser": "Eliminar usuario",

@@ -41,6 +41,7 @@ import {
   useUserDeletionImpact,
 } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password';
 import { Trans, useTranslation } from 'react-i18next';
 
 // What the error alert shows: a validation message by its catalog key, or an
@@ -245,9 +246,7 @@ function EditUserForm({
   const handlePasswordReset = async () => {
     if (!user || !newPassword) return;
 
-    // The server counts characters; length counts UTF-16 units and is never lower,
-    // so this never refuses a password the server accepts.
-    if (newPassword.length < 8) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
       setError({ kind: 'invalid', key: 'editUser.passwordTooShort' });
       return;
     }
@@ -336,7 +335,9 @@ function EditUserForm({
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between">
             <span>
-              {error.kind === 'invalid' ? t(error.key) : errorText(error.err, t(error.fallback))}
+              {error.kind === 'invalid'
+                ? t(error.key, { min: MIN_PASSWORD_LENGTH })
+                : errorText(error.err, t(error.fallback))}
             </span>
             <Button variant="outline" size="sm" onClick={() => setError(null)}>
               {t('dismiss')}

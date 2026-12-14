@@ -30,6 +30,7 @@ import { NotificationsSection } from '@/components/notifications/notifications-s
 import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
 import { PreferencesSection } from '@/components/profile/preferences-section';
 import { errorText } from '@/api/error-text';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password';
 import { i18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 
@@ -61,13 +62,13 @@ type PasswordFailure =
 function passwordFailureText(failure: PasswordFailure | null, t: TFunction<'profile'>): string {
   if (!failure) return '';
   if (failure.kind === 'api') return errorText(failure.err, t('password.changeFailed'));
-  return t(`password.errors.${failure.reason}`);
+  return t(`password.errors.${failure.reason}`, { min: MIN_PASSWORD_LENGTH });
 }
 
 function calculatePasswordStrength(password: string): PasswordStrength {
   let score = 0;
 
-  if (password.length >= 8) score += 1;
+  if (password.length >= MIN_PASSWORD_LENGTH) score += 1;
   if (password.length >= 12) score += 1;
   if (/[A-Z]/.test(password)) score += 1;
   if (/[a-z]/.test(password)) score += 1;
@@ -228,7 +229,7 @@ function ProfilePage() {
       return;
     }
 
-    if (newPassword.length < 8) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
       setPasswordFailure({ kind: 'validation', reason: 'tooShort' });
       return;
     }
@@ -274,7 +275,7 @@ function ProfilePage() {
     newPassword &&
     confirmPassword &&
     passwordsMatch &&
-    newPassword.length >= 8 &&
+    newPassword.length >= MIN_PASSWORD_LENGTH &&
     currentPassword !== newPassword &&
     !isSubmittingPassword;
 
@@ -447,7 +448,7 @@ function ProfilePage() {
                   id="newPassword-rules"
                   className="mt-2 space-y-0.5 text-caption text-muted-foreground"
                 >
-                  <li>{t('requirements.passwordLength')}</li>
+                  <li>{t('requirements.passwordLength', { min: MIN_PASSWORD_LENGTH })}</li>
                   <li>{t('requirements.passwordUppercase')}</li>
                   <li>{t('requirements.passwordNumber')}</li>
                   <li>{t('requirements.passwordSpecial')}</li>

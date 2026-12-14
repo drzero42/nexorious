@@ -153,7 +153,7 @@
     "errors": {
       "required": "All password fields are required",
       "mismatch": "New passwords do not match",
-      "tooShort": "New password must be at least 8 characters",
+      "tooShort": "New password must be at least {{min}} characters",
       "unchanged": "New password must be different from current password"
     }
   },
@@ -162,7 +162,7 @@
     "usernameCharacters": "Letters, numbers, underscore only",
     "usernameNoSpaces": "No spaces or special characters",
     "usernameUnique": "Must be unique",
-    "passwordLength": "Minimum 8 characters",
+    "passwordLength": "Minimum {{min}} characters",
     "passwordUppercase": "At least one uppercase letter",
     "passwordNumber": "At least one number",
     "passwordSpecial": "Special character recommended"
