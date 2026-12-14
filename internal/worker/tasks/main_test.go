@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -26,28 +25,18 @@ var testEncrypter *crypto.Encrypter
 // need a pgxpool (e.g. to create a non-started River client).
 var testConnStr string
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		var err error
+		testDB = db.DB
+		testConnStr = db.DSN
 
-func run(m *testing.M) int {
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+		testEncrypter, err = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
+		if err != nil {
+			return fmt.Errorf("crypto encrypter init: %w", err)
 		}
-	}()
-	testDB = db.DB
-	testConnStr = db.DSN
-
-	testEncrypter, err = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "crypto encrypter init: %v\n", err)
-		return 1
-	}
-	return m.Run()
+		return nil
+	}, testdb.WithRiver())
 }
 
 // truncateAllTables resets all application tables between tests.

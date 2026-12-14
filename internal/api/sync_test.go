@@ -37,7 +37,9 @@ import (
 	"github.com/drzero42/nexorious/internal/testdb"
 )
 
+// stubSteamClient answers connecting; it builds no library adapter.
 type stubSteamClient struct {
+	storefront.SteamClient
 	summary *steamsvc.SteamPlayerSummary
 	err     error
 }

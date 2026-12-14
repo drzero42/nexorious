@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"errors"
+	"github.com/drzero42/nexorious/internal/notify/notifytest"
 	"testing"
 	"time"
 
@@ -73,7 +74,7 @@ func TestNotifyWorkerUserScopeDelivers(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	enc := workerEncrypter(t)
-	rec := NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 
 	uid := insertWorkerUser(t, "alice", false)
 	insertWorkerChannel(t, uid, "phone", "noop://alice", enc)
@@ -96,7 +97,7 @@ func TestNotifyWorkerUserNotSubscribedNoDelivery(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	enc := workerEncrypter(t)
-	rec := NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 
 	uid := insertWorkerUser(t, "bob", false)
 	insertWorkerChannel(t, uid, "phone", "noop://bob", enc)
@@ -115,7 +116,7 @@ func TestNotifyWorkerAdminScopeFansOut(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	enc := workerEncrypter(t)
-	rec := NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 
 	a1 := insertWorkerUser(t, "admin1", true)
 	a2 := insertWorkerUser(t, "admin2", true)
@@ -142,7 +143,7 @@ func TestNotifyWorkerSendFailureSwallowed(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	enc := workerEncrypter(t)
-	rec := NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 	rec.Err = errors.New("boom")
 
 	uid := insertWorkerUser(t, "carol", false)
@@ -175,7 +176,7 @@ func TestNotifyWorkerRendersInEachRecipientsLanguage(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	enc := workerEncrypter(t)
-	rec := NewRecorderSender()
+	rec := notifytest.NewRecorderSender()
 
 	want := map[string]string{}
 	for _, tc := range []struct {

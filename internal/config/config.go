@@ -61,16 +61,15 @@ type Config struct {
 	// Steam
 	// -------------------------------------------------------------------------
 
-	SteamRequestsPerSecond float64 `env:"STEAM_REQUESTS_PER_SECOND" envDefault:"4.0"`
-	SteamBurstCapacity     int     `env:"STEAM_BURST_CAPACITY"      envDefault:"10"`
+	SteamRequestsPerSecond float64 `env:"STEAM_REQUESTS_PER_SECOND" envDefault:"5.0"`
+	SteamBurstCapacity     int     `env:"STEAM_BURST_CAPACITY"      envDefault:"1"`
 
 	// -------------------------------------------------------------------------
 	// Storage
 	// -------------------------------------------------------------------------
 
-	StoragePath    string `env:"STORAGE_PATH"     envDefault:"./storage"`
-	BackupPath     string `env:"BACKUP_PATH"      envDefault:"./storage/backups"`
-	TempStorageDir string `env:"TEMP_STORAGE_DIR" envDefault:"/tmp/nexorious_uploads"`
+	StoragePath string `env:"STORAGE_PATH" envDefault:"./storage"`
+	BackupPath  string `env:"BACKUP_PATH"  envDefault:"./storage/backups"`
 
 	// -------------------------------------------------------------------------
 	// Application

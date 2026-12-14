@@ -29,17 +29,13 @@ func JobTypes() []string {
 
 // Job source constants.
 const (
-	JobSourceSteam            = "steam"
-	JobSourceEpicGamesStore   = "epic-games-store"
-	JobSourcePlaystationStore = "playstation-store"
-	JobSourceGOG              = "gog"
-	JobSourceHumbleBundle     = "humble-bundle"
-	JobSourceAmazonGames      = "amazon-games"
-	JobSourceManual           = "manual"
-	JobSourceNexorious        = "nexorious"
-	JobSourceVglist           = "vglist"
-	JobSourceCSV              = "csv"
-	JobSourceSystem           = "system"
+	JobSourceSteam          = "steam"
+	JobSourceEpicGamesStore = "epic-games-store"
+	JobSourceHumbleBundle   = "humble-bundle"
+	JobSourceNexorious      = "nexorious"
+	JobSourceVglist         = "vglist"
+	JobSourceCSV            = "csv"
+	JobSourceSystem         = "system"
 )
 
 // JobStatus is a value of jobs.status. The jobs_status_check constraint lists

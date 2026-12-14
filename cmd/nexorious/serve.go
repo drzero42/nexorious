@@ -39,6 +39,7 @@ import (
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
 	"github.com/drzero42/nexorious/internal/storefront"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -199,12 +200,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// -------------------------------------------------------------------------
 	// IGDB client (optional)
 	// -------------------------------------------------------------------------
-	var igdbLimiter ratelimit.Limiter
-	if cfg.RateLimiterBackend == "postgres" {
-		igdbLimiter = ratelimit.NewPostgres(db, "igdb", cfg.IGDBRequestsPerSecond, float64(cfg.IGDBBurstCapacity))
-	} else {
-		igdbLimiter = ratelimit.NewLocal(cfg.IGDBRequestsPerSecond, cfg.IGDBBurstCapacity)
-	}
+	igdbLimiter := newLimiter(cfg, db, "igdb", cfg.IGDBRequestsPerSecond, cfg.IGDBBurstCapacity)
 
 	igdbClient := igdb.NewClient(cfg, igdbLimiter)
 
@@ -256,7 +252,9 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	if n := epicClient.RemoveStaleSessions(ctx, epicgamesstoresvc.StaleSessionAge); n > 0 {
 		slog.InfoContext(ctx, "epic: removed session directories left by an earlier crash", "count", n)
 	}
+	steamClient := newSteamClient(cfg, db, steamsvc.Options{})
 	connections := storefront.NewConnections(db, encrypter, storefront.Clients{
+		Steam:  steamClient,
 		Epic:   epicClient,
 		Amazon: amazongamessvc.NewClient(),
 		GOG:    gogsvc.NewClient(),
@@ -360,7 +358,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	backupSvc.SetMigrationWindow(migrate.LatestMigration(), migrate.MinRestorableMigration)
 
 	e := api.New(encrypter, cfg, migrator, db, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState,
-		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender))
+		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithSteamClient(steamClient))
 
 	// StartDBProbe — polls every 5s, calls initAppState on recovery.
 	stopProbe := migrator.StartDBProbe(shutdownCtx, db, initAppState)
@@ -661,4 +659,23 @@ func logBackupClients(ctx context.Context, db *bun.DB) {
 	}
 	slog.Info("backup and restore use the client tools matching the database server",
 		"server_version", server.String(), "client_version", c.Version.String(), "dir", c.Dir)
+}
+
+// newLimiter builds the rate limiter for one outbound API, keyed key in the
+// shared table when RATE_LIMITER_BACKEND is postgres.
+func newLimiter(cfg *config.Config, db *bun.DB, key string, rps float64, burst int) ratelimit.Limiter {
+	if cfg.RateLimiterBackend == "postgres" {
+		return ratelimit.NewPostgres(db, key, rps, float64(burst))
+	}
+	return ratelimit.NewLocal(rps, burst)
+}
+
+// newSteamClient builds the server's one Steam client, which every Steam sync
+// and the sync API share, so concurrent syncs draw from one rate limit. The
+// achievements endpoint has its own bucket at the same rate and burst. It sets
+// the limiters on opts and keeps the rest (tests point it at a fake Steam).
+func newSteamClient(cfg *config.Config, db *bun.DB, opts steamsvc.Options) *steamsvc.Client {
+	opts.Limiter = newLimiter(cfg, db, "steam", cfg.SteamRequestsPerSecond, cfg.SteamBurstCapacity)
+	opts.AchievementsLimiter = newLimiter(cfg, db, "steam-achievements", cfg.SteamRequestsPerSecond, cfg.SteamBurstCapacity)
+	return steamsvc.NewClient(opts)
 }

@@ -28,8 +28,6 @@ func NewHandler(m *Migrator, db *bun.DB) *Handler {
 	return &Handler{migrator: m, db: db, tmpl: tmpl}
 }
 
-func (h *Handler) Migrator() *Migrator { return h.migrator }
-
 func (h *Handler) HandleMigrateUI(c *echo.Context) error {
 	pending, err := h.migrator.PendingCount()
 	if err != nil {

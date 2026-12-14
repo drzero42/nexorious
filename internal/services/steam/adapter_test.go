@@ -10,8 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"golang.org/x/time/rate"
-
 	"github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
@@ -22,8 +20,8 @@ func TestSteamAdapter_APIKeyRejected_ReturnsErrCredentials(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
-	a := steam.NewAdapter(c, "badkey", "76561198000000001")
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
+	a := c.Adapter("badkey", "76561198000000001")
 
 	err := a.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error { return nil })
 	if !errors.Is(err, storefrontadapter.ErrCredentials) {
@@ -57,8 +55,8 @@ func TestSteamAdapter_RateLimitExhausted_RetriesUntilSuccess(t *testing.T) {
 	}))
 	defer detailsSrv.Close()
 
-	c := steam.NewClientForTests(ownedSrv.Client(), rate.NewLimiter(rate.Inf, 1), ownedSrv.URL, detailsSrv.URL)
-	a := steam.NewAdapterForTests(c, "key", "steamid", 0)
+	c := newTestClient(ownedSrv.Client(), ownedSrv.URL, detailsSrv.URL)
+	a := c.Adapter("key", "steamid")
 
 	var got []storefrontadapter.ExternalGameEntry
 	err := a.GetLibrary(context.Background(), 10, func(batch []storefrontadapter.ExternalGameEntry) error {
@@ -98,8 +96,8 @@ func TestGetLibrary_PopulatesAchievements(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
-	a := steam.NewAdapterForTests(c, "key", "steam123", 0)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
+	a := c.Adapter("key", "steam123")
 
 	var got []storefrontadapter.ExternalGameEntry
 	if err := a.GetLibrary(context.Background(), 10, func(b []storefrontadapter.ExternalGameEntry) error {
@@ -143,8 +141,8 @@ func TestSteamAdapter_AppdetailsHardError_FailsSync(t *testing.T) {
 	}))
 	defer detailsSrv.Close()
 
-	c := steam.NewClientForTests(ownedSrv.Client(), rate.NewLimiter(rate.Inf, 1), ownedSrv.URL, detailsSrv.URL)
-	a := steam.NewAdapterForTests(c, "key", "steamid", 0)
+	c := newTestClient(ownedSrv.Client(), ownedSrv.URL, detailsSrv.URL)
+	a := c.Adapter("key", "steamid")
 
 	err := a.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error { return nil })
 	if err == nil {
@@ -164,8 +162,8 @@ func TestSteamAdapter_OwnedGamesUnavailable_FailsWithoutBatches(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
-	a := steam.NewAdapter(c, "key", "76561198000000001")
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
+	a := c.Adapter("key", "76561198000000001")
 
 	var batches atomic.Int32
 	err := a.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error {

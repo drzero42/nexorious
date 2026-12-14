@@ -37,3 +37,26 @@ func (mg *Migrator) OpenRunDBForTest(ctx context.Context) (*bun.DB, func()) {
 	db, closeDB, _ := mg.openRunDB(ctx)
 	return db, closeDB
 }
+
+// SetStateForTest sets the current app state.
+func (mg *Migrator) SetStateForTest(s AppState) {
+	mg.state.Store(int32(s))
+}
+
+// SetPrevStateForTest sets the state before the current one.
+func (mg *Migrator) SetPrevStateForTest(s AppState) {
+	mg.prevState.Store(int32(s))
+}
+
+// SetLastErrorForTest sets the last migration error.
+func (mg *Migrator) SetLastErrorForTest(msg string) {
+	mg.lastError.Store(msg)
+}
+
+// SetProbeIntervalForTest sets how often StartDBProbe pings the database.
+func (mg *Migrator) SetProbeIntervalForTest(d time.Duration) {
+	mg.probeInterval = d
+}
+
+// Migrator returns the Migrator h serves.
+func (h *Handler) Migrator() *Migrator { return h.migrator }

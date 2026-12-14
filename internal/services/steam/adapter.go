@@ -19,20 +19,15 @@ const defaultRateLimitRetryWait = 10 * time.Second
 
 // Adapter wraps a Client with pre-configured credentials and implements storefrontadapter.Adapter.
 type Adapter struct {
-	client    *Client
-	apiKey    string
-	steamID   string
-	retryWait time.Duration
+	client  *Client
+	apiKey  string
+	steamID string
 }
 
-// NewAdapter returns a storefrontadapter.Adapter for Steam.
-func NewAdapter(client *Client, apiKey, steamID string) storefrontadapter.Adapter {
-	return &Adapter{
-		client:    client,
-		apiKey:    apiKey,
-		steamID:   steamID,
-		retryWait: defaultRateLimitRetryWait,
-	}
+// Adapter returns a storefrontadapter.Adapter for the Steam library of
+// steamID, read with apiKey through c and its rate limit.
+func (c *Client) Adapter(apiKey, steamID string) storefrontadapter.Adapter {
+	return &Adapter{client: c, apiKey: apiKey, steamID: steamID}
 }
 
 // GetLibrary fetches the user's Steam library and streams results in batches of batchSize.
@@ -176,7 +171,7 @@ func (a *Adapter) fetchAppDetailsWithRetry(ctx context.Context, og OwnedGame, ga
 		}
 		if attempt == 1 {
 			slog.WarnContext(ctx, "steam: rate limited, sleeping before retry",
-				"wait", a.retryWait,
+				"wait", a.client.retryWait,
 				"appid", og.AppID,
 				"title", og.Title,
 				"game_index", gameIdx,
@@ -185,14 +180,14 @@ func (a *Adapter) fetchAppDetailsWithRetry(ctx context.Context, og OwnedGame, ga
 			)
 		} else {
 			slog.DebugContext(ctx, "steam: rate limited, sleeping before retry",
-				"wait", a.retryWait,
+				"wait", a.client.retryWait,
 				"appid", og.AppID,
 				"title", og.Title,
 				"game_index", gameIdx,
 				"attempt", attempt,
 			)
 		}
-		if err := steamSleepCtx(ctx, a.retryWait); err != nil {
+		if err := steamSleepCtx(ctx, a.client.retryWait); err != nil {
 			return Platforms{}, err
 		}
 	}

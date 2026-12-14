@@ -102,3 +102,22 @@ func TestEnglishCatalogHasEveryCode(t *testing.T) {
 		}
 	}
 }
+
+// Codes returns the distinct code ids declared in this package, sorted.
+func Codes() []string {
+	ids := make([]string, 0, len(registry))
+	for _, c := range registry {
+		ids = append(ids, c.id)
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+// Messages returns the English message of every declared Code.
+func Messages() []string {
+	msgs := make([]string, 0, len(registry))
+	for _, c := range registry {
+		msgs = append(msgs, c.message)
+	}
+	return msgs
+}

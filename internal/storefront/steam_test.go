@@ -5,13 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
+// fakeSteamClient answers connecting; it builds no library adapter.
 type fakeSteamClient struct {
+	SteamClient
 	summary         *steamsvc.SteamPlayerSummary
 	err             error
 	calls           int
@@ -97,5 +103,50 @@ func TestConnectSteamStoresTheSignIn(t *testing.T) {
 	}
 	if want := (SteamCredentials{WebAPIKey: validSteamKey, SteamID: validSteamID, DisplayName: "Ana"}); got != want {
 		t.Errorf("stored %+v, want %+v", got, want)
+	}
+}
+
+// countingLimiter counts the waits on it and never blocks.
+type countingLimiter struct{ waits atomic.Int32 }
+
+func (l *countingLimiter) Wait(context.Context) error {
+	l.waits.Add(1)
+	return nil
+}
+
+// Two users' Steam syncs run on the one Steam client the server gives
+// Connections, so they draw from one rate limit.
+func TestSteamAdaptersShareTheClientsLimiter(t *testing.T) {
+	truncateAllTables(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/appdetails" {
+			_, _ = w.Write([]byte(`{"730":{"success":true,"data":{"platforms":{"windows":true}}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"response":{"game_count":1,"games":[{"appid":730,"name":"Counter-Strike 2","playtime_forever":60}]}}`))
+	}))
+	t.Cleanup(srv.Close)
+	general, achievements := &countingLimiter{}, &countingLimiter{}
+	client := steamsvc.NewClient(steamsvc.Options{Limiter: general, AchievementsLimiter: achievements, HTTPClient: srv.Client(), WebAPIBase: srv.URL, StoreBase: srv.URL})
+	conns := NewConnections(testDB, testEncrypter(t), Clients{Steam: client})
+	ctx := context.Background()
+
+	for range 2 {
+		userID := seedUser(t)
+		if err := conns.Store(ctx, userID, "steam", SteamCredentials{WebAPIKey: validSteamKey, SteamID: validSteamID}); err != nil {
+			t.Fatal(err)
+		}
+		adapter, err := conns.AdapterFactory()(ctx, "steam", syncConfig(t, userID, "steam"))
+		if err != nil {
+			t.Fatalf("factory: %v", err)
+		}
+		if err := adapter.GetLibrary(ctx, 10, func([]storefrontadapter.ExternalGameEntry) error { return nil }); err != nil {
+			t.Fatalf("library: %v", err)
+		}
+	}
+	// Each sync reads one game: one appdetails and one achievements call.
+	if g, a := general.waits.Load(), achievements.waits.Load(); g != 2 || a != 2 {
+		t.Errorf("the client's limiters were waited on %d (general) and %d (achievements) times, want 2 each", g, a)
 	}
 }

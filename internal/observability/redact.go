@@ -18,17 +18,6 @@ var urlAttrKeys = map[attribute.Key]struct{}{
 	"http.url": {},
 }
 
-// scrubText strips the query string from any URL embedded in free text. Used
-// to scrub queries from free-text span fields (status descriptions,
-// exception-event messages): Go's *url.Error embeds the full request URL in
-// its message, and otelriver/bunotel copy err.Error() into the span status, so
-// a failed storefront call would otherwise carry its query-string credentials
-// there. The policy lives in logging.ScrubURLQueries so the log, DB, and trace
-// channels share one definition (#937).
-func scrubText(s string) string {
-	return logging.ScrubURLQueries(s)
-}
-
 // redactingExporter wraps a SpanExporter and strips query strings from URL
 // span attributes, status descriptions, and event attributes before export.
 // Outbound APIs put credentials in query params (Steam web_api_key, GOG
@@ -106,10 +95,14 @@ func redactURLAttrs(attrs []attribute.KeyValue) ([]attribute.KeyValue, bool) {
 	return out, changed
 }
 
-// redactStatus scrubs URL queries from the status description (otelriver and
-// bunotel set it to err.Error(), which may embed a full request URL).
+// redactStatus scrubs URL queries from the status description: Go's
+// *url.Error embeds the full request URL in its message, and otelriver and
+// bunotel copy err.Error() into the span status, so a failed storefront call
+// would otherwise carry its query-string credentials there. The policy is
+// logging.ScrubURLQueries, so the log, DB and trace channels share one
+// definition (#937).
 func redactStatus(st sdktrace.Status) (sdktrace.Status, bool) {
-	scrubbed := scrubText(st.Description)
+	scrubbed := logging.ScrubURLQueries(st.Description)
 	if scrubbed == st.Description {
 		return st, false
 	}
@@ -129,7 +122,7 @@ func redactEvents(events []sdktrace.Event) ([]sdktrace.Event, bool) {
 				continue
 			}
 			v := kv.Value.AsString()
-			scrubbed := scrubText(v)
+			scrubbed := logging.ScrubURLQueries(v)
 			if scrubbed == v {
 				continue
 			}

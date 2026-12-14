@@ -3,7 +3,6 @@ package api_test
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/uptrace/bun"
@@ -25,32 +24,22 @@ var testEncrypter *crypto.Encrypter
 // tests that exercise the enqueue paths).
 var testConnStr string
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
+func TestMain(m *testing.M) {
+	testdb.Main(m, func(db *testdb.DB) error {
+		// Password hashing at the production cost (12) would dominate the
+		// suite; tests don't exercise the cost factor, so drop it to the
+		// cheapest setting.
+		auth.BcryptCost = bcrypt.MinCost
+		var err error
+		testDB = db.DB
+		testConnStr = db.DSN
 
-func run(m *testing.M) int {
-	// Password hashing at the production cost (12) would dominate the suite;
-	// tests don't exercise the cost factor, so drop it to the cheapest setting.
-	auth.BcryptCost = bcrypt.MinCost
-
-	db, err := testdb.Open(context.Background(), testdb.WithRiver())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := db.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+		testEncrypter, err = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
+		if err != nil {
+			return fmt.Errorf("crypto encrypter init: %w", err)
 		}
-	}()
-	testDB = db.DB
-	testConnStr = db.DSN
-
-	testEncrypter, err = crypto.NewEncrypter("test-db-encryption-key-32-bytes!!")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "crypto encrypter init: %v\n", err)
-		return 1
-	}
-	return m.Run()
+		return nil
+	}, testdb.WithRiver())
 }
 
 // truncateAllTables truncates every user/application data table with RESTART

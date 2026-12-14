@@ -61,20 +61,6 @@ type UserSession struct {
 	LastUsedAt    *time.Time `bun:"last_used_at"               json:"last_used_at"`
 }
 
-type APIKey struct {
-	bun.BaseModel `bun:"table:api_keys"`
-
-	ID         string     `bun:"id,pk"              json:"id"`
-	UserID     string     `bun:"user_id,notnull"    json:"user_id"`
-	Name       string     `bun:"name,notnull"       json:"name"`
-	KeyHash    string     `bun:"key_hash,notnull"   json:"-"`
-	Scopes     string     `bun:"scopes,notnull"     json:"scopes"`
-	LastUsedAt *time.Time `bun:"last_used_at"       json:"last_used_at"`
-	CreatedAt  time.Time  `bun:"created_at,nullzero,notnull" json:"created_at"`
-	ExpiresAt  *time.Time `bun:"expires_at"         json:"expires_at"`
-	RevokedAt  *time.Time `bun:"revoked_at"         json:"revoked_at"`
-}
-
 type UserGame struct {
 	bun.BaseModel `bun:"table:user_games"`
 
@@ -144,16 +130,6 @@ type PlatformStorefront struct {
 	StorefrontName string      `bun:"storefront,pk"`
 	Platform       *Platform   `bun:"rel:belongs-to,join:platform=name"`
 	Storefront     *Storefront `bun:"rel:belongs-to,join:storefront=name"`
-}
-
-type SmellIgnore struct {
-	bun.BaseModel `bun:"table:smell_ignores"`
-
-	ID         string    `bun:"id,pk"                json:"id"`
-	UserID     string    `bun:"user_id,notnull"      json:"user_id"`
-	UserGameID string    `bun:"user_game_id,notnull" json:"user_game_id"`
-	CheckID    string    `bun:"check_id,notnull"     json:"check_id"`
-	CreatedAt  time.Time `bun:"created_at,nullzero,notnull"   json:"created_at"`
 }
 
 type Tag struct {
@@ -258,31 +234,4 @@ type UserSettings struct {
 	LastSeenChangelogVersion *string   `bun:"last_seen_changelog_version"    json:"last_seen_changelog_version,omitempty"`
 	CreatedAt                time.Time `bun:"created_at,nullzero,notnull"             json:"created_at"`
 	UpdatedAt                time.Time `bun:"updated_at,nullzero,notnull"             json:"updated_at"`
-}
-
-// Pool is a Play Planning pool — a sibling of Tag with ordering, an optional
-// saved filter, and queue membership via PoolGame (#955).
-type Pool struct {
-	bun.BaseModel `bun:"table:pools"`
-
-	ID        string          `bun:"id,pk"               json:"id"`
-	UserID    string          `bun:"user_id,notnull"     json:"user_id"`
-	Name      string          `bun:"name,notnull"        json:"name"`
-	Color     *string         `bun:"color"               json:"color"`
-	Position  int             `bun:"position,notnull"    json:"position"`
-	Filter    json.RawMessage `bun:"filter,type:jsonb"   json:"filter"`
-	CreatedAt time.Time       `bun:"created_at,nullzero,notnull"  json:"created_at"`
-	UpdatedAt time.Time       `bun:"updated_at,nullzero,notnull"  json:"updated_at"`
-}
-
-// PoolGame is a pool membership row. position IS NULL = Candidate;
-// position NOT NULL = queued (Up Next). Unique per (pool_id, user_game_id).
-type PoolGame struct {
-	bun.BaseModel `bun:"table:pool_games"`
-
-	ID         string    `bun:"id,pk"                 json:"id"`
-	PoolID     string    `bun:"pool_id,notnull"       json:"pool_id"`
-	UserGameID string    `bun:"user_game_id,notnull"  json:"user_game_id"`
-	Position   *int      `bun:"position"              json:"position"`
-	CreatedAt  time.Time `bun:"created_at,nullzero,notnull"    json:"created_at"`
 }

@@ -31,7 +31,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -256,25 +255,6 @@ var (
 	NotificationServiceNotSupported = define("notification_service_not_supported", http.StatusUnprocessableEntity, "{{service}} channels are not supported")
 	DocNotFound                     = define("not_found", http.StatusNotFound, "doc not found")
 )
-
-// Codes returns the distinct code ids declared in this package, sorted.
-func Codes() []string {
-	ids := make([]string, 0, len(registry))
-	for _, c := range registry {
-		ids = append(ids, c.id)
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
-}
-
-// Messages returns the English message of every declared Code.
-func Messages() []string {
-	msgs := make([]string, 0, len(registry))
-	for _, c := range registry {
-		msgs = append(msgs, c.message)
-	}
-	return msgs
-}
 
 // Param is a named value an error's text is filled with.
 type Param struct {

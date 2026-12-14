@@ -596,18 +596,6 @@ func (mg *Migrator) sendLog(ch chan string, line string) {
 	}
 }
 
-func (mg *Migrator) SetStateForTest(s AppState) {
-	mg.state.Store(int32(s))
-}
-
-func (mg *Migrator) SetPrevStateForTest(s AppState) {
-	mg.prevState.Store(int32(s))
-}
-
-func (mg *Migrator) SetLastErrorForTest(msg string) {
-	mg.lastError.Store(msg)
-}
-
 func NewMigratorForTest(s AppState) *Migrator {
 	mg := &Migrator{}
 	mg.state.Store(int32(s))
@@ -670,10 +658,6 @@ func (mg *Migrator) LastUnavailableAt() time.Time {
 		return time.Time{}
 	}
 	return v.(time.Time)
-}
-
-func (mg *Migrator) SetProbeIntervalForTest(d time.Duration) {
-	mg.probeInterval = d
 }
 
 // StartDBProbe pings the database every few seconds, moving to DBUnavailable

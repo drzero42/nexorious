@@ -7,8 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"golang.org/x/time/rate"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/services/steam"
 )
@@ -28,7 +27,7 @@ func TestGetOwnedGames_ParsesResponse(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	games, err := c.GetOwnedGames(context.Background(), "key", "steamid")
 	if err != nil {
 		t.Fatalf("GetOwnedGames: %v", err)
@@ -73,7 +72,7 @@ func TestGetAppDetailsPlatforms_HappyPath_MixedPlatforms(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	pl, err := c.GetAppDetailsPlatforms(context.Background(), 730)
 	if err != nil {
 		t.Fatalf("GetAppDetailsPlatforms: %v", err)
@@ -127,7 +126,7 @@ func TestGetAppDetailsPlatforms_ReturnsZeroValueNoError(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+			c := newTestClient(srv.Client(), srv.URL, srv.URL)
 			pl, err := c.GetAppDetailsPlatforms(context.Background(), 730)
 			if err != nil {
 				t.Fatalf("expected no error, got %v", err)
@@ -145,7 +144,7 @@ func TestGetAppDetailsPlatforms_HTTP429_ReturnsError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	_, err := c.GetAppDetailsPlatforms(context.Background(), 730)
 	if err == nil {
 		t.Fatal("expected error for HTTP 429, got nil")
@@ -158,7 +157,7 @@ func TestGetAppDetailsPlatforms_HTTP500_ReturnsError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	_, err := c.GetAppDetailsPlatforms(context.Background(), 730)
 	if err == nil {
 		t.Fatal("expected error for HTTP 500, got nil")
@@ -180,7 +179,7 @@ func TestGetAppDetailsPlatforms_UsesFiltersPlatformsInURL(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	_, _ = c.GetAppDetailsPlatforms(context.Background(), 730)
 	if q := capturedURL; q != "/api/appdetails?appids=730&filters=platforms" {
 		t.Errorf("wrong URL: got %q", q)
@@ -195,7 +194,7 @@ func TestGetAppDetailsPlatforms_MissingAppIDKey_ReturnsError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	_, err := c.GetAppDetailsPlatforms(context.Background(), 730)
 	if err == nil {
 		t.Fatal("expected error for missing appid key in response, got nil")
@@ -210,7 +209,7 @@ func TestGetOwnedGames_AuthFailure_ReturnsErrAPIKeyRejected(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+			c := newTestClient(srv.Client(), srv.URL, srv.URL)
 			_, err := c.GetOwnedGames(context.Background(), "badkey", "steamid")
 			if !errors.Is(err, steam.ErrAPIKeyRejected) {
 				t.Errorf("expected ErrAPIKeyRejected on %d, got %v", status, err)
@@ -268,7 +267,7 @@ func TestGetPlayerAchievements(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 			defer srv.Close()
-			c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+			c := newTestClient(srv.Client(), srv.URL, srv.URL)
 
 			unlocked, total, ok, err := c.GetPlayerAchievements(context.Background(), "key", "steam123", 440)
 			if err != nil {
@@ -293,7 +292,7 @@ func ownedGamesClient(t *testing.T, body string) *steam.Client {
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	return newTestClient(srv.Client(), srv.URL, srv.URL)
 }
 
 // A reply with neither games nor game_count is what Steam sends when the
@@ -389,7 +388,7 @@ func TestGetPlayerSummaries_429IsRateLimited(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	if _, err := c.GetPlayerSummaries(context.Background(), "key", "76561198000000000"); !errors.Is(err, steam.ErrRateLimited) {
 		t.Fatalf("err = %v, want ErrRateLimited", err)
 	}
@@ -402,10 +401,28 @@ func TestGetPlayerSummaries_RejectedKey(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(status)
 		}))
-		c := steam.NewClientForTests(srv.Client(), rate.NewLimiter(rate.Inf, 1), srv.URL, srv.URL)
+		c := newTestClient(srv.Client(), srv.URL, srv.URL)
 		if _, err := c.GetPlayerSummaries(context.Background(), "key", "76561198000000000"); !errors.Is(err, steam.ErrAPIKeyRejected) {
 			t.Errorf("HTTP %d: err = %v, want ErrAPIKeyRejected", status, err)
 		}
 		srv.Close()
 	}
+}
+
+// noLimit lets every call through at once.
+type noLimit struct{}
+
+func (noLimit) Wait(context.Context) error { return nil }
+
+// newTestClient returns a client on h that sends Web API calls to webAPI and
+// store calls to store, without a rate limit or a wait before retrying a 429.
+func newTestClient(h *http.Client, webAPI, store string) *steam.Client {
+	return steam.NewClient(steam.Options{
+		HTTPClient:          h,
+		WebAPIBase:          webAPI,
+		StoreBase:           store,
+		Limiter:             noLimit{},
+		AchievementsLimiter: noLimit{},
+		RateLimitRetryWait:  time.Nanosecond,
+	})
 }
