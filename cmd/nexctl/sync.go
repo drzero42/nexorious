@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -636,81 +635,30 @@ func newSyncReviewCmd() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("list external games failed: %w", err)
 			}
-			var pending []cliclient.ExternalGame
+			var pending []reviewItem
 			for _, eg := range all {
 				if eg.SyncStatus == "needs_review" {
-					pending = append(pending, eg)
+					it := reviewItem{id: eg.ID, title: eg.Title}
+					if eg.StoreURL != nil {
+						it.detail = *eg.StoreURL
+					}
+					pending = append(pending, it)
 				}
 			}
 			if len(pending) == 0 {
 				fmt.Fprintln(out, "Nothing to review.")
 				return nil
 			}
-			in := bufio.NewReader(cmd.InOrStdin())
-			for i := range pending {
-				eg := &pending[i]
-				fmt.Fprintf(out, "\n%s\n", eg.Title)
-				if eg.StoreURL != nil {
-					fmt.Fprintf(out, "  %s\n", *eg.StoreURL)
-				}
-				fmt.Fprint(out, "[s]earch IGDB / s[k]ip / [n]ext / [q]uit: ")
-				line, err := in.ReadString('\n')
-				if err != nil {
-					// EOF or closed stdin: stop reviewing
-					break
-				}
-				switch strings.TrimSpace(line) {
-				case "s":
-					results, err := c.SearchIGDB(cmd.Context(), p.Key, eg.Title, 10)
-					if err != nil {
-						fmt.Fprintf(out, "search failed: %v\n", err)
-						continue
-					}
-					if len(results.Games) == 0 {
-						fmt.Fprintln(out, "No results found.")
-						continue
-					}
-					for j, cand := range results.Games {
-						fmt.Fprintf(out, "  %2d) %s (%s)\n", j+1, cand.Title, cand.ReleaseDate)
-					}
-					fmt.Fprint(out, "Select [1]: ")
-					selLine, err := in.ReadString('\n')
-					if err != nil {
-						// EOF/closed stdin mid-selection: stop reviewing, same as
-						// the outer-loop EOF (an unlabeled break here would only
-						// exit the switch and silently advance to the next item).
-						return nil
-					}
-					selStr := strings.TrimSpace(selLine)
-					sel := 1
-					if selStr != "" {
-						n, parseErr := strconv.Atoi(selStr)
-						if parseErr != nil || n < 1 || n > len(results.Games) {
-							fmt.Fprintf(out, "invalid selection %q\n", selStr)
-							continue
-						}
-						sel = n
-					}
-					chosen := results.Games[sel-1]
-					if rematchErr := c.RematchExternalGame(cmd.Context(), p.Key, eg.ID, chosen.IgdbID, "", false); rematchErr != nil {
-						fmt.Fprintf(out, "rematch error: %v%s\n", rematchErr, rematchErrHint(rematchErr))
-						continue
-					}
-					fmt.Fprintf(out, "resolved %s -> igdb %d\n", eg.Title, chosen.IgdbID)
-				case "k":
-					if skipErr := c.SkipExternalGame(cmd.Context(), p.Key, eg.ID, false); skipErr != nil {
-						fmt.Fprintf(out, "skip error: %v\n", skipErr)
-						continue
-					}
-					fmt.Fprintf(out, "skipped %s\n", eg.Title)
-				case "n":
-					continue
-				case "q":
-					return nil
-				default:
-					fmt.Fprintln(out, "Unknown choice; skipping to next.")
-				}
-			}
+			ctx := cmd.Context()
+			review{
+				search: searchIGDB(ctx, c, p.Key),
+				match: func(it *reviewItem, igdbID int) error {
+					return c.RematchExternalGame(ctx, p.Key, it.id, igdbID, "", false)
+				},
+				skip:        func(it *reviewItem) error { return c.SkipExternalGame(ctx, p.Key, it.id, false) },
+				matchedVerb: "matched",
+				matchFailed: func(err error) string { return fmt.Sprintf("match error: %v%s", err, rematchErrHint(err)) },
+			}.run(cmd.InOrStdin(), out, pending)
 			return nil
 		},
 	}
