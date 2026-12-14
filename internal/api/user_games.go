@@ -147,42 +147,6 @@ type UserGameListResponse struct {
 	Pages     int                             `json:"pages"`
 }
 
-var allowedUserGameSortFields = map[string]string{
-	"title":           "g.title",
-	"created_at":      "ug.created_at",
-	"updated_at":      "ug.updated_at",
-	"play_status":     "ug.play_status",
-	"personal_rating": "ug.personal_rating",
-	"is_loved":        "ug.is_loved",
-	"release_date":    "g.release_date",
-	// hours_played sorts on the joined aggregate alias `hp`; COALESCE so games with no
-	// platforms (LEFT JOIN → NULL) sort as 0 instead of NULL-first under DESC.
-	"hours_played":       "COALESCE(hp.total, 0)",
-	"howlongtobeat_main": "g.howlongtobeat_main",
-	"rating_average":     "g.rating_average",
-}
-
-var sortFieldsRequiringGamesJoin = map[string]bool{
-	"title":              true,
-	"release_date":       true,
-	"howlongtobeat_main": true,
-	"rating_average":     true,
-}
-
-var sortFieldsRequiringHoursJoin = map[string]bool{
-	"hours_played": true,
-}
-
-// sortFieldsNullsLast lists sort fields whose ORDER BY clause should append
-// "NULLS LAST", so games without IGDB data (NULL) sink to the bottom regardless
-// of sort direction. release_date is intentionally NOT in this set — changing
-// its NULL ordering would be a user-visible behavior change beyond the scope
-// of issue #639.
-var sortFieldsNullsLast = map[string]bool{
-	"howlongtobeat_main": true,
-	"rating_average":     true,
-}
-
 // HandleListUserGames handles GET /api/user-games.
 func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
@@ -192,26 +156,9 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	perPage := pageSize(c.QueryParam("per_page"), 25, 500)
 
 	// Parse sort.
-	sortBy := c.QueryParam("sort_by")
-	sortOrder := c.QueryParam("sort_order")
-	var sortCol string
-	if sortBy != "" {
-		col, ok := allowedUserGameSortFields[sortBy]
-		if !ok {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid sort_by field")
-		}
-		sortCol = col
-	}
-	if sortOrder != "asc" && sortOrder != "desc" {
-		sortOrder = "desc"
-	}
-	// The ORDER BY expression of the id query. NULLS LAST is opt-in per field.
-	var orderExpr string
-	if sortCol != "" {
-		orderExpr = sortCol + " " + sortOrder
-		if sortFieldsNullsLast[sortBy] {
-			orderExpr += " NULLS LAST"
-		}
+	order, ok := filter.ParseSort(c.QueryParam("sort_by"), c.QueryParam("sort_order"))
+	if !ok {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid sort_by field")
 	}
 
 	// Build filter. With ?pool=:id the pool's saved filter drives the query
@@ -239,14 +186,7 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		applyUserGameFacetFilters(fb, c)
 	}
 
-	// If sort field needs games join, add it.
-	if sortBy != "" && sortFieldsRequiringGamesJoin[sortBy] {
-		fb.AddGamesJoin()
-	}
-	// If sort field needs the aggregated platform-hours join, add it.
-	if sortBy != "" && sortFieldsRequiringHoursJoin[sortBy] {
-		fb.AddJoin("hp", "LEFT JOIN (SELECT user_game_id, COALESCE(SUM(hours_played), 0) AS total FROM user_game_platforms GROUP BY user_game_id) hp ON hp.user_game_id = ug.id")
-	}
+	order.AddJoins(fb)
 
 	ctx := c.Request().Context()
 
@@ -276,22 +216,18 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		})
 	}
 
-	// ID query with pagination and sort.
+	// ID query with pagination and sort. PostgreSQL requires the sort column
+	// in the SELECT DISTINCT list.
 	colExpr := "DISTINCT ug.id, ug.created_at"
-	if sortCol != "" {
-		colExpr = "DISTINCT ug.id, ug.created_at, " + sortCol
+	if col := order.SelectColumn(); col != "" {
+		colExpr += ", " + col
 	}
 	idQ := h.db.NewSelect().
 		TableExpr("user_games AS ug").
 		ColumnExpr(colExpr).
 		Where("ug.user_id = ?", userID)
-	idQ = fb.Apply(idQ)
-	if orderExpr != "" {
-		idQ = idQ.OrderExpr(orderExpr)
-	}
-	// stable secondary sort; id breaks created_at ties so rows that tie on every
-	// other key keep one order between page reads (#1311)
-	idQ = idQ.OrderExpr("ug.created_at DESC, ug.id DESC").
+	idQ = fb.Apply(idQ).
+		OrderExpr(order.OrderBy()).
 		Offset(offset).
 		Limit(int64(perPage))
 
