@@ -3,7 +3,6 @@ package notify
 import (
 	"context"
 	"errors"
-	"github.com/drzero42/nexorious/internal/notify/notifytest"
 	"testing"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/drzero42/nexorious/internal/crypto"
+	"github.com/drzero42/nexorious/internal/notify/notifytest"
 )
 
 func insertWorkerUser(t *testing.T, username string, admin bool) string {
