@@ -6,7 +6,7 @@
  * only the queries on screen, the rest refetch when next shown.
  *
  * - Library changed: a Game or a Copy was added, changed or removed.
- * - Decision changed: a Rematch, Skip or Unskip of an External game. A Rematch
+ * - Decision changed: a Match, Skip or Unskip of an External game. A Match
  *   and an Unskip write the Library in the request (ADR 0002), so they are also
  *   Library changed.
  * - Job ended: an ended Import, Sync or metadata refresh is also Library
@@ -44,9 +44,9 @@ export function markLibraryChanged(queryClient: QueryClient) {
   invalidate(queryClient, libraryViews());
 }
 
-export type DecisionChange = 'rematch' | 'skip' | 'unskip';
+export type DecisionChange = 'match' | 'skip' | 'unskip';
 
-/** A Rematch, Skip or Unskip of an External game. */
+/** A Match, Skip or Unskip of an External game. */
 export function markDecisionChanged(queryClient: QueryClient, decision: DecisionChange) {
   invalidate(queryClient, decisionViews());
   if (decision !== 'skip') {

@@ -78,7 +78,7 @@ describe('stale-views', () => {
     expect(sorted(stale())).toEqual(sorted(decision));
   });
 
-  it.each(['rematch', 'unskip'] as const)('a %s is also Library changed', (d) => {
+  it.each(['match', 'unskip'] as const)('a %s is also Library changed', (d) => {
     markDecisionChanged(qc, d);
     expect(sorted(stale())).toEqual(sorted([...decision, ...library]));
   });

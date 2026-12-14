@@ -1,7 +1,7 @@
 package tasks_test
 
 // Tests for the library write's locking and the match guards in
-// IGDBMatchWorker (#1338): a rematch that commits while a worker is running
+// IGDBMatchWorker (#1338): a user's Match that commits while a worker is running
 // always wins.
 
 import (
@@ -16,9 +16,9 @@ import (
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
-// rematchInTx locks egIDs FOR UPDATE in a transaction and sets their match to
-// igdbID, as a rematch does, without committing. Call the returned commit.
-func rematchInTx(t *testing.T, igdbID int32, egIDs ...string) (commit func()) {
+// matchInTx locks egIDs FOR UPDATE in a transaction and sets their match to
+// igdbID, as a Match does, without committing. Call the returned commit.
+func matchInTx(t *testing.T, igdbID int32, egIDs ...string) (commit func()) {
 	t.Helper()
 	ctx := context.Background()
 	edEnsureGame(t, igdbID)
@@ -31,7 +31,7 @@ func rematchInTx(t *testing.T, igdbID int32, egIDs ...string) (commit func()) {
 			t.Fatalf("lock: %v", err)
 		}
 		if _, err := tx.NewRaw(`UPDATE external_games SET resolved_igdb_id = ? WHERE id = ?`, igdbID, id).Exec(ctx); err != nil {
-			t.Fatalf("rematch: %v", err)
+			t.Fatalf("match: %v", err)
 		}
 	}
 	done := false
@@ -56,7 +56,7 @@ func runBlocked(t *testing.T, f func() error, release func()) {
 	go func() { errc <- f() }()
 	select {
 	case err := <-errc:
-		t.Fatalf("expected the worker to wait for the rematch's lock; it returned %v", err)
+		t.Fatalf("expected the worker to wait for the Match's lock; it returned %v", err)
 	case <-time.After(300 * time.Millisecond):
 	}
 	release()
@@ -66,24 +66,24 @@ func runBlocked(t *testing.T, f func() error, release func()) {
 			t.Fatalf("worker: %v", err)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("worker did not finish after the rematch committed")
+		t.Fatal("worker did not finish after the Match committed")
 	}
 }
 
-func TestUserGameWorker_WritesTheMatchARematchCommittedMeanwhile(t *testing.T) {
+func TestUserGameWorker_WritesTheMatchAUserCommittedMeanwhile(t *testing.T) {
 	userID := edSetup(t)
 	egID := edInsertGame(t, userID, edGame{extID: "1", available: true, resolved: 100})
 	jobID := edInsertJob(t, userID, "processing", true)
 	itemID := edInsertItem(t, jobID, userID, egID, "pending")
 
-	commit := rematchInTx(t, 200, egID)
+	commit := matchInTx(t, 200, egID)
 	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t), RiverClient: testdb.RiverClient(t, testConnStr)}
 	runBlocked(t, func() error {
 		return w.Work(context.Background(), writeJob(t, tasks.UserGameArgs{JobItemID: itemID}))
 	}, commit)
 
 	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 200); n != 1 {
-		t.Errorf("user games on the rematch's match: want 1, got %d", n)
+		t.Errorf("user games on the user's match: want 1, got %d", n)
 	}
 	if n := countRows(t, `SELECT COUNT(*) FROM user_games WHERE user_id = ? AND game_id = ?`, userID, 100); n != 0 {
 		t.Errorf("user games on the old match: want 0, got %d", n)
@@ -105,7 +105,7 @@ func TestIGDBMatchWorker_PrecedentWaitsForARematchInProgress(t *testing.T) {
 	jobID := edInsertJob(t, userID, "processing", true)
 	itemID := edInsertItem(t, jobID, userID, newID, "pending")
 
-	commit := rematchInTx(t, 200, decidedID)
+	commit := matchInTx(t, 200, decidedID)
 	rc := testdb.RiverClient(t, testConnStr)
 	runBlocked(t, func() error { return edMatch(t, rc, itemID) }, commit)
 
@@ -142,7 +142,7 @@ func setMatch(t *testing.T, egID string, igdbID int32) {
 	}
 }
 
-func TestIGDBMatchWorker_ConfidentMatchAfterRematch_KeepsTheRematch(t *testing.T) {
+func TestIGDBMatchWorker_ConfidentMatchAfterAUserMatch_KeepsTheUsers(t *testing.T) {
 	userID := edSetup(t)
 	egID := edInsertGame(t, userID, edGame{extID: "1", title: "Horizon", available: true})
 	jobID := edInsertJob(t, userID, "processing", true)
@@ -153,14 +153,14 @@ func TestIGDBMatchWorker_ConfidentMatchAfterRematch_KeepsTheRematch(t *testing.T
 		func() { setMatch(t, egID, 200) })
 
 	if _, eg := edGet(t, userID, "1"); eg.Resolved == nil || *eg.Resolved != 200 {
-		t.Errorf("match: want the rematch's 200, got %v", eg.Resolved)
+		t.Errorf("match: want the user's 200, got %v", eg.Resolved)
 	}
 	if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'user_game_write' AND args->>'job_item_id' = ?`, itemID); n != 1 {
 		t.Errorf("user_game_write jobs: want 1, got %d", n)
 	}
 }
 
-func TestIGDBMatchWorker_LowConfidenceAfterRematch_GoesToTheWriteStage(t *testing.T) {
+func TestIGDBMatchWorker_LowConfidenceAfterAUserMatch_GoesToTheWriteStage(t *testing.T) {
 	userID := edSetup(t)
 	egID := edInsertGame(t, userID, edGame{extID: "1", title: "Horizon", available: true})
 	jobID := edInsertJob(t, userID, "processing", true)

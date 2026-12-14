@@ -89,11 +89,11 @@ func TestEditions_Changed(t *testing.T) {
 
 // The orphan rule: a Rematch that would leave a user game with no storefront
 // link needs an orphan action, and then keeps or removes that user game.
-func TestEditions_RematchOrphanRule(t *testing.T) {
-	rematch := func(t *testing.T, userID, id string, igdbID int, action string) error {
+func TestEditions_MatchOrphanRule(t *testing.T) {
+	match := func(t *testing.T, userID, id string, igdbID int, action string) error {
 		t.Helper()
 		return inLockedSet(t, userID, id, func(ctx context.Context, e *Editions) error {
-			_, err := e.Rematch(ctx, RematchRequest{IGDBID: igdbID, OrphanAction: action})
+			_, err := e.Match(ctx, MatchRequest{IGDBID: igdbID, OrphanAction: action})
 			return err
 		})
 	}
@@ -104,7 +104,7 @@ func TestEditions_RematchOrphanRule(t *testing.T) {
 		eg := seedExternalGame(t, userID, extGame{resolved: 100, platforms: true})
 		ug := libraryGame(t, userID, eg)
 
-		err := rematch(t, userID, eg, 200, "")
+		err := match(t, userID, eg, 200, "")
 		if !errors.Is(err, ErrOrphanActionRequired) {
 			t.Fatalf("want ErrOrphanActionRequired, got %v", err)
 		}
@@ -134,8 +134,8 @@ func TestEditions_RematchOrphanRule(t *testing.T) {
 			eg := seedExternalGame(t, userID, extGame{resolved: 100, platforms: true})
 			ug := libraryGame(t, userID, eg)
 
-			if err := rematch(t, userID, eg, 200, tc.action); err != nil {
-				t.Fatalf("rematch: %v", err)
+			if err := match(t, userID, eg, 200, tc.action); err != nil {
+				t.Fatalf("match: %v", err)
 			}
 			if got := userGameExists(t, ug); got != tc.kept {
 				t.Errorf("old user game kept: got %v, want %v", got, tc.kept)
@@ -154,8 +154,8 @@ func TestEditions_RematchOrphanRule(t *testing.T) {
 		eg := seedExternalGame(t, userID, extGame{resolved: 100, platforms: true})
 		ug := libraryGame(t, userID, eg)
 
-		if err := rematch(t, userID, eg, 100, ""); err != nil {
-			t.Fatalf("rematch: %v", err)
+		if err := match(t, userID, eg, 100, ""); err != nil {
+			t.Fatalf("match: %v", err)
 		}
 		if !userGameExists(t, ug) {
 			t.Error("the user game was removed")
@@ -164,7 +164,7 @@ func TestEditions_RematchOrphanRule(t *testing.T) {
 }
 
 // A matched game with no platform rows keeps its match and is not written:
-// no error, so a Rematch or Unskip of it still succeeds.
+// no error, so a Match or Unskip of it still succeeds.
 func TestWriteMatched_NoPlatforms(t *testing.T) {
 	truncateAllTables(t)
 	userID := seedUser(t)
@@ -181,18 +181,18 @@ func TestWriteMatched_NoPlatforms(t *testing.T) {
 
 // An id outside int32 is refused, never wrapped onto another game: 1<<32+100
 // would wrap to 100, which exists.
-func TestEditions_RematchIDOutsideInt32(t *testing.T) {
+func TestEditions_MatchIDOutsideInt32(t *testing.T) {
 	truncateAllTables(t)
 	userID := seedUser(t)
 	seedGame(t, 100, "Horizon")
 	eg := seedExternalGame(t, userID, extGame{platforms: true})
 
 	err := inLockedSet(t, userID, eg, func(ctx context.Context, e *Editions) error {
-		_, err := e.Rematch(ctx, RematchRequest{IGDBID: 1<<32 + 100})
+		_, err := e.Match(ctx, MatchRequest{IGDBID: 1<<32 + 100})
 		return err
 	})
 	if err == nil {
-		t.Fatal("want the rematch refused, got no error")
+		t.Fatal("want the match refused, got no error")
 	}
 	if n := userGameCount(t, userID, 100); n != 0 {
 		t.Errorf("user games of the wrapped id: want 0, got %d", n)

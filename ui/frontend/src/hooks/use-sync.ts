@@ -360,7 +360,7 @@ export function useRetryExternalGame() {
 /**
  * Names the decision on success (stale-views).
  */
-export function useRematchExternalGame() {
+export function useMatchExternalGame() {
   const { t } = useTranslation('sync');
   const queryClient = useQueryClient();
   return useMutation({
@@ -374,14 +374,14 @@ export function useRematchExternalGame() {
       igdbId: number;
       orphanAction?: 'keep' | 'remove';
       onlyThisEdition?: boolean;
-    }) => syncApi.rematchExternalGame(id, igdbId, orphanAction, onlyThisEdition),
+    }) => syncApi.matchExternalGame(id, igdbId, orphanAction, onlyThisEdition),
     onSuccess: () => {
-      markDecisionChanged(queryClient, 'rematch');
+      markDecisionChanged(queryClient, 'match');
     },
     onError: (err: Error) => {
       // The caller asks keep or remove and repeats the request.
       if (syncApi.isOrphanActionRequired(err)) return;
-      toast.error(errorText(err, t('actions.rematchFailed')));
+      toast.error(errorText(err, t('actions.matchFailed')));
     },
   });
 }

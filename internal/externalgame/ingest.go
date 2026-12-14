@@ -133,7 +133,7 @@ func MarkUnavailable(ctx context.Context, db bun.IDB, id string) (bool, error) {
 // search: the External game id takes a same-title game's decision made during
 // the search if there is one (precedent first), otherwise the search's match
 // igdbID. It reports whether it wrote igdbID. The write is guarded so a
-// rematch or Skip that committed during the search wins (#1338). A games row
+// Match or Skip that committed during the search wins (#1338). A games row
 // it creates takes igdbTitle, the IGDB title, not the storefront's (#1455);
 // storefrontTitle is the title the caller read before the search.
 func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdbID int32, igdbTitle string) (bool, error) {
@@ -159,7 +159,7 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 }
 
 // MatchUnderLock reads the match of the External game id and share-locks its
-// row, so a rematch in progress is waited for (#1338). A missing row is not an
+// row, so a Match in progress is waited for (#1338). A missing row is not an
 // error: it has no match (nil).
 func MatchUnderLock(ctx context.Context, tx bun.Tx, id string) (*int32, error) {
 	var resolved *int32

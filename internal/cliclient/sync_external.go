@@ -24,15 +24,15 @@ func onlyThisEditionQuery(onlyThisEdition bool) string {
 	return ""
 }
 
-// RematchExternalGame re-matches an external game and its editions (with
+// MatchExternalGame matches an external game and its editions (with
 // onlyThisEdition, the game id alone) to the given IGDB id. When orphanAction
 // is non-empty it is included in the request body.
-func (c *Client) RematchExternalGame(ctx context.Context, key, id string, igdbID int, orphanAction string, onlyThisEdition bool) error {
+func (c *Client) MatchExternalGame(ctx context.Context, key, id string, igdbID int, orphanAction string, onlyThisEdition bool) error {
 	body := map[string]any{"igdb_id": igdbID}
 	if orphanAction != "" {
 		body["orphan_action"] = orphanAction
 	}
-	return c.doBearer(ctx, http.MethodPost, "/api/sync/external-games/"+url.PathEscape(id)+"/rematch"+onlyThisEditionQuery(onlyThisEdition), key, body, nil)
+	return c.doBearer(ctx, http.MethodPost, "/api/sync/external-games/"+url.PathEscape(id)+"/match"+onlyThisEditionQuery(onlyThisEdition), key, body, nil)
 }
 
 // RetryFailedExternalGames re-enqueues all failed external game items for a storefront.

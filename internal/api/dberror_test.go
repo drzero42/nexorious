@@ -170,7 +170,7 @@ func assertAPIError(t *testing.T, err error, code apierror.Code) {
 	}
 }
 
-// A rematch or skip answers as it is only with an error a handler raised in
+// A Match or Skip answers as it is only with an error a handler raised in
 // its transaction. A module's coded error (one that wraps the module's
 // sentinel) still ends in the handler's own 500, as it did before codes.
 func TestIsHTTPError(t *testing.T) {

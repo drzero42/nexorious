@@ -219,7 +219,7 @@
     "unskipFailed": "Failed to unskip game",
     "retryFailedGamesFailed": "Failed to retry failed games",
     "retryGameFailed": "Failed to retry the game",
-    "rematchFailed": "Failed to rematch game"
+    "matchFailed": "Failed to match game"
   },
   "connection": {
     "title": "{{service}} Connection",

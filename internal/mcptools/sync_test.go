@@ -62,8 +62,8 @@ func TestMCPSyncOnlyThisEdition_SendsTheEditionsID(t *testing.T) {
 		ref  string
 		want string
 	}{
-		{"sync_resolve", syncEditionID, "POST /api/sync/external-games/" + syncEditionID + "/rematch?only_this_edition=true"},
-		{"sync_resolve", syncRepID, "POST /api/sync/external-games/" + syncRepID + "/rematch?only_this_edition=true"},
+		{"sync_resolve", syncEditionID, "POST /api/sync/external-games/" + syncEditionID + "/match?only_this_edition=true"},
+		{"sync_resolve", syncRepID, "POST /api/sync/external-games/" + syncRepID + "/match?only_this_edition=true"},
 		{"sync_skip", syncEditionID, "POST /api/sync/ignored/" + syncEditionID + "?only_this_edition=true"},
 	}
 	for _, tc := range cases {
@@ -145,7 +145,7 @@ func TestMCPSyncResolve_Title_ActsOnTheSet(t *testing.T) {
 	if err != nil || res.IsError {
 		t.Fatalf("err=%v res=%+v", err, res)
 	}
-	want := "POST /api/sync/external-games/" + syncRepID + "/rematch?"
+	want := "POST /api/sync/external-games/" + syncRepID + "/match?"
 	if len(reqs) != 1 || reqs[0] != want {
 		t.Fatalf("requests = %q, want [%q]", reqs, want)
 	}

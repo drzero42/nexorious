@@ -481,7 +481,7 @@ match is wrong. The game and its other editions are written to the library
 at once. The server refuses while a sync is still working on the game;
 run it again once the sync is done.
 
-With --only-this-edition only the edition the ref names is rematched; the
+With --only-this-edition only the edition the ref names is matched; the
 other editions keep their match and their library game. Give an edition's
 id, or a title with one edition; for any other title nexctl lists the
 editions to choose from (id, storefront id, platforms). This takes two
@@ -514,7 +514,7 @@ puts them together again.`,
 			if err != nil {
 				return err
 			}
-			if err := c.RematchExternalGame(cmd.Context(), p.Key, eg.ID, igdbID, orphanAction, only); err != nil {
+			if err := c.MatchExternalGame(cmd.Context(), p.Key, eg.ID, igdbID, orphanAction, only); err != nil {
 				return fmt.Errorf("resolve failed: %w", err)
 			}
 			fmt.Fprintf(out, "resolved %s -> igdb %d\n", eg.Title, igdbID)
@@ -523,7 +523,7 @@ puts them together again.`,
 	}
 	cmd.Flags().Int("igdb-id", 0, "IGDB game id to match to (required)")
 	cmd.Flags().String("orphan-action", "", "keep or remove: what to do with a library game the rematch would leave with no storefront link")
-	cmd.Flags().Bool("only-this-edition", false, "rematch only the edition the ref names, not its other editions")
+	cmd.Flags().Bool("only-this-edition", false, "match only the edition the ref names, not its other editions")
 	return cmd
 }
 
@@ -643,21 +643,21 @@ func newSyncReviewCmd() *cobra.Command {
 			review{
 				search: searchIGDB(ctx, c, p.Key),
 				match: func(it *reviewItem, igdbID int) error {
-					return c.RematchExternalGame(ctx, p.Key, it.id, igdbID, "", false)
+					return c.MatchExternalGame(ctx, p.Key, it.id, igdbID, "", false)
 				},
 				skip:        func(it *reviewItem) error { return c.SkipExternalGame(ctx, p.Key, it.id, false) },
 				matchedVerb: "matched",
-				matchFailed: func(err error) string { return fmt.Sprintf("match error: %v%s", err, rematchErrHint(err)) },
+				matchFailed: func(err error) string { return fmt.Sprintf("match error: %v%s", err, matchErrHint(err)) },
 			}.run(cmd.InOrStdin(), out, pending)
 			return nil
 		},
 	}
 }
 
-// rematchErrHint returns the orphan-action hint for the server's orphan 409
-// only; any other rematch error (e.g. "a sync is still working on this game")
+// matchErrHint returns the orphan-action hint for the server's orphan 409
+// only; any other match error (e.g. "a sync is still working on this game")
 // gets none.
-func rematchErrHint(err error) string {
+func matchErrHint(err error) string {
 	var he *cliclient.HTTPError
 	if errors.As(err, &he) && strings.HasPrefix(he.Message, "orphan_action required") {
 		return " (use 'sync resolve --orphan-action' to handle this)"

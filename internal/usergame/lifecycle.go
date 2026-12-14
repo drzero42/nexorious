@@ -42,7 +42,7 @@ func Delete(ctx context.Context, db bun.IDB, p DeleteParams) error {
 // external game, scoped to the caller's user_id. A single external game can
 // back several platform rows (e.g. Steam Windows + Linux). Removing zero rows
 // is not an error. Accepts bun.IDB so a caller can run it inside its own
-// transaction (sync rematch, #1253).
+// transaction (sync Match, #1253).
 func UnlinkExternalGame(ctx context.Context, db bun.IDB, userID, externalGameID string) error {
 	_, err := db.NewDelete().
 		TableExpr("user_game_platforms").

@@ -294,8 +294,8 @@ describe('ExternalGamesSection', () => {
     expect(screen.queryByText(/ID 33/)).not.toBeInTheDocument();
   });
 
-  it('rematches one edition with the option, and asks keep or remove on the orphan 409', async () => {
-    const rematches: string[] = [];
+  it('matches one edition with the option, and asks keep or remove on the orphan 409', async () => {
+    const matches: string[] = [];
     const searchedFor: string[] = [];
     server.use(
       http.get(`${API_URL}/sync/steam/external-games`, () =>
@@ -316,10 +316,10 @@ describe('ExternalGamesSection', () => {
           games: [{ igdb_id: 99, title: 'Spider-Man 2', platforms: [] }],
         });
       }),
-      http.post(`${API_URL}/sync/external-games/:id/rematch`, async ({ request, params }) => {
+      http.post(`${API_URL}/sync/external-games/:id/match`, async ({ request, params }) => {
         const url = new URL(request.url);
         const body = (await request.json()) as { orphan_action: string };
-        rematches.push(`${params.id as string}${url.search} ${body.orphan_action}`);
+        matches.push(`${params.id as string}${url.search} ${body.orphan_action}`);
         if (body.orphan_action === '') {
           return HttpResponse.json(
             { message: 'orphan_action required: game would lose its only storefront link' },
@@ -341,7 +341,7 @@ describe('ExternalGamesSection', () => {
     expect(searchedFor.at(-1)).toBe('eg-ed');
 
     // Sent without orphan_action: the entry's orphan fields are for the set.
-    await waitFor(() => expect(rematches).toEqual(['eg-ed?only_this_edition=true ']));
+    await waitFor(() => expect(matches).toEqual(['eg-ed?only_this_edition=true ']));
     const question = await screen.findByRole('alertdialog');
     // The question names the edition, the library game left without copies
     // and the game matched instead.
@@ -355,7 +355,7 @@ describe('ExternalGamesSection', () => {
       within(question).getByRole('button', { name: 'Keep it, without copies' }),
     );
     await waitFor(() =>
-      expect(rematches).toEqual([
+      expect(matches).toEqual([
         'eg-ed?only_this_edition=true ',
         'eg-ed?only_this_edition=true keep',
       ]),
@@ -367,8 +367,8 @@ describe('ExternalGamesSection', () => {
   it.each([
     { name: 'onto the game already matched, asks nothing', orphan: false, want: [' '] },
     { name: 'the server asks, opens keep or remove', orphan: true, want: [' ', ' remove'] },
-  ])('rematches all editions $name', async ({ orphan, want }) => {
-    const rematches: string[] = [];
+  ])('matches all editions $name', async ({ orphan, want }) => {
+    const matches: string[] = [];
     server.use(
       http.get(`${API_URL}/sync/steam/external-games`, () =>
         HttpResponse.json([
@@ -386,10 +386,10 @@ describe('ExternalGamesSection', () => {
       http.post(`${API_URL}/games/search/igdb`, () =>
         HttpResponse.json({ games: [{ igdb_id: 7, title: 'Solo Again', platforms: [] }] }),
       ),
-      http.post(`${API_URL}/sync/external-games/:id/rematch`, async ({ request }) => {
+      http.post(`${API_URL}/sync/external-games/:id/match`, async ({ request }) => {
         const url = new URL(request.url);
         const body = (await request.json()) as { orphan_action: string };
-        rematches.push(`${url.search} ${body.orphan_action}`);
+        matches.push(`${url.search} ${body.orphan_action}`);
         if (orphan && body.orphan_action === '') {
           return HttpResponse.json(
             { message: 'orphan_action required: game would lose its only storefront link' },
@@ -405,7 +405,7 @@ describe('ExternalGamesSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Change Match' }));
     await userEvent.click(await within(await screen.findByRole('dialog')).findByText('Solo Again'));
 
-    await waitFor(() => expect(rematches).toEqual([' ']));
+    await waitFor(() => expect(matches).toEqual([' ']));
     if (orphan) {
       const question = await screen.findByRole('alertdialog');
       expect(within(question).getByText('Keep Solo IGDB in your library?')).toBeInTheDocument();
@@ -418,7 +418,7 @@ describe('ExternalGamesSection', () => {
     } else {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     }
-    await waitFor(() => expect(rematches).toEqual(want));
+    await waitFor(() => expect(matches).toEqual(want));
   });
 
   it('offers no edition choice when matching an entry of one edition', async () => {

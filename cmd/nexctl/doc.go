@@ -60,7 +60,7 @@
 // clientops.ResolveStorefront; there is no hardcoded list. `sync connect` builds a
 // per-storefront credential body, prompting for secrets without echo.
 //
-// `sync review` is the External game match review (rematch/skip) and runs only
+// `sync review` is the External game match review (match/skip) and runs only
 // on a TTY; off a TTY use `sync resolve` / `sync skip`. With
 // --only-this-edition, resolve and skip decide one edition alone (#1452): the
 // request goes to the edition's id (from the list entry's editions), never the

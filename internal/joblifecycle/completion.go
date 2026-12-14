@@ -16,7 +16,7 @@ import (
 
 // evaluate applies the completion rule (docs/job-lifecycle.md, "Completion")
 // to a locked, active Job whose dispatch is done. userAction is true for
-// Resolve, Skip, Retry and rematch, which do not queue the awaiting-review
+// Resolve, Skip, Retry and Match, which do not queue the awaiting-review
 // effect again.
 func (m *Module) evaluate(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, userAction bool) error {
 	if !job.DispatchComplete || job.Status != models.JobStatusProcessing {

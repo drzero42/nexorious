@@ -1,6 +1,6 @@
 package api_test
 
-// Rematch and unskip write the library directly (#1338, ADR 0002).
+// Match and Unskip write the library directly (#1338, ADR 0002).
 
 import (
 	"context"
@@ -123,13 +123,13 @@ func (f *rmFixture) link(ugID string, igdbID int, egID, platform string) {
 		VALUES (?, ?, ?, ?, ?, true, true, now(), now())`, ugID+"-"+platform, ugID, eg, platform, rmStore)
 }
 
-func (f *rmFixture) rematch(id string, igdbID int, orphan string) *httptest.ResponseRecorder {
+func (f *rmFixture) postMatch(id string, igdbID int, orphan string) *httptest.ResponseRecorder {
 	f.t.Helper()
 	body := map[string]any{"igdb_id": igdbID}
 	if orphan != "" {
 		body["orphan_action"] = orphan
 	}
-	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/external-games/"+id+"/rematch", f.token, body)
+	return sessionRequest(f.t, f.e, http.MethodPost, "/api/sync/external-games/"+id+"/match", f.token, body)
 }
 
 func (f *rmFixture) unskip(id string) *httptest.ResponseRecorder {
@@ -158,9 +158,9 @@ func (f *rmFixture) workerJobs() int {
 	return f.count(`SELECT COUNT(*) FROM river_job WHERE kind IN ('user_game_write', 'igdb_match')`)
 }
 
-// ── Rematch ───────────────────────────────────────────────────────────────────
+// ── Match ─────────────────────────────────────────────────────────────────────
 
-func TestRematch_EndedSync_WritesLibraryAndLeavesTheItem(t *testing.T) {
+func TestMatch_EndedSync_WritesLibraryAndLeavesTheItem(t *testing.T) {
 	f := newRM(t, "rm-ended")
 	f.game("eg", 100, false, "playstation-4")
 	f.link("ug-old", 100, "eg", "playstation-4")
@@ -168,7 +168,7 @@ func TestRematch_EndedSync_WritesLibraryAndLeavesTheItem(t *testing.T) {
 	f.job("job", "completed")
 	f.item("ji", "job", "eg", "completed", time.Hour)
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	if n := f.onGame("eg", 200); n != 1 {
 		t.Errorf("links on the new match: want 1, got %d", n)
@@ -193,13 +193,13 @@ func TestRematch_EndedSync_WritesLibraryAndLeavesTheItem(t *testing.T) {
 	}
 }
 
-func TestRematch_PendingReview_CompletesItemAndJob(t *testing.T) {
+func TestMatch_PendingReview_CompletesItemAndJob(t *testing.T) {
 	f := newRM(t, "rm-review")
 	f.game("eg", 0, false, "playstation-4")
 	f.job("job", "processing")
 	f.item("ji", "job", "eg", "pending_review", 0)
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	if s := f.itemStatus("ji"); s != "completed" {
 		t.Errorf("item: want completed, got %s", s)
@@ -215,13 +215,13 @@ func TestRematch_PendingReview_CompletesItemAndJob(t *testing.T) {
 	}
 }
 
-func TestRematch_PendingReview_NoPlatformRows_CompletesItemWithoutChange(t *testing.T) {
+func TestMatch_PendingReview_NoPlatformRows_CompletesItemWithoutChange(t *testing.T) {
 	f := newRM(t, "rm-noplat")
 	f.game("eg", 0, false, "")
 	f.job("job", "processing")
 	f.item("ji", "job", "eg", "pending_review", 0)
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	if s := f.itemStatus("ji"); s != "completed" {
 		t.Errorf("item: want completed, got %s", s)
@@ -234,28 +234,28 @@ func TestRematch_PendingReview_NoPlatformRows_CompletesItemWithoutChange(t *test
 	}
 }
 
-// Rematch is refused only while the game's own item is pending: the sync is
+// Match is refused only while the game's own item is pending: the sync is
 // not done with it. Another edition's open item does not refuse it.
-func TestRematch_RefusedWhileTheGamesOwnItemIsPending(t *testing.T) {
+func TestMatch_RefusedWhileTheGamesOwnItemIsPending(t *testing.T) {
 	f := newRM(t, "rm-409")
 	f.game("eg", 100, false, "playstation-4")
 	job := newSyncJob(t, newTestLifecycle(t), f.userID, rmStore)
 	job.add(t, f.userID, "eg")
 
-	rec := f.rematch("eg", 200, "")
+	rec := f.postMatch("eg", 200, "")
 	wantCode(t, rec, http.StatusConflict)
 	if want := `"a sync is still working on this game"`; !strings.Contains(rec.Body.String(), want) {
 		t.Errorf("body: want %s, got %s", want, rec.Body.String())
 	}
 	if n := f.count(`SELECT COUNT(*) FROM external_games WHERE resolved_igdb_id = 200`); n != 0 {
-		t.Errorf("rematch changed the match of %d games", n)
+		t.Errorf("refused match changed the match of %d games", n)
 	}
 }
 
-// Another edition's igdb_match still queued when the game is rematched: that
-// item completes with the rematch and its River job is cancelled, so the
+// Another edition's igdb_match still queued when the game is matched: that
+// item completes with the Match and its River job is cancelled, so the
 // worker writes nothing.
-func TestRematch_EditionWorkQueued_CompletesItAndCancelsItsRiverJob(t *testing.T) {
+func TestMatch_EditionWorkQueued_CompletesItAndCancelsItsRiverJob(t *testing.T) {
 	f := newRM(t, "rm-edition-queued")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
@@ -269,7 +269,7 @@ func TestRematch_EditionWorkQueued_CompletesItAndCancelsItsRiverJob(t *testing.T
 	}
 	otherOwner := itemOwnerID(t, otherItem)
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	for _, id := range []string{ownItem, otherItem} {
 		if s := f.itemStatus(id); s != "completed" {
@@ -296,9 +296,9 @@ func TestRematch_EditionWorkQueued_CompletesItAndCancelsItsRiverJob(t *testing.T
 }
 
 // Two editions in review are one entry and count once on the badge; one
-// Rematch completes both items and the Job and writes both onto one library
+// Match completes both items and the Job and writes both onto one library
 // game, with one 'added' row.
-func TestRematch_TwoEditionsInReview_OneEntryOneRematch(t *testing.T) {
+func TestMatch_TwoEditionsInReview_OneEntryOneMatch(t *testing.T) {
 	f := newRM(t, "rm-two-review")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
@@ -313,7 +313,7 @@ func TestRematch_TwoEditionsInReview_OneEntryOneRematch(t *testing.T) {
 		t.Errorf("badge: want 1, got %d", n)
 	}
 
-	wantCode(t, f.rematch("ed", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("ed", 200, ""), http.StatusNoContent)
 
 	for _, id := range []string{"ji", "ji-ed"} {
 		if s := f.itemStatus(id); s != "completed" {
@@ -334,13 +334,13 @@ func TestRematch_TwoEditionsInReview_OneEntryOneRematch(t *testing.T) {
 		t.Errorf("job: want completed, got %s", s)
 	}
 	if n := f.badge(); n != 0 {
-		t.Errorf("badge after the rematch: want 0, got %d", n)
+		t.Errorf("badge after the match: want 0, got %d", n)
 	}
 }
 
 // The given game has no open item (none, or a failed one); another edition's
-// pending item is completed by the Rematch.
-func TestRematch_OtherEditionsPendingItem_IsCompleted(t *testing.T) {
+// pending item is completed by the Match.
+func TestMatch_OtherEditionsPendingItem_IsCompleted(t *testing.T) {
 	for _, ownItem := range []string{"", "failed"} {
 		t.Run("own item="+ownItem, func(t *testing.T) {
 			f := newRM(t, "rm-other-pending")
@@ -352,7 +352,7 @@ func TestRematch_OtherEditionsPendingItem_IsCompleted(t *testing.T) {
 			}
 			f.item("ji-ed", "job", "ed", "pending", 0)
 
-			wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+			wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 			if s := f.itemStatus("ji-ed"); s != "completed" {
 				t.Errorf("the other edition's item: want completed, got %s", s)
@@ -367,7 +367,7 @@ func TestRematch_OtherEditionsPendingItem_IsCompleted(t *testing.T) {
 	}
 }
 
-func TestRematch_CompletesReviewItemInAnOlderReopenedJob(t *testing.T) {
+func TestMatch_CompletesReviewItemInAnOlderReopenedJob(t *testing.T) {
 	f := newRM(t, "rm-reopened")
 	f.game("eg", 0, false, "playstation-4")
 	f.job("old", "processing") // reopened by retry
@@ -375,7 +375,7 @@ func TestRematch_CompletesReviewItemInAnOlderReopenedJob(t *testing.T) {
 	f.job("new", "completed")
 	f.item("ji-new", "new", "eg", "failed", time.Hour)
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	if s := f.itemStatus("ji-old"); s != "completed" {
 		t.Errorf("old job's review item: want completed, got %s", s)
@@ -385,7 +385,7 @@ func TestRematch_CompletesReviewItemInAnOlderReopenedJob(t *testing.T) {
 	}
 }
 
-func TestRematch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
+func TestMatch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
 	f := newRM(t, "rm-skip-race")
 	f.game("eg", 0, false, "playstation-4")
 	f.job("job", "processing")
@@ -393,7 +393,7 @@ func TestRematch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
 	ctx := context.Background()
 
 	// A Skip holds the Job row, as the module does, and marks the item
-	// skipped while the rematch runs.
+	// skipped while the Match runs.
 	tx, err := testDB.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatalf("begin: %v", err)
@@ -402,7 +402,7 @@ func TestRematch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
 		t.Fatalf("lock job: %v", err)
 	}
 	done := make(chan *httptest.ResponseRecorder, 1)
-	go func() { done <- f.rematch("eg", 200, "") }()
+	go func() { done <- f.postMatch("eg", 200, "") }()
 	time.Sleep(300 * time.Millisecond)
 	if _, err := tx.ExecContext(ctx, `UPDATE job_items SET status = 'skipped' WHERE id = 'ji'`); err != nil {
 		t.Fatalf("skip: %v", err)
@@ -420,7 +420,7 @@ func TestRematch_RacingASkip_DoesNotCompleteTheSkippedItem(t *testing.T) {
 	}
 }
 
-func TestRematch_MovesEveryEditionsLinks(t *testing.T) {
+func TestMatch_MovesEveryEditionsLinks(t *testing.T) {
 	f := newRM(t, "rm-move")
 	f.game("eg", 100, false, "playstation-4")
 	f.game("ed", 100, false, "playstation-5")
@@ -429,12 +429,12 @@ func TestRematch_MovesEveryEditionsLinks(t *testing.T) {
 
 	// The other edition's link is the game's only other link: that is no
 	// other link.
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusConflict)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusConflict)
 	if n := f.onGame("ed", 100); n != 1 {
 		t.Fatal("refused rematch changed the links")
 	}
 
-	wantCode(t, f.rematch("eg", 200, "keep"), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, "keep"), http.StatusNoContent)
 	if n := f.onGame("ed", 100); n != 0 {
 		t.Errorf("edition links left on the old game: %d", n)
 	}
@@ -448,14 +448,14 @@ func TestRematch_MovesEveryEditionsLinks(t *testing.T) {
 
 // Editions whose links sit on two library games (an edition's link left on a
 // game it is no longer matched to): the orphan action applies to each.
-func TestRematch_EditionsOnTwoUserGames_AppliesTheActionToEach(t *testing.T) {
+func TestMatch_EditionsOnTwoUserGames_AppliesTheActionToEach(t *testing.T) {
 	f := newRM(t, "rm-split")
 	f.game("eg", 100, false, "playstation-4")
 	f.game("ed", 100, false, "playstation-5")
 	f.link("ug-a", 100, "eg", "playstation-4")
 	f.link("ug-b", 101, "ed", "playstation-5")
 
-	wantCode(t, f.rematch("eg", 200, "remove"), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, "remove"), http.StatusNoContent)
 
 	if n := f.count(`SELECT COUNT(*) FROM user_games WHERE id IN ('ug-a', 'ug-b')`); n != 0 {
 		t.Errorf("orphaned user games left: %d", n)
@@ -465,12 +465,12 @@ func TestRematch_EditionsOnTwoUserGames_AppliesTheActionToEach(t *testing.T) {
 	}
 }
 
-func TestRematch_ToTheCurrentGameWithRemove_KeepsTheUserGame(t *testing.T) {
+func TestMatch_ToTheCurrentGameWithRemove_KeepsTheUserGame(t *testing.T) {
 	f := newRM(t, "rm-same")
 	f.game("eg", 100, false, "playstation-4")
 	f.link("ug", 100, "eg", "playstation-4")
 
-	wantCode(t, f.rematch("eg", 100, "remove"), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 100, "remove"), http.StatusNoContent)
 
 	if s := f.str(`SELECT COALESCE(play_status, '') FROM user_games WHERE id = 'ug'`); s != "completed" {
 		t.Errorf("user game play status: want completed (kept), got %q", s)
@@ -480,21 +480,21 @@ func TestRematch_ToTheCurrentGameWithRemove_KeepsTheUserGame(t *testing.T) {
 	}
 }
 
-func TestRematch_SkippedEditions_AreUnskippedAndMatched(t *testing.T) {
+func TestMatch_SkippedEditions_AreUnskippedAndMatched(t *testing.T) {
 	f := newRM(t, "rm-skipped")
 	f.game("eg", 0, true, "playstation-4")
 	f.game("ed", 0, true, "playstation-5")
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	if n := f.count(`SELECT COUNT(*) FROM external_games WHERE id IN ('eg', 'ed') AND NOT is_skipped AND resolved_igdb_id = 200`); n != 2 {
 		t.Errorf("unskipped and matched editions: want 2, got %d", n)
 	}
 }
 
-// Rematch, Skip and Unskip through any edition's id act on the whole set; no
+// Match, Skip and Unskip through any edition's id act on the whole set; no
 // edition is refused for being younger.
-func TestRematchSkipUnskip_ThroughAnyEdition_ActOnTheSet(t *testing.T) {
+func TestMatchSkipUnskip_ThroughAnyEdition_ActOnTheSet(t *testing.T) {
 	f := newRM(t, "rm-any-edition")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
@@ -508,9 +508,9 @@ func TestRematchSkipUnskip_ThroughAnyEdition_ActOnTheSet(t *testing.T) {
 	if n := f.count(set + `NOT is_skipped`); n != 2 {
 		t.Errorf("unskipped editions: want 2, got %d", n)
 	}
-	wantCode(t, f.rematch("ed", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("ed", 200, ""), http.StatusNoContent)
 	if n := f.count(set + `resolved_igdb_id = 200`); n != 2 {
-		t.Errorf("rematched editions: want 2, got %d", n)
+		t.Errorf("matched editions: want 2, got %d", n)
 	}
 }
 
@@ -536,21 +536,21 @@ func TestSkip_EditionWithItsOwnPendingItem_SkipsThatItem(t *testing.T) {
 	}
 }
 
-// A same-title game on another match is not an edition: a Rematch leaves it
+// A same-title game on another match is not an edition: a Match leaves it
 // alone.
-func TestRematch_LeavesASameTitleGameOnAnotherMatchAlone(t *testing.T) {
+func TestMatch_LeavesASameTitleGameOnAnotherMatchAlone(t *testing.T) {
 	f := newRM(t, "rm-other-match")
 	f.game("eg", 100, false, "playstation-4")
 	f.game("other", 300, false, "playstation-5")
 
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	if s := f.str(`SELECT resolved_igdb_id::text FROM external_games WHERE id = 'other'`); s != "300" {
 		t.Errorf("other game's match: want 300, got %s", s)
 	}
 }
 
-func TestRematch_RollsBackOnMidSequenceFailure(t *testing.T) {
+func TestMatch_RollsBackOnMidSequenceFailure(t *testing.T) {
 	f := newRM(t, "rm-rollback")
 	f.game("eg", 100, false, "playstation-4")
 	f.game("ed", 100, false, "playstation-5")
@@ -561,24 +561,24 @@ func TestRematch_RollsBackOnMidSequenceFailure(t *testing.T) {
 
 	// Fail the other edition's library write, after everything else has been done.
 	f.exec(`
-		CREATE OR REPLACE FUNCTION test_fail_rematch_edition() RETURNS trigger AS $$
+		CREATE OR REPLACE FUNCTION test_fail_match_edition() RETURNS trigger AS $$
 		BEGIN
 			IF NEW.external_game_id = 'ed' THEN
 				RAISE EXCEPTION 'injected failure';
 			END IF;
 			RETURN NEW;
 		END $$ LANGUAGE plpgsql;
-		CREATE TRIGGER test_fail_rematch_edition BEFORE INSERT ON user_game_platforms
-			FOR EACH ROW EXECUTE FUNCTION test_fail_rematch_edition();`)
+		CREATE TRIGGER test_fail_match_edition BEFORE INSERT ON user_game_platforms
+			FOR EACH ROW EXECUTE FUNCTION test_fail_match_edition();`)
 	t.Cleanup(func() {
 		if _, err := testDB.ExecContext(context.Background(), `
-			DROP TRIGGER IF EXISTS test_fail_rematch_edition ON user_game_platforms;
-			DROP FUNCTION IF EXISTS test_fail_rematch_edition();`); err != nil {
+			DROP TRIGGER IF EXISTS test_fail_match_edition ON user_game_platforms;
+			DROP FUNCTION IF EXISTS test_fail_match_edition();`); err != nil {
 			t.Errorf("drop failure trigger: %v", err)
 		}
 	})
 
-	wantCode(t, f.rematch("eg", 200, "remove"), http.StatusInternalServerError)
+	wantCode(t, f.postMatch("eg", 200, "remove"), http.StatusInternalServerError)
 
 	if n := f.count(`SELECT COUNT(*) FROM user_games WHERE id = 'ug'`); n != 1 {
 		t.Error("user game removed despite rollback")
@@ -594,11 +594,11 @@ func TestRematch_RollsBackOnMidSequenceFailure(t *testing.T) {
 	}
 }
 
-// A user_game_write for one edition and a rematch through another both lock
-// the Job row first, then the editions, so they never deadlock: the rematch
+// A user_game_write for one edition and a Match through another both lock
+// the Job row first, then the editions, so they never deadlock: the Match
 // answers 204, the worker returns without an error, and the edition's item
 // ends completed whichever went first.
-func TestRematch_ConcurrentEditionWrite_NoDeadlock(t *testing.T) {
+func TestMatch_ConcurrentEditionWrite_NoDeadlock(t *testing.T) {
 	for range 5 {
 		f := newRM(t, "rm-deadlock")
 		f.game("eg", 100, false, "playstation-4")
@@ -623,7 +623,7 @@ func TestRematch_ConcurrentEditionWrite_NoDeadlock(t *testing.T) {
 				Args:   tasks.UserGameArgs{JobItemID: editionItem},
 			})
 		}()
-		go func() { defer wg.Done(); rec = f.rematch("eg", 200, "keep") }()
+		go func() { defer wg.Done(); rec = f.postMatch("eg", 200, "keep") }()
 		wg.Wait()
 		if werr != nil {
 			t.Fatalf("worker: %v", werr)
@@ -851,14 +851,14 @@ func TestListExternalGames_StatusComesFromTheNewestItem(t *testing.T) {
 	}
 }
 
-func TestListExternalGames_RematchSupersedesOldItems(t *testing.T) {
+func TestListExternalGames_MatchSupersedesOldItems(t *testing.T) {
 	t.Run("newest item failed", func(t *testing.T) {
-		f := newRM(t, "list-rematch-failed")
+		f := newRM(t, "list-match-failed")
 		f.game("eg", 0, false, "playstation-4")
 		f.job("j1", "completed")
 		f.item("i1", "j1", "eg", "failed", time.Hour)
 
-		wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+		wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 		g := f.list()["eg"]
 		if g.SyncStatus != "matched" || g.FailedJobItemID != nil {
@@ -866,12 +866,12 @@ func TestListExternalGames_RematchSupersedesOldItems(t *testing.T) {
 		}
 	})
 	t.Run("in review in a cancelled job", func(t *testing.T) {
-		f := newRM(t, "list-rematch-cancelled")
+		f := newRM(t, "list-match-cancelled")
 		f.game("eg", 0, false, "playstation-4")
 		f.job("j1", "cancelled")
 		f.item("i1", "j1", "eg", "pending_review", time.Hour)
 
-		wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+		wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 		if s := f.status("eg"); s != "matched" {
 			t.Errorf("sync_status: want matched, got %s", s)
@@ -1107,7 +1107,7 @@ func TestEditions_ListBadgeAndLockAgree(t *testing.T) {
 
 // Two Rematches at once through different editions' ids do not deadlock and
 // end on one match.
-func TestRematch_TwoAtOnceThroughDifferentEditions_EndOnOneMatch(t *testing.T) {
+func TestMatch_TwoAtOnceThroughDifferentEditions_EndOnOneMatch(t *testing.T) {
 	for range 10 {
 		f := newRM(t, "rm-two-at-once")
 		f.game("eg", 100, false, "playstation-4")
@@ -1118,12 +1118,12 @@ func TestRematch_TwoAtOnceThroughDifferentEditions_EndOnOneMatch(t *testing.T) {
 		var wg sync.WaitGroup
 		recs := make([]*httptest.ResponseRecorder, 2)
 		wg.Add(2)
-		go func() { defer wg.Done(); recs[0] = f.rematch("eg", 200, "keep") }()
-		go func() { defer wg.Done(); recs[1] = f.rematch("ed", 300, "keep") }()
+		go func() { defer wg.Done(); recs[0] = f.postMatch("eg", 200, "keep") }()
+		go func() { defer wg.Done(); recs[1] = f.postMatch("ed", 300, "keep") }()
 		wg.Wait()
 		for _, rec := range recs {
 			if rec.Code != http.StatusNoContent && rec.Code != http.StatusConflict {
-				t.Fatalf("rematch: %d %s", rec.Code, rec.Body.String())
+				t.Fatalf("match: %d %s", rec.Code, rec.Body.String())
 			}
 		}
 		if n := f.count(`SELECT COUNT(DISTINCT resolved_igdb_id) FROM external_games WHERE id IN ('eg', 'ed')`); n != 1 {
@@ -1171,10 +1171,10 @@ func takePrecedentInTx(t *testing.T, egID string) (commit func()) {
 	}
 }
 
-// A Rematch or an Unskip of a game while a match worker takes precedent from
+// A Match or an Unskip of a game while a match worker takes precedent from
 // it: the new edition ends on the same match and skip as the rest of the set,
 // in either order.
-func TestRematchUnskip_RacingAPrecedentTake_NewEditionFollowsTheSet(t *testing.T) {
+func TestMatchUnskip_RacingAPrecedentTake_NewEditionFollowsTheSet(t *testing.T) {
 	type op struct {
 		name    string
 		skipped bool
@@ -1182,7 +1182,7 @@ func TestRematchUnskip_RacingAPrecedentTake_NewEditionFollowsTheSet(t *testing.T
 		want    string // the match and skip every edition must end on
 	}
 	ops := []op{
-		{"rematch", false, func(f *rmFixture) *httptest.ResponseRecorder { return f.rematch("eg", 200, "keep") }, "200 false"},
+		{"match", false, func(f *rmFixture) *httptest.ResponseRecorder { return f.postMatch("eg", 200, "keep") }, "200 false"},
 		{"unskip", true, func(f *rmFixture) *httptest.ResponseRecorder { return f.unskip("eg") }, "100 false"},
 	}
 	for _, o := range ops {
@@ -1225,7 +1225,7 @@ func TestRematchUnskip_RacingAPrecedentTake_NewEditionFollowsTheSet(t *testing.T
 // state, then blocks on an edition another transaction holds; that
 // transaction moves the game to another match and commits, so the try locks a
 // set without the game and starts again.
-func TestRematch_EditionsChangeUnderEveryTry_Answers409(t *testing.T) {
+func TestMatch_EditionsChangeUnderEveryTry_Answers409(t *testing.T) {
 	f := newRM(t, "rm-editions-changed")
 	f.game("e1", 0, false, "")   // an edition of g as it is now
 	f.game("e2", 101, false, "") // of g once it is on 101
@@ -1253,7 +1253,7 @@ func TestRematch_EditionsChangeUnderEveryTry_Answers409(t *testing.T) {
 	}
 
 	done := make(chan *httptest.ResponseRecorder, 1)
-	go func() { done <- f.rematch("g", 200, "") }()
+	go func() { done <- f.postMatch("g", 200, "") }()
 
 	for i, tx := range holders {
 		waitForBlockedBy(t, pids[i])
@@ -1272,7 +1272,7 @@ func TestRematch_EditionsChangeUnderEveryTry_Answers409(t *testing.T) {
 	}
 	got := f.str(`SELECT string_agg(id || '=' || coalesce(resolved_igdb_id::text, '-'), ' ' ORDER BY id) FROM external_games`)
 	if want := "e1=- e2=101 e3=102 g=103"; got != want {
-		t.Errorf("games = %s, want %s (nothing written by the refused rematch)", got, want)
+		t.Errorf("games = %s, want %s (nothing written by the refused match)", got, want)
 	}
 }
 
@@ -1296,7 +1296,7 @@ func waitForBlockedBy(t *testing.T, pid int) {
 
 // A title with quotes, a backslash, a placeholder character and non-ASCII
 // text survives the editions lock's read of the game's state and its binding
-// back into the lock: Skip and Rematch act on both editions, and not on a game
+// back into the lock: Skip and Match act on both editions, and not on a game
 // whose title differs only by a trailing space.
 func TestEditions_TitleWithQuotesAndSymbols_LockFindsTheSet(t *testing.T) {
 	f := newRM(t, "rm-odd-title")
@@ -1310,7 +1310,7 @@ func TestEditions_TitleWithQuotesAndSymbols_LockFindsTheSet(t *testing.T) {
 		t.Errorf("listed entries = %d, want 2 (the set, and the other title)", n)
 	}
 	wantCode(t, f.skip("ed"), http.StatusNoContent)
-	wantCode(t, f.rematch("eg", 200, ""), http.StatusNoContent)
+	wantCode(t, f.postMatch("eg", 200, ""), http.StatusNoContent)
 
 	got := f.str(`SELECT string_agg(id || '=' || coalesce(resolved_igdb_id::text, '-') || '/' || is_skipped::text, ' ' ORDER BY id) FROM external_games`)
 	if want := "ed=200/false eg=200/false other=-/false"; got != want {

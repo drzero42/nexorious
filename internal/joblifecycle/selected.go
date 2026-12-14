@@ -25,7 +25,7 @@ func (m *Module) SkipItems(ctx context.Context, jobID string, sel Selector) (int
 
 // CompleteItems completes the items sel returns that are pending or in
 // Pending review in this Job, after sel did the library writes: an owner is
-// cancelled, and completion is evaluated. Sync rematch uses it, and so does
+// cancelled, and completion is evaluated. The sync Match uses it, and so does
 // sync's settle (a confident match completes the same-title games waiting in
 // Pending review). It returns how many it completed; a Job that is not active
 // is refused (ErrJobNotActive) before sel runs.

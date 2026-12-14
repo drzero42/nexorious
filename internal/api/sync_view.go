@@ -14,7 +14,7 @@ import (
 // the newest-item fragments also expect syncNewestItemJoin.
 //
 // A game's status comes from its newest item only, and only while nothing has
-// written the game to the library since (library_written_at): a rematch or a
+// written the game to the library since (library_written_at): a Match or a
 // later write supersedes an old failed or in-review item without touching it.
 
 // syncNewestItemJoin joins the game's newest item as ni and its Job as nj.

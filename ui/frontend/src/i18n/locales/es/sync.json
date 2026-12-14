@@ -231,7 +231,7 @@
     "unskipFailed": "No se pudo dejar de omitir el juego",
     "retryFailedGamesFailed": "No se pudieron reintentar los juegos fallidos",
     "retryGameFailed": "No se pudo reintentar el juego",
-    "rematchFailed": "No se pudo volver a emparejar el juego"
+    "matchFailed": "No se pudo emparejar el juego"
   },
   "connection": {
     "title": "Conexión con {{service}}",

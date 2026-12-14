@@ -30,7 +30,7 @@ func TestWriteToLibrary_FailureRollsBackWithTheCaller(t *testing.T) {
 }
 
 // The refusals callers branch on: the sync worker skips or fails its item,
-// a rematch or unskip leaves the game out of the library write.
+// a Match or Unskip leaves the game out of the library write.
 func TestWriteToLibrary_Refusals(t *testing.T) {
 	truncateAllTables(t)
 	userID := seedUser(t)

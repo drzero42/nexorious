@@ -19,10 +19,10 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
-// Rematch and unskip are edits to one External game and its editions, not
+// Match and Unskip are edits to one External game and its editions, not
 // sync work (#1338, ADR 0002): they write the library in the request's own
 // transaction with the same library write the sync worker uses, and create no
-// Job, no item and no River job. Rematch, Skip and Unskip act on every edition
+// Job, no item and no River job. Match, Skip and Unskip act on every edition
 // of the game they are given, through any edition's id (#1449). With the
 // option only_this_edition=true they act on the given edition alone (#1452):
 // the whole set is still locked, but only that game is changed and only its
@@ -50,11 +50,11 @@ func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalg
 	return set, err
 }
 
-// HandleRematchExternalGame handles POST /api/sync/external-games/:id/rematch:
-// it re-resolves an External game and its editions (or, with
+// HandleMatchExternalGame handles POST /api/sync/external-games/:id/match:
+// it resolves an External game and its editions (or, with
 // only_this_edition=true, the game alone) to a new IGDB id and writes them to
 // the library, all in one transaction (#1338).
-func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
+func (h *SyncHandler) HandleMatchExternalGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	id := c.Param("id")
 	onlyThis := onlyThisEdition(c)
@@ -80,21 +80,21 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 	}
 	jobIDs, err := findJobs(reqCtx, h.db, userID, id)
 	if err != nil {
-		logDBError(reqCtx, "sync: rematch: find items", err, logging.KeyExternalGameID, id)
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to rematch external game")
+		logDBError(reqCtx, "sync: match: find items", err, logging.KeyExternalGameID, id)
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to match external game")
 	}
 	jobID := ""
 	if len(jobIDs) > 0 {
 		jobID = jobIDs[0]
 	}
-	req := externalgame.RematchRequest{
+	req := externalgame.MatchRequest{
 		IGDBID: body.IGDBID, IGDBTitle: h.igdbTitleForNewGame(reqCtx, userID, id, body.IGDBID),
 		OrphanAction: body.OrphanAction, OnlyThisEdition: onlyThis,
 	}
 
 	if jobID != "" {
 		_, err = h.lc.CompleteItems(ctx, jobID, func(ctx context.Context, tx bun.Tx, job *models.Job) ([]string, error) {
-			return rematchEditions(ctx, tx, userID, id, req, job.ID)
+			return matchEditions(ctx, tx, userID, id, req, job.ID)
 		})
 		if errors.Is(err, joblifecycle.ErrJobNotActive) || errors.Is(err, joblifecycle.ErrGone) {
 			jobID, err = "", nil // ended meanwhile: no items to touch
@@ -102,7 +102,7 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 	}
 	if jobID == "" && err == nil {
 		err = h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-			_, err := rematchEditions(ctx, tx, userID, id, req, "")
+			_, err := matchEditions(ctx, tx, userID, id, req, "")
 			return err
 		})
 	}
@@ -110,15 +110,15 @@ func (h *SyncHandler) HandleRematchExternalGame(c *echo.Context) error {
 		if isHTTPError(err) {
 			return err
 		}
-		slog.ErrorContext(reqCtx, "sync: rematch failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to rematch external game")
+		slog.ErrorContext(reqCtx, "sync: match failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to match external game")
 	}
 
 	igdbgame.QueueFetch(ctx, h.db, h.riverClient, int32(body.IGDBID)) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 	return c.NoContent(http.StatusNoContent)
 }
 
-// igdbTitleForNewGame looks up the IGDB title of igdbID when a Rematch of
+// igdbTitleForNewGame looks up the IGDB title of igdbID when a Match of
 // the user's External game id would create its games row, so the row takes
 // the IGDB title rather than the storefront's (#1455). It returns "" (the row
 // takes the storefront title until the metadata fetch replaces it) when the
@@ -131,7 +131,7 @@ func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string
 	}
 	needs, err := externalgame.NeedsGameRow(ctx, h.db, userID, id, igdbID)
 	if err != nil {
-		warnDBError(ctx, "sync: rematch: check games row, using the storefront title", err,
+		warnDBError(ctx, "sync: match: check games row, using the storefront title", err,
 			logging.KeyExternalGameID, id, "game_id", igdbID)
 		return ""
 	}
@@ -140,23 +140,23 @@ func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string
 	}
 	md, err := h.igdbClient.GetGameByID(ctx, igdbID)
 	if err != nil {
-		slog.WarnContext(ctx, "sync: rematch: look up IGDB title, using the storefront title",
+		slog.WarnContext(ctx, "sync: match: look up IGDB title, using the storefront title",
 			logging.KeyErr, err, "game_id", igdbID, logging.Cat(logging.CategoryExternalAPI))
 		return ""
 	}
 	return md.Title
 }
 
-// rematchEditions re-resolves an External game and its editions to igdbID and
-// writes them to the library (externalgame.Editions.Rematch). With jobID set it
+// matchEditions resolves an External game and its editions to igdbID and
+// writes them to the library (externalgame.Editions.Match). With jobID set it
 // runs in the module's transaction for that Job and returns the items to
 // complete there, with their diff rows written: every open item of the
 // changed games in that Job. It refuses (409) while the given game's own item
 // is pending: the sync is not done with it.
 //
-// With onlyThis it re-resolves the given game alone and completes only its
+// With onlyThis it resolves the given game alone and completes only its
 // own items.
-func rematchEditions(ctx context.Context, tx bun.Tx, userID, id string, req externalgame.RematchRequest, jobID string) ([]string, error) {
+func matchEditions(ctx context.Context, tx bun.Tx, userID, id string, req externalgame.MatchRequest, jobID string) ([]string, error) {
 	onlyThis := req.OnlyThisEdition
 	set, err := lockEditions(ctx, tx, userID, id)
 	if err != nil {
@@ -175,7 +175,7 @@ func rematchEditions(ctx context.Context, tx bun.Tx, userID, id string, req exte
 		}
 	}
 
-	writes, err := set.Rematch(ctx, req)
+	writes, err := set.Match(ctx, req)
 	if errors.Is(err, externalgame.ErrOrphanActionRequired) {
 		return nil, joblifecycle.Abort(echo.NewHTTPError(http.StatusConflict, externalgame.ErrOrphanActionRequired.Error()))
 	}

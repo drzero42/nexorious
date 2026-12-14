@@ -77,7 +77,7 @@ func FindExternalGamesByRef(ctx context.Context, c *cliclient.Client, key, sf, r
 // on one edition alone and would ignore the option, acting on the whole set.
 var ErrNoEditionsListed = errors.New("the server does not support deciding one edition alone; upgrade it, or decide the whole set without the option")
 
-// ExternalDecisionTarget picks the External game id a Rematch or Skip of the
+// ExternalDecisionTarget picks the External game id a Match or Skip of the
 // matches is sent to, or reports that the user must choose. Without
 // onlyThisEdition one entry is the target and the id goes as the user gave it
 // (any edition's id addresses the set); several entries are ambiguous, the
@@ -118,7 +118,7 @@ func ExternalDecisionTarget(matches []ExternalGameMatch, onlyThisEdition bool) (
 // ErrNoExternalGame: a title ref matched no entry of the storefront's list.
 var ErrNoExternalGame = errors.New("no external game")
 
-// ExternalTarget is what a Rematch or Skip is sent to: the External game id,
+// ExternalTarget is what a Match or Skip is sent to: the External game id,
 // with the entry's title for prompts and messages.
 type ExternalTarget struct {
 	ID    string
@@ -137,7 +137,7 @@ type ExternalCandidate struct {
 }
 
 // ResolveExternalDecision resolves ref within a storefront to the target of a
-// Rematch or Skip (ExternalDecisionTarget). When the ref is ambiguous it
+// Match or Skip (ExternalDecisionTarget). When the ref is ambiguous it
 // returns the candidates instead, for the caller to let the user choose: with
 // onlyThisEdition every edition of every matching entry, else the entries. A
 // title matching nothing is ErrNoExternalGame.

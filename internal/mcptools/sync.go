@@ -145,8 +145,8 @@ type syncResolveInput struct {
 	Ref          string `json:"ref" jsonschema:"external-game id or title"`
 	IgdbID       int    `json:"igdb_id" jsonschema:"IGDB id to match this external game to"`
 	OrphanAction string `json:"orphan_action,omitempty" jsonschema:"keep or remove: what to do with a library game the rematch would leave with no storefront link (required when it would)"`
-	// OnlyThisEdition rematches the one edition the ref names (#1452).
-	OnlyThisEdition bool `json:"only_this_edition,omitempty" jsonschema:"rematch only the edition the ref names, not its other editions; ref must then be an edition's id (from an entry's editions) or a title with one edition"`
+	// OnlyThisEdition matches the one edition the ref names (#1452).
+	OnlyThisEdition bool `json:"only_this_edition,omitempty" jsonschema:"match only the edition the ref names, not its other editions; ref must then be an edition's id (from an entry's editions) or a title with one edition"`
 }
 
 type syncSkipInput struct {
@@ -235,7 +235,7 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if msg != "" {
 				return nil, syncMatchOutput{Matches: matches, Message: msg}, nil
 			}
-			if err := c.RematchExternalGame(ctx, key, id, in.IgdbID, in.OrphanAction, in.OnlyThisEdition); err != nil {
+			if err := c.MatchExternalGame(ctx, key, id, in.IgdbID, in.OrphanAction, in.OnlyThisEdition); err != nil {
 				return nil, syncMatchOutput{}, toolError("sync_resolve", err)
 			}
 			return nil, syncMatchOutput{Message: fmt.Sprintf("resolved %q to IGDB id %d", title, in.IgdbID)}, nil

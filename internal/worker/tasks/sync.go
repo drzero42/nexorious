@@ -644,9 +644,9 @@ func (w *IGDBMatchWorker) completeSameTitleReviews(ctx context.Context, item *mo
 }
 
 // toReview puts the item in Pending review, unless the game has a decision by
-// now: a rematch committed during the search, or a same-title game was
+// now: a Match committed during the search, or a same-title game was
 // decided and this game takes it (precedent). Then it goes on to the write
-// stage. The game's row is locked in the transition, so a rematch in progress
+// stage. The game's row is locked in the transition, so a Match in progress
 // is waited for (#1338).
 func (w *IGDBMatchWorker) toReview(ctx context.Context, rj *river.Job[IGDBMatchArgs], itemID, externalGameID string, candidates json.RawMessage, confidence *float64) error {
 	return exitOrRetry(ctx, w.LC.AwaitReview(ctx, itemID, rj.ID, joblifecycle.Review{
@@ -739,7 +739,7 @@ func (w *UserGameWorker) Work(ctx context.Context, rj *river.Job[UserGameArgs]) 
 	// transaction, so a second River job for the item, or this one run again
 	// after its commit, is refused before it writes anything. The write
 	// re-reads the match and skip flag under the game's row lock, so a
-	// rematch that committed after eg was loaded wins.
+	// Match that committed after eg was loaded wins.
 	var lw externalgame.LibraryWrite
 	err = w.LC.EndItem(ctx, item.ID, rj.ID, joblifecycle.ItemResult{
 		Status: models.JobItemStatusCompleted,
