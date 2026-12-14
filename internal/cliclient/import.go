@@ -104,21 +104,7 @@ func (c *Client) doBearerMultipart(ctx context.Context, method, path, key, filen
 	if err != nil {
 		return err
 	}
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return fmt.Errorf("request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return httpError(resp)
-	}
-	if out != nil && resp.StatusCode != http.StatusNoContent {
-		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			return fmt.Errorf("decode response: %w", err)
-		}
-	}
-	return nil
+	return c.send(req, out)
 }
 
 // newMultipartRequest builds doBearerMultipart's request: one file part (field
@@ -160,9 +146,7 @@ func (c *Client) newMultipartRequest(ctx context.Context, method, path, key, fil
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", contentType)
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
+	bearer(key)(req)
 	return req, nil
 }
 

@@ -17,13 +17,13 @@ import (
 // the IGDB-derived facets come from the server so the client stays decoupled
 // from the backend version.
 type gameFilters struct {
-	PlayStatuses       []string               `json:"play_statuses"`
-	OwnershipStatuses  []string               `json:"ownership_statuses"`
-	Storefronts        []cliclient.Storefront `json:"storefronts"`
-	Genres             []string               `json:"genres"`
-	GameModes          []string               `json:"game_modes"`
-	Themes             []string               `json:"themes"`
-	PlayerPerspectives []string               `json:"player_perspectives"`
+	PlayStatuses       []string                   `json:"play_statuses"`
+	OwnershipStatuses  []string                   `json:"ownership_statuses"`
+	Storefronts        []cliclient.SimpleListItem `json:"storefronts"`
+	Genres             []string                   `json:"genres"`
+	GameModes          []string                   `json:"game_modes"`
+	Themes             []string                   `json:"themes"`
+	PlayerPerspectives []string                   `json:"player_perspectives"`
 }
 
 func newGameFiltersCmd() *cobra.Command {
@@ -93,7 +93,7 @@ func printFilterSection(out io.Writer, title string, values []string) {
 }
 
 // printStorefrontSection renders storefronts as slug + display-name pairs.
-func printStorefrontSection(out io.Writer, storefronts []cliclient.Storefront) {
+func printStorefrontSection(out io.Writer, storefronts []cliclient.SimpleListItem) {
 	if len(storefronts) == 0 {
 		return
 	}

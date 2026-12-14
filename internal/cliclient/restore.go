@@ -1,7 +1,6 @@
 package cliclient
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,7 +37,7 @@ type RestoreResult struct {
 // RestoreBackup restores the server's database from the backup with the given
 // id via POST /api/admin/backups/:id/restore.
 func (c *Client) RestoreBackup(ctx context.Context, key, id string) (*RestoreResult, error) {
-	req, err := newJSONRequest(ctx, c.baseURL+"/api/admin/backups/"+url.PathEscape(id)+"/restore", key, map[string]any{"confirm": true})
+	req, err := c.newRequest(ctx, http.MethodPost, "/api/admin/backups/"+url.PathEscape(id)+"/restore", map[string]any{"confirm": true}, bearer(key))
 	if err != nil {
 		return nil, err
 	}
@@ -72,27 +71,11 @@ func (c *Client) SetupRestoreUpload(ctx context.Context, filename string, body i
 // SetupRestoreFromDisk restores a fresh instance from a named on-disk backup
 // via POST /api/auth/setup/restore/disk. Unauthenticated (pre-bootstrap).
 func (c *Client) SetupRestoreFromDisk(ctx context.Context, filename string) (*RestoreResult, error) {
-	req, err := newJSONRequest(ctx, c.baseURL+"/api/auth/setup/restore/disk", "", map[string]string{"filename": filename})
+	req, err := c.newRequest(ctx, http.MethodPost, "/api/auth/setup/restore/disk", map[string]string{"filename": filename}, noAuth)
 	if err != nil {
 		return nil, err
 	}
 	return c.doRestore(req)
-}
-
-func newJSONRequest(ctx context.Context, target, key string, body any) (*http.Request, error) {
-	b, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("marshal request: %w", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(b))
-	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
-	return req, nil
 }
 
 // doRestore sends a restore request with backupOpTimeout and decodes the body
@@ -150,21 +133,9 @@ type HealthInfo struct {
 
 // HealthInfo reads GET /health.
 func (c *Client) HealthInfo(ctx context.Context) (HealthInfo, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/health", nil)
-	if err != nil {
-		return HealthInfo{}, fmt.Errorf("build health request: %w", err)
-	}
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return HealthInfo{}, fmt.Errorf("health request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return HealthInfo{}, httpError(resp)
-	}
 	var out HealthInfo
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return HealthInfo{}, fmt.Errorf("decode health response: %w", err)
+	if err := c.do(ctx, http.MethodGet, "/health", nil, &out, noAuth); err != nil {
+		return HealthInfo{}, err
 	}
 	return out, nil
 }

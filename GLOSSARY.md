@@ -37,7 +37,7 @@ An IGDB game a worker considered for a Job item but could not choose with confid
 _Avoid_: candidate (a game in a pool not yet in its Queue), suggestion, IGDB candidate
 
 **Resolution**:
-The IGDB game the user chose for an item in Pending review. Resolving lets the item end. In a sync the choice is made by a Rematch.
+The IGDB game the user chose for an item in Pending review. Resolving lets the item end. In a sync the user's choice is the game's Match.
 
 **Skip**:
 The user's decision not to add a game to the library. It ends the game's Open item; in a sync it also stands for later syncs, until the user removes it. In a sync it applies to the game's whole Set of editions, or to one Edition alone when the user asks.
@@ -79,6 +79,10 @@ _Avoid_: credentials (what a Connection stores), account, integration
 A game as it appears in a connected storefront's library, matched to at most one IGDB game.
 _Avoid_: storefront game
 
+**Match**:
+The IGDB game an External game points to. A sync's search finds it, or the user chooses one for a game in Pending review or an Unmatched game.
+_Avoid_: rematch (for a first match)
+
 **External id**:
 The storefront's own identifier for an External game, such as a Steam appid. A sync uses it to recognise the game again; it is not the External game's id, which Nexorious assigns.
 _Avoid_: external game id (the External game's own id)
@@ -108,12 +112,12 @@ After a sync's search matches an External game with confidence, its same-title g
 _Avoid_: reclaiming River jobs left running at startup (`joblifecycle.ReclaimRunning`), which was also called settle before #1451
 
 **Unmatched**:
-An External game that is not skipped and points to no IGDB game, and has no item in Pending review: for instance one unskipped before it was ever matched. It waits for the user to Rematch it, or for the next sync to match it while it is still in the storefront library, or to take the decision of a same-title game that has one.
+An External game that is not skipped and points to no IGDB game, and has no item in Pending review: for instance one unskipped before it was ever matched. It waits for the user to choose its Match, or for the next sync to match it while it is still in the storefront library, or to take the decision of a same-title game that has one.
 _Avoid_: pending review (an item in a Job waiting for the user; an Unmatched game is waiting for nothing)
 
 **Rematch**:
-Choosing or changing which IGDB game an External game points to. The library is updated at once; a Rematch is not a Job. It applies to the game's Set of editions, or to one Edition alone when the user asks: two same-title games are taken apart that way.
-_Avoid_: resolve (a Resolution is the choice; in a sync, the Rematch is the act that makes it)
+Changing an External game's Match to a different IGDB game. The library is updated at once; a Rematch is not a Job. It applies to the game's Set of editions, or to one Edition alone when the user asks: two same-title games are taken apart that way.
+_Avoid_: resolve (a Resolution is the user's choice for an item in Pending review)
 
 **Unskip**:
 Removing a Skip from an External game and its Editions, or from one Edition alone when the user asks. A matched game is written to the Library at once; one that was never matched becomes Unmatched.

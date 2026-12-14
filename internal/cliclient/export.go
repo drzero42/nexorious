@@ -30,27 +30,8 @@ func (c *Client) TriggerExport(ctx context.Context, key, format string) (*Export
 	return &out, nil
 }
 
-// OpenExportDownload opens the completed export file for jobID.
-// It builds the request directly rather than through doBearer because the
-// response body is a raw file stream, not a JSON envelope. It returns the
-// server-suggested filename (parsed from Content-Disposition, "" when absent)
-// and the open body, which the caller must Close. On a non-2xx response the
-// body is consumed/closed and a nil body is returned alongside the error.
+// OpenExportDownload opens the completed export file for jobID via
+// GET /api/export/:id/download; see openDownload.
 func (c *Client) OpenExportDownload(ctx context.Context, key, jobID string) (filename string, body io.ReadCloser, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/export/"+url.PathEscape(jobID)+"/download", nil)
-	if err != nil {
-		return "", nil, fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return "", nil, fmt.Errorf("request: %w", err)
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		defer func() { _ = resp.Body.Close() }()
-		return "", nil, httpError(resp)
-	}
-	return filenameFromContentDisposition(resp.Header.Get("Content-Disposition")), resp.Body, nil
+	return c.openDownload(ctx, key, "/api/export/"+url.PathEscape(jobID)+"/download")
 }

@@ -113,12 +113,7 @@ func Save(cfg *Config) error {
 
 // CurrentProfile returns the active profile and whether it exists.
 func (c *Config) CurrentProfile() (Profile, bool) {
-	name := c.Current
-	if name == "" {
-		name = defaultProfile
-	}
-	p, ok := c.Profiles[name]
-	return p, ok
+	return c.ProfileNamed(c.CurrentName())
 }
 
 // CurrentName returns the active profile name, defaulting to "default".

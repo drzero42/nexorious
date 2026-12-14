@@ -2,7 +2,6 @@ package cliclient
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -94,26 +93,7 @@ func (c *Client) DeleteBackup(ctx context.Context, key, id string) error {
 }
 
 // OpenBackupDownload opens the backup archive for id via
-// GET /api/admin/backups/:id/download. The response body is a raw tar.gz
-// stream; it is not JSON-decoded. It returns the server-suggested filename
-// (parsed from Content-Disposition, "" when absent) and the open body, which
-// the caller must Close. On a non-2xx response the body is consumed/closed and
-// a nil body is returned alongside the error.
+// GET /api/admin/backups/:id/download, a raw tar.gz stream; see openDownload.
 func (c *Client) OpenBackupDownload(ctx context.Context, key, id string) (filename string, body io.ReadCloser, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/admin/backups/"+url.PathEscape(id)+"/download", nil)
-	if err != nil {
-		return "", nil, fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-
-	resp, err := c.hc.Do(req)
-	if err != nil {
-		return "", nil, fmt.Errorf("request: %w", err)
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		defer func() { _ = resp.Body.Close() }()
-		return "", nil, httpError(resp)
-	}
-	return filenameFromContentDisposition(resp.Header.Get("Content-Disposition")), resp.Body, nil
+	return c.openDownload(ctx, key, "/api/admin/backups/"+url.PathEscape(id)+"/download")
 }

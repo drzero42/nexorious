@@ -3,7 +3,6 @@ package cliclient
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -218,91 +217,6 @@ func TestDeleteBackup(t *testing.T) {
 
 	if err := c.DeleteBackup(t.Context(), "k", "bk-del"); err != nil {
 		t.Fatalf("DeleteBackup: %v", err)
-	}
-}
-
-func TestOpenBackupDownload(t *testing.T) {
-	const payload = "\x1f\x8b\x00mock-tar-gz-bytes"
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/admin/backups/bk-dl/download", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			http.Error(w, "wrong method", http.StatusMethodNotAllowed)
-			return
-		}
-		if got := r.Header.Get("Authorization"); got != "Bearer k" {
-			t.Errorf("Authorization = %q, want %q", got, "Bearer k")
-		}
-		w.Header().Set("Content-Type", "application/x-tar")
-		w.Header().Set("Content-Disposition", `attachment; filename="nexorious-backup-20260102-150405.tar.gz"`)
-		_, _ = w.Write([]byte(payload))
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := New(srv.URL)
-
-	name, body, err := c.OpenBackupDownload(t.Context(), "k", "bk-dl")
-	if err != nil {
-		t.Fatalf("OpenBackupDownload: %v", err)
-	}
-	defer func() { _ = body.Close() }()
-	if want := "nexorious-backup-20260102-150405.tar.gz"; name != want {
-		t.Errorf("filename = %q, want %q", name, want)
-	}
-	var buf bytes.Buffer
-	if _, err := io.Copy(&buf, body); err != nil {
-		t.Fatalf("copy body: %v", err)
-	}
-	if buf.String() != payload {
-		t.Errorf("body = %q, want %q", buf.String(), payload)
-	}
-}
-
-func TestOpenBackupDownload_noContentDisposition(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/admin/backups/bk-plain/download", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/x-tar")
-		_, _ = w.Write([]byte("data"))
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := New(srv.URL)
-
-	name, body, err := c.OpenBackupDownload(t.Context(), "k", "bk-plain")
-	if err != nil {
-		t.Fatalf("OpenBackupDownload: %v", err)
-	}
-	defer func() { _ = body.Close() }()
-	if name != "" {
-		t.Errorf("filename = %q, want empty when header absent", name)
-	}
-}
-
-func TestOpenBackupDownload_nonOK(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/admin/backups/bk-missing/download", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		_ = json.NewEncoder(w).Encode(map[string]any{"message": "backup file not found"})
-	})
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := New(srv.URL)
-
-	name, body, err := c.OpenBackupDownload(t.Context(), "k", "bk-missing")
-	if err == nil {
-		if body != nil {
-			_ = body.Close()
-		}
-		t.Fatal("expected error on 404, got nil")
-	}
-	if !strings.Contains(err.Error(), "404") {
-		t.Errorf("error = %v, want 404", err)
-	}
-	if body != nil {
-		t.Errorf("expected nil body on error, got non-nil")
-	}
-	if name != "" {
-		t.Errorf("expected empty filename on error, got %q", name)
 	}
 }
 
