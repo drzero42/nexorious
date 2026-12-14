@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
-	"strconv"
-	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -21,51 +18,21 @@ func newPoolCmd() *cobra.Command {
 	return cmd
 }
 
-// resolvePoolRef resolves a pool by id (UUID) or name (case-insensitive) via the
-// pool list. Many matches prompt a TTY picker or, off-TTY, error with candidates.
+// resolvePoolRef resolves a pool by id (UUID) or name (case-insensitive) via
+// the pool list (chooseMatch).
 func resolvePoolRef(cmd *cobra.Command, c *cliclient.Client, key, ref string) (*cliclient.PoolListItem, error) {
 	pools, err := clientops.FindPoolsByRef(cmd.Context(), c, key, ref)
 	if err != nil {
 		return nil, err
 	}
-	switch len(pools) {
-	case 0:
-		return nil, fmt.Errorf("no pool named %q", ref)
-	case 1:
-		return &pools[0], nil
-	}
-	// Convert to []*cliclient.PoolListItem for pickPool
-	ptrs := make([]*cliclient.PoolListItem, len(pools))
-	for i := range pools {
-		ptrs[i] = &pools[i]
-	}
-	if interactive(cmd) {
-		return pickPool(cmd, ptrs)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%q matches %d pools; re-run with an id:", ref, len(pools))
-	for i := range pools {
-		fmt.Fprintf(&b, "\n  %s  %s", pools[i].ID, pools[i].Name)
-	}
-	return nil, fmt.Errorf("%s", b.String())
-}
-
-func pickPool(cmd *cobra.Command, pools []*cliclient.PoolListItem) (*cliclient.PoolListItem, error) {
-	out := cmd.OutOrStdout()
-	for i, p := range pools {
-		fmt.Fprintf(out, "%2d) %s\n", i+1, p.Name)
-	}
-	fmt.Fprint(out, "Select a pool [1]: ")
-	line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n') //nolint:errcheck // empty/EOF -> default selection
-	choice := strings.TrimSpace(line)
-	if choice == "" {
-		return pools[0], nil
-	}
-	n, err := strconv.Atoi(choice)
-	if err != nil || n < 1 || n > len(pools) {
-		return nil, fmt.Errorf("invalid selection %q", choice)
-	}
-	return pools[n-1], nil
+	return chooseMatch(cmd, ref, pools, matchText[cliclient.PoolListItem]{
+		none:   "no pool named %q",
+		noun:   "pools",
+		rerun:  "an id",
+		listed: func(p *cliclient.PoolListItem) string { return p.ID + "  " + p.Name },
+		picked: func(p *cliclient.PoolListItem) string { return p.Name },
+		prompt: "Select a pool",
+	})
 }
 
 func newPoolListCmd() *cobra.Command {

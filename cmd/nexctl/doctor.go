@@ -176,19 +176,6 @@ func newDoctorApplyCmd() *cobra.Command {
 	}
 }
 
-// resolveDoctorRefs resolves one-or-more game refs to user-game ids.
-func resolveDoctorRefs(cmd *cobra.Command, c *cliclient.Client, key string, refs []string) ([]string, error) {
-	ids := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		u, err := resolveUserGameRef(cmd, c, key, ref)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, u.ID)
-	}
-	return ids, nil
-}
-
 func newDoctorIgnoreCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "ignore <check> <ref> [refs...]",
@@ -201,7 +188,7 @@ func newDoctorIgnoreCmd() *cobra.Command {
 				return err
 			}
 			c := cliclient.New(p.URL)
-			ids, err := resolveDoctorRefs(cmd, c, p.Key, args[1:])
+			ids, err := resolveGameIDs(cmd, c, p.Key, args[1:])
 			if err != nil {
 				return err
 			}
@@ -227,7 +214,7 @@ func newDoctorRestoreCmd() *cobra.Command {
 				return err
 			}
 			c := cliclient.New(p.URL)
-			ids, err := resolveDoctorRefs(cmd, c, p.Key, args[1:])
+			ids, err := resolveGameIDs(cmd, c, p.Key, args[1:])
 			if err != nil {
 				return err
 			}

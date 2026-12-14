@@ -422,73 +422,58 @@ func newSyncResetCmd() *cobra.Command {
 // a numbered picker. With onlyThisEdition the choices are editions, else
 // entries; each line tells them apart by id, storefront id and platforms.
 func resolveExternalRef(cmd *cobra.Command, c *cliclient.Client, key, sf, ref string, onlyThisEdition bool) (clientops.ExternalTarget, error) {
-	target, cands, err := clientops.ResolveExternalDecision(cmd.Context(), c, key, sf, ref, onlyThisEdition)
-	if err != nil || cands == nil {
+	target, found, err := clientops.ResolveExternalDecision(cmd.Context(), c, key, sf, ref, onlyThisEdition)
+	if err != nil || found == nil {
 		return target, err
 	}
-	choices := externalChoices(cands)
-	if interactive(cmd) {
-		return pickExternalChoice(cmd, choices)
-	}
-	what := "external games"
+	noun := "external games"
 	if onlyThisEdition {
-		what = "editions"
+		noun = "editions"
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%q matches %d %s; re-run with an id:", ref, len(choices), what)
-	for _, ch := range choices {
-		fmt.Fprintf(&b, "\n  %s", ch.line)
+	line := func(m *externalMatch) string { return m.line }
+	m, err := chooseMatch(cmd, ref, externalMatches(found), matchText[externalMatch]{
+		none:   "no external game matching %q",
+		noun:   noun,
+		rerun:  "an id",
+		listed: line,
+		picked: line,
+		prompt: "Select",
+	})
+	if err != nil {
+		return clientops.ExternalTarget{}, err
 	}
-	return clientops.ExternalTarget{}, fmt.Errorf("%s", b.String())
+	return m.target, nil
 }
 
-// externalChoice is one line of a choice between entries or editions.
-type externalChoice struct {
+// externalMatch is one line of a choice between entries or editions.
+type externalMatch struct {
 	target clientops.ExternalTarget
 	line   string
 }
 
-// externalChoices formats the candidates of an ambiguous ref: a line has the
-// id, the storefront's id, the platforms and the title (with the IGDB title).
-func externalChoices(cands []clientops.ExternalCandidate) []externalChoice {
-	out := make([]externalChoice, len(cands))
-	for i, cand := range cands {
+// externalMatches formats the matches of an ambiguous ref: a line has the id,
+// the storefront's id, the platforms and the title (with the IGDB title).
+func externalMatches(found []clientops.ExternalCandidate) []externalMatch {
+	out := make([]externalMatch, len(found))
+	for i, cand := range found {
 		title := cand.Game.Title
 		if cand.Game.IgdbTitle != nil {
 			title += " -> " + *cand.Game.IgdbTitle
 		}
-		out[i] = externalChoice{
+		out[i] = externalMatch{
 			target: clientops.ExternalTarget{ID: cand.ID, Title: cand.Game.Title},
-			line:   externalChoiceLine(cand.ID, cand.ExternalID, cand.Platforms, title),
+			line:   externalMatchLine(cand.ID, cand.ExternalID, cand.Platforms, title),
 		}
 	}
 	return out
 }
 
-func externalChoiceLine(id, externalID string, platforms []string, title string) string {
+func externalMatchLine(id, externalID string, platforms []string, title string) string {
 	plats := strings.Join(platforms, ",")
 	if plats == "" {
 		plats = "-"
 	}
 	return fmt.Sprintf("%s  %s  %s  %s", id, externalID, plats, title)
-}
-
-func pickExternalChoice(cmd *cobra.Command, choices []externalChoice) (clientops.ExternalTarget, error) {
-	out := cmd.OutOrStdout()
-	for i, ch := range choices {
-		fmt.Fprintf(out, "%2d) %s\n", i+1, ch.line)
-	}
-	fmt.Fprint(out, "Select [1]: ")
-	line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n') //nolint:errcheck // empty/EOF -> default selection
-	choice := strings.TrimSpace(line)
-	if choice == "" {
-		return choices[0].target, nil
-	}
-	n, err := strconv.Atoi(choice)
-	if err != nil || n < 1 || n > len(choices) {
-		return clientops.ExternalTarget{}, fmt.Errorf("invalid selection %q", choice)
-	}
-	return choices[n-1].target, nil
 }
 
 func newSyncResolveCmd() *cobra.Command {

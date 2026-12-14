@@ -8,19 +8,6 @@ import (
 	"github.com/drzero42/nexorious/internal/cliclient"
 )
 
-// resolveGameIDs resolves each game ref to a user-game id (preserving order).
-func resolveGameIDs(cmd *cobra.Command, c *cliclient.Client, key string, refs []string) ([]string, error) {
-	ids := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		u, err := resolveUserGameRef(cmd, c, key, ref)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, u.ID)
-	}
-	return ids, nil
-}
-
 func newPoolAddCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "add <pool-ref> <game-ref…>",
