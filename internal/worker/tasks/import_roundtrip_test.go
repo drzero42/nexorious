@@ -18,8 +18,8 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
-	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
@@ -129,17 +129,18 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 	// Work each game item the handler created, then the ending effects,
 	// which apply the pools.
 	var itemIDs []string
-	if err := testDB.NewRaw(
-		`SELECT id FROM job_items WHERE job_id = ? AND item_key <> ? ORDER BY created_at`, importJobID, tasks.PoolsItemKey,
-	).Scan(ctx, &itemIDs); err != nil {
+	if err := importer.GameItemsOnly(testDB.NewSelect().TableExpr("job_items").Column("id").
+		Where("job_id = ?", importJobID)).OrderExpr("created_at").Scan(ctx, &itemIDs); err != nil {
 		t.Fatalf("list import items: %v", err)
 	}
 	if len(itemIDs) != 3 {
 		t.Fatalf("import items = %d, want 3", len(itemIDs))
 	}
-	w := &tasks.ImportItemWorker{DB: testDB, LC: lc, IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
 	for _, itemID := range itemIDs {
-		if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
+		if kind := ownerKind(t, itemID); kind != (tasks.ImportMatchArgs{}).Kind() {
+			t.Fatalf("export item queued on %s, want the shared import's match", kind)
+		}
+		if err := workImportItem(t, lc, itemID); err != nil {
 			t.Fatalf("import work: %v", err)
 		}
 	}

@@ -25,7 +25,7 @@ func TestImportNexorious_RejectsUnusableFiles(t *testing.T) {
 		name, body, want string
 	}{
 		{"no usable record", `{"version":"2.0","games":["x", 3]}`, "the file has no usable game records"},
-		{"duplicate igdb_id", `{"version":"2.0","games":[{"igdb_id":5,"title":"A"},{"igdb_id":5,"title":"B"}]}`, "the file lists igdb_id 5 more than once"},
+		{"neither igdb_id nor title", `{"version":"2.0","games":[{"is_loved":true}]}`, "the file has no usable game records"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)

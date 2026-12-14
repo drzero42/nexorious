@@ -108,7 +108,7 @@ stateDiagram-v2
 | From | To | Trigger | In the same transaction |
 |---|---|---|---|
 | (new) | `pending` | Dispatch | River job inserted and recorded as owner |
-| (new) | `completed` | Dispatch | Nothing. Used for an item that carries data for an ending effect (the nexorious import's pools) |
+| (new) | `completed` | Dispatch | Nothing. Used for an item that carries data for an ending effect (a Nexorious export's pools) |
 | `pending` | `pending` | The owner hands the item to its next stage | The owner's own writes for that step; new River job inserted; it replaces the old owner |
 | `pending` | `pending_review` | The owner cannot match the item | Owner cleared; candidates stored; completion evaluated |
 | `pending` | `completed`, `failed` or `skipped` | The owner | The owner's own result (invariant 8); owner cleared; completion evaluated |

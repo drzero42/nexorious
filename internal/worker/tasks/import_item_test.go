@@ -8,11 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
-	"github.com/drzero42/nexorious/internal/ratelimit"
-	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -35,7 +32,7 @@ func TestImportItem_BasicGame(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID}))
 	if err != nil {
 		t.Fatalf("handler returned error: %v", err)
@@ -99,7 +96,7 @@ func TestImportItem_InvalidPlayStatusCoercedToNull(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler returned error: %v", err)
 	}
@@ -158,7 +155,7 @@ func TestImportItem_PromotesToInProgressWhenPlayed(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler returned error: %v", err)
 	}
@@ -189,7 +186,7 @@ func TestImportItem_InvalidOwnershipCoercedToOwned(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler returned error: %v", err)
 	}
@@ -208,7 +205,9 @@ func TestImportItem_InvalidOwnershipCoercedToOwned(t *testing.T) {
 	}
 }
 
-func TestImportItem_MissingIGDBID(t *testing.T) {
+// A queued export record without an igdb_id is title-matched; with IGDB not
+// configured it waits in Pending review.
+func TestImportItem_MissingIGDBIDIsTitleMatched(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 
@@ -223,7 +222,7 @@ func TestImportItem_MissingIGDBID(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID}))
 	if err != nil {
 		t.Fatalf("handler should not return error: %v", err)
@@ -233,16 +232,13 @@ func TestImportItem_MissingIGDBID(t *testing.T) {
 	if err := testDB.NewSelect().Model(&item).Where("id = ?", itemID).Scan(ctx); err != nil {
 		t.Fatalf("job_item not found: %v", err)
 	}
-	if item.Status != models.JobItemStatusFailed {
-		t.Errorf("job_item status = %q, want %q", item.Status, models.JobItemStatusFailed)
-	}
-	if item.ErrorMessage == nil || *item.ErrorMessage != "missing igdb_id" {
-		t.Errorf("error_message = %v, want 'missing igdb_id'", item.ErrorMessage)
+	if item.Status != models.JobItemStatusPendingReview {
+		t.Errorf("job_item status = %q, want %q", item.Status, models.JobItemStatusPendingReview)
 	}
 
-	// A failed item must not write any change rows.
+	// An item waiting for review writes no change rows.
 	if got := len(jdtest.Lines(t, testDB, jobID)); got != 0 {
-		t.Errorf("failed import wrote %d change rows, want 0", got)
+		t.Errorf("import wrote %d change rows, want 0", got)
 	}
 }
 
@@ -264,7 +260,7 @@ func TestImportItem_DuplicateGame(t *testing.T) {
 	// with only that item would be complete.
 	itemID1 := insertTestJobItem(t, testDB, jobID, userID, gameData)
 	itemID2 := insertTestJobItem(t, testDB, jobID, userID, gameData)
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID1, tasks.ImportItemArgs{JobItemID: itemID1})); err != nil {
 		t.Fatalf("first import error: %v", err)
 	}
@@ -340,7 +336,7 @@ func TestImportItem_WithPlatformsAndTags(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -415,7 +411,7 @@ func TestImportItem_PlatformsSkippedWithoutSeed(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -501,7 +497,7 @@ func TestImportItem_ReimportDedup(t *testing.T) {
 			insertTestUser(t, testDB, userID)
 			insertTestJob(t, testDB, jobID, userID, 2)
 
-			w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+			w := newLegacyImportRunner(t, newTestLC(t))
 
 			// Both items exist before either runs (see DuplicateGame).
 			itemID1 := insertTestJobItem(t, testDB, jobID, userID, tc.game)
@@ -572,7 +568,7 @@ func TestImportItem_JobCompletion(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -610,7 +606,7 @@ func TestImportItem_PreservesTimestamps(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -631,7 +627,7 @@ func TestImportItem_PreservesTimestamps(t *testing.T) {
 // TestImportItem_JobItemNotFound exercises the "item not found" path.
 func TestImportItem_JobItemNotFound(t *testing.T) {
 	truncateAllTables(t)
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(context.Background(), riverJob(1, 1, tasks.ImportItemArgs{JobItemID: uuid.NewString()})); err != nil {
 		t.Fatalf("expected nil, got %v", err)
 	}
@@ -658,7 +654,7 @@ func TestImportItem_BadSourceMetadata(t *testing.T) {
 		t.Fatalf("insert job_item: %v", err)
 	}
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("expected nil, got %v", err)
 	}
@@ -695,7 +691,7 @@ func TestImportItem_PartialJobCompletion(t *testing.T) {
 	// Insert item2 as pending — not processed.
 	_ = insertTestJobItem(t, testDB, jobID, userID, gameData2)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID1, tasks.ImportItemArgs{JobItemID: itemID1})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -738,7 +734,7 @@ func TestImportItem_FailedItemsYieldsCompleted(t *testing.T) {
 		t.Fatalf("insert failed item: %v", err)
 	}
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID1, tasks.ImportItemArgs{JobItemID: itemID1})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -777,7 +773,7 @@ func TestImportItem_StorefrontNotFound(t *testing.T) {
 	}
 	itemID := insertTestJobItem(t, testDB, jobID, userID, gameData)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("handler error: %v", err)
 	}
@@ -828,7 +824,7 @@ func TestImportItem_WritesChangeRows(t *testing.T) {
 	runImport := func(jobID string, gd map[string]any) {
 		insertTestJob(t, testDB, jobID, userID, 1)
 		itemID := insertTestJobItem(t, testDB, jobID, userID, gd)
-		w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+		w := newLegacyImportRunner(t, newTestLC(t))
 		if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 			t.Fatalf("work: %v", err)
 		}
@@ -879,7 +875,7 @@ func TestImportItem_AppliesWishlistAndAvailability(t *testing.T) {
 		},
 	})
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("work: %v", err)
 	}
@@ -920,7 +916,7 @@ func TestImportItem_WishlistSurvivesWithoutPlatforms(t *testing.T) {
 		"platforms":     []map[string]any{},
 	})
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("work: %v", err)
 	}
@@ -966,7 +962,7 @@ func TestImportItem_AppliesPoolsOnCompletion(t *testing.T) {
 	}}
 	insertTestPoolsItem(t, testDB, jobID, userID, poolsPayload)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	for _, id := range []string{item1, item2} {
 		if err := w.Work(ctx, ownedJob(t, id, tasks.ImportItemArgs{JobItemID: id})); err != nil {
 			t.Fatalf("work: %v", err)
@@ -1010,7 +1006,7 @@ func TestImportItem_BackwardCompatDefaults(t *testing.T) {
 		"platforms": []map[string]any{{"platform": "pc-windows"}},
 	})
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := newLegacyImportRunner(t, newTestLC(t))
 	if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 		t.Fatalf("work: %v", err)
 	}

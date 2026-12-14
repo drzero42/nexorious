@@ -120,7 +120,8 @@ func buildGames(rows [][]string, idx map[string]int, cfg Config) []importmodel.G
 	}
 	games := make([]importmodel.Game, 0, len(rows))
 	for _, rec := range rows {
-		if g, ok := extractGame(rec, idx, cfg); ok {
+		if g, hours, ok := extractGame(rec, idx, cfg); ok {
+			g.PutHoursOnFirstCopy(hours)
 			games = append(games, g)
 		}
 	}
@@ -141,20 +142,21 @@ func platKey(p importmodel.Platform) string {
 // union-deduped on (platform, storefront). Output order is first-seen order.
 func buildMerged(rows [][]string, idx map[string]int, cfg Config) []importmodel.Game {
 	type entry struct {
-		game importmodel.Game
-		seen map[string]bool
+		game  importmodel.Game
+		hours *float64
+		seen  map[string]bool
 	}
 	var order []string
 	byTitle := map[string]*entry{}
 	for _, rec := range rows {
-		g, ok := extractGame(rec, idx, cfg)
+		g, hours, ok := extractGame(rec, idx, cfg)
 		if !ok {
 			continue
 		}
 		key := normKey(g.Title)
 		e, exists := byTitle[key]
 		if !exists {
-			e = &entry{game: g, seen: map[string]bool{}}
+			e = &entry{game: g, hours: hours, seen: map[string]bool{}}
 			for _, p := range g.Platforms {
 				e.seen[platKey(p)] = true
 			}
@@ -173,7 +175,9 @@ func buildMerged(rows [][]string, idx map[string]int, cfg Config) []importmodel.
 	}
 	out := make([]importmodel.Game, 0, len(order))
 	for _, key := range order {
-		out = append(out, byTitle[key].game)
+		e := byTitle[key]
+		e.game.PutHoursOnFirstCopy(e.hours)
+		out = append(out, e.game)
 	}
 	return out
 }
@@ -307,12 +311,12 @@ func extractTags(rec []string, idx map[string]int, cfg Config) []string {
 	return out
 }
 
-// extractDate normalizes a date cell to "2006-01-02". With no DateLayout (or the
-// ISO layout) it accepts already-ISO input and rejects anything else. Invalid
-// input yields "".
-func extractDate(raw string, cfg Config) string {
+// extractDate parses a date cell with cfg.DateLayout. With no DateLayout (or
+// the ISO layout) it accepts ISO "2006-01-02" input and rejects anything else.
+// Empty or invalid input yields nil.
+func extractDate(raw string, cfg Config) *time.Time {
 	if raw == "" {
-		return ""
+		return nil
 	}
 	layout := cfg.DateLayout
 	if layout == "" {
@@ -320,9 +324,10 @@ func extractDate(raw string, cfg Config) string {
 	}
 	tm, err := time.Parse(layout, raw)
 	if err != nil {
-		return ""
+		return nil
 	}
-	return tm.Format("2006-01-02")
+	day := time.Date(tm.Year(), tm.Month(), tm.Day(), 0, 0, 0, 0, time.UTC)
+	return &day
 }
 
 // extractHours parses the hours_played cell per cfg.Duration.Format: "decimal"
@@ -468,11 +473,13 @@ func noteHTML(cell string, isHTML bool) string {
 	return notehtml.FromText(cell)
 }
 
-// extractGame builds one Game from a row, or (zero, false) if the title is empty.
-func extractGame(rec []string, idx map[string]int, cfg Config) (importmodel.Game, bool) {
+// extractGame builds one Game from a row and returns the row's game-level
+// hours apart, for the caller to put on the finished game's first Copy; or
+// (zero, nil, false) if the title is empty.
+func extractGame(rec []string, idx map[string]int, cfg Config) (importmodel.Game, *float64, bool) {
 	title := cell(rec, idx, cfg.Columns.Title)
 	if title == "" {
-		return importmodel.Game{}, false
+		return importmodel.Game{}, nil, false
 	}
 	status, wishlisted := extractStatus(rec, idx, cfg)
 	hours, tierStatus := extractPlayLog(rec, idx, cfg)
@@ -490,16 +497,13 @@ func extractGame(rec []string, idx map[string]int, cfg Config) (importmodel.Game
 	}
 	g.IsLoved = extractLoved(rec, idx, cfg)
 	g.CreatedAt = extractDate(cell(rec, idx, cfg.Columns.CreatedAt), cfg)
-	g.Tags = extractTags(rec, idx, cfg)
-	if h := extractHours(rec, idx, cfg); h != nil {
-		g.HoursPlayed = h
-	}
-	if hours != nil {
-		g.HoursPlayed = hours
+	g.Tags = importmodel.Tags(extractTags(rec, idx, cfg)...)
+	if hours == nil {
+		hours = extractHours(rec, idx, cfg)
 	}
 	if note := assembleNote(cell(rec, idx, cfg.Notes.TitleColumn), cell(rec, idx, cfg.Notes.Column), cfg.Notes.HTML); note != "" {
 		g.PersonalNotes = &note
 	}
 	g.Platforms = extractPlatforms(rec, idx, cfg)
-	return g, true
+	return g, hours, true
 }

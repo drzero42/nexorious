@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/notehtml"
@@ -179,10 +180,7 @@ func consolidateGroup(named []string, copies [][]string, idx map[string]int, cfg
 	if r := extractRating(cell(named, idx, cfg.Columns.Rating), cfg); r != nil {
 		g.PersonalRating = r
 	}
-	g.Tags = extractTags(named, idx, cfg)
-	if h := extractHours(named, idx, cfg); h != nil {
-		g.HoursPlayed = h
-	}
+	g.Tags = importmodel.Tags(extractTags(named, idx, cfg)...)
 
 	var noteLines []string
 	addNote := func(line string) {
@@ -234,14 +232,14 @@ func consolidateGroup(named []string, copies [][]string, idx map[string]int, cfg
 	// Dedup on (platform, storefront), keeping the earliest acquired date.
 	type key struct{ platform, storefront string }
 	seen := map[key]int{}
-	add := func(slug string, sfp *string, date string) {
+	add := func(slug string, sfp *string, date *time.Time) {
 		sfKey := ""
 		if sfp != nil {
 			sfKey = *sfp
 		}
 		k := key{slug, sfKey}
 		if i, ok := seen[k]; ok {
-			if date != "" && (g.Platforms[i].AcquiredDate == "" || date < g.Platforms[i].AcquiredDate) {
+			if date != nil && (g.Platforms[i].AcquiredDate == nil || date.Before(*g.Platforms[i].AcquiredDate)) {
 				g.Platforms[i].AcquiredDate = date
 			}
 			return
@@ -264,7 +262,7 @@ func consolidateGroup(named []string, copies [][]string, idx map[string]int, cfg
 		slugHasCopy[m.Slug] = true
 		sfp, note := resolveStorefront(pt, m.InferredStorefront, effectiveSource(pt, row, idx), cell(row, idx, pt.MediaColumn))
 		addNote(note)
-		add(m.Slug, sfp, cell(row, idx, pt.PurchaseDateColumn))
+		add(m.Slug, sfp, extractDate(cell(row, idx, pt.PurchaseDateColumn), cfg))
 	}
 
 	// (4) Copy notes.
@@ -286,7 +284,7 @@ func consolidateGroup(named []string, copies [][]string, idx map[string]int, cfg
 		if slugHasCopy[slug] {
 			continue
 		}
-		add(slug, ownedInferred[slug], "")
+		add(slug, ownedInferred[slug], nil)
 	}
 
 	// Notes column + assembled note lines, which are plain text, as one
@@ -295,5 +293,6 @@ func consolidateGroup(named []string, copies [][]string, idx map[string]int, cfg
 		notehtml.FromText(strings.Join(noteLines, "\n")); s != "" {
 		g.PersonalNotes = &s
 	}
+	g.PutHoursOnFirstCopy(extractHours(named, idx, cfg))
 	return g
 }

@@ -37,7 +37,7 @@ func TestCompletionator_MapsRealFixture(t *testing.T) {
 	if g.PersonalRating == nil || *g.PersonalRating != 5 {
 		t.Errorf("g0 rating = %v, want 5", g.PersonalRating)
 	}
-	if g.CreatedAt != "2022-01-17" {
+	if day(g.CreatedAt) != "2022-01-17" {
 		t.Errorf("g0 created = %q, want 2022-01-17", g.CreatedAt)
 	}
 	if len(g.Platforms) != 1 || g.Platforms[0].Platform != "pc-windows" {

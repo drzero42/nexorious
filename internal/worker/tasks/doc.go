@@ -19,8 +19,10 @@
 //     matches each to IGDB or takes a same-title decision; user_game_write
 //     writes the library and its change rows with the item's completion.
 //     Games still without metadata then get a metadata_fetch, which has no Job.
-//   - import: import_item for a Nexorious import; import_match then
-//     import_finalize for the other sources.
+//   - import: import_match then import_finalize, for every Import source.
+//     internal/importer reads each item's game and applies the per-field
+//     rules. import_item only hands a job queued before the upgrade to
+//     import_match.
 //   - export: export_json or export_csv, a dispatch with no items.
 //   - metadata_refresh_dispatch / _item and store_link_refresh_dispatch / _item.
 //

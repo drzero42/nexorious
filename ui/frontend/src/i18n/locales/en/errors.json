@@ -66,7 +66,6 @@
   "unsupported_import_file": "This file cannot be imported. Only Nexorious library format versions 2.0 and 2.1 are supported.",
   "unsupported_legacy_export": "This is an old export (version {{version}}) and cannot be imported. Only Nexorious library format versions 2.0 and 2.1 are supported.",
   "no_games_in_file": "No games were found in the file.",
-  "duplicate_igdb_id": "The file lists IGDB id {{igdb_id}} more than once.",
   "import_in_progress": "A {{source}} import is already running. Wait for it to finish.",
   "not_an_export": "This is not a {{source}} export.",
   "file_parse_failed": "The file could not be read: {{error}}",

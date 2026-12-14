@@ -462,6 +462,10 @@ func TestImportNexorious_CreatesPoolsItemHiddenFromListing(t *testing.T) {
 		if it["item_key"] == "__pools__" {
 			t.Errorf("listing leaked synthetic __pools__ item")
 		}
+		// An item's metadata is private to the module that created it.
+		if _, ok := it["source_metadata"]; ok {
+			t.Errorf("listing sent an item's source_metadata")
+		}
 	}
 	// ...and from the Job's progress counts (#1343).
 	jobReq := httptest.NewRequest(http.MethodGet, "/api/jobs/"+jobID, nil)
@@ -549,5 +553,5 @@ func TestImportNexorious_ItemsFollowFileOrder(t *testing.T) {
 	if jobID == "" {
 		t.Fatal("no job_id in response")
 	}
-	assertImportItemOrder(t, jobID, []string{"__pools__", "igdb_1", "igdb_2", "igdb_3"})
+	assertImportItemOrder(t, jobID, []string{"__pools__", "game_0", "game_1", "game_2"})
 }

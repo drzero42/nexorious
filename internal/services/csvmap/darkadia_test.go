@@ -171,7 +171,7 @@ func TestDarkadia_RatingTruncatedLovedCreatedAtNotes(t *testing.T) {
 	if !g.IsLoved {
 		t.Errorf("is_loved = false, want true")
 	}
-	if g.CreatedAt != "2013-06-05" {
+	if day(g.CreatedAt) != "2013-06-05" {
 		t.Errorf("created_at = %q, want 2013-06-05", g.CreatedAt)
 	}
 	if g.PersonalNotes == nil || *g.PersonalNotes != "<p>my note</p>" {
@@ -200,7 +200,7 @@ func TestDarkadia_PCWithGOGCopy_MacNoCopy(t *testing.T) {
 	dates := map[string]string{}
 	for _, p := range g.Platforms {
 		got[p.Platform] = p.Storefront
-		dates[p.Platform] = p.AcquiredDate
+		dates[p.Platform] = day(p.AcquiredDate)
 	}
 	if len(g.Platforms) != 2 {
 		t.Fatalf("platforms = %+v, want pc-windows+mac", g.Platforms)
@@ -331,7 +331,7 @@ func TestDarkadia_DedupOnPlatformStorefrontKeepsEarliest(t *testing.T) {
 	if len(g.Platforms) != 1 {
 		t.Fatalf("platforms = %+v, want 1 deduped", g.Platforms)
 	}
-	if g.Platforms[0].AcquiredDate != "2013-01-01" {
+	if day(g.Platforms[0].AcquiredDate) != "2013-01-01" {
 		t.Errorf("kept date = %q, want earliest 2013-01-01", g.Platforms[0].AcquiredDate)
 	}
 }
@@ -388,11 +388,11 @@ func TestDarkadia_TagsPlaytimeReviewCopyNotes(t *testing.T) {
 		"Copy platform": "PC", "Copy notes": "PS Plus",
 	})
 	g := parseDK(t, dkCSV(dkExtHeader, row))[0]
-	if len(g.Tags) != 2 || g.Tags[0] != "Co-op" || g.Tags[1] != "VR" {
-		t.Fatalf("tags = %v, want [Co-op VR]", g.Tags)
+	if len(g.Tags) != 2 || tagNames(g)[0] != "Co-op" || tagNames(g)[1] != "VR" {
+		t.Fatalf("tags = %v, want [Co-op VR]", tagNames(g))
 	}
-	if g.HoursPlayed == nil || *g.HoursPlayed != 10.5 {
-		t.Errorf("hours = %v, want 10.5", g.HoursPlayed)
+	if hoursOf(g) == nil || *hoursOf(g) != 10.5 {
+		t.Errorf("hours = %v, want 10.5", hoursOf(g))
 	}
 	if g.PersonalNotes == nil {
 		t.Fatal("notes nil")

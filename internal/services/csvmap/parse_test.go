@@ -230,7 +230,7 @@ func TestParse_Tags(t *testing.T) {
 	cfg := Config{Columns: ColumnMap{Title: "Name", Tags: "T"}}
 	games, _ := Parse([]byte("Name,T\nA,\"rpg, indie , rpg,\"\n"), cfg)
 	want := []string{"rpg", "indie"}
-	if len(games[0].Tags) != 2 || games[0].Tags[0] != want[0] || games[0].Tags[1] != want[1] {
+	if len(games[0].Tags) != 2 || tagNames(games[0])[0] != want[0] || tagNames(games[0])[1] != want[1] {
 		t.Fatalf("tags split/trim/dedupe failed: %#v", games[0].Tags)
 	}
 }
@@ -238,10 +238,10 @@ func TestParse_Tags(t *testing.T) {
 func TestParse_CreatedAtPassthrough(t *testing.T) {
 	cfg := Config{Columns: ColumnMap{Title: "Name", CreatedAt: "Added"}}
 	games, _ := Parse([]byte("Name,Added\nA,2021-05-03\nB,not-a-date\n"), cfg)
-	if games[0].CreatedAt != "2021-05-03" {
+	if day(games[0].CreatedAt) != "2021-05-03" {
 		t.Fatalf("want passthrough date, got %q", games[0].CreatedAt)
 	}
-	if games[1].CreatedAt != "" {
+	if day(games[1].CreatedAt) != "" {
 		t.Fatalf("invalid date should yield empty, got %q", games[1].CreatedAt)
 	}
 }
@@ -249,27 +249,47 @@ func TestParse_CreatedAtPassthrough(t *testing.T) {
 func TestParse_CreatedAtCustomLayout(t *testing.T) {
 	cfg := Config{Columns: ColumnMap{Title: "Name", CreatedAt: "Added"}, DateLayout: "01/02/2006"}
 	games, _ := Parse([]byte("Name,Added\nA,05/03/2021\n"), cfg)
-	if games[0].CreatedAt != "2021-05-03" {
+	if day(games[0].CreatedAt) != "2021-05-03" {
 		t.Fatalf("want reformatted date 2021-05-03, got %q", games[0].CreatedAt)
 	}
 }
 
 func TestParse_DurationDecimal(t *testing.T) {
-	cfg := Config{Columns: ColumnMap{Title: "Name", HoursPlayed: "H"}, Duration: &DurationConfig{Format: "decimal"}}
-	games, _ := Parse([]byte("Name,H\nA,12.5\nB,0\nC,\n"), cfg)
-	if games[0].HoursPlayed == nil || *games[0].HoursPlayed != 12.5 {
-		t.Fatalf("A: want 12.5, got %v", games[0].HoursPlayed)
+	cfg := Config{
+		Columns:  ColumnMap{Title: "Name", HoursPlayed: "H"},
+		Platform: PlatformConfig{Simple: &PlatformSimple{PlatformColumn: "Plat"}},
+		Duration: &DurationConfig{Format: "decimal"},
 	}
-	if games[1].HoursPlayed != nil || games[2].HoursPlayed != nil {
+	games, _ := Parse([]byte("Name,Plat,H\nA,pc-windows,12.5\nB,pc-windows,0\nC,pc-windows,\n"), cfg)
+	if hoursOf(games[0]) == nil || *hoursOf(games[0]) != 12.5 {
+		t.Fatalf("A: want 12.5, got %v", hoursOf(games[0]))
+	}
+	if hoursOf(games[1]) != nil || hoursOf(games[2]) != nil {
 		t.Fatal("B/C: want nil hours")
 	}
 }
 
+func TestParse_HoursGoOnTheFirstCopyOnly(t *testing.T) {
+	cfg := Config{
+		Columns:  ColumnMap{Title: "Name", HoursPlayed: "H"},
+		Platform: PlatformConfig{Simple: &PlatformSimple{PlatformColumn: "Plat", PlatformSeparator: "|"}},
+		Duration: &DurationConfig{Format: "decimal"},
+	}
+	games, _ := Parse([]byte("Name,Plat,H\nA,pc-windows|switch,4\n"), cfg)
+	ps := games[0].Platforms
+	if len(ps) != 2 || ps[0].HoursPlayed == nil || *ps[0].HoursPlayed != 4 || ps[1].HoursPlayed != nil {
+		t.Fatalf("want 4 hours on the first Copy only, got %+v", ps)
+	}
+}
+
 func TestParse_DurationIgnoredWhenConfigNil(t *testing.T) {
-	cfg := Config{Columns: ColumnMap{Title: "Name", HoursPlayed: "H"}}
-	games, _ := Parse([]byte("Name,H\nA,12.5\n"), cfg)
-	if games[0].HoursPlayed != nil {
-		t.Fatalf("hours must be nil when Config.Duration is nil, got %v", games[0].HoursPlayed)
+	cfg := Config{
+		Columns:  ColumnMap{Title: "Name", HoursPlayed: "H"},
+		Platform: PlatformConfig{Simple: &PlatformSimple{PlatformColumn: "Plat"}},
+	}
+	games, _ := Parse([]byte("Name,Plat,H\nA,pc-windows,12.5\n"), cfg)
+	if hoursOf(games[0]) != nil {
+		t.Fatalf("hours must be nil when Config.Duration is nil, got %v", hoursOf(games[0]))
 	}
 }
 
@@ -309,7 +329,7 @@ func TestParse_PlatformWithMapsStorefrontAndDate(t *testing.T) {
 	if p.Storefront == nil || *p.Storefront != "steam" {
 		t.Fatalf("want mapped storefront steam, got %v", p.Storefront)
 	}
-	if p.AcquiredDate != "2020-01-02" {
+	if day(p.AcquiredDate) != "2020-01-02" {
 		t.Fatalf("want acquired date 2020-01-02, got %q", p.AcquiredDate)
 	}
 }

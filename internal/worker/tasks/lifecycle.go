@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -99,30 +100,16 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 		},
 		Effects: exportEffects,
 	})
-	// The nexorious import: one stage per game, plus the pools item.
+	// The import: every Import source, including ones that have since been
+	// removed from the registry, so their Jobs are still completed,
+	// cancelled and recovered. Match, then finalize; an export's games carry
+	// their IGDB id, so match hands them straight to finalize.
 	m.Register(&joblifecycle.Kind{
-		JobType:        models.JobTypeImport,
-		UserScope:      joblifecycle.UserScopeJob,
-		Sources:        []string{models.JobSourceNexorious},
-		ItemRiverKinds: []string{ImportItemArgs{}.Kind()},
-		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
-			return ImportItemArgs{JobItemID: it.ID}, nil
-		},
-		// An import whose upload handler died before it had created every
-		// item: its items are created with its Job, so its dispatch cannot be
-		// run again.
-		DispatchLost: jobfailure.ImportUploadLost,
-		DuplicateKey: importDuplicateKey,
-		HasEffects:   importHasEffects,
-		Effects:      importEffects,
-	})
-	// The generic import: every other import source, including ones that
-	// have since been removed from the registry, so their Jobs are still
-	// completed, cancelled and recovered. Match, then finalize.
-	m.Register(&joblifecycle.Kind{
-		JobType:        models.JobTypeImport,
-		UserScope:      joblifecycle.UserScopeJob,
-		ItemRiverKinds: []string{ImportMatchArgs{}.Kind(), ImportFinalizeArgs{}.Kind()},
+		JobType:   models.JobTypeImport,
+		UserScope: joblifecycle.UserScopeJob,
+		// import_item is the kind a Nexorious export's items ran on before
+		// the upgrade; remove it with ImportItemArgs.
+		ItemRiverKinds: []string{ImportMatchArgs{}.Kind(), ImportFinalizeArgs{}.Kind(), ImportItemArgs{}.Kind()},
 		// An item that has its IGDB game (Resolved, or matched before it
 		// failed) goes to finalize; one that failed in match goes to match.
 		ItemArgs: func(_ *models.Job, it *models.JobItem) (river.JobArgs, error) {
@@ -141,8 +128,8 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 	})
 }
 
-// importEffects sends the import notification and, for a nexorious import on
-// its Job's first ending, applies the imported pools. The notification goes
+// importEffects sends the import notification and, on its Job's first
+// ending, applies the pools the Import carried (a Nexorious export's). The notification goes
 // first so a pools error that never goes away cannot hold it back. Pools are
 // applied on the first ending only: applying the file's pools again after a
 // Retry would recreate pools the user deleted since.
@@ -174,8 +161,8 @@ func importEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error
 	}); err != nil {
 		return fmt.Errorf("emit %s: %w", p.Type, err)
 	}
-	if e.Outcome == joblifecycle.OutcomeCompleted && e.FirstEnd && e.Job.Source == models.JobSourceNexorious {
-		return applyImportedPools(ctx, db, e.Job.ID, e.Job.UserID)
+	if e.Outcome == joblifecycle.OutcomeCompleted && e.FirstEnd {
+		return importer.ApplyPools(ctx, db, e.Job.ID, e.Job.UserID)
 	}
 	return nil
 }
