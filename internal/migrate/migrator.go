@@ -96,6 +96,7 @@ type Migrator struct {
 	restoreMarker     atomic.Pointer[restoremarker.Marker]
 	serverVersion     atomic.Int64 // nexdb.ServerVersion as last read; 0 before the first read
 	readVersion       func(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error)
+	preBackup         PreMigrationBackup
 }
 
 // NewMigrator builds the Migrator for the application's database db. db
@@ -273,15 +274,7 @@ func (mg *Migrator) RestoreMarker() *restoremarker.Marker {
 // linked library knows about (e.g. after a binary downgrade), which a ">0"
 // guard would silently misread as "up to date". Validate surfaces any drift.
 func (mg *Migrator) riverNeedsMigration(ctx context.Context) (bool, error) {
-	riverMig, err := rivermigrate.New(riverdatabasesql.New(mg.db.DB), nil)
-	if err != nil {
-		return false, err
-	}
-	res, err := riverMig.Validate(ctx, nil)
-	if err != nil {
-		return false, err
-	}
-	return !res.OK, nil
+	return riverNeedsMigrationOn(ctx, mg.db)
 }
 
 func (mg *Migrator) DetermineState() error {
@@ -424,7 +417,19 @@ var ErrInterrupted = errors.New("the migration run was interrupted; the next run
 // during a run leaves nothing behind (#1641). The run checks that the session
 // is still there (runLock.watch); when it is gone, the run stops as an
 // interrupted run does and returns an error wrapping ErrLostLock.
+//
+// Before it applies anything, and once it holds the lock, a run with
+// something to apply on a database that is not fresh takes the pre-migration
+// backup (SetPreMigrationBackup). When the backup fails, nothing is migrated
+// and the run fails with the reason; a run that fails after the backup names
+// it.
 func (mg *Migrator) RunMigrations(parent context.Context) error {
+	return mg.runMigrations(parent, true)
+}
+
+// runMigrations is RunMigrations; withBackup false takes no pre-migration
+// backup, for the catch-up migrations of a restore, which took its own.
+func (mg *Migrator) runMigrations(parent context.Context, withBackup bool) error {
 	mg.migrateMu.Lock()
 	defer mg.migrateMu.Unlock()
 
@@ -446,10 +451,17 @@ func (mg *Migrator) RunMigrations(parent context.Context) error {
 	mg.lastError.Store("") // clear any previous failure before starting
 	mg.state.Store(int32(AppStateMigrating))
 
+	// backupNote names the pre-migration backup once it is taken, so a
+	// failure after it says which archive to go back to.
+	backupNote := ""
+
 	// fail records a failed step and returns its error. A step that failed
 	// after ctx was cancelled was interrupted: the cancelled statement comes
 	// back as an SQL error, not as context.Canceled.
 	fail := func(step string, err error) error {
+		if backupNote != "" {
+			err = fmt.Errorf("%w (%s)", err, backupNote)
+		}
 		wrapped := fmt.Errorf("migrate: %s: %w", step, err)
 		if cause := context.Cause(ctx); errors.Is(cause, ErrLostLock) {
 			wrapped = fmt.Errorf("migrate: %w (%s: %w)", cause, step, err)
@@ -538,7 +550,21 @@ func (mg *Migrator) RunMigrations(parent context.Context) error {
 	if err != nil {
 		return fail("read applied", err)
 	}
-	switch classify(applied) {
+	decision := classify(applied)
+	if withBackup && decision != decisionRefuse {
+		needed, err := needsPreMigrationBackup(ctx, runDB, runMig, decision, applied)
+		if err != nil {
+			return fail("pre-migration backup", err)
+		}
+		if needed {
+			note, err := mg.takePreMigrationBackup(ctx, ch)
+			if err != nil {
+				return fail("pre-migration backup, nothing was migrated", err)
+			}
+			backupNote = note
+		}
+	}
+	switch decision {
 	case decisionRefuse:
 		wrapped := fmt.Errorf("migrate: refusing to migrate a database that is not a clean v0.17.1 or baseline install")
 		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
@@ -583,6 +609,32 @@ func (mg *Migrator) RunMigrations(parent context.Context) error {
 		}
 	}
 	return nil
+}
+
+// skipBackupWarning is what a run that skips its pre-migration backup says.
+const skipBackupWarning = "Skipping the pre-migration backup (SKIP_PRE_MIGRATION_BACKUP or --skip-backup); this migration has no way back but a backup you took yourself"
+
+// takePreMigrationBackup takes the run's pre-migration backup, or skips it
+// when told to, and reports either in the run's log output and the server
+// log. It returns the note a later failure names the backup with, "" when
+// skipped.
+func (mg *Migrator) takePreMigrationBackup(ctx context.Context, ch chan string) (string, error) {
+	if mg.preBackup.Skip {
+		slog.WarnContext(ctx, "migrate: "+skipBackupWarning, logging.Cat(logging.CategoryConfig))
+		mg.sendLog(ch, "WARNING: "+skipBackupWarning+"\n")
+		return "", nil
+	}
+	if mg.preBackup.Take == nil {
+		return "", nil
+	}
+	mg.sendLog(ch, "Taking the pre-migration backup…\n")
+	id, path, err := mg.preBackup.Take(ctx)
+	if err != nil {
+		return "", err
+	}
+	slog.InfoContext(ctx, "migrate: took the pre-migration backup", "backup_id", id, "path", path)
+	mg.sendLog(ch, fmt.Sprintf("Took the pre-migration backup %s at %s\n", id, path))
+	return fmt.Sprintf("pre-migration backup %s at %s", id, path), nil
 }
 
 func (mg *Migrator) sendLog(ch chan string, line string) {
@@ -640,7 +692,8 @@ func (mg *Migrator) ReinitAfterRestore(ctx context.Context, db *bun.DB) error {
 	}
 	switch mg.State() {
 	case AppStateNeedsAdopt, AppStateNeedsMigration:
-		if err := mg.RunMigrations(ctx); err != nil {
+		// No pre-migration backup: the restore took its pre-restore backup.
+		if err := mg.runMigrations(ctx, false); err != nil {
 			return err
 		}
 		// RunMigrations leaves state at AppStateMigrating; re-detect to settle

@@ -183,3 +183,20 @@ describe('BackupPage restore', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 });
+
+describe('BackupPage list', () => {
+  it('labels a pre-migration backup', async () => {
+    vi.mocked(backupApi.listBackups).mockResolvedValue([
+      {
+        id: 'bk-pm',
+        createdAt: '2026-11-01T00:00:00Z',
+        backupType: 'pre_migration',
+        sizeBytes: 1024,
+        stats: { users: 1, games: 2, tags: 3 },
+      },
+    ]);
+    render(<BackupPage />);
+    expect(await screen.findByText('Pre-migration')).toBeInTheDocument();
+    expect(screen.queryByText('pre_migration')).not.toBeInTheDocument();
+  });
+});

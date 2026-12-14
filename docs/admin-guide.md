@@ -117,7 +117,7 @@ helm install nexorious oci://ghcr.io/drzero42/charts/nexorious \
 
 **Choosing the database.** By default the chart runs PostgreSQL itself as a single StatefulSet. That's fine for trying Nexorious out, but for anything you care about, use the chart's [CloudNativePG](https://cloudnative-pg.io/) option instead: set `cnpg.enabled` and turn off the bundled PostgreSQL, and the chart creates a CloudNativePG `Cluster` and connects Nexorious to it. CloudNativePG handles major-version upgrades, failover and its own backups with point-in-time recovery, which the bundled StatefulSet leaves to you. It needs the CloudNativePG operator and its CRDs installed in the cluster first. The chart README's [CloudNativePG section](../deploy/helm/README.md#cloudnativepg-recommended) has the values; to move an existing install over, see [Switching to CloudNativePG](#switching-to-cloudnativepg) below. You can also point the chart at a database you run yourself, including a CloudNativePG cluster you created ([Bring your own PostgreSQL](../deploy/helm/README.md#bring-your-own-postgresql-eg-cloudnativepg)).
 
-With the bundled PostgreSQL, a `db-role` initContainer first makes the app's own non-superuser database role (see [Database role](#database-role)). By default the chart also adds a `migrate` initContainer that runs `nexorious migrate` before the main container serves traffic, so pending migrations are applied automatically on every deploy — there's no manual migration step. See `deploy/helm/values.yaml` in the repository for the full set of chart values (including how to adjust or disable that initContainer).
+With the bundled PostgreSQL, a `db-role` initContainer first makes the app's own non-superuser database role (see [Database role](#database-role)). By default the chart also adds a `migrate` initContainer that runs `nexorious migrate` before the main container serves traffic, so pending migrations are applied automatically on every deploy, after a [pre-migration backup](#the-pre-migration-backup) onto the storage volume — there's no manual migration step. See `deploy/helm/values.yaml` in the repository for the full set of chart values (including how to adjust or disable that initContainer).
 
 #### Switching to CloudNativePG
 
@@ -323,6 +323,7 @@ All variables, grouped by area. Anything without a default is unset unless you p
 |---|---|---|
 | `STORAGE_PATH` | `./storage` | Where uploads and other persistent files live. Put this on a persistent volume in containers. |
 | `BACKUP_PATH` | `./storage/backups` | Where backups are written. Also needs to persist. |
+| `SKIP_PRE_MIGRATION_BACKUP` | — | Unset. Only the exact value `true` makes migration runs skip the [pre-migration backup](#the-pre-migration-backup); any other value takes it. Leave it unset: see [When the pre-migration backup fails](#when-the-pre-migration-backup-fails). |
 | `PG_CLIENT_PATH` | — | Optional. Directories, separated by `:`, searched first for `pg_dump`/`psql` before the usual install locations and `PATH`. The container image sets it; set it yourself only for clients installed somewhere else. See [PostgreSQL versions](#postgresql-versions). |
 | `TMPDIR` | `/tmp` | Where temporary files go: backups and restores in progress, and uploads. This is the system temp directory, read by the standard library; it can be ephemeral. |
 
@@ -470,9 +471,9 @@ The admin role is what unlocks this section, backups, the activity feed, mainten
 Under **Backup / Restore** you manage the instance's data backups.
 
 - **Schedule** — back up manually only, or daily, or weekly, at a time (and, for weekly, a day) you choose.
-- **Retention** — keep either the most recent *N* backups or everything newer than a set age; older ones are pruned automatically.
+- **Retention** — keep either the most recent *N* backups or everything newer than a set age; older ones are pruned automatically. Pre-migration and pre-restore backups are left out: retention neither deletes them nor counts them against your own. Nexorious keeps the 3 most recent of each of those two kinds, whatever their age, and deletes older ones of the same kind each time it takes a new one, with or without a schedule. A restore never deletes the backup it is restoring, even when that is an older pre-restore backup.
 - **Manual backup** — create one immediately with a single button.
-- **The backups list** — each backup shows its type (scheduled, manual, or the automatic pre-restore one), when it was made, and its size. You can **download** any backup to keep off-server, **delete** ones you don't need, and **upload** a backup file from elsewhere.
+- **The backups list** — each backup shows its type (scheduled, manual, or one of the automatic ones: pre-restore, and [pre-migration](#the-pre-migration-backup)), when it was made, and its size. You can **download** any backup to keep off-server, **delete** ones you don't need, and **upload** a backup file from elsewhere.
 - **Restore** — restoring replaces the instance's current data with the backup's, so it's guarded by a confirmation and automatically takes a fresh "pre-restore" backup first, giving you a way back if a restore wasn't what you wanted. See [What a restore does](#what-a-restore-does).
 
 Backups and restores are produced by the standard PostgreSQL client tools — `pg_dump` writes each backup and `psql` applies a restore — and Nexorious uses the ones of your database server's major version. The container image ships several versions, the Nix package one, and on native-package and single-binary installs you install the one matching your server. Which server versions each deployment can back up, where Nexorious looks for the tools, and what happens without them: [PostgreSQL versions](#postgresql-versions).
@@ -675,7 +676,7 @@ Per-user settings live under **`nexctl config`** (deal region, notification chan
 
 ## Upgrades and versioning
 
-Schema changes ship as migrations, applied as a step separate from the running server. On Helm, the chart's `migrate` initContainer handles this automatically on each deploy. On other deployments you apply them yourself — run `nexorious migrate`, start the server with `serve --migrate`, or let the server come up against the new schema and use the `/migrate` page it serves. So a normal upgrade is: take a backup, deploy the new version, make sure migrations are applied (automatic on Helm; `nexorious migrate`, `serve --migrate`, or the `/migrate` page otherwise), done.
+Schema changes ship as migrations, applied as a step separate from the running server. On Helm, the chart's `migrate` initContainer handles this automatically on each deploy. On other deployments you apply them yourself — run `nexorious migrate`, start the server with `serve --migrate`, or let the server come up against the new schema and use the `/migrate` page it serves. So a normal upgrade is: deploy the new version, make sure migrations are applied (automatic on Helm; `nexorious migrate`, `serve --migrate`, or the `/migrate` page otherwise), done. Each run takes a [pre-migration backup](#the-pre-migration-backup) before it changes anything, the way back to the release you upgraded from. Keeping a copy off the server too is still a good habit.
 
 A release can also stop working with your PostgreSQL server; the release notes say when (see [PostgreSQL versions](#postgresql-versions)). It happens in one of two ways:
 
@@ -683,6 +684,51 @@ A release can also stop working with your PostgreSQL server; the release notes s
 - **The release no longer ships the client for your server.** Nexorious runs as before, but backup and restore fail, and admins see a warning banner. Rolling back helps only until the release's migrations have run: an older release is not made to run on a schema a newer one has migrated. On Helm they run with the upgrade; elsewhere they run when you apply them. After that, move the data by hand: [If you already upgraded Nexorious](#if-you-already-upgraded-nexorious).
 
 With the `.deb`/`.rpm` packages, a normal `apt upgrade` / `dnf upgrade` replaces the binary and preserves your `/etc/nexorious/nexorious.env` — the env file is a conffile (`%config(noreplace)` on rpm), so your settings and the generated `DB_ENCRYPTION_KEY` survive the upgrade, and the service is restarted only if it was already running. Removal differs by family: `apt purge` deletes `/var/lib/nexorious` **including backups** and removes the `nexorious` user (a true clean uninstall), while a plain `apt remove` and any `dnf` uninstall leave config, key, and data in place for a later reinstall (rpm keeps a modified env file as `nexorious.env.rpmsave`).
+
+### The pre-migration backup
+
+Before a migration run applies anything, Nexorious takes a **pre-migration backup** of the database and cover art into `BACKUP_PATH`. Every way of running migrations does: the `/migrate` page (and `nexctl setup` through it), `serve --migrate`, `nexorious migrate`, and so the Helm chart's `migrate` init container. It shows up in the backups list as **Pre-migration**.
+
+- A run takes one only when it has something to migrate and the database is not a fresh install. Upgrading a v0.17.1 database (the adopt step) takes one.
+- Every run takes its own, a retry after a failed run included.
+- When several servers start at once, the one that gets to migrate takes it; the others take none.
+- The migrations a restore runs on an older backup take none: the restore took its pre-restore backup.
+
+The run reports the backup's ID and archive path in its output (the `/migrate` page's log, the output of `serve --migrate` and `nexorious migrate`, on Helm `kubectl logs <pod> -c migrate`) and in the server log:
+
+```
+Took the pre-migration backup nexorious-backup-20261214-101500-a1b2c3 at /app/storage/backups/nexorious-backup-20261214-101500-a1b2c3.tar.gz
+```
+
+If the run then fails, its error names the same backup, so you know which archive to go back to.
+
+Nexorious keeps the 3 most recent pre-migration backups and deletes older ones each time it takes a new one; see [Backups and restore](#backups-and-restore). Download one you want to keep longer.
+
+The backup is taken like any other (see [Backups and restore](#backups-and-restore)): it needs the `pg_dump` of your database server's major version, a writable `BACKUP_PATH`, and room in `/tmp`. On Helm the chart gives the `migrate` init container the storage volume, a writable `/tmp` and a 256 MiB memory limit for this; raise the limit if the backup is stopped for lack of memory.
+
+#### When the pre-migration backup fails
+
+If the backup fails, nothing is migrated and the database is left as it was. The run fails with the reason, for example no `pg_dump` for your server's PostgreSQL version, a `BACKUP_PATH` that cannot be written, or a full disk, and reports it the way a failed migration is reported: the `/migrate` page shows it, and `serve --migrate` and `nexorious migrate` exit with an error (on Helm the pod stays in its init phase). Fix the cause and run the migrations again.
+
+If you cannot get the backup to work and have taken one of your own, you can skip it: set `SKIP_PRE_MIGRATION_BACKUP=true` (every way of running migrations; only the exact value `true` counts), or run `nexorious migrate --skip-backup` for that one run. A run that skips the backup logs a warning every time.
+
+> **Warning:** a migration run without its backup has no way back except a backup you made yourself. Unset `SKIP_PRE_MIGRATION_BACKUP` again once the migration is done.
+
+#### Going back to the previous release
+
+A pre-migration backup holds the database as the release you upgraded from left it. It cannot be restored from the app:
+
+- the release that took it would run the same migrations again right after the restore, as it does for any older backup;
+- the previous release only serves the migration page on the newer schema.
+
+So go back by hand, with the previous release:
+
+1. Find the backup: the ID the run reported (see above), or the newest **Pre-migration** backup in `$BACKUP_PATH`.
+2. Deploy the previous release. On Helm, turn its `migrate` init container off while you do this, as described below.
+3. Load the backup by hand from the previous release's container or host, as in [Loading a backup after a failed migration](#loading-a-backup-after-a-failed-migration).
+4. Restart the server. It finds its own schema and runs as before. On Helm, turn the init container back on.
+
+The previous release does not know the pre-migration type: its backups list shows these backups with the raw type `pre_migration`, and its own retention counts them like your own backups.
 
 ### When a migration fails
 
@@ -710,7 +756,7 @@ Earlier releases kept the lock as a row in the `bun_migration_locks` table, whic
 
 Earlier releases recorded a migration that failed in `bun_migrations` as applied anyway; the next run skipped it and carried on with the next one. A database that went through such a run can carry entries for migrations whose changes are missing. Nexorious cannot tell those entries from real ones. Signs are a migration that failed and was then skipped, or a later error about a table or column that does not exist.
 
-- **Load the backup taken before the upgrade.** This is the repair to start with, and the only safe one after more than one run: every further run recorded one more migration, and on Helm the `migrate` init container runs again on its own, so several entries can be false while a later migration that does not depend on them was really applied. See [Loading a backup after a failed migration](#loading-a-backup-after-a-failed-migration).
+- **Load the backup taken before the upgrade** (the run's [pre-migration backup](#the-pre-migration-backup)). This is the repair to start with, and the only safe one after more than one run: every further run recorded one more migration, and on Helm the `migrate` init container runs again on its own, so several entries can be false while a later migration that does not depend on them was really applied. See [Loading a backup after a failed migration](#loading-a-backup-after-a-failed-migration).
 - **Exactly one run failed and nothing ran since, with an SQL error naming the migration** (`20261201000001: up: ERROR: ...`): the migration was rolled back as a whole, so its entry is false. Delete it and run again:
 
   ```sql
@@ -723,7 +769,7 @@ Earlier releases recorded a migration that failed in `bun_migrations` as applied
 
 #### Loading a backup after a failed migration
 
-The server only serves the migration page in this state, so a backup cannot be restored from the app. Load it by hand. Take the backup from `$BACKUP_PATH/<id>.tar.gz` (the automatic and pre-upgrade backups live there) or any copy you kept. The archive holds a directory named after the backup, with `database.sql` and `cover_art/` in it:
+The server only serves the migration page in this state, so a backup cannot be restored from the app. Load it by hand. Take the backup from `$BACKUP_PATH/<id>.tar.gz` (the automatic and pre-migration backups live there; a run that failed names its pre-migration backup in its error) or any copy you kept. The archive holds a directory named after the backup, with `database.sql` and `cover_art/` in it:
 
 ```sh
 mkdir /tmp/recover && tar -xzf "$BACKUP_PATH/<id>.tar.gz" -C /tmp/recover

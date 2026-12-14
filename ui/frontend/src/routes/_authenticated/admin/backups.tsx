@@ -109,7 +109,7 @@ function useFormatBytes() {
   };
 }
 
-const BACKUP_TYPES = ['scheduled', 'manual', 'pre_restore'] as const;
+const BACKUP_TYPES = ['scheduled', 'manual', 'pre_restore', 'pre_migration'] as const;
 type KnownBackupType = (typeof BACKUP_TYPES)[number];
 
 function isKnownBackupType(type: string): type is KnownBackupType {
@@ -130,6 +130,7 @@ function BackupTypeBadge({ type }: { type: string }) {
     case 'manual':
       return <Badge variant="secondary">{label}</Badge>;
     case 'pre_restore':
+    case 'pre_migration':
       return (
         <Badge variant="outline" className="border-warning text-warning">
           {label}

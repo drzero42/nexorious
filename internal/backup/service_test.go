@@ -795,47 +795,6 @@ func TestApplyRetention_CountMode(t *testing.T) {
 	}
 }
 
-// TestApplyRetention_PreRestoreCleanup exercises the pre_restore cleanup branch
-// where pre_restore backups older than 7 days are deleted.
-func TestApplyRetention_PreRestoreCleanup(t *testing.T) {
-	backupDir := t.TempDir()
-	storageDir := t.TempDir()
-	svc := backup.NewService(nil, "", backupDir, storageDir, "0.1.0")
-
-	// Create a pre_restore backup older than 7 days.
-	oldTime := time.Now().Add(-8 * 24 * time.Hour)
-	createValidArchiveWithType(t, backupDir, "20260101-000000", "pre_restore", oldTime)
-
-	// Create a recent pre_restore backup (should NOT be deleted).
-	recentTime := time.Now().Add(-1 * time.Hour)
-	createValidArchiveWithType(t, backupDir, "20260109-120000", "pre_restore", recentTime)
-
-	backups, err := svc.ListBackups()
-	if err != nil {
-		t.Fatalf("ListBackups: %v", err)
-	}
-	if len(backups) != 2 {
-		t.Fatalf("expected 2 backups before retention, got %d", len(backups))
-	}
-
-	// Apply any retention mode — the pre_restore cleanup runs first regardless of mode.
-	if err := svc.ApplyRetention("count", 10); err != nil {
-		t.Fatalf("ApplyRetention: %v", err)
-	}
-
-	remaining, err := svc.ListBackups()
-	if err != nil {
-		t.Fatalf("ListBackups after pre_restore cleanup: %v", err)
-	}
-	// Only the recent pre_restore should remain.
-	if len(remaining) != 1 {
-		t.Errorf("expected 1 backup after pre_restore cleanup, got %d", len(remaining))
-	}
-	if remaining[0].BackupType != "pre_restore" {
-		t.Errorf("expected remaining backup to be pre_restore, got %q", remaining[0].BackupType)
-	}
-}
-
 // TestValidateArchive_ChecksumMismatch exercises the checksum verification failure path
 // by using a valid-format archive with a wrong checksum in the manifest.
 func TestValidateArchive_ChecksumMismatch(t *testing.T) {

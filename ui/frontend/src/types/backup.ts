@@ -5,7 +5,7 @@
 // Enums matching backend
 export type BackupSchedule = 'manual' | 'daily' | 'weekly';
 export type RetentionMode = 'days' | 'count';
-type BackupType = 'scheduled' | 'manual' | 'pre_restore';
+type BackupType = 'scheduled' | 'manual' | 'pre_restore' | 'pre_migration';
 
 // Configuration
 export interface BackupConfig {

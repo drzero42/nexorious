@@ -264,7 +264,8 @@
     "type": {
       "scheduled": "Scheduled",
       "manual": "Manual",
-      "pre_restore": "Pre-restore"
+      "pre_restore": "Pre-restore",
+      "pre_migration": "Pre-migration"
     },
     "scheduleTitle": "Backup Schedule",
     "scheduleDescription": "Configure automatic backup schedule and retention",

@@ -71,6 +71,10 @@ type Config struct {
 	StoragePath string `env:"STORAGE_PATH" envDefault:"./storage"`
 	BackupPath  string `env:"BACKUP_PATH"  envDefault:"./storage/backups"`
 
+	// SkipPreMigrationBackup is SKIP_PRE_MIGRATION_BACKUP as set; read it
+	// through PreMigrationBackupSkipped.
+	SkipPreMigrationBackup string `env:"SKIP_PRE_MIGRATION_BACKUP"`
+
 	// -------------------------------------------------------------------------
 	// Application
 	// -------------------------------------------------------------------------
@@ -213,6 +217,13 @@ func (r *ProxyRange) UnmarshalText(text []byte) error {
 	}
 	r.IPNet = *n
 	return nil
+}
+
+// PreMigrationBackupSkipped reports whether a migration run skips its
+// pre-migration backup: only when SKIP_PRE_MIGRATION_BACKUP is exactly "true".
+// Any other value takes the backup, so a typo never skips it.
+func (c *Config) PreMigrationBackupSkipped() bool {
+	return c.SkipPreMigrationBackup == "true"
 }
 
 // MetadataRefreshMinAgeDuration parses MetadataRefreshMinAge, falling back to

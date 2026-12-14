@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -15,3 +16,11 @@ func SetRunPgDumpForTest(t testing.TB, f func(Client, DBConnParams, string, time
 
 // DropPublicSQL is the statement a restore drops the public schema with.
 const DropPublicSQL = dropPublicSQL
+
+// PruneKindForTest prunes the backups of backupType as a new one of the kind
+// does, sparing spare.
+func PruneKindForTest(s *Service, backupType, spare string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pruneKindLocked(context.Background(), backupType, spare)
+}

@@ -542,11 +542,12 @@ the injected annotation.
 {{- end }}
 
 {{/*
-Inject a writable /tmp emptyDir for the main container. Required because
-controllers.nexorious.containers.main.securityContext.readOnlyRootFilesystem
-is true and the app uses os.MkdirTemp("", ...) to stage backup contents
+Inject a writable /tmp emptyDir for the main container and the migrate
+initContainer. Required because both run with readOnlyRootFilesystem: true
+and the app uses os.MkdirTemp("", ...) to stage backup contents
 (pg_dump output + cover-art copy) and to buffer multipart restore uploads
-before archiving/extracting. Call this BEFORE bjw-s.common.loader.all so
+before archiving/extracting; the migrate initContainer stages its
+pre-migration backup there. Call this BEFORE bjw-s.common.loader.all so
 the loader sees the injected entry.
 */}}
 {{- define "nexorious.injectTmpDir" -}}
@@ -557,6 +558,7 @@ the loader sees the injected entry.
       "advancedMounts" (dict
         "nexorious" (dict
           "main" (list (dict "path" "/tmp"))
+          "migrate" (list (dict "path" "/tmp"))
         )
       )
   ) -}}
