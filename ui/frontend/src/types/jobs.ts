@@ -112,7 +112,6 @@ export interface JobItem {
   resultUserGameId: string | null;
   createdAt: string;
   processedAt: string | null;
-  igdbCandidatesJson?: string; // Optional - present for PENDING_REVIEW items
   externalGameId: string | null;
 }
 
@@ -139,14 +138,6 @@ export interface RetryFailedResponse {
   success: boolean;
   message: string;
   retriedCount: number;
-}
-
-export interface JobItemDetail extends JobItem {
-  sourceMetadataJson: string;
-  resultJson: string;
-  igdbCandidatesJson: string;
-  resolvedIgdbId: number | null;
-  resolvedAt: string | null;
 }
 
 export interface SyncChangeItem {

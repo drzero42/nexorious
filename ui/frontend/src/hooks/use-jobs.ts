@@ -13,7 +13,6 @@ import type {
   JobItemStatus,
   JobType,
   JobTypeStatus,
-  JobItemDetail,
   RetryFailedResponse,
 } from '@/types';
 import { isJobInProgress } from '@/types';
@@ -168,7 +167,7 @@ export function useRetryFailedItems() {
 export function useRetryJobItem() {
   const queryClient = useQueryClient();
 
-  return useMutation<JobItemDetail, Error, string>({
+  return useMutation<void, Error, string>({
     mutationFn: (itemId) => jobsApi.retryJobItem(itemId),
     onSuccess: () => {
       // Invalidate all job queries to refresh progress
