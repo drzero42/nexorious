@@ -34,7 +34,8 @@ func (h *Handler) HandleMigrateUI(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to get pending count")
 	}
 
-	state := h.migrator.State()
+	snap := h.migrator.snapshot()
+	state := snap.state
 	data := struct {
 		PendingCount int
 		State        string
@@ -46,7 +47,7 @@ func (h *Handler) HandleMigrateUI(c *echo.Context) error {
 		State:        state.String(),
 		Refused:      state == AppStateMigrationRefused,
 		Adopt:        state == AppStateNeedsAdopt,
-		Error:        h.migrator.LastError(),
+		Error:        snap.lastError,
 	}
 
 	c.Response().Header().Set(echo.HeaderContentType, "text/html; charset=utf-8")
@@ -54,13 +55,15 @@ func (h *Handler) HandleMigrateUI(c *echo.Context) error {
 }
 
 func (h *Handler) HandleStatus(c *echo.Context) error {
-	state := h.migrator.State()
+	// State and error come from one snapshot, so they always match.
+	snap := h.migrator.snapshot()
+	state := snap.state
 
 	if state == AppStateMigrationRefused {
 		return c.JSON(http.StatusOK, map[string]any{
 			"pending_count": 0,
 			"state":         state.String(),
-			"error":         h.migrator.LastError(),
+			"error":         snap.lastError,
 		})
 	}
 
@@ -74,7 +77,7 @@ func (h *Handler) HandleStatus(c *echo.Context) error {
 		return c.JSON(http.StatusOK, map[string]any{
 			"pending_count": pending,
 			"state":         state.String(),
-			"error":         h.migrator.LastError(),
+			"error":         snap.lastError,
 		})
 	}
 
@@ -89,7 +92,8 @@ func (h *Handler) HandleStatus(c *echo.Context) error {
 }
 
 func (h *Handler) HandleRun(c *echo.Context) error {
-	switch h.migrator.State() {
+	snap := h.migrator.snapshot()
+	switch snap.state {
 	case AppStateMigrating:
 		return c.JSON(http.StatusConflict, map[string]string{"error": "migration already in progress"})
 	case AppStateReady:
@@ -103,7 +107,7 @@ func (h *Handler) HandleRun(c *echo.Context) error {
 			"error": "a backup restore did not finish; see the admin guide before migrating",
 		})
 	case AppStateDBVersionUnsupported:
-		return c.JSON(http.StatusConflict, map[string]string{"error": h.migrator.UnsupportedVersionError().Error()})
+		return c.JSON(http.StatusConflict, map[string]string{"error": unsupportedVersionError(snap.serverVersion).Error()})
 	}
 	// Allowed: AppStateNeedsMigration, AppStateMigrationFailed, and AppStateNeedsAdopt.
 	// (Gate 1 redirects callers away before AppStateDBUnavailable can reach here.)
@@ -118,6 +122,8 @@ func (h *Handler) HandleRun(c *echo.Context) error {
 		if h.db != nil {
 			if err := h.migrator.InitNeedsSetup(ctx, h.db); err != nil {
 				slog.ErrorContext(ctx, "migrate: init needs-setup failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+				// A successful run leaves the state at Migrating, so this
+				// applies unless the probe found the database down meanwhile.
 				h.migrator.TransitionToFailed(err)
 				return
 			}

@@ -152,8 +152,7 @@ func TestStartDBProbe_RecoversFromUnsupportedThroughOnRecovery(t *testing.T) {
 	var v atomic.Int64
 	v.Store(150020)
 	fakeVersion(m, &v)
-	m.SetPrevStateForTest(migrate.AppStateDBVersionUnsupported)
-	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateDBUnavailable, PrevState: migrate.AppStateDBVersionUnsupported})
 	m.SetProbeIntervalForTest(20 * time.Millisecond)
 
 	var recovered atomic.Bool
@@ -208,8 +207,7 @@ func TestStartDBProbe_LogsRefusalWhenServerComesBackTooOld(t *testing.T) {
 	var v atomic.Int64
 	v.Store(140025)
 	fakeVersion(m, &v)
-	m.SetPrevStateForTest(migrate.AppStateNeedsMigration)
-	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateDBUnavailable, PrevState: migrate.AppStateNeedsMigration})
 	m.SetProbeIntervalForTest(20 * time.Millisecond)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

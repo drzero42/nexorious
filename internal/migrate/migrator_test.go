@@ -75,7 +75,7 @@ func TestRunMigrations_TransitionsToReady(t *testing.T) {
 	}
 	// The handler goroutine re-determines the state after InitNeedsSetup;
 	// Ready clears any failure left over.
-	m.SetLastErrorForTest("boom")
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrationFailed, LastError: "boom"})
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestStartDBProbe_SetsUnavailableOnPingFail(t *testing.T) {
 	if err := m.RunMigrations(context.Background()); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
 	}
-	m.SetStateForTest(migrate.AppStateReady)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateReady})
 	m.SetProbeIntervalForTest(50 * time.Millisecond)
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -340,12 +340,13 @@ func TestTransitionToFailed_SetsStateAndStoresError(t *testing.T) {
 	}
 }
 
-func TestTransitionToFailed_OverwritesPreviousError(t *testing.T) {
+// A second failure is not a run in progress: the first one stands.
+func TestTransitionToFailed_KeepsFirstFailure(t *testing.T) {
 	m := migrate.NewMigratorForTest(migrate.AppStateMigrating)
 	m.TransitionToFailed(errors.New("first"))
 	m.TransitionToFailed(errors.New("second"))
-	if got := m.LastError(); got != "second" {
-		t.Errorf("LastError = %q, want %q", got, "second")
+	if got := m.LastError(); got != "first" {
+		t.Errorf("LastError = %q, want %q", got, "first")
 	}
 }
 
@@ -392,7 +393,7 @@ func TestRunMigrations_ClearsLastErrorOnStart(t *testing.T) {
 		t.Fatalf("DetermineState: %v", err)
 	}
 	// Seed a previous failure.
-	m.TransitionToFailed(errors.New("previous run failed"))
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrationFailed, LastError: "previous run failed"})
 
 	if err := m.RunMigrations(context.Background()); err != nil {
 		t.Fatalf("RunMigrations: %v", err)

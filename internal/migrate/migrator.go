@@ -76,10 +76,116 @@ func (s AppState) StopsAtDBError() bool {
 	return s == AppStateDBUnavailable || s == AppStateRestoreFailed || s == AppStateDBVersionUnsupported
 }
 
+// appSnapshot is the app state together with what was read with it. It is
+// never changed in place: a transition builds the next one and swaps it in
+// whole, so a reader that loads it once sees fields that belong together.
+type appSnapshot struct {
+	state AppState
+	// prevState is the state the probe found the database down in.
+	prevState AppState
+	// lastError is why a run failed or was refused. It is set with
+	// AppStateMigrationFailed and AppStateMigrationRefused and with no other
+	// state (appSnapshot.to).
+	lastError string
+	// unavailableReason is why determineState stored DBUnavailable itself.
+	unavailableReason string
+	restoreMarker     *restoremarker.Marker
+	lastUnavailableAt time.Time
+	// serverVersion is the server version as last read; 0 before the first read.
+	serverVersion nexdb.ServerVersion
+}
+
+// to is s moved to state, carrying errMsg when state is one that has an
+// error and no error otherwise.
+func (s appSnapshot) to(state AppState, errMsg string) appSnapshot {
+	s.state = state
+	s.lastError = ""
+	if state == AppStateMigrationFailed || state == AppStateMigrationRefused {
+		s.lastError = errMsg
+	}
+	return s
+}
+
+// transition computes the next snapshot from the current one, or returns
+// ok false to leave the state as it is. It does no I/O: it runs under
+// Migrator.transMu.
+type transition func(cur appSnapshot) (next appSnapshot, ok bool)
+
+// probeUnavailable is the probe's move to DBUnavailable after a failed ping,
+// recording the state it left and when. It applies unless the state is
+// already DBUnavailable, so the state it left is never overwritten with
+// DBUnavailable itself.
+func probeUnavailable(now time.Time) transition {
+	return func(cur appSnapshot) (appSnapshot, bool) {
+		if cur.state == AppStateDBUnavailable {
+			return cur, false
+		}
+		next := cur.to(AppStateDBUnavailable, "")
+		next.prevState = cur.state
+		next.lastUnavailableAt = now
+		next.unavailableReason = ""
+		return next, true
+	}
+}
+
+// unavailable stores DBUnavailable with reason. It applies whatever the
+// state, as determineState's other stores do, and keeps the previous state
+// the probe recorded, so the probe recovers along the same branch.
+func unavailable(reason string, now time.Time) transition {
+	return func(cur appSnapshot) (appSnapshot, bool) {
+		next := cur.to(AppStateDBUnavailable, "")
+		next.unavailableReason = reason
+		next.lastUnavailableAt = now
+		return next, true
+	}
+}
+
+// runStart is a run's move to Migrating. It applies only from a state a run
+// may start in.
+func runStart(cur appSnapshot) (appSnapshot, bool) {
+	switch cur.state {
+	case AppStateNeedsMigration, AppStateNeedsAdopt, AppStateMigrationFailed:
+		return cur.to(AppStateMigrating, ""), true
+	}
+	return cur, false
+}
+
+// runEnd applies a run's outcome only while the state is still Migrating.
+// Otherwise the probe found the database down during the run, and its
+// recovery determines the state again.
+func runEnd(outcome func(appSnapshot) appSnapshot) transition {
+	return func(cur appSnapshot) (appSnapshot, bool) {
+		if cur.state != AppStateMigrating {
+			return cur, false
+		}
+		return outcome(cur), true
+	}
+}
+
+// determined is a state determineState read from the database.
+type determined struct {
+	state   AppState
+	errMsg  string
+	marker  *restoremarker.Marker
+	version nexdb.ServerVersion
+}
+
+// transition stores d. It applies whatever the current state is, because d
+// is a fresh reading of the database: do not make it conditional.
+func (d determined) transition(cur appSnapshot) (appSnapshot, bool) {
+	next := cur.to(d.state, d.errMsg)
+	next.unavailableReason = ""
+	next.restoreMarker = d.marker
+	next.serverVersion = d.version
+	return next, true
+}
+
 type Migrator struct {
-	state             atomic.Int32
-	prevState         atomic.Int32
-	lastUnavailableAt atomic.Value
+	// snap is the app state. Only apply stores it.
+	snap atomic.Pointer[appSnapshot]
+	// transMu serialises transitions. It is held only while a transition
+	// computes the next snapshot, never across I/O.
+	transMu           sync.Mutex
 	needsSetup        bool
 	mu                sync.RWMutex
 	migrateMu         sync.Mutex
@@ -88,13 +194,8 @@ type Migrator struct {
 	runDSN            string
 	lockCheckInterval time.Duration // 0 means defaultLockCheckInterval
 	migrationSet      *bunmigrate.Migrations
-	bunMig            *bunmigrate.Migrator
 	logCh             chan string
 	logWriter         io.Writer
-	lastError         atomic.Value // string; "" or absent means no failure recorded
-	unavailableReason atomic.Value // string; why determineState stored DBUnavailable itself
-	restoreMarker     atomic.Pointer[restoremarker.Marker]
-	serverVersion     atomic.Int64 // nexdb.ServerVersion as last read; 0 before the first read
 	readVersion       func(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error)
 	preBackup         PreMigrationBackup
 }
@@ -123,32 +224,55 @@ func (mg *Migrator) SetServerVersionReaderForTest(read func(ctx context.Context,
 	mg.readVersion = read
 }
 
+// snapshot is the app state as one value.
+func (mg *Migrator) snapshot() appSnapshot {
+	if p := mg.snap.Load(); p != nil {
+		return *p
+	}
+	return appSnapshot{}
+}
+
+// apply runs t on the current snapshot and stores what it returns. It returns
+// the snapshot it left in place and whether t applied.
+func (mg *Migrator) apply(t transition) (appSnapshot, bool) {
+	mg.transMu.Lock()
+	defer mg.transMu.Unlock()
+	cur := mg.snapshot()
+	next, ok := t(cur)
+	if !ok {
+		return cur, false
+	}
+	mg.snap.Store(&next)
+	return next, true
+}
+
 // SetServerVersionForTest records v as the server version last read.
 func (mg *Migrator) SetServerVersionForTest(v nexdb.ServerVersion) {
-	mg.serverVersion.Store(int64(v))
+	mg.apply(func(cur appSnapshot) (appSnapshot, bool) {
+		cur.serverVersion = v
+		return cur, true
+	})
 }
 
 // ServerVersion is the database server's version as last read by
 // determineState or the probe, or 0 before the first read.
 func (mg *Migrator) ServerVersion() nexdb.ServerVersion {
-	return nexdb.ServerVersion(mg.serverVersion.Load())
+	return mg.snapshot().serverVersion
 }
 
 // UnsupportedVersionError is the refusal for a server older than
 // nexdb.MinServerVersion, naming its version.
 func (mg *Migrator) UnsupportedVersionError() error {
-	return errors.New(nexdb.UnsupportedServerMessage(mg.ServerVersion()))
+	return unsupportedVersionError(mg.ServerVersion())
 }
 
-// readServerVersion reads the server version on q and records it.
-func (mg *Migrator) readServerVersion(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error) {
-	v, err := mg.readVersion(ctx, q)
-	if err != nil {
-		return 0, err
-	}
-	mg.serverVersion.Store(int64(v))
-	return v, nil
+func unsupportedVersionError(v nexdb.ServerVersion) error {
+	return errors.New(nexdb.UnsupportedServerMessage(v))
 }
+
+// errRefused is why a database that is neither a clean v0.17.1 nor a baseline
+// install is not migrated.
+var errRefused = errors.New("migrate: refusing to migrate a database that is not a clean v0.17.1 or baseline install")
 
 // determineState computes the app state from the database and stores it. It is
 // the one place the state is computed, so the server version (#1625) and the
@@ -157,69 +281,69 @@ func (mg *Migrator) readServerVersion(ctx context.Context, q bun.IDB) (nexdb.Ser
 //   - a server older than nexdb.MinServerVersion stores
 //     AppStateDBVersionUnsupported before anything else touches the database;
 //     a version that cannot be read stores DBUnavailable;
-//   - a marker at restoring stores AppStateRestoreFailed, before bunMig.Init
-//     (which creates tables) or any migration step can touch the database;
+//   - a marker at restoring stores AppStateRestoreFailed, before the Bun
+//     migrator's Init (which creates tables) or any migration step can touch
+//     the database;
 //   - a marker at cleanup is cleared (restoremarker.Clear) when the state would
 //     be Ready, and Ready is stored only once that has committed. A failing
 //     clear stores DBUnavailable with the reason, and the probe retries.
 //
 // A marker that cannot be read stores DBUnavailable: a database that went down
 // during a failed restore must not come back as a normal one.
+//
+// Its stores apply whatever the state is (determined.transition), because
+// each is a fresh reading of the database.
 func (mg *Migrator) determineState() error {
 	ctx := context.Background()
-	mg.unavailableReason.Store("")
-	v, err := mg.readServerVersion(ctx, mg.db)
+	v, err := mg.readVersion(ctx, mg.db)
 	if err != nil {
 		return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
 	}
 	if !v.Supported() {
-		mg.state.Store(int32(AppStateDBVersionUnsupported))
+		mg.apply(determined{state: AppStateDBVersionUnsupported, version: v}.transition)
 		return nil
 	}
 	marker, err := restoremarker.Read(ctx, mg.db)
 	if err != nil {
 		return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
 	}
-	mg.restoreMarker.Store(marker)
 	if marker != nil && marker.Restoring() {
-		mg.state.Store(int32(AppStateRestoreFailed))
+		mg.apply(determined{state: AppStateRestoreFailed, marker: marker, version: v}.transition)
 		return nil
 	}
 
-	if mg.bunMig == nil {
-		mg.bunMig = migrations.NewMigrator(mg.db, mg.migrationSet)
-		if err := mg.bunMig.Init(context.Background()); err != nil {
-			return fmt.Errorf("determine state: init: %w", err)
-		}
+	bunMig := migrations.NewMigrator(mg.db, mg.migrationSet)
+	if err := bunMig.Init(ctx); err != nil {
+		return fmt.Errorf("determine state: init: %w", err)
 	}
-	applied, err := mg.bunMig.AppliedMigrations(context.Background())
+	applied, err := bunMig.AppliedMigrations(ctx)
 	if err != nil {
 		return fmt.Errorf("determine state: applied: %w", err)
 	}
 	switch classify(applied) {
 	case decisionAdopt:
-		mg.state.Store(int32(AppStateNeedsAdopt))
+		mg.apply(determined{state: AppStateNeedsAdopt, marker: marker, version: v}.transition)
 		return nil
 	case decisionRefuse:
-		mg.state.Store(int32(AppStateMigrationRefused))
+		mg.apply(determined{state: AppStateMigrationRefused, errMsg: errRefused.Error(), marker: marker, version: v}.transition)
 		return nil
 	}
 	// decisionNormal: existing logic.
-	ms, err := mg.bunMig.MigrationsWithStatus(context.Background())
+	ms, err := bunMig.MigrationsWithStatus(ctx)
 	if err != nil {
 		return fmt.Errorf("determine state: %w", err)
 	}
 	if len(ms.Unapplied()) > 0 {
-		mg.state.Store(int32(AppStateNeedsMigration))
+		mg.apply(determined{state: AppStateNeedsMigration, marker: marker, version: v}.transition)
 		return nil
 	}
 
-	riverNeeds, err := mg.riverNeedsMigration(context.Background())
+	riverNeeds, err := mg.riverNeedsMigration(ctx)
 	if err != nil {
 		return fmt.Errorf("determine state: river: %w", err)
 	}
 	if riverNeeds {
-		mg.state.Store(int32(AppStateNeedsMigration))
+		mg.apply(determined{state: AppStateNeedsMigration, marker: marker, version: v}.transition)
 		return nil
 	}
 
@@ -232,15 +356,13 @@ func (mg *Migrator) determineState() error {
 		if err != nil {
 			return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
 		}
-		mg.restoreMarker.Store(nil)
 		if cleared {
 			slog.InfoContext(ctx, "cleared work that was in flight when a backup restore began",
 				logging.Cat(logging.CategoryDB))
 		}
 	}
 
-	mg.lastError.Store("") // Ready implies no outstanding failure; clear before the state flip so an observer seeing Ready sees an empty LastError
-	mg.state.Store(int32(AppStateReady))
+	mg.apply(determined{state: AppStateReady, version: v}.transition)
 	return nil
 }
 
@@ -248,9 +370,7 @@ func (mg *Migrator) determineState() error {
 // DBUnavailable so the gates keep requests out and the probe retries, and
 // returns err.
 func (mg *Migrator) storeUnavailable(err error) error {
-	mg.unavailableReason.Store(err.Error())
-	mg.lastUnavailableAt.Store(time.Now())
-	mg.state.Store(int32(AppStateDBUnavailable))
+	mg.apply(unavailable(err.Error(), time.Now()))
 	return err
 }
 
@@ -258,13 +378,12 @@ func (mg *Migrator) storeUnavailable(err error) error {
 // tried (an unreadable restore marker or a failing clear), or "" when the
 // database is unavailable only because it does not answer.
 func (mg *Migrator) UnavailableReason() string {
-	v, _ := mg.unavailableReason.Load().(string)
-	return v
+	return mg.snapshot().unavailableReason
 }
 
 // RestoreMarker is the restore marker as last read by determineState, or nil.
 func (mg *Migrator) RestoreMarker() *restoremarker.Marker {
-	return mg.restoreMarker.Load()
+	return mg.snapshot().restoreMarker
 }
 
 // riverNeedsMigration reports whether River has unapplied migrations, using
@@ -281,42 +400,42 @@ func (mg *Migrator) DetermineState() error {
 	return mg.determineState()
 }
 
-// TransitionToFailed records the error and switches state to AppStateMigrationFailed.
-// The error is stored before the state flip so any observer that reads
-// AppStateMigrationFailed is guaranteed to see a non-empty LastError —
-// preserve this ordering when editing.
-// The stored value is always a string; never store an error value here or
-// atomic.Value will panic on subsequent loads of a different concrete type.
+// TransitionToFailed is a run's failure: it moves to AppStateMigrationFailed
+// with err. Like a run's other outcomes it applies only while the state is
+// still Migrating (endRun).
 func (mg *Migrator) TransitionToFailed(err error) {
-	mg.lastError.Store(err.Error())
-	mg.state.Store(int32(AppStateMigrationFailed))
+	mg.endRun(context.Background(), func(cur appSnapshot) appSnapshot {
+		return cur.to(AppStateMigrationFailed, err.Error())
+	})
+}
+
+// endRun applies a run's outcome while the state is still Migrating, and
+// logs and drops it otherwise: the probe found the database down during the
+// run, and its recovery determines the state again.
+func (mg *Migrator) endRun(ctx context.Context, outcome func(appSnapshot) appSnapshot) {
+	cur, ok := mg.apply(runEnd(outcome))
+	if !ok {
+		slog.WarnContext(ctx, "migrate: the state changed during the run; dropping the run's outcome",
+			"state", cur.state.String(), "outcome", outcome(cur).state.String(), logging.Cat(logging.CategoryDB))
+	}
 }
 
 // LastError returns the most recent migration error message, or "" if none.
 func (mg *Migrator) LastError() string {
-	v := mg.lastError.Load()
-	if v == nil {
-		return ""
-	}
-	return v.(string)
+	return mg.snapshot().lastError
 }
 
 func (mg *Migrator) State() AppState {
-	return AppState(mg.state.Load())
+	return mg.snapshot().state
 }
 
+// PendingCount is how many migrations a run would apply, counting the adopt
+// step and River's migrations as one each. It only reads, so it runs no Init:
+// determineState did when it computed the state.
 func (mg *Migrator) PendingCount() (int, error) {
-	if mg.bunMig == nil {
-		if err := mg.determineState(); err != nil {
-			return 0, fmt.Errorf("pending count: init: %w", err)
-		}
-		if mg.bunMig == nil {
-			// The server version or a restore marker stopped determineState
-			// before bunMig.Init.
-			return 0, fmt.Errorf("pending count: %s", mg.State())
-		}
-	}
-	applied, err := mg.bunMig.AppliedMigrations(context.Background())
+	ctx := context.Background()
+	bunMig := migrations.NewMigrator(mg.db, mg.migrationSet)
+	applied, err := bunMig.AppliedMigrations(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("pending count: applied: %w", err)
 	}
@@ -327,11 +446,11 @@ func (mg *Migrator) PendingCount() (int, error) {
 		return 0, nil
 	}
 	// decisionNormal: fall through to the existing Unapplied()+river count.
-	ms, err := mg.bunMig.MigrationsWithStatus(context.Background())
+	ms, err := bunMig.MigrationsWithStatus(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("pending count: %w", err)
 	}
-	riverNeeds, err := mg.riverNeedsMigration(context.Background())
+	riverNeeds, err := mg.riverNeedsMigration(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("pending count: river: %w", err)
 	}
@@ -349,19 +468,17 @@ func (mg *Migrator) PendingCount() (int, error) {
 func (mg *Migrator) Status(ctx context.Context) (pending int, current string, err error) {
 	switch mg.State() {
 	case AppStateRestoreFailed:
-		// Touch nothing: bunMig.Init would create tables in a half-loaded schema.
+		// Touch nothing: Init would create tables in a half-loaded schema.
 		return 0, "unknown (restore did not finish)", nil
 	case AppStateDBVersionUnsupported:
 		// Touch nothing: the schema cannot be created on this server.
 		return 0, "unknown (server version not supported)", nil
 	}
-	if mg.bunMig == nil {
-		mg.bunMig = migrations.NewMigrator(mg.db, mg.migrationSet)
-		if err := mg.bunMig.Init(ctx); err != nil {
-			return 0, "", fmt.Errorf("status: init: %w", err)
-		}
+	bunMig := migrations.NewMigrator(mg.db, mg.migrationSet)
+	if err := bunMig.Init(ctx); err != nil {
+		return 0, "", fmt.Errorf("status: init: %w", err)
 	}
-	applied, err := mg.bunMig.AppliedMigrations(ctx)
+	applied, err := bunMig.AppliedMigrations(ctx)
 	if err != nil {
 		return 0, "", fmt.Errorf("status: applied: %w", err)
 	}
@@ -372,7 +489,7 @@ func (mg *Migrator) Status(ctx context.Context) (pending int, current string, er
 		return 0, "unknown (refused)", nil
 	}
 	// decisionNormal: fall through to existing Applied()/Unapplied() logic.
-	ms, err := mg.bunMig.MigrationsWithStatus(ctx)
+	ms, err := bunMig.MigrationsWithStatus(ctx)
 	if err != nil {
 		return 0, "", fmt.Errorf("status: %w", err)
 	}
@@ -433,11 +550,11 @@ func (mg *Migrator) runMigrations(parent context.Context, withBackup bool) error
 	mg.migrateMu.Lock()
 	defer mg.migrateMu.Unlock()
 
-	if AppState(mg.state.Load()) == AppStateMigrating {
-		return fmt.Errorf("migrations already in progress")
-	}
-	if mg.bunMig == nil {
-		return fmt.Errorf("migrate: state not determined (%s)", mg.State())
+	if cur, ok := mg.apply(runStart); !ok {
+		if cur.state == AppStateMigrating {
+			return fmt.Errorf("migrations already in progress")
+		}
+		return fmt.Errorf("migrate: a run cannot start in state %s", cur.state)
 	}
 
 	// ctx is cancelled with ErrLostLock as its cause when the lock's session
@@ -448,8 +565,6 @@ func (mg *Migrator) runMigrations(parent context.Context, withBackup bool) error
 	ch := make(chan string, 256)
 	mg.logCh = ch
 	defer close(ch)
-	mg.lastError.Store("") // clear any previous failure before starting
-	mg.state.Store(int32(AppStateMigrating))
 
 	// backupNote names the pre-migration backup once it is taken, so a
 	// failure after it says which archive to go back to.
@@ -487,8 +602,11 @@ func (mg *Migrator) runMigrations(parent context.Context, withBackup bool) error
 	if marker != nil && marker.Restoring() {
 		wrapped := fmt.Errorf("migrate: a backup restore did not finish; refusing to migrate")
 		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
-		mg.restoreMarker.Store(marker)
-		mg.state.Store(int32(AppStateRestoreFailed))
+		mg.endRun(ctx, func(cur appSnapshot) appSnapshot {
+			next := cur.to(AppStateRestoreFailed, "")
+			next.restoreMarker = marker
+			return next
+		})
 		return wrapped
 	}
 
@@ -496,14 +614,18 @@ func (mg *Migrator) runMigrations(parent context.Context, withBackup bool) error
 	defer closeRunDB()
 	// The run's handle may reach another server than the one the state was
 	// computed on (a cutover in between): check it before anything writes.
-	v, err := mg.readServerVersion(ctx, runDB)
+	v, err := mg.readVersion(ctx, runDB)
 	if err != nil {
 		return fail("read server version", err)
 	}
 	if !v.Supported() {
-		wrapped := fmt.Errorf("migrate: %w", mg.UnsupportedVersionError())
+		wrapped := fmt.Errorf("migrate: %w", unsupportedVersionError(v))
 		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
-		mg.state.Store(int32(AppStateDBVersionUnsupported))
+		mg.endRun(ctx, func(cur appSnapshot) appSnapshot {
+			next := cur.to(AppStateDBVersionUnsupported, "")
+			next.serverVersion = v
+			return next
+		})
 		return wrapped
 	}
 	stopWatcher := func() {}
@@ -566,13 +688,11 @@ func (mg *Migrator) runMigrations(parent context.Context, withBackup bool) error
 	}
 	switch decision {
 	case decisionRefuse:
-		wrapped := fmt.Errorf("migrate: refusing to migrate a database that is not a clean v0.17.1 or baseline install")
-		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", wrapped))
-		// The error before the state, as in TransitionToFailed: a status poll
-		// that sees MigrationRefused must also see why.
-		mg.lastError.Store(wrapped.Error())
-		mg.state.Store(int32(AppStateMigrationRefused))
-		return wrapped
+		mg.sendLog(ch, fmt.Sprintf("migration refused: %v\n", errRefused))
+		mg.endRun(ctx, func(cur appSnapshot) appSnapshot {
+			return cur.to(AppStateMigrationRefused, errRefused.Error())
+		})
+		return errRefused
 	case decisionAdopt:
 		mg.sendLog(ch, "Adopting existing v0.17.1 schema (rewriting migration history)…\n")
 		if err := adopt(ctx, runDB); err != nil {
@@ -650,7 +770,7 @@ func (mg *Migrator) sendLog(ch chan string, line string) {
 
 func NewMigratorForTest(s AppState) *Migrator {
 	mg := &Migrator{}
-	mg.state.Store(int32(s))
+	mg.snap.Store(&appSnapshot{state: s})
 	return mg
 }
 
@@ -706,11 +826,7 @@ func (mg *Migrator) ReinitAfterRestore(ctx context.Context, db *bun.DB) error {
 }
 
 func (mg *Migrator) LastUnavailableAt() time.Time {
-	v := mg.lastUnavailableAt.Load()
-	if v == nil {
-		return time.Time{}
-	}
-	return v.(time.Time)
+	return mg.snapshot().lastUnavailableAt
 }
 
 // StartDBProbe pings the database every few seconds, moving to DBUnavailable
@@ -745,17 +861,14 @@ func (mg *Migrator) StartDBProbe(ctx context.Context, db *bun.DB, onRecovery fun
 			}
 
 			if err != nil {
-				if AppState(mg.state.Load()) != AppStateDBUnavailable {
-					mg.prevState.Store(mg.state.Load())
-					mg.state.Store(int32(AppStateDBUnavailable))
-					mg.lastUnavailableAt.Store(time.Now())
+				if _, ok := mg.apply(probeUnavailable(time.Now())); ok {
 					slog.WarnContext(ctx, "database unavailable", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 				}
 			} else {
-				switch AppState(mg.state.Load()) {
+				snap := mg.snapshot()
+				switch snap.state {
 				case AppStateDBUnavailable:
-					prev := AppState(mg.prevState.Load())
-					if err := mg.recoverFromUnavailable(ctx, db, prev, onRecovery); err != nil {
+					if err := mg.recoverFromUnavailable(ctx, db, snap.prevState, onRecovery); err != nil {
 						slog.ErrorContext(ctx, "db probe: recovery failed, remaining in DBUnavailable", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 					}
 				case AppStateDBVersionUnsupported:
@@ -790,10 +903,17 @@ func (mg *Migrator) recheckServerVersion(ctx context.Context, db *bun.DB, onReco
 		return err
 	}
 	if !v.Supported() {
+		// Record the version the page names, unless the state moved on.
+		mg.apply(func(cur appSnapshot) (appSnapshot, bool) {
+			if cur.state != AppStateDBVersionUnsupported {
+				return cur, false
+			}
+			cur.serverVersion = v
+			return cur, true
+		})
 		return nil
 	}
 	nexdb.DropIdleConns(db)
-	mg.bunMig = nil
 	if err := onRecovery(ctx); err != nil {
 		return err
 	}
@@ -811,7 +931,7 @@ const versionReadTimeout = 5 * time.Second
 // application's handle.
 func (mg *Migrator) readServerVersionFresh(ctx context.Context) (nexdb.ServerVersion, error) {
 	if mg.runDSN == "" {
-		return mg.readServerVersion(ctx, mg.db)
+		return mg.readVersion(ctx, mg.db)
 	}
 	sqldb := sql.OpenDB(pgdriver.NewConnector(
 		pgdriver.WithDSN(mg.runDSN),
@@ -825,16 +945,14 @@ func (mg *Migrator) readServerVersionFresh(ctx context.Context) (nexdb.ServerVer
 	}()
 	readCtx, cancel := context.WithTimeout(ctx, versionReadTimeout)
 	defer cancel()
-	return mg.readServerVersion(readCtx, db)
+	return mg.readVersion(readCtx, db)
 }
 
 func (mg *Migrator) recoverFromUnavailable(ctx context.Context, db *bun.DB, prev AppState, onRecovery func(context.Context) error) error {
 	switch prev {
 	case AppStateDBUnavailable, AppStateDBVersionUnsupported:
 		// Recover as on first start: the setup check runs, and a server that
-		// is still too old is refused in the log again. A run refused on a
-		// swapped server leaves bunMig set up for that server: start over.
-		mg.bunMig = nil
+		// is still too old is refused in the log again.
 		if err := onRecovery(ctx); err != nil {
 			return err
 		}
@@ -847,16 +965,13 @@ func (mg *Migrator) recoverFromUnavailable(ctx context.Context, db *bun.DB, prev
 		slog.InfoContext(ctx, "db probe: recovery complete (re-determined state after migrating)", "state", mg.State())
 
 	default:
-		mg.lastError.Store("") // clear any failure inherited via DBUnavailable
-		if mg.bunMig != nil {
-			mg.bunMig = nil
-		}
+		// determineState's store replaces a failure inherited via DBUnavailable.
 		if err := mg.determineState(); err != nil {
 			return err
 		}
 		if prev == AppStateReady && mg.NeedsSetup() {
 			if err := mg.InitNeedsSetup(ctx, db); err != nil {
-				mg.state.Store(int32(AppStateDBUnavailable))
+				mg.apply(unavailable("", time.Now()))
 				return fmt.Errorf("re-check needsSetup: %w", err)
 			}
 		}

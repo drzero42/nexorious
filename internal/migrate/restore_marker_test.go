@@ -151,8 +151,7 @@ func TestStartDBProbe_RecoversToRestoreFailed(t *testing.T) {
 
 	for _, prev := range []migrate.AppState{migrate.AppStateRestoreFailed, migrate.AppStateReady} {
 		m := migrate.NewMigrator(db, "")
-		m.SetPrevStateForTest(prev)
-		m.SetStateForTest(migrate.AppStateDBUnavailable)
+		m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateDBUnavailable, PrevState: prev})
 		m.SetProbeIntervalForTest(20 * time.Millisecond)
 		ctx, cancel := context.WithCancel(t.Context())
 		m.StartDBProbe(ctx, db, func(context.Context) error { return m.DetermineState() })
