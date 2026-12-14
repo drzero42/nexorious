@@ -239,37 +239,14 @@ func newBackupDownloadCmd() *cobra.Command {
 	return cmd
 }
 
-// saveBackup downloads backup id to outPath: "-" streams it to stdout,
-// empty uses the server-suggested filename (else backup-<id>.tar.gz). It
-// returns the path written, or "" when the archive went to stdout. It prints
-// nothing itself, so stdout carries only the archive under "-".
+// saveBackup downloads backup id to outPath (saveDownload), falling back to
+// backup-<id>.tar.gz.
 func saveBackup(ctx context.Context, c *cliclient.Client, key, id, outPath string, stdout io.Writer) (string, error) {
 	serverName, body, err := c.OpenBackupDownload(ctx, key, id)
 	if err != nil {
 		return "", fmt.Errorf("download backup: %w", err)
 	}
-	defer func() { _ = body.Close() }()
-
-	if outPath == "-" {
-		if _, err := io.Copy(stdout, body); err != nil {
-			return "", fmt.Errorf("stream backup: %w", err)
-		}
-		return "", nil
-	}
-
-	// Prefer an explicit --out, then the server-suggested filename,
-	// then a predictable fallback.
-	destPath := outPath
-	if destPath == "" {
-		destPath = serverName
-	}
-	if destPath == "" {
-		destPath = fmt.Sprintf("backup-%s.tar.gz", id)
-	}
-	if err := writeFileAtomic(destPath, body); err != nil {
-		return "", fmt.Errorf("download backup: %w", err)
-	}
-	return destPath, nil
+	return saveDownload("backup", serverName, body, outPath, fmt.Sprintf("backup-%s.tar.gz", id), stdout)
 }
 
 // latestBackupID returns the id of the newest backup, resolving "latest" by

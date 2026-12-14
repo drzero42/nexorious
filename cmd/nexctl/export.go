@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -80,33 +79,14 @@ func newExportCmd() *cobra.Command {
 				return fmt.Errorf("export job ended with status %s", job.Status)
 			}
 
-			// Resolve the destination writer / path.
 			serverName, body, err := c.OpenExportDownload(cmd.Context(), p.Key, res.JobID)
 			if err != nil {
 				return fmt.Errorf("download export: %w", err)
 			}
-			defer func() { _ = body.Close() }()
-
-			if out == "-" {
-				// Stream directly to stdout; no extra output so the stream is clean.
-				if _, err := io.Copy(outW, body); err != nil {
-					return fmt.Errorf("stream export: %w", err)
-				}
-				return nil
-			}
-
-			// Prefer an explicit --out, then the server-suggested filename,
-			// then a predictable fallback.
-			destPath := out
-			if destPath == "" {
-				destPath = serverName
-			}
-			if destPath == "" {
-				destPath = fmt.Sprintf("nexorious_export_%s.%s", res.JobID, format)
-			}
-
-			if err := writeFileAtomic(destPath, body); err != nil {
-				return fmt.Errorf("download export: %w", err)
+			fallback := fmt.Sprintf("nexorious_export_%s.%s", res.JobID, format)
+			destPath, err := saveDownload("export", serverName, body, out, fallback, outW)
+			if err != nil || destPath == "" {
+				return err
 			}
 			fmt.Fprintf(outW, "exported to %s\n", destPath)
 			return nil

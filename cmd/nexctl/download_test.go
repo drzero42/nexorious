@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -117,4 +118,41 @@ func TestWriteFileAtomicReplacesExisting(t *testing.T) {
 	if names := dirEntries(t, dir); len(names) != 1 {
 		t.Errorf("dir = %v, want only out.json", names)
 	}
+}
+
+func TestSaveDownload(t *testing.T) {
+	cases := []struct {
+		name, outPath, serverName, wantPath string
+	}{
+		{name: "explicit --out wins", outPath: "mine.bin", serverName: "server.bin", wantPath: "mine.bin"},
+		{name: "server filename", serverName: "server.bin", wantPath: "server.bin"},
+		{name: "fallback", wantPath: "fallback.bin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			var stdout bytes.Buffer
+			got, err := saveDownload("thing", tc.serverName, io.NopCloser(strings.NewReader("data")), tc.outPath, "fallback.bin", &stdout)
+			if err != nil || got != tc.wantPath {
+				t.Fatalf("saveDownload = %q, %v; want %q", got, err, tc.wantPath)
+			}
+			if b, err := os.ReadFile(tc.wantPath); err != nil || string(b) != "data" {
+				t.Errorf("file = %q, %v", b, err)
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("stdout = %q, want nothing", stdout.String())
+			}
+		})
+	}
+	t.Run("stdout", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		var stdout bytes.Buffer
+		got, err := saveDownload("thing", "server.bin", io.NopCloser(strings.NewReader("data")), "-", "fallback.bin", &stdout)
+		if err != nil || got != "" || stdout.String() != "data" {
+			t.Errorf("saveDownload = %q, %v; stdout %q", got, err, stdout.String())
+		}
+		if entries, _ := os.ReadDir("."); len(entries) != 0 {
+			t.Errorf("wrote files: %v", entries)
+		}
+	})
 }

@@ -8,6 +8,31 @@ import (
 	"path/filepath"
 )
 
+// saveDownload saves a download that is already open and closes it. An outPath
+// of "-" streams it to stdout; an empty one uses the server's filename, else
+// fallback. It returns the path written, or "" for stdout, and prints nothing
+// itself, so stdout carries only the download under "-".
+func saveDownload(what, serverName string, body io.ReadCloser, outPath, fallback string, stdout io.Writer) (string, error) {
+	defer func() { _ = body.Close() }()
+	if outPath == "-" {
+		if _, err := io.Copy(stdout, body); err != nil {
+			return "", fmt.Errorf("stream %s: %w", what, err)
+		}
+		return "", nil
+	}
+	destPath := outPath
+	if destPath == "" {
+		destPath = serverName
+	}
+	if destPath == "" {
+		destPath = fallback
+	}
+	if err := writeFileAtomic(destPath, body); err != nil {
+		return "", fmt.Errorf("download %s: %w", what, err)
+	}
+	return destPath, nil
+}
+
 // writeFileAtomic streams r into destPath so that destPath only ever holds a
 // complete download: the bytes go to a temp file in the same directory (so the
 // rename can't cross filesystems), which is synced and renamed over destPath
