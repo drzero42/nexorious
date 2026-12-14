@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -14,14 +13,13 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
-	"github.com/drzero42/nexorious/internal/services/importmodel"
 	"github.com/drzero42/nexorious/internal/services/matching"
 	"github.com/drzero42/nexorious/internal/usergame"
 )
@@ -70,14 +68,17 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 		}))
 	}
 
-	// A row that already carries a real IGDB id (e.g. a re-imported Nexorious
-	// CSV export) needs no title matching: finalize hydrates it through
-	// igdbgame.EnsureWithMetadata (a title-only stub if IGDB does not know the id). A
-	// nil/<=0 id falls through to title matching.
-	var payload importmodel.Game
-	if err := json.Unmarshal(item.SourceMetadata, &payload); err == nil &&
-		payload.IGDBID != nil && *payload.IGDBID > 0 {
-		return toFinalize(int(*payload.IGDBID), 1)
+	// A game that already carries a real IGDB id (a Nexorious export, or a
+	// re-imported Nexorious CSV export) needs no title matching: finalize
+	// hydrates it through igdbgame.EnsureWithMetadata (a title-only stub if
+	// IGDB does not know the id). A nil/<=0 id falls through to title
+	// matching. Metadata that cannot be read fails the item.
+	g, err := importer.ReadItem(item.SourceMetadata)
+	if err != nil {
+		return failItem(ctx, w.LC, item.ID, job.ID, jobfailure.Raw(err.Error()))
+	}
+	if g.IGDBID != nil && *g.IGDBID > 0 {
+		return toFinalize(int(*g.IGDBID), 1)
 	}
 
 	if !w.IGDBClient.Configured() {
@@ -153,54 +154,29 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 	}
 	igdbID := int32(*item.ResolvedIGDBID) //nolint:gosec // resolved id fits int32
 
-	var payload importmodel.Game
-	if err := json.Unmarshal(item.SourceMetadata, &payload); err != nil {
-		return fail(fmt.Sprintf("parse payload: %v", err))
+	g, err := importer.ReadItem(item.SourceMetadata)
+	if err != nil {
+		return fail(err.Error())
 	}
 
-	if err := igdbgame.EnsureWithMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, w.RiverClient, igdbID, payload.Title); err != nil {
+	if err := igdbgame.EnsureWithMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, w.RiverClient, igdbID, g.Title); err != nil {
 		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "ensure game", err)
 	}
 
-	// Acquire(ModeImport) writes the meta fields and the imported created_at
+	// The per-field rules every Import source shares.
+	params, err := importer.AcquireParams(ctx, w.DB, item.UserID, igdbID, g)
+	if err != nil {
+		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "look up platforms and storefronts", err)
+	}
+
+	// Acquire(ModeImport) writes the meta fields and the imported timestamps
 	// only when it creates the row; an existing row is left untouched. Its
 	// ON CONFLICT DO UPDATE also covers two items resolving to the same game:
 	// the second takes the merge path.
-	ps := coercePlayStatus(ctx, &payload.PlayStatus)
-	createdAt := parseDateOnly(payload.CreatedAt)
-
-	// Game-level HoursPlayed goes on the first platform only.
-	owned := enum.OwnershipOwned
-	plats := make([]usergame.PlatformInput, 0, len(payload.Platforms))
-	for i, pl := range payload.Platforms {
-		platform := pl.Platform
-		pi := usergame.PlatformInput{
-			Platform:        &platform,
-			Storefront:      pl.Storefront,
-			OwnershipStatus: &owned,
-			AcquiredDate:    parseDateOnly(pl.AcquiredDate),
-			// SyncFromSource intentionally omitted (false) — imports are not storefront syncs.
-		}
-		if i == 0 {
-			pi.HoursPlayed = payload.HoursPlayed
-		}
-		plats = append(plats, pi)
-	}
-	tags := make([]usergame.TagInput, 0, len(payload.Tags))
-	for _, name := range payload.Tags {
-		tags = append(tags, usergame.TagInput{Name: name})
-	}
-
 	err = w.LC.EndItem(ctx, item.ID, job.ID, joblifecycle.ItemResult{
 		Status: models.JobItemStatusCompleted,
 		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-			res, err := usergame.Acquire(ctx, tx, usergame.AcquireParams{
-				UserID: item.UserID, GameID: igdbID, Mode: usergame.ModeImport,
-				Platforms: plats, Tags: tags,
-				PlayStatus: ps, PersonalRating: payload.PersonalRating,
-				IsLoved: payload.IsLoved, IsWishlisted: payload.IsWishlisted, PersonalNotes: payload.PersonalNotes,
-				CreatedAt: createdAt,
-			})
+			res, err := usergame.Acquire(ctx, tx, params)
 			if err != nil {
 				return nil, acquireError(err)
 			}
@@ -208,7 +184,8 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 				return nil, err
 			}
 			return json.Marshal(map[string]any{
-				"game_id": igdbID, "user_game_id": res.UserGameID, "is_new_addition": res.Created,
+				"game_id": igdbID, "user_game_id": res.UserGameID,
+				"is_new_addition": res.Created, "already_exists": !res.Created,
 			})
 		},
 	})
@@ -219,7 +196,7 @@ func (w *ImportFinalizeWorker) Work(ctx context.Context, job *river.Job[ImportFi
 var errAcquire = errors.New("acquire")
 
 // acquireError turns an Acquire error into what the item's own write
-// returns: a validation error (an unknown platform or storefront) rolls the
+// returns: a validation error (a value Acquire refuses) rolls the
 // transition back on purpose and fails the item; anything else is returned
 // to River.
 func acquireError(err error) error {
@@ -253,14 +230,4 @@ func retryOrFail(ctx context.Context, lc *joblifecycle.Module, rj *rivertype.Job
 		return failItem(ctx, lc, itemID, rj.ID, jobfailure.Raw(fmt.Sprintf("%s: %v", what, err)))
 	}
 	return fmt.Errorf("%s: %w", what, err)
-}
-
-func parseDateOnly(s string) *time.Time {
-	if s == "" {
-		return nil
-	}
-	if t, err := time.Parse("2006-01-02", s); err == nil {
-		return &t
-	}
-	return nil
 }

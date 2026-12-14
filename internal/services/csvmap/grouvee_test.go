@@ -36,8 +36,8 @@ func TestGrouvee_MapsRealFixture(t *testing.T) {
 	if p.PersonalRating == nil || *p.PersonalRating != 5 {
 		t.Errorf("portal rating = %v, want 5", p.PersonalRating)
 	}
-	if p.HoursPlayed == nil || math.Abs(*p.HoursPlayed-36300.0/3600.0) > 1e-9 {
-		t.Errorf("portal hours = %v, want %v", p.HoursPlayed, 36300.0/3600.0)
+	if hoursOf(p) == nil || math.Abs(*hoursOf(p)-36300.0/3600.0) > 1e-9 {
+		t.Errorf("portal hours = %v, want %v", hoursOf(p), 36300.0/3600.0)
 	}
 	if len(p.Platforms) != 1 || p.Platforms[0].Platform != "pc-windows" {
 		t.Errorf("portal platforms = %+v", p.Platforms)
@@ -45,7 +45,7 @@ func TestGrouvee_MapsRealFixture(t *testing.T) {
 	if p.PersonalNotes == nil || *p.PersonalNotes != "<p><strong>Great</strong></p><p>Loved it</p>" {
 		t.Errorf("portal notes = %v", p.PersonalNotes)
 	}
-	if p.CreatedAt != "2017-07-18" {
+	if day(p.CreatedAt) != "2017-07-18" {
 		t.Errorf("portal created = %q", p.CreatedAt)
 	}
 	if p.IsWishlisted {
@@ -57,8 +57,8 @@ func TestGrouvee_MapsRealFixture(t *testing.T) {
 	if r.PlayStatus != "completed" {
 		t.Errorf("rdr2 status = %q, want completed (tier override of Backlog)", r.PlayStatus)
 	}
-	if r.HoursPlayed != nil {
-		t.Errorf("rdr2 hours = %v, want nil (0 seconds)", r.HoursPlayed)
+	if hoursOf(r) != nil {
+		t.Errorf("rdr2 hours = %v, want nil (0 seconds)", hoursOf(r))
 	}
 	if len(r.Platforms) != 1 || r.Platforms[0].Platform != "playstation-4" {
 		t.Errorf("rdr2 platforms = %+v", r.Platforms)

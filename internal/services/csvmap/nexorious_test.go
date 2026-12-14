@@ -38,21 +38,21 @@ func TestNexoriousCSV_MapsRealFixture(t *testing.T) {
 	if !p.IsLoved {
 		t.Errorf("portal should be loved")
 	}
-	if p.HoursPlayed == nil || math.Abs(*p.HoursPlayed-10.5) > 1e-9 {
-		t.Errorf("portal hours = %v, want 10.5", p.HoursPlayed)
+	if hoursOf(p) == nil || math.Abs(*hoursOf(p)-10.5) > 1e-9 {
+		t.Errorf("portal hours = %v, want 10.5", hoursOf(p))
 	}
 	if len(p.Platforms) != 2 || p.Platforms[0].Platform != "pc-windows" || p.Platforms[1].Platform != "playstation-5" {
 		t.Errorf("portal platforms = %+v, want [pc-windows playstation-5]", p.Platforms)
 	}
-	if len(p.Tags) != 2 || p.Tags[0] != "puzzle" || p.Tags[1] != "favorite" {
-		t.Errorf("portal tags = %v, want [puzzle favorite]", p.Tags)
+	if len(p.Tags) != 2 || tagNames(p)[0] != "puzzle" || tagNames(p)[1] != "favorite" {
+		t.Errorf("portal tags = %v, want [puzzle favorite]", tagNames(p))
 	}
 	if p.PersonalNotes == nil || *p.PersonalNotes != "<p><strong>Loved</strong> it &amp; more</p>" {
 		// The export's notes are HTML already: escaping them would break the
 		// formatting on an export-then-import round trip.
 		t.Errorf("portal notes = %v, want the exported HTML unchanged", p.PersonalNotes)
 	}
-	if p.CreatedAt != "2017-07-18" {
+	if day(p.CreatedAt) != "2017-07-18" {
 		t.Errorf("portal created = %q, want 2017-07-18", p.CreatedAt)
 	}
 	if p.IsWishlisted {
@@ -67,8 +67,8 @@ func TestNexoriousCSV_MapsRealFixture(t *testing.T) {
 	if r.PersonalRating != nil {
 		t.Errorf("rdr2 rating = %v, want nil", r.PersonalRating)
 	}
-	if r.HoursPlayed != nil {
-		t.Errorf("rdr2 hours = %v, want nil", r.HoursPlayed)
+	if hoursOf(r) != nil {
+		t.Errorf("rdr2 hours = %v, want nil", hoursOf(r))
 	}
 	if len(r.Platforms) != 1 || r.Platforms[0].Platform != "playstation-4" {
 		t.Errorf("rdr2 platforms = %+v, want [playstation-4]", r.Platforms)

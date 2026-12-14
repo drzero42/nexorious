@@ -2,308 +2,45 @@ package tasks
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"log/slog"
-	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
-	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/enum"
-	"github.com/drzero42/nexorious/internal/igdbgame"
-	"github.com/drzero42/nexorious/internal/jobdiff"
-	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
-	"github.com/drzero42/nexorious/internal/logging"
-	"github.com/drzero42/nexorious/internal/pool"
-	"github.com/drzero42/nexorious/internal/services/igdb"
-	"github.com/drzero42/nexorious/internal/usergame"
 )
 
-// PoolsItemKey is the sentinel item_key of the synthetic job_item that carries
-// the Play Planning pools payload for a Nexorious JSON import. It is created
-// already completed and applied by the Job's ending effects on its first
-// ending; it is not a game item and is excluded from per-job item listings.
-const PoolsItemKey = "__pools__"
-
-// importPoolData is one pool entry in a Nexorious JSON import's `pools` section.
-type importPoolData struct {
-	Name     string               `json:"name"`
-	Color    *string              `json:"color"`
-	Position int                  `json:"position"`
-	Filter   json.RawMessage      `json:"filter"`
-	Games    []importPoolGameData `json:"games"`
-}
-
-// importPoolGameData is a pool membership: position nil = Candidate, set = queued.
-type importPoolGameData struct {
-	IGDBID   int32 `json:"igdb_id"`
-	Position *int  `json:"position"`
-}
-
-// ImportItemArgs is the River job args type for "import_item".
+// ImportItemArgs is the River job args type for "import_item", the kind a
+// Nexorious export's items ran on before every Import ran through match and
+// finalize. It is kept only so an import_item job queued before the upgrade
+// is finished: remove it, its worker, its kind on the import Job kind and
+// importer.ReadItem's older shapes one minor release after the release that
+// added this adapter.
 type ImportItemArgs struct {
 	JobItemID string `json:"job_item_id"`
 }
 
 func (ImportItemArgs) Kind() string { return "import_item" }
 
-// InsertOpts: several attempts. The library write commits with the item's
-// completion, so running it again is safe.
+// InsertOpts: several attempts, as for every lifecycle item kind.
 func (ImportItemArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 5, Priority: 3}
 }
 
-// ImportItemWorker processes a single nexorious import job item.
+// ImportItemWorker hands an import_item job queued before the upgrade to the
+// match stage; internal/importer reads the item's older metadata. It goes
+// with ImportItemArgs.
 type ImportItemWorker struct {
 	river.WorkerDefaults[ImportItemArgs]
-	DB          *bun.DB
-	LC          *joblifecycle.Module
-	IGDBClient  *igdb.Client
-	StoragePath string
-	// RiverClient queues the immediate metadata fetch of a stub, which is
-	// not Job work.
-	RiverClient *river.Client[pgx.Tx]
+	DB *bun.DB
+	LC *joblifecycle.Module
 }
 
-// importGameData is the parsed shape inside JobItem.SourceMetadata.data (v2.0).
-type importGameData struct {
-	IGDBID         int32                `json:"igdb_id"`
-	Title          string               `json:"title"`
-	PlayStatus     *enum.PlayStatus     `json:"play_status"`
-	PersonalRating *int                 `json:"personal_rating"`
-	IsLoved        bool                 `json:"is_loved"`
-	IsWishlisted   bool                 `json:"is_wishlisted"`
-	PersonalNotes  *string              `json:"personal_notes"`
-	CreatedAt      *string              `json:"created_at"` // RFC3339
-	UpdatedAt      *string              `json:"updated_at"` // RFC3339
-	Platforms      []importPlatformData `json:"platforms"`
-	Tags           []importTagData      `json:"tags"`
-}
-
-type importPlatformData struct {
-	Platform        string                `json:"platform"`
-	Storefront      string                `json:"storefront"`
-	OwnershipStatus *enum.OwnershipStatus `json:"ownership_status"`
-	AcquiredDate    *string               `json:"acquired_date"` // date-only or RFC3339
-	HoursPlayed     *float64              `json:"hours_played"`
-	IsAvailable     *bool                 `json:"is_available"`
-}
-
-// parseFlexibleDate accepts either a date-only string ("2006-01-02") or a full
-// RFC3339 timestamp and returns a *time.Time, or nil if s is nil/unparseable.
-func parseFlexibleDate(s *string) *time.Time {
-	if s == nil {
-		return nil
-	}
-	for _, layout := range []string{time.RFC3339, "2006-01-02"} {
-		if t, err := time.Parse(layout, *s); err == nil {
-			return &t
-		}
-	}
-	return nil
-}
-
-// parseRFC3339 returns the parsed *time.Time for an RFC3339 string, or nil if s
-// is nil or unparseable. Used to seed imported created_at/updated_at; a nil
-// result lets Acquire fall through to now().
-func parseRFC3339(s *string) *time.Time {
-	if s == nil {
-		return nil
-	}
-	if t, err := time.Parse(time.RFC3339, *s); err == nil {
-		u := t.UTC()
-		return &u
-	}
-	return nil
-}
-
-type importTagData struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-// coercePlayStatus validates a play_status against enum.PlayStatus and returns
-// nil for an invalid (or already-nil) value, so callers leave the column unset
-// and let the user_games.play_status NOT NULL DEFAULT 'not_started' apply. All
-// import paths use this to validate play_status uniformly.
-func coercePlayStatus(ctx context.Context, s *enum.PlayStatus) *enum.PlayStatus {
-	if s == nil {
-		return nil
-	}
-	if !s.Valid() {
-		slog.WarnContext(ctx, "import: invalid play_status, treating as unset", "value", string(*s), logging.Cat(logging.CategoryValidation))
-		return nil
-	}
-	return s
-}
-
-// Work imports one game of a nexorious export. The games row and cover art
-// are ensured first, outside the transition; the library write, its changes
-// row and the item's result then commit with the item's completion. Platforms
-// and storefronts the database does not know are left out, as they always
-// were for this format.
 func (w *ImportItemWorker) Work(ctx context.Context, job *river.Job[ImportItemArgs]) error {
 	ctx, item, done, err := loadOwnedItem(ctx, w.DB, w.LC, job.Args.JobItemID, job.ID)
 	if done || err != nil {
 		return err
 	}
-	fail := func(msg string) error { return failItem(ctx, w.LC, item.ID, job.ID, jobfailure.Raw(msg)) }
-
-	var wrapper struct {
-		Data importGameData `json:"data"`
-	}
-	if err := json.Unmarshal(item.SourceMetadata, &wrapper); err != nil {
-		return fail(fmt.Sprintf("parse source_metadata: %v", err))
-	}
-	gd := wrapper.Data
-	if gd.IGDBID == 0 {
-		return fail("missing igdb_id")
-	}
-
-	// Re-hydrate the game from IGDB by id. On an IGDB failure a minimal
-	// id+title stub keeps the user data, and its immediate fetch is queued.
-	if err := igdbgame.EnsureWithMetadata(ctx, w.DB, w.IGDBClient, w.StoragePath, w.RiverClient, gd.IGDBID, gd.Title); err != nil {
-		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "ensure game row", err)
-	}
-
-	// Acquire(ModeImport) writes the meta fields and the given timestamps only
-	// when it creates the user_game row; an existing row is left untouched.
-	var personalRating *int32
-	if gd.PersonalRating != nil && *gd.PersonalRating >= 1 && *gd.PersonalRating <= 5 {
-		r := int32(*gd.PersonalRating) //nolint:gosec // bounded to 1..5 above
-		personalRating = &r
-	} else if gd.PersonalRating != nil {
-		slog.WarnContext(ctx, "import_item: personal_rating out of range, treating as unrated", "value", *gd.PersonalRating)
-	}
-	playStatus := coercePlayStatus(ctx, gd.PlayStatus)
-	createdAt := parseRFC3339(gd.CreatedAt)
-	updatedAt := parseRFC3339(gd.UpdatedAt)
-
-	plats, err := w.platformInputs(ctx, gd.Platforms)
-	if err != nil {
-		return retryOrFail(ctx, w.LC, job.JobRow, item.ID, "look up platforms", err)
-	}
-	tags := make([]usergame.TagInput, 0, len(gd.Tags))
-	for _, td := range gd.Tags {
-		tags = append(tags, usergame.TagInput{Name: td.Name, Color: td.Color})
-	}
-
-	err = w.LC.EndItem(ctx, item.ID, job.ID, joblifecycle.ItemResult{
-		Status: models.JobItemStatusCompleted,
-		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-			res, err := usergame.Acquire(ctx, tx, usergame.AcquireParams{
-				UserID: item.UserID, GameID: gd.IGDBID, Mode: usergame.ModeImport,
-				Platforms: plats, Tags: tags,
-				PlayStatus: playStatus, PersonalRating: personalRating,
-				IsLoved: gd.IsLoved, IsWishlisted: gd.IsWishlisted, PersonalNotes: gd.PersonalNotes,
-				CreatedAt: createdAt, UpdatedAt: updatedAt,
-			})
-			if err != nil {
-				return nil, acquireError(err)
-			}
-			if err := jobdiff.RecordImport(ctx, tx, item.JobID, item.UserID, item.SourceTitle, res); err != nil {
-				return nil, err
-			}
-			return json.Marshal(map[string]any{
-				"game_id":         gd.IGDBID,
-				"user_game_id":    res.UserGameID,
-				"is_new_addition": res.Created,
-				"already_exists":  !res.Created,
-			})
-		},
-	})
-	return endImportItem(ctx, w.LC, job.JobRow, item.ID, err)
-}
-
-// platformInputs builds the Acquire platform inputs of a nexorious export
-// game. A platform the database does not know is left out; a storefront it
-// does not know is recorded as none. Only sql.ErrNoRows means "not known":
-// any other lookup error is returned.
-func (w *ImportItemWorker) platformInputs(ctx context.Context, pds []importPlatformData) ([]usergame.PlatformInput, error) {
-	var plats []usergame.PlatformInput
-	for _, pd := range pds {
-		if pd.Platform == "" {
-			continue
-		}
-		var platformName string
-		if err := w.DB.QueryRowContext(ctx, "SELECT name FROM platforms WHERE name = ?", pd.Platform).Scan(&platformName); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				slog.WarnContext(ctx, "import_item: platform not found, skipping (load seed data first)", "platform", pd.Platform)
-				continue
-			}
-			return nil, fmt.Errorf("platform %q: %w", pd.Platform, err)
-		}
-
-		var storefrontPtr *string
-		if pd.Storefront != "" {
-			var storefrontName string
-			err := w.DB.QueryRowContext(ctx, "SELECT name FROM storefronts WHERE name = ?", pd.Storefront).Scan(&storefrontName)
-			switch {
-			case err == nil:
-				storefrontPtr = &storefrontName
-			case errors.Is(err, sql.ErrNoRows):
-				slog.WarnContext(ctx, "import_item: storefront not found, recording platform without storefront (load seed data first)", "storefront", pd.Storefront)
-			default:
-				return nil, fmt.Errorf("storefront %q: %w", pd.Storefront, err)
-			}
-		}
-
-		ownership := enum.OwnershipOwned
-		if pd.OwnershipStatus != nil {
-			if pd.OwnershipStatus.Valid() {
-				ownership = *pd.OwnershipStatus
-			} else {
-				slog.WarnContext(ctx, "import_item: invalid ownership_status, defaulting to owned", "value", string(*pd.OwnershipStatus), logging.Cat(logging.CategoryValidation))
-			}
-		}
-
-		plats = append(plats, usergame.PlatformInput{
-			Platform:        &platformName,
-			Storefront:      storefrontPtr,
-			IsAvailable:     pd.IsAvailable, // nil ⇒ Acquire defaults to true
-			HoursPlayed:     pd.HoursPlayed,
-			OwnershipStatus: &ownership,
-			AcquiredDate:    parseFlexibleDate(pd.AcquiredDate),
-			// SyncFromSource intentionally omitted (false) — imports are not storefront syncs.
-		})
-	}
-	return plats, nil
-}
-
-// applyImportedPools reads the pools item of an ended nexorious import and
-// hands its pools to internal/pool, which applies them additively. A bad
-// pools payload is logged and skipped; a database error is returned so the
-// ending effects are retried.
-func applyImportedPools(ctx context.Context, db *bun.DB, jobID, userID string) error {
-	var item models.JobItem
-	err := db.NewSelect().Model(&item).
-		Where("job_id = ? AND item_key = ?", jobID, PoolsItemKey).Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("load pools item: %w", err)
-	}
-	var wrapper struct {
-		Data []importPoolData `json:"data"`
-	}
-	if err := json.Unmarshal(item.SourceMetadata, &wrapper); err != nil {
-		slog.WarnContext(ctx, "import: parse pools payload, pools not applied", logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
-		return nil
-	}
-	pools := make([]pool.ImportedPool, len(wrapper.Data))
-	for i, p := range wrapper.Data {
-		members := make([]pool.ImportedMember, len(p.Games))
-		for j, m := range p.Games {
-			members[j] = pool.ImportedMember{IGDBID: m.IGDBID, Position: m.Position}
-		}
-		pools[i] = pool.ImportedPool{Name: p.Name, Color: p.Color, Filter: p.Filter, Members: members}
-	}
-	return pool.ApplyImport(ctx, db, userID, pools)
+	return exitOrRetry(ctx, w.LC.NextStage(ctx, item.ID, job.ID, joblifecycle.Stage{
+		Args: ImportMatchArgs{JobItemID: item.ID},
+	}))
 }

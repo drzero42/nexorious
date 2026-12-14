@@ -284,8 +284,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	updateClient := updatecheck.NewClient()
 
 	workers := river.NewWorkers()
-	importItemWorker := &tasks.ImportItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath}
-	river.AddWorker(workers, importItemWorker)
+	river.AddWorker(workers, &tasks.ImportItemWorker{DB: db, LC: lifecycle})
 	river.AddWorker(workers, &tasks.ExportJSONWorker{DB: db, LC: lifecycle, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &tasks.ExportCSVWorker{DB: db, LC: lifecycle, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &joblifecycle.EffectsWorker{Module: lifecycle})
@@ -332,10 +331,9 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	}
 	notify.SetRiverClient(riverClient)
 
-	// The write stage and the Import workers insert the immediate metadata
-	// fetch, which is not Job work, through the working client.
+	// The write stage and the Import finalize worker insert the immediate
+	// metadata fetch, which is not Job work, through the working client.
 	userGameWorker.RiverClient = riverClient
-	importItemWorker.RiverClient = riverClient
 	importFinalizeWorker.RiverClient = riverClient
 
 	// -------------------------------------------------------------------------

@@ -173,7 +173,6 @@ var (
 	NoGamesArray          = define("no_games_in_file", http.StatusBadRequest, "games array is missing or empty")
 	NoUsableGames         = define("no_usable_games", http.StatusBadRequest, "the file has no usable game records")
 	NoGamesInFile         = define("no_games_in_file", http.StatusBadRequest, "no games found in file")
-	DuplicateIGDBID       = define("duplicate_igdb_id", http.StatusBadRequest, "the file lists igdb_id {{igdb_id}} more than once")
 	ImportInProgress      = define("import_in_progress", http.StatusConflict, "an active {{source}} import is already in progress")
 	// NexoriousImportBusy keeps the lower-case source its English has always
 	// had; the handler still passes the source as a param for the catalogs.

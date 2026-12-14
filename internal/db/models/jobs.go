@@ -166,13 +166,15 @@ func OpenJobItemStatuses() []JobItemStatus {
 type JobItem struct {
 	bun.BaseModel `bun:"table:job_items"`
 
-	ID              string          `bun:"id,pk"                    json:"id"`
-	JobID           string          `bun:"job_id,notnull"           json:"job_id"`
-	UserID          string          `bun:"user_id,notnull"          json:"user_id"`
-	ExternalGameID  *string         `bun:"external_game_id"         json:"external_game_id"`
-	ItemKey         string          `bun:"item_key,notnull"         json:"item_key"`
-	SourceTitle     string          `bun:"source_title,notnull"     json:"source_title"`
-	SourceMetadata  json.RawMessage `bun:"source_metadata,notnull"  json:"source_metadata"`
+	ID             string  `bun:"id,pk"                    json:"id"`
+	JobID          string  `bun:"job_id,notnull"           json:"job_id"`
+	UserID         string  `bun:"user_id,notnull"          json:"user_id"`
+	ExternalGameID *string `bun:"external_game_id"         json:"external_game_id"`
+	ItemKey        string  `bun:"item_key,notnull"         json:"item_key"`
+	SourceTitle    string  `bun:"source_title,notnull"     json:"source_title"`
+	// SourceMetadata is private to the module that created the item; the API
+	// never sends it.
+	SourceMetadata  json.RawMessage `bun:"source_metadata,notnull"  json:"-"`
 	Status          JobItemStatus   `bun:"status,notnull"           json:"status"`
 	Result          json.RawMessage `bun:"result,notnull"           json:"result"`
 	ErrorMessage    *string         `bun:"error_message"            json:"error_message"`

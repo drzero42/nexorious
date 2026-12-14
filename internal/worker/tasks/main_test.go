@@ -5,14 +5,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/drzero42/nexorious/internal/crypto"
+	"github.com/drzero42/nexorious/internal/importer"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/testdb"
-	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 // testDB is the shared database connection for all external package tests.
@@ -106,13 +108,23 @@ func insertTestJobItem(t *testing.T, db *bun.DB, jobID, userID string, gameData 
 	return itemID
 }
 
+// poolsItem returns the pools item an export carrying pools gets.
+func poolsItem(t *testing.T, userID string, pools any) joblifecycle.NewItem {
+	t.Helper()
+	items, err := importer.ExportItems(userID, importer.ExportUpload{Pools: mustMarshal(t, pools)}, nil, time.Now())
+	if err != nil || len(items) != 1 {
+		t.Fatalf("pools item: %v %v", items, err)
+	}
+	return items[0]
+}
+
 func insertTestPoolsItem(t *testing.T, db *bun.DB, jobID, userID string, pools any) {
 	t.Helper()
-	sourceMetadata := mustMarshal(t, map[string]any{"item_type": "pools", "data": pools})
+	it := poolsItem(t, userID, pools)
 	_, err := db.ExecContext(context.Background(),
 		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, source_metadata, status, result, igdb_candidates)
 		 VALUES (?, ?, ?, ?, ?, ?, 'completed', '{}', '[]')`,
-		uuid.NewString(), jobID, userID, tasks.PoolsItemKey, "(pools)", sourceMetadata,
+		uuid.NewString(), jobID, userID, it.ItemKey, it.SourceTitle, it.SourceMetadata,
 	)
 	if err != nil {
 		t.Fatalf("insertTestPoolsItem: %v", err)

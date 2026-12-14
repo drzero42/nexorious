@@ -124,8 +124,8 @@ func TestParse_BasicFields(t *testing.T) {
 	if g.PersonalRating == nil || *g.PersonalRating != 5 {
 		t.Errorf("rating = %v, want 5", g.PersonalRating)
 	}
-	if g.HoursPlayed == nil || *g.HoursPlayed != 12.5 {
-		t.Errorf("hours = %v, want 12.5", g.HoursPlayed)
+	if len(g.Platforms) == 0 || g.Platforms[0].HoursPlayed == nil || *g.Platforms[0].HoursPlayed != 12.5 {
+		t.Errorf("first Copy's hours = %v, want 12.5", g.Platforms)
 	}
 	if g.PersonalNotes == nil || *g.PersonalNotes != "<p>Great game.</p>" {
 		t.Errorf("notes = %v, want the comments as HTML", g.PersonalNotes)
@@ -133,8 +133,8 @@ func TestParse_BasicFields(t *testing.T) {
 	if g.IsLoved {
 		t.Errorf("is_loved = true, want false")
 	}
-	if g.CreatedAt != "" {
-		t.Errorf("created_at = %q, want empty", g.CreatedAt)
+	if g.CreatedAt != nil {
+		t.Errorf("created_at = %v, want empty", g.CreatedAt)
 	}
 }
 
@@ -204,8 +204,10 @@ func TestParse_NullCompletionAndRatingAndHours(t *testing.T) {
 	if g.PersonalRating != nil {
 		t.Errorf("rating = %v, want nil", g.PersonalRating)
 	}
-	if g.HoursPlayed != nil {
-		t.Errorf("hours = %v, want nil", g.HoursPlayed)
+	for _, p := range g.Platforms {
+		if p.HoursPlayed != nil {
+			t.Errorf("hours = %v, want nil", p.HoursPlayed)
+		}
 	}
 	if g.PersonalNotes != nil {
 		t.Errorf("notes = %v, want nil", g.PersonalNotes)
@@ -404,8 +406,8 @@ func TestProvenanceNotes_DatesAndReplayCount(t *testing.T) {
 func TestNoStorefrontHasAcquiredDate(t *testing.T) {
 	g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Windows"}],"stores":[{"name":"Steam"}]}`)
 	for _, p := range g.Platforms {
-		if p.AcquiredDate != "" {
-			t.Errorf("acquired_date = %q, want empty (vglist has no purchase date)", p.AcquiredDate)
+		if p.AcquiredDate != nil {
+			t.Errorf("acquired_date = %v, want empty (vglist has no purchase date)", p.AcquiredDate)
 		}
 	}
 }

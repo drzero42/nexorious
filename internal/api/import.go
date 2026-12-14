@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -19,7 +19,6 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/importmodel"
-	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 // The largest file an import accepts, and how its refusal names that size.
@@ -105,135 +104,78 @@ func (h *ImportHandler) HandleImportNexorious(c *echo.Context) error {
 	}
 
 	reqCtx := c.Request().Context()
-	now := time.Now().UTC()
-	var items []joblifecycle.NewItem
-
-	// Any pools section is kept as an item created already completed, with no
-	// River job; the ending effects apply it once the Job first completes.
-	// It is not counted in total_items.
-	gameItemStart := now
-	if export.HasPools() {
-		gameItemStart = now.Add(time.Microsecond)
-		poolsMeta, err := json.Marshal(map[string]any{"item_type": "pools", "data": export.Pools})
-		if err != nil {
-			slog.ErrorContext(reqCtx, "import: marshal pools item failed", logging.KeyErr, err)
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to build pools item metadata")
-		}
-		items = append(items, joblifecycle.NewItem{
-			UserID: userID, ItemKey: tasks.PoolsItemKey, SourceTitle: "(pools)",
-			SourceMetadata: poolsMeta, CreatedAt: now, Completed: true,
-		})
-	}
-
-	// One item per usable game record. Each item's created_at is offset by its
-	// index in the file, so the item list keeps the file's order (#1319).
-	var skipCount, games int
-	seen := make(map[int]bool, len(export.Games))
-	for i, raw := range export.Games {
-		var gameFields struct {
-			IgdbID *int    `json:"igdb_id"`
-			Title  *string `json:"title"`
-		}
-		if err := json.Unmarshal(raw, &gameFields); err != nil {
-			slog.WarnContext(reqCtx, "import: malformed game record, skipping", "record_index", i, logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
-			skipCount++
-			continue
-		}
-
-		itemKey := fmt.Sprintf("game_%d", i)
-		if gameFields.IgdbID != nil {
-			// The item key is igdb_<id>, unique per Job.
-			if seen[*gameFields.IgdbID] {
-				return apierror.New(apierror.DuplicateIGDBID, apierror.P("igdb_id", *gameFields.IgdbID))
-			}
-			seen[*gameFields.IgdbID] = true
-			itemKey = fmt.Sprintf("igdb_%d", *gameFields.IgdbID)
-		}
-
-		sourceTitle := fmt.Sprintf("Game %d", i)
-		if gameFields.Title != nil && *gameFields.Title != "" {
-			sourceTitle = *gameFields.Title
-		}
-
-		metadata, err := json.Marshal(map[string]any{
-			"item_type": "game",
-			"data":      raw,
-		})
-		if err != nil {
-			slog.ErrorContext(reqCtx, "import: marshal game item failed", logging.KeyErr, err)
-			return echo.NewHTTPError(http.StatusInternalServerError, "failed to build job item metadata")
-		}
-		items = append(items, joblifecycle.NewItem{
-			UserID: userID, ItemKey: itemKey, SourceTitle: sourceTitle, SourceMetadata: metadata,
-			CreatedAt: gameItemStart.Add(time.Duration(i) * time.Microsecond),
-		})
-		games++
-	}
-	if games == 0 {
+	games, skipCount := importer.ExportGames(reqCtx, export)
+	if len(games) == 0 {
 		return apierror.New(apierror.NoUsableGames)
 	}
-
-	// Detached from the request: a client that disconnects must not roll back
-	// a Job it was about to be told about.
-	created, err := h.lc.CreateWithItems(context.WithoutCancel(reqCtx), joblifecycle.NewJob{
-		UserID: userID, JobType: models.JobTypeImport, Source: models.JobSourceNexorious,
-		Priority: models.JobPriorityHigh, TotalItems: games,
-		CreatedAt: now,
-	}, items, nil)
+	now := time.Now().UTC()
+	items, err := importer.ExportItems(userID, export, games, now)
 	if err != nil {
-		slog.ErrorContext(reqCtx, "import: create job", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
+		slog.ErrorContext(reqCtx, "import: build items failed", logging.KeyErr, err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to build job item metadata")
 	}
-	if !created.Created {
+	jobID, err := h.createImportJob(reqCtx, userID, models.JobSourceNexorious, now, items, len(games))
+	if errors.Is(err, errImportBusy) {
 		return apierror.New(apierror.NexoriousImportBusy, apierror.P("source", "Nexorious"))
+	}
+	if err != nil {
+		return err
 	}
 
 	return c.JSON(http.StatusOK, map[string]any{
-		"job_id":        created.JobID,
+		"job_id":        jobID,
 		"source":        models.JobSourceNexorious,
 		"status":        models.JobStatusProcessing,
-		"message":       fmt.Sprintf("Import job created. Processing %d games.", games),
-		"total_items":   games,
+		"message":       fmt.Sprintf("Import job created. Processing %d games.", len(games)),
+		"total_items":   len(games),
 		"skipped_count": skipCount,
 	})
 }
 
-// enqueueImportJob runs the shared post-mapping import tail: it creates the
-// processing Job with one job_item per game, each with its match River job, in
-// one transaction, refusing a second active import for (user, source). It
-// returns the job id and item count, or an *echo.HTTPError the caller can
-// return directly.
-func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source, displayName string, games []importmodel.Game) (string, int, error) {
-	now := time.Now().UTC()
-	items := make([]joblifecycle.NewItem, len(games))
-	for i, g := range games {
-		meta, err := json.Marshal(g)
-		if err != nil {
-			slog.ErrorContext(reqCtx, "import: marshal game payload failed", logging.KeyErr, err)
-			return "", 0, echo.NewHTTPError(http.StatusInternalServerError, "failed to marshal game payload")
-		}
-		// Offset by the index, so the item list keeps the file's order (#1319).
-		items[i] = joblifecycle.NewItem{
-			UserID: userID, ItemKey: fmt.Sprintf("game_%d", i), SourceTitle: g.Title,
-			SourceMetadata: meta, CreatedAt: now.Add(time.Duration(i) * time.Microsecond),
-		}
-	}
+// errImportBusy is createImportJob's refusal of a second active import for
+// (user, source); each caller answers it with its own error.
+var errImportBusy = errors.New("import busy")
 
+// createImportJob creates the processing import Job with its items, each
+// pending one with its match River job, in one transaction. A second active
+// import for (user, source) is refused with errImportBusy; any other error
+// can be returned directly.
+func (h *ImportHandler) createImportJob(reqCtx context.Context, userID, source string, now time.Time, items []joblifecycle.NewItem, total int) (string, error) {
 	// Detached from the request: a client that disconnects must not roll back
 	// a Job it was about to be told about.
 	created, err := h.lc.CreateWithItems(context.WithoutCancel(reqCtx), joblifecycle.NewJob{
 		UserID: userID, JobType: models.JobTypeImport, Source: source,
-		Priority: models.JobPriorityHigh, TotalItems: len(games),
+		Priority: models.JobPriorityHigh, TotalItems: total,
 		CreatedAt: now,
 	}, items, nil)
 	if err != nil {
 		slog.ErrorContext(reqCtx, "import: create job", logging.KeySource, source, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return "", 0, echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
+		return "", echo.NewHTTPError(http.StatusInternalServerError, "failed to create import job")
 	}
 	if !created.Created {
+		return "", errImportBusy
+	}
+	return created.JobID, nil
+}
+
+// enqueueImportJob runs the shared post-mapping import tail: it creates the
+// processing Job with one item per game. It returns the job id and item
+// count, or an error the caller can return directly.
+func (h *ImportHandler) enqueueImportJob(reqCtx context.Context, userID, source, displayName string, games []importmodel.Game) (string, int, error) {
+	now := time.Now().UTC()
+	items, err := importer.GameItems(userID, games, now)
+	if err != nil {
+		slog.ErrorContext(reqCtx, "import: build items failed", logging.KeyErr, err)
+		return "", 0, echo.NewHTTPError(http.StatusInternalServerError, "failed to marshal game payload")
+	}
+	jobID, err := h.createImportJob(reqCtx, userID, source, now, items, len(games))
+	if errors.Is(err, errImportBusy) {
 		return "", 0, apierror.New(apierror.ImportInProgress, apierror.P("source", displayName))
 	}
-	return created.JobID, len(games), nil
+	if err != nil {
+		return "", 0, err
+	}
+	return jobID, len(games), nil
 }
 
 // handleImportSource returns an Echo handler for a registered import source.

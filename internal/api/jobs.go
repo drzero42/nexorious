@@ -20,10 +20,10 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
-	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 // JobsHandler handles job-related endpoints.
@@ -60,21 +60,21 @@ func lifecycleHTTPError(ctx context.Context, err error, what string) error {
 }
 
 // jobItemCounts fetches aggregated item status counts for a job and returns a
-// progress map ready for the API response. A nexorious import's synthetic
-// pools item is not a game, so it is left out, as in the item listing.
+// progress map ready for the API response. An Import's pools item is not a
+// game, so it is left out, as in the item listing.
 func (h *JobsHandler) jobItemCounts(ctx context.Context, jobID string) (map[string]any, error) {
 	type statusCount struct {
 		Status models.JobItemStatus `bun:"status"`
 		Count  int                  `bun:"count"`
 	}
 	var counts []statusCount
-	if err := h.db.NewRaw(`
-		SELECT status, COUNT(*)::int AS count
-		FROM job_items
-		WHERE job_id = ? AND item_key <> ?
-		GROUP BY status`,
-		jobID, tasks.PoolsItemKey,
-	).Scan(ctx, &counts); err != nil {
+	if err := importer.GameItemsOnly(h.db.NewSelect().
+		TableExpr("job_items").
+		ColumnExpr("status").
+		ColumnExpr("COUNT(*)::int AS count").
+		Where("job_id = ?", jobID)).
+		Group("status").
+		Scan(ctx, &counts); err != nil {
 		return nil, err
 	}
 
@@ -527,8 +527,8 @@ func (h *JobsHandler) HandleGetJobItems(c *echo.Context) error {
 	page := pageNumber(c.QueryParam("page"))
 	perPage := pageSize(c.QueryParam("per_page"), 20, 100)
 
-	q := h.db.NewSelect().TableExpr("job_items").Where("job_id = ?", jobID).Where("item_key <> ?", tasks.PoolsItemKey)
-	countQ := h.db.NewSelect().TableExpr("job_items").Where("job_id = ?", jobID).Where("item_key <> ?", tasks.PoolsItemKey)
+	q := importer.GameItemsOnly(h.db.NewSelect().TableExpr("job_items").Where("job_id = ?", jobID))
+	countQ := importer.GameItemsOnly(h.db.NewSelect().TableExpr("job_items").Where("job_id = ?", jobID))
 
 	if status != "" && status != models.JobItemStatusPendingReview {
 		q = q.Where("status = ?", status)

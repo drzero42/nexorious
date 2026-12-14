@@ -1,11 +1,17 @@
 package importer
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/services/importmodel"
 )
 
 // ExportFormat names the Nexorious export format in a file's "format" field.
@@ -131,4 +137,153 @@ func ReadExport(body []byte) (ExportUpload, error) {
 		return ExportUpload{}, apierror.New(apierror.NoGamesArray)
 	}
 	return ExportUpload{Games: file.Games, Pools: file.Pools}, nil
+}
+
+// exportRecord is how an import reads an export's game record: every field
+// may be missing, and a missing is_available means available.
+type exportRecord struct {
+	IGDBID         *int32           `json:"igdb_id"`
+	Title          string           `json:"title"`
+	PlayStatus     *enum.PlayStatus `json:"play_status"`
+	PersonalRating *int32           `json:"personal_rating"`
+	IsLoved        bool             `json:"is_loved"`
+	IsWishlisted   bool             `json:"is_wishlisted"`
+	PersonalNotes  *string          `json:"personal_notes"`
+	CreatedAt      string           `json:"created_at"`
+	UpdatedAt      string           `json:"updated_at"`
+	Platforms      []struct {
+		Platform        *string               `json:"platform"`
+		Storefront      *string               `json:"storefront"`
+		OwnershipStatus *enum.OwnershipStatus `json:"ownership_status"`
+		AcquiredDate    *string               `json:"acquired_date"`
+		HoursPlayed     *float64              `json:"hours_played"`
+		IsAvailable     *bool                 `json:"is_available"`
+	} `json:"platforms"`
+	Tags []ExportTag `json:"tags"`
+}
+
+// game returns the record as an imported game. An IGDB id of 0 or less is
+// none, and the game is matched by title.
+func (r exportRecord) game() importmodel.Game {
+	g := importmodel.Game{
+		Title: r.Title, IsLoved: r.IsLoved, IsWishlisted: r.IsWishlisted,
+		PersonalRating: r.PersonalRating, PersonalNotes: r.PersonalNotes,
+		CreatedAt: parseDate(r.CreatedAt), UpdatedAt: parseDate(r.UpdatedAt),
+	}
+	if r.IGDBID != nil && *r.IGDBID > 0 {
+		id := *r.IGDBID
+		g.IGDBID = &id
+	}
+	if r.PlayStatus != nil {
+		g.PlayStatus = *r.PlayStatus
+	}
+	for _, p := range r.Platforms {
+		c := importmodel.Platform{
+			Storefront: p.Storefront, HoursPlayed: p.HoursPlayed, IsAvailable: p.IsAvailable,
+		}
+		if p.Platform != nil {
+			c.Platform = *p.Platform
+		}
+		if p.OwnershipStatus != nil {
+			c.OwnershipStatus = *p.OwnershipStatus
+		}
+		if p.AcquiredDate != nil {
+			c.AcquiredDate = parseDate(*p.AcquiredDate)
+		}
+		g.Platforms = append(g.Platforms, c)
+	}
+	for _, t := range r.Tags {
+		g.Tags = append(g.Tags, importmodel.Tag{Name: t.Name, Color: t.Color})
+	}
+	return g
+}
+
+// ExportGames returns the games of an uploaded export, in file order, and
+// how many records it skipped. A record that is not a JSON object, or has
+// neither an IGDB id nor a title, is skipped. A record without an IGDB id is
+// matched by title. A record repeating an IGDB id is merged into the first
+// record with it: the first record's fields win, and the repeat adds the
+// Copies and tags the first lacks.
+func ExportGames(ctx context.Context, u ExportUpload) ([]importmodel.Game, int) {
+	var games []importmodel.Game
+	skipped := 0
+	first := make(map[int32]int, len(u.Games))
+	for i, raw := range u.Games {
+		var rec exportRecord
+		if err := json.Unmarshal(raw, &rec); err != nil {
+			slog.WarnContext(ctx, "import: malformed game record, skipping", "record_index", i, logging.KeyErr, err, logging.Cat(logging.CategoryValidation))
+			skipped++
+			continue
+		}
+		g := rec.game()
+		if g.IGDBID == nil && strings.TrimSpace(g.Title) == "" {
+			slog.WarnContext(ctx, "import: game record has neither igdb_id nor title, skipping", "record_index", i, logging.Cat(logging.CategoryValidation))
+			skipped++
+			continue
+		}
+		if g.IGDBID != nil {
+			if at, ok := first[*g.IGDBID]; ok {
+				slog.WarnContext(ctx, "import: repeated igdb_id, merged into its first record", "record_index", i, "igdb_id", *g.IGDBID, logging.Cat(logging.CategoryValidation))
+				mergeInto(&games[at], g)
+				continue
+			}
+			first[*g.IGDBID] = len(games)
+		}
+		games = append(games, g)
+	}
+	return games, skipped
+}
+
+// mergeInto adds to dst the Copies and tags of src it lacks. A Copy is the
+// same when its platform and storefront are; a tag, when its name is.
+func mergeInto(dst *importmodel.Game, src importmodel.Game) {
+	type copyKey struct{ platform, storefront string }
+	key := func(p importmodel.Platform) copyKey {
+		k := copyKey{platform: p.Platform}
+		if p.Storefront != nil {
+			k.storefront = *p.Storefront
+		}
+		return k
+	}
+	haveCopy := map[copyKey]bool{}
+	for _, p := range dst.Platforms {
+		haveCopy[key(p)] = true
+	}
+	for _, p := range src.Platforms {
+		if !haveCopy[key(p)] {
+			haveCopy[key(p)] = true
+			dst.Platforms = append(dst.Platforms, p)
+		}
+	}
+	haveTag := map[string]bool{}
+	for _, t := range dst.Tags {
+		haveTag[t.Name] = true
+	}
+	for _, t := range src.Tags {
+		if !haveTag[t.Name] {
+			haveTag[t.Name] = true
+			dst.Tags = append(dst.Tags, t)
+		}
+	}
+}
+
+// ExportItems returns the Job items of an uploaded export: its pools item,
+// when it has a pools section, then one item per game. The pools item is not
+// counted in the Job's total.
+func ExportItems(userID string, u ExportUpload, games []importmodel.Game, start time.Time) ([]joblifecycle.NewItem, error) {
+	var items []joblifecycle.NewItem
+	gamesStart := start
+	if u.HasPools() {
+		pi, err := poolsItem(userID, u.Pools, start)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, pi)
+		gamesStart = start.Add(time.Microsecond)
+	}
+	gi, err := GameItems(userID, games, gamesStart)
+	if err != nil {
+		return nil, err
+	}
+	return append(items, gi...), nil
 }

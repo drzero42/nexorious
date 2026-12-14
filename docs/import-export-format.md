@@ -117,10 +117,10 @@ Removed from the previous (`1.2`) envelope and **not** present in `2.x`:
 
 | Field             | Type           | Required | Notes                                                                                 |
 |-------------------|----------------|----------|---------------------------------------------------------------------------------------|
-| `igdb_id`         | integer        | **yes**  | Non-zero IGDB game ID. The canonical game identity; used to re-hydrate metadata.       |
+| `igdb_id`         | integer        | **yes**  | Non-zero IGDB game ID. The canonical game identity; used to re-hydrate metadata. On import an entry without one is matched by `title`. |
 | `title`           | string         | **yes**  | Human-readable label / disambiguation aid. Not a metadata source.                     |
 | `play_status`     | string \| null | no       | One of the [play status values](#play-status-values). Omitted/null = unset.            |
-| `personal_rating` | integer \| null| no       | **Integer 1–5.** Omitted/null = unrated.                                               |
+| `personal_rating` | integer \| null| no       | **Integer 1–5.** Omitted/null = unrated; out of range imports as unrated.              |
 | `is_loved`        | boolean        | no       | Defaults to `false` when absent.                                                       |
 | `is_wishlisted`   | boolean        | no       | On the user's wishlist. Defaults to `false` when absent. Added in `2.1`.               |
 | `personal_notes`  | string \| null | no       | The user's notes as HTML; cleaned to the notes editor's formatting when imported.     |
@@ -151,7 +151,7 @@ copy.
 |--------------------|-----------------|----------|------------------------------------------------------------------------------------|
 | `platform`         | string          | **yes**  | Canonical platform slug (e.g. `pc-windows`). Must exist in destination seed data.   |
 | `storefront`       | string \| null  | no       | Canonical storefront slug (e.g. `steam`). See handling of unknown values below.     |
-| `ownership_status` | string \| null  | no       | One of the [ownership status values](#ownership-status-values). Default `owned`.    |
+| `ownership_status` | string \| null  | no       | One of the [ownership status values](#ownership-status-values). Default `owned`; an invalid value imports as `owned`. |
 | `acquired_date`    | string \| null  | no       | Date-only `YYYY-MM-DD`. When the user acquired this copy.                            |
 | `hours_played`     | number \| null  | no       | Hours played on this platform (float).                                              |
 | `is_available`     | boolean         | no       | Whether the copy is still available to the user. Defaults to `true` when absent. Added in `2.1`. |
@@ -235,10 +235,11 @@ without losing data," not "replace the destination library."
 
 Per game entry:
 
-1. **Validation.** `igdb_id` must be present and non-zero, and an IGDB client
-   must be configured. Otherwise the item fails (or, for the IGDB requirement,
-   the whole import is rejected up front).
-2. **Game record.** The game is re-hydrated from IGDB by `igdb_id` (cover art,
+1. **Matching.** An IGDB client must be configured, or the whole import is
+   rejected up front. An entry with a non-zero `igdb_id` is matched by it. An
+   entry without one is matched by `title`, as a CSV row is: a confident match
+   imports, anything else waits for review.
+2. **Game record.** The game is re-hydrated from IGDB by its id (cover art,
    metadata, etc.). `title` from the file is used only as a label/fallback for
    display and matching; it does not override IGDB.
 3. **Existing user game.** If the importing user already owns the game
@@ -258,9 +259,14 @@ Unknown/extra fields in the input are ignored (forward tolerance). Missing
 optional fields take their documented defaults.
 
 The whole file is rejected up front, and nothing is imported, when no game
-entry is usable (every entry is malformed) or when the same `igdb_id` appears
-in more than one entry. A malformed entry among usable ones is left out and
-counted in the upload response's `skipped_count`.
+entry is usable: every entry is malformed, or has neither `igdb_id` nor
+`title`. An unusable entry among usable ones is left out and counted in the
+upload response's `skipped_count`. An entry repeating an earlier entry's
+`igdb_id` is merged into that entry: the earlier entry's fields win, and the
+repeat adds the platform entries and tags the earlier one lacks.
+
+These per-field rules are the same for every Import source (CSV, vglist and
+this format); each logs a warning when it changes a value.
 
 **Pools** are applied once, when the import first completes,
 after every game in it has been imported or has failed. Each pool is found or

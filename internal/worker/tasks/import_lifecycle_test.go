@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobdiff/jdtest"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -30,10 +31,7 @@ func createImport(t *testing.T, lc *joblifecycle.Module, userID, source string, 
 	t.Helper()
 	var items []joblifecycle.NewItem
 	if pools != nil {
-		items = append(items, joblifecycle.NewItem{
-			UserID: userID, ItemKey: tasks.PoolsItemKey, SourceTitle: "(pools)", Completed: true,
-			SourceMetadata: mustMarshal(t, map[string]any{"item_type": "pools", "data": pools}),
-		})
+		items = append(items, poolsItem(t, userID, pools))
 	}
 	for i, p := range payloads {
 		meta := mustMarshal(t, p)
@@ -53,8 +51,8 @@ func createImport(t *testing.T, lc *joblifecycle.Module, userID, source string, 
 		t.Fatalf("create import: %+v %v", c, err)
 	}
 	var ids []string
-	if err := testDB.NewRaw(`SELECT id FROM job_items WHERE job_id = ? AND item_key <> ? ORDER BY item_key`,
-		c.JobID, tasks.PoolsItemKey).Scan(context.Background(), &ids); err != nil {
+	if err := importer.GameItemsOnly(testDB.NewSelect().TableExpr("job_items").Column("id").
+		Where("job_id = ?", c.JobID)).OrderExpr("item_key").Scan(context.Background(), &ids); err != nil {
 		t.Fatal(err)
 	}
 	return c.JobID, ids
@@ -114,7 +112,7 @@ func TestImportItemInterruptedThenCompleted(t *testing.T) {
 	lc := newTestLC(t)
 	jobID, ids := createImport(t, lc, userID, models.JobSourceNexorious, []map[string]any{{"igdb_id": 501, "title": "G"}}, nil)
 	insertGame(t, 501, "G")
-	w := &tasks.ImportItemWorker{DB: testDB, LC: lc}
+	w := newLegacyImportRunner(t, lc)
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -242,7 +240,7 @@ func TestImportDuplicateRiverJobChangesNothing(t *testing.T) {
 			return w.Work(context.Background(), riverJob(rid, 1, tasks.ImportFinalizeArgs{JobItemID: itemID}))
 		}},
 		{"legacy", func(lc *joblifecycle.Module, itemID string, rid int64) error {
-			w := &tasks.ImportItemWorker{DB: testDB, LC: lc}
+			w := newLegacyImportRunner(t, lc)
 			return w.Work(context.Background(), riverJob(rid, 1, tasks.ImportItemArgs{JobItemID: itemID}))
 		}},
 	} {
@@ -381,7 +379,7 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 	jobID, ids := createImport(t, lc, userID, models.JobSourceNexorious, []map[string]any{
 		{"igdb_id": 501, "title": "A"}, {"igdb_id": 502, "title": "B"},
 	}, pools)
-	w := &tasks.ImportItemWorker{DB: testDB, LC: lc}
+	w := newLegacyImportRunner(t, lc)
 
 	if err := w.Work(ctx, ownedJob(t, ids[0], tasks.ImportItemArgs{JobItemID: ids[0]})); err != nil {
 		t.Fatal(err)
@@ -445,8 +443,9 @@ func TestImportEffectsNotificationAndPools(t *testing.T) {
 func TestImportAllFailedSendsImportFailed(t *testing.T) {
 	userID := importUser(t)
 	lc := newTestLC(t)
-	jobID, ids := createImport(t, lc, userID, models.JobSourceNexorious, []map[string]any{{"title": "no id"}, {"title": "no id either"}}, nil)
-	w := &tasks.ImportItemWorker{DB: testDB, LC: lc}
+	// Records whose metadata cannot be read fail.
+	jobID, ids := createImport(t, lc, userID, models.JobSourceNexorious, []map[string]any{{"title": 1}, {"title": 2}}, nil)
+	w := newLegacyImportRunner(t, lc)
 	for _, id := range ids {
 		if err := w.Work(context.Background(), ownedJob(t, id, tasks.ImportItemArgs{JobItemID: id})); err != nil {
 			t.Fatal(err)
@@ -460,32 +459,8 @@ func TestImportAllFailedSendsImportFailed(t *testing.T) {
 	}
 }
 
-// The generic import validates platforms through Acquire: an unknown one
-// fails the item at once and writes nothing.
-func TestImportFinalizeUnknownPlatformFails(t *testing.T) {
-	userID := importUser(t)
-	lc := newTestLC(t)
-	insertGame(t, 42, "G")
-	_, ids := createImport(t, lc, userID, models.JobSourceCSV, []map[string]any{{"title": "G", "igdb_id": 42, "platforms": []any{map[string]any{"platform": "no-such-platform"}}}}, nil)
-	m := &tasks.ImportMatchWorker{DB: testDB, LC: lc}
-	if err := m.Work(context.Background(), ownedJob(t, ids[0], tasks.ImportMatchArgs{JobItemID: ids[0]})); err != nil {
-		t.Fatal(err)
-	}
-	fin := &tasks.ImportFinalizeWorker{DB: testDB, LC: lc, StoragePath: t.TempDir()}
-	if err := fin.Work(context.Background(), ownedJob(t, ids[0], tasks.ImportFinalizeArgs{JobItemID: ids[0]})); err != nil {
-		t.Fatal(err)
-	}
-	s, msg := itemStatus(t, ids[0])
-	if s != models.JobItemStatusFailed || msg == nil || !strings.Contains(*msg, "no-such-platform") {
-		t.Fatalf("item = %s %v, want failed naming the platform", s, msg)
-	}
-	if countUserGames(t, userID) != 0 {
-		t.Error("failed item left a library row")
-	}
-}
-
-// The legacy worker treats only sql.ErrNoRows as an unknown platform; any
-// other lookup error is returned to River.
+// Only sql.ErrNoRows means an unknown platform; any other lookup error is
+// returned to River.
 func TestImportItemPlatformLookupErrorIsReturned(t *testing.T) {
 	userID := importUser(t)
 	lc := newTestLC(t)
@@ -503,7 +478,7 @@ func TestImportItemPlatformLookupErrorIsReturned(t *testing.T) {
 	}
 	t.Cleanup(restore)
 
-	w := &tasks.ImportItemWorker{DB: testDB, LC: lc}
+	w := newLegacyImportRunner(t, lc)
 	err := w.Work(context.Background(), ownedJob(t, ids[0], tasks.ImportItemArgs{JobItemID: ids[0]}))
 	restore()
 	if err == nil {
@@ -636,6 +611,53 @@ func TestImportRecoveryAdoptsOlderRiverJob(t *testing.T) {
 	}
 }
 
+// #1853: an import_item River job a Nexorious export queued before the
+// upgrade is adopted by the import Job kind, and its item completes through
+// the adapter, match and finalize.
+func TestImportQueuedImportItemCompletesAfterUpgrade(t *testing.T) {
+	userID := importUser(t)
+	lc := newTestLC(t)
+	ctx := context.Background()
+	insertGame(t, 501, "A")
+	jobID, ids := createImport(t, lc, userID, models.JobSourceNexorious, []map[string]any{{
+		"igdb_id": 501, "title": "A", "personal_rating": 4,
+		"platforms": []any{map[string]any{"platform": "pc-windows", "hours_played": 2.5}},
+	}}, nil)
+	// What the older version queued: an import_item job, which the item
+	// lost track of in a crash.
+	queued := itemOwner(t, ids[0])
+	execSQL(t, `UPDATE river_job SET kind = ? WHERE id = ?`, tasks.ImportItemArgs{}.Kind(), queued)
+	execSQL(t, `UPDATE job_items SET river_job_id = NULL WHERE job_id = ?`, jobID)
+
+	if res, err := lc.Recover(ctx); err != nil || res.Requeued != 0 {
+		t.Fatalf("recover: %+v %v", res, err)
+	}
+	if itemOwner(t, ids[0]) != queued {
+		t.Fatal("the queued import_item job was not adopted")
+	}
+	if err := newLegacyImportRunner(t, lc).Work(ctx, riverJob(queued, 1, tasks.ImportItemArgs{JobItemID: ids[0]})); err != nil {
+		t.Fatal(err)
+	}
+	if s, msg := itemStatus(t, ids[0]); s != models.JobItemStatusCompleted {
+		t.Fatalf("item = %s %v, want completed", s, msg)
+	}
+	if jobStatus(t, jobID) != models.JobStatusCompleted {
+		t.Errorf("job = %s, want completed", jobStatus(t, jobID))
+	}
+	var got struct {
+		Rating *int32   `bun:"personal_rating"`
+		Hours  *float64 `bun:"hours_played"`
+	}
+	if err := testDB.NewRaw(`SELECT ug.personal_rating, ugp.hours_played FROM user_games ug
+		JOIN user_game_platforms ugp ON ugp.user_game_id = ug.id WHERE ug.user_id = ? AND ug.game_id = 501`, userID).
+		Scan(ctx, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Rating == nil || *got.Rating != 4 || got.Hours == nil || *got.Hours != 2.5 {
+		t.Errorf("imported rating %v, hours %v; want 4 and 2.5", got.Rating, got.Hours)
+	}
+}
+
 // Rows as the stage 2 migration leaves them, handled by recovery at startup:
 // a resolved item that was stranded in 'processing' is now pending without a
 // River job and is finalized; a nexorious import that was in flight is
@@ -669,7 +691,7 @@ func TestImportRecoveryAfterUpgrade(t *testing.T) {
 	if err := fin.Work(ctx, ownedJob(t, csvIDs[0], tasks.ImportFinalizeArgs{JobItemID: csvIDs[0]})); err != nil {
 		t.Fatal(err)
 	}
-	w := &tasks.ImportItemWorker{DB: testDB, LC: lc}
+	w := newLegacyImportRunner(t, lc)
 	if err := w.Work(ctx, ownedJob(t, nxIDs[0], tasks.ImportItemArgs{JobItemID: nxIDs[0]})); err != nil {
 		t.Fatal(err)
 	}

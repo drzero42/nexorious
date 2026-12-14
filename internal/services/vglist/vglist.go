@@ -108,13 +108,12 @@ func mapEntry(e exportEntry) importmodel.Game {
 		PlayStatus:     mapCompletionStatus(deref(e.CompletionStatus)),
 		PersonalRating: mapRating(e.Rating),
 	}
-	if e.HoursPlayed != nil && *e.HoursPlayed > 0 {
-		h := *e.HoursPlayed
-		g.HoursPlayed = &h
-	}
-
 	notes := &noteBuilder{}
 	g.Platforms = consolidate(e, notes)
+	if e.HoursPlayed != nil && *e.HoursPlayed > 0 {
+		h := *e.HoursPlayed
+		g.PutHoursOnFirstCopy(&h)
+	}
 
 	if d := strings.TrimSpace(deref(e.StartDate)); d != "" {
 		notes.add("Started: " + d + ".")
