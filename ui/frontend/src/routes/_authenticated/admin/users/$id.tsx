@@ -176,7 +176,8 @@ function EditUserForm({
   const [deletionStep, setDeletionStep] = useState(1);
   const impactQuery = useUserDeletionImpact(userId, showDeleteDialog);
   const deletionImpact = impactQuery.data;
-  const isDeletionImpactLoading = impactQuery.isFetching && !deletionImpact;
+  // The counts are refetched each time the dialog opens; old ones are not shown.
+  const isDeletionImpactLoading = impactQuery.isFetching;
   const [usernameConfirmation, setUsernameConfirmation] = useState('');
 
   // Derived values

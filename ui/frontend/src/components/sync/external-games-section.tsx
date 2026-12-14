@@ -134,9 +134,6 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
   );
 }
 
-// The note a choice of one edition gets where the decision will not last: a
-// game without a decision takes the oldest same-title decision when the sync
-// next works on it (ADR 0008).
 /** A game waiting for a match: its title, and the Find match and Skip buttons. */
 function FindMatchRow({
   game,
@@ -171,6 +168,9 @@ function FindMatchRow({
   );
 }
 
+// The note a choice of one edition gets where the decision will not last: a
+// game without a decision takes the oldest same-title decision when the sync
+// next works on it (ADR 0008).
 function editionDecisionNote(decision: EditionDecision, t: TFunction<'sync'>): string | null {
   const unmatched = decision.game.resolved_igdb_id === null;
   if (decision.kind === 'unskip' && unmatched) {

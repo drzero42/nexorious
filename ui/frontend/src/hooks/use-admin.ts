@@ -16,11 +16,15 @@ export const adminKeys = {
 };
 
 // Query Hooks
+//
+// Admin views change outside this tab (other admins, nexctl, scheduled
+// backups), so each visit refetches: staleTime 0 overrides the app default.
 
 export function useAdminStatistics() {
   return useQuery({
     queryKey: adminKeys.statistics(),
     queryFn: () => adminApi.getAdminStatistics(),
+    staleTime: 0,
   });
 }
 
@@ -28,6 +32,7 @@ export function useAdminUsers() {
   return useQuery({
     queryKey: adminKeys.userList(),
     queryFn: () => adminApi.getUsers(),
+    staleTime: 0,
   });
 }
 
@@ -35,6 +40,7 @@ export function useAdminUser(id: string) {
   return useQuery({
     queryKey: adminKeys.user(id),
     queryFn: () => adminApi.getUserById(id),
+    staleTime: 0,
   });
 }
 
@@ -43,6 +49,7 @@ export function useUserDeletionImpact(id: string, enabled: boolean) {
   return useQuery({
     queryKey: adminKeys.deletionImpact(id),
     queryFn: () => adminApi.getUserDeletionImpact(id),
+    staleTime: 0,
     enabled,
   });
 }

@@ -15,11 +15,14 @@ const backupKeys = {
 };
 
 // Query Hooks
+//
+// Scheduled backups land in the background, so each visit refetches.
 
 export function useBackupConfig() {
   return useQuery({
     queryKey: backupKeys.config(),
     queryFn: () => backupApi.getBackupConfig(),
+    staleTime: 0,
   });
 }
 
@@ -28,6 +31,7 @@ export function useBackups() {
   return useQuery({
     queryKey: backupKeys.list(),
     queryFn: () => backupApi.listBackups(),
+    staleTime: 0,
   });
 }
 
