@@ -166,6 +166,38 @@ func TestImportNexorious_WrongVersion(t *testing.T) {
 		map[string]any{"version": "1.2"})
 }
 
+func TestImportNexorious_WrongFormat(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
+
+	_, token := loginNewUser(t, e, "imp-wrongfmt", false)
+
+	data := []byte(`{"format":"some-other-library","version":"2.1","games":[{"igdb_id":1,"title":"Game 1"}]}`)
+	rec := postMultipartFile(t, e, "/api/import/nexorious", "export.json", data, token)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body: %s", rec.Code, rec.Body)
+	}
+	assertErrorBody(t, rec, "unsupported_import_file",
+		"Unsupported import file. Only Nexorious library format versions 2.0 and 2.1 are supported.", nil)
+}
+
+func TestImportNexorious_NoFormatIsAccepted(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEchoConfiguredIGDB(t, testDB, cfg, testIGDBClient(true))
+
+	_, token := loginNewUser(t, e, "imp-nofmt", false)
+
+	data := []byte(`{"version":"2.1","games":[{"igdb_id":1,"title":"Game 1"}]}`)
+	rec := postMultipartFile(t, e, "/api/import/nexorious", "export.json", data, token)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
+	}
+}
+
 func TestImportNexorious_EmptyGames(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()

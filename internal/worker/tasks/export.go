@@ -18,7 +18,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
-	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -200,59 +200,10 @@ func exportsDir(storagePath string) (string, error) {
 
 // ── JSON format helpers ───────────────────────────────────────────────────────
 
-type exportGameJSON struct {
-	IGDBID         int32                `json:"igdb_id"`
-	Title          string               `json:"title"`
-	PlayStatus     *enum.PlayStatus     `json:"play_status"`
-	PersonalRating *int32               `json:"personal_rating"`
-	IsLoved        bool                 `json:"is_loved"`
-	IsWishlisted   bool                 `json:"is_wishlisted"`
-	PersonalNotes  *string              `json:"personal_notes"`
-	CreatedAt      string               `json:"created_at"`
-	UpdatedAt      string               `json:"updated_at"`
-	Platforms      []exportPlatformJSON `json:"platforms"`
-	Tags           []exportTagJSON      `json:"tags"`
-}
-
-type exportPlatformJSON struct {
-	Platform        *string               `json:"platform"`
-	Storefront      *string               `json:"storefront"`
-	OwnershipStatus *enum.OwnershipStatus `json:"ownership_status"`
-	AcquiredDate    *string               `json:"acquired_date"`
-	HoursPlayed     *float64              `json:"hours_played"`
-	IsAvailable     bool                  `json:"is_available"`
-}
-
-type exportTagJSON struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-type exportPoolJSON struct {
-	Name     string               `json:"name"`
-	Color    *string              `json:"color"`
-	Position int                  `json:"position"`
-	Filter   json.RawMessage      `json:"filter,omitempty"`
-	Games    []exportPoolGameJSON `json:"games"`
-}
-
-type exportPoolGameJSON struct {
-	IGDBID   int32 `json:"igdb_id"`
-	Position *int  `json:"position"`
-}
-
-type exportDocJSON struct {
-	Format     string           `json:"format"`
-	Version    string           `json:"version"`
-	ExportedAt string           `json:"exported_at"`
-	Games      []exportGameJSON `json:"games"`
-	Pools      []exportPoolJSON `json:"pools"`
-}
-
 // loadPoolsForExport returns the user's Play Planning pools with each membership
 // translated from the opaque user_game_id to the game's igdb_id (the stable
 // cross-instance key). Queued members (position set) sort before Candidates.
-func loadPoolsForExport(ctx context.Context, db *bun.DB, userID string) ([]exportPoolJSON, error) {
+func loadPoolsForExport(ctx context.Context, db *bun.DB, userID string) ([]importer.ExportPool, error) {
 	var pools []struct {
 		ID       string          `bun:"id"`
 		Name     string          `bun:"name"`
@@ -265,7 +216,7 @@ func loadPoolsForExport(ctx context.Context, db *bun.DB, userID string) ([]expor
 	).Scan(ctx, &pools); err != nil {
 		return nil, err
 	}
-	out := make([]exportPoolJSON, 0, len(pools))
+	out := make([]importer.ExportPool, 0, len(pools))
 	for _, p := range pools {
 		var members []struct {
 			Position *int  `bun:"position"`
@@ -279,22 +230,22 @@ func loadPoolsForExport(ctx context.Context, db *bun.DB, userID string) ([]expor
 		).Scan(ctx, &members); err != nil {
 			return nil, err
 		}
-		games := make([]exportPoolGameJSON, 0, len(members))
+		games := make([]importer.ExportPoolGame, 0, len(members))
 		for _, m := range members {
-			games = append(games, exportPoolGameJSON{IGDBID: m.GameID, Position: m.Position})
+			games = append(games, importer.ExportPoolGame{IGDBID: m.GameID, Position: m.Position})
 		}
 		var filter json.RawMessage
 		if len(p.Filter) > 0 {
 			filter = p.Filter
 		}
-		out = append(out, exportPoolJSON{
+		out = append(out, importer.ExportPool{
 			Name: p.Name, Color: p.Color, Position: p.Position, Filter: filter, Games: games,
 		})
 	}
 	return out, nil
 }
 
-func writeJSONExport(outPath string, ugs []models.UserGame, pools []exportPoolJSON) (err error) {
+func writeJSONExport(outPath string, ugs []models.UserGame, pools []importer.ExportPool) (err error) {
 	doc := buildJSONDoc(ugs, pools)
 
 	f, err := os.Create(outPath) //nolint:gosec // outPath is an internally-derived export path under storagePath, not user input
@@ -315,12 +266,12 @@ func writeJSONExport(outPath string, ugs []models.UserGame, pools []exportPoolJS
 	return nil
 }
 
-func buildJSONDoc(ugs []models.UserGame, pools []exportPoolJSON) exportDocJSON {
-	games := make([]exportGameJSON, 0, len(ugs))
+func buildJSONDoc(ugs []models.UserGame, pools []importer.ExportPool) importer.ExportFile {
+	games := make([]importer.ExportGame, 0, len(ugs))
 	for _, ug := range ugs {
-		platforms := make([]exportPlatformJSON, 0, len(ug.Platforms))
+		platforms := make([]importer.ExportPlatform, 0, len(ug.Platforms))
 		for _, p := range ug.Platforms {
-			pj := exportPlatformJSON{
+			pj := importer.ExportPlatform{
 				Platform:        p.Platform,
 				Storefront:      p.Storefront,
 				OwnershipStatus: p.OwnershipStatus,
@@ -334,12 +285,12 @@ func buildJSONDoc(ugs []models.UserGame, pools []exportPoolJSON) exportDocJSON {
 			platforms = append(platforms, pj)
 		}
 
-		tags := make([]exportTagJSON, 0, len(ug.Tags))
+		tags := make([]importer.ExportTag, 0, len(ug.Tags))
 		for _, ugt := range ug.Tags {
 			if ugt.Tag == nil {
 				continue
 			}
-			tags = append(tags, exportTagJSON{Name: ugt.Tag.Name, Color: ugt.Tag.Color})
+			tags = append(tags, importer.ExportTag{Name: ugt.Tag.Name, Color: ugt.Tag.Color})
 		}
 
 		var title string
@@ -347,7 +298,7 @@ func buildJSONDoc(ugs []models.UserGame, pools []exportPoolJSON) exportDocJSON {
 			title = ug.Game.Title
 		}
 
-		games = append(games, exportGameJSON{
+		games = append(games, importer.ExportGame{
 			IGDBID:         ug.GameID,
 			Title:          title,
 			PlayStatus:     ug.PlayStatus,
@@ -362,13 +313,7 @@ func buildJSONDoc(ugs []models.UserGame, pools []exportPoolJSON) exportDocJSON {
 		})
 	}
 
-	return exportDocJSON{
-		Format:     "nexorious-library",
-		Version:    "2.1",
-		ExportedAt: time.Now().UTC().Format(time.RFC3339),
-		Games:      games,
-		Pools:      pools,
-	}
+	return importer.NewExport(games, pools)
 }
 
 // ── CSV format helpers ────────────────────────────────────────────────────────

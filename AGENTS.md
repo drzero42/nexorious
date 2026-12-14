@@ -80,7 +80,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/scheduler/` — periodic River jobs (`BuildPeriodicJobs`).
 - `internal/services/` — IGDB client, storefront clients, game matching.
 - `internal/usergame/` — the **only** place user games are mutated: API, sync and import all call its operations.
-- `internal/importer/` — owns Import: the Import source registry and the CSV rules (Preset detection, Mapping). The import handlers only translate HTTP to it; it imports neither `internal/api` nor `internal/worker/tasks` (`guard_test.go`).
+- `internal/importer/` — owns Import: the Import source registry, the CSV rules (Preset detection, Mapping) and the Nexorious export format. The import handlers only translate HTTP to it; it imports neither `internal/api` nor `internal/worker/tasks`, and no other non-test code writes the format's name or current version as a literal (`guard_test.go`).
 - `internal/notehtml/` — what a personal note may contain; `internal/usergame` cleans every note with it before storing, and it changes together with the SPA's sanitizer.
 - `internal/externalgame/` — the **only** non-test code that writes `external_games` / `external_game_platforms` or row-locks them, and the one definition of editions (ADR 0008, ADR 0009). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces the write and import rules, not the locks.
 - `internal/igdbgame/` — the **only** non-test code that writes a `games` row, and the one mapping from IGDB metadata to it (ADR 0011). Imports neither `internal/joblifecycle`, `internal/worker/tasks` nor `internal/api`; `guard_test.go` enforces both.

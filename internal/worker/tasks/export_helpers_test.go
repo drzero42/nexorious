@@ -8,6 +8,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/importer"
 )
 
 // ---------------------------------------------------------------------------
@@ -154,12 +155,12 @@ func TestBuildJSONDoc(t *testing.T) {
 		name string
 		// games is the input slice (nil exercises the empty-export case).
 		games []models.UserGame
-		check func(t *testing.T, doc exportDocJSON)
+		check func(t *testing.T, doc importer.ExportFile)
 	}{
 		{
 			name:  "empty_games",
 			games: nil,
-			check: func(t *testing.T, doc exportDocJSON) {
+			check: func(t *testing.T, doc importer.ExportFile) {
 				if doc.Format != "nexorious-library" {
 					t.Errorf("format = %q, want nexorious-library", doc.Format)
 				}
@@ -183,7 +184,7 @@ func TestBuildJSONDoc(t *testing.T) {
 					{ID: "t1", UserGameID: "ug1", TagID: "tag1", Tag: nil},
 				},
 			}},
-			check: func(t *testing.T, doc exportDocJSON) {
+			check: func(t *testing.T, doc importer.ExportFile) {
 				if len(doc.Games) != 1 {
 					t.Fatalf("expected 1 game entry")
 				}
@@ -204,7 +205,7 @@ func TestBuildJSONDoc(t *testing.T) {
 					{ID: "ugp1", UserGameID: "ug1", Platform: &platform, Storefront: &storefront, CreatedAt: time.Now(), UpdatedAt: time.Now()},
 				},
 			}},
-			check: func(t *testing.T, doc exportDocJSON) {
+			check: func(t *testing.T, doc importer.ExportFile) {
 				if len(doc.Games[0].Platforms) != 1 {
 					t.Fatalf("expected 1 platform")
 				}
@@ -227,7 +228,7 @@ func TestBuildJSONDoc(t *testing.T) {
 					{ID: "ugp1", UserGameID: "ug1", Platform: &platform, HoursPlayed: &h, CreatedAt: time.Now(), UpdatedAt: time.Now()},
 				},
 			}},
-			check: func(t *testing.T, doc exportDocJSON) {
+			check: func(t *testing.T, doc importer.ExportFile) {
 				g := doc.Games[0]
 				if g.PersonalRating == nil || *g.PersonalRating != 4 {
 					t.Errorf("personal_rating = %v, want 4", g.PersonalRating)

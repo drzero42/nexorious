@@ -4,7 +4,7 @@
 document defines what export produces and import accepts.
 
 This document is the authoritative reference for the **Nexorious JSON
-import/export format** (`version` `2.0`). It serves two audiences:
+import/export format** (`version` `2.1`). It serves two audiences:
 
 - **Developers** learning what the format looks like and why it is shaped this
   way.
@@ -44,13 +44,13 @@ Consequences of that principle:
 
 ## Document structure
 
-A library export is a single JSON document with a minimal envelope and a flat
-array of game entries.
+A library export is a single JSON document with a minimal envelope, a flat
+array of game entries and the user's pools.
 
 ```json
 {
   "format": "nexorious-library",
-  "version": "2.0",
+  "version": "2.1",
   "exported_at": "2026-06-05T14:30:45Z",
   "games": [
     {
@@ -59,6 +59,7 @@ array of game entries.
       "play_status": "completed",
       "personal_rating": 5,
       "is_loved": true,
+      "is_wishlisted": false,
       "personal_notes": "One of the best metroidvanias ever made.",
       "created_at": "2025-01-02T10:00:00Z",
       "updated_at": "2025-06-01T12:00:00Z",
@@ -68,11 +69,23 @@ array of game entries.
           "storefront": "steam",
           "ownership_status": "owned",
           "acquired_date": "2024-12-25",
-          "hours_played": 42.5
+          "hours_played": 42.5,
+          "is_available": true
         }
       ],
       "tags": [
         { "name": "metroidvania", "color": "#7C3AED" }
+      ]
+    }
+  ],
+  "pools": [
+    {
+      "name": "Backlog",
+      "color": "#7C3AED",
+      "position": 0,
+      "filter": { "filters": [{ "is_loved": true }] },
+      "games": [
+        { "igdb_id": 1234, "position": 0 }
       ]
     }
   ]
@@ -86,12 +99,13 @@ instance-specific, or vestigial in the older `1.2` format has been removed.
 
 | Field         | Type   | Required | Notes                                                                 |
 |---------------|--------|----------|-----------------------------------------------------------------------|
-| `format`      | string | yes      | Constant `"nexorious-library"`. Identifies the document kind.          |
-| `version`     | string | yes      | Constant `"2.0"`. See [Versioning](#versioning).                       |
+| `format`      | string | no       | Constant `"nexorious-library"`. Always exported. Import accepts a file without it, and rejects any other value. |
+| `version`     | string | yes      | `"2.1"` on export; import also accepts `"2.0"`. See [Versioning](#versioning). |
 | `exported_at` | string | yes      | RFC 3339 timestamp (UTC) of when the file was produced. Informational. |
-| `games`       | array  | yes      | Array of [game entries](#game-entry). May be empty.                   |
+| `games`       | array  | yes      | Array of [game entries](#game-entry). Import rejects a file where it is missing or empty. |
+| `pools`       | array  | no       | Array of [pool entries](#pool-entry). Added in `2.1`.                  |
 
-Removed from the previous (`1.2`) envelope and **not** present in `2.0`:
+Removed from the previous (`1.2`) envelope and **not** present in `2.x`:
 
 - `user_id` — instance/user-specific; ignored on import; a privacy leak in a
   portable file.
@@ -108,13 +122,14 @@ Removed from the previous (`1.2`) envelope and **not** present in `2.0`:
 | `play_status`     | string \| null | no       | One of the [play status values](#play-status-values). Omitted/null = unset.            |
 | `personal_rating` | integer \| null| no       | **Integer 1–5.** Omitted/null = unrated.                                               |
 | `is_loved`        | boolean        | no       | Defaults to `false` when absent.                                                       |
+| `is_wishlisted`   | boolean        | no       | On the user's wishlist. Defaults to `false` when absent. Added in `2.1`.               |
 | `personal_notes`  | string \| null | no       | The user's notes as HTML; cleaned to the notes editor's formatting when imported.     |
 | `created_at`      | string \| null | no       | RFC 3339. When the user added the game. Preserved on import for new games.             |
 | `updated_at`      | string \| null | no       | RFC 3339. Last user modification. Preserved on import for new games.                   |
 | `platforms`       | array          | no       | Array of [platform entries](#platform-entry). May be empty/absent.                     |
 | `tags`            | array          | no       | Array of [tag entries](#tag-entry). May be empty/absent.                               |
 
-Removed from the previous (`1.2`) game entry and **not** present in `2.0`:
+Removed from the previous (`1.2`) game entry and **not** present in `2.x`:
 
 - `release_year` — IGDB-sourced (re-hydrated from `igdb_id`). It was also the
   source of a real round-trip bug: export wrote `release_year` (an integer)
@@ -139,6 +154,7 @@ copy.
 | `ownership_status` | string \| null  | no       | One of the [ownership status values](#ownership-status-values). Default `owned`.    |
 | `acquired_date`    | string \| null  | no       | Date-only `YYYY-MM-DD`. When the user acquired this copy.                            |
 | `hours_played`     | number \| null  | no       | Hours played on this platform (float).                                              |
+| `is_available`     | boolean         | no       | Whether the copy is still available to the user. Defaults to `true` when absent. Added in `2.1`. |
 
 Slug resolution on import:
 
@@ -147,7 +163,7 @@ Slug resolution on import:
 - **Unknown or null `storefront`** → the entry is stored with a null storefront
   rather than being rejected.
 
-Removed from the previous (`1.2`) platform entry and **not** present in `2.0`:
+Removed from the previous (`1.2`) platform entry and **not** present in `2.x`:
 
 - `platform_id` / `storefront_id` — pure duplicates of the slug (`platform_id`
   equalled `platform_name`, `storefront_id` equalled `storefront_name`). The
@@ -157,8 +173,6 @@ Removed from the previous (`1.2`) platform entry and **not** present in `2.0`:
   authoritatively lives in the `external_games` table (the sync domain), not on
   the ownership record. These columns have been dropped from the schema
   (issue #827).
-- `is_available` — sync-managed availability *state*; re-derived on the next
-  sync run. Imported rows default to available.
 - `external_game_id` — a foreign key into the *per-instance* `external_games`
   table. Its value is meaningless on a different instance/user, so it must never
   be serialized. Sync re-establishes this link automatically (see
@@ -178,6 +192,18 @@ case-insensitively by `name` after surrounding whitespace is trimmed. A name
 that is empty after trimming or longer than 100 characters is skipped; the rest
 of the game still imports. The `color` is applied only when a new tag is
 created; an existing tag's color is left untouched.
+
+### Pool entry
+
+A pool entry is one of the user's Play Planning pools. Added in `2.1`.
+
+| Field      | Type           | Required | Notes                                                                       |
+|------------|----------------|----------|-----------------------------------------------------------------------------|
+| `name`     | string         | **yes**  | Pool name. On import, a pool with the same name is reused.                   |
+| `color`    | string \| null | no       | Hex color. Applied only when the pool is created.                            |
+| `position` | integer        | no       | The pool's order in the source library. Not used on import.                 |
+| `filter`   | object         | no       | The pool's filter. An invalid filter is dropped and the pool created without it. |
+| `games`    | array          | no       | The pool's members: `igdb_id` (integer) and `position` (integer \| null). A null `position` is a Candidate; a set one is queued in that order. Members added to a pool that already exists join it as Candidates. |
 
 ## Enumerations
 
@@ -236,7 +262,7 @@ entry is usable (every entry is malformed) or when the same `igdb_id` appears
 in more than one entry. A malformed entry among usable ones is left out and
 counted in the upload response's `skipped_count`.
 
-**Pools** (format 2.1) are applied once, when the import first completes,
+**Pools** are applied once, when the import first completes,
 after every game in it has been imported or has failed. Each pool is found or
 created by name, and its games that are in your library are added to it;
 existing pools keep their settings. Pools are not applied again when failed
@@ -283,9 +309,14 @@ round-trips losslessly.
 
 ## Versioning
 
-- The current and only supported version is **`2.0`**.
-- Import **accepts only `version` `"2.0"`** and rejects any `1.x` file with a
-  clear error message. The legacy `1.2` format is intentionally unsupported:
+- The current version is **`2.1`**; export always writes it. `2.1` added
+  `is_wishlisted`, `is_available` and `pools`.
+- Import **accepts `version` `"2.0"` and `"2.1"`**. Each field is read when it
+  is present, whatever the version. A `2.0` file has none of the fields `2.1`
+  added, so its games are not wishlisted, its copies are available, and no
+  pools are created.
+- Import rejects any other version, and names a `1.x` file's version in its
+  error message. The legacy `1.2` format is intentionally unsupported:
   it carried different (and partly broken) fields, and durable backups are the
   backup system's responsibility, not this format's.
 - Future backward-incompatible changes increment the major version; additive,
@@ -293,14 +324,14 @@ round-trips losslessly.
 
 ## Differences from the legacy 1.2 format (summary)
 
-| Area      | `1.2` (legacy)                                                                 | `2.0` (this spec)                                  |
+| Area      | `1.2` (legacy)                                                                 | `2.1` (this spec)                                  |
 |-----------|-------------------------------------------------------------------------------|----------------------------------------------------|
-| Envelope  | `export_version`, `export_date`, `user_id`, `total_games`, `total_wishlist`, `export_stats`, `games`, `wishlist` | `format`, `version`, `exported_at`, `games`        |
+| Envelope  | `export_version`, `export_date`, `user_id`, `total_games`, `total_wishlist`, `export_stats`, `games`, `wishlist` | `format`, `version`, `exported_at`, `games`, `pools` |
 | Game id   | `igdb_id` + `title` + IGDB metadata fields                                     | `igdb_id` + `title` only (IGDB re-hydrated)         |
 | Release   | `release_year` (broken round-trip vs. import's `release_date`)                 | removed (IGDB-sourced)                              |
 | Hours     | game-level `hours_played` **and** per-platform                                 | per-platform only                                  |
 | Rating    | exported int, imported float (drift)                                           | integer 1–5                                        |
-| Platform  | `platform_id`+`platform_name`, `storefront_id`+`storefront_name`, `store_game_id`, `store_url`, `is_available`, … | `platform`, `storefront`, `ownership_status`, `acquired_date`, `hours_played` |
+| Platform  | `platform_id`+`platform_name`, `storefront_id`+`storefront_name`, `store_game_id`, `store_url`, `is_available`, … | `platform`, `storefront`, `ownership_status`, `acquired_date`, `hours_played`, `is_available` |
 | Tags      | `name`, `color`                                                                | `name`, `color` (unchanged)                        |
 
 ## Related issues

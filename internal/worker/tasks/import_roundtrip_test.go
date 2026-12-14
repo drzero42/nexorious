@@ -1,16 +1,24 @@
 package tasks_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/labstack/echo/v5"
 
+	"github.com/drzero42/nexorious/internal/api"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
@@ -84,7 +92,7 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 	// Pool: ug (7777) Candidate, ug2 (7778) queued at 0.
 	poolID := uuid.NewString()
 	if _, err := testDB.ExecContext(ctx,
-		`INSERT INTO pools (id, user_id, name, color, position, filter) VALUES (?, ?, 'Backlog', '#abc', 0, '{"loved":true}')`,
+		`INSERT INTO pools (id, user_id, name, color, position, filter) VALUES (?, ?, 'Backlog', '#abc', 0, '{"filters":[{"is_loved":true}]}')`,
 		poolID, srcUser); err != nil {
 		t.Fatalf("insert pool: %v", err)
 	}
@@ -97,63 +105,49 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 		t.Fatalf("insert pg queued: %v", err)
 	}
 
-	// Export.
-	ugs, err := tasks.LoadUserGamesWithRelationsForTest(ctx, testDB, srcUser)
-	if err != nil {
-		t.Fatalf("load source games: %v", err)
+	// Export through the JSON export worker, to a file.
+	lc := newTestLC(t)
+	exportJobID, rid := createExportJob(t, lc, srcUser, "nexorious")
+	ew := &tasks.ExportJSONWorker{DB: testDB, LC: lc, StoragePath: t.TempDir()}
+	if err := ew.Work(ctx, riverJob(rid, 1, tasks.ExportJSONArgs{JobID: exportJobID})); err != nil {
+		t.Fatalf("export work: %v", err)
 	}
-	pools, err := tasks.LoadPoolsForExportForTest(ctx, testDB, srcUser)
-	if err != nil {
-		t.Fatalf("load pools: %v", err)
+	var filePath string
+	if err := testDB.NewRaw(`SELECT file_path FROM jobs WHERE id = ?`, exportJobID).Scan(ctx, &filePath); err != nil {
+		t.Fatalf("export file path: %v", err)
 	}
-	doc := tasks.BuildJSONDocForTest(ugs, pools)
-	if len(doc.Games) != 3 {
-		t.Fatalf("expected 3 exported games, got %d", len(doc.Games))
+	file, err := os.ReadFile(filePath) //nolint:gosec // the export worker's own file under t.TempDir()
+	if err != nil {
+		t.Fatalf("read export file: %v", err)
 	}
 
-	// Import into a fresh user.
+	// Upload the file through the import handler as a fresh user.
 	dstUser := uuid.NewString()
 	insertTestUser(t, testDB, dstUser)
-	jobID := uuid.NewString()
-	insertTestJob(t, testDB, jobID, dstUser, len(doc.Games))
+	importJobID := uploadNexoriousExport(t, lc, dstUser, file)
 
-	// Stash pools BEFORE running items so the completion transition applies them.
-	poolsPayload := make([]map[string]any, 0, len(doc.Pools))
-	for _, p := range doc.Pools {
-		members := make([]map[string]any, 0, len(p.Games))
-		for _, m := range p.Games {
-			members = append(members, map[string]any{"igdb_id": m.IGDBID, "position": m.Position})
-		}
-		poolsPayload = append(poolsPayload, map[string]any{
-			"name": p.Name, "color": p.Color, "position": p.Position, "games": members,
-		})
+	// Work each game item the handler created, then the ending effects,
+	// which apply the pools.
+	var itemIDs []string
+	if err := testDB.NewRaw(
+		`SELECT id FROM job_items WHERE job_id = ? AND item_key <> ? ORDER BY created_at`, importJobID, tasks.PoolsItemKey,
+	).Scan(ctx, &itemIDs); err != nil {
+		t.Fatalf("list import items: %v", err)
 	}
-	insertTestPoolsItem(t, testDB, jobID, dstUser, poolsPayload)
-
-	// Insert all game items first (mirroring the handler's dispatch), then process
-	// them — otherwise the job would finalize after the first item (when no other
-	// game item is pending yet) and pools would apply before all games exist.
-	itemIDs := make([]string, 0, len(doc.Games))
-	for _, g := range doc.Games {
-		raw, err := json.Marshal(g)
-		if err != nil {
-			t.Fatalf("marshal exported game: %v", err)
-		}
-		var asMap map[string]any
-		if err := json.Unmarshal(raw, &asMap); err != nil {
-			t.Fatalf("game to map: %v", err)
-		}
-		itemIDs = append(itemIDs, insertTestJobItem(t, testDB, jobID, dstUser, asMap))
+	if len(itemIDs) != 3 {
+		t.Fatalf("import items = %d, want 3", len(itemIDs))
 	}
-
-	w := &tasks.ImportItemWorker{DB: testDB, LC: newTestLC(t), IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
+	w := &tasks.ImportItemWorker{DB: testDB, LC: lc, IGDBClient: igdb.NewClient(&config.Config{}, ratelimit.NewLocal(100, 100)), StoragePath: ""}
 	for _, itemID := range itemIDs {
 		if err := w.Work(ctx, ownedJob(t, itemID, tasks.ImportItemArgs{JobItemID: itemID})); err != nil {
 			t.Fatalf("import work: %v", err)
 		}
 	}
-	if err := runEffects(t, newTestLC(t)); err != nil {
+	if err := runEffects(t, lc); err != nil {
 		t.Fatalf("effects: %v", err)
+	}
+	if s := jobStatus(t, importJobID); s != models.JobStatusCompleted {
+		t.Fatalf("import job status = %s, want completed", s)
 	}
 
 	// Assert destination user-owned data.
@@ -206,16 +200,39 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 		t.Errorf("is_wishlisted = false, want true")
 	}
 
-	// Pool restored with both members.
-	var members int
-	if err := testDB.NewRaw(
-		`SELECT COUNT(*) FROM pool_games pg JOIN pools p ON p.id = pg.pool_id
-		 WHERE p.user_id = ? AND p.name = 'Backlog'`, dstUser,
-	).Scan(ctx, &members); err != nil {
-		t.Fatalf("count pool members: %v", err)
+	// Pool restored with its color, filter and members: 7778 queued first,
+	// 7777 a Candidate.
+	var gotPool struct {
+		ID     string  `bun:"id"`
+		Color  *string `bun:"color"`
+		Filter *string `bun:"filter"`
 	}
-	if members != 2 {
-		t.Errorf("pool members = %d, want 2", members)
+	if err := testDB.NewRaw(
+		`SELECT id, color, filter::text AS filter FROM pools WHERE user_id = ? AND name = 'Backlog'`, dstUser,
+	).Scan(ctx, &gotPool); err != nil {
+		t.Fatalf("dst pool not found: %v", err)
+	}
+	if gotPool.Color == nil || *gotPool.Color != "#abc" {
+		t.Errorf("pool color = %v, want #abc", gotPool.Color)
+	}
+	if gotPool.Filter == nil {
+		t.Error("pool filter = nil, want the exported filter")
+	}
+	var gotMembers []struct {
+		GameID   int32 `bun:"game_id"`
+		Position *int  `bun:"position"`
+	}
+	if err := testDB.NewRaw(
+		`SELECT ug.game_id AS game_id, pg.position AS position FROM pool_games pg
+		 JOIN user_games ug ON ug.id = pg.user_game_id
+		 WHERE pg.pool_id = ? ORDER BY ug.game_id`, gotPool.ID,
+	).Scan(ctx, &gotMembers); err != nil {
+		t.Fatalf("pool members: %v", err)
+	}
+	if len(gotMembers) != 2 ||
+		gotMembers[0].GameID != 7777 || gotMembers[0].Position != nil ||
+		gotMembers[1].GameID != 7778 || gotMembers[1].Position == nil || *gotMembers[1].Position != 0 {
+		t.Errorf("pool members = %+v, want 7777 Candidate and 7778 queued at 0", gotMembers)
 	}
 
 	var tagCount int
@@ -227,4 +244,40 @@ func TestImport_RoundTripPreservesUserData(t *testing.T) {
 	if tagCount != 1 {
 		t.Errorf("tag count = %d, want 1", tagCount)
 	}
+}
+
+// uploadNexoriousExport posts file to the Nexorious import handler as userID
+// and returns the import Job it created.
+func uploadNexoriousExport(t *testing.T, lc *joblifecycle.Module, userID string, file []byte) string {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("file", "export.json")
+	if err != nil {
+		t.Fatalf("form file: %v", err)
+	}
+	if _, err := fw.Write(file); err != nil {
+		t.Fatalf("write form file: %v", err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatalf("close multipart: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/import/nexorious", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	c := echo.New().NewContext(req, rec)
+	c.Set("user_id", userID)
+
+	// Credentials make the handler's IGDB check pass; the upload calls no IGDB.
+	igdbClient := igdb.NewClient(&config.Config{IGDBClientID: "test-id", IGDBClientSecret: "test-secret"}, nil)
+	if err := api.NewImportHandler(lc, igdbClient).HandleImportNexorious(c); err != nil {
+		t.Fatalf("upload refused: %v", err)
+	}
+	var resp struct {
+		JobID string `json:"job_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || resp.JobID == "" {
+		t.Fatalf("upload response %d %s: %v", rec.Code, rec.Body.String(), err)
+	}
+	return resp.JobID
 }

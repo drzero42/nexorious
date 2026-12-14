@@ -7,6 +7,14 @@
 // Mapping a user submitted (ParseCSV). The import handlers read the upload,
 // call this module and write the response; they hold no import rules.
 //
+// It is also the one definition of the Nexorious export format: the file's
+// shape (ExportFile), the version written (ExportVersion) and the versions an
+// upload is accepted in, and the checks an uploaded export passes before its
+// games become Job items (ReadExport). The JSON export worker writes through
+// NewExport. No other non-test code names the format or its current version
+// (TestOnlyThisModuleNamesTheExportFormat). Each game record's fields are
+// still read by the import worker.
+//
 // The shape of an imported game lives in internal/services/importmodel, and
 // each Import source's mapper in its own package (csvmap, vglist).
 //
