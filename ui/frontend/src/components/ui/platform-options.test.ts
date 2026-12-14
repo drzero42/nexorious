@@ -11,10 +11,6 @@ import type { Platform, Storefront } from '@/types';
 const sf = (name: string, display = name): Storefront => ({
   name,
   display_name: display,
-  is_active: true,
-  source: 'official',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2024-01-01T00:00:00Z',
 });
 
 const platform = (
@@ -24,12 +20,8 @@ const platform = (
 ): Platform => ({
   name,
   display_name: name.toUpperCase(),
-  is_active: true,
-  source: 'official',
   default_storefront,
   storefronts,
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2024-01-01T00:00:00Z',
 });
 
 const row = (key: string, plat: string, storefront?: string): PlatformRow => ({

@@ -18,13 +18,6 @@ vi.mock('@/hooks', () => ({
   useStorefront: vi.fn(() => ({ data: { display_name: 'Steam' } })),
 }));
 
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 describe('SteamConnectionCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();

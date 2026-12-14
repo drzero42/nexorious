@@ -50,7 +50,7 @@ export async function importCsv(
 ): Promise<ImportJobCreatedResponse> {
   const extraFields: Record<string, string> =
     format === 'generic' ? { mapping: JSON.stringify(mapping) } : { format };
-  return apiUploadFile<ImportJobCreatedResponse>('/import/csv', file, 'file', extraFields);
+  return apiUploadFile<ImportJobCreatedResponse>('/import/csv', file, extraFields);
 }
 
 // ============================================================================

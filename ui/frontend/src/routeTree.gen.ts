@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as PublicRouteImport } from './routes/_public'
+import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedImportExportRouteImport } from './routes/_authenticated/import-export'
 import { Route as AuthenticatedLibraryHealthRouteImport } from './routes/_authenticated/library-health'
@@ -54,6 +55,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const PublicRoute = PublicRouteImport.update({
   id: '/_public',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
@@ -98,21 +104,21 @@ const PublicLoginRoute = PublicLoginRouteImport.update({
   getParentRoute: () => PublicRoute,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
-  id: '/admin/',
-  path: '/admin/',
-  getParentRoute: () => AuthenticatedRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
 const AuthenticatedAdminBackupsRoute =
   AuthenticatedAdminBackupsRouteImport.update({
-    id: '/admin/backups',
-    path: '/admin/backups',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/backups',
+    path: '/backups',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminMaintenanceRoute =
   AuthenticatedAdminMaintenanceRouteImport.update({
-    id: '/admin/maintenance',
-    path: '/admin/maintenance',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/maintenance',
+    path: '/maintenance',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedGamesIndexRoute = AuthenticatedGamesIndexRouteImport.update({
   id: '/games/',
@@ -167,27 +173,27 @@ const AuthenticatedSyncStorefrontRoute =
   } as any)
 const AuthenticatedAdminActivityIndexRoute =
   AuthenticatedAdminActivityIndexRouteImport.update({
-    id: '/admin/activity/',
-    path: '/admin/activity/',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/activity/',
+    path: '/activity/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminUsersIndexRoute =
   AuthenticatedAdminUsersIndexRouteImport.update({
-    id: '/admin/users/',
-    path: '/admin/users/',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/users/',
+    path: '/users/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminUsersIdRoute =
   AuthenticatedAdminUsersIdRouteImport.update({
-    id: '/admin/users/$id',
-    path: '/admin/users/$id',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/users/$id',
+    path: '/users/$id',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminUsersNewRoute =
   AuthenticatedAdminUsersNewRouteImport.update({
-    id: '/admin/users/new',
-    path: '/admin/users/new',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/users/new',
+    path: '/users/new',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedGamesIdIndexRoute =
   AuthenticatedGamesIdIndexRouteImport.update({
@@ -216,6 +222,7 @@ const AuthenticatedGamesAddConfirmRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/import-export': typeof AuthenticatedImportExportRoute
   '/library-health': typeof AuthenticatedLibraryHealthRoute
@@ -281,6 +288,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_public': typeof PublicRouteWithChildren
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/import-export': typeof AuthenticatedImportExportRoute
   '/_authenticated/library-health': typeof AuthenticatedLibraryHealthRoute
@@ -315,6 +323,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/dashboard'
     | '/import-export'
     | '/library-health'
@@ -379,6 +388,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/_public'
+    | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/import-export'
     | '/_authenticated/library-health'
@@ -439,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -497,24 +514,24 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
-      path: '/admin'
+      path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/backups': {
       id: '/_authenticated/admin/backups'
-      path: '/admin/backups'
+      path: '/backups'
       fullPath: '/admin/backups'
       preLoaderRoute: typeof AuthenticatedAdminBackupsRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/maintenance': {
       id: '/_authenticated/admin/maintenance'
-      path: '/admin/maintenance'
+      path: '/maintenance'
       fullPath: '/admin/maintenance'
       preLoaderRoute: typeof AuthenticatedAdminMaintenanceRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/games/': {
       id: '/_authenticated/games/'
@@ -588,31 +605,31 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/admin/activity/': {
       id: '/_authenticated/admin/activity/'
-      path: '/admin/activity'
+      path: '/activity'
       fullPath: '/admin/activity/'
       preLoaderRoute: typeof AuthenticatedAdminActivityIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/users/': {
       id: '/_authenticated/admin/users/'
-      path: '/admin/users'
+      path: '/users'
       fullPath: '/admin/users/'
       preLoaderRoute: typeof AuthenticatedAdminUsersIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/users/$id': {
       id: '/_authenticated/admin/users/$id'
-      path: '/admin/users/$id'
+      path: '/users/$id'
       fullPath: '/admin/users/$id'
       preLoaderRoute: typeof AuthenticatedAdminUsersIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/users/new': {
       id: '/_authenticated/admin/users/new'
-      path: '/admin/users/new'
+      path: '/users/new'
       fullPath: '/admin/users/new'
       preLoaderRoute: typeof AuthenticatedAdminUsersNewRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/games/$id/': {
       id: '/_authenticated/games/$id/'
@@ -645,6 +662,32 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminBackupsRoute: typeof AuthenticatedAdminBackupsRoute
+  AuthenticatedAdminMaintenanceRoute: typeof AuthenticatedAdminMaintenanceRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminUsersIdRoute: typeof AuthenticatedAdminUsersIdRoute
+  AuthenticatedAdminUsersNewRoute: typeof AuthenticatedAdminUsersNewRoute
+  AuthenticatedAdminActivityIndexRoute: typeof AuthenticatedAdminActivityIndexRoute
+  AuthenticatedAdminUsersIndexRoute: typeof AuthenticatedAdminUsersIndexRoute
+}
+
+const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
+  {
+    AuthenticatedAdminBackupsRoute: AuthenticatedAdminBackupsRoute,
+    AuthenticatedAdminMaintenanceRoute: AuthenticatedAdminMaintenanceRoute,
+    AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+    AuthenticatedAdminUsersIdRoute: AuthenticatedAdminUsersIdRoute,
+    AuthenticatedAdminUsersNewRoute: AuthenticatedAdminUsersNewRoute,
+    AuthenticatedAdminActivityIndexRoute: AuthenticatedAdminActivityIndexRoute,
+    AuthenticatedAdminUsersIndexRoute: AuthenticatedAdminUsersIndexRoute,
+  }
+
+const AuthenticatedAdminRouteRouteWithChildren =
+  AuthenticatedAdminRouteRoute._addFileChildren(
+    AuthenticatedAdminRouteRouteChildren,
+  )
+
 interface AuthenticatedGamesIdRouteChildren {
   AuthenticatedGamesIdEditRoute: typeof AuthenticatedGamesIdEditRoute
   AuthenticatedGamesIdIndexRoute: typeof AuthenticatedGamesIdIndexRoute
@@ -674,6 +717,7 @@ const AuthenticatedGamesAddRouteWithChildren =
   )
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedImportExportRoute: typeof AuthenticatedImportExportRoute
   AuthenticatedLibraryHealthRoute: typeof AuthenticatedLibraryHealthRoute
@@ -681,26 +725,20 @@ interface AuthenticatedRouteChildren {
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
   AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
-  AuthenticatedAdminBackupsRoute: typeof AuthenticatedAdminBackupsRoute
-  AuthenticatedAdminMaintenanceRoute: typeof AuthenticatedAdminMaintenanceRoute
   AuthenticatedGamesIdRoute: typeof AuthenticatedGamesIdRouteWithChildren
   AuthenticatedGamesAddRoute: typeof AuthenticatedGamesAddRouteWithChildren
   AuthenticatedHelpSlugRoute: typeof AuthenticatedHelpSlugRoute
   AuthenticatedJobsIdRoute: typeof AuthenticatedJobsIdRoute
   AuthenticatedPoolsIdRoute: typeof AuthenticatedPoolsIdRoute
   AuthenticatedSyncStorefrontRoute: typeof AuthenticatedSyncStorefrontRoute
-  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedGamesIndexRoute: typeof AuthenticatedGamesIndexRoute
   AuthenticatedJobsIndexRoute: typeof AuthenticatedJobsIndexRoute
   AuthenticatedPoolsIndexRoute: typeof AuthenticatedPoolsIndexRoute
   AuthenticatedSyncIndexRoute: typeof AuthenticatedSyncIndexRoute
-  AuthenticatedAdminUsersIdRoute: typeof AuthenticatedAdminUsersIdRoute
-  AuthenticatedAdminUsersNewRoute: typeof AuthenticatedAdminUsersNewRoute
-  AuthenticatedAdminActivityIndexRoute: typeof AuthenticatedAdminActivityIndexRoute
-  AuthenticatedAdminUsersIndexRoute: typeof AuthenticatedAdminUsersIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedImportExportRoute: AuthenticatedImportExportRoute,
   AuthenticatedLibraryHealthRoute: AuthenticatedLibraryHealthRoute,
@@ -708,23 +746,16 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
   AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
-  AuthenticatedAdminBackupsRoute: AuthenticatedAdminBackupsRoute,
-  AuthenticatedAdminMaintenanceRoute: AuthenticatedAdminMaintenanceRoute,
   AuthenticatedGamesIdRoute: AuthenticatedGamesIdRouteWithChildren,
   AuthenticatedGamesAddRoute: AuthenticatedGamesAddRouteWithChildren,
   AuthenticatedHelpSlugRoute: AuthenticatedHelpSlugRoute,
   AuthenticatedJobsIdRoute: AuthenticatedJobsIdRoute,
   AuthenticatedPoolsIdRoute: AuthenticatedPoolsIdRoute,
   AuthenticatedSyncStorefrontRoute: AuthenticatedSyncStorefrontRoute,
-  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedGamesIndexRoute: AuthenticatedGamesIndexRoute,
   AuthenticatedJobsIndexRoute: AuthenticatedJobsIndexRoute,
   AuthenticatedPoolsIndexRoute: AuthenticatedPoolsIndexRoute,
   AuthenticatedSyncIndexRoute: AuthenticatedSyncIndexRoute,
-  AuthenticatedAdminUsersIdRoute: AuthenticatedAdminUsersIdRoute,
-  AuthenticatedAdminUsersNewRoute: AuthenticatedAdminUsersNewRoute,
-  AuthenticatedAdminActivityIndexRoute: AuthenticatedAdminActivityIndexRoute,
-  AuthenticatedAdminUsersIndexRoute: AuthenticatedAdminUsersIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

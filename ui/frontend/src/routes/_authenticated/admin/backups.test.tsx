@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { ApiErrorException } from '@/api/client';
@@ -8,16 +8,8 @@ import * as serverRestart from '@/lib/server-restart';
 import { takeRestoreOutcome } from '@/lib/server-restart';
 import { BackupPage } from './backups';
 
-vi.mock('@/providers', () => ({
-  useAuth: () => ({ user: { id: 'u1', isAdmin: true } }),
-}));
-
 vi.mock('@/hooks', () => ({
   useDateFormat: () => ({ formatDateTime: (s: string) => s }),
-}));
-
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@/api/backup', () => ({

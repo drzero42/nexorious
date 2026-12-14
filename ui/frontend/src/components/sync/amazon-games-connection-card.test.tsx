@@ -5,8 +5,6 @@ import { AmazonGamesConnectionCard } from './amazon-games-connection-card';
 import * as hooks from '@/hooks';
 import { cardProps } from '@/test/connection-card-props';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
 function stubStart(
   mutateAsync = vi
     .fn()

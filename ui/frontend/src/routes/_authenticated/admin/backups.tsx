@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useAuth } from '@/providers';
+import { useState, useEffect } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -59,6 +58,14 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import * as backupApi from '@/api/backup';
+import {
+  useBackupConfig,
+  useBackups,
+  useCreateBackup,
+  useDeleteBackup,
+  useRefreshBackups,
+  useUpdateBackupConfig,
+} from '@/hooks/use-backups';
 import { triggerBlobDownload } from '@/api/import-export';
 import {
   mustWaitForRestart,
@@ -152,32 +159,158 @@ function BackupPageSkeleton() {
   );
 }
 
+// A stable empty list while the backups load.
+const NO_BACKUPS: BackupInfo[] = [];
+
+/**
+ * The schedule and retention form, starting from the saved config; keyed by
+ * the config's update time so a reloaded config resets it.
+ */
+function BackupScheduleCard({ config }: { config: BackupConfig }) {
+  const { t } = useTranslation('admin');
+  const updateConfig = useUpdateBackupConfig();
+  const isSavingConfig = updateConfig.isPending;
+  const [schedule, setSchedule] = useState<BackupSchedule>(config.schedule);
+  const [scheduleTime, setScheduleTime] = useState(config.scheduleTime);
+  const [scheduleDay, setScheduleDay] = useState<number>(config.scheduleDay ?? 0);
+  const [retentionMode, setRetentionMode] = useState<RetentionMode>(config.retentionMode);
+  const [retentionValue, setRetentionValue] = useState(config.retentionValue);
+
+  const handleSaveConfig = async () => {
+    try {
+      await updateConfig.mutateAsync({
+        schedule,
+        schedule_time: scheduleTime,
+        schedule_day: schedule === 'weekly' ? scheduleDay : undefined,
+        retention_mode: retentionMode,
+        retention_value: retentionValue,
+      });
+      toast.success(t('backups.configSaved'));
+    } catch (err) {
+      toast.error(errorText(err, t('backups.configSaveFailed')));
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Settings className="h-5 w-5" />
+          {t('backups.scheduleTitle')}
+        </CardTitle>
+        <CardDescription>{t('backups.scheduleDescription')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label>{t('backups.schedule')}</Label>
+          <Select value={schedule} onValueChange={(v) => setSchedule(v as BackupSchedule)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="manual">{t('backups.scheduleOption.manual')}</SelectItem>
+              <SelectItem value="daily">{t('backups.scheduleOption.daily')}</SelectItem>
+              <SelectItem value="weekly">{t('backups.scheduleOption.weekly')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {schedule !== 'manual' && (
+          <div className="space-y-2">
+            <Label>{t('backups.timeUtc')}</Label>
+            <Input
+              type="time"
+              value={scheduleTime}
+              onChange={(e) => setScheduleTime(e.target.value)}
+            />
+          </div>
+        )}
+
+        {schedule === 'weekly' && (
+          <div className="space-y-2">
+            <Label>{t('backups.dayOfWeek')}</Label>
+            <Select value={String(scheduleDay)} onValueChange={(v) => setScheduleDay(Number(v))}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKDAYS.map((day) => (
+                  <SelectItem key={day} value={day}>
+                    {t(`backups.weekday.${day}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <Label>{t('backups.retentionPolicy')}</Label>
+          <div className="flex gap-2">
+            <Select
+              value={retentionMode}
+              onValueChange={(v) => setRetentionMode(v as RetentionMode)}
+            >
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="count">{t('backups.keepLast')}</SelectItem>
+                <SelectItem value="days">{t('backups.keepFor')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Input
+              type="number"
+              min={1}
+              value={retentionValue}
+              onChange={(e) => setRetentionValue(Number(e.target.value))}
+              className="w-20"
+            />
+            <span className="flex items-center text-sm text-muted-foreground">
+              {retentionMode === 'count'
+                ? t('backups.retentionBackups')
+                : t('backups.retentionDays')}
+            </span>
+          </div>
+        </div>
+
+        <Button onClick={handleSaveConfig} disabled={isSavingConfig} className="w-full">
+          {isSavingConfig ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              {t('backups.saving')}
+            </>
+          ) : (
+            t('backups.saveConfig')
+          )}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function BackupPage() {
   const { t } = useTranslation('admin');
   const backupTypeLabel = useBackupTypeLabel();
   const formatBytes = useFormatBytes();
   const { formatDateTime } = useDateFormat();
-  const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
-  const [config, setConfig] = useState<BackupConfig | null>(null);
-  const [backups, setBackups] = useState<BackupInfo[]>([]);
-  const [backupsLoading, setBackupsLoading] = useState(true);
-  const [isCreatingBackup, setIsCreatingBackup] = useState(false);
-  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const { data: config, error: configError } = useBackupConfig();
+  const {
+    data: backups = NO_BACKUPS,
+    isLoading: backupsLoading,
+    error: backupsError,
+  } = useBackups();
+  const createBackup = useCreateBackup();
+  const isCreatingBackup = createBackup.isPending;
+  const deleteBackup = useDeleteBackup();
+  const isDeleting = deleteBackup.isPending ? deleteBackup.variables : null;
+  const refreshBackups = useRefreshBackups();
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restartWait, setRestartWait] = useState<{
     outcome: RestoreOutcome;
     timedOut: boolean;
   } | null>(null);
-
-  // Config form state
-  const [schedule, setSchedule] = useState<BackupSchedule>('manual');
-  const [scheduleTime, setScheduleTime] = useState('02:00');
-  const [scheduleDay, setScheduleDay] = useState<number>(0);
-  const [retentionMode, setRetentionMode] = useState<RetentionMode>('count');
-  const [retentionValue, setRetentionValue] = useState(5);
 
   // Dialog state
   const [restoreBackupId, setRestoreBackupId] = useState<string | null>(null);
@@ -187,87 +320,20 @@ export function BackupPage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadConfirmed, setUploadConfirmed] = useState(false);
 
-  // Load config independently so the page shell, schedule, and actions cards can
-  // render without waiting on the (potentially slow) backup listing.
-  const loadConfig = useCallback(async () => {
-    try {
-      const configData = await backupApi.getBackupConfig();
-      setConfig(configData);
-      // Initialize form with config values
-      setSchedule(configData.schedule);
-      setScheduleTime(configData.scheduleTime);
-      setScheduleDay(configData.scheduleDay ?? 0);
-      setRetentionMode(configData.retentionMode);
-      setRetentionValue(configData.retentionValue);
-    } catch (err) {
-      const message = errorText(err, t('backups.configLoadFailed'));
-      toast.error(message);
-    }
-  }, [t]);
-
-  // Load the backup list independently; only the Available Backups card waits on it.
-  const loadBackups = useCallback(async () => {
-    setBackupsLoading(true);
-    try {
-      const backupsData = await backupApi.listBackups();
-      setBackups(backupsData);
-    } catch (err) {
-      const message = errorText(err, t('backups.loadFailed'));
-      toast.error(message);
-    } finally {
-      setBackupsLoading(false);
-    }
-  }, [t]);
-
-  // Admin guard — navigation only, no setState
+  // A failed load is told in a toast; the page keeps its skeleton without a config.
   useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
-
-  // Initial data load — fire both fetches concurrently but let them resolve
-  // independently so config (fast) doesn't block on the backup list (slow).
-  const initialLoadDoneRef = useRef(false);
+    if (configError) toast.error(errorText(configError, t('backups.configLoadFailed')));
+  }, [configError, t]);
   useEffect(() => {
-    if (!currentUser?.isAdmin || initialLoadDoneRef.current) return;
-    initialLoadDoneRef.current = true;
-    void loadConfig();
-    void loadBackups();
-  }, [currentUser?.isAdmin, loadConfig, loadBackups]);
-
-  const handleSaveConfig = async () => {
-    try {
-      setIsSavingConfig(true);
-      const updated = await backupApi.updateBackupConfig({
-        schedule,
-        schedule_time: scheduleTime,
-        schedule_day: schedule === 'weekly' ? scheduleDay : undefined,
-        retention_mode: retentionMode,
-        retention_value: retentionValue,
-      });
-      setConfig(updated);
-      toast.success(t('backups.configSaved'));
-    } catch (err) {
-      const message = errorText(err, t('backups.configSaveFailed'));
-      toast.error(message);
-    } finally {
-      setIsSavingConfig(false);
-    }
-  };
+    if (backupsError) toast.error(errorText(backupsError, t('backups.loadFailed')));
+  }, [backupsError, t]);
 
   const handleCreateBackup = async () => {
     try {
-      setIsCreatingBackup(true);
-      await backupApi.createBackup();
+      await createBackup.mutateAsync();
       toast.success(t('backups.created'));
-      // Reload backups list after a short delay (config is unaffected by create)
-      setTimeout(() => void loadBackups(), 2000);
     } catch (err) {
-      const message = errorText(err, t('backups.createFailed'));
-      toast.error(message);
-    } finally {
-      setIsCreatingBackup(false);
+      toast.error(errorText(err, t('backups.createFailed')));
     }
   };
 
@@ -288,15 +354,11 @@ export function BackupPage() {
   const handleDelete = async () => {
     if (!deleteBackupId) return;
     try {
-      setIsDeleting(deleteBackupId);
-      await backupApi.deleteBackup(deleteBackupId);
+      await deleteBackup.mutateAsync(deleteBackupId);
       toast.success(t('backups.deleted'));
-      setBackups(backups.filter((b) => b.id !== deleteBackupId));
     } catch (err) {
-      const message = errorText(err, t('backups.deleteFailed'));
-      toast.error(message);
+      toast.error(errorText(err, t('backups.deleteFailed')));
     } finally {
-      setIsDeleting(null);
       setDeleteBackupId(null);
     }
   };
@@ -336,8 +398,7 @@ export function BackupPage() {
         toast.error(errorMessage);
       } else {
         toast.success(restoredText(result));
-        void loadConfig();
-        void loadBackups();
+        void refreshBackups();
       }
       return;
     }
@@ -385,15 +446,7 @@ export function BackupPage() {
     );
   };
 
-  if (!currentUser) {
-    return <BackupPageSkeleton />;
-  }
-
-  if (!currentUser.isAdmin) {
-    return null;
-  }
-
-  if (config === null) {
+  if (!config) {
     return <BackupPageSkeleton />;
   }
 
@@ -422,103 +475,7 @@ export function BackupPage() {
       {/* Configuration and Actions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Configuration */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Settings className="h-5 w-5" />
-              {t('backups.scheduleTitle')}
-            </CardTitle>
-            <CardDescription>{t('backups.scheduleDescription')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>{t('backups.schedule')}</Label>
-              <Select value={schedule} onValueChange={(v) => setSchedule(v as BackupSchedule)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manual">{t('backups.scheduleOption.manual')}</SelectItem>
-                  <SelectItem value="daily">{t('backups.scheduleOption.daily')}</SelectItem>
-                  <SelectItem value="weekly">{t('backups.scheduleOption.weekly')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {schedule !== 'manual' && (
-              <div className="space-y-2">
-                <Label>{t('backups.timeUtc')}</Label>
-                <Input
-                  type="time"
-                  value={scheduleTime}
-                  onChange={(e) => setScheduleTime(e.target.value)}
-                />
-              </div>
-            )}
-
-            {schedule === 'weekly' && (
-              <div className="space-y-2">
-                <Label>{t('backups.dayOfWeek')}</Label>
-                <Select
-                  value={String(scheduleDay)}
-                  onValueChange={(v) => setScheduleDay(Number(v))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {WEEKDAYS.map((day) => (
-                      <SelectItem key={day} value={day}>
-                        {t(`backups.weekday.${day}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label>{t('backups.retentionPolicy')}</Label>
-              <div className="flex gap-2">
-                <Select
-                  value={retentionMode}
-                  onValueChange={(v) => setRetentionMode(v as RetentionMode)}
-                >
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="count">{t('backups.keepLast')}</SelectItem>
-                    <SelectItem value="days">{t('backups.keepFor')}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Input
-                  type="number"
-                  min={1}
-                  value={retentionValue}
-                  onChange={(e) => setRetentionValue(Number(e.target.value))}
-                  className="w-20"
-                />
-                <span className="flex items-center text-sm text-muted-foreground">
-                  {retentionMode === 'count'
-                    ? t('backups.retentionBackups')
-                    : t('backups.retentionDays')}
-                </span>
-              </div>
-            </div>
-
-            <Button onClick={handleSaveConfig} disabled={isSavingConfig} className="w-full">
-              {isSavingConfig ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t('backups.saving')}
-                </>
-              ) : (
-                t('backups.saveConfig')
-              )}
-            </Button>
-          </CardContent>
-        </Card>
+        <BackupScheduleCard key={config.updatedAt} config={config} />
 
         {/* Actions */}
         <Card>

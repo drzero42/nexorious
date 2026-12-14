@@ -28,8 +28,8 @@ function wrapperFor(queryClient: QueryClient) {
 // A QueryClient that retains cache entries without an active observer. The hook
 // only mounts a mutation observer, so the optimistic typeStatus write (followed
 // by an invalidateQueries call) would be garbage-collected under gcTime: 0
-// before the test can read it. In production useJobTypeStatus keeps the entry
-// alive; here a non-zero gcTime stands in for that observer.
+// before the test can read it. In production the page's status query keeps the
+// entry alive; here a non-zero gcTime stands in for that observer.
 function createCacheReadableQueryClient() {
   return new QueryClient({
     defaultOptions: {

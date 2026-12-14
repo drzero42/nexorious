@@ -92,5 +92,5 @@ export async function restoreBackup(backupId: string): Promise<RestoreResponse> 
  * Upload and restore from a backup file
  */
 export async function uploadAndRestoreBackup(file: File): Promise<RestoreResponse> {
-  return apiUploadFile<RestoreResponse>('/admin/backups/restore/upload', file, 'file');
+  return apiUploadFile<RestoreResponse>('/admin/backups/restore/upload', file);
 }

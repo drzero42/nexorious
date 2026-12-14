@@ -26,7 +26,7 @@ const views = {
   poolDetail: poolKeys.detail('p-1'),
   poolSuggestions: poolKeys.suggestions('p-1'),
   poolMemberships: poolKeys.memberships('ug-1'),
-  tagList: tagKeys.list(),
+  tagList: tagKeys.lists(),
   smells: smellKeys.summary(),
   externalGames: syncKeys.externalGames(SyncStorefront.STEAM),
   reviewBadge: jobsKeys.pendingReviewCount(),

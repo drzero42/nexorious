@@ -35,7 +35,6 @@ export interface GameFiltersProps {
     status?: string[]; // Multi-select play statuses (OR-within-facet)
     ownershipStatus?: OwnershipStatus; // Filter by ownership status (matches if ANY platform has this status)
     isLoved?: boolean; // Filter by whether the game is marked as loved
-    platformId?: string; // Keep for backwards compat (but will migrate to platforms)
     platforms?: string[]; // New: multi-select
     storefronts?: string[]; // New
     genres?: string[]; // New
@@ -109,7 +108,6 @@ export function GameFilters({
       status: [],
       ownershipStatus: undefined,
       isLoved: undefined,
-      platformId: undefined,
       platforms: [],
       storefronts: [],
       genres: [],

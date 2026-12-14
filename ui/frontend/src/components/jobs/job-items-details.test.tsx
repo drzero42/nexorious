@@ -13,9 +13,6 @@ const { mutation, retryAll } = vi.hoisted(() => ({
   mutation: () => ({ mutateAsync: () => Promise.resolve(), isPending: false }),
   retryAll: vi.fn(),
 }));
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
 vi.mock('@/hooks', () => ({
   useJobItems: () => ({
     data: {

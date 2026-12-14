@@ -1,49 +1,17 @@
 import { api } from './client';
 import type {
   UserGame,
-  UserGameId,
   Game,
   GameId,
   PlayStatus,
   OwnershipStatus,
   UserGamePlatform,
-  Tag,
   IGDBGameCandidate,
 } from '@/types';
-import {
-  transformPlatform,
-  transformStorefront,
-  type PlatformApiResponse,
-  type StorefrontApiResponse,
-} from './platforms';
 
 // ============================================================================
 // API Response Types (snake_case from backend)
 // ============================================================================
-
-interface GameApiResponse {
-  id: number;
-  title: string;
-  description?: string;
-  genre?: string;
-  developer?: string;
-  publisher?: string;
-  release_date?: string;
-  cover_art_url?: string;
-  rating_average?: number;
-  rating_count: number;
-  game_metadata?: string;
-  howlongtobeat_main?: number;
-  howlongtobeat_extra?: number;
-  howlongtobeat_completionist?: number;
-  igdb_slug?: string;
-  igdb_platform_names?: string;
-  game_modes?: string;
-  themes?: string;
-  player_perspectives?: string;
-  created_at: string;
-  updated_at: string;
-}
 
 interface FilterOptionsApiResponse {
   genres: string[];
@@ -52,64 +20,16 @@ interface FilterOptionsApiResponse {
   player_perspectives: string[];
 }
 
-interface UserGamePlatformApiResponse {
-  id: string;
-  platform?: string;
-  storefront?: string;
-  platform_details?: PlatformApiResponse;
-  storefront_details?: StorefrontApiResponse;
-  is_available: boolean;
-  hours_played: number;
-  achievements_unlocked?: number | null;
-  achievements_total?: number | null;
-  ownership_status: OwnershipStatus;
-  acquired_date?: string;
-  store_url?: string;
-  created_at: string;
-}
-
-interface UserGameApiResponse {
-  id: string;
-  game: GameApiResponse;
-  personal_rating?: number | null;
-  is_loved: boolean;
-  play_status: PlayStatus;
-  is_wishlisted: boolean;
-  hours_played: number;
-  personal_notes?: string;
-  platforms: UserGamePlatformApiResponse[];
-  tags?: Tag[];
-  pool_membership?: 'queued' | 'candidate';
-  created_at: string;
-  updated_at: string;
-}
-
 interface UserGameListApiResponse {
-  user_games: UserGameApiResponse[];
+  user_games: UserGame[];
   total: number;
   page: number;
   per_page: number;
   pages: number;
 }
 
-interface IGDBGameCandidateApiResponse {
-  igdb_id: number;
-  igdb_slug?: string;
-  title: string;
-  release_date?: string;
-  cover_art_url?: string;
-  description?: string;
-  platforms: string[];
-  platform_ids?: number[];
-  howlongtobeat_main?: number;
-  howlongtobeat_extra?: number;
-  howlongtobeat_completionist?: number;
-  user_game_id?: string;
-  user_game_is_wishlisted?: boolean;
-}
-
 interface IGDBSearchApiResponse {
-  games: IGDBGameCandidateApiResponse[];
+  games: IGDBGameCandidate[];
   total: number;
 }
 
@@ -196,40 +116,6 @@ export interface UserGamesListResponse {
 }
 
 // ============================================================================
-// Transformation Functions
-// ============================================================================
-
-function transformUserGamePlatform(apiPlatform: UserGamePlatformApiResponse): UserGamePlatform {
-  return {
-    ...apiPlatform,
-    platform_details: apiPlatform.platform_details
-      ? transformPlatform(apiPlatform.platform_details)
-      : undefined,
-    storefront_details: apiPlatform.storefront_details
-      ? transformStorefront(apiPlatform.storefront_details)
-      : undefined,
-  };
-}
-
-function transformGame(apiGame: GameApiResponse): Game {
-  return { ...apiGame, id: apiGame.id as GameId };
-}
-
-function transformUserGame(apiUserGame: UserGameApiResponse): UserGame {
-  return {
-    ...apiUserGame,
-    id: apiUserGame.id as UserGameId,
-    game: transformGame(apiUserGame.game),
-    platforms: (apiUserGame.platforms ?? []).map(transformUserGamePlatform),
-    tags: apiUserGame.tags,
-  };
-}
-
-function transformIGDBGameCandidate(apiCandidate: IGDBGameCandidateApiResponse): IGDBGameCandidate {
-  return { ...apiCandidate, igdb_id: apiCandidate.igdb_id as GameId };
-}
-
-// ============================================================================
 // Helper: Convert camelCase params to snake_case for API
 // ============================================================================
 
@@ -300,7 +186,7 @@ export async function getUserGames(params?: GetUserGamesParams): Promise<UserGam
   const response = await api.get<UserGameListApiResponse>(path);
 
   return {
-    items: response.user_games.map(transformUserGame),
+    items: response.user_games,
     total: response.total,
     page: response.page,
     perPage: response.per_page,
@@ -312,8 +198,7 @@ export async function getUserGames(params?: GetUserGamesParams): Promise<UserGam
  * Get a single user game by ID.
  */
 export async function getUserGame(id: string): Promise<UserGame> {
-  const response = await api.get<UserGameApiResponse>(`/user-games/${id}`);
-  return transformUserGame(response);
+  return api.get<UserGame>(`/user-games/${id}`);
 }
 
 /**
@@ -338,8 +223,7 @@ export async function createUserGame(data: UserGameCreateData): Promise<UserGame
     })),
   };
 
-  const response = await api.post<UserGameApiResponse>('/user-games', requestBody);
-  return transformUserGame(response);
+  return api.post<UserGame>('/user-games', requestBody);
 }
 
 /**
@@ -364,8 +248,7 @@ export async function updateUserGame(id: string, data: UserGameUpdateData): Prom
     requestBody.personal_notes = data.personalNotes;
   }
 
-  const response = await api.put<UserGameApiResponse>(`/user-games/${id}`, requestBody);
-  return transformUserGame(response);
+  return api.put<UserGame>(`/user-games/${id}`, requestBody);
 }
 
 /**
@@ -399,7 +282,7 @@ export async function searchIGDB(
   }
   const response = await api.post<IGDBSearchApiResponse>('/games/search/igdb', body);
 
-  return response.games.map(transformIGDBGameCandidate);
+  return response.games;
 }
 
 /**
@@ -408,16 +291,14 @@ export async function searchIGDB(
  */
 export async function getGameByIGDBId(igdbId: number): Promise<IGDBGameCandidate[]> {
   const response = await api.get<IGDBSearchApiResponse>(`/games/igdb/${igdbId}`);
-  return response.games.map(transformIGDBGameCandidate);
+  return response.games;
 }
 
 /**
  * Import a game from IGDB to the database.
  */
 export async function importFromIGDB(igdbId: GameId): Promise<Game> {
-  const response = await api.post<GameApiResponse>('/games/igdb-import', { igdb_id: igdbId });
-
-  return transformGame(response);
+  return api.post<Game>('/games/igdb-import', { igdb_id: igdbId });
 }
 
 /**
@@ -533,11 +414,7 @@ export async function addPlatformToUserGame(
     acquired_date: data.acquiredDate,
   };
 
-  const response = await api.post<UserGamePlatformApiResponse>(
-    `/user-games/${userGameId}/platforms`,
-    requestBody,
-  );
-  return transformUserGamePlatform(response);
+  return api.post<UserGamePlatform>(`/user-games/${userGameId}/platforms`, requestBody);
 }
 
 /**
@@ -547,20 +424,16 @@ export async function moveToLibrary(
   userGameId: string,
   platforms: UserGamePlatformData[],
 ): Promise<UserGame> {
-  const response = await api.post<UserGameApiResponse>(
-    `/user-games/${userGameId}/move-to-library`,
-    {
-      platforms: platforms.map((p) => ({
-        platform: p.platform,
-        storefront: p.storefront,
-        is_available: p.isAvailable ?? true,
-        hours_played: p.hoursPlayed,
-        ownership_status: p.ownershipStatus,
-        acquired_date: p.acquiredDate,
-      })),
-    },
-  );
-  return transformUserGame(response);
+  return api.post<UserGame>(`/user-games/${userGameId}/move-to-library`, {
+    platforms: platforms.map((p) => ({
+      platform: p.platform,
+      storefront: p.storefront,
+      is_available: p.isAvailable ?? true,
+      hours_played: p.hoursPlayed,
+      ownership_status: p.ownershipStatus,
+      acquired_date: p.acquiredDate,
+    })),
+  });
 }
 
 /**
@@ -580,11 +453,10 @@ export async function updatePlatformAssociation(
     acquired_date: data.acquiredDate,
   };
 
-  const response = await api.put<UserGamePlatformApiResponse>(
+  return api.put<UserGamePlatform>(
     `/user-games/${userGameId}/platforms/${platformAssociationId}`,
     requestBody,
   );
-  return transformUserGamePlatform(response);
 }
 
 /**
@@ -646,7 +518,7 @@ export async function getPoolSuggestions(
   appendParam(searchParams, 'per_page', params.perPage);
   const response = await api.get<UserGameListApiResponse>(`/user-games?${searchParams.toString()}`);
   return {
-    items: response.user_games.map(transformUserGame),
+    items: response.user_games,
     total: response.total,
     page: response.page,
     perPage: response.per_page,

@@ -6,13 +6,6 @@ import { HumbleConnectionCard } from './humble-connection-card';
 import * as hooks from '@/hooks';
 import { cardProps } from '@/test/connection-card-props';
 
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 function stubConnectHumble(mutateAsync = vi.fn().mockResolvedValue(undefined)) {
   vi.spyOn(hooks, 'useConnectHumble').mockReturnValue({
     mutateAsync,

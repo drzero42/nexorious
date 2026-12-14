@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as tagsApi from '@/api/tags';
-import type { GetTagsParams, TagsListResponse, TagCreateData, TagUpdateData } from '@/api/tags';
+import type { TagCreateData, TagUpdateData } from '@/api/tags';
 import type { Tag, UserGame } from '@/types';
 import { markLibraryChanged } from './stale-views';
 
@@ -8,31 +8,13 @@ import { markLibraryChanged } from './stale-views';
 export const tagKeys = {
   all: ['tags'] as const,
   lists: () => [...tagKeys.all, 'list'] as const,
-  list: (params?: GetTagsParams) => [...tagKeys.lists(), params] as const,
-  details: () => [...tagKeys.all, 'detail'] as const,
-  detail: (id: string) => [...tagKeys.details(), id] as const,
 };
 
 // Query Hooks
-export function useTags(params?: GetTagsParams) {
-  return useQuery<TagsListResponse, Error>({
-    queryKey: tagKeys.list(params),
-    queryFn: () => tagsApi.getTags(params),
-  });
-}
-
 export function useAllTags() {
   return useQuery<Tag[], Error>({
-    queryKey: tagKeys.list({ page: 1, perPage: 100, includeGameCount: true }),
+    queryKey: tagKeys.lists(),
     queryFn: () => tagsApi.getAllTags(),
-  });
-}
-
-export function useTag(id: string | undefined) {
-  return useQuery<Tag, Error>({
-    queryKey: tagKeys.detail(id ?? ''),
-    queryFn: () => tagsApi.getTag(id!),
-    enabled: !!id,
   });
 }
 
@@ -53,10 +35,9 @@ export function useUpdateTag() {
 
   return useMutation<Tag, Error, { id: string; data: TagUpdateData }>({
     mutationFn: ({ id, data }) => tagsApi.updateTag(id, data),
-    onSuccess: (_result, { id }) => {
+    onSuccess: () => {
       // Game lists and details carry each Game's tags.
       markLibraryChanged(queryClient);
-      queryClient.invalidateQueries({ queryKey: tagKeys.detail(id) });
     },
   });
 }

@@ -1,6 +1,5 @@
-import { useState, useEffect, useMemo, Fragment } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useAuth } from '@/providers';
+import { useState, useMemo, Fragment } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
 import { useAdminEvents } from '@/hooks/use-events';
 import { useEventTypes } from '@/hooks/use-notifications';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -45,14 +44,6 @@ function AdminActivityPage() {
   const { t } = useTranslation('admin');
   const { eventTypeLabel, categoryName } = useEventTypeText();
   const { formatDateTime } = useDateFormat();
-  const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
-
-  useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
 
   const [categoryId, setCategoryId] = useState<string>(ALL);
   const [scope, setScope] = useState<string>(ALL);

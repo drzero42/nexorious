@@ -119,8 +119,8 @@ function TagsPage() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
 
   // Modal State
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [showEditDialog, setShowEditDialog] = useState(false);
+  // One dialog creates and edits a tag: it edits selectedTag when one is set.
+  const [showTagDialog, setShowTagDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedTag, setSelectedTag] = useState<Tag | null>(null);
   const [formData, setFormData] = useState<TagFormData>(initialFormData);
@@ -180,8 +180,9 @@ function TagsPage() {
   };
 
   const handleOpenCreate = () => {
+    setSelectedTag(null);
     setFormData({ ...initialFormData, color: suggestColor() });
-    setShowCreateDialog(true);
+    setShowTagDialog(true);
   };
 
   const handleOpenEdit = (tag: Tag) => {
@@ -190,7 +191,7 @@ function TagsPage() {
       name: tag.name,
       color: tag.color ?? DEFAULT_TAG_COLOR,
     });
-    setShowEditDialog(true);
+    setShowTagDialog(true);
   };
 
   const handleOpenDelete = (tag: Tag) => {
@@ -210,8 +211,7 @@ function TagsPage() {
         color: formData.color,
       });
       toast.success(t('tags.created'));
-      setShowCreateDialog(false);
-      setFormData(initialFormData);
+      setShowTagDialog(false);
     } catch (err) {
       const message = errorText(err, t('tags.createFailed'));
       toast.error(message);
@@ -233,9 +233,9 @@ function TagsPage() {
         },
       });
       toast.success(t('tags.updated'));
-      setShowEditDialog(false);
-      setSelectedTag(null);
-      setFormData(initialFormData);
+      // selectedTag stays set until the next open, so the closing dialog keeps
+      // its edit title.
+      setShowTagDialog(false);
     } catch (err) {
       const message = errorText(err, t('tags.updateFailed'));
       toast.error(message);
@@ -255,6 +255,9 @@ function TagsPage() {
       toast.error(message);
     }
   };
+
+  const isEditing = selectedTag !== null;
+  const isSavingTag = isEditing ? updateTagMutation.isPending : createTagMutation.isPending;
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -482,12 +485,16 @@ function TagsPage() {
         </CardContent>
       </Card>
 
-      {/* Create Tag Dialog */}
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+      {/* Create / Edit Tag Dialog */}
+      <Dialog open={showTagDialog} onOpenChange={setShowTagDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('tags.createDialog.title')}</DialogTitle>
-            <DialogDescription>{t('tags.createDialog.description')}</DialogDescription>
+            <DialogTitle>
+              {isEditing ? t('tags.editDialog.title') : t('tags.createDialog.title')}
+            </DialogTitle>
+            <DialogDescription>
+              {isEditing ? t('tags.editDialog.description') : t('tags.createDialog.description')}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
@@ -509,50 +516,12 @@ function TagsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+            <Button variant="outline" onClick={() => setShowTagDialog(false)}>
               {t('cancel', { ns: 'common' })}
             </Button>
-            <Button onClick={handleCreate} disabled={createTagMutation.isPending}>
-              {createTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t('tags.createDialog.submit')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Tag Dialog */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('tags.editDialog.title')}</DialogTitle>
-            <DialogDescription>{t('tags.editDialog.description')}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-tag-name">{t('tags.name')}</Label>
-              <Input
-                id="edit-tag-name"
-                value={formData.name}
-                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder={t('tags.namePlaceholder')}
-                maxLength={100}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t('tags.color')}</Label>
-              <ColorPicker
-                value={formData.color}
-                onChange={(color) => setFormData((prev) => ({ ...prev, color }))}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
-              {t('cancel', { ns: 'common' })}
-            </Button>
-            <Button onClick={handleUpdate} disabled={updateTagMutation.isPending}>
-              {updateTagMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t('tags.editDialog.submit')}
+            <Button onClick={isEditing ? handleUpdate : handleCreate} disabled={isSavingTag}>
+              {isSavingTag && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isEditing ? t('tags.editDialog.submit') : t('tags.createDialog.submit')}
             </Button>
           </DialogFooter>
         </DialogContent>

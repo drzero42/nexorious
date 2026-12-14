@@ -8,8 +8,6 @@ import { syncKeys, useConnectPlaystationStore } from '@/hooks';
 import { SyncStorefront } from '@/types';
 import { useStorefrontConnection } from './use-storefront-connection';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
 function setup() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

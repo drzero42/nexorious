@@ -39,8 +39,6 @@ interface RecentActivityProps {
   excludeJobIds?: string[];
   /** Look-back window in days (default 7). */
   daysBack?: number;
-  /** Max jobs (default 5). */
-  limit?: number;
 }
 
 function hasChangeRows(job: RecentJobDetail): boolean {
@@ -305,12 +303,11 @@ export function RecentActivity({
   jobTypes,
   excludeJobIds = [],
   daysBack = 7,
-  limit = 5,
 }: RecentActivityProps) {
   const { t } = useTranslation('sync');
   const [isOpen, setIsOpen] = useState(true);
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
-  const { data, isLoading } = useRecentJobs({ source, jobTypes, daysBack, limit });
+  const { data, isLoading } = useRecentJobs({ source, jobTypes, daysBack, limit: 5 });
 
   if (isLoading) return null;
 

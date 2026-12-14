@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 export interface BrandIconProps {
   /** Bare stored icon path (e.g. "/logos/platforms/pc/pc-icon-light.svg"); staticUrl is prefixed here. */
-  iconUrl?: string;
+  iconUrl?: string | null;
   displayName: string;
   size?: 'sm' | 'md' | 'lg';
   showTooltip?: boolean;

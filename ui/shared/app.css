@@ -62,6 +62,20 @@ body {
   max-width: 40rem;
 }
 
+/* Logo beside the card title */
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.brand-row img {
+  width: 40px;
+  height: 40px;
+}
+
 .card-title {
   font-size: 1.5rem;
   font-weight: 700;

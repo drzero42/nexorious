@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
-import { ApiErrorException, apiCall, api } from './client';
+import { ApiErrorException, apiCall, api, apiUploadFile, apiDownloadFile } from './client';
 
 // In test environment, NODE_ENV is 'test' so apiUrl defaults to '/api'
 // MSW intercepts relative URLs with the origin prepended
@@ -614,6 +614,40 @@ describe('client.ts', () => {
         });
 
         expect(data.ids).toBe('1,2,3');
+      });
+    });
+  });
+
+  describe('file transfers', () => {
+    it('apiUploadFile sends the file as the "file" field with the extra fields', async () => {
+      // jsdom's File does not survive undici's multipart encoding, so read the
+      // FormData off the fetch call instead of through MSW.
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true }));
+      const file = new File(['a,b'], 'games.csv');
+
+      const result = await apiUploadFile<{ ok: boolean }>('/upload', file, { mapping: '{}' });
+
+      expect(result).toEqual({ ok: true });
+      const form = fetchSpy.mock.calls[0][1]?.body as FormData;
+      expect(form.get('file')).toBe(file);
+      expect(form.get('mapping')).toBe('{}');
+      fetchSpy.mockRestore();
+    });
+
+    it.each([
+      ['apiUploadFile', () => apiUploadFile('/transfer', new File(['x'], 'x.csv')), http.post],
+      ['apiDownloadFile', () => apiDownloadFile('/transfer'), http.get],
+    ] as const)('%s throws the server error on a non-ok response', async (_name, call, method) => {
+      server.use(
+        method(`${API_URL}/transfer`, () =>
+          HttpResponse.json({ detail: 'Too large', code: 'too_large' }, { status: 413 }),
+        ),
+      );
+
+      await expect(call()).rejects.toMatchObject({
+        message: 'Too large',
+        status: 413,
+        code: 'too_large',
       });
     });
   });

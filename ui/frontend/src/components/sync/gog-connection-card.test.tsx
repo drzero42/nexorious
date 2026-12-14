@@ -5,8 +5,6 @@ import { GOGConnectionCard } from './gog-connection-card';
 import * as hooks from '@/hooks';
 import { cardProps } from '@/test/connection-card-props';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
 function stubConnectGOG(mutateAsync = vi.fn().mockResolvedValue({ account: 'goguser' })) {
   vi.spyOn(hooks, 'useConnectGOG').mockReturnValue({
     mutateAsync,

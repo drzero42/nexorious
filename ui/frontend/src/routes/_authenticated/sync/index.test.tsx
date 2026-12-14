@@ -7,8 +7,6 @@ import { SyncPage } from './index';
 import { syncKeys } from '@/hooks';
 import { toast } from 'sonner';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => () => ({}),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (

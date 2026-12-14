@@ -5,12 +5,6 @@ import type { Tag, UserGame } from '@/types';
 // Request Parameter Types
 // ============================================================================
 
-export interface GetTagsParams {
-  page?: number;
-  perPage?: number;
-  includeGameCount?: boolean;
-}
-
 export interface TagCreateData {
   name: string;
   color?: string;
@@ -22,63 +16,14 @@ export interface TagUpdateData {
 }
 
 // ============================================================================
-// Response Types
-// ============================================================================
-
-export interface TagsListResponse {
-  tags: Tag[];
-  total: number;
-  page: number;
-  perPage: number;
-  totalPages: number;
-}
-
-// ============================================================================
 // API Functions
 // ============================================================================
 
 /**
- * Get user's tags with optional pagination.
- */
-export async function getTags(params?: GetTagsParams): Promise<TagsListResponse> {
-  const queryParams: Record<string, string | number | boolean | undefined> = {};
-
-  if (params?.page !== undefined) {
-    queryParams.page = params.page;
-  }
-  if (params?.perPage !== undefined) {
-    queryParams.per_page = params.perPage;
-  }
-  if (params?.includeGameCount !== undefined) {
-    queryParams.include_game_count = params.includeGameCount;
-  }
-
-  const response = await api.get<Tag[]>('/tags', {
-    params: queryParams,
-  });
-
-  return {
-    tags: response,
-    total: response.length,
-    page: 1,
-    perPage: response.length,
-    totalPages: 1,
-  };
-}
-
-/**
- * Get all tags (paginate through all pages).
+ * Get all of the user's tags.
  */
 export async function getAllTags(): Promise<Tag[]> {
   const response = await api.get<Tag[]>('/tags');
-  return response;
-}
-
-/**
- * Get a single tag by ID.
- */
-export async function getTag(id: string): Promise<Tag> {
-  const response = await api.get<Tag>(`/tags/${id}`);
   return response;
 }
 

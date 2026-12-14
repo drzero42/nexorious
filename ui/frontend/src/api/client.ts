@@ -94,21 +94,11 @@ async function handleApiError(response: Response): Promise<never> {
   throw new ApiErrorException(errorMessage, response.status, errorDetails, code, params);
 }
 
-export async function apiCall(path: string, options: ApiCallOptions = {}): Promise<Response> {
-  const { params, ...fetchOptions } = options;
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(fetchOptions.headers as Record<string, string>),
-  };
-
-  const url = buildUrl(path, params);
-  const response = await fetch(url, {
-    ...fetchOptions,
-    headers,
-    credentials: 'include',
-  });
-
+// Sends the request with the session cookie and, on a non-OK response, sends a
+// signed-out tab to the login page, follows an app-state 503, and throws the
+// server's error.
+async function fetchOrThrow(url: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(url, { ...init, credentials: 'include' });
   if (!response.ok) {
     if (response.status === 401 && window.location.pathname !== '/login') {
       window.location.replace('/login');
@@ -116,105 +106,66 @@ export async function apiCall(path: string, options: ApiCallOptions = {}): Promi
     await maybeRedirectForAppState(response);
     await handleApiError(response);
   }
-
   return response;
+}
+
+export async function apiCall(path: string, options: ApiCallOptions = {}): Promise<Response> {
+  const { params, ...fetchOptions } = options;
+  return fetchOrThrow(buildUrl(path, params), {
+    ...fetchOptions,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(fetchOptions.headers as Record<string, string>),
+    },
+  });
+}
+
+function readJson<T>(response: Response): Promise<T> {
+  if (response.status === 204) return Promise.resolve(undefined as T);
+  return response.json();
+}
+
+function sendJson(method: 'POST' | 'PUT' | 'PATCH') {
+  return <T = unknown>(
+    path: string,
+    data?: unknown,
+    options?: Omit<ApiCallOptions, 'method' | 'body'>,
+  ): Promise<T> =>
+    apiCall(path, {
+      ...options,
+      method,
+      body: data ? JSON.stringify(data) : undefined,
+    }).then((r) => readJson<T>(r));
 }
 
 export const api = {
   get: <T = unknown>(path: string, options?: Omit<ApiCallOptions, 'method'>): Promise<T> =>
     apiCall(path, { ...options, method: 'GET' }).then((r) => r.json()),
-
-  post: <T = unknown>(
-    path: string,
-    data?: unknown,
-    options?: Omit<ApiCallOptions, 'method' | 'body'>,
-  ): Promise<T> =>
-    apiCall(path, {
-      ...options,
-      method: 'POST',
-      body: data ? JSON.stringify(data) : undefined,
-    }).then((r) => {
-      if (r.status === 204) return undefined as T;
-      return r.json();
-    }),
-
-  put: <T = unknown>(
-    path: string,
-    data?: unknown,
-    options?: Omit<ApiCallOptions, 'method' | 'body'>,
-  ): Promise<T> =>
-    apiCall(path, {
-      ...options,
-      method: 'PUT',
-      body: data ? JSON.stringify(data) : undefined,
-    }).then((r) => {
-      if (r.status === 204) return undefined as T;
-      return r.json();
-    }),
-
-  patch: <T = unknown>(
-    path: string,
-    data?: unknown,
-    options?: Omit<ApiCallOptions, 'method' | 'body'>,
-  ): Promise<T> =>
-    apiCall(path, {
-      ...options,
-      method: 'PATCH',
-      body: data ? JSON.stringify(data) : undefined,
-    }).then((r) => {
-      if (r.status === 204) return undefined as T;
-      return r.json();
-    }),
-
+  post: sendJson('POST'),
+  put: sendJson('PUT'),
+  patch: sendJson('PATCH'),
   delete: <T = void>(path: string, options?: Omit<ApiCallOptions, 'method'>): Promise<T> =>
-    apiCall(path, { ...options, method: 'DELETE' }).then((r) => {
-      if (r.status === 204) return undefined as T;
-      return r.json();
-    }),
+    apiCall(path, { ...options, method: 'DELETE' }).then((r) => readJson<T>(r)),
 };
 
 export async function apiUploadFile<T>(
   path: string,
   file: File,
-  fieldName: string = 'file',
   extraFields?: Record<string, string>,
 ): Promise<T> {
   const formData = new FormData();
-  formData.append(fieldName, file);
+  formData.append('file', file);
   if (extraFields) {
     for (const [key, value] of Object.entries(extraFields)) {
       formData.append(key, value);
     }
   }
-  const url = buildUrl(path);
-  const response = await fetch(url, {
-    method: 'POST',
-    body: formData,
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    if (response.status === 401 && window.location.pathname !== '/login') {
-      window.location.replace('/login');
-    }
-    await maybeRedirectForAppState(response);
-    await handleApiError(response);
-  }
+  const response = await fetchOrThrow(buildUrl(path), { method: 'POST', body: formData });
   return response.json();
 }
 
 export async function apiDownloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
-  const url = buildUrl(path);
-  const response = await fetch(url, {
-    method: 'GET',
-    credentials: 'include',
-  });
-  if (!response.ok) {
-    if (response.status === 401 && window.location.pathname !== '/login') {
-      window.location.replace('/login');
-    }
-    await maybeRedirectForAppState(response);
-    await handleApiError(response);
-  }
+  const response = await fetchOrThrow(buildUrl(path), { method: 'GET' });
   const contentDisposition = response.headers.get('Content-Disposition');
   let filename = 'download';
   if (contentDisposition) {
