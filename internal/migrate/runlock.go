@@ -86,6 +86,7 @@ func (mg *Migrator) runConnector(appName string, opts ...pgdriver.Option) *pgdri
 type runLock struct {
 	conn  *sql.Conn // nil until the connection is open
 	owned *sql.DB   // the handle conn came from when it was opened for the lock; nil on the application's
+	held  bool      // pg_try_advisory_lock granted the lock on conn
 }
 
 // acquireRunLock takes the migration lock on a connection of its own. With a
@@ -123,13 +124,23 @@ func (mg *Migrator) acquireRunLock(ctx context.Context, appName string) (*runLoc
 		l.release(ctx)
 		return nil, ErrRunInProgress
 	}
+	l.held = true
 	return l, nil
 }
 
-// release ends the lock's session, which releases the lock. The connection is
-// closed, never handed back to a pool: an explicit unlock that fails (a
-// cancelled context) would hand back a connection still holding the lock.
+// release unlocks a held lock and ends the lock's session. The unlock frees
+// the lock at once (#1886): closing the connection only closes the socket, and
+// PostgreSQL frees the lock when the session's server process notices, which
+// a run starting in between would see as a run in progress. An unlock that
+// fails is logged; ending the session still frees the lock.
+//
+// The connection is closed, never handed back to a pool: an unlock that
+// failed would hand back a connection still holding the lock.
 func (l *runLock) release(ctx context.Context) {
+	if l.held {
+		l.unlock(ctx)
+		l.held = false
+	}
 	// An error from Raw's function makes database/sql close the connection
 	// instead of returning it to the pool; ErrBadConn is the one it expects.
 	if l.conn != nil {
@@ -141,6 +152,21 @@ func (l *runLock) release(ctx context.Context) {
 		if err := l.owned.Close(); err != nil {
 			slog.WarnContext(ctx, "migrate: close the lock's handle", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		}
+	}
+}
+
+// unlock runs pg_advisory_unlock on the lock's connection, with a deadline of
+// its own: the caller's context may already be cancelled.
+func (l *runLock) unlock(ctx context.Context) {
+	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lockQueryTimeout)
+	defer cancel()
+	var unlocked bool
+	err := l.conn.QueryRowContext(unlockCtx, "SELECT pg_advisory_unlock($1, $2)", runLockClassID, runLockObjID).Scan(&unlocked)
+	if err == nil && !unlocked {
+		err = errors.New("the session did not hold the lock")
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "migrate: unlock the migration lock; closing its session frees it", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 }
 

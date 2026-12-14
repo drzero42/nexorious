@@ -105,10 +105,7 @@ func TestRunMigrations_RemovesEarlierReleasesLockRow(t *testing.T) {
 		t.Fatalf("insert lock row: %v", err)
 	}
 
-	var logs bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	logs := captureLogs(t)
 
 	m = stateDetermined(t, db, testDSN, setWith(t, nil))
 	// As when another instance migrated since this one computed its state: a
@@ -242,5 +239,126 @@ func TestRunMigrations_LostLockStopsRun(t *testing.T) {
 	}
 	if !recorded(t, db, synthA) {
 		t.Error("the next run did not apply the file")
+	}
+}
+
+// unlockWarning is what release logs when its unlock fails.
+const unlockWarning = "migrate: unlock the migration lock"
+
+// captureLogs sends the default logger's output to the returned buffer until
+// the test ends.
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return &logs
+}
+
+// tryLockFromNewSession takes the migration lock on a fresh session, once and
+// without waiting, and unlocks it again; it reports whether it got it.
+func tryLockFromNewSession(t *testing.T) bool {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := makeBunDB(t, testDSN).Conn(ctx)
+	if err != nil {
+		t.Fatalf("conn: %v", err)
+	}
+	defer func() { _ = conn.Raw(func(any) error { return driver.ErrBadConn }) }()
+	var taken bool
+	if err := conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(?, ?)`, migrate.RunLockClassID, migrate.RunLockObjID).Scan(&taken); err != nil {
+		t.Fatalf("try the lock: %v", err)
+	}
+	if taken {
+		if _, err := conn.ExecContext(ctx, `SELECT pg_advisory_unlock(?, ?)`, migrate.RunLockClassID, migrate.RunLockObjID); err != nil {
+			t.Fatalf("unlock: %v", err)
+		}
+	}
+	return taken
+}
+
+// A released lock is free the moment release returns: release unlocks it
+// before closing the session, so a run starting right after takes it (#1886).
+// Closing the session alone frees it only once the server notices.
+func TestRunLock_ReleaseFreesLockAtOnce(t *testing.T) {
+	db := setupTestDB(t)
+	m := migrate.NewMigratorWithMigrations(db, testDSN, setWith(t, nil))
+	logs := captureLogs(t)
+
+	_, release, err := m.AcquireRunLockForTest(context.Background())
+	if err != nil {
+		t.Fatalf("take the lock: %v", err)
+	}
+	release()
+
+	if lockHeld(t, db) {
+		t.Error("the lock is still held after release returned")
+	}
+	if !tryLockFromNewSession(t) {
+		t.Error("a new session could not take the lock right after release")
+	}
+	if strings.Contains(logs.String(), "level=WARN") {
+		t.Errorf("release warned; logs:\n%s", logs.String())
+	}
+}
+
+// A release whose unlock fails, because the lock's session already ended,
+// logs it and still closes the connection; the lock is free (#1886).
+func TestRunLock_ReleaseAfterSessionEndedStillFreesLock(t *testing.T) {
+	db := setupTestDB(t)
+	m := migrate.NewMigratorWithMigrations(db, testDSN, setWith(t, nil))
+	logs := captureLogs(t)
+
+	conn, release, err := m.AcquireRunLockForTest(context.Background())
+	if err != nil {
+		t.Fatalf("take the lock: %v", err)
+	}
+	var pid int
+	if err := conn.QueryRowContext(context.Background(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+		t.Fatalf("read the lock session's pid: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `SELECT pg_terminate_backend(?)`, pid); err != nil {
+		t.Fatalf("end the lock's session: %v", err)
+	}
+	waitFor(t, "the ended session's lock is free", func() bool { return !lockHeld(t, db) })
+
+	done := make(chan struct{})
+	go func() { release(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("release did not return")
+	}
+
+	if !strings.Contains(logs.String(), unlockWarning) {
+		t.Errorf("no warning about the failed unlock; logs:\n%s", logs.String())
+	}
+	if !tryLockFromNewSession(t) {
+		t.Error("a new session could not take the lock")
+	}
+}
+
+// An acquire that another session refused never tries to unlock a lock it
+// does not hold: PostgreSQL would answer false and warn (#1886).
+func TestRunLock_RefusedAcquireDoesNotUnlock(t *testing.T) {
+	db := setupTestDB(t)
+	m := migrate.NewMigratorWithMigrations(db, testDSN, setWith(t, nil))
+
+	_, release, err := m.AcquireRunLockForTest(context.Background())
+	if err != nil {
+		t.Fatalf("take the lock: %v", err)
+	}
+	defer release()
+
+	logs := captureLogs(t)
+	if _, _, err := m.AcquireRunLockForTest(context.Background()); !errors.Is(err, migrate.ErrRunInProgress) {
+		t.Fatalf("err = %v, want ErrRunInProgress", err)
+	}
+	if strings.Contains(logs.String(), unlockWarning) {
+		t.Errorf("the refused acquire tried to unlock; logs:\n%s", logs.String())
+	}
+	if !lockHeld(t, db) {
+		t.Error("the refused acquire freed the holder's lock")
 	}
 }
