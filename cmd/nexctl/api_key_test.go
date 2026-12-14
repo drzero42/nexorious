@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/clicfg"
@@ -31,7 +31,7 @@ func TestAPIKeyListJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list: %v\n%s", err, out)
 	}
-	if !bytes.Contains([]byte(out), []byte("\"id\": \"key-1\"")) {
+	if !strings.Contains(out, "\"id\": \"key-1\"") {
 		t.Fatalf("json output = %q", out)
 	}
 }

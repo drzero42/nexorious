@@ -93,9 +93,8 @@ func TestJobShowProgress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("job show: %v\n%s", err, out)
 	}
-	s := out
-	if !strings.Contains(s, "pending_review: 2") || !strings.Contains(s, "cancelled:      3") || !strings.Contains(s, "percent:        40") {
-		t.Fatalf("progress not rendered: %s", s)
+	if !strings.Contains(out, "pending_review: 2") || !strings.Contains(out, "cancelled:      3") || !strings.Contains(out, "percent:        40") {
+		t.Fatalf("progress not rendered: %s", out)
 	}
 }
 
@@ -115,11 +114,10 @@ func TestJobShowNilFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("job show: %v\n%s", err, out)
 	}
-	s := out
-	if !strings.Contains(s, "started:    -") || !strings.Contains(s, "duration:   -") {
-		t.Fatalf("nil fields not rendered as '-': %s", s)
+	if !strings.Contains(out, "started:    -") || !strings.Contains(out, "duration:   -") {
+		t.Fatalf("nil fields not rendered as '-': %s", out)
 	}
-	if !strings.Contains(s, "terminal:   no") || !strings.Contains(s, "error:      none") {
-		t.Fatalf("scalar fields not rendered: %s", s)
+	if !strings.Contains(out, "terminal:   no") || !strings.Contains(out, "error:      none") {
+		t.Fatalf("scalar fields not rendered: %s", out)
 	}
 }

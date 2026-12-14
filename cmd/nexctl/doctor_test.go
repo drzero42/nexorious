@@ -64,13 +64,12 @@ func TestDoctorSummaryQuietOnlyNonzero(t *testing.T) {
 	if err != nil {
 		t.Fatalf("doctor -q: %v", err)
 	}
-	got := out
 	if !strings.Contains(out, "orphan-game") ||
 		!strings.Contains(out, "wishlisted-yet-owned") {
-		t.Fatalf("quiet missing nonzero ids:\n%s", got)
+		t.Fatalf("quiet missing nonzero ids:\n%s", out)
 	}
 	if strings.Contains(out, "unrated-after-finishing") {
-		t.Fatalf("quiet should omit zero-count checks:\n%s", got)
+		t.Fatalf("quiet should omit zero-count checks:\n%s", out)
 	}
 }
 

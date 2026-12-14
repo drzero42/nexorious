@@ -84,7 +84,7 @@ func newExportCmd() *cobra.Command {
 			}
 			fallback := fmt.Sprintf("nexorious_export_%s.%s", res.JobID, format)
 			destPath, err := saveDownload("export", serverName, body, out, fallback, outW)
-			if err != nil || destPath == "" {
+			if err != nil || destPath == "" { // "" = streamed to stdout, which must stay clean
 				return err
 			}
 			fmt.Fprintf(outW, "exported to %s\n", destPath)

@@ -33,16 +33,15 @@ func TestSyncConfigShow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sync config gog: %v\n%s", err, out)
 	}
-	got := out
-	if !strings.Contains(got, "weekly") {
-		t.Errorf("output missing frequency 'weekly': %s", got)
+	if !strings.Contains(out, "weekly") {
+		t.Errorf("output missing frequency 'weekly': %s", out)
 	}
-	if !strings.Contains(got, "gog") {
-		t.Errorf("output missing storefront 'gog': %s", got)
+	if !strings.Contains(out, "gog") {
+		t.Errorf("output missing storefront 'gog': %s", out)
 	}
 	for _, want := range []string{"connected:          yes", "disabled:           yes"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("output missing %q: %s", want, got)
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q: %s", want, out)
 		}
 	}
 }
@@ -75,9 +74,8 @@ func TestSyncConfigUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sync config gog --frequency weekly: %v\n%s", err, out)
 	}
-	got := out
-	if !strings.Contains(got, "weekly") {
-		t.Errorf("output missing 'weekly': %s", got)
+	if !strings.Contains(out, "weekly") {
+		t.Errorf("output missing 'weekly': %s", out)
 	}
 }
 
@@ -102,9 +100,8 @@ func TestSyncRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sync run steam: %v\n%s", err, out)
 	}
-	got := out
-	if !strings.Contains(got, jobID) {
-		t.Errorf("output missing job id %q: %s", jobID, got)
+	if !strings.Contains(out, jobID) {
+		t.Errorf("output missing job id %q: %s", jobID, out)
 	}
 }
 

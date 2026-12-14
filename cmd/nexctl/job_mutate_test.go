@@ -31,12 +31,11 @@ func TestJobRetry(t *testing.T) {
 	if !called {
 		t.Fatal("retry-failed endpoint not called")
 	}
-	s := out
-	if !strings.Contains(s, "retrying") {
-		t.Fatalf("output missing message: %s", s)
+	if !strings.Contains(out, "retrying") {
+		t.Fatalf("output missing message: %s", out)
 	}
-	if !strings.Contains(s, "3") {
-		t.Fatalf("output missing count: %s", s)
+	if !strings.Contains(out, "3") {
+		t.Fatalf("output missing count: %s", out)
 	}
 }
 

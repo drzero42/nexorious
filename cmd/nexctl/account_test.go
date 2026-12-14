@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/clicfg"
@@ -61,8 +61,8 @@ func TestAccountWhoami(t *testing.T) {
 	if err != nil {
 		t.Fatalf("whoami: %v\n%s", err, out)
 	}
-	if got := out; got == "" || !bytes.Contains([]byte(got), []byte("alice")) {
-		t.Fatalf("whoami output = %q", got)
+	if !strings.Contains(out, "alice") {
+		t.Fatalf("whoami output = %q", out)
 	}
 }
 
@@ -133,7 +133,7 @@ func TestAccountLoginScope(t *testing.T) {
 			if gotScope != tc.want {
 				t.Errorf("minted scope = %q, want %q", gotScope, tc.want)
 			}
-			if !bytes.Contains([]byte(out), []byte(tc.want+"-scoped")) {
+			if !strings.Contains(out, tc.want+"-scoped") {
 				t.Errorf("output does not name the %s scope: %q", tc.want, out)
 			}
 		})

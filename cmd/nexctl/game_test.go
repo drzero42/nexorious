@@ -90,7 +90,7 @@ func TestResolveUserGameRefAmbiguousOffTTYErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected ambiguous-ref error off-TTY")
 	}
-	if !bytes.Contains([]byte(err.Error()), []byte("ug-1")) {
+	if !strings.Contains(err.Error(), "ug-1") {
 		t.Fatalf("error should list candidate ids: %v", err)
 	}
 }

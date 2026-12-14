@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -65,7 +64,7 @@ func TestGameStatsQuiet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stats -q: %v\n%s", err, out)
 	}
-	if got := bytes.TrimSpace([]byte(out)); string(got) != "342" {
+	if got := strings.TrimSpace(out); got != "342" {
 		t.Fatalf("quiet = %q, want 342", got)
 	}
 }

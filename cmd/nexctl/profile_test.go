@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -63,16 +62,15 @@ func TestProfileListJSONRedactsKey(t *testing.T) {
 		t.Fatalf("list --json: %v", err)
 	}
 
-	got := out
-	if bytes.Contains([]byte(got), []byte("nxr_supersecret_token")) {
-		t.Fatalf("profile list --json leaked the API key: %s", got)
+	if strings.Contains(out, "nxr_supersecret_token") {
+		t.Fatalf("profile list --json leaked the API key: %s", out)
 	}
-	if bytes.Contains([]byte(got), []byte("key-123")) {
-		t.Fatalf("profile list --json leaked the key id: %s", got)
+	if strings.Contains(out, "key-123") {
+		t.Fatalf("profile list --json leaked the key id: %s", out)
 	}
 	for _, want := range []string{"\"name\": \"work\"", "http://work:8000", "alice", "\"current\": true"} {
-		if !bytes.Contains([]byte(got), []byte(want)) {
-			t.Fatalf("profile list --json missing %q in: %s", want, got)
+		if !strings.Contains(out, want) {
+			t.Fatalf("profile list --json missing %q in: %s", want, out)
 		}
 	}
 }

@@ -54,19 +54,18 @@ func TestSyncStatusTable(t *testing.T) {
 		t.Fatalf("sync status: %v\n%s", err, out)
 	}
 
-	got := out
 	// Header row
-	if !strings.Contains(got, "STOREFRONT") || !strings.Contains(got, "CONNECTED") ||
-		!strings.Contains(got, "FREQUENCY") || !strings.Contains(got, "LAST-SYNCED") {
-		t.Errorf("missing header columns: %s", got)
+	if !strings.Contains(out, "STOREFRONT") || !strings.Contains(out, "CONNECTED") ||
+		!strings.Contains(out, "FREQUENCY") || !strings.Contains(out, "LAST-SYNCED") {
+		t.Errorf("missing header columns: %s", out)
 	}
 	// steam row: connected yes, daily, date
-	if !strings.Contains(got, "steam") || !strings.Contains(got, "yes") || !strings.Contains(got, "daily") {
-		t.Errorf("steam row missing or wrong: %s", got)
+	if !strings.Contains(out, "steam") || !strings.Contains(out, "yes") || !strings.Contains(out, "daily") {
+		t.Errorf("steam row missing or wrong: %s", out)
 	}
 	// gog row: connected no, weekly, never (nil last_synced_at)
-	if !strings.Contains(got, "gog") || !strings.Contains(got, "no") || !strings.Contains(got, "never") {
-		t.Errorf("gog row missing 'never': %s", got)
+	if !strings.Contains(out, "gog") || !strings.Contains(out, "no") || !strings.Contains(out, "never") {
+		t.Errorf("gog row missing 'never': %s", out)
 	}
 	// The credentials error and disabled are the last columns, so the others
 	// keep their position; a server that does not send a flag reads as unset.
@@ -75,7 +74,7 @@ func TestSyncStatusTable(t *testing.T) {
 		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes", "no"},
 		"gog":        {"gog", "no", "weekly", "never", "no", "yes"},
 	}
-	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		fields := strings.Fields(line)
 		want, ok := wantRows[fields[0]]
 		if !ok {
@@ -145,18 +144,17 @@ func TestSyncStatusStorefront(t *testing.T) {
 		t.Fatalf("sync status steam: %v\n%s", err, out)
 	}
 
-	got := out
-	if !strings.Contains(got, "steam") {
-		t.Errorf("storefront missing: %s", got)
+	if !strings.Contains(out, "steam") {
+		t.Errorf("storefront missing: %s", out)
 	}
-	if !strings.Contains(got, "yes") {
-		t.Errorf("syncing=yes missing: %s", got)
+	if !strings.Contains(out, "yes") {
+		t.Errorf("syncing=yes missing: %s", out)
 	}
-	if !strings.Contains(got, jobID) {
-		t.Errorf("active job id %q missing: %s", jobID, got)
+	if !strings.Contains(out, jobID) {
+		t.Errorf("active job id %q missing: %s", jobID, out)
 	}
-	if !strings.Contains(got, "314") {
-		t.Errorf("external game count missing: %s", got)
+	if !strings.Contains(out, "314") {
+		t.Errorf("external game count missing: %s", out)
 	}
 }
 
