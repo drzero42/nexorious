@@ -116,7 +116,9 @@ func (h *Handler) HandleRun(c *echo.Context) error {
 		ctx := context.Background()
 		if err := h.migrator.RunMigrations(ctx); err != nil {
 			slog.ErrorContext(ctx, "migrate: run migrations failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			// RunMigrations already called TransitionToFailed; nothing else to do.
+			// A failed run stored its outcome itself, unless the probe found
+			// the database down meanwhile; a run that could not start changed
+			// nothing.
 			return
 		}
 		if h.db != nil {

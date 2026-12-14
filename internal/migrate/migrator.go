@@ -129,8 +129,8 @@ func probeUnavailable(now time.Time) transition {
 }
 
 // unavailable stores DBUnavailable with reason. It applies whatever the
-// state, as determineState's other stores do, and keeps the previous state
-// the probe recorded, so the probe recovers along the same branch.
+// state, as determineState's other stores do. It leaves the previous state
+// as the probe last recorded it, and the probe recovers along that branch.
 func unavailable(reason string, now time.Time) transition {
 	return func(cur appSnapshot) (appSnapshot, bool) {
 		next := cur.to(AppStateDBUnavailable, "")
@@ -416,7 +416,7 @@ func (mg *Migrator) endRun(ctx context.Context, outcome func(appSnapshot) appSna
 	cur, ok := mg.apply(runEnd(outcome))
 	if !ok {
 		slog.WarnContext(ctx, "migrate: the state changed during the run; dropping the run's outcome",
-			"state", cur.state.String(), "outcome", outcome(cur).state.String(), logging.Cat(logging.CategoryDB))
+			"state", cur.state.String(), logging.KeyOutcome, outcome(cur).state.String(), logging.Cat(logging.CategoryDB))
 	}
 }
 
