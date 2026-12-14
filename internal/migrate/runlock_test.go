@@ -242,6 +242,9 @@ func TestRunMigrations_LostLockStopsRun(t *testing.T) {
 	}
 }
 
+// unlockWarning is what release logs when its unlock fails.
+const unlockWarning = "migrate: unlock the migration lock"
+
 // captureLogs sends the default logger's output to the returned buffer until
 // the test ends.
 func captureLogs(t *testing.T) *bytes.Buffer {
@@ -254,7 +257,7 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 }
 
 // tryLockFromNewSession takes the migration lock on a fresh session, once and
-// without waiting, and frees it again; it reports whether it got it.
+// without waiting, and unlocks it again; it reports whether it got it.
 func tryLockFromNewSession(t *testing.T) bool {
 	t.Helper()
 	ctx := context.Background()
@@ -266,6 +269,11 @@ func tryLockFromNewSession(t *testing.T) bool {
 	var taken bool
 	if err := conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(?, ?)`, migrate.RunLockClassID, migrate.RunLockObjID).Scan(&taken); err != nil {
 		t.Fatalf("try the lock: %v", err)
+	}
+	if taken {
+		if _, err := conn.ExecContext(ctx, `SELECT pg_advisory_unlock(?, ?)`, migrate.RunLockClassID, migrate.RunLockObjID); err != nil {
+			t.Fatalf("unlock: %v", err)
+		}
 	}
 	return taken
 }
@@ -302,12 +310,16 @@ func TestRunLock_ReleaseAfterSessionEndedStillFreesLock(t *testing.T) {
 	m := migrate.NewMigratorWithMigrations(db, testDSN, setWith(t, nil))
 	logs := captureLogs(t)
 
-	_, release, err := m.AcquireRunLockForTest(context.Background())
+	conn, release, err := m.AcquireRunLockForTest(context.Background())
 	if err != nil {
 		t.Fatalf("take the lock: %v", err)
 	}
-	if n := count(t, db, `SELECT count(*) FROM (SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'nexorious-migrate-test-lock') t`); n != 1 {
-		t.Fatalf("terminated %d lock sessions, want 1", n)
+	var pid int
+	if err := conn.QueryRowContext(context.Background(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+		t.Fatalf("read the lock session's pid: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `SELECT pg_terminate_backend(?)`, pid); err != nil {
+		t.Fatalf("end the lock's session: %v", err)
 	}
 	waitFor(t, "the ended session's lock is free", func() bool { return !lockHeld(t, db) })
 
@@ -319,7 +331,7 @@ func TestRunLock_ReleaseAfterSessionEndedStillFreesLock(t *testing.T) {
 		t.Fatal("release did not return")
 	}
 
-	if !strings.Contains(logs.String(), "unlock") || !strings.Contains(logs.String(), "level=WARN") {
+	if !strings.Contains(logs.String(), unlockWarning) {
 		t.Errorf("no warning about the failed unlock; logs:\n%s", logs.String())
 	}
 	if !tryLockFromNewSession(t) {
@@ -343,7 +355,7 @@ func TestRunLock_RefusedAcquireDoesNotUnlock(t *testing.T) {
 	if _, _, err := m.AcquireRunLockForTest(context.Background()); !errors.Is(err, migrate.ErrRunInProgress) {
 		t.Fatalf("err = %v, want ErrRunInProgress", err)
 	}
-	if strings.Contains(logs.String(), "unlock") {
+	if strings.Contains(logs.String(), unlockWarning) {
 		t.Errorf("the refused acquire tried to unlock; logs:\n%s", logs.String())
 	}
 	if !lockHeld(t, db) {
