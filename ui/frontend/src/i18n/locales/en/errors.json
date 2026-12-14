@@ -14,7 +14,7 @@
   "current_password_incorrect": "The current password is incorrect.",
   "password_length": "The new password must be at least {{min}} characters and at most {{max}} bytes.",
   "password_unchanged": "The new password must be different from the current one.",
-  "username_length": "The username must be between {{min}} and {{max}} characters.",
+  "username_length": "The username must be between {{min}} and {{max}} bytes; accented and non-Latin characters count as more than one.",
   "username_unchanged": "The new username must be different from the current one.",
   "username_taken": "That username is already taken.",
   "name_required": "Enter a name.",

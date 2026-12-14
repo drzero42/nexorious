@@ -14,7 +14,7 @@
   "current_password_incorrect": "La contraseña actual no es correcta.",
   "password_length": "La nueva contraseña debe tener al menos {{min}} caracteres y como máximo {{max}} bytes.",
   "password_unchanged": "La nueva contraseña debe ser distinta de la actual.",
-  "username_length": "El nombre de usuario debe tener entre {{min}} y {{max}} caracteres.",
+  "username_length": "El nombre de usuario debe tener entre {{min}} y {{max}} bytes; los caracteres acentuados y no latinos cuentan como más de uno.",
   "username_unchanged": "El nuevo nombre de usuario debe ser distinto del actual.",
   "username_taken": "Ese nombre de usuario ya está en uso.",
   "name_required": "Introduce un nombre.",

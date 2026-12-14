@@ -159,9 +159,9 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 		{"missing username", map[string]string{"password": "supersecret"}, "", apierror.UsernameRequired, "username is required"},
 		{"blank username", map[string]string{"username": "   ", "password": "supersecret"}, "", apierror.UsernameRequired, "username is required"},
 		{"missing password", map[string]string{"username": "admin"}, "", apierror.PasswordRequired, "password is required"},
-		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 characters"},
-		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 characters"},
-		{"long username after trimming", map[string]string{"username": " " + strings.Repeat("a", 101) + " ", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 characters"},
+		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one"},
+		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one"},
+		{"long username after trimming", map[string]string{"username": " " + strings.Repeat("a", 101) + " ", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)

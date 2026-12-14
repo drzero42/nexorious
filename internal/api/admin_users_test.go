@@ -30,7 +30,7 @@ func assertUsernameLengthInErrorField(t *testing.T, rec *httptest.ResponseRecord
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if resp["code"] != "username_length" || resp["error"] != "username must be between 3 and 100 characters" {
+	if resp["code"] != "username_length" || resp["error"] != "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one" {
 		t.Errorf("body = %s, want code username_length under \"error\"", rec.Body)
 	}
 }
@@ -132,8 +132,8 @@ func TestAdminCreateUser_ShortUsername(t *testing.T) {
 	}
 	var resp map[string]string
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["error"] != "username must be between 3 and 100 characters" {
-		t.Errorf("error = %q, want %q", resp["error"], "username must be between 3 and 100 characters")
+	if resp["error"] != "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one" {
+		t.Errorf("error = %q, want %q", resp["error"], "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one")
 	}
 }
 

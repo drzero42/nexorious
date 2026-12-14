@@ -535,7 +535,7 @@ func TestHandleCheckUsername_TooLong(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body)
 	}
-	assertErrorBody(t, rec, "username_length", "username must be between 3 and 100 characters",
+	assertErrorBody(t, rec, "username_length", "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one",
 		map[string]any{"min": float64(3), "max": float64(100)})
 }
 
@@ -659,7 +659,7 @@ func TestHandleChangeUsername_TooLong(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body)
 	}
-	assertErrorBody(t, rec, "username_length", "username must be between 3 and 100 characters",
+	assertErrorBody(t, rec, "username_length", "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one",
 		map[string]any{"min": float64(3), "max": float64(100)})
 }
 
