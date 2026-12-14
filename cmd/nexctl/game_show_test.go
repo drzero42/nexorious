@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -20,19 +20,13 @@ func TestGameShow(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "show", "123e4567-e89b-12d3-a456-426614174000"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("show: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "show", "123e4567-e89b-12d3-a456-426614174000")
+	if err != nil {
+		t.Fatalf("show: %v\n%s", err, out)
 	}
 	for _, want := range []string{"Hollow Knight", "completed", "pc_windows", "Metroidvania"} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("show missing %q: %s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("show missing %q: %s", want, out)
 		}
 	}
 }

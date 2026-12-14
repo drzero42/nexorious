@@ -42,11 +42,11 @@ func newAPIKeyGenerateCmd() *cobra.Command {
 			if scopes != "read" && scopes != "write" {
 				return fmt.Errorf("--scopes must be 'read' or 'write'")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			client := cliclient.New(p.URL)
+			client := c
 			if existing, err := client.ListAPIKeys(cmd.Context(), p.Key); err == nil {
 				for _, k := range existing {
 					if k.Name == name {
@@ -81,11 +81,11 @@ func newAPIKeyListCmd() *cobra.Command {
 		Short: "List your API keys",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			keys, err := cliclient.New(p.URL).ListAPIKeys(cmd.Context(), p.Key)
+			keys, err := c.ListAPIKeys(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list API keys failed: %w", err)
 			}

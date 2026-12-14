@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -22,18 +21,12 @@ func TestJobListTable(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"job", "list"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("job list: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "job", "list")
+	if err != nil {
+		t.Fatalf("job list: %v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "job-1") || !strings.Contains(out.String(), "steam") {
-		t.Fatalf("table = %s", out.String())
+	if !strings.Contains(out, "job-1") || !strings.Contains(out, "steam") {
+		t.Fatalf("table = %s", out)
 	}
 }
 
@@ -57,14 +50,8 @@ func TestJobListQuery(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"job", "list", "--status", "completed", "--type", "sync", "--source", "steam", "--sort", "status"})
-	if err := root.Execute(); err != nil {
+	_, err := runNexctl(t, srv.URL, "", "job", "list", "--status", "completed", "--type", "sync", "--source", "steam", "--sort", "status")
+	if err != nil {
 		t.Fatalf("job list filtered: %v", err)
 	}
 }
@@ -79,18 +66,12 @@ func TestJobListQuiet(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"-q", "job", "list"})
-	if err := root.Execute(); err != nil {
+	out, err := runNexctl(t, srv.URL, "", "-q", "job", "list")
+	if err != nil {
 		t.Fatalf("job list -q: %v", err)
 	}
-	if strings.TrimSpace(out.String()) != "job-1\njob-2" {
-		t.Fatalf("quiet = %q", out.String())
+	if strings.TrimSpace(out) != "job-1\njob-2" {
+		t.Fatalf("quiet = %q", out)
 	}
 }
 
@@ -108,19 +89,12 @@ func TestJobShowProgress(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"job", "show", "job-1"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("job show: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "job", "show", "job-1")
+	if err != nil {
+		t.Fatalf("job show: %v\n%s", err, out)
 	}
-	s := out.String()
-	if !strings.Contains(s, "pending_review: 2") || !strings.Contains(s, "cancelled:      3") || !strings.Contains(s, "percent:        40") {
-		t.Fatalf("progress not rendered: %s", s)
+	if !strings.Contains(out, "pending_review: 2") || !strings.Contains(out, "cancelled:      3") || !strings.Contains(out, "percent:        40") {
+		t.Fatalf("progress not rendered: %s", out)
 	}
 }
 
@@ -136,21 +110,14 @@ func TestJobShowNilFields(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"job", "show", "job-2"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("job show: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "job", "show", "job-2")
+	if err != nil {
+		t.Fatalf("job show: %v\n%s", err, out)
 	}
-	s := out.String()
-	if !strings.Contains(s, "started:    -") || !strings.Contains(s, "duration:   -") {
-		t.Fatalf("nil fields not rendered as '-': %s", s)
+	if !strings.Contains(out, "started:    -") || !strings.Contains(out, "duration:   -") {
+		t.Fatalf("nil fields not rendered as '-': %s", out)
 	}
-	if !strings.Contains(s, "terminal:   no") || !strings.Contains(s, "error:      none") {
-		t.Fatalf("scalar fields not rendered: %s", s)
+	if !strings.Contains(out, "terminal:   no") || !strings.Contains(out, "error:      none") {
+		t.Fatalf("scalar fields not rendered: %s", out)
 	}
 }

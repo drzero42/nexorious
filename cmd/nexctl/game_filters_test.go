@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -32,15 +33,9 @@ func filtersServer(t *testing.T) *httptest.Server {
 
 func TestGameFiltersTable(t *testing.T) {
 	srv := filtersServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "filters"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("filters: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "filters")
+	if err != nil {
+		t.Fatalf("filters: %v\n%s", err, out)
 	}
 	for _, want := range []string{
 		"Play statuses", "not_started", "in_progress", "replay",
@@ -51,23 +46,17 @@ func TestGameFiltersTable(t *testing.T) {
 		"Themes", "Fantasy",
 		"Player perspectives", "First person",
 	} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("filters table missing %q:\n%s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("filters table missing %q:\n%s", want, out)
 		}
 	}
 }
 
 func TestGameFiltersJSON(t *testing.T) {
 	srv := filtersServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "filters", "--json"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("filters --json: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "filters", "--json")
+	if err != nil {
+		t.Fatalf("filters --json: %v\n%s", err, out)
 	}
 	var f struct {
 		PlayStatuses      []string `json:"play_statuses"`
@@ -81,8 +70,8 @@ func TestGameFiltersJSON(t *testing.T) {
 		Themes             []string `json:"themes"`
 		PlayerPerspectives []string `json:"player_perspectives"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &f); err != nil {
-		t.Fatalf("not JSON: %v\n%s", err, out.String())
+	if err := json.Unmarshal([]byte(out), &f); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
 	if len(f.PlayStatuses) != 8 || f.PlayStatuses[0] != "not_started" {
 		t.Fatalf("play_statuses = %v", f.PlayStatuses)
@@ -103,27 +92,21 @@ func TestGameFiltersJSON(t *testing.T) {
 
 func TestGameFiltersQuiet(t *testing.T) {
 	srv := filtersServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "filters", "-q"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("filters -q: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "filters", "-q")
+	if err != nil {
+		t.Fatalf("filters -q: %v\n%s", err, out)
 	}
 	// Quiet emits bare values, one per line, with storefront slugs (not display names).
 	lines := map[string]bool{}
-	for _, l := range bytes.Split(bytes.TrimSpace(out.Bytes()), []byte("\n")) {
+	for _, l := range bytes.Split(bytes.TrimSpace([]byte(out)), []byte("\n")) {
 		lines[string(bytes.TrimSpace(l))] = true
 	}
 	for _, want := range []string{"not_started", "owned", "steam", "RPG", "Single player", "Fantasy", "First person"} {
 		if !lines[want] {
-			t.Fatalf("quiet output missing bare value %q:\n%s", want, out.String())
+			t.Fatalf("quiet output missing bare value %q:\n%s", want, out)
 		}
 	}
 	if lines["Steam"] {
-		t.Fatalf("quiet output should use storefront slugs, not display names:\n%s", out.String())
+		t.Fatalf("quiet output should use storefront slugs, not display names:\n%s", out)
 	}
 }

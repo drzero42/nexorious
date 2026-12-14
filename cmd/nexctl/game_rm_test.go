@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -23,15 +23,9 @@ func TestGameRmByID(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"-y", "game", "rm", id})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("rm: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "-y", "game", "rm", id)
+	if err != nil {
+		t.Fatalf("rm: %v\n%s", err, out)
 	}
 	if !deleted {
 		t.Fatal("delete not called")
@@ -55,17 +49,11 @@ func TestGameRmFilterCapWarns(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"-y", "game", "rm", "--filter", "--filter-wishlist"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("rm --filter: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "-y", "game", "rm", "--filter", "--filter-wishlist")
+	if err != nil {
+		t.Fatalf("rm --filter: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("only the first")) {
-		t.Fatalf("expected truncation warning, got: %s", out.String())
+	if !strings.Contains(out, "only the first") {
+		t.Fatalf("expected truncation warning, got: %s", out)
 	}
 }

@@ -37,11 +37,10 @@ func newGameFiltersCmd() *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			opts, err := c.GetFilterOptions(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("get filter options failed: %w", err)

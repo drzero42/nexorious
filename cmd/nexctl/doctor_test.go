@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/cliclient"
@@ -43,68 +43,49 @@ func doctorServer(t *testing.T) *httptest.Server {
 
 func TestDoctorSummaryTable(t *testing.T) {
 	srv := doctorServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("doctor: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "doctor")
+	if err != nil {
+		t.Fatalf("doctor: %v\n%s", err, out)
 	}
 	for _, want := range []string{"orphan-game", "Orphan game", "inconsistency", "2", "wishlisted-yet-owned", "yes"} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("summary missing %q:\n%s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("summary missing %q:\n%s", want, out)
 		}
 	}
 	// The API's "nudge" tier value is shown as the Smell tier's name.
-	if !bytes.Contains(out.Bytes(), []byte("smell")) || bytes.Contains(out.Bytes(), []byte("nudge")) {
-		t.Fatalf("summary should show tier \"smell\", not \"nudge\":\n%s", out.String())
+	if !strings.Contains(out, "smell") || strings.Contains(out, "nudge") {
+		t.Fatalf("summary should show tier \"smell\", not \"nudge\":\n%s", out)
 	}
 }
 
 func TestDoctorSummaryQuietOnlyNonzero(t *testing.T) {
 	srv := doctorServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "-q"})
-	if err := root.Execute(); err != nil {
+	out, err := runNexctl(t, srv.URL, "", "doctor", "-q")
+	if err != nil {
 		t.Fatalf("doctor -q: %v", err)
 	}
-	got := out.String()
-	if !bytes.Contains(out.Bytes(), []byte("orphan-game")) ||
-		!bytes.Contains(out.Bytes(), []byte("wishlisted-yet-owned")) {
-		t.Fatalf("quiet missing nonzero ids:\n%s", got)
+	if !strings.Contains(out, "orphan-game") ||
+		!strings.Contains(out, "wishlisted-yet-owned") {
+		t.Fatalf("quiet missing nonzero ids:\n%s", out)
 	}
-	if bytes.Contains(out.Bytes(), []byte("unrated-after-finishing")) {
-		t.Fatalf("quiet should omit zero-count checks:\n%s", got)
+	if strings.Contains(out, "unrated-after-finishing") {
+		t.Fatalf("quiet should omit zero-count checks:\n%s", out)
 	}
 }
 
 func TestDoctorDetail(t *testing.T) {
 	srv := doctorServer(t)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "--check", "orphan-game"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("doctor --check: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "doctor", "--check", "orphan-game")
+	if err != nil {
+		t.Fatalf("doctor --check: %v\n%s", err, out)
 	}
 	for _, want := range []string{"u1", "Tetris", "u2", "Pong"} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("detail missing %q:\n%s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("detail missing %q:\n%s", want, out)
 		}
 	}
-	if !bytes.Contains(out.Bytes(), []byte("-")) {
-		t.Fatalf("detail DETAIL fallback %q missing:\n%s", "-", out.String())
+	if !strings.Contains(out, "-") {
+		t.Fatalf("detail DETAIL fallback %q missing:\n%s", "-", out)
 	}
 }
 
@@ -159,21 +140,15 @@ func TestDoctorApplyAll(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "apply", "wishlisted-yet-owned", "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("apply: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "doctor", "apply", "wishlisted-yet-owned", "-y")
+	if err != nil {
+		t.Fatalf("apply: %v\n%s", err, out)
 	}
 	if len(gotIDs) != 2 {
 		t.Fatalf("applied ids = %v", gotIDs)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("Applied 2")) {
-		t.Fatalf("output = %s", out.String())
+	if !strings.Contains(out, "Applied 2") {
+		t.Fatalf("output = %s", out)
 	}
 }
 
@@ -193,22 +168,15 @@ func TestDoctorApplyByRef(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "apply", "wishlisted-yet-owned",
-		"11111111-1111-1111-1111-111111111111", "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("apply by ref: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "doctor", "apply", "wishlisted-yet-owned", "11111111-1111-1111-1111-111111111111", "-y")
+	if err != nil {
+		t.Fatalf("apply by ref: %v\n%s", err, out)
 	}
 	if len(gotIDs) != 1 || gotIDs[0] != "11111111-1111-1111-1111-111111111111" {
 		t.Fatalf("applied ids = %v", gotIDs)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("Applied 1")) {
-		t.Fatalf("output = %s", out.String())
+	if !strings.Contains(out, "Applied 1") {
+		t.Fatalf("output = %s", out)
 	}
 }
 
@@ -226,21 +194,15 @@ func TestDoctorApplyNothingFlagged(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "apply", "wishlisted-yet-owned", "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("apply: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "doctor", "apply", "wishlisted-yet-owned", "-y")
+	if err != nil {
+		t.Fatalf("apply: %v\n%s", err, out)
 	}
 	if applyCalled {
 		t.Fatal("apply endpoint should not be called when nothing is flagged")
 	}
-	if !bytes.Contains(out.Bytes(), []byte("Nothing to apply")) {
-		t.Fatalf("output = %s", out.String())
+	if !strings.Contains(out, "Nothing to apply") {
+		t.Fatalf("output = %s", out)
 	}
 }
 
@@ -271,25 +233,17 @@ func TestDoctorIgnoreAndRestore(t *testing.T) {
 
 	ref := "22222222-2222-2222-2222-222222222222"
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "ignore", "orphan-game", ref})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("ignore: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "doctor", "ignore", "orphan-game", ref)
+	if err != nil {
+		t.Fatalf("ignore: %v\n%s", err, out)
 	}
 	if len(ignoreIDs) != 1 || ignoreIDs[0] != ref {
 		t.Fatalf("ignore ids = %v", ignoreIDs)
 	}
 
-	out.Reset()
-	root = newRootCmd()
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "restore", "orphan-game", ref})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("restore: %v\n%s", err, out.String())
+	out, err = runNexctl(t, "", "", "doctor", "restore", "orphan-game", ref)
+	if err != nil {
+		t.Fatalf("restore: %v\n%s", err, out)
 	}
 	if len(restoreIDs) != 1 || restoreIDs[0] != ref {
 		t.Fatalf("restore ids = %v", restoreIDs)
@@ -306,19 +260,13 @@ func TestDoctorIgnoredList(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "ignored", "orphan-game"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("ignored: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "doctor", "ignored", "orphan-game")
+	if err != nil {
+		t.Fatalf("ignored: %v\n%s", err, out)
 	}
 	for _, want := range []string{"u9", "Myst"} {
-		if !bytes.Contains(out.Bytes(), []byte(want)) {
-			t.Fatalf("ignored list missing %q:\n%s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Fatalf("ignored list missing %q:\n%s", want, out)
 		}
 	}
 }
@@ -336,31 +284,23 @@ func TestDoctorIgnoredQuietAndTruncation(t *testing.T) {
 	seedProfile(t, srv.URL)
 
 	// quiet: bare ids only, no truncation notice
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "ignored", "orphan-game", "-q"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("ignored -q: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "doctor", "ignored", "orphan-game", "-q")
+	if err != nil {
+		t.Fatalf("ignored -q: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("u9")) {
-		t.Fatalf("quiet missing id:\n%s", out.String())
+	if !strings.Contains(out, "u9") {
+		t.Fatalf("quiet missing id:\n%s", out)
 	}
-	if bytes.Contains(out.Bytes(), []byte("Showing first")) {
-		t.Fatalf("quiet must not print truncation notice:\n%s", out.String())
+	if strings.Contains(out, "Showing first") {
+		t.Fatalf("quiet must not print truncation notice:\n%s", out)
 	}
 
 	// table: truncation notice shown (total 5 > 1 item)
-	out.Reset()
-	root = newRootCmd()
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"doctor", "ignored", "orphan-game"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("ignored: %v\n%s", err, out.String())
+	out, err = runNexctl(t, "", "", "doctor", "ignored", "orphan-game")
+	if err != nil {
+		t.Fatalf("ignored: %v\n%s", err, out)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("Showing first 1 of 5")) {
-		t.Fatalf("truncation notice missing:\n%s", out.String())
+	if !strings.Contains(out, "Showing first 1 of 5") {
+		t.Fatalf("truncation notice missing:\n%s", out)
 	}
 }

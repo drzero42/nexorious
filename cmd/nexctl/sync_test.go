@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -50,30 +49,23 @@ func TestSyncStatusTable(t *testing.T) {
 	mux.HandleFunc("/api/sync/config", syncConfigsHandler(t))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "status"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync status: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "status")
+	if err != nil {
+		t.Fatalf("sync status: %v\n%s", err, out)
 	}
 
-	got := out.String()
 	// Header row
-	if !strings.Contains(got, "STOREFRONT") || !strings.Contains(got, "CONNECTED") ||
-		!strings.Contains(got, "FREQUENCY") || !strings.Contains(got, "LAST-SYNCED") {
-		t.Errorf("missing header columns: %s", got)
+	if !strings.Contains(out, "STOREFRONT") || !strings.Contains(out, "CONNECTED") ||
+		!strings.Contains(out, "FREQUENCY") || !strings.Contains(out, "LAST-SYNCED") {
+		t.Errorf("missing header columns: %s", out)
 	}
 	// steam row: connected yes, daily, date
-	if !strings.Contains(got, "steam") || !strings.Contains(got, "yes") || !strings.Contains(got, "daily") {
-		t.Errorf("steam row missing or wrong: %s", got)
+	if !strings.Contains(out, "steam") || !strings.Contains(out, "yes") || !strings.Contains(out, "daily") {
+		t.Errorf("steam row missing or wrong: %s", out)
 	}
 	// gog row: connected no, weekly, never (nil last_synced_at)
-	if !strings.Contains(got, "gog") || !strings.Contains(got, "no") || !strings.Contains(got, "never") {
-		t.Errorf("gog row missing 'never': %s", got)
+	if !strings.Contains(out, "gog") || !strings.Contains(out, "no") || !strings.Contains(out, "never") {
+		t.Errorf("gog row missing 'never': %s", out)
 	}
 	// The credentials error and disabled are the last columns, so the others
 	// keep their position; a server that does not send a flag reads as unset.
@@ -82,7 +74,7 @@ func TestSyncStatusTable(t *testing.T) {
 		"steam":      {"steam", "yes", "daily", "2026-06-01T12:00:00Z", "yes", "no"},
 		"gog":        {"gog", "no", "weekly", "never", "no", "yes"},
 	}
-	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		fields := strings.Fields(line)
 		want, ok := wantRows[fields[0]]
 		if !ok {
@@ -100,20 +92,14 @@ func TestSyncStatusQuiet(t *testing.T) {
 	mux.HandleFunc("/api/sync/config", syncConfigsHandler(t))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"-q", "sync", "status"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync status -q: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "-q", "sync", "status")
+	if err != nil {
+		t.Fatalf("sync status -q: %v\n%s", err, out)
 	}
 
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 2 {
-		t.Fatalf("quiet: expected 2 lines, got %d: %q", len(lines), out.String())
+		t.Fatalf("quiet: expected 2 lines, got %d: %q", len(lines), out)
 	}
 	if lines[0] != "steam" || lines[1] != "gog" {
 		t.Errorf("quiet lines = %v", lines)
@@ -127,16 +113,9 @@ func TestResolveStorefrontEmptyConfigs(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "status", "steam"})
-	err := root.Execute()
+	out, err := runNexctl(t, srv.URL, "", "sync", "status", "steam")
 	if err == nil {
-		t.Fatalf("expected error for empty configs, got nil\n%s", out.String())
+		t.Fatalf("expected error for empty configs, got nil\n%s", out)
 	}
 	if !strings.Contains(err.Error(), "no storefronts available") {
 		t.Fatalf("error = %v, want 'no storefronts available'", err)
@@ -160,29 +139,22 @@ func TestSyncStatusStorefront(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "status", "steam"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("sync status steam: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "status", "steam")
+	if err != nil {
+		t.Fatalf("sync status steam: %v\n%s", err, out)
 	}
 
-	got := out.String()
-	if !strings.Contains(got, "steam") {
-		t.Errorf("storefront missing: %s", got)
+	if !strings.Contains(out, "steam") {
+		t.Errorf("storefront missing: %s", out)
 	}
-	if !strings.Contains(got, "yes") {
-		t.Errorf("syncing=yes missing: %s", got)
+	if !strings.Contains(out, "yes") {
+		t.Errorf("syncing=yes missing: %s", out)
 	}
-	if !strings.Contains(got, jobID) {
-		t.Errorf("active job id %q missing: %s", jobID, got)
+	if !strings.Contains(out, jobID) {
+		t.Errorf("active job id %q missing: %s", jobID, out)
 	}
-	if !strings.Contains(got, "314") {
-		t.Errorf("external game count missing: %s", got)
+	if !strings.Contains(out, "314") {
+		t.Errorf("external game count missing: %s", out)
 	}
 }
 
@@ -191,16 +163,9 @@ func TestSyncStatusUnknownStorefront(t *testing.T) {
 	mux.HandleFunc("/api/sync/config", syncConfigsHandler(t))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "status", "bogus"})
-	err := root.Execute()
+	out, err := runNexctl(t, srv.URL, "", "sync", "status", "bogus")
 	if err == nil {
-		t.Fatalf("expected error for unknown storefront, got nil\n%s", out.String())
+		t.Fatalf("expected error for unknown storefront, got nil\n%s", out)
 	}
 	if !strings.Contains(err.Error(), "unknown storefront") {
 		t.Errorf("error should mention 'unknown storefront': %v", err)

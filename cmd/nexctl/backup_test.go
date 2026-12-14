@@ -13,21 +13,6 @@ import (
 	"time"
 )
 
-// runBackup drives newRootCmd with the given args, pre-seeded against srvURL.
-// Returns stdout+stderr combined and any execution error.
-func runBackup(t *testing.T, srvURL string, args ...string) (string, error) {
-	t.Helper()
-	seedProfile(t, srvURL)
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
-}
-
 // sampleBackups returns a standard list payload for reuse across tests.
 func sampleBackupsPayload() map[string]any {
 	return map[string]any{
@@ -58,7 +43,7 @@ func TestBackupListTable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "list")
+	out, err := runNexctl(t, srv.URL, "", "backup", "list")
 	if err != nil {
 		t.Fatalf("backup list: %v\n%s", err, out)
 	}
@@ -81,7 +66,7 @@ func TestBackupListQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "list", "-q")
+	out, err := runNexctl(t, srv.URL, "", "backup", "list", "-q")
 	if err != nil {
 		t.Fatalf("backup list -q: %v\n%s", err, out)
 	}
@@ -99,7 +84,7 @@ func TestBackupListEmpty(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "list")
+	out, err := runNexctl(t, srv.URL, "", "backup", "list")
 	if err != nil {
 		t.Fatalf("backup list empty: %v\n%s", err, out)
 	}
@@ -121,7 +106,7 @@ func TestBackupCreate(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "create")
+	out, err := runNexctl(t, srv.URL, "", "backup", "create")
 	if err != nil {
 		t.Fatalf("backup create: %v\n%s", err, out)
 	}
@@ -143,7 +128,7 @@ func TestBackupCreateQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "create", "-q")
+	out, err := runNexctl(t, srv.URL, "", "backup", "create", "-q")
 	if err != nil {
 		t.Fatalf("backup create -q: %v\n%s", err, out)
 	}
@@ -165,7 +150,7 @@ func TestBackupRmConfirmed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "rm", "bk-1", "-y")
+	out, err := runNexctl(t, srv.URL, "", "backup", "rm", "bk-1", "-y")
 	if err != nil {
 		t.Fatalf("backup rm -y: %v\n%s", err, out)
 	}
@@ -187,7 +172,7 @@ func TestBackupRmAborted(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "rm", "bk-1")
+	out, err := runNexctl(t, srv.URL, "", "backup", "rm", "bk-1")
 	if err != nil {
 		t.Fatalf("backup rm (no -y): %v\n%s", err, out)
 	}
@@ -212,7 +197,7 @@ func TestBackupDownloadToFile(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	destPath := filepath.Join(t.TempDir(), "out.tar.gz")
-	out, err := runBackup(t, srv.URL, "backup", "download", "bk-1", "--out", destPath)
+	out, err := runNexctl(t, srv.URL, "", "backup", "download", "bk-1", "--out", destPath)
 	if err != nil {
 		t.Fatalf("backup download --out: %v\n%s", err, out)
 	}
@@ -237,7 +222,7 @@ func TestBackupDownloadToStdout(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "download", "bk-2", "--out", "-")
+	out, err := runNexctl(t, srv.URL, "", "backup", "download", "bk-2", "--out", "-")
 	if err != nil {
 		t.Fatalf("backup download --out -: %v\n%s", err, out)
 	}
@@ -262,7 +247,7 @@ func TestBackupDownloadDefaultFilename(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(prev) })
 
-	out, err := runBackup(t, srv.URL, "backup", "download", "bk-3")
+	out, err := runNexctl(t, srv.URL, "", "backup", "download", "bk-3")
 	if err != nil {
 		t.Fatalf("backup download default: %v\n%s", err, out)
 	}
@@ -299,7 +284,7 @@ func TestBackupDownloadLatest(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "download", "--latest", "--out", "-")
+	out, err := runNexctl(t, srv.URL, "", "backup", "download", "--latest", "--out", "-")
 	if err != nil {
 		t.Fatalf("backup download --latest: %v\n%s", err, out)
 	}
@@ -313,7 +298,7 @@ func TestBackupDownloadBothIDAndLatestErrors(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runBackup(t, srv.URL, "backup", "download", "bk-1", "--latest")
+	_, err := runNexctl(t, srv.URL, "", "backup", "download", "bk-1", "--latest")
 	if err == nil {
 		t.Fatal("expected error when both id and --latest are given")
 	}
@@ -327,7 +312,7 @@ func TestBackupDownloadNeitherIDNorLatestErrors(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runBackup(t, srv.URL, "backup", "download")
+	_, err := runNexctl(t, srv.URL, "", "backup", "download")
 	if err == nil {
 		t.Fatal("expected error when neither id nor --latest given")
 	}
@@ -344,7 +329,7 @@ func TestBackupDownloadLatestNoBackups(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runBackup(t, srv.URL, "backup", "download", "--latest")
+	_, err := runNexctl(t, srv.URL, "", "backup", "download", "--latest")
 	if err == nil {
 		t.Fatal("expected error when no backups exist")
 	}
@@ -374,7 +359,7 @@ func TestBackupRestoreByIDConfirmed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "restore", "bk-1", "-y")
+	out, err := runNexctl(t, srv.URL, "", "backup", "restore", "bk-1", "-y")
 	if err != nil {
 		t.Fatalf("backup restore -y: %v\n%s", err, out)
 	}
@@ -392,7 +377,7 @@ func TestBackupRestoreBothIDAndFileErrors(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "backup.tar.gz", "data")
-	_, err := runBackup(t, srv.URL, "backup", "restore", "bk-1", "--file", file, "-y")
+	_, err := runNexctl(t, srv.URL, "", "backup", "restore", "bk-1", "--file", file, "-y")
 	if err == nil {
 		t.Fatal("expected error when both id and --file are given")
 	}
@@ -406,7 +391,7 @@ func TestBackupRestoreNeitherIDNorFileErrors(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runBackup(t, srv.URL, "backup", "restore", "-y")
+	_, err := runNexctl(t, srv.URL, "", "backup", "restore", "-y")
 	if err == nil {
 		t.Fatal("expected error when neither id nor --file given")
 	}
@@ -433,7 +418,7 @@ func TestBackupRestoreUpload(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "backup.tar.gz", archiveContent)
-	out, err := runBackup(t, srv.URL, "backup", "restore", "--file", file, "-y")
+	out, err := runNexctl(t, srv.URL, "", "backup", "restore", "--file", file, "-y")
 	if err != nil {
 		t.Fatalf("backup restore --file: %v\n%s", err, out)
 	}
@@ -463,7 +448,7 @@ func TestBackupScheduleShow(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "schedule")
+	out, err := runNexctl(t, srv.URL, "", "backup", "schedule")
 	if err != nil {
 		t.Fatalf("backup schedule: %v\n%s", err, out)
 	}
@@ -490,7 +475,7 @@ func TestBackupScheduleShowJSON(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "schedule", "--json")
+	out, err := runNexctl(t, srv.URL, "", "backup", "schedule", "--json")
 	if err != nil {
 		t.Fatalf("backup schedule --json: %v\n%s", err, out)
 	}
@@ -534,7 +519,7 @@ func TestBackupScheduleSetFrequency(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "schedule", "set", "--frequency", "weekly")
+	out, err := runNexctl(t, srv.URL, "", "backup", "schedule", "set", "--frequency", "weekly")
 	if err != nil {
 		t.Fatalf("backup schedule set --frequency: %v\n%s", err, out)
 	}
@@ -582,7 +567,7 @@ func TestBackupScheduleSetRetention(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "schedule", "set",
+	out, err := runNexctl(t, srv.URL, "", "backup", "schedule", "set",
 		"--retention-mode", "days", "--retention-value", "14")
 	if err != nil {
 		t.Fatalf("backup schedule set retention: %v\n%s", err, out)
@@ -622,7 +607,7 @@ func TestBackupScheduleSetJSON(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "schedule", "set", "--frequency", "daily", "--json")
+	out, err := runNexctl(t, srv.URL, "", "backup", "schedule", "set", "--frequency", "daily", "--json")
 	if err != nil {
 		t.Fatalf("backup schedule set --json: %v\n%s", err, out)
 	}
@@ -645,7 +630,7 @@ func TestBackupRestoreByIDAborted(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runBackup(t, srv.URL, "backup", "restore", "bk-1")
+	out, err := runNexctl(t, srv.URL, "", "backup", "restore", "bk-1")
 	if err != nil {
 		t.Fatalf("backup restore (no -y): %v\n%s", err, out)
 	}
@@ -668,7 +653,7 @@ func TestBackupRestoreFileAborted(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := writeTempFile(t, "backup.tar.gz", "data")
-	out, err := runBackup(t, srv.URL, "backup", "restore", "--file", file)
+	out, err := runNexctl(t, srv.URL, "", "backup", "restore", "--file", file)
 	if err != nil {
 		t.Fatalf("backup restore --file (no -y): %v\n%s", err, out)
 	}
@@ -710,7 +695,7 @@ func TestBackupScheduleSetOnlyChangedFlag(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runBackup(t, srv.URL, "backup", "schedule", "set", "--frequency", "daily")
+	_, err := runNexctl(t, srv.URL, "", "backup", "schedule", "set", "--frequency", "daily")
 	if err != nil {
 		t.Fatalf("backup schedule set: %v", err)
 	}
@@ -723,7 +708,7 @@ func TestBackupScheduleSetOnlyChangedFlag(t *testing.T) {
 	}
 }
 
-// runBackupSplit is runBackup with stdout and stderr kept apart, for the
+// runBackupSplit is runNexctl with stdout and stderr kept apart, for the
 // cases where stdout must carry nothing but the archive, id or JSON.
 func runBackupSplit(t *testing.T, srvURL string, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
@@ -763,7 +748,7 @@ func TestBackupCreateDownloadToFile(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dest := filepath.Join(t.TempDir(), "x.tar.gz")
-	out, err := runBackup(t, srv.URL, "backup", "create", "--download", "--out", dest)
+	out, err := runNexctl(t, srv.URL, "", "backup", "create", "--download", "--out", dest)
 	if err != nil {
 		t.Fatalf("backup create --download: %v\n%s", err, out)
 	}
@@ -830,7 +815,7 @@ func TestBackupCreateFlagErrorsCreateNothing(t *testing.T) {
 			srv := httptest.NewServer(createAndDownloadMux(t, "bk-x", "archive", &created))
 			t.Cleanup(srv.Close)
 
-			out, err := runBackup(t, srv.URL, args...)
+			out, err := runNexctl(t, srv.URL, "", args...)
 			if err == nil {
 				t.Fatalf("want an error, got none\n%s", out)
 			}
@@ -855,7 +840,7 @@ func TestBackupCreateDownloadFailureNamesBackup(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	dest := filepath.Join(t.TempDir(), "x.tar.gz")
-	out, err := runBackup(t, srv.URL, "backup", "create", "--download", "--out", dest)
+	out, err := runNexctl(t, srv.URL, "", "backup", "create", "--download", "--out", dest)
 	if err == nil {
 		t.Fatalf("want an error, got none\n%s", out)
 	}

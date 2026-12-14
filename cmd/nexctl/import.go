@@ -76,11 +76,11 @@ func newImportSourcesCmd() *cobra.Command {
 		Short: "List available import sources",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			sources, err := cliclient.New(p.URL).ListImportSources(cmd.Context(), p.Key)
+			sources, err := c.ListImportSources(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list import sources failed: %w", err)
 			}
@@ -117,7 +117,7 @@ func newImportNexoriousCmd() *cobra.Command {
 		Short: "Import a Nexorious JSON export file",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -125,7 +125,7 @@ func newImportNexoriousCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			res, err := cliclient.New(p.URL).ImportNexorious(cmd.Context(), p.Key, filename, data)
+			res, err := c.ImportNexorious(cmd.Context(), p.Key, filename, data)
 			if err != nil {
 				return fmt.Errorf("import failed: %w", err)
 			}
@@ -140,11 +140,10 @@ func newImportRunCmd() *cobra.Command {
 		Short: "Import a file using a registered import source",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			slug, err := resolveImportSource(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err

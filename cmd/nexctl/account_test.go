@@ -1,10 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/clicfg"
@@ -36,13 +36,9 @@ func TestAccountLoginWritesConfig(t *testing.T) {
 	t.Setenv("NEXORIOUS_PASSWORD", "pw")
 	srv := accountTestServer(t)
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"account", "login", "--url", srv.URL, "--username", "alice"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("login: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "account", "login", "--url", srv.URL, "--username", "alice")
+	if err != nil {
+		t.Fatalf("login: %v\n%s", err, out)
 	}
 
 	cfg, _ := clicfg.Load()
@@ -61,16 +57,12 @@ func TestAccountWhoami(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"account", "whoami"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("whoami: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "account", "whoami")
+	if err != nil {
+		t.Fatalf("whoami: %v\n%s", err, out)
 	}
-	if got := out.String(); got == "" || !bytes.Contains([]byte(got), []byte("alice")) {
-		t.Fatalf("whoami output = %q", got)
+	if !strings.Contains(out, "alice") {
+		t.Fatalf("whoami output = %q", out)
 	}
 }
 
@@ -81,13 +73,9 @@ func TestTopLevelLoginAlias(t *testing.T) {
 	t.Setenv("NEXORIOUS_PASSWORD", "pw")
 	srv := accountTestServer(t)
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"login", "--url", srv.URL, "--username", "alice"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("top-level login: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "login", "--url", srv.URL, "--username", "alice")
+	if err != nil {
+		t.Fatalf("top-level login: %v\n%s", err, out)
 	}
 	cfg, _ := clicfg.Load()
 	if p, ok := cfg.CurrentProfile(); !ok || p.Key != "nxr_minted" {
@@ -138,19 +126,15 @@ func TestAccountLoginScope(t *testing.T) {
 			var calls int
 			srv := loginScopeServer(t, &gotScope, &calls)
 
-			root := newRootCmd()
-			var out bytes.Buffer
-			root.SetOut(&out)
-			root.SetErr(&out)
-			root.SetArgs(append([]string{"account", "login", "--url", srv.URL, "--username", "alice"}, tc.args...))
-			if err := root.Execute(); err != nil {
-				t.Fatalf("login: %v\n%s", err, out.String())
+			out, err := runNexctl(t, "", "", append([]string{"account", "login", "--url", srv.URL, "--username", "alice"}, tc.args...)...)
+			if err != nil {
+				t.Fatalf("login: %v\n%s", err, out)
 			}
 			if gotScope != tc.want {
 				t.Errorf("minted scope = %q, want %q", gotScope, tc.want)
 			}
-			if !bytes.Contains(out.Bytes(), []byte(tc.want+"-scoped")) {
-				t.Errorf("output does not name the %s scope: %q", tc.want, out.String())
+			if !strings.Contains(out, tc.want+"-scoped") {
+				t.Errorf("output does not name the %s scope: %q", tc.want, out)
 			}
 		})
 	}
@@ -163,12 +147,8 @@ func TestAccountLoginRejectsUnknownScope(t *testing.T) {
 	var calls int
 	srv := loginScopeServer(t, &gotScope, &calls)
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"account", "login", "--url", srv.URL, "--username", "alice", "--scope", "admin"})
-	if err := root.Execute(); err == nil {
+	_, err := runNexctl(t, "", "", "account", "login", "--url", srv.URL, "--username", "alice", "--scope", "admin")
+	if err == nil {
 		t.Fatal("login --scope admin succeeded, want an error")
 	}
 	if calls != 0 {
@@ -193,13 +173,9 @@ func TestAccountLoginLogoutWithProfileKeepsCurrent(t *testing.T) {
 		{"--profile", "agent", "account", "login", "--url", srv.URL, "--username", "alice", "--scope", "read"},
 		{"--profile", "agent", "account", "logout"},
 	} {
-		root := newRootCmd()
-		var out bytes.Buffer
-		root.SetOut(&out)
-		root.SetErr(&out)
-		root.SetArgs(args)
-		if err := root.Execute(); err != nil {
-			t.Fatalf("%v: %v\n%s", args, err, out.String())
+		out, err := runNexctl(t, "", "", args...)
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
 		}
 		cfg, _ := clicfg.Load()
 		if cfg.CurrentName() != "default" {
@@ -217,13 +193,9 @@ func TestAccountLoginFirstProfileBecomesCurrent(t *testing.T) {
 	t.Setenv("NEXORIOUS_PASSWORD", "pw")
 	srv := accountTestServer(t)
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"--profile", "work", "account", "login", "--url", srv.URL, "--username", "alice"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("login: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "--profile", "work", "account", "login", "--url", srv.URL, "--username", "alice")
+	if err != nil {
+		t.Fatalf("login: %v\n%s", err, out)
 	}
 	cfg, _ := clicfg.Load()
 	if cfg.CurrentName() != "work" {

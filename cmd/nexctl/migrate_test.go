@@ -20,7 +20,7 @@ func TestMigrateAlreadyReady(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "migrate", "--url", srv.URL)
+	out, err := runNexctl(t, "", "", "migrate", "--url", srv.URL)
 	if err != nil {
 		t.Fatalf("migrate: %v\n%s", err, out)
 	}
@@ -53,7 +53,7 @@ func TestMigrateRunsAndWaits(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "migrate", "--url", srv.URL)
+	out, err := runNexctl(t, "", "", "migrate", "--url", srv.URL)
 	if err != nil {
 		t.Fatalf("migrate: %v\n%s", err, out)
 	}
@@ -77,7 +77,7 @@ func TestMigrateNamesUnsupportedPostgresVersion(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "migrate", "--url", srv.URL)
+	out, err := runNexctl(t, "", "", "migrate", "--url", srv.URL)
 	if err == nil || !strings.Contains(err.Error(), "PostgreSQL 14.25") {
 		t.Fatalf("migrate: err = %v, want one naming PostgreSQL 14.25\n%s", err, out)
 	}
@@ -92,7 +92,7 @@ func TestMigrateStatus(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "migrate", "status", "--url", srv.URL)
+	out, err := runNexctl(t, "", "", "migrate", "status", "--url", srv.URL)
 	if err != nil {
 		t.Fatalf("migrate status: %v\n%s", err, out)
 	}

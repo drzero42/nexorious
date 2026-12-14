@@ -5,7 +5,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
 
@@ -28,11 +27,11 @@ func newConfigGetCmd() *cobra.Command {
 		Short: "Show user settings",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			s, err := cliclient.New(p.URL).GetSettings(cmd.Context(), p.Key)
+			s, err := c.GetSettings(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("get config: %w", err)
 			}
@@ -52,11 +51,11 @@ func newConfigSetCmd() *cobra.Command {
 		Short: "Update user settings",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			s, err := cliclient.New(p.URL).UpdateSettings(cmd.Context(), p.Key, dealRegion)
+			s, err := c.UpdateSettings(cmd.Context(), p.Key, dealRegion)
 			if err != nil {
 				return fmt.Errorf("set config: %w", err)
 			}

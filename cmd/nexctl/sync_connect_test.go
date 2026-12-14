@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -44,19 +43,13 @@ func TestSyncConnectSteam(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader("")) // non-TTY: no prompting
-	root.SetArgs([]string{"sync", "connect", "steam", "--steam-id", "76561198000000001", "--api-key", "DEADBEEF"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("connect: %v\n%s", err, out.String())
+	// non-TTY: no prompting
+	out, err := runNexctl(t, srv.URL, "", "sync", "connect", "steam", "--steam-id", "76561198000000001", "--api-key", "DEADBEEF")
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "bob") {
-		t.Fatalf("output = %q, want it to mention the username", out.String())
+	if !strings.Contains(out, "bob") {
+		t.Fatalf("output = %q, want it to mention the username", out)
 	}
 }
 
@@ -73,19 +66,12 @@ func TestSyncConnectPSN(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "connect", "playstation-store", "--npsso", "tok-123"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("connect psn: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "connect", "playstation-store", "--npsso", "tok-123")
+	if err != nil {
+		t.Fatalf("connect psn: %v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "psnuser") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out, "psnuser") {
+		t.Fatalf("output = %q", out)
 	}
 }
 
@@ -117,23 +103,15 @@ func TestSyncConnectSteamInvalid(t *testing.T) {
 			})
 			srv := httptest.NewServer(mux)
 			t.Cleanup(srv.Close)
-			seedProfile(t, srv.URL)
-
-			root := newRootCmd()
-			var out bytes.Buffer
-			root.SetOut(&out)
-			root.SetErr(&out)
-			root.SetIn(strings.NewReader(""))
-			root.SetArgs([]string{"sync", "connect", "steam", "--steam-id", "76561198000000001", "--api-key", "BADKEY"})
-			err := root.Execute()
+			out, err := runNexctl(t, srv.URL, "", "sync", "connect", "steam", "--steam-id", "76561198000000001", "--api-key", "BADKEY")
 			if err == nil {
-				t.Fatalf("expected an error, got nil\n%s", out.String())
+				t.Fatalf("expected an error, got nil\n%s", out)
 			}
 			if !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("error = %v, want it to contain %q", err, tc.wantErr)
 			}
-			if strings.Contains(out.String(), "connected") {
-				t.Fatalf("must not print success on rejection: %q", out.String())
+			if strings.Contains(out, "connected") {
+				t.Fatalf("must not print success on rejection: %q", out)
 			}
 		})
 	}
@@ -144,17 +122,10 @@ func TestSyncConnectMissingFlagOffTTY(t *testing.T) {
 	serveSyncConfigs(mux, "steam")
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader("")) // non-TTY: must error, not hang
-	root.SetArgs([]string{"sync", "connect", "steam", "--steam-id", "76561198000000001"})
-	err := root.Execute()
+	// non-TTY: must error, not hang
+	out, err := runNexctl(t, srv.URL, "", "sync", "connect", "steam", "--steam-id", "76561198000000001")
 	if err == nil {
-		t.Fatalf("expected error for missing --api-key, got nil\n%s", out.String())
+		t.Fatalf("expected error for missing --api-key, got nil\n%s", out)
 	}
 	if !strings.Contains(err.Error(), "--api-key") {
 		t.Fatalf("error = %v, want it to mention --api-key", err)
@@ -174,21 +145,15 @@ func TestSyncDisconnect(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"sync", "disconnect", "steam", "-y"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("disconnect: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "disconnect", "steam", "-y")
+	if err != nil {
+		t.Fatalf("disconnect: %v\n%s", err, out)
 	}
 	if !deleted {
 		t.Fatal("DELETE not received")
 	}
-	if !strings.Contains(out.String(), "disconnected steam") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out, "disconnected steam") {
+		t.Fatalf("output = %q", out)
 	}
 }
 
@@ -202,22 +167,16 @@ func TestSyncDisconnectAbortsWithoutYes(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader("")) // non-TTY, no -y: must abort
-	root.SetArgs([]string{"sync", "disconnect", "steam"})
-	if err := root.Execute(); err != nil {
+	// non-TTY, no -y: must abort
+	out, err := runNexctl(t, srv.URL, "", "sync", "disconnect", "steam")
+	if err != nil {
 		t.Fatalf("disconnect abort: unexpected error %v", err)
 	}
 	if deleted {
 		t.Fatal("DELETE must not be sent when not confirmed")
 	}
-	if !strings.Contains(out.String(), "Aborted.") {
-		t.Fatalf("output = %q, want Aborted.", out.String())
+	if !strings.Contains(out, "Aborted.") {
+		t.Fatalf("output = %q, want Aborted.", out)
 	}
 }
 
@@ -240,20 +199,12 @@ func TestSyncConnectAmazonGamesFinish(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "connect", "amazon-games", "--attempt-id", "att-1",
-		"--redirect-url", "https://www.amazon.com/?openid.oa2.authorization_code=AN1"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("connect: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "connect", "amazon-games", "--attempt-id", "att-1", "--redirect-url", "https://www.amazon.com/?openid.oa2.authorization_code=AN1")
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "connected amazon-games as Ama") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out, "connected amazon-games as Ama") {
+		t.Fatalf("output = %q", out)
 	}
 }
 
@@ -273,23 +224,16 @@ func TestSyncConnectAmazonGamesStartOffTTY(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "connect", "amazon-games"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("connect: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "sync", "connect", "amazon-games")
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
 	}
 	if !started {
 		t.Fatal("sign-in not started")
 	}
 	for _, want := range []string{"https://amazon.com/ap/signin?x=9", "--attempt-id att-9"} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("output = %q, want it to contain %q", out.String(), want)
+		if !strings.Contains(out, want) {
+			t.Errorf("output = %q, want it to contain %q", out, want)
 		}
 	}
 }
@@ -314,17 +258,12 @@ func TestSyncConnectAmazonGamesStartKeepsProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"--profile", "home", "sync", "connect", "amazon-games"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("connect: %v\n%s", err, out.String())
+	out, err := runNexctl(t, "", "", "--profile", "home", "sync", "connect", "amazon-games")
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
 	}
-	if !strings.Contains(out.String(), "nexctl --profile 'home' sync connect amazon-games --attempt-id att-9") {
-		t.Errorf("output = %q, want the finish command to name the profile", out.String())
+	if !strings.Contains(out, "nexctl --profile 'home' sync connect amazon-games --attempt-id att-9") {
+		t.Errorf("output = %q, want the finish command to name the profile", out)
 	}
 }
 
@@ -336,15 +275,7 @@ func TestSyncConnectAmazonGamesRedirectWithoutAttempt(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(""))
-	root.SetArgs([]string{"sync", "connect", "amazon-games", "--redirect-url", "https://www.amazon.com/?x=1"})
-	err := root.Execute()
+	_, err := runNexctl(t, srv.URL, "", "sync", "connect", "amazon-games", "--redirect-url", "https://www.amazon.com/?x=1")
 	if err == nil || !strings.Contains(err.Error(), "--attempt-id") {
 		t.Fatalf("err = %v, want it to ask for --attempt-id", err)
 	}

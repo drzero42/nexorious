@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -38,16 +37,10 @@ func TestGameAddByQuery(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
 	// The query is forwarded verbatim; the backend performs the ID inference.
-	root.SetArgs([]string{"game", "add", "igdb:2131", "--status", "in_progress"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("add: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "add", "igdb:2131", "--status", "in_progress")
+	if err != nil {
+		t.Fatalf("add: %v\n%s", err, out)
 	}
 	if !imported || !created {
 		t.Fatalf("imported=%v created=%v", imported, created)
@@ -69,15 +62,8 @@ func TestGameAddAmbiguousSuggestsIDForm(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
 	// Non-interactive: an ambiguous search must error and point at igdb:<id>.
-	root.SetArgs([]string{"game", "add", "doom"})
-	err := root.Execute()
+	_, err := runNexctl(t, srv.URL, "", "game", "add", "doom")
 	if err == nil {
 		t.Fatal("expected ambiguity error for multiple matches")
 	}
@@ -87,13 +73,8 @@ func TestGameAddAmbiguousSuggestsIDForm(t *testing.T) {
 }
 
 func TestGameAddWishlistPlatformConflict(t *testing.T) {
-	seedProfile(t, "http://unused")
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "add", "anything", "--wishlist", "--platform", "pc_windows"})
-	if err := root.Execute(); err == nil {
+	_, err := runNexctl(t, "http://unused", "", "game", "add", "anything", "--wishlist", "--platform", "pc_windows")
+	if err == nil {
 		t.Fatal("expected --wishlist/--platform conflict error")
 	}
 }

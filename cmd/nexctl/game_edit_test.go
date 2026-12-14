@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -34,15 +33,9 @@ func TestGameEditStatusAndTags(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "edit", id, "--status", "completed", "--tag", "Favourite", "--untag", "RPG"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("edit: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "edit", id, "--status", "completed", "--tag", "Favourite", "--untag", "RPG")
+	if err != nil {
+		t.Fatalf("edit: %v\n%s", err, out)
 	}
 	if gotStatus != "completed" {
 		t.Fatalf("status = %q", gotStatus)
@@ -72,15 +65,9 @@ func TestGameEditFilterSingleConfirms(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(bytes.NewReader(nil)) // non-TTY, declines confirm
-	root.SetArgs([]string{"game", "edit", "--filter", "--filter-status", "completed", "--status", "in_progress"})
-	if err := root.Execute(); err == nil {
+	// non-TTY, declines confirm
+	_, err := runNexctl(t, srv.URL, "", "game", "edit", "--filter", "--filter-status", "completed", "--status", "in_progress")
+	if err == nil {
 		t.Fatal("expected --filter edit to require confirmation and abort")
 	}
 	if mutated {

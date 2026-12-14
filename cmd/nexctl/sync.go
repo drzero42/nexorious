@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -75,11 +74,10 @@ Flag reference by storefront:
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -185,11 +183,10 @@ func newSyncDisconnectCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -222,11 +219,10 @@ func newSyncStatusCmd() *cobra.Command {
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			if len(args) == 0 {
 				configs, err := c.ListSyncConfigs(cmd.Context(), p.Key)
@@ -299,11 +295,10 @@ func newSyncConfigCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -356,11 +351,10 @@ func newSyncRunCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -385,11 +379,10 @@ func newSyncResetCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -422,73 +415,58 @@ func newSyncResetCmd() *cobra.Command {
 // a numbered picker. With onlyThisEdition the choices are editions, else
 // entries; each line tells them apart by id, storefront id and platforms.
 func resolveExternalRef(cmd *cobra.Command, c *cliclient.Client, key, sf, ref string, onlyThisEdition bool) (clientops.ExternalTarget, error) {
-	target, cands, err := clientops.ResolveExternalDecision(cmd.Context(), c, key, sf, ref, onlyThisEdition)
-	if err != nil || cands == nil {
+	target, found, err := clientops.ResolveExternalDecision(cmd.Context(), c, key, sf, ref, onlyThisEdition)
+	if err != nil || found == nil {
 		return target, err
 	}
-	choices := externalChoices(cands)
-	if interactive(cmd) {
-		return pickExternalChoice(cmd, choices)
-	}
-	what := "external games"
+	noun := "external games"
 	if onlyThisEdition {
-		what = "editions"
+		noun = "editions"
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%q matches %d %s; re-run with an id:", ref, len(choices), what)
-	for _, ch := range choices {
-		fmt.Fprintf(&b, "\n  %s", ch.line)
+	line := func(m *externalMatch) string { return m.line }
+	m, err := chooseMatch(cmd, ref, externalMatches(found), matchText[externalMatch]{
+		none:   "no external game matching %q",
+		noun:   noun,
+		rerun:  "an id",
+		listed: line,
+		picked: line,
+		prompt: "Select",
+	})
+	if err != nil {
+		return clientops.ExternalTarget{}, err
 	}
-	return clientops.ExternalTarget{}, fmt.Errorf("%s", b.String())
+	return m.target, nil
 }
 
-// externalChoice is one line of a choice between entries or editions.
-type externalChoice struct {
+// externalMatch is one line of a choice between entries or editions.
+type externalMatch struct {
 	target clientops.ExternalTarget
 	line   string
 }
 
-// externalChoices formats the candidates of an ambiguous ref: a line has the
-// id, the storefront's id, the platforms and the title (with the IGDB title).
-func externalChoices(cands []clientops.ExternalCandidate) []externalChoice {
-	out := make([]externalChoice, len(cands))
-	for i, cand := range cands {
+// externalMatches formats the matches of an ambiguous ref: a line has the id,
+// the storefront's id, the platforms and the title (with the IGDB title).
+func externalMatches(found []clientops.ExternalCandidate) []externalMatch {
+	out := make([]externalMatch, len(found))
+	for i, cand := range found {
 		title := cand.Game.Title
 		if cand.Game.IgdbTitle != nil {
 			title += " -> " + *cand.Game.IgdbTitle
 		}
-		out[i] = externalChoice{
+		out[i] = externalMatch{
 			target: clientops.ExternalTarget{ID: cand.ID, Title: cand.Game.Title},
-			line:   externalChoiceLine(cand.ID, cand.ExternalID, cand.Platforms, title),
+			line:   externalMatchLine(cand.ID, cand.ExternalID, cand.Platforms, title),
 		}
 	}
 	return out
 }
 
-func externalChoiceLine(id, externalID string, platforms []string, title string) string {
+func externalMatchLine(id, externalID string, platforms []string, title string) string {
 	plats := strings.Join(platforms, ",")
 	if plats == "" {
 		plats = "-"
 	}
 	return fmt.Sprintf("%s  %s  %s  %s", id, externalID, plats, title)
-}
-
-func pickExternalChoice(cmd *cobra.Command, choices []externalChoice) (clientops.ExternalTarget, error) {
-	out := cmd.OutOrStdout()
-	for i, ch := range choices {
-		fmt.Fprintf(out, "%2d) %s\n", i+1, ch.line)
-	}
-	fmt.Fprint(out, "Select [1]: ")
-	line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n') //nolint:errcheck // empty/EOF -> default selection
-	choice := strings.TrimSpace(line)
-	if choice == "" {
-		return choices[0].target, nil
-	}
-	n, err := strconv.Atoi(choice)
-	if err != nil || n < 1 || n > len(choices) {
-		return clientops.ExternalTarget{}, fmt.Errorf("invalid selection %q", choice)
-	}
-	return choices[n-1].target, nil
 }
 
 func newSyncResolveCmd() *cobra.Command {
@@ -512,11 +490,10 @@ puts them together again.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -565,11 +542,10 @@ the editions to choose from (id, storefront id, platforms).`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -610,11 +586,10 @@ func newSyncRetryCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -638,11 +613,10 @@ func newSyncReviewCmd() *cobra.Command {
 				return fmt.Errorf("review is interactive; use 'sync resolve'/'sync skip' off a terminal")
 			}
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -651,81 +625,30 @@ func newSyncReviewCmd() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("list external games failed: %w", err)
 			}
-			var pending []cliclient.ExternalGame
+			var pending []reviewItem
 			for _, eg := range all {
 				if eg.SyncStatus == "needs_review" {
-					pending = append(pending, eg)
+					it := reviewItem{id: eg.ID, title: eg.Title}
+					if eg.StoreURL != nil {
+						it.detail = *eg.StoreURL
+					}
+					pending = append(pending, it)
 				}
 			}
 			if len(pending) == 0 {
 				fmt.Fprintln(out, "Nothing to review.")
 				return nil
 			}
-			in := bufio.NewReader(cmd.InOrStdin())
-			for i := range pending {
-				eg := &pending[i]
-				fmt.Fprintf(out, "\n%s\n", eg.Title)
-				if eg.StoreURL != nil {
-					fmt.Fprintf(out, "  %s\n", *eg.StoreURL)
-				}
-				fmt.Fprint(out, "[s]earch IGDB / s[k]ip / [n]ext / [q]uit: ")
-				line, err := in.ReadString('\n')
-				if err != nil {
-					// EOF or closed stdin: stop reviewing
-					break
-				}
-				switch strings.TrimSpace(line) {
-				case "s":
-					results, err := c.SearchIGDB(cmd.Context(), p.Key, eg.Title, 10)
-					if err != nil {
-						fmt.Fprintf(out, "search failed: %v\n", err)
-						continue
-					}
-					if len(results.Games) == 0 {
-						fmt.Fprintln(out, "No results found.")
-						continue
-					}
-					for j, cand := range results.Games {
-						fmt.Fprintf(out, "  %2d) %s (%s)\n", j+1, cand.Title, cand.ReleaseDate)
-					}
-					fmt.Fprint(out, "Select [1]: ")
-					selLine, err := in.ReadString('\n')
-					if err != nil {
-						// EOF/closed stdin mid-selection: stop reviewing, same as
-						// the outer-loop EOF (an unlabeled break here would only
-						// exit the switch and silently advance to the next item).
-						return nil
-					}
-					selStr := strings.TrimSpace(selLine)
-					sel := 1
-					if selStr != "" {
-						n, parseErr := strconv.Atoi(selStr)
-						if parseErr != nil || n < 1 || n > len(results.Games) {
-							fmt.Fprintf(out, "invalid selection %q\n", selStr)
-							continue
-						}
-						sel = n
-					}
-					chosen := results.Games[sel-1]
-					if rematchErr := c.RematchExternalGame(cmd.Context(), p.Key, eg.ID, chosen.IgdbID, "", false); rematchErr != nil {
-						fmt.Fprintf(out, "rematch error: %v%s\n", rematchErr, rematchErrHint(rematchErr))
-						continue
-					}
-					fmt.Fprintf(out, "resolved %s -> igdb %d\n", eg.Title, chosen.IgdbID)
-				case "k":
-					if skipErr := c.SkipExternalGame(cmd.Context(), p.Key, eg.ID, false); skipErr != nil {
-						fmt.Fprintf(out, "skip error: %v\n", skipErr)
-						continue
-					}
-					fmt.Fprintf(out, "skipped %s\n", eg.Title)
-				case "n":
-					continue
-				case "q":
-					return nil
-				default:
-					fmt.Fprintln(out, "Unknown choice; skipping to next.")
-				}
-			}
+			ctx := cmd.Context()
+			review{
+				search: searchIGDB(ctx, c, p.Key),
+				match: func(it *reviewItem, igdbID int) error {
+					return c.RematchExternalGame(ctx, p.Key, it.id, igdbID, "", false)
+				},
+				skip:        func(it *reviewItem) error { return c.SkipExternalGame(ctx, p.Key, it.id, false) },
+				matchedVerb: "matched",
+				matchFailed: func(err error) string { return fmt.Sprintf("match error: %v%s", err, rematchErrHint(err)) },
+			}.run(cmd.InOrStdin(), out, pending)
 			return nil
 		},
 	}

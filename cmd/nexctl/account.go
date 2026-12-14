@@ -123,11 +123,11 @@ func newWhoamiCmd() *cobra.Command {
 		Use:   "whoami",
 		Short: "Print the user authenticated by the stored API key",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			username, err := cliclient.New(p.URL).Me(cmd.Context(), p.Key)
+			username, err := c.Me(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("could not verify stored key (it may be revoked or expired): %w", err)
 			}

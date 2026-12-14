@@ -14,20 +14,6 @@ import (
 	"time"
 )
 
-// runExport drives newRootCmd with the given args, pre-seeded against srvURL.
-// Returns stdout+stderr combined and any execution error.
-func runExport(t *testing.T, srvURL string, args ...string) (string, error) {
-	t.Helper()
-	seedProfile(t, srvURL)
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
-}
-
 // serveExportTrigger registers POST /api/export/<format> returning jobID with
 // the given estimated item count. It also records whether the endpoint was hit.
 func serveExportTrigger(mux *http.ServeMux, format, jobID string, estimated int) *bool {
@@ -71,7 +57,7 @@ func TestExportNoWait(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runExport(t, srv.URL, "export", "--no-wait")
+	out, err := runNexctl(t, srv.URL, "", "export", "--no-wait")
 	if err != nil {
 		t.Fatalf("export --no-wait: %v\n%s", err, out)
 	}
@@ -89,7 +75,7 @@ func TestExportNoWaitQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runExport(t, srv.URL, "export", "--no-wait", "-q")
+	out, err := runNexctl(t, srv.URL, "", "export", "--no-wait", "-q")
 	if err != nil {
 		t.Fatalf("export --no-wait -q: %v\n%s", err, out)
 	}
@@ -105,7 +91,7 @@ func TestExportOutNoWaitMutualExclusion(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runExport(t, srv.URL, "export", "--no-wait", "--out", "x.json")
+	_, err := runNexctl(t, srv.URL, "", "export", "--no-wait", "--out", "x.json")
 	if err == nil {
 		t.Fatal("expected mutual-exclusion error, got nil")
 	}
@@ -123,7 +109,7 @@ func TestExportNoWaitJSON(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runExport(t, srv.URL, "export", "--no-wait", "--json")
+	out, err := runNexctl(t, srv.URL, "", "export", "--no-wait", "--json")
 	if err != nil {
 		t.Fatalf("export --no-wait --json: %v\n%s", err, out)
 	}
@@ -150,7 +136,7 @@ func TestExportWaitOutFile(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	destPath := filepath.Join(t.TempDir(), "out.json")
-	out, err := runExport(t, srv.URL, "export", "--out", destPath)
+	out, err := runNexctl(t, srv.URL, "", "export", "--out", destPath)
 	if err != nil {
 		t.Fatalf("export --out: %v\n%s", err, out)
 	}
@@ -179,7 +165,7 @@ func TestExportWaitOutStdout(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runExport(t, srv.URL, "export", "--out", "-")
+	out, err := runNexctl(t, srv.URL, "", "export", "--out", "-")
 	if err != nil {
 		t.Fatalf("export --out -: %v\n%s", err, out)
 	}
@@ -207,7 +193,7 @@ func TestExportWaitFailedJob(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runExport(t, srv.URL, "export")
+	_, err := runNexctl(t, srv.URL, "", "export")
 	if err == nil {
 		t.Fatal("expected error for failed job, got nil")
 	}
@@ -222,7 +208,7 @@ func TestExportFormatCSV(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runExport(t, srv.URL, "export", "--format", "csv", "--no-wait")
+	out, err := runNexctl(t, srv.URL, "", "export", "--format", "csv", "--no-wait")
 	if err != nil {
 		t.Fatalf("export --format csv: %v\n%s", err, out)
 	}
@@ -239,7 +225,7 @@ func TestExportInvalidFormat(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	_, err := runExport(t, srv.URL, "export", "--format", "xml")
+	_, err := runNexctl(t, srv.URL, "", "export", "--format", "xml")
 	if err == nil {
 		t.Fatal("expected error for invalid format, got nil")
 	}
@@ -273,7 +259,7 @@ func TestExportDefaultFilename(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(prev2) })
 
-	out, err := runExport(t, srv.URL, "export")
+	out, err := runNexctl(t, srv.URL, "", "export")
 	if err != nil {
 		t.Fatalf("export default filename: %v\n%s", err, out)
 	}

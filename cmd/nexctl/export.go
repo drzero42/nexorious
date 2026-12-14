@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -29,14 +28,13 @@ func newExportCmd() *cobra.Command {
 			if noWait && out != "" {
 				return fmt.Errorf("--out and --no-wait are mutually exclusive")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
 
 			// Format is validated by cliclient.TriggerExport (before any network
 			// call), so the command layer does not re-check it.
-			c := cliclient.New(p.URL)
 			res, err := c.TriggerExport(cmd.Context(), p.Key, format)
 			if err != nil {
 				return fmt.Errorf("trigger export: %w", err)
@@ -80,33 +78,14 @@ func newExportCmd() *cobra.Command {
 				return fmt.Errorf("export job ended with status %s", job.Status)
 			}
 
-			// Resolve the destination writer / path.
 			serverName, body, err := c.OpenExportDownload(cmd.Context(), p.Key, res.JobID)
 			if err != nil {
 				return fmt.Errorf("download export: %w", err)
 			}
-			defer func() { _ = body.Close() }()
-
-			if out == "-" {
-				// Stream directly to stdout; no extra output so the stream is clean.
-				if _, err := io.Copy(outW, body); err != nil {
-					return fmt.Errorf("stream export: %w", err)
-				}
-				return nil
-			}
-
-			// Prefer an explicit --out, then the server-suggested filename,
-			// then a predictable fallback.
-			destPath := out
-			if destPath == "" {
-				destPath = serverName
-			}
-			if destPath == "" {
-				destPath = fmt.Sprintf("nexorious_export_%s.%s", res.JobID, format)
-			}
-
-			if err := writeFileAtomic(destPath, body); err != nil {
-				return fmt.Errorf("download export: %w", err)
+			fallback := fmt.Sprintf("nexorious_export_%s.%s", res.JobID, format)
+			destPath, err := saveDownload("export", serverName, body, out, fallback, outW)
+			if err != nil || destPath == "" { // "" = streamed to stdout, which must stay clean
+				return err
 			}
 			fmt.Fprintf(outW, "exported to %s\n", destPath)
 			return nil

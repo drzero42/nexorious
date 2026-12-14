@@ -72,7 +72,7 @@ func newImportCSVCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -80,7 +80,6 @@ func newImportCSVCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			// --inspect: print server inspection and return.
 			if inspect {

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,19 +16,6 @@ import (
 // the instance is already migrated).
 func okHealth(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
-}
-
-// runNexctl executes the given args with piped stdin and an isolated config home.
-func runNexctl(t *testing.T, stdin string, args ...string) (string, error) {
-	t.Helper()
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetIn(strings.NewReader(stdin))
-	root.SetArgs(args)
-	err := root.Execute()
-	return out.String(), err
 }
 
 func TestConfirmInteractivePasswordMismatch(t *testing.T) {
@@ -91,7 +77,7 @@ func (s setupAdminStub) server(t *testing.T) *httptest.Server {
 func TestSetupAdminCreates(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	srv := setupAdminStub{}.server(t)
-	out, err := runNexctl(t, "supersecret\n", "setup", "admin", "--url", srv.URL, "--username", "admin", "--password-stdin")
+	out, err := runNexctl(t, "", "supersecret\n", "setup", "admin", "--url", srv.URL, "--username", "admin", "--password-stdin")
 	if err != nil {
 		t.Fatalf("setup admin: %v\n%s", err, out)
 	}
@@ -103,7 +89,7 @@ func TestSetupAdminCreates(t *testing.T) {
 func TestSetupAdminAlreadyComplete(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	srv := setupAdminStub{adminStatus: http.StatusForbidden, adminMessage: "setup already complete"}.server(t)
-	_, err := runNexctl(t, "supersecret\n", "setup", "admin", "--url", srv.URL, "--username", "admin", "--password-stdin")
+	_, err := runNexctl(t, "", "supersecret\n", "setup", "admin", "--url", srv.URL, "--username", "admin", "--password-stdin")
 	if err == nil || !strings.Contains(err.Error(), "already") {
 		t.Fatalf("err = %v; want already-complete", err)
 	}
@@ -111,7 +97,7 @@ func TestSetupAdminAlreadyComplete(t *testing.T) {
 
 func TestSetupAdminMissingUsernameWithPasswordStdin(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	_, err := runNexctl(t, "supersecret\n", "setup", "admin", "--url", "http://127.0.0.1:1", "--password-stdin")
+	_, err := runNexctl(t, "", "supersecret\n", "setup", "admin", "--url", "http://127.0.0.1:1", "--password-stdin")
 	if err == nil || !strings.Contains(err.Error(), "--username is required") {
 		t.Fatalf("err = %v; want username-required", err)
 	}
@@ -119,7 +105,7 @@ func TestSetupAdminMissingUsernameWithPasswordStdin(t *testing.T) {
 
 func TestSetupAdminNoPasswordSourceNonTTY(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	_, err := runNexctl(t, "", "setup", "admin", "--url", "http://127.0.0.1:1", "--username", "admin")
+	_, err := runNexctl(t, "", "", "setup", "admin", "--url", "http://127.0.0.1:1", "--username", "admin")
 	if err == nil || !strings.Contains(err.Error(), "no password") {
 		t.Fatalf("err = %v; want no-password", err)
 	}
@@ -149,7 +135,7 @@ func loginStub(t *testing.T) *httptest.Server {
 func TestSetupAdminLoginStoresKey(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	srv := loginStub(t)
-	out, err := runNexctl(t, "supersecret\n", "setup", "admin", "--url", srv.URL, "--username", "admin", "--password-stdin", "--login")
+	out, err := runNexctl(t, "", "supersecret\n", "setup", "admin", "--url", srv.URL, "--username", "admin", "--password-stdin", "--login")
 	if err != nil {
 		t.Fatalf("setup admin --login: %v\n%s", err, out)
 	}
@@ -176,7 +162,7 @@ func TestSetupBackupsList(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "setup", "backups", "--url", srv.URL)
+	out, err := runNexctl(t, "", "", "setup", "backups", "--url", srv.URL)
 	if err != nil {
 		t.Fatalf("setup backups: %v\n%s", err, out)
 	}
@@ -195,7 +181,7 @@ func TestSetupBackupsQuiet(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "setup", "backups", "--url", srv.URL, "-q")
+	out, err := runNexctl(t, "", "", "setup", "backups", "--url", srv.URL, "-q")
 	if err != nil {
 		t.Fatalf("setup backups -q: %v\n%s", err, out)
 	}
@@ -206,11 +192,11 @@ func TestSetupBackupsQuiet(t *testing.T) {
 
 func TestSetupRestoreRequiresExactlyOne(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	_, err := runNexctl(t, "y\n", "setup", "restore", "--url", "http://127.0.0.1:1")
+	_, err := runNexctl(t, "", "y\n", "setup", "restore", "--url", "http://127.0.0.1:1")
 	if err == nil || !strings.Contains(err.Error(), "exactly one") {
 		t.Fatalf("err = %v; want exactly-one error (neither name nor --file)", err)
 	}
-	_, err = runNexctl(t, "y\n", "setup", "restore", "x.tar.gz", "--file", "/tmp/x.tar.gz", "--url", "http://127.0.0.1:1")
+	_, err = runNexctl(t, "", "y\n", "setup", "restore", "x.tar.gz", "--file", "/tmp/x.tar.gz", "--url", "http://127.0.0.1:1")
 	if err == nil || !strings.Contains(err.Error(), "exactly one") {
 		t.Fatalf("err = %v; want exactly-one error (both)", err)
 	}
@@ -230,7 +216,7 @@ func TestSetupRestoreFromDiskConfirmed(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "setup", "restore", "b.tar.gz", "--url", srv.URL, "-y")
+	out, err := runNexctl(t, "", "", "setup", "restore", "b.tar.gz", "--url", srv.URL, "-y")
 	if err != nil {
 		t.Fatalf("setup restore: %v\n%s", err, out)
 	}
@@ -267,7 +253,7 @@ func TestSetupRestoreMigratesFreshInstance(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runNexctl(t, "", "setup", "restore", "b.tar.gz", "--url", srv.URL, "-y")
+	out, err := runNexctl(t, "", "", "setup", "restore", "b.tar.gz", "--url", srv.URL, "-y")
 	if err != nil {
 		t.Fatalf("setup restore (fresh instance): %v\n%s", err, out)
 	}
@@ -290,7 +276,7 @@ func TestSetupRestoreAborted(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	// "n\n" declines the confirm prompt.
-	out, err := runNexctl(t, "n\n", "setup", "restore", "b.tar.gz", "--url", srv.URL)
+	out, err := runNexctl(t, "", "n\n", "setup", "restore", "b.tar.gz", "--url", srv.URL)
 	if err != nil {
 		t.Fatalf("setup restore (declined): %v\n%s", err, out)
 	}

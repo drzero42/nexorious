@@ -6,7 +6,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/clientops"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
@@ -30,11 +29,10 @@ func newGameEditCmd() *cobra.Command {
 			if loved && noLoved {
 				return fmt.Errorf("--loved and --no-loved are mutually exclusive")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			games, err := gamesForRefsOrFilter(cmd, c, p.Key, args, useFilter, clientops.GameFilter{
 				Status: filterStatus, Tag: filterTag, Platform: filterPlatform,

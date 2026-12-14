@@ -25,7 +25,7 @@ func TestImportResolve(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "resolve", "it-1", "--igdb-id", "42")
+	out, err := runNexctl(t, srv.URL, "", "import", "resolve", "it-1", "--igdb-id", "42")
 	if err != nil {
 		t.Fatalf("import resolve: %v\n%s", err, out)
 	}
@@ -44,7 +44,7 @@ func TestImportResolveMissingIgdbID(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "resolve", "it-1")
+	out, err := runNexctl(t, srv.URL, "", "import", "resolve", "it-1")
 	if err == nil {
 		t.Fatalf("expected error without --igdb-id, got nil\n%s", out)
 	}
@@ -69,7 +69,7 @@ func TestImportSkipYes(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "skip", "it-2", "-y")
+	out, err := runNexctl(t, srv.URL, "", "import", "skip", "it-2", "-y")
 	if err != nil {
 		t.Fatalf("import skip -y: %v\n%s", err, out)
 	}
@@ -89,7 +89,7 @@ func TestImportSkipAbortsWithoutYes(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	// runImport seeds a non-TTY stdin; with no -y the confirm must abort.
-	out, err := runImport(t, srv.URL, "import", "skip", "it-2")
+	out, err := runNexctl(t, srv.URL, "", "import", "skip", "it-2")
 	if err != nil {
 		t.Fatalf("import skip abort: unexpected error %v", err)
 	}
@@ -106,7 +106,7 @@ func TestImportReviewOffTTY(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	out, err := runImport(t, srv.URL, "import", "review", "job-1")
+	out, err := runNexctl(t, srv.URL, "", "import", "review", "job-1")
 	if err == nil {
 		t.Fatalf("expected error off-TTY, got nil\n%s", out)
 	}

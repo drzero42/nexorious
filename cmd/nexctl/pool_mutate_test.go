@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,15 +19,9 @@ func TestPoolCreateWithFilter(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"pool", "create", "RPGs", "--filter", `{"filters":[{"genre":["RPG"]}]}`})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("pool create: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "pool", "create", "RPGs", "--filter", `{"filters":[{"genre":["RPG"]}]}`)
+	if err != nil {
+		t.Fatalf("pool create: %v\n%s", err, out)
 	}
 	if gotFilter == nil {
 		t.Fatal("filter not forwarded")
@@ -36,12 +29,8 @@ func TestPoolCreateWithFilter(t *testing.T) {
 }
 
 func TestPoolCreateInvalidFilterJSON(t *testing.T) {
-	seedProfile(t, "http://unused")
-	root := newRootCmd()
-	root.SetOut(&bytes.Buffer{})
-	root.SetErr(&bytes.Buffer{})
-	root.SetArgs([]string{"pool", "create", "X", "--filter", "{not json"})
-	if err := root.Execute(); err == nil {
+	_, err := runNexctl(t, "http://unused", "", "pool", "create", "X", "--filter", "{not json")
+	if err == nil {
 		t.Fatal("expected invalid --filter JSON error before any network call")
 	}
 }

@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/clicfg"
 	"github.com/drzero42/nexorious/internal/cliclient"
 )
 
-// seedProfile writes a logged-in profile pointing at srvURL and returns nothing.
-func seedProfile(t *testing.T, srvURL string) { //nolint:unused // used by Tasks 5–10 subcommand tests
+// seedProfile writes a logged-in profile pointing at srvURL.
+func seedProfile(t *testing.T, srvURL string) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cfg := &clicfg.Config{}
@@ -20,6 +21,24 @@ func seedProfile(t *testing.T, srvURL string) { //nolint:unused // used by Tasks
 	if err := clicfg.Save(cfg); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
+}
+
+// runNexctl runs nexctl with args and stdin as its input, and returns what it
+// wrote to stdout and stderr together. A non-empty srvURL seeds a profile for
+// that server first.
+func runNexctl(t *testing.T, srvURL, stdin string, args ...string) (string, error) {
+	t.Helper()
+	if srvURL != "" {
+		seedProfile(t, srvURL)
+	}
+	root := newRootCmd()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetIn(strings.NewReader(stdin))
+	root.SetArgs(args)
+	err := root.Execute()
+	return out.String(), err
 }
 
 func TestResolveUserGameRefUniqueTitle(t *testing.T) {
@@ -71,7 +90,7 @@ func TestResolveUserGameRefAmbiguousOffTTYErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected ambiguous-ref error off-TTY")
 	}
-	if !bytes.Contains([]byte(err.Error()), []byte("ug-1")) {
+	if !strings.Contains(err.Error(), "ug-1") {
 		t.Fatalf("error should list candidate ids: %v", err)
 	}
 }

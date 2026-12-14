@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -29,25 +28,15 @@ func TestGameAcquire(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	seedProfile(t, srv.URL)
-
-	root := newRootCmd()
-	var out bytes.Buffer
-	root.SetOut(&out)
-	root.SetErr(&out)
-	root.SetArgs([]string{"game", "acquire", id, "--platform", "pc-windows"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("acquire: %v\n%s", err, out.String())
+	out, err := runNexctl(t, srv.URL, "", "game", "acquire", id, "--platform", "pc-windows")
+	if err != nil {
+		t.Fatalf("acquire: %v\n%s", err, out)
 	}
 }
 
 func TestGameAcquireRequiresPlatform(t *testing.T) {
-	seedProfile(t, "http://unused")
-	root := newRootCmd()
-	root.SetOut(&bytes.Buffer{})
-	root.SetErr(&bytes.Buffer{})
-	root.SetArgs([]string{"game", "acquire", "123e4567-e89b-12d3-a456-426614174000"})
-	if err := root.Execute(); err == nil {
+	_, err := runNexctl(t, "http://unused", "", "game", "acquire", "123e4567-e89b-12d3-a456-426614174000")
+	if err == nil {
 		t.Fatal("expected --platform required error")
 	}
 }

@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bufio"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -30,28 +28,33 @@ func newGameCmd() *cobra.Command {
 	return cmd
 }
 
-// resolveUserGameRef is the CLI wrapper: one hit is used; many prompt a picker
-// (interactive) or error with candidate ids (off-TTY).
+// resolveUserGameRef resolves a game ref in the user's library (chooseMatch).
 func resolveUserGameRef(cmd *cobra.Command, c *cliclient.Client, key, ref string) (*cliclient.UserGame, error) {
 	games, err := clientops.FindUserGamesByRef(cmd.Context(), c, key, ref)
 	if err != nil {
 		return nil, err
 	}
-	switch len(games) {
-	case 0:
-		return nil, fmt.Errorf("no game matching %q in your library", ref)
-	case 1:
-		return &games[0], nil
+	return chooseMatch(cmd, ref, games, matchText[cliclient.UserGame]{
+		none:   "no game matching %q in your library",
+		noun:   "games",
+		rerun:  "an id",
+		listed: func(u *cliclient.UserGame) string { return u.ID + "  " + u.Title() },
+		picked: func(u *cliclient.UserGame) string { return u.Title() + "  [" + statusOf(u) + "]" },
+		prompt: "Select a game",
+	})
+}
+
+// resolveGameIDs resolves each game ref to a user-game id, in order.
+func resolveGameIDs(cmd *cobra.Command, c *cliclient.Client, key string, refs []string) ([]string, error) {
+	ids := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		u, err := resolveUserGameRef(cmd, c, key, ref)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, u.ID)
 	}
-	if interactive(cmd) {
-		return pickUserGame(cmd, games)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%q matches %d games; re-run with an id:", ref, len(games))
-	for i := range games {
-		fmt.Fprintf(&b, "\n  %s  %s", games[i].ID, games[i].Title())
-	}
-	return nil, fmt.Errorf("%s", b.String())
+	return ids, nil
 }
 
 // interactive reports whether rich prompts are allowed: a TTY and none of
@@ -66,24 +69,6 @@ func interactive(cmd *cobra.Command) bool {
 		return term.IsTerminal(int(f.Fd()))
 	}
 	return false
-}
-
-func pickUserGame(cmd *cobra.Command, games []cliclient.UserGame) (*cliclient.UserGame, error) {
-	out := cmd.OutOrStdout()
-	for i, u := range games {
-		fmt.Fprintf(out, "%2d) %s  [%s]\n", i+1, u.Title(), statusOf(&games[i]))
-	}
-	fmt.Fprint(out, "Select a game [1]: ")
-	line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n') //nolint:errcheck // empty/EOF -> default selection
-	choice := strings.TrimSpace(line)
-	if choice == "" {
-		return &games[0], nil
-	}
-	n, err := strconv.Atoi(choice)
-	if err != nil || n < 1 || n > len(games) {
-		return nil, fmt.Errorf("invalid selection %q", choice)
-	}
-	return &games[n-1], nil
 }
 
 func statusOf(u *cliclient.UserGame) string {
