@@ -92,11 +92,11 @@ An External game of the same user and storefront with the same title as another,
 _Avoid_: duplicate, related game
 
 **Edition**:
-The editions of an External game are the External games of the same user and storefront that have the same title, the same match and the same skip. Nothing stores which games are editions: two games are editions for as long as they agree. A sync gives a game without a decision the decision of the oldest same-title game that has one; Rematch, Skip and Unskip act on every edition unless the user decides one edition alone, which makes it differ and so leaves the set; the storefront list shows the editions as one entry.
+The editions of an External game are the External games of the same user and storefront that have the same title, the same match and the same skip. Nothing stores which games are editions: two games are editions for as long as they agree. A sync gives a game without a decision the decision of the oldest same-title game that has one; Match, Skip and Unskip act on every edition unless the user decides one edition alone, which makes it differ and so leaves the set; the storefront list shows the editions as one entry.
 _Avoid_: child game, parent, sibling, family
 
 **Set of editions**:
-An External game together with all its Editions. Rematch, Skip and Unskip act on the whole set unless the user decides one edition alone, the storefront list and the ignored list show it as one entry, and the review badge and the sync status count count it once. A sync lists a set once under "Removed from storefront", when its last available edition leaves; while a Same-title game without a Decision is still available it is not listed, since that game is about to join the set.
+An External game together with all its Editions. Match, Skip and Unskip act on the whole set unless the user decides one edition alone, the storefront list and the ignored list show it as one entry, and the review badge and the sync status count count it once. A sync lists a set once under "Removed from storefront", when its last available edition leaves; while a Same-title game without a Decision is still available it is not listed, since that game is about to join the set.
 _Avoid_: family, group, duplicates
 
 **Decision**:
@@ -116,7 +116,7 @@ An External game that is not skipped and points to no IGDB game, and has no item
 _Avoid_: pending review (an item in a Job waiting for the user; an Unmatched game is waiting for nothing)
 
 **Rematch**:
-Changing an External game's Match to a different IGDB game. The library is updated at once; a Rematch is not a Job. It applies to the game's Set of editions, or to one Edition alone when the user asks: two same-title games are taken apart that way.
+A Match of an External game that already has one, to a different IGDB game. The library is updated at once; a Rematch is not a Job.
 _Avoid_: resolve (a Resolution is the user's choice for an item in Pending review)
 
 **Unskip**:
