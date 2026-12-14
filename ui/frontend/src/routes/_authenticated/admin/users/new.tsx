@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import { useCreateAdminUser } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 
@@ -42,7 +43,7 @@ type FormError =
 function calculatePasswordStrength(password: string): PasswordStrength {
   let score = 0;
 
-  if (password.length >= 8) score += 1;
+  if (password.length >= MIN_PASSWORD_LENGTH) score += 1;
   if (password.length >= 12) score += 1;
   if (/[A-Z]/.test(password)) score += 1;
   if (/[a-z]/.test(password)) score += 1;
@@ -97,7 +98,7 @@ function CreateUserPage() {
       return;
     }
 
-    if (password.length < 8) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
       setError({ kind: 'invalid', key: 'newUser.passwordTooShort' });
       return;
     }
@@ -116,7 +117,10 @@ function CreateUserPage() {
   };
 
   const canSubmit =
-    username.trim().length >= 3 && password.length >= 8 && passwordsMatch && !isLoading;
+    username.trim().length >= 3 &&
+    password.length >= MIN_PASSWORD_LENGTH &&
+    passwordsMatch &&
+    !isLoading;
 
   return (
     <div className="space-y-6">
@@ -147,7 +151,7 @@ function CreateUserPage() {
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
                     {error.kind === 'invalid'
-                      ? t(error.key)
+                      ? t(error.key, { min: MIN_PASSWORD_LENGTH })
                       : errorText(error.err, t('newUser.createFailed'))}
                   </AlertDescription>
                 </Alert>
@@ -321,7 +325,7 @@ function CreateUserPage() {
                   {t('newUser.password')}
                 </h2>
                 <ul className="space-y-1 text-xs text-muted-foreground">
-                  <li>{t('newUser.passwordRules.length')}</li>
+                  <li>{t('newUser.passwordRules.length', { min: MIN_PASSWORD_LENGTH })}</li>
                   <li>{t('newUser.passwordRules.uppercase')}</li>
                   <li>{t('newUser.passwordRules.number')}</li>
                   <li>{t('newUser.passwordRules.special')}</li>

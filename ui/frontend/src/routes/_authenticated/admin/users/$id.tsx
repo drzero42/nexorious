@@ -41,6 +41,7 @@ import {
   useUserDeletionImpact,
 } from '@/hooks';
 import { errorText } from '@/api/error-text';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password';
 import { Trans, useTranslation } from 'react-i18next';
 
 // What the error alert shows: a validation message by its catalog key, or an
@@ -48,7 +49,11 @@ import { Trans, useTranslation } from 'react-i18next';
 type PageError =
   | {
       kind: 'invalid';
-      key: 'usernameRequired' | 'cannotDeactivateSelf' | 'editUser.cannotRemoveOwnAdmin';
+      key:
+        | 'usernameRequired'
+        | 'cannotDeactivateSelf'
+        | 'editUser.cannotRemoveOwnAdmin'
+        | 'editUser.passwordTooShort';
     }
   | {
       kind: 'failed';
@@ -239,14 +244,19 @@ function EditUserForm({
 
   // Handle password reset
   const handlePasswordReset = async () => {
-    if (!user || !newPassword.trim()) return;
+    if (!user || !newPassword) return;
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setError({ kind: 'invalid', key: 'editUser.passwordTooShort' });
+      return;
+    }
 
     try {
       setError(null);
 
       await resetPassword.mutateAsync({
         id: user.id,
-        newPassword: newPassword.trim(),
+        newPassword,
         revokeApiKeys,
       });
 
@@ -325,7 +335,9 @@ function EditUserForm({
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between">
             <span>
-              {error.kind === 'invalid' ? t(error.key) : errorText(error.err, t(error.fallback))}
+              {error.kind === 'invalid'
+                ? t(error.key, { min: MIN_PASSWORD_LENGTH })
+                : errorText(error.err, t(error.fallback))}
             </span>
             <Button variant="outline" size="sm" onClick={() => setError(null)}>
               {t('dismiss')}
@@ -500,7 +512,7 @@ function EditUserForm({
                       <Button
                         variant="secondary"
                         onClick={handlePasswordReset}
-                        disabled={!newPassword.trim() || isSaving}
+                        disabled={!newPassword || isSaving}
                       >
                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {t('editUser.resetPassword')}
