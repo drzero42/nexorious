@@ -2,6 +2,15 @@
 
 ## 0.111.0 (2026-12-14)
 
+### Summary
+
+* **PostgreSQL 19 for new installs.** Existing databases stay on 18, mostly. Compose on the default `db` image stops on upgrade until you pin `postgres:18-alpine`. Argo CD and `helm template` users should pin their image first, and the NixOS module refuses to start over an 18 cluster until you set `services.postgresql.package`. See [Upgrading PostgreSQL to a new major version](https://github.com/drzero42/nexorious/blob/v0.111.0/docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version).
+* **Every migration packs a parachute.** Each migration run takes a backup first, and if that backup fails, nothing is migrated. Upgrades therefore need a working `pg_dump` and a writable `BACKUP_PATH`. Nexorious keeps the 3 newest pre-migration and pre-restore backups.
+* **Imports play by one set of rules.** An unknown platform drops that Copy instead of failing the row. Exports with duplicate or missing IGDB ids now import.
+* **Notes get cleaned when they're saved.** Script tags and other junk are stripped, and notes from plain-text imports keep their line breaks.
+* **MCP and API clients:** `candidates` is now `matches`, and seven unused endpoints are gone. Use nexctl.
+* Plus an admin reset that finally deletes the admin's pools, Steam rate limits you can configure, and the usual pile of fixes and cleanup.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
