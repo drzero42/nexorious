@@ -71,7 +71,7 @@ func TestRunMigrations_AlreadyMigrating(t *testing.T) {
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
-	m.SetStateForTest(migrate.AppStateMigrating)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrating})
 
 	err := m.RunMigrations(context.Background())
 	if err == nil {
@@ -192,7 +192,7 @@ func TestStartDBProbe_RecoveryFromUnavailable(t *testing.T) {
 	if err := m.RunMigrations(context.Background()); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
 	}
-	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateDBUnavailable})
 	m.SetProbeIntervalForTest(30 * time.Millisecond)
 
 	var onRecoveryCalled atomic.Bool

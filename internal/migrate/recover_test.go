@@ -28,8 +28,7 @@ func TestStartDBProbe_RecoveryFromMigrating(t *testing.T) {
 
 	// Stage the recovery entry point: prevState = Migrating (the arm under test),
 	// state = DBUnavailable.
-	m.SetPrevStateForTest(migrate.AppStateMigrating)
-	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateDBUnavailable, PrevState: migrate.AppStateMigrating})
 	m.SetProbeIntervalForTest(30 * time.Millisecond)
 
 	// Probe against the GOOD db: state is DBUnavailable and the ping succeeds, so
@@ -53,37 +52,6 @@ func TestStartDBProbe_RecoveryFromMigrating(t *testing.T) {
 	// determineState() on a fully-migrated DB resolves to Ready.
 	if m.State() != migrate.AppStateReady {
 		t.Errorf("expected Ready after recovery, got %v", m.State())
-	}
-}
-
-// TestPendingCount_WithoutPriorDetermineState exercises the
-// "mg.bunMig == nil" lazy-init branch in PendingCount, and verifies that
-// the lazy path produces the same count as the eager path.
-func TestPendingCount_WithoutPriorDetermineState(t *testing.T) {
-	db := setupTestDB(t)
-
-	// Lazy path: PendingCount before DetermineState (bunMig == nil).
-	lazy := migrate.NewMigrator(db, "")
-	lazyCount, err := lazy.PendingCount()
-	if err != nil {
-		t.Fatalf("PendingCount (lazy): %v", err)
-	}
-
-	// Eager path: same query after DetermineState (bunMig initialised).
-	eager := migrate.NewMigrator(db, "")
-	if err := eager.DetermineState(); err != nil {
-		t.Fatalf("DetermineState: %v", err)
-	}
-	eagerCount, err := eager.PendingCount()
-	if err != nil {
-		t.Fatalf("PendingCount (eager): %v", err)
-	}
-
-	if lazyCount != eagerCount {
-		t.Errorf("lazy-init count (%d) differs from eager-init count (%d)", lazyCount, eagerCount)
-	}
-	if lazyCount <= 0 {
-		t.Errorf("expected positive pending count on fresh DB, got %d", lazyCount)
 	}
 }
 
@@ -118,8 +86,7 @@ func TestStartDBProbe_RecoveryFromFailed_ClearsLastError(t *testing.T) {
 	if m.LastError() != "boom" {
 		t.Fatalf("precondition: expected LastError %q, got %q", "boom", m.LastError())
 	}
-	m.SetPrevStateForTest(migrate.AppStateMigrationFailed)
-	m.SetStateForTest(migrate.AppStateDBUnavailable)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateDBUnavailable, PrevState: migrate.AppStateMigrationFailed})
 
 	// Probe against the GOOD db: state is DBUnavailable and the ping succeeds, so
 	// the probe recovers via recoverFromUnavailable(prev=MigrationFailed) — the

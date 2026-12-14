@@ -2,7 +2,6 @@ package migrate_test
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -118,7 +117,7 @@ func TestHandleRun_409_WhenMigrating(t *testing.T) {
 	}
 
 	// Manually set state to Migrating.
-	m.SetStateForTest(migrate.AppStateMigrating)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrating})
 
 	h := migrate.NewHandler(m, nil)
 	e := echo.New()
@@ -141,7 +140,7 @@ func TestHandleRun_400_WhenReady(t *testing.T) {
 		t.Fatalf("DetermineState: %v", err)
 	}
 
-	m.SetStateForTest(migrate.AppStateReady)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateReady})
 
 	h := migrate.NewHandler(m, nil)
 	e := echo.New()
@@ -268,7 +267,7 @@ func TestHandleStatus_MigrationFailedIncludesError(t *testing.T) {
 	if err := m.DetermineState(); err != nil {
 		t.Fatalf("DetermineState: %v", err)
 	}
-	m.TransitionToFailed(errors.New("boom: schema is haunted"))
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrationFailed, LastError: "boom: schema is haunted"})
 
 	h := migrate.NewHandler(m, nil)
 	e := echo.New()
@@ -301,7 +300,7 @@ func TestHandleStatus_MigrationFailedIncludesError(t *testing.T) {
 
 func TestHandleRun_409_WhenRefused(t *testing.T) {
 	m := migrate.NewMigratorForTest(migrate.AppStateMigrationRefused)
-	m.SetLastErrorForTest("schema predates baseline; manual upgrade required")
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrationRefused, LastError: "schema predates baseline; manual upgrade required"})
 	h := migrate.NewHandler(m, nil)
 
 	e := echo.New()
@@ -330,7 +329,7 @@ func TestHandleRun_409_WhenRefused(t *testing.T) {
 func TestHandleStatus_MigrationRefusedIncludesError(t *testing.T) {
 	const refusedMsg = "schema predates baseline; manual upgrade required"
 	m := migrate.NewMigratorForTest(migrate.AppStateMigrationRefused)
-	m.SetLastErrorForTest(refusedMsg)
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateMigrationRefused, LastError: refusedMsg})
 	h := migrate.NewHandler(m, nil)
 
 	e := echo.New()

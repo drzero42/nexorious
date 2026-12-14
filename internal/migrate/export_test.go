@@ -38,19 +38,33 @@ func (mg *Migrator) OpenRunDBForTest(ctx context.Context) (*bun.DB, func()) {
 	return db, closeDB
 }
 
-// SetStateForTest sets the current app state.
-func (mg *Migrator) SetStateForTest(s AppState) {
-	mg.state.Store(int32(s))
+// TestSnapshot is the part of the app state a test sets or checks.
+type TestSnapshot struct {
+	State     AppState
+	PrevState AppState
+	LastError string
 }
 
-// SetPrevStateForTest sets the state before the current one.
-func (mg *Migrator) SetPrevStateForTest(s AppState) {
-	mg.prevState.Store(int32(s))
+// SetSnapshotForTest sets the state, the previous state and the error at
+// once, keeping the rest of the snapshot.
+func (mg *Migrator) SetSnapshotForTest(s TestSnapshot) {
+	mg.apply(func(cur appSnapshot) (appSnapshot, bool) {
+		cur.state, cur.prevState, cur.lastError = s.State, s.PrevState, s.LastError
+		return cur, true
+	})
 }
 
-// SetLastErrorForTest sets the last migration error.
-func (mg *Migrator) SetLastErrorForTest(msg string) {
-	mg.lastError.Store(msg)
+// SnapshotForTest reads the state, the previous state and the error from one
+// snapshot.
+func (mg *Migrator) SnapshotForTest() TestSnapshot {
+	snap := mg.snapshot()
+	return TestSnapshot{State: snap.state, PrevState: snap.prevState, LastError: snap.lastError}
+}
+
+// ProbeUnavailableForTest applies the probe's move to DBUnavailable, as after
+// a failed ping.
+func (mg *Migrator) ProbeUnavailableForTest() {
+	mg.apply(probeUnavailable(time.Now()))
 }
 
 // SetProbeIntervalForTest sets how often StartDBProbe pings the database.

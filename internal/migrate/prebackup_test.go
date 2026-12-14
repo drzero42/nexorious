@@ -99,6 +99,8 @@ func TestPreMigrationBackup_NoneWhenFreshNothingPendingOrRestore(t *testing.T) {
 	t.Run("nothing pending", func(t *testing.T) {
 		db, m := migratedTo(t, nil)
 		rec, _ := withBackup(t, db, m, false)
+		// As when another instance migrated since this one computed its state.
+		m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateNeedsMigration})
 		if err := m.RunMigrations(context.Background()); err != nil {
 			t.Fatalf("RunMigrations: %v", err)
 		}

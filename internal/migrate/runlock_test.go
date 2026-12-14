@@ -111,6 +111,9 @@ func TestRunMigrations_RemovesEarlierReleasesLockRow(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	m = stateDetermined(t, db, testDSN, setWith(t, nil))
+	// As when another instance migrated since this one computed its state: a
+	// run starts with nothing left to apply.
+	m.SetSnapshotForTest(migrate.TestSnapshot{State: migrate.AppStateNeedsMigration})
 	if err := m.RunMigrations(ctx); err != nil {
 		t.Fatalf("run with a lock row present: %v", err)
 	}
