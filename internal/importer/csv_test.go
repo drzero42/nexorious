@@ -1,4 +1,4 @@
-package api
+package importer
 
 import "testing"
 
@@ -186,5 +186,33 @@ func TestBuildCSVConfig_InvalidPlayStatus(t *testing.T) {
 		if _, err := buildCSVConfig(m); err == nil {
 			t.Errorf("target %q: expected an error, got nil", target)
 		}
+	}
+}
+
+func TestDetectPreset_MatchesDarkadiaSignature(t *testing.T) {
+	header := []string{
+		"Name", "Added", "Loved", "Owned", "Played", "Playing", "Finished",
+		"Mastered", "Dominated", "Shelved", "Rating", "Copy label", "Copy Release",
+		"Copy platform", "Copy media", "Copy media other", "Copy source",
+		"Copy source other", "Copy purchase date", "Copy box", "Copy box condition",
+		"Copy box notes", "Copy manual", "Copy manual condition", "Copy manual notes",
+		"Copy complete", "Copy complete notes", "Platforms", "Notes",
+	}
+	if got := detectPreset(header); got == nil || got.Slug != "darkadia" {
+		t.Fatalf("detectPreset = %+v, want darkadia", got)
+	}
+}
+
+func TestDetectPreset_MatchesNexoriousCSVSignature(t *testing.T) {
+	header := []string{
+		"title", "igdb_id", "play_status", "personal_rating", "is_loved",
+		"hours_played", "personal_notes", "tags",
+	}
+	got := detectPreset(header)
+	if got == nil || got.Slug != "nexorious" {
+		t.Fatalf("detectPreset = %+v, want nexorious", got)
+	}
+	if got.Name != "Nexorious CSV" {
+		t.Errorf("name = %q, want Nexorious CSV", got.Name)
 	}
 }

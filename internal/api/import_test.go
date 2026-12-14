@@ -313,7 +313,7 @@ func TestImportNexorious_RefusesWhenIGDBNotConfigured(t *testing.T) {
 }
 
 // An unregistered source slug has no route — only registry slugs are wired in
-// router.go via importsource.All() — so the upload never reaches the generic
+// router.go via importer.Sources() — so the upload never reaches the generic
 // handler. Echo returns 405 (not 404) for an unmatched leaf under a group that
 // has sibling routes; either status proves the source was not routed/imported.
 func TestImportSource_UnregisteredSlugNotRouted(t *testing.T) {

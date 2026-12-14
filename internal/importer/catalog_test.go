@@ -1,4 +1,4 @@
-package importsource
+package importer
 
 import (
 	"testing"
@@ -20,11 +20,11 @@ func TestEnglishCatalogHasEverySource(t *testing.T) {
 		} `json:"importExport"`
 	}
 	repotest.EnglishCatalog(t, "sync", &catalog)
-	if len(All()) == 0 {
+	if len(Sources()) == 0 {
 		t.Fatal("no import sources registered")
 	}
 	path := repotest.CatalogPath("sync")
-	for _, src := range All() {
+	for _, src := range Sources() {
 		entry, ok := catalog.ImportExport.Sources[src.Slug]
 		switch {
 		case !ok:

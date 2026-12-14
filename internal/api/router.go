@@ -21,6 +21,7 @@ import (
 	"github.com/drzero42/nexorious/internal/backup"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/crypto"
+	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	maint "github.com/drzero42/nexorious/internal/middleware"
@@ -32,7 +33,6 @@ import (
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
 	"github.com/drzero42/nexorious/internal/services/igdb"
-	"github.com/drzero42/nexorious/internal/services/importsource"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
@@ -518,7 +518,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		importGroup.POST("/nexorious", imh.HandleImportNexorious)
 		importGroup.POST("/csv/inspect", imh.HandleImportCSVInspect)
 		importGroup.POST("/csv", imh.HandleImportCSV)
-		for _, src := range importsource.All() {
+		for _, src := range importer.Sources() {
 			importGroup.POST("/"+src.Slug, imh.handleImportSource(src))
 		}
 
