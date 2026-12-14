@@ -73,6 +73,19 @@ export {
   useDownloadExport,
 } from './use-import-export';
 
+// Admin hooks
+export {
+  adminKeys,
+  useAdminStatistics,
+  useAdminUsers,
+  useAdminUser,
+  useUserDeletionImpact,
+  useCreateAdminUser,
+  useUpdateAdminUser,
+  useResetUserPassword,
+  useDeleteAdminUser,
+} from './use-admin';
+
 // Health hooks
 export { useHealthStatus } from './use-health-status';
 export type { HealthStatus } from './use-health-status';

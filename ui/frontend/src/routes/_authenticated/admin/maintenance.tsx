@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@/providers';
 import { useDisplayedJob, markJobTypeActive, type FollowedKind } from '@/hooks';
 import { currentSession } from '@/lib/session';
 import { JobType } from '@/types';
@@ -17,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import { JobProgressCard, JobItemsDetails, RecentActivity } from '@/components/jobs';
 import { toast } from 'sonner';
 import { RefreshCw, Loader2, RotateCcw, AlertTriangle } from 'lucide-react';
@@ -44,24 +42,10 @@ const FOLLOWED_KINDS: readonly FollowedKind[] = [
   { kind: JobType.STORE_LINK_REFRESH },
 ];
 
-function MaintenancePageSkeleton() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <Skeleton className="mb-2 h-8 w-48" />
-        <Skeleton className="h-4 w-64" />
-      </div>
-      <Skeleton className="h-64" />
-      <Skeleton className="h-64" />
-    </div>
-  );
-}
-
 export function MaintenancePage() {
   const { t } = useTranslation('admin');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useAuth();
   const [isRefreshLoading, setIsRefreshLoading] = useState(false);
   const [isStoreLinkLoading, setIsStoreLinkLoading] = useState(false);
 
@@ -102,13 +86,6 @@ export function MaintenancePage() {
     cancelFailed: t('maintenance.cancelFailed'),
   });
 
-  // Check admin access
-  useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
-
   const handleStartStoreLinkRefresh = async () => {
     try {
       setIsStoreLinkLoading(true);
@@ -138,14 +115,6 @@ export function MaintenancePage() {
       setIsRefreshLoading(false);
     }
   };
-
-  if (!currentUser) {
-    return <MaintenancePageSkeleton />;
-  }
-
-  if (!currentUser.isAdmin) {
-    return null;
-  }
 
   return (
     <div className="space-y-6">

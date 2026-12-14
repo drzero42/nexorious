@@ -137,6 +137,40 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
 // The note a choice of one edition gets where the decision will not last: a
 // game without a decision takes the oldest same-title decision when the sync
 // next works on it (ADR 0008).
+/** A game waiting for a match: its title, and the Find match and Skip buttons. */
+function FindMatchRow({
+  game,
+  sameTitle,
+  onFindMatch,
+  onSkip,
+  findMatchDisabled,
+  skipDisabled,
+}: {
+  game: ExternalGame;
+  sameTitle: boolean;
+  onFindMatch: () => void;
+  onSkip: () => void;
+  findMatchDisabled: boolean;
+  skipDisabled: boolean;
+}) {
+  const { t } = useTranslation('sync');
+  return (
+    <TableRow>
+      <TableCell>
+        <GameTitle game={game} sameTitle={sameTitle} />
+      </TableCell>
+      <TableCell className="text-right space-x-2">
+        <Button size="sm" variant="outline" onClick={onFindMatch} disabled={findMatchDisabled}>
+          {t('externalGames.findMatch')}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onSkip} disabled={skipDisabled}>
+          {t('externalGames.skip')}
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function editionDecisionNote(decision: EditionDecision, t: TFunction<'sync'>): string | null {
   const unmatched = decision.game.resolved_igdb_id === null;
   if (decision.kind === 'unskip' && unmatched) {
@@ -307,29 +341,15 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
               <Table>
                 <TableBody>
                   {needsReview.map((game) => (
-                    <TableRow key={game.id}>
-                      <TableCell>
-                        <GameTitle game={game} sameTitle={sameTitle(game)} />
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setMatching({ game, editionId: null })}
-                          disabled={isRematching}
-                        >
-                          {t('externalGames.findMatch')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleSkip(game)}
-                          disabled={isSkipping}
-                        >
-                          {t('externalGames.skip')}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                    <FindMatchRow
+                      key={game.id}
+                      game={game}
+                      sameTitle={sameTitle(game)}
+                      onFindMatch={() => setMatching({ game, editionId: null })}
+                      onSkip={() => handleSkip(game)}
+                      findMatchDisabled={isRematching}
+                      skipDisabled={isSkipping}
+                    />
                   ))}
                 </TableBody>
               </Table>
@@ -390,29 +410,15 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
               <Table>
                 <TableBody>
                   {unmatched.map((game) => (
-                    <TableRow key={game.id}>
-                      <TableCell>
-                        <GameTitle game={game} sameTitle={sameTitle(game)} />
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setMatching({ game, editionId: null })}
-                          disabled={isRematching}
-                        >
-                          {t('externalGames.findMatch')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleSkip(game)}
-                          disabled={isSkipping}
-                        >
-                          {t('externalGames.skip')}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                    <FindMatchRow
+                      key={game.id}
+                      game={game}
+                      sameTitle={sameTitle(game)}
+                      onFindMatch={() => setMatching({ game, editionId: null })}
+                      onSkip={() => handleSkip(game)}
+                      findMatchDisabled={isRematching}
+                      skipDisabled={isSkipping}
+                    />
                   ))}
                 </TableBody>
               </Table>

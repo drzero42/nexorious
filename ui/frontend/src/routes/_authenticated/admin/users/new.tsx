@@ -1,6 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
@@ -11,7 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
-import * as adminApi from '@/api/admin';
+import { useCreateAdminUser } from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -58,7 +57,6 @@ function calculatePasswordStrength(password: string): PasswordStrength {
 function CreateUserPage() {
   const { t } = useTranslation('admin');
   const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -66,19 +64,13 @@ function CreateUserPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const createUser = useCreateAdminUser();
+  const isLoading = createUser.isPending;
   const [error, setError] = useState<FormError | null>(null);
 
   // Derived values
   const passwordStrength = useMemo(() => calculatePasswordStrength(password), [password]);
   const passwordsMatch = password && confirmPassword && password === confirmPassword;
-
-  // Check admin access
-  useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,10 +102,8 @@ function CreateUserPage() {
       return;
     }
 
-    setIsLoading(true);
-
     try {
-      await adminApi.createUser({
+      await createUser.mutateAsync({
         username: username.trim(),
         password,
         is_admin: isAdmin,
@@ -122,15 +112,8 @@ function CreateUserPage() {
       navigate({ to: '/admin/users' });
     } catch (err) {
       setError({ kind: 'failed', err });
-    } finally {
-      setIsLoading(false);
     }
   };
-
-  // Show loading state
-  if (!currentUser?.isAdmin) {
-    return null;
-  }
 
   const canSubmit =
     username.trim().length >= 3 && password.length >= 8 && passwordsMatch && !isLoading;

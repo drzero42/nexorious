@@ -4,10 +4,6 @@ import userEvent from '@testing-library/user-event';
 import * as adminApi from '@/api/admin';
 import { Route } from './new';
 
-vi.mock('@/providers', () => ({
-  useAuth: () => ({ user: { id: 'u1', isAdmin: true } }),
-}));
-
 vi.mock('@/api/admin', () => ({
   createUser: vi.fn(),
 }));

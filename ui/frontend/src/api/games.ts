@@ -6,7 +6,6 @@ import type {
   PlayStatus,
   OwnershipStatus,
   UserGamePlatform,
-  Tag,
   IGDBGameCandidate,
 } from '@/types';
 

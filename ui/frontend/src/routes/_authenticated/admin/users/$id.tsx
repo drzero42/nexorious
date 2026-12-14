@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -31,9 +31,15 @@ import {
   AlertTriangle,
   Trash2,
 } from 'lucide-react';
-import * as adminApi from '@/api/admin';
 import type { AdminUser, UserDeletionImpact } from '@/types';
-import { useDateFormat } from '@/hooks';
+import {
+  useAdminUser,
+  useDateFormat,
+  useDeleteAdminUser,
+  useResetUserPassword,
+  useUpdateAdminUser,
+  useUserDeletionImpact,
+} from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -51,11 +57,31 @@ type PageError =
         | 'editUser.loadFailed'
         | 'editUser.updateFailed'
         | 'editUser.passwordResetFailed'
-        | 'editUser.impactFailed'
         | 'editUser.deleteFailed';
     };
 
 type SuccessKey = 'editUser.updated' | 'editUser.passwordResetDetail';
+
+// The deletion impact rows, in the order the dialog lists them.
+const IMPACT_ROWS = [
+  ['total_games', 'editUser.impact.games'],
+  ['total_tags', 'editUser.impact.tags'],
+  ['total_import_jobs', 'editUser.impact.importJobs'],
+  ['total_export_jobs', 'editUser.impact.exportJobs'],
+  ['total_sync_jobs', 'editUser.impact.syncJobs'],
+  ['total_sync_configs', 'editUser.impact.syncConfigs'],
+  ['total_sessions', 'editUser.impact.sessions'],
+] as const satisfies ReadonlyArray<readonly [keyof UserDeletionImpact, string]>;
+
+type UserFormData = Pick<AdminUser, 'username' | 'isActive' | 'isAdmin'>;
+
+function toFormData(user: AdminUser | undefined): UserFormData {
+  return {
+    username: user?.username ?? '',
+    isActive: user?.isActive ?? true,
+    isAdmin: user?.isAdmin ?? false,
+  };
+}
 
 export const Route = createFileRoute('/_authenticated/admin/users/$id')({
   component: EditUserPage,
@@ -101,29 +127,43 @@ function EditUserSkeleton() {
 }
 
 function EditUserPage() {
+  const { id: userId } = Route.useParams();
+  const { data: user, isLoading, error: loadError } = useAdminUser(userId);
+
+  if (isLoading) {
+    return <EditUserSkeleton />;
+  }
+
+  // Keyed by user, so the form starts from the loaded user's values.
+  return <EditUserForm key={userId} userId={userId} user={user} loadError={loadError} />;
+}
+
+function EditUserForm({
+  userId,
+  user,
+  loadError,
+}: {
+  userId: string;
+  user: AdminUser | undefined;
+  loadError: Error | null;
+}) {
   const { t } = useTranslation('admin');
   const { formatDateTime } = useDateFormat();
   const navigate = useNavigate();
-  const { id: userId } = Route.useParams();
   const { user: currentUser } = useAuth();
+  const updateUser = useUpdateAdminUser();
+  const resetPassword = useResetUserPassword();
+  const deleteUser = useDeleteAdminUser();
+  const isSaving = updateUser.isPending || resetPassword.isPending || deleteUser.isPending;
 
-  const [user, setUser] = useState<AdminUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<PageError | null>(null);
+  const [error, setError] = useState<PageError | null>(
+    loadError ? { kind: 'failed', err: loadError, fallback: 'editUser.loadFailed' } : null,
+  );
   const [successKey, setSuccessKey] = useState<SuccessKey | null>(null);
 
   // Form state
-  const [formData, setFormData] = useState({
-    username: '',
-    isActive: true,
-    isAdmin: false,
-  });
-  const [originalData, setOriginalData] = useState({
-    username: '',
-    isActive: true,
-    isAdmin: false,
-  });
+  const [formData, setFormData] = useState(() => toFormData(user));
+  const [originalData, setOriginalData] = useState(() => toFormData(user));
 
   // Password reset state
   const [showPasswordReset, setShowPasswordReset] = useState(false);
@@ -134,8 +174,9 @@ function EditUserPage() {
   // Delete state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletionStep, setDeletionStep] = useState(1);
-  const [deletionImpact, setDeletionImpact] = useState<UserDeletionImpact | null>(null);
-  const [isDeletionImpactLoading, setIsDeletionImpactLoading] = useState(false);
+  const impactQuery = useUserDeletionImpact(userId, showDeleteDialog);
+  const deletionImpact = impactQuery.data;
+  const isDeletionImpactLoading = impactQuery.isFetching && !deletionImpact;
   const [usernameConfirmation, setUsernameConfirmation] = useState('');
 
   // Derived values
@@ -147,40 +188,6 @@ function EditUserPage() {
       formData.isAdmin !== originalData.isAdmin,
     [formData, originalData],
   );
-
-  // Check admin access
-  useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
-
-  // Fetch user
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const fetchedUser = await adminApi.getUserById(userId);
-        setUser(fetchedUser);
-        const data = {
-          username: fetchedUser.username,
-          isActive: fetchedUser.isActive,
-          isAdmin: fetchedUser.isAdmin,
-        };
-        setFormData(data);
-        setOriginalData(data);
-      } catch (err) {
-        setError({ kind: 'failed', err, fallback: 'editUser.loadFailed' });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (currentUser?.isAdmin && userId) {
-      fetchUser();
-    }
-  }, [currentUser, userId]);
 
   // Handle save
   const handleSave = async () => {
@@ -205,22 +212,19 @@ function EditUserPage() {
     }
 
     try {
-      setIsSaving(true);
       setError(null);
       setSuccessKey(null);
 
-      const updatedUser = await adminApi.updateUser(user.id, {
-        username: formData.username.trim(),
-        is_active: formData.isActive,
-        is_admin: formData.isAdmin,
+      const updatedUser = await updateUser.mutateAsync({
+        id: user.id,
+        data: {
+          username: formData.username.trim(),
+          is_active: formData.isActive,
+          is_admin: formData.isAdmin,
+        },
       });
 
-      setUser(updatedUser);
-      const data = {
-        username: updatedUser.username,
-        isActive: updatedUser.isActive,
-        isAdmin: updatedUser.isAdmin,
-      };
+      const data = toFormData(updatedUser);
       setFormData(data);
       setOriginalData(data);
       setSuccessKey('editUser.updated');
@@ -229,8 +233,6 @@ function EditUserPage() {
       setTimeout(() => setSuccessKey(null), 3000);
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.updateFailed' });
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -239,10 +241,13 @@ function EditUserPage() {
     if (!user || !newPassword.trim()) return;
 
     try {
-      setIsSaving(true);
       setError(null);
 
-      await adminApi.resetUserPassword(user.id, newPassword.trim(), revokeApiKeys);
+      await resetPassword.mutateAsync({
+        id: user.id,
+        newPassword: newPassword.trim(),
+        revokeApiKeys,
+      });
 
       setSuccessKey('editUser.passwordResetDetail');
       toast.success(t('editUser.passwordReset'));
@@ -253,49 +258,33 @@ function EditUserPage() {
       setTimeout(() => setSuccessKey(null), 5000);
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.passwordResetFailed' });
-    } finally {
-      setIsSaving(false);
     }
   };
 
   // Handle delete
-  const startDeletion = async () => {
+  const startDeletion = () => {
     if (!user) return;
 
     setShowDeleteDialog(true);
     setDeletionStep(1);
     setUsernameConfirmation('');
-
-    try {
-      setIsDeletionImpactLoading(true);
-      const impact = await adminApi.getUserDeletionImpact(user.id);
-      setDeletionImpact(impact);
-    } catch (err) {
-      setError({ kind: 'failed', err, fallback: 'editUser.impactFailed' });
-      setShowDeleteDialog(false);
-    } finally {
-      setIsDeletionImpactLoading(false);
-    }
   };
 
   const confirmDeletion = async () => {
     if (!user || !deletionImpact || usernameConfirmation !== user.username) return;
 
     try {
-      setIsSaving(true);
-      await adminApi.deleteUser(user.id);
+      await deleteUser.mutateAsync(user.id);
       toast.success(t('editUser.deleted'));
       navigate({ to: '/admin/users' });
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.deleteFailed' });
-      setIsSaving(false);
     }
   };
 
   const cancelDeletion = () => {
     setShowDeleteDialog(false);
     setDeletionStep(1);
-    setDeletionImpact(null);
     setUsernameConfirmation('');
   };
 
@@ -304,15 +293,6 @@ function EditUserPage() {
     setError(null);
     setSuccessKey(null);
   };
-
-  // Show loading state
-  if (!currentUser?.isAdmin) {
-    return null;
-  }
-
-  if (isLoading) {
-    return <EditUserSkeleton />;
-  }
 
   return (
     <div className="space-y-6">
@@ -597,54 +577,27 @@ function EditUserPage() {
                       <>
                         <p>{t('editUser.deleteIntro')}</p>
                         <div className="bg-destructive-muted border border-destructive/40 rounded-md p-4 space-y-2 text-sm text-foreground">
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.games')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_games}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.tags')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_tags}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.importJobs')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_import_jobs}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.exportJobs')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_export_jobs}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.syncJobs')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_sync_jobs}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.syncConfigs')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_sync_configs}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{t('editUser.impact.sessions')}</span>
-                            <span className="font-medium text-destructive tabular-nums">
-                              {deletionImpact.total_sessions}
-                            </span>
-                          </div>
+                          {IMPACT_ROWS.map(([field, labelKey]) => (
+                            <div key={field} className="flex justify-between">
+                              <span>{t(labelKey)}</span>
+                              <span className="font-medium text-destructive tabular-nums">
+                                {deletionImpact[field]}
+                              </span>
+                            </div>
+                          ))}
                         </div>
                         <Alert variant="warning">
                           <AlertTriangle className="h-4 w-4" />
                           <AlertDescription>{t('editUser.impact.warning')}</AlertDescription>
                         </Alert>
                       </>
+                    ) : impactQuery.error ? (
+                      <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>
+                          {errorText(impactQuery.error, t('editUser.impactFailed'))}
+                        </AlertDescription>
+                      </Alert>
                     ) : null}
                   </div>
                 </AlertDialogDescription>

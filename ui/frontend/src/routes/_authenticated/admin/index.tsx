@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useAuth } from '@/providers';
+import { useState } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -8,9 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { PageHeader } from '@/components/layout/page-header';
 import { Users, UserPlus, Shield, Gamepad2, CheckCircle, AlertCircle } from 'lucide-react';
-import * as adminApi from '@/api/admin';
-import type { AdminStatistics } from '@/types';
-import { useDateFormat } from '@/hooks';
+import { useAdminStatistics, useDateFormat } from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -41,43 +38,8 @@ function AdminDashboardSkeleton() {
 function AdminDashboardPage() {
   const { t } = useTranslation('admin');
   const { formatDateTime } = useDateFormat();
-  const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
-  const [statistics, setStatistics] = useState<AdminStatistics | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
-
-  // Check admin access
-  useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
-
-  // Fetch statistics
-  useEffect(() => {
-    const fetchStatistics = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const stats = await adminApi.getAdminStatistics();
-        setStatistics(stats);
-      } catch (err) {
-        setError(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (currentUser?.isAdmin) {
-      fetchStatistics();
-    }
-  }, [currentUser]);
-
-  // Show nothing while checking auth
-  if (!currentUser?.isAdmin) {
-    return null;
-  }
+  const { data: statistics, isLoading, error } = useAdminStatistics();
+  const [errorDismissed, setErrorDismissed] = useState(false);
 
   if (isLoading) {
     return <AdminDashboardSkeleton />;
@@ -88,13 +50,13 @@ function AdminDashboardPage() {
       <PageHeader title={t('dashboard.title')} description={t('dashboard.subtitle')} />
 
       {/* Error Alert */}
-      {error != null && (
+      {error != null && !errorDismissed && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>{t('dashboard.loadErrorTitle')}</AlertTitle>
           <AlertDescription className="flex items-center justify-between">
             <span>{errorText(error, t('dashboard.loadFailed'))}</span>
-            <Button variant="outline" size="sm" onClick={() => setError(null)}>
+            <Button variant="outline" size="sm" onClick={() => setErrorDismissed(true)}>
               {t('dismiss')}
             </Button>
           </AlertDescription>

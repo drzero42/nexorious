@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState, useMemo } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useAuth } from '@/providers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,9 +25,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PageHeader, PageHeaderLinkAction } from '@/components/layout/page-header';
 import { toast } from 'sonner';
 import { Search, UserPlus, AlertCircle, Loader2 } from 'lucide-react';
-import * as adminApi from '@/api/admin';
 import type { AdminUser } from '@/types';
-import { useDateFormat, useMediaQuery } from '@/hooks';
+import { useAdminUsers, useDateFormat, useMediaQuery, useUpdateAdminUser } from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -38,6 +37,9 @@ export const Route = createFileRoute('/_authenticated/admin/users/')({
 });
 
 type StatusFilter = 'all' | 'active' | 'inactive' | 'admin';
+
+// A stable empty list while the users load, so the filter memo holds.
+const NO_USERS: AdminUser[] = [];
 
 function UserStatusBadges({ user }: { user: AdminUser }) {
   const { t } = useTranslation('admin');
@@ -84,44 +86,16 @@ function UsersTableSkeleton() {
 function AdminUsersPage() {
   const { t } = useTranslation('admin');
   const { formatDateTime } = useDateFormat();
-  const navigate = useNavigate();
   const { user: currentUser } = useAuth();
   // Switch between card and table layouts in JS (single tree) rather than
   // mounting both and toggling with CSS — matches the `sm` (640px) breakpoint.
   const isMobile = useMediaQuery('(max-width: 639px)');
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
+  const { data: users = NO_USERS, isLoading, error } = useAdminUsers();
+  const [errorDismissed, setErrorDismissed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
-
-  // Check admin access
-  useEffect(() => {
-    if (currentUser && !currentUser.isAdmin) {
-      navigate({ to: '/dashboard', replace: true });
-    }
-  }, [currentUser, navigate]);
-
-  // Fetch users
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const fetchedUsers = await adminApi.getUsers();
-        setUsers(fetchedUsers);
-      } catch (err) {
-        setError(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (currentUser?.isAdmin) {
-      fetchUsers();
-    }
-  }, [currentUser]);
+  const updateUser = useUpdateAdminUser();
+  const togglingUserId = updateUser.isPending ? updateUser.variables.id : null;
 
   // Filter users
   const filteredUsers = useMemo(() => {
@@ -150,15 +124,13 @@ function AdminUsersPage() {
     }
 
     try {
-      setTogglingUserId(user.id);
-      const updatedUser = await adminApi.updateUser(user.id, { is_active: !user.isActive });
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? updatedUser : u)));
+      const updatedUser = await updateUser.mutateAsync({
+        id: user.id,
+        data: { is_active: !user.isActive },
+      });
       toast.success(updatedUser.isActive ? t('users.activated') : t('users.deactivated'));
     } catch (err) {
-      const errorMessage = errorText(err, t('users.toggleFailed'));
-      toast.error(errorMessage);
-    } finally {
-      setTogglingUserId(null);
+      toast.error(errorText(err, t('users.toggleFailed')));
     }
   };
 
@@ -166,11 +138,6 @@ function AdminUsersPage() {
     setSearchQuery('');
     setStatusFilter('all');
   };
-
-  // Show loading state
-  if (!currentUser?.isAdmin) {
-    return null;
-  }
 
   if (isLoading) {
     return (
@@ -202,12 +169,12 @@ function AdminUsersPage() {
       />
 
       {/* Error Alert */}
-      {error != null && (
+      {error != null && !errorDismissed && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between">
             <span>{errorText(error, t('users.loadFailed'))}</span>
-            <Button variant="outline" size="sm" onClick={() => setError(null)}>
+            <Button variant="outline" size="sm" onClick={() => setErrorDismissed(true)}>
               {t('dismiss')}
             </Button>
           </AlertDescription>
