@@ -4,8 +4,9 @@ import "github.com/uptrace/bun"
 
 // FilterBuilder accumulates JOINs and WHERE clauses for dynamic queries.
 type FilterBuilder struct {
-	joins  map[string]string // alias → "LEFT JOIN table AS alias ON ..."
-	wheres []func(*bun.SelectQuery) *bun.SelectQuery
+	joinAliases []string          // aliases in first-registration order
+	joins       map[string]string // alias → "LEFT JOIN table AS alias ON ..."
+	wheres      []func(*bun.SelectQuery) *bun.SelectQuery
 }
 
 // NewFilterBuilder creates an empty FilterBuilder.
@@ -13,8 +14,13 @@ func NewFilterBuilder() *FilterBuilder {
 	return &FilterBuilder{joins: make(map[string]string)}
 }
 
-// AddJoin registers a JOIN clause, deduplicated by alias.
+// AddJoin registers a JOIN clause, deduplicated by alias. Apply adds JOINs in
+// the order their alias was first registered; registering an alias again
+// replaces its clause but keeps its position.
 func (f *FilterBuilder) AddJoin(alias, clause string) {
+	if _, ok := f.joins[alias]; !ok {
+		f.joinAliases = append(f.joinAliases, alias)
+	}
 	f.joins[alias] = clause
 }
 
@@ -25,8 +31,8 @@ func (f *FilterBuilder) AddWhere(fn func(*bun.SelectQuery) *bun.SelectQuery) {
 
 // Apply applies all accumulated JOINs and WHEREs to the query.
 func (f *FilterBuilder) Apply(q *bun.SelectQuery) *bun.SelectQuery {
-	for _, clause := range f.joins {
-		q = q.Join(clause)
+	for _, alias := range f.joinAliases {
+		q = q.Join(f.joins[alias])
 	}
 	for _, fn := range f.wheres {
 		q = fn(q)

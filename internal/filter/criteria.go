@@ -7,10 +7,11 @@ import (
 	"github.com/drzero42/nexorious/internal/notehtml"
 )
 
-const (
-	joinUserGamePlatforms = "LEFT JOIN user_game_platforms AS ugp ON ugp.user_game_id = ug.id"
-	joinGames             = "LEFT JOIN games AS g ON g.id = ug.game_id"
-)
+const joinUserGamePlatforms = "LEFT JOIN user_game_platforms AS ugp ON ugp.user_game_id = ug.id"
+
+// JoinGames joins a user game (alias ug) to its games row as alias g. Register
+// it with FilterBuilder.AddJoin under alias "g".
+const JoinGames = "LEFT JOIN games AS g ON g.id = ug.game_id"
 
 // ApplyPlayStatus filters by user_games.play_status. Multiple statuses OR
 // together (a game matches if its status is in the selected set), mirroring the
@@ -72,7 +73,7 @@ func ApplyTimeToBeat(fb *FilterBuilder, min, max *float64) {
 	if min == nil && max == nil {
 		return
 	}
-	fb.AddJoin("g", joinGames)
+	fb.AddJoin("g", JoinGames)
 	if min != nil {
 		fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.Where("g.howlongtobeat_main >= ?", *min)
@@ -163,7 +164,7 @@ func ApplyGenre(fb *FilterBuilder, genres []string) {
 	if len(genres) == 0 {
 		return
 	}
-	fb.AddJoin("g", joinGames)
+	fb.AddJoin("g", JoinGames)
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			for _, g := range genres {
@@ -179,7 +180,7 @@ func ApplyGameMode(fb *FilterBuilder, modes []string) {
 	if len(modes) == 0 {
 		return
 	}
-	fb.AddJoin("g", joinGames)
+	fb.AddJoin("g", JoinGames)
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			for _, m := range modes {
@@ -195,7 +196,7 @@ func ApplyTheme(fb *FilterBuilder, themes []string) {
 	if len(themes) == 0 {
 		return
 	}
-	fb.AddJoin("g", joinGames)
+	fb.AddJoin("g", JoinGames)
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			for _, t := range themes {
@@ -211,7 +212,7 @@ func ApplyPlayerPerspective(fb *FilterBuilder, perspectives []string) {
 	if len(perspectives) == 0 {
 		return
 	}
-	fb.AddJoin("g", joinGames)
+	fb.AddJoin("g", JoinGames)
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			for _, p := range perspectives {
@@ -246,7 +247,7 @@ func ApplySearch(fb *FilterBuilder, query string) {
 	if query == "" {
 		return
 	}
-	fb.AddJoin("g", joinGames)
+	fb.AddJoin("g", JoinGames)
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return whereTitleOrNotesMatch(q, query)
 	})
