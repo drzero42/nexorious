@@ -25,6 +25,8 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 	userID, token := loginNewUser(t, e, "err-shape", false)
 	gameID := insertTestGame(t, testDB, "Error Shape Game")
 	insertTestUserGame(t, testDB, "ug-err-shape", userID, int(gameID))
+	otherID, _ := loginNewUser(t, e, "err-shape-other", false)
+	insertTestUserGame(t, testDB, "ug-err-shape-other", otherID, int(gameID))
 
 	rec := sessionRequest(t, e, http.MethodPost, "/api/user-games/ug-err-shape/platforms", token, map[string]any{
 		"platform": "pc-windows", "storefront": "steam",
@@ -98,12 +100,20 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 			wantMsg:    "user game not found",
 		},
 		{
-			name: "update: unknown platform id",
+			name: "update: unknown copy",
 			send: func() *httptest.ResponseRecorder {
 				return sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-err-shape/platforms/no-such-id", token, map[string]any{})
 			},
 			wantStatus: http.StatusNotFound,
-			wantMsg:    "platform not found",
+			wantMsg:    "copy not found",
+		},
+		{
+			name: "update: another user's game",
+			send: func() *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-err-shape-other/platforms/"+created.ID, token, map[string]any{})
+			},
+			wantStatus: http.StatusNotFound,
+			wantMsg:    "user game not found",
 		},
 		{
 			name: "update: invalid body",
@@ -136,6 +146,30 @@ func TestPlatformHandlers_ErrorShape(t *testing.T) {
 			},
 			wantStatus: http.StatusBadRequest,
 			wantMsg:    `invalid acquired_date "yesterday" (want YYYY-MM-DD)`,
+		},
+		{
+			name: "remove: unknown user game",
+			send: func() *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodDelete, "/api/user-games/ug-missing/platforms/"+created.ID, token)
+			},
+			wantStatus: http.StatusNotFound,
+			wantMsg:    "user game not found",
+		},
+		{
+			name: "remove: another user's game",
+			send: func() *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodDelete, "/api/user-games/ug-err-shape-other/platforms/"+created.ID, token)
+			},
+			wantStatus: http.StatusNotFound,
+			wantMsg:    "user game not found",
+		},
+		{
+			name: "remove: unknown copy",
+			send: func() *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodDelete, "/api/user-games/ug-err-shape/platforms/no-such-id", token)
+			},
+			wantStatus: http.StatusNotFound,
+			wantMsg:    "copy not found",
 		},
 	}
 

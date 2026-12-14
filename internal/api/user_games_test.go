@@ -1420,21 +1420,6 @@ func TestUpdateCopy_OtherUsersGame(t *testing.T) {
 	}
 }
 
-func TestUpdatePlatform_PlatformNotFound(t *testing.T) {
-	truncateAllTables(t)
-	cfg := testCfg()
-	e := newTestEcho(t, testDB, cfg)
-	userID, token := loginNewUser(t, e, "upd-plat-notfound", false)
-	gameID := insertTestGame(t, testDB, "Update Plat NotFound Game")
-	insertTestUserGame(t, testDB, "ug-upd-notfound", userID, int(gameID))
-
-	// Try to update a platform that doesn't exist.
-	rec := sessionRequest(t, e, http.MethodPut, "/api/user-games/ug-upd-notfound/platforms/nonexistent-platform-id", token, map[string]any{"ownership_status": "owned"})
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
 // ── Utility endpoint test helpers ───────────────────────────────────────
 
 func insertTestGameWithGenre(t *testing.T, db *bun.DB, title, genre string) int32 {

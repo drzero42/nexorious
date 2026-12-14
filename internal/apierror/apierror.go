@@ -107,6 +107,7 @@ var (
 	CatalogGameNotFound      = define("not_found", http.StatusNotFound, "Game not found")
 	PoolNotFound             = define("not_found", http.StatusNotFound, "pool not found")
 	PlatformNotFound         = define("not_found", http.StatusNotFound, "platform not found")
+	CopyNotFound             = define("not_found", http.StatusNotFound, "copy not found")
 	StorefrontNotFound       = define("not_found", http.StatusNotFound, "storefront not found")
 	GameInCollection         = define("game_in_collection", http.StatusConflict, "game already in collection")
 	PlatformExists           = define("platform_exists", http.StatusConflict, "platform already exists")
