@@ -85,6 +85,30 @@ func TestSetupAdmin_Success(t *testing.T) {
 	}
 }
 
+// TestSetupAdmin_TrimsUsername pins that setup stores the admin's username
+// without its surrounding spaces.
+func TestSetupAdmin_TrimsUsername(t *testing.T) {
+	truncateAllTables(t)
+	migrator := migrate.NewMigratorForTest(migrate.AppStateReady)
+	migrator.SetNeedsSetup(true)
+	sh := api.NewSetupHandler(testDB, testCfg(), migrator)
+	body, _ := json.Marshal(map[string]string{"username": "  admin\t", "password": "supersecret"})
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/setup/admin", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	if err := sh.HandleSetupAdmin(echo.New().NewContext(req, rec)); err != nil {
+		t.Fatalf("HandleSetupAdmin: %v", err)
+	}
+	var stored string
+	if err := testDB.QueryRowContext(context.Background(), "SELECT username FROM users").Scan(&stored); err != nil {
+		t.Fatalf("select username: %v", err)
+	}
+	if stored != "admin" {
+		t.Errorf("stored username = %q, want %q", stored, "admin")
+	}
+}
+
 func TestSetupAdmin_AlreadySetup(t *testing.T) {
 	truncateAllTables(t)
 	cfg := testCfg()
@@ -135,8 +159,9 @@ func TestSetupAdmin_InvalidBody(t *testing.T) {
 		{"missing username", map[string]string{"password": "supersecret"}, "", apierror.UsernameRequired, "username is required"},
 		{"blank username", map[string]string{"username": "   ", "password": "supersecret"}, "", apierror.UsernameRequired, "username is required"},
 		{"missing password", map[string]string{"username": "admin"}, "", apierror.PasswordRequired, "password is required"},
-		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, "", apierror.UsernameTooShort, "username must be at least 3 characters"},
-		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, "", apierror.UsernameTooShort, "username must be at least 3 characters"},
+		{"short username", map[string]string{"username": "ab", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one"},
+		{"short username after trimming", map[string]string{"username": "  a  ", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one"},
+		{"long username after trimming", map[string]string{"username": " " + strings.Repeat("a", 101) + " ", "password": "supersecret"}, "", apierror.UsernameLength, "username must be between 3 and 100 bytes; accented and non-Latin characters count as more than one"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			truncateAllTables(t)

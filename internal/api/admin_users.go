@@ -115,9 +115,9 @@ func (h *AdminUsersHandler) HandleCreate(c *echo.Context) error {
 		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
 
-	username, usernameErr := checkNewUsername(req.Username)
+	username, usernameErr := auth.CheckUsername(req.Username)
 	if usernameErr != nil {
-		return usernameErr
+		return usernameError(usernameErr).InErrorField()
 	}
 	if req.Password == "" {
 		return apierror.New(apierror.PasswordRequired).InErrorField()
@@ -231,12 +231,19 @@ func (h *AdminUsersHandler) HandleUpdate(c *echo.Context) error {
 	}
 
 	// Apply username change with validation + uniqueness against other rows.
-	if req.Username != nil {
-		newName, usernameErr := checkNewUsername(*req.Username)
-		if usernameErr != nil {
-			return usernameErr
+	// An unchanged username is left alone, so the admin can still save the
+	// user's other fields: one sent back exactly as stored (a name stored
+	// with surrounding whitespace before every rename trimmed), or one equal
+	// to it once trimmed, even outside the length limits.
+	if req.Username != nil && *req.Username != user.Username {
+		newName, checkErr := auth.CheckUsername(*req.Username)
+		if errors.Is(checkErr, auth.ErrUsernameRequired) {
+			return usernameError(checkErr).InErrorField()
 		}
 		if newName != user.Username {
+			if checkErr != nil {
+				return usernameError(checkErr).InErrorField()
+			}
 			var existing int
 			err := h.db.QueryRowContext(ctx,
 				"SELECT 1 FROM users WHERE username = ? AND id != ? LIMIT 1",

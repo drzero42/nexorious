@@ -84,7 +84,7 @@ var (
 	CurrentPasswordIncorrect = define("current_password_incorrect", http.StatusBadRequest, "current password is incorrect")
 	PasswordLength           = define("password_length", http.StatusBadRequest, "new password must be at least {{min}} characters and at most {{max}} bytes")
 	PasswordUnchanged        = define("password_unchanged", http.StatusBadRequest, "new password must be different from current password")
-	UsernameLength           = define("username_length", http.StatusBadRequest, "username must be between {{min}} and {{max}} characters")
+	UsernameLength           = define("username_length", http.StatusBadRequest, "username must be between {{min}} and {{max}} bytes; accented and non-Latin characters count as more than one")
 	UsernameUnchanged        = define("username_unchanged", http.StatusBadRequest, "new username must be different from current username")
 	UsernameTaken            = define("username_taken", http.StatusBadRequest, "username already taken")
 	SessionNotFound          = define("not_found", http.StatusNotFound, "session not found")
@@ -200,7 +200,6 @@ var (
 // Admin: users, backups, notifications and help.
 var (
 	UsernameRequired         = define("username_required", http.StatusBadRequest, "username is required")
-	UsernameTooShort         = define("username_too_short", http.StatusBadRequest, "username must be at least {{min}} characters")
 	PasswordRequired         = define("password_required", http.StatusBadRequest, "password is required")
 	NewPasswordRequired      = define("password_required", http.StatusBadRequest, "new password is required")
 	PasswordTooShort         = define("password_too_short", http.StatusBadRequest, "password must be at least {{min}} characters")

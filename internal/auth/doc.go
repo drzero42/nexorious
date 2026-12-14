@@ -12,6 +12,12 @@
 // sets a password checks it with CheckPasswordLen and maps the result to its
 // own error code.
 //
+// It owns the username rule too: surrounding whitespace trimmed, then
+// MinUsernameLen to MaxUsernameLen bytes. Every path that sets a username, and
+// the availability check, checks it with CheckUsername and stores or looks up
+// the trimmed name. Login is the exception: it matches the username exactly as
+// sent.
+//
 // An API key is read- or write-scoped; a session is always write. A read-scoped
 // key may only use non-mutating methods, except for the routes listed in
 // scope.go (a POST that only reads, a route whose handler checks the scope

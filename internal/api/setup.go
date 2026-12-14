@@ -48,9 +48,9 @@ func (h *SetupHandler) HandleSetupAdmin(c *echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody).InErrorField()
 	}
-	username, usernameErr := checkNewUsername(req.Username)
-	if usernameErr != nil {
-		return usernameErr
+	username, err := auth.CheckUsername(req.Username)
+	if err != nil {
+		return usernameError(err).InErrorField()
 	}
 	if req.Password == "" {
 		return apierror.New(apierror.PasswordRequired).InErrorField()
