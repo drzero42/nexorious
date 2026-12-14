@@ -31,11 +31,13 @@ Image: `ghcr.io/drzero42/nexorious:<appVersion>`.
 
 These three values must be set or the chart will fail rendering:
 
-| Value                         | Description                                                                 |
-|-------------------------------|-----------------------------------------------------------------------------|
-| `nexorious.dbEncryptionKey`   | Random secret that encrypts sensitive data at rest; generate one with `openssl rand -base64 32` |
-| `nexorious.igdbClientId`      | IGDB OAuth client id                                                        |
-| `nexorious.igdbClientSecret`  | IGDB OAuth client secret                                                    |
+| Value                         | Description                                          |
+|-------------------------------|------------------------------------------------------|
+| `nexorious.dbEncryptionKey`   | Random secret that encrypts sensitive data at rest   |
+| `nexorious.igdbClientId`      | IGDB OAuth client id                                 |
+| `nexorious.igdbClientSecret`  | IGDB OAuth client secret                             |
+
+Generate the encryption key with `openssl rand -base64 32`.
 
 Each can alternatively be supplied via an external Secret
 (`nexorious.dbEncryptionKeyFrom`, `nexorious.igdbClientIdFrom`,
