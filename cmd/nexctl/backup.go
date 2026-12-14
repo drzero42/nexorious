@@ -54,11 +54,11 @@ func newBackupListCmd() *cobra.Command {
 		Short: "List stored backups",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			backups, err := cliclient.New(p.URL).ListBackups(cmd.Context(), p.Key)
+			backups, err := c.ListBackups(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list backups: %w", err)
 			}
@@ -113,11 +113,10 @@ for stdout) or, without --out, to the server filename (else backup-<id>.tar.gz).
 				return fmt.Errorf("--out - writes the archive to stdout; it can't be combined with --json or --quiet")
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			res, err := c.CreateBackup(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("create backup: %w", err)
@@ -170,7 +169,7 @@ func newBackupRmCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			in := bufio.NewReader(cmd.InOrStdin())
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -182,7 +181,7 @@ func newBackupRmCmd() *cobra.Command {
 				fmt.Fprintln(out, "Aborted.")
 				return nil
 			}
-			if err := cliclient.New(p.URL).DeleteBackup(cmd.Context(), p.Key, args[0]); err != nil {
+			if err := c.DeleteBackup(cmd.Context(), p.Key, args[0]); err != nil {
 				return fmt.Errorf("delete backup: %w", err)
 			}
 			fmt.Fprintf(out, "removed backup %s\n", args[0])
@@ -208,11 +207,10 @@ func newBackupDownloadCmd() *cobra.Command {
 				return fmt.Errorf("specify an id or --latest")
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			id := ""
 			if hasID {
@@ -289,7 +287,7 @@ func newBackupRestoreCmd() *cobra.Command {
 				return fmt.Errorf("specify exactly one of <id> or --file")
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -305,7 +303,6 @@ func newBackupRestoreCmd() *cobra.Command {
 				return nil
 			}
 
-			c := cliclient.New(p.URL)
 			if hasFile {
 				f, err := os.Open(filePath) //nolint:gosec // operator-supplied restore archive path
 				if err != nil {
@@ -344,11 +341,11 @@ func newBackupScheduleCmd() *cobra.Command {
 		Short: "Show or update the backup schedule",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			cfg, err := cliclient.New(p.URL).GetBackupConfig(cmd.Context(), p.Key)
+			cfg, err := c.GetBackupConfig(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("get backup config: %w", err)
 			}
@@ -376,11 +373,10 @@ func newBackupScheduleSetCmd() *cobra.Command {
 		Short: "Update backup schedule settings",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			// Fetch the current config and overlay only the changed flags. Sending
 			// the full struct keeps the unspecified fields (incl. retention) at

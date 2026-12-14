@@ -22,11 +22,10 @@ func newImportReviewCmd() *cobra.Command {
 				return fmt.Errorf("review is interactive; use 'import resolve'/'import skip' off a terminal")
 			}
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			// Fetch every page of pending_review items up front so a review
 			// session is never silently capped at the server's per-page default.
 			var items []cliclient.JobItem
@@ -78,11 +77,11 @@ func newImportResolveCmd() *cobra.Command {
 			if igdbID <= 0 {
 				return fmt.Errorf("--igdb-id is required")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if err := cliclient.New(p.URL).ResolveJobItem(cmd.Context(), p.Key, args[0], igdbID); err != nil {
+			if err := c.ResolveJobItem(cmd.Context(), p.Key, args[0], igdbID); err != nil {
 				return fmt.Errorf("resolve failed: %w", err)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "resolved %s -> igdb %d\n", args[0], igdbID)
@@ -109,11 +108,11 @@ func newImportSkipCmd() *cobra.Command {
 				fmt.Fprintln(out, "Aborted.")
 				return nil
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if err := cliclient.New(p.URL).SkipJobItem(cmd.Context(), p.Key, args[0]); err != nil {
+			if err := c.SkipJobItem(cmd.Context(), p.Key, args[0]); err != nil {
 				return fmt.Errorf("skip failed: %w", err)
 			}
 			fmt.Fprintf(out, "skipped %s\n", args[0])

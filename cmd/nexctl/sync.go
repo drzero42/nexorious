@@ -74,11 +74,10 @@ Flag reference by storefront:
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -184,11 +183,10 @@ func newSyncDisconnectCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -221,11 +219,10 @@ func newSyncStatusCmd() *cobra.Command {
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			if len(args) == 0 {
 				configs, err := c.ListSyncConfigs(cmd.Context(), p.Key)
@@ -298,11 +295,10 @@ func newSyncConfigCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -355,11 +351,10 @@ func newSyncRunCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -384,11 +379,10 @@ func newSyncResetCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -496,11 +490,10 @@ puts them together again.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -549,11 +542,10 @@ the editions to choose from (id, storefront id, platforms).`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -594,11 +586,10 @@ func newSyncRetryCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -622,11 +613,10 @@ func newSyncReviewCmd() *cobra.Command {
 				return fmt.Errorf("review is interactive; use 'sync resolve'/'sync skip' off a terminal")
 			}
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err

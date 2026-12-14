@@ -35,11 +35,11 @@ func newDoctorCmd() *cobra.Command {
 
 func runDoctorSummary(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
-	p, _, err := resolveProfile(cmd)
+	p, c, err := connect(cmd)
 	if err != nil {
 		return err
 	}
-	checks, err := cliclient.New(p.URL).ListSmells(cmd.Context(), p.Key)
+	checks, err := c.ListSmells(cmd.Context(), p.Key)
 	if err != nil {
 		return fmt.Errorf("list smells failed: %w", err)
 	}
@@ -75,11 +75,11 @@ func tierLabel(tier string) string {
 
 func runDoctorDetail(cmd *cobra.Command, checkID string) error {
 	out := cmd.OutOrStdout()
-	p, _, err := resolveProfile(cmd)
+	p, c, err := connect(cmd)
 	if err != nil {
 		return err
 	}
-	res, err := cliclient.New(p.URL).ListSmellItems(cmd.Context(), p.Key, checkID, 1, 200)
+	res, err := c.ListSmellItems(cmd.Context(), p.Key, checkID, 1, 200)
 	if err != nil {
 		return fmt.Errorf("list smell items failed: %w", err)
 	}
@@ -129,11 +129,10 @@ func newDoctorApplyCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			checkID := args[0]
 			refs := args[1:]
 
@@ -183,11 +182,10 @@ func newDoctorIgnoreCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			ids, err := resolveGameIDs(cmd, c, p.Key, args[1:])
 			if err != nil {
 				return err
@@ -209,11 +207,10 @@ func newDoctorRestoreCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			ids, err := resolveGameIDs(cmd, c, p.Key, args[1:])
 			if err != nil {
 				return err
@@ -235,11 +232,11 @@ func newDoctorIgnoredCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			res, err := cliclient.New(p.URL).ListIgnoredSmells(cmd.Context(), p.Key, args[0], 1, 200)
+			res, err := c.ListIgnoredSmells(cmd.Context(), p.Key, args[0], 1, 200)
 			if err != nil {
 				return fmt.Errorf("list ignored failed: %w", err)
 			}

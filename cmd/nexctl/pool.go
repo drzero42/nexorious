@@ -41,11 +41,11 @@ func newPoolListCmd() *cobra.Command {
 		Short: "List your pools",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			pools, err := cliclient.New(p.URL).ListPools(cmd.Context(), p.Key)
+			pools, err := c.ListPools(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list pools failed: %w", err)
 			}
@@ -80,11 +80,10 @@ func newPoolShowCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			ref, err := resolvePoolRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err

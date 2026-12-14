@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/clientops"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
@@ -35,11 +34,11 @@ func newJobRetryCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			res, err := cliclient.New(p.URL).RetryFailedJob(cmd.Context(), p.Key, args[0])
+			res, err := c.RetryFailedJob(cmd.Context(), p.Key, args[0])
 			if err != nil {
 				return fmt.Errorf("retry failed: %w", err)
 			}
@@ -57,7 +56,7 @@ func newJobCancelCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			in := bufio.NewReader(cmd.InOrStdin())
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -69,7 +68,7 @@ func newJobCancelCmd() *cobra.Command {
 				fmt.Fprintln(out, "Aborted.")
 				return nil
 			}
-			if err := cliclient.New(p.URL).CancelJob(cmd.Context(), p.Key, args[0]); err != nil {
+			if err := c.CancelJob(cmd.Context(), p.Key, args[0]); err != nil {
 				return fmt.Errorf("cancel failed: %w", err)
 			}
 			fmt.Fprintf(out, "cancelled job %s\n", args[0])
@@ -89,7 +88,7 @@ func newJobListCmd() *cobra.Command {
 		Short: "List background jobs",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -107,7 +106,7 @@ func newJobListCmd() *cobra.Command {
 				params.Set("page", strconv.Itoa(page))
 			}
 
-			res, err := cliclient.New(p.URL).ListJobs(cmd.Context(), p.Key, params)
+			res, err := c.ListJobs(cmd.Context(), p.Key, params)
 			if err != nil {
 				return fmt.Errorf("list jobs failed: %w", err)
 			}
@@ -157,11 +156,11 @@ func newJobShowCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			job, err := cliclient.New(p.URL).GetJob(cmd.Context(), p.Key, args[0])
+			job, err := c.GetJob(cmd.Context(), p.Key, args[0])
 			if err != nil {
 				return fmt.Errorf("get job failed: %w", err)
 			}

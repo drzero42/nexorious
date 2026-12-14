@@ -117,11 +117,11 @@ func newNotifyChannelListCmd() *cobra.Command {
 		Short: "List notification channels",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			channels, err := cliclient.New(p.URL).ListChannels(cmd.Context(), p.Key)
+			channels, err := c.ListChannels(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list channels: %w", err)
 			}
@@ -166,11 +166,11 @@ func newNotifyChannelCreateCmd() *cobra.Command {
 				return fmt.Errorf("channel URL is required")
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			ch, err := cliclient.New(p.URL).CreateChannel(cmd.Context(), p.Key, name, channelURL)
+			ch, err := c.CreateChannel(cmd.Context(), p.Key, name, channelURL)
 			if err != nil {
 				return fmt.Errorf("create channel: %w", err)
 			}
@@ -214,11 +214,11 @@ func newNotifyChannelEditCmd() *cobra.Command {
 				return fmt.Errorf("nothing to update")
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			ch, err := cliclient.New(p.URL).UpdateChannel(cmd.Context(), p.Key, id, fields)
+			ch, err := c.UpdateChannel(cmd.Context(), p.Key, id, fields)
 			if err != nil {
 				return fmt.Errorf("edit channel: %w", err)
 			}
@@ -238,7 +238,7 @@ func newNotifyChannelRmCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			in := bufio.NewReader(cmd.InOrStdin())
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -250,7 +250,7 @@ func newNotifyChannelRmCmd() *cobra.Command {
 				fmt.Fprintln(out, "Aborted.")
 				return nil
 			}
-			if err := cliclient.New(p.URL).DeleteChannel(cmd.Context(), p.Key, args[0]); err != nil {
+			if err := c.DeleteChannel(cmd.Context(), p.Key, args[0]); err != nil {
 				return fmt.Errorf("delete channel: %w", err)
 			}
 			fmt.Fprintf(out, "removed channel %s\n", args[0])
@@ -266,11 +266,11 @@ func newNotifyChannelTestCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if err := cliclient.New(p.URL).TestChannel(cmd.Context(), p.Key, args[0]); err != nil {
+			if err := c.TestChannel(cmd.Context(), p.Key, args[0]); err != nil {
 				return fmt.Errorf("test channel: %w", err)
 			}
 			fmt.Fprintln(out, "test notification sent")
@@ -304,11 +304,11 @@ func newNotifyTestURLCmd() *cobra.Command {
 				return fmt.Errorf("channel URL is required")
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if err := cliclient.New(p.URL).TestURL(cmd.Context(), p.Key, rawURL); err != nil {
+			if err := c.TestURL(cmd.Context(), p.Key, rawURL); err != nil {
 				return fmt.Errorf("test URL: %w", err)
 			}
 			fmt.Fprintln(out, "test notification sent")
@@ -324,11 +324,11 @@ func newNotifySubListCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List subscribed event types",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			types, err := cliclient.New(p.URL).ListSubscriptions(cmd.Context(), p.Key)
+			types, err := c.ListSubscriptions(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list subscriptions: %w", err)
 			}
@@ -343,11 +343,11 @@ func newNotifySubSetCmd() *cobra.Command {
 		Short: "Replace the subscription set",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			types, err := cliclient.New(p.URL).PutSubscriptions(cmd.Context(), p.Key, args)
+			types, err := c.PutSubscriptions(cmd.Context(), p.Key, args)
 			if err != nil {
 				return fmt.Errorf("set subscriptions: %w", err)
 			}
@@ -361,11 +361,11 @@ func newNotifySubResetCmd() *cobra.Command {
 		Use:   "reset",
 		Short: "Reset subscriptions to defaults",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			types, err := cliclient.New(p.URL).ResetSubscriptions(cmd.Context(), p.Key)
+			types, err := c.ResetSubscriptions(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("reset subscriptions: %w", err)
 			}
@@ -380,11 +380,11 @@ func newNotifyEventsCmd() *cobra.Command {
 		Short: "List available notification event types",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			events, err := cliclient.New(p.URL).ListEventTypes(cmd.Context(), p.Key)
+			events, err := c.ListEventTypes(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list event types: %w", err)
 			}

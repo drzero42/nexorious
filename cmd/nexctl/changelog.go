@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-
-	"github.com/drzero42/nexorious/internal/cliclient"
 )
 
 func newChangelogCmd() *cobra.Command {
@@ -19,7 +17,7 @@ func newChangelogCmd() *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -29,7 +27,6 @@ func newChangelogCmd() *cobra.Command {
 				return fmt.Errorf("--all and --since are mutually exclusive")
 			}
 
-			c := cliclient.New(p.URL)
 			res, err := c.GetChangelog(cmd.Context(), p.Key, all, since)
 			if err != nil {
 				return fmt.Errorf("get changelog failed: %w", err)

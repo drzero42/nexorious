@@ -30,11 +30,10 @@ func newGameAddCmd() *cobra.Command {
 			if wishlist && platform != "" {
 				return fmt.Errorf("--wishlist and --platform are mutually exclusive")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			cand, err := resolveIGDBCandidate(cmd, c, p.Key, args[0])
 			if err != nil {

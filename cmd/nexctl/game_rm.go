@@ -19,11 +19,10 @@ func newGameRmCmd() *cobra.Command {
 		Short: "Remove games from your collection",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			games, err := gamesForRefsOrFilter(cmd, c, p.Key, args, useFilter, clientops.GameFilter{
 				Status: filterStatus, Tag: filterTag, Platform: filterPlatform, Wishlist: filterWishlist,

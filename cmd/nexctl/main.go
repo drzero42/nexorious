@@ -14,6 +14,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/cliauth"
 	"github.com/drzero42/nexorious/internal/clicfg"
+	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
 
@@ -109,6 +110,16 @@ func resolveProfile(cmd *cobra.Command) (clicfg.Profile, *clicfg.Config, error) 
 		return clicfg.Profile{}, nil, fmt.Errorf("not logged in to profile %q (run `nexctl account login` first)", name)
 	}
 	return p, cfg, nil
+}
+
+// connect returns the active profile (resolveProfile) and a client for its
+// server.
+func connect(cmd *cobra.Command) (clicfg.Profile, *cliclient.Client, error) {
+	p, _, err := resolveProfile(cmd)
+	if err != nil {
+		return clicfg.Profile{}, nil, err
+	}
+	return p, cliclient.New(p.URL), nil
 }
 
 // flagBool reads an inherited persistent bool flag.

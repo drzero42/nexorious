@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
 
@@ -35,7 +34,7 @@ func newPoolCreateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -43,7 +42,7 @@ func newPoolCreateCmd() *cobra.Command {
 			if cmd.Flags().Changed("color") {
 				colorPtr = &color
 			}
-			pool, err := cliclient.New(p.URL).CreatePool(cmd.Context(), p.Key, args[0], colorPtr, raw)
+			pool, err := c.CreatePool(cmd.Context(), p.Key, args[0], colorPtr, raw)
 			if err != nil {
 				return fmt.Errorf("create pool failed: %w", err)
 			}
@@ -85,11 +84,10 @@ func newPoolEditCmd() *cobra.Command {
 			if len(fields) == 0 {
 				return fmt.Errorf("nothing to change; pass --name/--color/--filter/--clear-filter")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			ref, err := resolvePoolRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -116,11 +114,10 @@ func newPoolRmCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			ref, err := resolvePoolRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err

@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-
-	"github.com/drzero42/nexorious/internal/cliclient"
 )
 
 func newPoolAddCmd() *cobra.Command {
@@ -15,11 +13,10 @@ func newPoolAddCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			pool, err := resolvePoolRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -52,11 +49,10 @@ func newPoolRemoveCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			pool, err := resolvePoolRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -83,11 +79,10 @@ func newPoolQueueCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			pool, err := resolvePoolRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -122,11 +117,10 @@ func newPoolReorderCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			ids := make([]string, 0, len(args))
 			for _, ref := range args {
 				pool, err := resolvePoolRef(cmd, c, p.Key, ref)

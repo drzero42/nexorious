@@ -21,11 +21,10 @@ func newGameAcquireCmd() *cobra.Command {
 			if platform == "" {
 				return fmt.Errorf("--platform is required")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			u, err := resolveUserGameRef(cmd, c, p.Key, args[0])
 			if err != nil {
 				return err

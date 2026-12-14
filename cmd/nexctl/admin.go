@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
 
@@ -47,11 +46,11 @@ func newAdminUserListCmd() *cobra.Command {
 		Short: "List all users",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			users, err := cliclient.New(p.URL).ListUsers(cmd.Context(), p.Key)
+			users, err := c.ListUsers(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list users: %w", err)
 			}
@@ -88,11 +87,11 @@ func newAdminUserShowCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			u, err := cliclient.New(p.URL).GetUser(cmd.Context(), p.Key, args[0])
+			u, err := c.GetUser(cmd.Context(), p.Key, args[0])
 			if err != nil {
 				return fmt.Errorf("get user: %w", err)
 			}
@@ -132,11 +131,11 @@ func newAdminUserCreateCmd() *cobra.Command {
 				}
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			u, err := cliclient.New(p.URL).CreateUser(cmd.Context(), p.Key, username, password, adminFlag)
+			u, err := c.CreateUser(cmd.Context(), p.Key, username, password, adminFlag)
 			if err != nil {
 				return fmt.Errorf("create user: %w", err)
 			}
@@ -164,11 +163,11 @@ func newAdminUserEnableCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if _, err := cliclient.New(p.URL).UpdateUser(cmd.Context(), p.Key, args[0], map[string]any{"is_active": true}); err != nil {
+			if _, err := c.UpdateUser(cmd.Context(), p.Key, args[0], map[string]any{"is_active": true}); err != nil {
 				return fmt.Errorf("enable user: %w", err)
 			}
 			fmt.Fprintf(out, "enabled user %s\n", args[0])
@@ -195,11 +194,11 @@ func newAdminUserDisableCmd() *cobra.Command {
 				fmt.Fprintln(out, "Aborted.")
 				return nil
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if _, err := cliclient.New(p.URL).UpdateUser(cmd.Context(), p.Key, args[0], map[string]any{"is_active": false}); err != nil {
+			if _, err := c.UpdateUser(cmd.Context(), p.Key, args[0], map[string]any{"is_active": false}); err != nil {
 				return fmt.Errorf("disable user: %w", err)
 			}
 			fmt.Fprintf(out, "disabled user %s\n", args[0])
@@ -216,12 +215,12 @@ func newAdminUserSetAdminCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
 			isAdmin := !revokeFlag
-			if _, err := cliclient.New(p.URL).UpdateUser(cmd.Context(), p.Key, args[0], map[string]any{"is_admin": isAdmin}); err != nil {
+			if _, err := c.UpdateUser(cmd.Context(), p.Key, args[0], map[string]any{"is_admin": isAdmin}); err != nil {
 				return fmt.Errorf("set-admin: %w", err)
 			}
 			if isAdmin {
@@ -257,11 +256,11 @@ func newAdminUserPasswdCmd() *cobra.Command {
 				}
 			}
 
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			if err := cliclient.New(p.URL).ResetUserPassword(cmd.Context(), p.Key, args[0], password, revokeKeysFlag); err != nil {
+			if err := c.ResetUserPassword(cmd.Context(), p.Key, args[0], password, revokeKeysFlag); err != nil {
 				return fmt.Errorf("passwd: %w", err)
 			}
 			if revokeKeysFlag {
@@ -285,11 +284,10 @@ func newAdminUserRmCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			in := bufio.NewReader(cmd.InOrStdin())
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 
 			impact, err := c.GetDeletionImpact(cmd.Context(), p.Key, args[0])
 			if err != nil {
@@ -345,11 +343,11 @@ func newAdminResetCmd() *cobra.Command {
 				fmt.Fprintln(out, "Aborted.")
 				return nil
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			n, err := cliclient.New(p.URL).AdminReset(cmd.Context(), p.Key)
+			n, err := c.AdminReset(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("admin reset: %w", err)
 			}

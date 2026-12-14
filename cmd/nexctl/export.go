@@ -28,14 +28,13 @@ func newExportCmd() *cobra.Command {
 			if noWait && out != "" {
 				return fmt.Errorf("--out and --no-wait are mutually exclusive")
 			}
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
 
 			// Format is validated by cliclient.TriggerExport (before any network
 			// call), so the command layer does not re-check it.
-			c := cliclient.New(p.URL)
 			res, err := c.TriggerExport(cmd.Context(), p.Key, format)
 			if err != nil {
 				return fmt.Errorf("trigger export: %w", err)

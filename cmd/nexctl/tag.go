@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/clientops"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
@@ -24,11 +23,11 @@ func newTagListCmd() *cobra.Command {
 		Short: "List your tags",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			tags, err := cliclient.New(p.URL).ListTags(cmd.Context(), p.Key)
+			tags, err := c.ListTags(cmd.Context(), p.Key)
 			if err != nil {
 				return fmt.Errorf("list tags failed: %w", err)
 			}
@@ -63,7 +62,7 @@ func newTagCreateCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
@@ -71,7 +70,7 @@ func newTagCreateCmd() *cobra.Command {
 			if cmd.Flags().Changed("color") {
 				colorPtr = &color
 			}
-			tag, err := cliclient.New(p.URL).CreateTag(cmd.Context(), p.Key, args[0], colorPtr)
+			tag, err := c.CreateTag(cmd.Context(), p.Key, args[0], colorPtr)
 			if err != nil {
 				return fmt.Errorf("create tag failed: %w", err)
 			}
@@ -90,11 +89,10 @@ func newTagRenameCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			tag, err := clientops.ResolveTagRef(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
@@ -116,11 +114,10 @@ func newTagRmCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			p, _, err := resolveProfile(cmd)
+			p, c, err := connect(cmd)
 			if err != nil {
 				return err
 			}
-			c := cliclient.New(p.URL)
 			tag, err := clientops.ResolveTagRef(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
