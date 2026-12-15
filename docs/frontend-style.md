@@ -115,7 +115,9 @@ instead (a game title link inside its row or card, through
 ## Layout and responsive
 
 - Breakpoints are Tailwind's: below `md` a top bar with a drawer, from `md` an
-  icon rail, from `lg` the full sidebar.
+  icon rail whose button opens the same drawer, from `lg` the full sidebar.
+  The drawer is the only place below `lg` with the labels and the version
+  footer.
 - Card-vs-table swaps use `useMediaQuery` and render one tree (see
   `AGENTS.md`). CSS `hidden md:block` toggles are for presentational details.
 - Below `sm` page actions go icon-only; nothing may scroll horizontally at
