@@ -198,8 +198,59 @@ const epicRule = /** @type {StorefrontRule} */ ({
   },
 });
 
+/**
+ * The tab's whole URL once it is on a landing page (origin and path) and
+ * carries a non-empty query parameter; nothing before that.
+ *
+ * @param {chrome.tabs.Tab} tab
+ * @param {string} landing the landing page's origin and path
+ * @param {string} param
+ * @returns {RuleAnswer}
+ */
+function landingUrlWith(tab, landing, param) {
+  const url = tabUrl(tab);
+  if (!url || `${url.origin}${url.pathname}` !== landing || !url.searchParams.get(param)) return null;
+  return { value: url.href };
+}
+
+/** GOG's sign-in page, which lands on embed.gog.com (GOG_AUTH_URL in the SPA). */
+const GOG_SIGN_IN_URL =
+  "https://login.gog.com/auth?client_id=46899977096215655&redirect_uri=https%3A%2F%2Fembed.gog.com%2Fon_login_success%3Forigin%3Dclient&response_type=code&layout=client2";
+
+/** GOG: the landing page's whole URL, whose `code` Nexorious reads. */
+const gogRule = /** @type {StorefrontRule} */ ({
+  storefront: "gog",
+  name: "GOG",
+  hosts: ["https://embed.gog.com/*"],
+  startUrl: () => GOG_SIGN_IN_URL,
+  check: async ({ tab }) => landingUrlWith(tab, "https://embed.gog.com/on_login_success", "code"),
+});
+
+/**
+ * Amazon Games: the landing page's whole URL, whose
+ * `openid.oa2.authorization_code` Nexorious reads with the attempt it
+ * started. The tab opens that attempt's sign-in URL, from the request, only
+ * when it is an https URL on amazon.com.
+ */
+const amazonGamesRule = /** @type {StorefrontRule} */ ({
+  storefront: "amazon-games",
+  name: "Amazon Games",
+  hosts: ["https://www.amazon.com/*"],
+  startUrl({ signInUrl }) {
+    if (!signInUrl) return null;
+    let url;
+    try {
+      url = new URL(signInUrl);
+    } catch {
+      return null;
+    }
+    return url.protocol === "https:" && isOnDomain(url.hostname, "amazon.com") ? signInUrl : null;
+  },
+  check: async ({ tab }) => landingUrlWith(tab, "https://www.amazon.com/", "openid.oa2.authorization_code"),
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule];
 
 /**
  * The rule for a Storefront, if the helper has one.

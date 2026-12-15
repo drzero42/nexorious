@@ -186,8 +186,54 @@ test("Epic waits on the login page, on a page that is not JSON, and when the pag
   assert.equal(await check(EPIC_REDIRECT), null, "the page refuses the script, as Firefox's JSON viewer does");
 });
 
+const GOG_SIGN_IN =
+  "https://login.gog.com/auth?client_id=46899977096215655&redirect_uri=https%3A%2F%2Fembed.gog.com%2Fon_login_success%3Forigin%3Dclient&response_type=code&layout=client2";
+const GOG_LANDING = "https://embed.gog.com/on_login_success?origin=client&code=g0gc0de";
+
+test("GOG opens GOG's sign-in page and asks for the landing host", () => {
+  const { rule } = setUp("gog");
+  assert.equal(rule.startUrl({}), GOG_SIGN_IN);
+  assert.deepEqual([...rule.hosts], ["https://embed.gog.com/*"]);
+});
+
+test("GOG hands over the whole landing URL once it carries a code, and reads no cookie", async () => {
+  const { browser, check } = setUp("gog");
+  assert.equal(await check(GOG_SIGN_IN), null, "still on the sign-in page");
+  assert.equal(await check("https://embed.gog.com/on_login_success?origin=client"), null, "no code");
+  assert.equal(await check("https://embed.gog.com/on_login_success?origin=client&code="), null, "an empty code");
+  assert.equal(await check("https://embed.gog.com/other?code=g0gc0de"), null, "another page");
+  assert.equal(await check("https://embed.gog.com.example.org/on_login_success?code=g0gc0de"), null, "another host");
+  assert.deepEqual(await check(GOG_LANDING), { value: GOG_LANDING });
+  assert.deepEqual(browser.cookies.queried, []);
+});
+
+const AMAZON_LANDING = "https://www.amazon.com/?openid.oa2.authorization_code=ANc0de&openid.mode=id_res";
+
+test("Amazon Games opens the request's sign-in URL only when it is https on amazon.com or a subdomain", () => {
+  const { rule } = setUp("amazon-games");
+  assert.deepEqual([...rule.hosts], ["https://www.amazon.com/*"]);
+  assert.equal(rule.startUrl({ signInUrl: "https://amazon.com/ap/signin?x=1" }), "https://amazon.com/ap/signin?x=1");
+  assert.equal(rule.startUrl({ signInUrl: "https://www.amazon.com/ap/signin?x=1" }), "https://www.amazon.com/ap/signin?x=1");
+
+  assert.equal(rule.startUrl({}), null, "no sign-in URL");
+  assert.equal(rule.startUrl({ signInUrl: "http://www.amazon.com/ap/signin" }), null, "http");
+  assert.equal(rule.startUrl({ signInUrl: "not a url" }), null, "not a URL");
+  assert.equal(rule.startUrl({ signInUrl: "https://amazon.com.example.org/ap/signin" }), null, "amazon.com.example.org");
+  assert.equal(rule.startUrl({ signInUrl: "https://evilamazon.com/ap/signin" }), null, "evilamazon.com");
+});
+
+test("Amazon Games hands over the whole landing URL once it carries an authorization code, and reads no cookie", async () => {
+  const { browser, check } = setUp("amazon-games");
+  assert.equal(await check("https://www.amazon.com/ap/signin?x=1"), null, "still signing in");
+  assert.equal(await check("https://www.amazon.com/?openid.mode=cancel"), null, "no code");
+  assert.equal(await check("https://www.amazon.com/?openid.oa2.authorization_code="), null, "an empty code");
+  assert.equal(await check("https://amazon.com.example.org/?openid.oa2.authorization_code=ANc0de"), null, "another host");
+  assert.deepEqual(await check(AMAZON_LANDING), { value: AMAZON_LANDING });
+  assert.deepEqual(browser.cookies.queried, []);
+});
+
 test("no rule logs a sign-in value", async () => {
-  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store"]) {
+  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games"]) {
     const { browser, check, logged } = setUp(storefront);
     browser.cookies.jar.push(
       { name: "ory_session_abc", value: "s3cret", domain: ".humblebundle.com" },
@@ -198,6 +244,8 @@ test("no rule logs a sign-in value", async () => {
     await check(SSOCOOKIE);
     await check(EPIC_REDIRECT);
     await check(EPIC_REDIRECT, { body: epicBody("s3cret") });
+    await check("https://embed.gog.com/on_login_success?origin=client&code=s3cret");
+    await check("https://www.amazon.com/?openid.oa2.authorization_code=s3cret");
     assert.ok(!JSON.stringify(logged).includes("s3cret"), storefront);
   }
 });
