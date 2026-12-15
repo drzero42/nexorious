@@ -89,6 +89,18 @@ async function pairOrigin(origin) {
 }
 
 /**
+ * The id of the content script registration for a host pattern, and whether
+ * it is registered.
+ *
+ * @param {string} pattern
+ */
+async function contentScriptRegistration(pattern) {
+  const id = PAIRING_SCRIPT_PREFIX + pattern;
+  const [registered] = await api.scripting.getRegisteredContentScripts({ ids: [id] });
+  return { id, registered: registered !== undefined };
+}
+
+/**
  * Registers the content script for an origin's host, unless it is already,
  * and runs it in the origin's open tabs: a registration applies only to pages
  * loaded after it.
@@ -97,8 +109,7 @@ async function pairOrigin(origin) {
  */
 async function startContentScript(origin) {
   const pattern = hostPattern(origin);
-  const id = PAIRING_SCRIPT_PREFIX + pattern;
-  const [registered] = await api.scripting.getRegisteredContentScripts({ ids: [id] });
+  const { id, registered } = await contentScriptRegistration(pattern);
   if (!registered) {
     await api.scripting.registerContentScripts([
       { id, matches: [pattern], js: CONTENT_SCRIPT_FILES, runAt: "document_idle" },
@@ -127,8 +138,7 @@ async function unpairOrigin(origin) {
   const pattern = hostPattern(origin);
   if ((await loadPairings()).some((paired) => hostPattern(paired) === pattern)) return;
 
-  const id = PAIRING_SCRIPT_PREFIX + pattern;
-  const [registered] = await api.scripting.getRegisteredContentScripts({ ids: [id] });
+  const { id, registered } = await contentScriptRegistration(pattern);
   if (registered) await api.scripting.unregisterContentScripts({ ids: [id] });
   await api.permissions.remove({ origins: [pattern] });
 }

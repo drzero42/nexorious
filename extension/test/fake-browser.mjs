@@ -51,11 +51,6 @@ class FakeStorageArea {
       this.#items.set(key, structuredClone(value));
     }
   }
-
-  /** @param {string | string[]} keys */
-  async remove(keys) {
-    for (const key of [keys].flat()) this.#items.delete(key);
-  }
 }
 
 /**
