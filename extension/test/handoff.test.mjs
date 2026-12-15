@@ -601,3 +601,27 @@ test("no response body reaches a log call, only its length", async () => {
   assert.ok(!JSON.stringify(logged).includes("VERY-SECRET-CODE"), JSON.stringify(logged));
   assert.ok(JSON.stringify(logged).includes(`${TOKEN_BODY.length} characters`), JSON.stringify(logged));
 });
+
+test("Epic in Firefox, starting signed out: the tab is sent to sign in once, and the code arrives back on the redirect page", async () => {
+  const redirect = "https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code";
+  const login = `https://www.epicgames.com/id/login?redirectUrl=${encodeURIComponent(redirect)}`;
+  const page = (/** @type {string | null} */ authorizationCode) => JSON.stringify({ redirectUrl: "https://localhost/launcher/authorized", authorizationCode, sid: null });
+  const { browser, logged } = await setUp({ webRequest: true });
+  const webRequest = /** @type {NonNullable<typeof browser.webRequest>} */ (browser.webRequest);
+  const { received } = await requestHandoff(browser, { storefront: "epic-games-store" });
+  await approve(browser);
+  const tabId = /** @type {number} */ (storefrontTab(browser)?.id);
+
+  await webRequest.load({ tabId, url: redirect, body: page(null) });
+  await settle();
+  assert.deepEqual(browser.tabs.updated.map(({ properties }) => properties.url), [redirect, login]);
+
+  // Epic brings the tab back to the redirect page after the sign-in.
+  await browser.tabs.update(tabId, { url: redirect });
+  await webRequest.load({ tabId, url: redirect, body: page("EPIC-SECRET-CODE") });
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", value: "EPIC-SECRET-CODE" }]);
+  assert.equal(browser.tabs.updated.filter(({ properties }) => properties.url === login).length, 1, "sent to sign in once");
+  assert.ok(!JSON.stringify(logged).includes("EPIC-SECRET-CODE"));
+});

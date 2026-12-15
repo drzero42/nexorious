@@ -149,8 +149,8 @@ async function jsonPageText(tabId) {
 }
 
 /**
- * The value of a key in a JSON object, or undefined when the text is not a
- * JSON object or lacks the key.
+ * The value of a key in a JSON object; not found when the text is not a JSON
+ * object or lacks the key.
  *
  * @param {string} text
  * @param {string} key
@@ -180,7 +180,8 @@ const epicRule = /** @type {StorefrontRule} */ ({
   startUrl: () => EPIC_REDIRECT_URL,
   async check({ tab, body }) {
     const url = tabUrl(tab);
-    if (!url || `${url.origin}${url.pathname}` !== "https://www.epicgames.com/id/api/redirect") return null;
+    const redirect = new URL(EPIC_REDIRECT_URL);
+    if (!url || url.origin !== redirect.origin || url.pathname !== redirect.pathname) return null;
     let text = body ?? null;
     if (text === null) {
       if (tab.status !== "complete" || tab.id === undefined) return null;

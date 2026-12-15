@@ -374,16 +374,12 @@ class FakeStreamFilter {
   written = [];
   closed = false;
 
-  /** @param {ArrayBuffer | Uint8Array} data */
+  /** @param {ArrayBuffer} data */
   write(data) {
-    this.written.push(new Uint8Array(data instanceof ArrayBuffer ? data : data.slice().buffer));
+    this.written.push(new Uint8Array(data));
   }
 
   close() {
-    this.closed = true;
-  }
-
-  disconnect() {
     this.closed = true;
   }
 }
