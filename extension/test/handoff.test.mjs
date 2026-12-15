@@ -47,16 +47,18 @@ function createTestRule() {
     hosts: STORE_HOSTS,
     /** @type {{ value: string } | { navigate: string } | null} */
     answer: null,
-    /** @type {{ tabId: number | undefined, url: string | undefined, cookieStoreId: string | undefined }[]} */
+    /** @type {string[] | undefined} the JSON pages whose bodies the rule needs */
+    jsonPages: undefined,
+    /** @type {{ tabId: number | undefined, url: string | undefined, cookieStoreId: string | undefined, body?: string }[]} */
     checks: [],
     /**
      * @param {{ signInUrl?: string }} request
      * @returns {string | null}
      */
     startUrl: (request) => request.signInUrl ?? "https://store.example/library",
-    /** @param {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined }} context */
-    async check({ tab, cookieStoreId }) {
-      rule.checks.push({ tabId: tab.id, url: tab.url, cookieStoreId });
+    /** @param {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined, body?: string }} context */
+    async check({ tab, cookieStoreId, body }) {
+      rule.checks.push({ tabId: tab.id, url: tab.url, cookieStoreId, ...(body !== undefined ? { body } : {}) });
       return rule.answer;
     },
   };
@@ -68,8 +70,8 @@ function createTestRule() {
  * paired Nexorious, and the store's host permission already granted unless
  * `granted` is false.
  */
-async function setUp({ granted = true, cookieStoreId = /** @type {string | undefined} */ (undefined), windows = true } = {}) {
-  const browser = createFakeBrowser();
+async function setUp({ granted = true, cookieStoreId = /** @type {string | undefined} */ (undefined), windows = true, webRequest = false } = {}) {
+  const browser = createFakeBrowser({ webRequest });
   // Firefox for Android has no windows API.
   if (!windows) delete (/** @type {Partial<typeof browser>} */ (browser)).windows;
   const clock = createClock();
@@ -81,6 +83,7 @@ async function setUp({ granted = true, cookieStoreId = /** @type {string | undef
     browser,
     URL,
     URLSearchParams,
+    TextDecoder,
     console,
     setInterval: clock.setInterval,
     clearInterval: clock.clearInterval,
@@ -162,7 +165,9 @@ test("a full Handoff: approval, the Storefront tab, a value after a cookie chang
 
   await approve(browser);
   assert.deepEqual(browser.windows.list, [], "the approval window closes");
-  assert.deepEqual(browser.tabs.created, [{ url: "https://store.example/library", windowId: 7, active: true }]);
+  assert.deepEqual(browser.tabs.created, [{ url: "about:blank", windowId: 7, active: true }]);
+  const tabId = /** @type {number} */ (storefrontTab(browser)?.id);
+  assert.deepEqual(browser.tabs.updated, [{ tabId, properties: { url: "https://store.example/library" } }]);
   assert.deepEqual(received, [{ type: "progress", state: "waiting" }]);
 
   rule.answer = { value: "session=s3cret" };
@@ -170,7 +175,7 @@ test("a full Handoff: approval, the Storefront tab, a value after a cookie chang
   await settle();
 
   assert.equal(storefrontTab(browser), undefined, "the Storefront tab is closed");
-  assert.deepEqual(browser.tabs.updated, [{ tabId: 1, properties: { active: true } }]);
+  assert.deepEqual(browser.tabs.updated.at(-1), { tabId: 1, properties: { active: true } });
   assert.deepEqual(browser.windows.focused, [7]);
   assert.deepEqual(results(received), [{ type: "result", value: "session=s3cret" }]);
 });
@@ -211,12 +216,15 @@ test("the rule can send the Storefront tab to a URL, once, so the user is not pu
   await approve(browser);
   const tabId = /** @type {number} */ (storefrontTab(browser)?.id);
 
-  assert.deepEqual(browser.tabs.updated, [{ tabId, properties: { url: "https://store.example/login" } }]);
+  assert.deepEqual(browser.tabs.updated, [
+    { tabId, properties: { url: "https://store.example/library" } },
+    { tabId, properties: { url: "https://store.example/login" } },
+  ]);
   assert.equal(storefrontTab(browser)?.url, "https://store.example/login");
 
   browser.tabs.onUpdated.dispatch(tabId, { url: "https://store.example/login/step-2" }, { id: tabId, url: "" });
   await settle();
-  assert.equal(browser.tabs.updated.length, 1, "the same URL is not opened again");
+  assert.equal(browser.tabs.updated.length, 2, "the same URL is not opened again");
 });
 
 test("the timer stops when the Handoff ends", async () => {
@@ -282,7 +290,7 @@ test("closing the Storefront tab cancels", async () => {
   await settle();
 
   assert.deepEqual(results(received), [{ type: "result", error: "cancelled" }]);
-  assert.deepEqual(browser.tabs.updated, [], "focus is not moved");
+  assert.deepEqual(browser.tabs.updated.filter(({ tabId }) => tabId === 1), [], "focus is not moved");
 });
 
 test("when the page goes away during approval, the approval window closes", async () => {
@@ -405,9 +413,7 @@ test("a Handoff from a Firefox container tab opens the Storefront tab in that co
   const { received } = await requestHandoff(browser);
   await approve(browser);
 
-  assert.deepEqual(browser.tabs.created, [
-    { url: "https://store.example/library", windowId: 7, active: true, cookieStoreId: "firefox-container-2" },
-  ]);
+  assert.deepEqual(browser.tabs.created, [{ url: "about:blank", windowId: 7, active: true, cookieStoreId: "firefox-container-2" }]);
   assert.equal(rule.checks.at(-1)?.cookieStoreId, "firefox-container-2");
 
   rule.answer = { value: "v" };
@@ -436,7 +442,7 @@ test("the Storefront tab opens the URL the rule takes from the request", async (
   await requestHandoff(browser, { signInUrl: "https://store.example/signin?attempt=4" });
   await approve(browser);
 
-  assert.equal(browser.tabs.created[0].url, "https://store.example/signin?attempt=4");
+  assert.deepEqual(browser.tabs.updated[0].properties, { url: "https://store.example/signin?attempt=4" });
 });
 
 test("no sign-in value reaches a log call", async () => {
@@ -488,4 +494,110 @@ test("a rule's error is logged by name only, so a sign-in in its message is not"
   assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
   assert.ok(JSON.stringify(logged).includes("TypeError"));
   assert.ok(!JSON.stringify(logged).includes("VERY-SECRET-VALUE"));
+});
+
+const TOKEN_PAGE = "https://store.example/api/token";
+const TOKEN_BODY = JSON.stringify({ code: "VERY-SECRET-CODE", note: "ünïcödé spans chunks" });
+
+/**
+ * A Handoff in Firefox for a rule that names the store's token page as a
+ * JSON page and opens it, approved and waiting.
+ */
+async function setUpJsonPageHandoff({ webRequest = true } = {}) {
+  const fixture = await setUp({ webRequest });
+  fixture.rule.jsonPages = ["https://store.example/api/*"];
+  fixture.rule.startUrl = () => TOKEN_PAGE;
+  const { received } = await requestHandoff(fixture.browser);
+  await approve(fixture.browser);
+  const tabId = /** @type {number} */ (storefrontTab(fixture.browser)?.id);
+  return { ...fixture, received, tabId };
+}
+
+test("the Storefront tab is the Handoff's before the start URL loads, so Firefox reads the first response", async () => {
+  const { browser, rule } = await setUp({ webRequest: true });
+  rule.jsonPages = ["https://store.example/api/*"];
+  rule.startUrl = () => TOKEN_PAGE;
+  // The browser sends the request as the tab is told to load the URL, before
+  // the call returns.
+  const update = browser.tabs.update.bind(browser.tabs);
+  /** @type {Promise<Uint8Array> | undefined} */
+  let firstLoad;
+  browser.tabs.update = async (tabId, properties) => {
+    const tab = await update(tabId, properties);
+    if (properties.url === TOKEN_PAGE) firstLoad = browser.webRequest?.load({ tabId, url: TOKEN_PAGE, body: TOKEN_BODY });
+    return tab;
+  };
+  await requestHandoff(browser);
+  await approve(browser);
+  await firstLoad;
+  await settle();
+
+  assert.deepEqual(browser.tabs.created.map(({ url }) => url), ["about:blank"]);
+  assert.deepEqual(browser.webRequest?.filtered.length, 1, "the first response is read");
+  assert.equal(rule.checks.find((check) => check.body !== undefined)?.body, TOKEN_BODY);
+});
+
+test("in Firefox, the Handoff reads its rule's JSON pages in its own tab only, passing the bytes through unchanged", async () => {
+  const { browser, rule, tabId } = await setUpJsonPageHandoff();
+  const webRequest = /** @type {NonNullable<typeof browser.webRequest>} */ (browser.webRequest);
+  assert.deepEqual(
+    webRequest.listeners.map(({ filter, extraInfoSpec }) => ({ filter, extraInfoSpec })),
+    [{ filter: { urls: ["https://store.example/api/*"], types: ["main_frame"], tabId }, extraInfoSpec: ["blocking"] }],
+  );
+
+  const otherTab = await webRequest.load({ tabId: 1, url: TOKEN_PAGE, body: TOKEN_BODY });
+  assert.equal(new TextDecoder().decode(otherTab), TOKEN_BODY);
+  assert.deepEqual(webRequest.filtered, [], "another tab's page is not read");
+
+  const passedThrough = await webRequest.load({ tabId, url: TOKEN_PAGE, body: TOKEN_BODY });
+  await settle();
+  assert.equal(webRequest.filtered.length, 1);
+  assert.equal(new TextDecoder().decode(passedThrough), TOKEN_BODY, "the page gets the bytes unchanged");
+  assert.deepEqual(rule.checks.at(-1), { tabId, url: TOKEN_PAGE, cookieStoreId: undefined, body: TOKEN_BODY });
+});
+
+test("a held body is handed to the rule once, only on the page it came from, and dropped when the Handoff ends", async () => {
+  const { browser, clock, rule, tabId, evaluate } = await setUpJsonPageHandoff();
+  const webRequest = /** @type {NonNullable<typeof browser.webRequest>} */ (browser.webRequest);
+
+  // The tab has moved on by the time the body is read: not this page's body.
+  await browser.tabs.update(tabId, { url: "https://store.example/login" });
+  await webRequest.load({ tabId, url: TOKEN_PAGE, body: TOKEN_BODY });
+  await settle();
+  assert.ok(rule.checks.every((check) => check.body === undefined), "not handed over on another page");
+
+  await browser.tabs.update(tabId, { url: TOKEN_PAGE });
+  clock.tick();
+  await settle();
+  clock.tick();
+  await settle();
+  assert.deepEqual(rule.checks.filter((check) => check.body !== undefined).length, 1, "handed over once");
+
+  // A body still held when the Handoff ends.
+  await browser.tabs.update(tabId, { url: "https://store.example/elsewhere" });
+  await webRequest.load({ tabId, url: TOKEN_PAGE, body: TOKEN_BODY });
+  await settle();
+  const handoff = /** @type {{ heldBody?: unknown }} */ (evaluate("runningHandoff"));
+  assert.notEqual(handoff.heldBody, undefined, "held while the tab is elsewhere");
+  rule.answer = { value: "v" };
+  clock.tick();
+  await settle();
+  assert.equal(handoff.heldBody, undefined, "the body is dropped at the end");
+  assert.deepEqual(webRequest.listeners, [], "no more pages are read");
+});
+
+test("in Chrome, which has no response filters, the Handoff reads no bodies and the rule's check gets none", async () => {
+  const { browser, rule } = await setUpJsonPageHandoff({ webRequest: false });
+  assert.equal(browser.webRequest, undefined);
+  assert.ok(rule.checks.length > 0);
+  assert.ok(rule.checks.every((check) => !("body" in check)));
+});
+
+test("no response body reaches a log call, only its length", async () => {
+  const { browser, logged, tabId } = await setUpJsonPageHandoff();
+  await browser.webRequest?.load({ tabId, url: TOKEN_PAGE, body: TOKEN_BODY });
+  await settle();
+
+  assert.ok(!JSON.stringify(logged).includes("VERY-SECRET-CODE"), JSON.stringify(logged));
+  assert.ok(JSON.stringify(logged).includes(`${TOKEN_BODY.length} characters`), JSON.stringify(logged));
 });

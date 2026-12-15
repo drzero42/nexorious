@@ -45,6 +45,47 @@ function tabCookieStoreId(tab) {
   return /** @type {{ cookieStoreId?: string }} */ (tab).cookieStoreId;
 }
 
+/**
+ * Firefox's filter on one response's body: it gets the bytes as they arrive
+ * and passes on what it writes.
+ *
+ * @typedef {object} StreamFilter
+ * @property {((event: { data: ArrayBuffer }) => void) | null} ondata
+ * @property {(() => void) | null} onstop
+ * @property {(() => void) | null} onerror
+ * @property {(data: ArrayBuffer) => void} write
+ * @property {() => void} close
+ */
+
+/**
+ * @typedef {{ url: string, tabId: number, requestId: string }} RequestDetails
+ * @typedef {(details: RequestDetails) => object} RequestListener
+ */
+
+/**
+ * Firefox's `webRequest` with response filters, or undefined in Chrome, which
+ * has no `filterResponseData`.
+ */
+function responseFilters() {
+  const webRequest = /** @type {{
+   *   filterResponseData: (requestId: string) => StreamFilter,
+   *   onBeforeRequest: {
+   *     addListener: (listener: RequestListener, filter: { urls: string[], types: string[], tabId: number }, extraInfoSpec: string[]) => void,
+   *     removeListener: (listener: RequestListener) => void,
+   *   },
+   * } | undefined} */ (/** @type {unknown} */ (api.webRequest));
+  return typeof webRequest?.filterResponseData === "function" ? webRequest : undefined;
+}
+
+/**
+ * A URL without its fragment, which the tab may show and the request lacks.
+ *
+ * @param {string | undefined} url
+ */
+function withoutFragment(url) {
+  return url?.split("#", 1)[0];
+}
+
 class Handoff {
   /** @type {"approval" | "opening" | "waiting" | "over"} */
   stage = "approval";
@@ -58,6 +99,19 @@ class Handoff {
   checkAgain = false;
   /** The URLs the rule has sent the Storefront tab to. */
   steered = new Set();
+  /**
+   * Firefox: the body of the last JSON page the rule named that loaded in the
+   * Storefront tab, until the rule's check gets it. Kept in memory only.
+   *
+   * @type {{ url: string, body: string } | undefined}
+   */
+  heldBody;
+  /**
+   * Firefox: the listener reading the rule's JSON pages in the Storefront tab.
+   *
+   * @type {RequestListener | undefined}
+   */
+  jsonPageListener;
 
   /**
    * @param {StorefrontRule} rule
@@ -150,12 +204,14 @@ class Handoff {
     this.approvalWindowId = undefined;
     if (windowId !== undefined) api.windows.remove(windowId).catch(() => {});
 
+    // The tab opens blank and becomes the Handoff's before the start URL
+    // loads, or Firefox could read no body from the first response.
     const cookieStoreId = this.cookieStoreId;
     let tab;
     try {
       const requestTab = await this.requestTab();
       tab = await api.tabs.create({
-        url: this.startUrl,
+        url: "about:blank",
         windowId: requestTab.windowId,
         active: true,
         // Firefox: a Handoff from a container tab signs in within that container.
@@ -171,10 +227,75 @@ class Handoff {
       return;
     }
     this.storefrontTabId = tab.id;
+    try {
+      this.readJsonPages();
+      await api.tabs.update(/** @type {number} */ (tab.id), { url: this.startUrl });
+    } catch (error) {
+      this.log(`the Storefront tab did not load (${errorName(error)})`);
+      await this.end({ error: "failed" });
+      return;
+    }
+    if (this.isOver()) return;
     this.stage = "waiting";
     this.requester.answer({ type: "progress", state: "waiting" });
     this.timer = setInterval(() => this.check(), HANDOFF_CHECK_INTERVAL_MS);
     await this.check();
+  }
+
+  /**
+   * Firefox: reads the bodies of the JSON pages the rule names as they load
+   * in the Storefront tab, and only there, passing the bytes through
+   * unchanged. Chrome has no response filters; its rules read the page.
+   */
+  readJsonPages() {
+    const webRequest = responseFilters();
+    const urls = this.rule.jsonPages ?? [];
+    const tabId = this.storefrontTabId;
+    if (!webRequest || urls.length === 0 || tabId === undefined) return;
+    this.jsonPageListener = (details) => {
+      if (!this.isOver() && details.tabId === this.storefrontTabId) this.readBody(webRequest.filterResponseData(details.requestId), details.url);
+      return {};
+    };
+    webRequest.onBeforeRequest.addListener(this.jsonPageListener, { urls, types: ["main_frame"], tabId }, ["blocking"]);
+  }
+
+  /**
+   * Passes a response's bytes through and holds its text for the rule.
+   *
+   * @param {StreamFilter} filter
+   * @param {string} url
+   */
+  readBody(filter, url) {
+    const decoder = new TextDecoder();
+    let body = "";
+    filter.ondata = ({ data }) => {
+      filter.write(data);
+      if (!this.isOver()) body += decoder.decode(data, { stream: true });
+    };
+    filter.onstop = () => {
+      filter.close();
+      if (this.isOver()) return;
+      body += decoder.decode();
+      this.heldBody = { url, body };
+      this.log(`read a JSON page of ${body.length} characters`);
+      this.check();
+    };
+    filter.onerror = () => {
+      this.log("could not read a JSON page");
+    };
+  }
+
+  /**
+   * The held body when the tab is on the page it came from; the rule gets it
+   * once.
+   *
+   * @param {chrome.tabs.Tab} tab
+   */
+  takeBody(tab) {
+    const held = this.heldBody;
+    if (!held || withoutFragment(held.url) !== withoutFragment(tab.url)) return undefined;
+    this.heldBody = undefined;
+    return held.body;
   }
 
   /**
@@ -208,9 +329,10 @@ class Handoff {
       await this.end({ error: "cancelled" });
       return;
     }
+    const body = this.takeBody(tab);
     let found;
     try {
-      found = await this.rule.check({ tab, cookieStoreId: this.cookieStoreId });
+      found = await this.rule.check({ tab, cookieStoreId: this.cookieStoreId, ...(body !== undefined ? { body } : {}) });
     } catch (error) {
       this.log(`the rule failed (${errorName(error)})`);
       await this.end({ error: "failed" });
@@ -242,6 +364,9 @@ class Handoff {
     const { approvalWindowId, storefrontTabId } = this;
     this.approvalWindowId = undefined;
     this.storefrontTabId = undefined;
+    this.heldBody = undefined;
+    if (this.jsonPageListener) responseFilters()?.onBeforeRequest.removeListener(this.jsonPageListener);
+    this.jsonPageListener = undefined;
 
     if (!result) this.log("the page went away");
     else if ("value" in result) this.log(`got a sign-in of ${result.value.length} characters`);

@@ -15,7 +15,7 @@
     "page": "options.html",
     "open_in_tab": true
   },
-  "permissions": ["activeTab", "cookies", "scripting", "storage"],
+  "permissions": ["activeTab", "cookies", "scripting", "storage", "webRequest", "webRequestBlocking", "webRequestFilterResponse"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "browser_specific_settings": {
     "gecko": {

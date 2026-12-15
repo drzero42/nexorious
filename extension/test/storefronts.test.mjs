@@ -25,11 +25,12 @@ function setUp(storefront) {
    * out of the scripts' realm, so it compares with plain objects.
    *
    * @param {string} url
-   * @param {{ status?: string, cookieStoreId?: string }} [options]
+   * @param {{ status?: string, cookieStoreId?: string, body?: string }} [options] `body` is the
+   *   page's body as the Handoff reads it in Firefox
    */
-  const check = async (url, { status = "complete", cookieStoreId } = {}) => {
+  const check = async (url, { status = "complete", cookieStoreId, body } = {}) => {
     const tab = /** @type {chrome.tabs.Tab} */ (/** @type {unknown} */ ({ id: 100, url, status }));
-    const answer = await rule.check({ tab, cookieStoreId });
+    const answer = await rule.check({ tab, cookieStoreId, ...(body !== undefined ? { body } : {}) });
     return answer === null ? null : JSON.parse(JSON.stringify(answer));
   };
   return { browser, rule, check, logged };
@@ -131,15 +132,72 @@ test("PlayStation hands over the npsso that appears after the sign-in on www.pla
   });
 });
 
+const EPIC_REDIRECT = "https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code";
+const EPIC_LOGIN = `https://www.epicgames.com/id/login?redirectUrl=${encodeURIComponent(EPIC_REDIRECT)}`;
+
+/** @param {unknown} authorizationCode */
+function epicBody(authorizationCode) {
+  return JSON.stringify({ warning: "Do not share this code with any 3rd party service.", redirectUrl: "https://localhost/launcher/authorized", authorizationCode, exchangeCode: null, sid: null });
+}
+
+test("Epic opens legendary's redirect page, names it as a JSON page, and asks for www.epicgames.com", () => {
+  const { rule } = setUp("epic-games-store");
+  assert.equal(rule.startUrl({}), EPIC_REDIRECT);
+  assert.deepEqual([...(rule.jsonPages ?? [])], ["https://www.epicgames.com/id/api/redirect*"]);
+  assert.deepEqual([...rule.hosts], ["https://www.epicgames.com/*"]);
+});
+
+test("Epic, signed in, hands over the authorizationCode from the redirect page's body (Firefox)", async () => {
+  const { browser, check } = setUp("epic-games-store");
+  assert.deepEqual(await check(EPIC_REDIRECT, { body: epicBody("c0de") }), { value: "c0de" });
+  assert.deepEqual(await check(EPIC_REDIRECT, { status: "loading", body: epicBody("c0de") }), { value: "c0de" }, "a read body does not wait for the load");
+  assert.deepEqual(browser.scripting.injected, [], "nothing is injected when the body is known");
+});
+
+test("Epic, signed in, reads the redirect page's <pre> in Chrome", async () => {
+  const { browser, check } = setUp("epic-games-store");
+  browser.scripting.pages.set(100, { pre: epicBody("chr0me") });
+  assert.deepEqual(await check(EPIC_REDIRECT), { value: "chr0me" });
+  assert.equal(await check(EPIC_REDIRECT, { status: "loading" }), null, "it waits for the page to load");
+});
+
+test("Epic, signed out, sends the tab to sign in with the redirect page to come back to", async () => {
+  const { browser, check } = setUp("epic-games-store");
+  assert.deepEqual(await check(EPIC_REDIRECT, { body: epicBody(null) }), { navigate: EPIC_LOGIN });
+  assert.deepEqual(await check(EPIC_REDIRECT, { body: epicBody("") }), { navigate: EPIC_LOGIN });
+  browser.scripting.pages.set(100, { pre: epicBody(null) });
+  assert.deepEqual(await check(EPIC_REDIRECT), { navigate: EPIC_LOGIN }, "Chrome");
+});
+
+test("Epic waits on the login page, on a page that is not JSON, and when the page cannot be read", async () => {
+  const { browser, check } = setUp("epic-games-store");
+  browser.scripting.pages.set(100, { pre: epicBody("c0de") });
+  assert.equal(await check(EPIC_LOGIN), null, "on the login page");
+  assert.equal(await check("https://www.epicgames.com/id/api/redirectother", { body: epicBody("c0de") }), null, "another page");
+  assert.equal(await check("about:blank"), null, "the tab has not loaded the start URL");
+  assert.equal(await check(EPIC_REDIRECT, { body: "<html>Access denied</html>" }), null, "an HTML body");
+  assert.equal(await check(EPIC_REDIRECT, { body: "[1, 2]" }), null, "JSON that is not an object");
+  assert.equal(await check(EPIC_REDIRECT, { body: JSON.stringify({ errorCode: "errors.com.epicgames.common.throttled" }) }), null, "JSON without authorizationCode");
+  assert.equal(await check(EPIC_REDIRECT, { body: epicBody(42) }), null, "a code that is not a string");
+
+  browser.scripting.pages.set(100, {});
+  assert.equal(await check(EPIC_REDIRECT), null, "no <pre>");
+  browser.scripting.pages.delete(100);
+  assert.equal(await check(EPIC_REDIRECT), null, "the page refuses the script, as Firefox's JSON viewer does");
+});
+
 test("no rule logs a sign-in value", async () => {
-  for (const storefront of ["humble-bundle", "playstation-store"]) {
+  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store"]) {
     const { browser, check, logged } = setUp(storefront);
     browser.cookies.jar.push(
       { name: "ory_session_abc", value: "s3cret", domain: ".humblebundle.com" },
       { name: "npsso", value: "s3cret", domain: "ca.account.sony.com" },
     );
+    browser.scripting.pages.set(100, { pre: epicBody("s3cret") });
     await check(HUMBLE_LIBRARY);
     await check(SSOCOOKIE);
+    await check(EPIC_REDIRECT);
+    await check(EPIC_REDIRECT, { body: epicBody("s3cret") });
     assert.ok(!JSON.stringify(logged).includes("s3cret"), storefront);
   }
 });

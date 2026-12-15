@@ -43,3 +43,14 @@ test("neither browser offers to run the helper in a private window", () => {
     assert.equal(readManifest(browser).incognito, "not_allowed", browser);
   }
 });
+
+test("only Firefox asks for webRequest, to read a JSON page its viewer will not let a script read", () => {
+  const responseFilters = ["webRequest", "webRequestBlocking", "webRequestFilterResponse"];
+  for (const permission of responseFilters) {
+    assert.ok(readManifest("firefox").permissions.includes(permission), `Firefox: ${permission}`);
+  }
+  assert.deepEqual(
+    readManifest("chrome").permissions.filter((/** @type {string} */ permission) => permission.startsWith("webRequest")),
+    [],
+  );
+});

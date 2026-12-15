@@ -1,7 +1,8 @@
 // A fake of the browser API that `api` (src/browser-api.js) resolves to.
 // Tests build one with createFakeBrowser, hand it to loadScripts as `browser`
 // (Firefox) or `chrome`, and drive it: fire an event with `dispatch`, or seed
-// and inspect `storage`, `cookies`, `permissions`, `scripting`, `tabs` and `windows`.
+// and inspect `storage`, `cookies`, `permissions`, `scripting`, `tabs`,
+// `windows` and (Firefox only) `webRequest`.
 // Like the browser, the fake answers asynchronously: a test awaits `settle()`
 // before it looks at what happened. Add
 // the namespaces a test needs as it needs them; keep each as small as the code
@@ -137,6 +138,14 @@ class FakeScripting {
   registered = new Map();
   /** @type {{ tabId: number, files: string[] }[]} */
   injected = [];
+  /**
+   * The pages a `func` injection runs against, by tab id: the text of the
+   * page's `<pre>`, if it has one. A tab missing here refuses the injection,
+   * as Firefox's JSON viewer does.
+   *
+   * @type {Map<number, { pre?: string }>}
+   */
+  pages = new Map();
 
   /** @param {{ ids?: string[] }} [filter] */
   async getRegisteredContentScripts({ ids } = {}) {
@@ -161,10 +170,26 @@ class FakeScripting {
     for (const id of ids) this.registered.delete(id);
   }
 
-  /** @param {{ target: { tabId: number }, files: string[] }} injection */
-  async executeScript({ target, files }) {
-    this.injected.push({ tabId: target.tabId, files: [...files] });
-    return [];
+  /**
+   * Injects files, recorded in `injected`, or runs a function in the tab's
+   * page from `pages`. The function is rebuilt from its source, as the
+   * browser serializes it, so it cannot reach the caller's variables.
+   *
+   * @param {{ target: { tabId: number }, files?: string[], func?: () => unknown }} injection
+   */
+  async executeScript({ target, files, func }) {
+    if (!func) {
+      this.injected.push({ tabId: target.tabId, files: [...(files ?? [])] });
+      return [];
+    }
+    const page = this.pages.get(target.tabId);
+    if (!page) throw new Error("Missing host permission for the tab");
+    const document = {
+      /** @param {string} selector */
+      querySelector: (selector) => (selector === "pre" && page.pre !== undefined ? { textContent: page.pre } : null),
+    };
+    const result = new Function("document", `return (${func.toString()})();`)(document);
+    return [{ frameId: 0, result: structuredClone(result) }];
   }
 }
 
@@ -322,6 +347,120 @@ class FakeCookies {
 }
 
 /**
+ * Whether a match pattern matches a URL, `*` standing for any run of
+ * characters. Enough for the patterns the helper's rules name.
+ *
+ * @param {string} pattern
+ * @param {string} url
+ */
+function globMatches(pattern, url) {
+  const source = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+  return new RegExp(`^${source}$`).test(url);
+}
+
+/**
+ * One response's `StreamFilter`, which a test feeds through `FakeWebRequest`'s
+ * `load`: `written` holds the chunks the helper passed through, `closed`
+ * whether it closed the filter.
+ */
+class FakeStreamFilter {
+  /** @type {((event: { data: ArrayBuffer }) => void) | null} */
+  ondata = null;
+  /** @type {(() => void) | null} */
+  onstop = null;
+  /** @type {(() => void) | null} */
+  onerror = null;
+  /** @type {Uint8Array[]} */
+  written = [];
+  closed = false;
+
+  /** @param {ArrayBuffer | Uint8Array} data */
+  write(data) {
+    this.written.push(new Uint8Array(data instanceof ArrayBuffer ? data : data.slice().buffer));
+  }
+
+  close() {
+    this.closed = true;
+  }
+
+  disconnect() {
+    this.closed = true;
+  }
+}
+
+/**
+ * Firefox's `webRequest`, for the one use the helper has: a blocking
+ * `onBeforeRequest` listener that filters a response's body. `listeners`
+ * holds the registered listeners with their filter and extra info, and
+ * `filtered` each `filterResponseData` call's request id. A test loads a page
+ * with `load`, which runs the matching listeners and streams the body
+ * through the filters they made.
+ */
+class FakeWebRequest {
+  /**
+   * @typedef {{ url: string, tabId: number, type: string, requestId: string }} RequestDetails
+   * @typedef {{ urls: string[], types?: string[], tabId?: number }} RequestFilter
+   */
+  /** @type {{ listener: (details: RequestDetails) => unknown, filter: RequestFilter, extraInfoSpec?: string[] }[]} */
+  listeners = [];
+  /** @type {string[]} */
+  filtered = [];
+  /** @type {Map<string, FakeStreamFilter>} */
+  #filters = new Map();
+  #nextRequestId = 1;
+
+  onBeforeRequest = {
+    /**
+     * @param {(details: RequestDetails) => unknown} listener
+     * @param {RequestFilter} filter
+     * @param {string[]} [extraInfoSpec]
+     */
+    addListener: (listener, filter, extraInfoSpec) => {
+      this.listeners.push({ listener, filter: structuredClone(filter), extraInfoSpec: extraInfoSpec && [...extraInfoSpec] });
+    },
+    /** @param {(details: RequestDetails) => unknown} listener */
+    removeListener: (listener) => {
+      this.listeners = this.listeners.filter((entry) => entry.listener !== listener);
+    },
+  };
+
+  /** @param {string} requestId */
+  filterResponseData(requestId) {
+    this.filtered.push(requestId);
+    const filter = new FakeStreamFilter();
+    this.#filters.set(requestId, filter);
+    return filter;
+  }
+
+  /**
+   * Loads a page in a tab: runs the listeners whose filter matches, then
+   * streams the body, in chunks of `chunkSize` bytes, through any filter a
+   * listener made. Returns the bytes the filter passed through (the whole
+   * body when no filter was made).
+   *
+   * @param {{ tabId: number, url: string, body: string, type?: string, chunkSize?: number }} request
+   */
+  async load({ tabId, url, body, type = "main_frame", chunkSize = 16 }) {
+    const requestId = String(this.#nextRequestId++);
+    for (const { listener, filter } of [...this.listeners]) {
+      if (!filter.urls.some((pattern) => globMatches(pattern, url))) continue;
+      if (filter.types && !filter.types.includes(type)) continue;
+      if (filter.tabId !== undefined && filter.tabId !== tabId) continue;
+      listener({ url, tabId, type, requestId });
+    }
+    const bytes = new TextEncoder().encode(body);
+    const filter = this.#filters.get(requestId);
+    if (!filter) return bytes;
+    for (let start = 0; start < bytes.length; start += chunkSize) {
+      filter.ondata?.({ data: bytes.slice(start, start + chunkSize).buffer });
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    filter.onstop?.();
+    return Uint8Array.from(filter.written.flatMap((chunk) => [...chunk]));
+  }
+}
+
+/**
  * One end of a `runtime.connect` port. A message posted on one end reaches
  * the other end's `onMessage` later, as a copy; disconnecting one end fires
  * the other end's `onDisconnect`, never its own.
@@ -380,11 +519,12 @@ function portPair(name, sender) {
 
 /**
  * Builds a fresh fake browser API. `manifest` is what
- * `runtime.getManifest()` returns.
+ * `runtime.getManifest()` returns; `webRequest` adds Firefox's `webRequest`
+ * with response filters, which Chrome lacks.
  *
- * @param {{ manifest?: Record<string, unknown> }} [options]
+ * @param {{ manifest?: Record<string, unknown>, webRequest?: boolean }} [options]
  */
-export function createFakeBrowser({ manifest = {} } = {}) {
+export function createFakeBrowser({ manifest = {}, webRequest = false } = {}) {
   /** @type {FakeEvent<[Record<string, { oldValue?: unknown, newValue?: unknown }>, string]>} */
   const storageChanged = new FakeEvent();
   /** @type {FakeEvent<[FakePort]>} */
@@ -447,5 +587,6 @@ export function createFakeBrowser({ manifest = {} } = {}) {
     scripting: new FakeScripting(),
     tabs: new FakeTabs(),
     windows: new FakeWindows(),
+    ...(webRequest ? { webRequest: new FakeWebRequest() } : {}),
   };
 }

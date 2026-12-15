@@ -21,9 +21,19 @@
  * @property {(request: { signInUrl?: string }) => string | null} startUrl The
  *   URL the Storefront tab opens, from the page's request (Amazon Games passes
  *   the sign-in URL Nexorious started); null refuses the request.
- * @property {(context: { tab: chrome.tabs.Tab, cookieStoreId: string | undefined }) => Promise<RuleAnswer>} check
- *   Looks at the Storefront tab and its cookie store (undefined in Chrome,
- *   whose profile has one) for the sign-in.
+ * @property {string[]} [jsonPages] The JSON pages (match patterns) whose
+ *   bodies the check needs. Firefox's JSON viewer refuses scripts, so in
+ *   Firefox the Handoff reads these pages' bodies as they load in its tab.
+ * @property {(context: RuleContext) => Promise<RuleAnswer>} check Looks at
+ *   the Storefront tab for the sign-in. It never throws.
+ */
+
+/**
+ * What a rule's check looks at: the Storefront tab, its cookie store
+ * (undefined in Chrome, whose profile has one) and, in Firefox, the body of
+ * the page the tab is on when the rule names it in `jsonPages`.
+ *
+ * @typedef {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined, body?: string }} RuleContext
  */
 
 /**
@@ -115,8 +125,80 @@ const playStationRule = /** @type {StorefrontRule} */ ({
   },
 });
 
+/** legendary's redirect page, which answers JSON with an `authorizationCode` (EPIC_AUTH_URL in the SPA). */
+const EPIC_REDIRECT_URL =
+  "https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code";
+
+/**
+ * The text of a JSON page Chrome shows in the tab: Chrome puts it in a
+ * `<pre>`. Null when the page cannot be read, as in Firefox, whose JSON
+ * viewer refuses scripts.
+ *
+ * @param {number} tabId
+ */
+async function jsonPageText(tabId) {
+  try {
+    const [injection] = await api.scripting.executeScript({
+      target: { tabId },
+      func: () => document.querySelector("pre")?.textContent ?? null,
+    });
+    return typeof injection?.result === "string" ? injection.result : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The value of a key in a JSON object, or undefined when the text is not a
+ * JSON object or lacks the key.
+ *
+ * @param {string} text
+ * @param {string} key
+ * @returns {{ found: false } | { found: true, value: unknown }}
+ */
+function jsonField(text, key) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { found: false };
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed) || !(key in parsed)) return { found: false };
+  return { found: true, value: parsed[key] };
+}
+
+/**
+ * Epic Games Store: the `authorizationCode` in the body of legendary's
+ * redirect page, which is in no cookie or URL. Signed out, the page answers
+ * a null or empty code; Epic's login page brings the tab back to it.
+ */
+const epicRule = /** @type {StorefrontRule} */ ({
+  storefront: "epic-games-store",
+  name: "Epic Games Store",
+  hosts: ["https://www.epicgames.com/*"],
+  jsonPages: ["https://www.epicgames.com/id/api/redirect*"],
+  startUrl: () => EPIC_REDIRECT_URL,
+  async check({ tab, body }) {
+    const url = tabUrl(tab);
+    if (!url || `${url.origin}${url.pathname}` !== "https://www.epicgames.com/id/api/redirect") return null;
+    let text = body ?? null;
+    if (text === null) {
+      if (tab.status !== "complete" || tab.id === undefined) return null;
+      text = await jsonPageText(tab.id);
+      if (text === null) return null;
+    }
+    const code = jsonField(text, "authorizationCode");
+    if (!code.found) return null;
+    if (typeof code.value === "string" && code.value !== "") return { value: code.value };
+    if (code.value === null || code.value === "") {
+      return { navigate: `https://www.epicgames.com/id/login?redirectUrl=${encodeURIComponent(EPIC_REDIRECT_URL)}` };
+    }
+    return null;
+  },
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule];
 
 /**
  * The rule for a Storefront, if the helper has one.
