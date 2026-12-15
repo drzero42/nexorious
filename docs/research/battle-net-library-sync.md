@@ -151,8 +151,9 @@ Removing cookies one group at a time showed what the renewal needs:
 So the renewal needs `BA-tassadar` plus at least one of `cl` / `BA-tassadar-cl`; the latter
 two are browser-session cookies. Whether `bnet.pam`, `bnet.extra`, `login.key`,
 `BA-tassadar-login.key` and `opt` are each needed was not tested; all of them last a year or
-more. A renewal re-sets `opt` but never `BA-tassadar` or `cl`, so the sign-in's lifetime is
-fixed by the original sign-in, not extended by use.
+more. A renewal re-sets `opt` but never `BA-tassadar` or `cl`, so use does not extend the
+cookies themselves. Whether Blizzard's server-side session behind them expires at a fixed age
+or after a stretch without use is not known yet (see [Still open](#still-open)).
 
 When renewal fails, it fails the same way every time: the login page deletes `opt`, bounces
 once more through `oauth.battle.net/authorize`, and lands on `/login/en-us/` (unknown account)
@@ -179,10 +180,19 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
 ### Still open
 
 - **Lifetime**: how long Blizzard keeps honouring `BA-tassadar` + `cl` when a server keeps
-  sending them after the browser has forgotten `cl`. A probe started 2026-12-15 renews every
-  2 hours (so every check needs a renewal, as a sync once or twice a day would); its result is
-  to be added here. Milestones: one night (decides whether this is usable at all), a week
-  (practical), a month (whether the one-year expiry is real).
+  sending them after the browser has forgotten `cl`, and whether that limit is a fixed age or
+  an idle timeout. Copies of one jar share the same server-side session, so the test uses two
+  separate sign-ins: one renewed every 2 hours, one renewed once a day (each with ±30% jitter).
+  How to read the results:
+  - Both survive: the idle limit is at least a day; extend the test to weekly, then untouched.
+  - The 2-hour one survives and the daily one dies: the session expires after hours without
+    use, and a Connection needs a keep-alive job (see below).
+  - Both die at about the same age: the limit is a fixed age that a keep-alive cannot extend,
+    and its length decides whether the Connection is worth building.
+  - The first dies right after the second sign-in: Blizzard allows one session per account.
+
+  Results are to be added here. Milestones: one night, a week, a month (whether the one-year
+  cookie expiry means anything).
 - **Data quality**: whether `games-and-subs` lists a game that was added or bought but never
   launched, and how it compares with what the desktop client shows.
 - **Datacenter IPs**, and regions other than EU.
@@ -205,6 +215,29 @@ A cookie-paste Connection fits the same stored-credential shape (`internal/store
 stores an opaque sign-in blob), and the renewed cookies would be written back after each
 sync **[inferred]**. What has no counterpart today is the keep-alive: a periodic request
 between syncs. It would need a periodic job, like those in `internal/scheduler`.
+
+### Would a keep-alive job help other storefronts?
+
+Today a stored sign-in is refreshed only as a side effect of a sync: a sync writes back GOG's
+rotated refresh token, Epic's `user.json` and Amazon's user data
+[code: internal/storefront/refresh.go](../../internal/storefront/refresh.go). A keep-alive
+only adds something for a sign-in that expires when unused, and only when that idle limit is
+shorter than the time a user may go between syncs.
+
+| Storefront | How the sign-in expires | Keep-alive? |
+|---|---|---|
+| Steam | API key; does not expire | No |
+| PSN | NPSSO, about 2 months after issue, whatever its use ([docs/sync.md](../sync.md#credential-errors)) | No: fixed age |
+| Humble Bundle | Ory session, 90 days after sign-in ([docs/sync.md](../sync.md#credential-errors)); Ory extends a session only on a new sign-in or through the site's admin API ([Ory](https://www.ory.com/docs/kratos/session-management/refresh-extend-sessions)) | No: fixed age |
+| Epic | legendary's refresh token expires about 23 days after it was issued and is replaced on every refresh, so its expiry moves with use ([Heroic support thread](https://www.answeroverflow.com/m/1079344811733159976)) **[unverified]** | No: any scheduled sync keeps it alive; a manual-only user who waits 23 days reconnects |
+| GOG, Amazon | Refresh tokens with no published lifetime; long-lived in practice **[unverified]** | No evidence of a need |
+| Battle.net | The server-side session behind `BA-tassadar` + `cl`; unknown (see [Still open](#still-open)) | Only if its idle limit is short |
+
+The rule: an idle limit as long as Epic's is left to scheduled syncs. One of hours or a day
+gets a keep-alive job that runs whatever the sync frequency, since asking a user to reconnect
+daily is not acceptable. If Battle.net needs one, it would be the only storefront that does
+today; the job would be a sign-in-only touch (no library fetch), writing back through the
+same guard as a sync's refresh and flagging a failure as a credentials error.
 
 ## Q1. The official API (develop.battle.net)
 
