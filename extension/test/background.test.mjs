@@ -33,11 +33,12 @@ test("the background tells the content script whether its exact origin is paired
   const browser = createFakeBrowser();
   const evaluate = loadBackground(browser);
   await grantAndPair(evaluate, "http://nas.home.arpa:8000");
-  /** @type {unknown[]} */ (evaluate("storefrontRules")).push({ storefront: "test-store" });
   /** @param {string} url */
   const tab = (url) => ({ url, tab: /** @type {chrome.tabs.Tab} */ ({ id: 1 }) });
 
-  assert.deepEqual(await askPairingStatus(browser, tab("http://nas.home.arpa:8000/games")), { storefronts: ["test-store"] });
+  assert.deepEqual(await askPairingStatus(browser, tab("http://nas.home.arpa:8000/games")), {
+    storefronts: ["humble-bundle", "playstation-store"],
+  });
   assert.equal(await askPairingStatus(browser, tab("http://nas.home.arpa:9000/games")), null);
   assert.equal(await askPairingStatus(browser, tab("https://games.example.com/")), null);
   assert.equal(
