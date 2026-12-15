@@ -541,9 +541,10 @@ small message protocol and a button per Connection card instead **[inferred]**:
 ## Still open
 
 - **Private windows.** AMO's policy says "Data from private browsing sessions must not be stored"
-  ([Q1](#q1-cookie-access)). Handing a sign-in from a private window to Nexorious, which stores
-  it, looks like that. The prototype ran in private windows only to keep test accounts apart. A
-  real extension probably refuses a handoff from a private or incognito tab, and says why.
+  ([Q1](#q1-cookie-access)). The plan is to allow Handoffs from private windows anyway, gated by
+  the browser's own per-add-on opt-in: the helper stores no sign-in, and a Pairing made in a
+  private window is kept in memory only. Whether AMO's review reads the rule the same way is
+  open; the fallback is to refuse private windows on Firefox.
 - **Store review in practice**: does a listed add-on that hands `authenticationInfo` to a page of
   a user-configured server pass AMO and the Chrome Web Store? Does an `http://` instance on a LAN
   survive review against AMO's "must use encryption" rule, when the extension itself sends
