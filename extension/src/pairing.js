@@ -43,33 +43,89 @@ const CONTENT_SCRIPT_FILES = ["browser-api.js", "content.js"];
 
 /** @typedef {{ normal: string[], private: string[] }} Pairings */
 
-/** @returns {Promise<Pairings>} */
-async function loadPairings() {
-  const [{ pairings = [] }, { privatePairings = [] }] = await Promise.all([
-    api.storage.local.get("pairings"),
-    api.storage.session.get("privatePairings"),
-  ]);
-  return { normal: /** @type {string[]} */ (pairings), private: /** @type {string[]} */ (privatePairings) };
+/** @typedef {"normal" | "private"} PairingKind */
+
+/**
+ * Where each kind of Pairing is stored: a normal one on disk, a private one
+ * in memory only.
+ *
+ * @type {Record<PairingKind, { area: () => chrome.storage.StorageArea, key: string }>}
+ */
+const PAIRING_STORES = {
+  normal: { area: () => api.storage.local, key: "pairings" },
+  private: { area: () => api.storage.session, key: "privatePairings" },
+};
+
+/**
+ * @param {PairingKind} kind
+ * @returns {Promise<string[]>}
+ */
+async function loadPairingsOf(kind) {
+  const { area, key } = PAIRING_STORES[kind];
+  const stored = await area().get(key);
+  return /** @type {string[]} */ (stored[key] ?? []);
 }
 
-/** @param {Pairings} pairings */
-async function storePairings(pairings) {
-  await Promise.all([
-    api.storage.local.set({ pairings: pairings.normal }),
-    api.storage.session.set({ privatePairings: pairings.private }),
-  ]);
+/** @returns {Promise<Pairings>} */
+async function loadPairings() {
+  const [normal, privatePairings] = await Promise.all([loadPairingsOf("normal"), loadPairingsOf("private")]);
+  return { normal, private: privatePairings };
 }
 
 /**
- * Whether an origin is paired for a tab: a normal Pairing applies in every
- * tab, a private one only in a private tab (`tab.incognito`).
+ * Changes one kind of Pairing and writes back only that list, so a change to
+ * one kind never writes back a stale copy of the other (the background may be
+ * forgetting the private Pairings while the popup pairs).
+ *
+ * @param {PairingKind} kind
+ * @param {(origins: string[]) => string[]} change
+ */
+async function updatePairingsOf(kind, change) {
+  const { area, key } = PAIRING_STORES[kind];
+  await area().set({ [key]: change(await loadPairingsOf(kind)) });
+}
+
+/**
+ * Which Pairing applies to an origin in a tab, if any: a normal Pairing
+ * applies in every tab, a private one only in a private tab (`tab.incognito`).
+ *
+ * @param {string} origin
+ * @param {boolean} incognito
+ * @returns {Promise<PairingKind | null>}
+ */
+async function pairingKind(origin, incognito) {
+  const pairings = await loadPairings();
+  if (pairings.normal.includes(origin)) return "normal";
+  if (incognito && pairings.private.includes(origin)) return "private";
+  return null;
+}
+
+/**
+ * Whether an origin is paired for a tab (see pairingKind).
  *
  * @param {string} origin
  * @param {boolean} incognito
  */
 async function isPaired(origin, incognito) {
-  const pairings = await loadPairings();
-  return pairings.normal.includes(origin) || (incognito && pairings.private.includes(origin));
+  return (await pairingKind(origin, incognito)) !== null;
+}
+
+/**
+ * Asks the browser for host permission on an origin's host and pairs the
+ * origin when the user grants it; resolves to whether it did. Call it straight
+ * from the click or submit handler: it asks before any await, because Firefox
+ * drops the user gesture after one. Pairing finishes here, not on
+ * permissions.onAdded, which Firefox does not fire.
+ *
+ * @param {string} origin
+ * @param {boolean} incognito whether the user pairs from a private tab or page
+ * @returns {Promise<boolean>}
+ */
+function requestAndPair(origin, incognito) {
+  return api.permissions.request({ origins: [hostPattern(origin)] }).then(async (granted) => {
+    if (granted) await pairOrigin(origin, incognito);
+    return granted;
+  });
 }
 
 /**
@@ -81,15 +137,12 @@ async function isPaired(origin, incognito) {
  * @param {boolean} incognito
  */
 async function pairOrigin(origin, incognito) {
-  const pairings = await loadPairings();
-  if (!pairings.normal.includes(origin)) {
-    if (incognito) {
-      if (!pairings.private.includes(origin)) pairings.private.push(origin);
-    } else {
-      pairings.normal.push(origin);
-      pairings.private = pairings.private.filter((paired) => paired !== origin);
-    }
-    await storePairings(pairings);
+  const without = (/** @type {string[]} */ origins) => origins.filter((paired) => paired !== origin);
+  if (!incognito) {
+    await updatePairingsOf("normal", (origins) => [...without(origins), origin]);
+    await updatePairingsOf("private", without);
+  } else if (!(await loadPairingsOf("normal")).includes(origin)) {
+    await updatePairingsOf("private", (origins) => [...without(origins), origin]);
   }
   await startContentScript(origin);
 }
@@ -131,28 +184,26 @@ async function startContentScript(origin) {
  * @param {boolean} incognito
  */
 async function unpairOrigin(origin, incognito) {
-  await removePairings(origin, { normal: true, private: incognito });
+  await removePairings(origin, incognito ? ["normal", "private"] : ["normal"]);
 }
 
 /**
  * Removes one Pairing, as the options page lists them.
  *
- * @param {string} origin
- * @param {boolean} isPrivate
+ * @param {{ origin: string, kind: PairingKind }} pairing
  */
-async function removePairing(origin, isPrivate) {
-  await removePairings(origin, { normal: !isPrivate, private: isPrivate });
+async function removePairing({ origin, kind }) {
+  await removePairings(origin, [kind]);
 }
 
 /**
  * @param {string} origin
- * @param {{ normal: boolean, private: boolean }} kinds which kinds of Pairing to remove
+ * @param {PairingKind[]} kinds
  */
 async function removePairings(origin, kinds) {
-  const pairings = await loadPairings();
-  if (kinds.normal) pairings.normal = pairings.normal.filter((paired) => paired !== origin);
-  if (kinds.private) pairings.private = pairings.private.filter((paired) => paired !== origin);
-  await storePairings(pairings);
+  for (const kind of kinds) {
+    await updatePairingsOf(kind, (origins) => origins.filter((paired) => paired !== origin));
+  }
   await releaseUnusedHosts([hostPattern(origin)]);
 }
 
@@ -167,20 +218,22 @@ async function removePairings(origin, kinds) {
 async function releaseUnusedHosts(patterns = []) {
   const pairings = await loadPairings();
   const used = new Set([...pairings.normal, ...pairings.private].map(hostPattern));
-  const scriptIds = (await api.scripting.getRegisteredContentScripts())
+  const registeredPatterns = (await api.scripting.getRegisteredContentScripts())
     .map((script) => script.id)
-    .filter((id) => id.startsWith(PAIRING_SCRIPT_PREFIX));
-  const candidates = new Set([...patterns, ...scriptIds.map((id) => id.slice(PAIRING_SCRIPT_PREFIX.length))]);
-  const unused = [...candidates].filter((pattern) => !used.has(pattern));
+    .filter((id) => id.startsWith(PAIRING_SCRIPT_PREFIX))
+    .map((id) => id.slice(PAIRING_SCRIPT_PREFIX.length));
+  const unused = [...new Set([...patterns, ...registeredPatterns])].filter((pattern) => !used.has(pattern));
   if (unused.length === 0) return;
 
-  const unusedIds = scriptIds.filter((id) => unused.includes(id.slice(PAIRING_SCRIPT_PREFIX.length)));
+  const unusedIds = registeredPatterns
+    .filter((pattern) => unused.includes(pattern))
+    .map((pattern) => PAIRING_SCRIPT_PREFIX + pattern);
   if (unusedIds.length > 0) await api.scripting.unregisterContentScripts({ ids: unusedIds });
   await api.permissions.remove({ origins: unused });
 }
 
 /** Forgets every private Pairing and gives back the hosts only they used. */
 async function forgetPrivatePairings() {
-  await api.storage.session.remove("privatePairings");
+  await api.storage.session.remove(PAIRING_STORES.private.key);
   await releaseUnusedHosts();
 }

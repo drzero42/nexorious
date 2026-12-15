@@ -1,5 +1,6 @@
-// Fills the extension pages' text from the browser's message catalogs
-// (_locales), in the browser's language.
+// Helpers the extension pages (the popup and the options page) share: their
+// text from the browser's message catalogs (_locales), in the browser's
+// language, and their elements by id.
 
 /** @param {string} key */
 function message(key) {
@@ -12,4 +13,13 @@ function localizePage() {
   for (const element of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-i18n]"))) {
     element.textContent = message(/** @type {string} */ (element.dataset.i18n));
   }
+}
+
+/**
+ * The page's element with an id; the page's HTML has it.
+ *
+ * @param {string} id
+ */
+function pageElement(id) {
+  return /** @type {HTMLElement} */ (document.getElementById(id));
 }

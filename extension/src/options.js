@@ -5,29 +5,26 @@
 
 const inPrivateContext = api.extension.inIncognitoContext;
 
-/** @param {string} id */
-function optionsElement(id) {
-  return /** @type {HTMLElement} */ (document.getElementById(id));
-}
-
 async function renderPairings() {
   const pairings = await loadPairings();
+  /** @type {{ origin: string, kind: PairingKind }[]} */
   const entries = [
-    ...pairings.normal.map((origin) => ({ origin, isPrivate: false })),
-    ...(inPrivateContext ? pairings.private.map((origin) => ({ origin, isPrivate: true })) : []),
+    ...pairings.normal.map((origin) => ({ origin, kind: /** @type {const} */ ("normal") })),
+    ...(inPrivateContext ? pairings.private.map((origin) => ({ origin, kind: /** @type {const} */ ("private") })) : []),
   ];
 
-  optionsElement("no-pairings").hidden = entries.length > 0;
-  optionsElement("pairings").replaceChildren(
-    ...entries.map(({ origin, isPrivate }) => {
+  pageElement("no-pairings").hidden = entries.length > 0;
+  pageElement("pairings").replaceChildren(
+    ...entries.map((pairing) => {
       const item = document.createElement("li");
       const name = document.createElement("span");
-      name.textContent = isPrivate ? `${origin} (${message("privateLabel")})` : origin;
+      name.textContent =
+        pairing.kind === "private" ? `${pairing.origin} (${message("privateLabel")})` : pairing.origin;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = message("removeButton");
       remove.addEventListener("click", () => {
-        removePairing(origin, isPrivate).then(renderPairings);
+        removePairing(pairing).then(renderPairings);
       });
       item.append(name, remove);
       return item;
@@ -37,29 +34,25 @@ async function renderPairings() {
 
 /** @param {string | null} key the message to show, or null to hide it */
 function showPairError(key) {
-  const error = optionsElement("pair-error");
+  const error = pageElement("pair-error");
   error.hidden = key === null;
   error.textContent = key === null ? "" : message(key);
 }
 
-optionsElement("pair-form").addEventListener("submit", (event) => {
+pageElement("pair-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const input = /** @type {HTMLInputElement} */ (optionsElement("pair-url"));
+  const input = /** @type {HTMLInputElement} */ (pageElement("pair-url"));
   const origin = pairingOrigin(input.value);
   if (!origin) {
     showPairError("invalidUrl");
     return;
   }
-  // Ask in the submit handler itself, before any await: Firefox drops the
-  // user gesture after one.
-  api.permissions
-    .request({ origins: [hostPattern(origin)] })
-    .then(async (granted) => {
+  requestAndPair(origin, inPrivateContext)
+    .then((granted) => {
       if (!granted) {
         showPairError("pairDenied");
         return;
       }
-      await pairOrigin(origin, inPrivateContext);
       input.value = "";
       showPairError(null);
     })

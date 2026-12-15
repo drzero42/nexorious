@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { createFakeBrowser } from "./fake-browser.mjs";
 import { loadScripts } from "./load-scripts.mjs";
+import { grantAndPair, storedPairings } from "./pairings.mjs";
 
 function loadPairing(browser = createFakeBrowser()) {
   return loadScripts(["browser-api.js", "pairing.js"], { browser, URL });
@@ -29,16 +30,6 @@ test("a typed URL pairs its origin, and only an http or https URL is accepted", 
  */
 function isPaired(evaluate, origin, incognito) {
   return evaluate(`isPaired(${JSON.stringify(origin)}, ${incognito})`);
-}
-
-/**
- * The stored Pairings, copied out of the scripts' realm so they compare
- * with plain objects.
- *
- * @param {(expression: string) => unknown} evaluate
- */
-async function pairings(evaluate) {
-  return JSON.parse(/** @type {string} */ (await evaluate("loadPairings().then(JSON.stringify)")));
 }
 
 test("a Pairing is the exact origin: another port or scheme on the same host is not paired", async () => {
@@ -69,7 +60,7 @@ test("pairing an origin from a normal window turns its private Pairing into a no
   await evaluate('pairOrigin("https://games.example.com", false)');
 
   assert.equal(await isPaired(evaluate, "https://games.example.com", false), true);
-  assert.deepEqual(await pairings(evaluate), { normal: ["https://games.example.com"], private: [] });
+  assert.deepEqual(await storedPairings(evaluate), { normal: ["https://games.example.com"], private: [] });
 });
 
 test("pairing starts the content script on the host and in the origin's open tabs, so no reload is needed", async () => {
@@ -96,25 +87,12 @@ test("pairing starts the content script on the host and in the origin's open tab
   assert.equal(browser.scripting.registered.size, 1);
 });
 
-/**
- * Pairs an origin the way the popup does: ask for the host permission, then pair.
- *
- * @param {ReturnType<typeof createFakeBrowser>} browser
- * @param {(expression: string) => unknown} evaluate
- * @param {string} origin
- * @param {boolean} incognito
- */
-async function grantAndPair(browser, evaluate, origin, incognito) {
-  assert.ok(await browser.permissions.request({ origins: [/** @type {string} */ (evaluate(`hostPattern(${JSON.stringify(origin)})`))] }));
-  await evaluate(`pairOrigin(${JSON.stringify(origin)}, ${incognito})`);
-}
-
 test("unpairing keeps the host permission while another Pairing uses the host, and gives it back once none does", async () => {
   const browser = createFakeBrowser();
   const evaluate = loadPairing(browser);
-  await grantAndPair(browser, evaluate, "http://nas.home.arpa:8000", false);
-  await grantAndPair(browser, evaluate, "http://nas.home.arpa:9000", true);
-  await grantAndPair(browser, evaluate, "https://nas.home.arpa", false);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000", false);
+  await grantAndPair(evaluate, "http://nas.home.arpa:9000", true);
+  await grantAndPair(evaluate, "https://nas.home.arpa", false);
 
   await evaluate('unpairOrigin("http://nas.home.arpa:8000", false)');
   assert.deepEqual([...browser.permissions.granted].sort(), ["http://nas.home.arpa/*", "https://nas.home.arpa/*"]);
@@ -131,22 +109,32 @@ test("Unpair in a normal tab removes the normal Pairing and leaves private ones 
   await evaluate('pairOrigin("https://b.example.com", true)');
 
   await evaluate('unpairOrigin("https://b.example.com", false)');
-  assert.deepEqual(await pairings(evaluate), { normal: ["https://a.example.com"], private: ["https://b.example.com"] });
+  assert.deepEqual(await storedPairings(evaluate), { normal: ["https://a.example.com"], private: ["https://b.example.com"] });
 
   await evaluate('unpairOrigin("https://a.example.com", true)');
   await evaluate('unpairOrigin("https://b.example.com", true)');
-  assert.deepEqual(await pairings(evaluate), { normal: [], private: [] });
+  assert.deepEqual(await storedPairings(evaluate), { normal: [], private: [] });
 });
 
 test("the options page removes a normal or a private Pairing", async () => {
   const browser = createFakeBrowser();
   const evaluate = loadPairing(browser);
-  await grantAndPair(browser, evaluate, "https://a.example.com", false);
-  await grantAndPair(browser, evaluate, "https://b.example.com", true);
+  await grantAndPair(evaluate, "https://a.example.com", false);
+  await grantAndPair(evaluate, "https://b.example.com", true);
 
-  await evaluate('removePairing("https://b.example.com", true)');
-  await evaluate('removePairing("https://a.example.com", false)');
-  assert.deepEqual(await pairings(evaluate), { normal: [], private: [] });
+  await evaluate('removePairing({ origin: "https://b.example.com", kind: "private" })');
+  await evaluate('removePairing({ origin: "https://a.example.com", kind: "normal" })');
+  assert.deepEqual(await storedPairings(evaluate), { normal: [], private: [] });
   assert.equal(browser.permissions.granted.size, 0);
+  assert.equal(browser.scripting.registered.size, 0);
+});
+
+test("when the user declines the permission prompt, nothing is paired or registered", async () => {
+  const browser = createFakeBrowser();
+  browser.permissions.answer = false;
+  const evaluate = loadPairing(browser);
+
+  assert.equal(await evaluate('requestAndPair("https://games.example.com", false)'), false);
+  assert.deepEqual(await storedPairings(evaluate), { normal: [], private: [] });
   assert.equal(browser.scripting.registered.size, 0);
 });

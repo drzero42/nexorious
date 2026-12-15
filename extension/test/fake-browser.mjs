@@ -64,16 +64,15 @@ class FakeStorageArea {
 }
 
 /**
- * Whether a match pattern of the form `scheme://host/*` (or `*://host/*`)
- * matches a URL. The helper uses no other form.
+ * Whether a match pattern of the form `scheme://host/*` matches a URL. The
+ * helper uses no other form.
  *
  * @param {string} pattern
  * @param {string} url
  */
 function matches(pattern, url) {
-  const [, scheme, host] = /** @type {RegExpMatchArray} */ (pattern.match(/^([^:]+):\/\/([^/]+)\/\*$/));
   const { protocol, hostname } = new URL(url);
-  return (scheme === "*" ? ["http:", "https:"] : [`${scheme}:`]).includes(protocol) && hostname === host;
+  return pattern === `${protocol}//${hostname}/*`;
 }
 
 /**
