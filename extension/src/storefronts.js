@@ -33,7 +33,7 @@
  * @param {string | undefined} cookieStoreId the Firefox container, undefined in Chrome
  * @param {{ name?: string, domain: string }} filter
  */
-function storeCookies(cookieStoreId, filter) {
+function cookiesInStore(cookieStoreId, filter) {
   return api.cookies.getAll({
     ...filter,
     ...(cookieStoreId !== undefined ? { storeId: cookieStoreId } : {}),
@@ -75,7 +75,7 @@ const humbleBundleRule = /** @type {StorefrontRule} */ ({
     const url = tabUrl(tab);
     if (!url || !isOnDomain(url.hostname, "humblebundle.com") || url.pathname.startsWith("/login")) return null;
     if (tab.status !== "complete") return null;
-    const sessions = (await storeCookies(cookieStoreId, { domain: "humblebundle.com" })).filter((cookie) =>
+    const sessions = (await cookiesInStore(cookieStoreId, { domain: "humblebundle.com" })).filter((cookie) =>
       cookie.name.startsWith("ory_session_"),
     );
     // The one that expires last; a session cookie (no expiry) counts as the newest.
@@ -102,13 +102,13 @@ const playStationRule = /** @type {StorefrontRule} */ ({
   hosts: ["https://ca.account.sony.com/*"],
   startUrl: () => PLAYSTATION_SSOCOOKIE_URL,
   async check({ tab, cookieStoreId }) {
-    const npsso = await storeCookies(cookieStoreId, { name: "npsso", domain: "ca.account.sony.com" });
+    const npsso = await cookiesInStore(cookieStoreId, { name: "npsso", domain: "ca.account.sony.com" });
     // Sony sets an empty npsso when a sign-in does not complete: not a sign-in.
     const signIn = npsso.find((cookie) => cookie.value !== "");
     if (signIn) return { value: signIn.value };
-    // An empty npsso never sends the tab anywhere: going back to ssocookie
-    // because of one loops between the two pages.
-    if (npsso.length > 0) return null;
+    // Signed out (no npsso, or an empty one), the loaded ssocookie page sends
+    // the tab on to sign in. Never back to ssocookie: an empty npsso there
+    // loops between the two pages.
     const url = tabUrl(tab);
     const onSsoCookie = url !== null && `${url.origin}${url.pathname}` === PLAYSTATION_SSOCOOKIE_URL;
     return onSsoCookie && tab.status === "complete" ? { navigate: "https://www.playstation.com/" } : null;

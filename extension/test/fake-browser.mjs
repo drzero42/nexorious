@@ -168,7 +168,7 @@ class FakeScripting {
   }
 }
 
-/** @typedef {{ id: number, url: string, windowId?: number, cookieStoreId?: string, active?: boolean, status?: string }} FakeTab */
+/** @typedef {{ id: number, url: string, windowId?: number, cookieStoreId?: string, active?: boolean }} FakeTab */
 
 /**
  * `tabs`: `list` holds the open tabs, `created` each `create` call's

@@ -106,11 +106,12 @@ test("PlayStation, signed out, sends the tab from the loaded ssocookie page to w
   assert.equal(await check(PLAYSTATION_HOME), null, "never sent back to ssocookie");
 });
 
-test("PlayStation waits on an empty npsso and never sends the tab anywhere because of it", async () => {
+test("PlayStation treats an empty npsso as signed out: it waits, and only the loaded ssocookie page sends the tab on", async () => {
   const { browser, check } = setUp("playstation-store");
   browser.cookies.jar.push({ name: "npsso", value: "", domain: "ca.account.sony.com" });
-  assert.equal(await check(SSOCOOKIE), null);
-  assert.equal(await check(PLAYSTATION_HOME), null);
+  assert.equal(await check(SSOCOOKIE, { status: "loading" }), null);
+  assert.equal(await check(PLAYSTATION_HOME), null, "never back to ssocookie");
+  assert.deepEqual(await check(SSOCOOKIE), { navigate: PLAYSTATION_HOME }, "Sony sets an empty npsso on invalid_grant");
 });
 
 test("PlayStation hands over the npsso that appears after the sign-in on www.playstation.com, from the Handoff's cookie store", async () => {
