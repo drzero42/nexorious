@@ -72,6 +72,19 @@ input::placeholder {
   box-shadow: 0 0 0 5px color-mix(in oklab, var(--ring) 30%, transparent);
 }
 
+.origin {
+  font-family: var(--font-geist-mono);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
 .muted {
   color: var(--muted-foreground);
 }

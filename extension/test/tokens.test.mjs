@@ -17,7 +17,7 @@ const helperCss = readFileSync(new URL("../src/tokens.css", import.meta.url), "u
  * @param {number} [from]
  * @returns {Map<string, string>}
  */
-function tokens(css, opening, from = 0) {
+function customProperties(css, opening, from = 0) {
   const lines = css.split("\n");
   const start = lines.findIndex((line, index) => index >= from && line.trim() === opening);
   assert.notEqual(start, -1, `no "${opening}" block`);
@@ -34,10 +34,10 @@ function tokens(css, opening, from = 0) {
 /** The line index of the helper's dark block, inside its `prefers-color-scheme` media query. */
 const darkMedia = helperCss.split("\n").findIndex((line) => line.trim() === "@media (prefers-color-scheme: dark) {");
 
-const spaLight = tokens(spaCss, ":root {");
-const spaDark = tokens(spaCss, ".dark {");
-const helperLight = tokens(helperCss, ":root {");
-const helperDark = tokens(helperCss, ":root {", darkMedia);
+const spaLight = customProperties(spaCss, ":root {");
+const spaDark = customProperties(spaCss, ".dark {");
+const helperLight = customProperties(helperCss, ":root {");
+const helperDark = customProperties(helperCss, ":root {", darkMedia);
 
 test("the helper's light tokens are the SPA's :root values", () => {
   assert.ok(helperLight.size > 0);

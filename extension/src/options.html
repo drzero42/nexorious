@@ -8,22 +8,12 @@
     <link rel="stylesheet" href="page.css" />
     <style>
       body { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; }
-      h1 { margin: 0 0 1.5rem; font-size: 1.5rem; line-height: 1.75rem; }
-      h2 { margin: 2rem 0 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 1rem; line-height: 1.375rem; }
+      h1, h2 { font-family: var(--font-display-family); font-weight: 700; }
+      h1 { margin: 0 0 1.5rem; font-size: 1.5rem; line-height: 1.75rem; font-stretch: 125%; }
+      h2 { margin: 2rem 0 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 1.25rem; line-height: 1.625rem; font-weight: 650; font-stretch: 112%; }
       h1 + h2 { padding-top: 0; border-top: 0; }
       ul { margin: 0; padding: 0; list-style: none; }
-      li {
-        display: flex;
-        gap: 0.75rem;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.5rem 0.75rem;
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        background: var(--card);
-        margin-bottom: 0.5rem;
-      }
-      li span { font-family: var(--font-geist-mono); font-size: 0.875rem; overflow-wrap: anywhere; }
+      li { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
       label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500; }
       input { width: 100%; }
     </style>
