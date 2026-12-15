@@ -55,5 +55,45 @@
   },
   "invalidUrl": {
     "message": "Escribe una dirección que empiece por http:// o https://."
+  },
+  "approvalTitle": {
+    "message": "¿Entregar una sesión?"
+  },
+  "approvalQuestion": {
+    "message": "$ORIGIN$ pide tu sesión de $STOREFRONT$.",
+    "placeholders": {
+      "origin": {
+        "content": "$1",
+        "example": "https://nexorious.example.com"
+      },
+      "storefront": {
+        "content": "$2",
+        "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalHowItWorks": {
+    "message": "Si lo permites, el asistente abre $STOREFRONT$ en una pestaña nueva. Inicia sesión allí, y el asistente entrega la sesión a este Nexorious y cierra la pestaña.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalPermissionNote": {
+    "message": "El navegador también te pedirá que dejes al asistente usar $STOREFRONT$, para que pueda encontrar allí tu sesión.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalAllowButton": {
+    "message": "Permitir"
+  },
+  "approvalCancelButton": {
+    "message": "Cancelar"
   }
 }

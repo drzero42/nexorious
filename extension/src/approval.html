@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-i18n="approvalTitle"></title>
+    <style>
+      body { margin: 1rem; font: 0.9375rem/1.5 system-ui, sans-serif; }
+      h1 { margin: 0 0 0.75rem; font-size: 1.125rem; }
+      p { margin: 0 0 0.75rem; }
+      button { font: inherit; }
+      .actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+    </style>
+  </head>
+  <body>
+    <main id="approval" hidden>
+      <h1 data-i18n="approvalTitle"></h1>
+      <p id="question"></p>
+      <p id="how-it-works"></p>
+      <p id="permission-note" hidden></p>
+      <p class="actions">
+        <button id="cancel-button" type="button" data-i18n="approvalCancelButton"></button>
+        <button id="allow-button" type="button" data-i18n="approvalAllowButton"></button>
+      </p>
+    </main>
+    <script src="browser-api.js"></script>
+    <script src="page.js"></script>
+    <script src="approval.js"></script>
+  </body>
+</html>

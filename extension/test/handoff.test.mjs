@@ -1,0 +1,451 @@
+// The Handoff, driven through the background's public seams: the content
+// script's port, the approval window's messages and the browser's events.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createFakeBrowser, settle } from "./fake-browser.mjs";
+import { loadScripts } from "./load-scripts.mjs";
+import { grantAndPair } from "./pairings.mjs";
+
+const NEXORIOUS = "http://nas.home.arpa:8000";
+const STORE_HOSTS = ["https://store.example/*"];
+
+/**
+ * A fake clock for the background's timers: `tick` runs every interval once.
+ */
+function createClock() {
+  /** @type {Map<number, () => void>} */
+  const intervals = new Map();
+  let nextId = 1;
+  return {
+    /** @param {() => void} callback */
+    setInterval(callback) {
+      intervals.set(nextId, callback);
+      return nextId++;
+    },
+    /** @param {number} id */
+    clearInterval(id) {
+      intervals.delete(id);
+    },
+    tick() {
+      for (const callback of [...intervals.values()]) callback();
+    },
+    get running() {
+      return intervals.size;
+    },
+  };
+}
+
+/**
+ * A Storefront rule for tests: it opens store.example and answers what
+ * `answer` holds when checked.
+ */
+function createTestRule() {
+  const rule = {
+    storefront: "test-store",
+    name: "Test Store",
+    hosts: STORE_HOSTS,
+    /** @type {{ value: string } | { navigate: string } | null} */
+    answer: null,
+    /** @type {{ tabId: number | undefined, url: string | undefined, cookieStoreId: string | undefined }[]} */
+    checks: [],
+    /**
+     * @param {{ signInUrl?: string }} request
+     * @returns {string | null}
+     */
+    startUrl: (request) => request.signInUrl ?? "https://store.example/library",
+    /** @param {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined }} context */
+    async check({ tab, cookieStoreId }) {
+      rule.checks.push({ tabId: tab.id, url: tab.url, cookieStoreId });
+      return rule.answer;
+    },
+  };
+  return rule;
+}
+
+/**
+ * The background with the test rule registered, a requesting tab open on a
+ * paired Nexorious, and the store's host permission already granted unless
+ * `granted` is false.
+ */
+async function setUp({ granted = true, cookieStoreId = /** @type {string | undefined} */ (undefined) } = {}) {
+  const browser = createFakeBrowser();
+  const clock = createClock();
+  /** @type {unknown[][]} */
+  const logged = [];
+  const record = (/** @type {unknown[]} */ ...args) => logged.push(args);
+  const console = { log: record, info: record, warn: record, error: record, debug: record };
+  const evaluate = loadScripts(["browser-api.js", "protocol.js", "pairing.js", "storefronts.js", "handoff.js", "background.js"], {
+    browser,
+    URL,
+    URLSearchParams,
+    console,
+    setInterval: clock.setInterval,
+    clearInterval: clock.clearInterval,
+  });
+  const rule = createTestRule();
+  /** @type {unknown[]} */ (evaluate("storefrontRules")).push(rule);
+  await grantAndPair(evaluate, NEXORIOUS);
+  if (granted) for (const host of STORE_HOSTS) browser.permissions.granted.add(host);
+  browser.tabs.list.push({ id: 1, url: `${NEXORIOUS}/sync`, windowId: 7, cookieStoreId });
+  await settle();
+  return { browser, clock, rule, logged, evaluate };
+}
+
+/**
+ * Opens the content script's port from a tab and asks for a Handoff. The
+ * returned `received` collects what the background answers on the port.
+ *
+ * @param {ReturnType<typeof createFakeBrowser>} browser
+ * @param {{ tabId?: number, url?: string, frameId?: number, storefront?: string, signInUrl?: string }} [options]
+ */
+async function requestHandoff(browser, { tabId = 1, url = `${NEXORIOUS}/sync`, frameId = 0, storefront = "test-store", signInUrl } = {}) {
+  const tab = browser.tabs.list.find((open) => open.id === tabId);
+  const port = browser.runtime.connectFrom("handoff", { tab: /** @type {chrome.tabs.Tab} */ (tab ?? { id: tabId }), url, frameId });
+  /** @type {Record<string, unknown>[]} */
+  const received = [];
+  port.onMessage.addListener((message) => received.push(/** @type {Record<string, unknown>} */ (message)));
+  // The background drops a port it does not answer at once.
+  if (port.connected) port.postMessage({ type: "handoff", storefront, ...(signInUrl ? { signInUrl } : {}) });
+  await settle();
+  return { port, received };
+}
+
+/** The results among the messages a port got. */
+function results(/** @type {Record<string, unknown>[]} */ received) {
+  return received.filter((message) => message.type === "result");
+}
+
+/**
+ * Sends a message to the background as the approval window does.
+ *
+ * @param {ReturnType<typeof createFakeBrowser>} browser
+ * @param {Record<string, unknown>} message
+ * @param {string} [url] the sender's URL, the approval window's by default
+ */
+function fromApprovalWindow(browser, message, url) {
+  const window = browser.windows.list.at(-1);
+  const senderUrl = url ?? window?.url ?? "";
+  const handoff = Number(new URL(senderUrl).searchParams.get("handoff"));
+  return new Promise((resolve) => {
+    // The answer is copied out of the scripts' realm, so it compares with plain objects.
+    const answer = (/** @type {unknown} */ response) => resolve(response === undefined ? undefined : JSON.parse(JSON.stringify(response)));
+    const answered = browser.runtime.onMessage.dispatch({ handoff, ...message }, { id: browser.runtime.id, url: senderUrl }, answer);
+    if (!answered.includes(true)) resolve(undefined);
+  });
+}
+
+/** @param {ReturnType<typeof createFakeBrowser>} browser */
+async function approve(browser) {
+  await fromApprovalWindow(browser, { type: "approval-answer", allowed: true });
+  await settle();
+}
+
+/** The Storefront tab the Handoff opened. */
+function storefrontTab(/** @type {ReturnType<typeof createFakeBrowser>} */ browser) {
+  return browser.tabs.list.find((tab) => tab.id >= 100);
+}
+
+test("a full Handoff: approval, the Storefront tab, a value after a cookie change, the tab closed and the value handed back", async () => {
+  const { browser, rule } = await setUp();
+  const { received } = await requestHandoff(browser);
+
+  const [approval] = browser.windows.list;
+  assert.match(approval.url ?? "", /^moz-extension:\/\/helper\/approval\.html\?handoff=\d+$/);
+  assert.deepEqual(
+    await fromApprovalWindow(browser, { type: "approval-details" }),
+    { storefront: "Test Store", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
+  );
+  assert.deepEqual(received, [], "nothing is answered while the user decides");
+
+  await approve(browser);
+  assert.deepEqual(browser.windows.list, [], "the approval window closes");
+  assert.deepEqual(browser.tabs.created, [{ url: "https://store.example/library", windowId: 7, active: true }]);
+  assert.deepEqual(received, [{ type: "progress", state: "waiting" }]);
+
+  rule.answer = { value: "session=s3cret" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "session", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+
+  assert.equal(storefrontTab(browser), undefined, "the Storefront tab is closed");
+  assert.deepEqual(browser.tabs.updated, [{ tabId: 1, properties: { active: true } }]);
+  assert.deepEqual(browser.windows.focused, [7]);
+  assert.deepEqual(results(received), [{ type: "result", value: "session=s3cret" }]);
+});
+
+test("while waiting, the rule is checked again on a Storefront tab update, a cookie change in its store, the timer and the page's check", async () => {
+  const { browser, clock, rule } = await setUp();
+  const { port } = await requestHandoff(browser);
+  await approve(browser);
+  const tabId = storefrontTab(browser)?.id;
+  assert.equal(rule.checks.length, 1, "checked once as the tab opens");
+
+  browser.tabs.onUpdated.dispatch(/** @type {number} */ (tabId), { status: "complete" }, { id: /** @type {number} */ (tabId), url: "" });
+  await settle();
+  assert.equal(rule.checks.length, 2, "a Storefront tab update");
+
+  browser.tabs.onUpdated.dispatch(1, { status: "complete" }, { id: 1, url: "" });
+  await settle();
+  assert.equal(rule.checks.length, 2, "another tab's update is not a reason to check");
+
+  browser.cookies.onChanged.dispatch({ cookie: { name: "a", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+  assert.equal(rule.checks.length, 3, "a cookie change");
+
+  clock.tick();
+  await settle();
+  assert.equal(rule.checks.length, 4, "the timer");
+
+  port.postMessage({ type: "check" });
+  await settle();
+  assert.equal(rule.checks.length, 5, "the page's check");
+  assert.deepEqual(rule.checks.at(-1), { tabId, url: "https://store.example/library", cookieStoreId: undefined });
+});
+
+test("the rule can send the Storefront tab to a URL, once, so the user is not pulled back while signing in", async () => {
+  const { browser, rule } = await setUp();
+  rule.answer = { navigate: "https://store.example/login" };
+  await requestHandoff(browser);
+  await approve(browser);
+  const tabId = /** @type {number} */ (storefrontTab(browser)?.id);
+
+  assert.deepEqual(browser.tabs.updated, [{ tabId, properties: { url: "https://store.example/login" } }]);
+  assert.equal(storefrontTab(browser)?.url, "https://store.example/login");
+
+  browser.tabs.onUpdated.dispatch(tabId, { url: "https://store.example/login/step-2" }, { id: tabId, url: "" });
+  await settle();
+  assert.equal(browser.tabs.updated.length, 1, "the same URL is not opened again");
+});
+
+test("the timer stops when the Handoff ends", async () => {
+  const { browser, clock, rule } = await setUp();
+  await requestHandoff(browser);
+  await approve(browser);
+  assert.equal(clock.running, 1);
+
+  rule.answer = { value: "v" };
+  clock.tick();
+  await settle();
+  assert.equal(clock.running, 0);
+});
+
+test("the user declines with the button or by closing the approval window, and nothing opens", async () => {
+  for (const decline of ["button", "close"]) {
+    const { browser } = await setUp();
+    const { received } = await requestHandoff(browser);
+
+    if (decline === "button") await fromApprovalWindow(browser, { type: "approval-answer", allowed: false });
+    else await browser.windows.remove(browser.windows.list[0].id);
+    await settle();
+
+    assert.deepEqual(results(received), [{ type: "result", error: "declined" }], decline);
+    assert.deepEqual(browser.windows.list, [], decline);
+    assert.deepEqual(browser.tabs.created, [], decline);
+  }
+});
+
+test("the page cancels while the user decides, and the approval window closes", async () => {
+  const { browser } = await setUp();
+  const { port, received } = await requestHandoff(browser);
+
+  port.postMessage({ type: "cancel" });
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", error: "cancelled" }]);
+  assert.deepEqual(browser.windows.list, []);
+  assert.deepEqual(browser.tabs.created, []);
+});
+
+test("the page cancels while the helper waits, and the Storefront tab closes", async () => {
+  const { browser, rule } = await setUp();
+  const { port, received } = await requestHandoff(browser);
+  await approve(browser);
+
+  port.postMessage({ type: "cancel" });
+  await settle();
+  rule.answer = { value: "too-late" };
+  port.postMessage({ type: "check" });
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", error: "cancelled" }]);
+  assert.equal(storefrontTab(browser), undefined);
+});
+
+test("closing the Storefront tab cancels", async () => {
+  const { browser } = await setUp();
+  const { received } = await requestHandoff(browser);
+  await approve(browser);
+
+  await browser.tabs.remove(/** @type {number} */ (storefrontTab(browser)?.id));
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", error: "cancelled" }]);
+  assert.deepEqual(browser.tabs.updated, [], "focus is not moved");
+});
+
+test("when the page goes away during approval, the approval window closes", async () => {
+  const { browser } = await setUp();
+  const { port } = await requestHandoff(browser);
+
+  port.disconnect();
+  await settle();
+
+  assert.deepEqual(browser.windows.list, []);
+  assert.deepEqual(
+    await fromApprovalWindow(browser, { type: "approval-details" }, "moz-extension://helper/approval.html?handoff=1"),
+    undefined,
+    "the window has nothing left to show",
+  );
+});
+
+test("when the page goes away while the helper waits, the Storefront tab closes and a later value is dropped", async () => {
+  const { browser, rule, logged } = await setUp();
+  const { port, received } = await requestHandoff(browser);
+  await approve(browser);
+
+  port.disconnect();
+  await settle();
+  rule.answer = { value: "dropped-value" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "a", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+
+  assert.equal(storefrontTab(browser), undefined);
+  assert.deepEqual(results(received), []);
+  assert.ok(!JSON.stringify(logged).includes("dropped-value"));
+
+  // The helper is free for the next Handoff.
+  const next = await requestHandoff(browser);
+  assert.deepEqual(results(next.received), []);
+  assert.equal(browser.windows.list.length, 1);
+});
+
+test("a second request while a Handoff runs is answered busy, from the same tab or another, and nothing opens", async () => {
+  const { browser } = await setUp();
+  browser.tabs.list.push({ id: 2, url: `${NEXORIOUS}/settings`, windowId: 8 });
+  const first = await requestHandoff(browser);
+
+  const sameTab = await requestHandoff(browser);
+  const otherTab = await requestHandoff(browser, { tabId: 2, url: `${NEXORIOUS}/settings` });
+
+  assert.deepEqual(results(sameTab.received), [{ type: "result", error: "busy" }]);
+  assert.deepEqual(results(otherTab.received), [{ type: "result", error: "busy" }]);
+  assert.deepEqual(results(first.received), [], "the first Handoff runs on");
+  assert.equal(browser.windows.list.length, 1);
+
+  await approve(browser);
+  const whileWaiting = await requestHandoff(browser, { tabId: 2, url: `${NEXORIOUS}/settings` });
+  assert.deepEqual(results(whileWaiting.received), [{ type: "result", error: "busy" }]);
+  assert.equal(browser.tabs.created.length, 1);
+});
+
+test("a request from a tab whose origin is no longer paired is answered not-paired", async () => {
+  const { browser, evaluate } = await setUp();
+  await evaluate(`unpairOrigin(${JSON.stringify(NEXORIOUS)})`);
+  await settle();
+
+  const { received } = await requestHandoff(browser);
+
+  assert.deepEqual(results(received), [{ type: "result", error: "not-paired" }]);
+  assert.deepEqual(browser.windows.list, []);
+});
+
+test("a request from a frame, another extension or another port on the host is not run", async () => {
+  const { browser } = await setUp();
+
+  const frame = await requestHandoff(browser, { frameId: 2 });
+  assert.equal(frame.port.connected, false, "a frame's port is dropped");
+  const otherPort = await requestHandoff(browser, { url: "http://nas.home.arpa:9000/sync" });
+  assert.deepEqual(results(otherPort.received), [{ type: "result", error: "not-paired" }]);
+
+  const port = browser.runtime.connectFrom("handoff", { id: "another-extension", tab: /** @type {chrome.tabs.Tab} */ ({ id: 1 }), url: `${NEXORIOUS}/`, frameId: 0 });
+  await settle();
+  assert.equal(port.connected, false, "another extension's port is dropped");
+  assert.deepEqual(browser.windows.list, []);
+});
+
+test("on Unpair the background tells the origin's open tabs, and ends a Handoff it asked for", async () => {
+  const { browser, evaluate } = await setUp();
+  browser.tabs.list.push(
+    { id: 2, url: "http://nas.home.arpa:9000/", windowId: 7 },
+    { id: 3, url: "https://example.com/", windowId: 7 },
+  );
+  const { received } = await requestHandoff(browser);
+
+  await evaluate(`unpairOrigin(${JSON.stringify(NEXORIOUS)})`);
+  await settle();
+
+  assert.deepEqual(browser.tabs.sent, [{ tabId: 1, message: { type: "unpaired", origin: NEXORIOUS }, options: { frameId: 0 } }]);
+  assert.deepEqual(results(received), [{ type: "result", error: "not-paired" }]);
+  assert.deepEqual(browser.windows.list, []);
+});
+
+test("the approval window says when Allow will ask for the Storefront's host permission", async () => {
+  const { browser } = await setUp({ granted: false });
+  await requestHandoff(browser);
+
+  const details = /** @type {{ needsPermission: boolean }} */ (await fromApprovalWindow(browser, { type: "approval-details" }));
+  assert.equal(details.needsPermission, true);
+});
+
+test("only the approval window can answer it, not a page", async () => {
+  const { browser } = await setUp();
+  const { received } = await requestHandoff(browser);
+
+  await fromApprovalWindow(browser, { type: "approval-answer", allowed: true }, `${NEXORIOUS}/approval.html?handoff=1`);
+  await settle();
+
+  assert.deepEqual(browser.tabs.created, []);
+  assert.deepEqual(received, []);
+});
+
+test("a Handoff from a Firefox container tab opens the Storefront tab in that container and watches its cookie store", async () => {
+  const { browser, rule } = await setUp({ cookieStoreId: "firefox-container-2" });
+  const { received } = await requestHandoff(browser);
+  await approve(browser);
+
+  assert.deepEqual(browser.tabs.created, [
+    { url: "https://store.example/library", windowId: 7, active: true, cookieStoreId: "firefox-container-2" },
+  ]);
+  assert.equal(rule.checks.at(-1)?.cookieStoreId, "firefox-container-2");
+
+  rule.answer = { value: "v" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "a", domain: "store.example", storeId: "firefox-default" }, removed: false });
+  await settle();
+  assert.deepEqual(results(received), [], "a change in another store is no reason to check");
+
+  browser.cookies.onChanged.dispatch({ cookie: { name: "a", domain: "store.example", storeId: "firefox-container-2" }, removed: false });
+  await settle();
+  assert.deepEqual(results(received), [{ type: "result", value: "v" }]);
+});
+
+test("a Storefront without a rule, or a request the rule refuses, fails without opening anything", async () => {
+  const { browser, rule } = await setUp();
+  const unknown = await requestHandoff(browser, { storefront: "steam" });
+  assert.deepEqual(results(unknown.received), [{ type: "result", error: "failed" }]);
+
+  rule.startUrl = () => null;
+  const refused = await requestHandoff(browser, { signInUrl: "https://evil.example/" });
+  assert.deepEqual(results(refused.received), [{ type: "result", error: "failed" }]);
+  assert.deepEqual(browser.windows.list, []);
+});
+
+test("the Storefront tab opens the URL the rule takes from the request", async () => {
+  const { browser } = await setUp();
+  await requestHandoff(browser, { signInUrl: "https://store.example/signin?attempt=4" });
+  await approve(browser);
+
+  assert.equal(browser.tabs.created[0].url, "https://store.example/signin?attempt=4");
+});
+
+test("no sign-in value reaches a log call", async () => {
+  const { browser, rule, logged } = await setUp();
+  await requestHandoff(browser);
+  await approve(browser);
+  rule.answer = { value: "ory_session=VERY-SECRET-VALUE" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "a", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+
+  assert.ok(logged.length > 0, "the Handoff logs what happens");
+  assert.ok(!JSON.stringify(logged).includes("VERY-SECRET-VALUE"), JSON.stringify(logged));
+  assert.ok(JSON.stringify(logged).includes("29 characters"));
+});
