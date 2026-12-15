@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@/test/test-utils';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fakeBrowserHelper } from '@/test/fake-browser-helper';
+import { act, render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { SteamConnectionCard } from './steam-connection-card';
 import { cardProps } from '@/test/connection-card-props';
@@ -262,5 +263,20 @@ describe('SteamConnectionCard', () => {
         ).toBeInTheDocument();
       });
     });
+  });
+});
+
+describe('SteamConnectionCard with the Browser helper', () => {
+  let helper: ReturnType<typeof fakeBrowserHelper>;
+  afterEach(() => helper.restore());
+
+  it('never offers a Handoff, even when the helper supports Steam', async () => {
+    helper = fakeBrowserHelper({ storefronts: ['steam'] });
+    render(<SteamConnectionCard {...cardProps()} />);
+
+    await act(() => new Promise((r) => setTimeout(r)));
+    expect(
+      screen.queryByRole('button', { name: 'Get sign-in from this browser' }),
+    ).not.toBeInTheDocument();
   });
 });

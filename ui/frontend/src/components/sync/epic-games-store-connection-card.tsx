@@ -10,12 +10,15 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useConnectEpicGamesStore } from '@/hooks';
 import { EPIC_AUTH_URL, SyncStorefront } from '@/types';
+import { useHandoff } from '@/lib/browser-helper';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  HandoffControls,
   helpMarkup,
   UnavailableNotice,
   useStorefrontConnection,
@@ -49,11 +52,13 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
     formState: { errors },
     setError,
     reset,
+    setValue,
   } = useForm<EpicGamesStoreAuthCodeForm>({
     resolver: zodResolver(epicGamesStoreAuthCodeSchema),
   });
 
   const isConnecting = connectMutation.isPending;
+  const handoff = useHandoff(SyncStorefront.EPIC_GAMES_STORE);
 
   const onSubmit = async (data: EpicGamesStoreAuthCodeForm) => {
     const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
@@ -62,6 +67,12 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
     });
     if (ok) reset();
   };
+
+  const startHandoff = () =>
+    handoff.start((value) => {
+      setValue('authCode', value);
+      void handleSubmit(onSubmit)();
+    });
 
   const markup = helpMarkup();
   const authCodeField = register('authCode');
@@ -116,6 +127,8 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
+
               {playtimeNote}
 
               <div className="space-y-2">
@@ -126,7 +139,7 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
                   placeholder={t('cards.epic.codePlaceholder')}
                   autoComplete="off"
                   {...authCodeField}
-                  disabled={isConnecting}
+                  disabled={isConnecting || handoff.running}
                 />
                 {errors.authCode && (
                   <p className="text-sm text-destructive">{errors.authCode.message}</p>
@@ -152,11 +165,13 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
                   <div className="mt-2 rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">
                     <Trans t={t} i18nKey="connection.authCode.singleUse" components={markup} />
                   </div>
+                  <BrowserHelperInstallLine handoff={handoff} />
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
+                disabled={handoff.running}
                 idleLabel={
                   signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }

@@ -467,5 +467,15 @@
     "failed": "Failed to download export",
     "downloading": "Downloading...",
     "button": "Download Export"
+  },
+  "browserHelper": {
+    "getSignIn": "Get sign-in from this browser",
+    "approve": "Approve the request in the Browser helper's window",
+    "signInInTab": "Sign in in the tab that opened",
+    "cancel": "Cancel",
+    "signedIn": "I have signed in",
+    "busy": "The Browser helper is already getting a sign-in. Finish or cancel that one first.",
+    "failed": "The Browser helper could not get the sign-in. Try again or paste it by hand.",
+    "install": "Or install the Browser helper (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) and click its button on this page to pair it."
   }
 }

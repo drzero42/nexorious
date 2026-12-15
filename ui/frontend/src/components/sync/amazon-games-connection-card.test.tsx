@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/test-utils';
 import { AmazonGamesConnectionCard } from './amazon-games-connection-card';
@@ -157,5 +158,83 @@ describe('AmazonGamesConnectionCard', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in with Amazon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Disconnect/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('AmazonGamesConnectionCard with the Browser helper', () => {
+  let helper: ReturnType<typeof fakeBrowserHelper>;
+  const getSignIn = { name: 'Get sign-in from this browser' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => helper.restore());
+
+  it('starts a sign-in, then asks the helper for it, before an attempt exists', async () => {
+    const start = stubStart();
+    const connect = stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['amazon-games'] });
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
+    expect(screen.getByRole('button', { name: 'Sign in with Amazon' })).toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole('button', getSignIn));
+
+    expect(start).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(helper.lastSent('handoff')).toMatchObject({
+        storefront: 'amazon-games',
+        signInUrl: 'https://amazon.com/ap/signin?x=1',
+      }),
+    );
+
+    helper.value(landing);
+
+    await waitFor(() =>
+      expect(connect).toHaveBeenCalledWith({ attemptId: 'att-1', redirectUrl: landing }),
+    );
+  });
+
+  it('asks the helper for the sign-in of an attempt started by hand', async () => {
+    const start = stubStart();
+    const connect = stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['amazon-games'] });
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in with Amazon' }));
+    await screen.findByLabelText('Address after signing in');
+
+    await userEvent.click(screen.getByRole('button', getSignIn));
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(helper.lastSent('handoff')).toMatchObject({
+      signInUrl: 'https://amazon.com/ap/signin?x=1',
+    });
+
+    helper.value(landing);
+
+    await waitFor(() =>
+      expect(connect).toHaveBeenCalledWith({ attemptId: 'att-1', redirectUrl: landing }),
+    );
+  });
+
+  it('tells how to get the helper beside Sign in with Amazon while none has announced itself', async () => {
+    stubStart();
+    stubConnect();
+    helper = fakeBrowserHelper();
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
+
+    expect(await screen.findByRole('link', { name: /Firefox/ })).toHaveAttribute(
+      'href',
+      'https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/',
+    );
+  });
+
+  it('drops the install line once a helper has announced itself', async () => {
+    stubStart();
+    stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['amazon-games'] });
+    render(<AmazonGamesConnectionCard {...cardProps()} />);
+
+    await screen.findByRole('button', getSignIn);
+    expect(screen.queryByRole('link', { name: /Firefox/ })).not.toBeInTheDocument();
   });
 });

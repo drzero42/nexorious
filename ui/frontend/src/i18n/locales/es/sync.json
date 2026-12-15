@@ -480,5 +480,15 @@
     "failed": "No se pudo descargar la exportación",
     "downloading": "Descargando...",
     "button": "Descargar exportación"
+  },
+  "browserHelper": {
+    "getSignIn": "Obtener el inicio de sesión de este navegador",
+    "approve": "Aprueba la solicitud en la ventana del asistente de navegador",
+    "signInInTab": "Inicia sesión en la pestaña que se abrió",
+    "cancel": "Cancelar",
+    "signedIn": "Ya he iniciado sesión",
+    "busy": "El asistente de navegador ya está obteniendo un inicio de sesión. Termina o cancela ese primero.",
+    "failed": "El asistente de navegador no pudo obtener el inicio de sesión. Inténtalo de nuevo o pégalo a mano.",
+    "install": "O instala el asistente de navegador (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) y haz clic en su botón en esta página para emparejarlo."
   }
 }
