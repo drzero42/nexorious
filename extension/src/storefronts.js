@@ -57,8 +57,17 @@ function cookiesInStore(cookieStoreId, filter) {
  * @param {chrome.tabs.Tab} tab
  */
 function tabUrl(tab) {
+  return parseUrl(tab.url);
+}
+
+/**
+ * A URL, or null when there is none or it does not parse.
+ *
+ * @param {string | undefined} text
+ */
+function parseUrl(text) {
   try {
-    return tab.url ? new URL(tab.url) : null;
+    return text ? new URL(text) : null;
   } catch {
     return null;
   }
@@ -198,8 +207,55 @@ const epicRule = /** @type {StorefrontRule} */ ({
   },
 });
 
+/**
+ * The tab's whole URL once it is on the landing page and carries a non-empty
+ * query parameter; nothing before that.
+ *
+ * @param {chrome.tabs.Tab} tab
+ * @param {(url: URL) => boolean} isLanding whether the tab's URL is on the landing page
+ * @param {string} param
+ * @returns {RuleAnswer}
+ */
+function landingUrlWithParam(tab, isLanding, param) {
+  const url = tabUrl(tab);
+  if (!url || !isLanding(url) || !url.searchParams.get(param)) return null;
+  return { value: url.href };
+}
+
+/** GOG's sign-in page, which lands on embed.gog.com (GOG_AUTH_URL in the SPA). */
+const GOG_SIGN_IN_URL =
+  "https://login.gog.com/auth?client_id=46899977096215655&redirect_uri=https%3A%2F%2Fembed.gog.com%2Fon_login_success%3Forigin%3Dclient&response_type=code&layout=client2";
+
+/** GOG: the landing page's whole URL, whose `code` Nexorious reads. */
+const gogRule = /** @type {StorefrontRule} */ ({
+  storefront: "gog",
+  name: "GOG",
+  hosts: ["https://embed.gog.com/*"],
+  startUrl: () => GOG_SIGN_IN_URL,
+  check: async ({ tab }) =>
+    landingUrlWithParam(tab, (url) => `${url.origin}${url.pathname}` === "https://embed.gog.com/on_login_success", "code"),
+});
+
+/**
+ * Amazon Games: the landing page's whole URL, whose
+ * `openid.oa2.authorization_code` Nexorious reads with the attempt it
+ * started. The tab opens that attempt's sign-in URL, from the request, only
+ * when it is an https URL on amazon.com.
+ */
+const amazonGamesRule = /** @type {StorefrontRule} */ ({
+  storefront: "amazon-games",
+  name: "Amazon Games",
+  hosts: ["https://www.amazon.com/*"],
+  startUrl({ signInUrl }) {
+    const url = parseUrl(signInUrl);
+    return url && url.protocol === "https:" && isOnDomain(url.hostname, "amazon.com") ? signInUrl : null;
+  },
+  check: async ({ tab }) =>
+    landingUrlWithParam(tab, (url) => url.origin === "https://www.amazon.com", "openid.oa2.authorization_code"),
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule];
 
 /**
  * The rule for a Storefront, if the helper has one.

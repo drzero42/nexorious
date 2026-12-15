@@ -437,6 +437,15 @@ test("a Storefront without a rule, or a request the rule refuses, fails without 
   assert.deepEqual(browser.windows.list, []);
 });
 
+test("an Amazon Games request whose sign-in URL is not on amazon.com fails without opening anything", async () => {
+  const { browser } = await setUp();
+  const refused = await requestHandoff(browser, { storefront: "amazon-games", signInUrl: "https://evilamazon.com/ap/signin" });
+  assert.deepEqual(results(refused.received), [{ type: "result", error: "failed" }]);
+  assert.deepEqual(browser.windows.list, []);
+  assert.deepEqual(browser.tabs.created, []);
+  assert.deepEqual(browser.tabs.updated, []);
+});
+
 test("the Storefront tab opens the URL the rule takes from the request", async () => {
   const { browser } = await setUp();
   await requestHandoff(browser, { signInUrl: "https://store.example/signin?attempt=4" });
