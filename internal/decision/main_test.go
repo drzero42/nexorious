@@ -37,12 +37,19 @@ type fixture struct {
 	d      *decision.Module
 }
 
+func truncateAllTables(t *testing.T) {
+	t.Helper()
+	// CASCADE clears External games, items, Diff rows and user games too.
+	if _, err := testDB.ExecContext(context.Background(), `TRUNCATE users, games, jobs, river_job CASCADE`); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+}
+
+// newFixture seeds a user and builds the module. Each test calls
+// truncateAllTables first.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := testDB.ExecContext(ctx, `TRUNCATE users, games, jobs, river_job CASCADE`); err != nil {
-		t.Fatalf("truncate: %v", err)
-	}
 	userID := uuid.NewString()
 	if _, err := testDB.ExecContext(ctx,
 		`INSERT INTO users (id, username, password_hash, is_admin, created_at, updated_at)

@@ -15,10 +15,11 @@ import (
 // operation acts on.
 type Selector func(ctx context.Context, tx bun.Tx, job *models.Job) ([]string, error)
 
-// SkipItems is Skip of a game (sync, internal/decision): the items sel returns that are pending
-// or in Pending review in this Job become skipped, an owner is cancelled, and
-// completion is evaluated. It returns how many items it skipped; a Job that
-// is not active is refused (ErrJobNotActive) before sel runs.
+// SkipItems is Skip of a game (sync, internal/decision): the items sel
+// returns that are pending or in Pending review in this Job become skipped,
+// an owner is cancelled, and completion is evaluated. It returns how many
+// items it skipped; a Job that is not active is refused (ErrJobNotActive)
+// before sel runs.
 func (m *Module) SkipItems(ctx context.Context, jobID string, sel Selector) (int, error) {
 	return m.endSelected(ctx, "skip_items", jobID, models.JobItemStatusSkipped, sel)
 }
@@ -27,8 +28,8 @@ func (m *Module) SkipItems(ctx context.Context, jobID string, sel Selector) (int
 // Pending review in this Job, after sel did the library writes: an owner is
 // cancelled, and completion is evaluated. internal/decision's Match uses it,
 // and so does sync's settle (a confident match completes the same-title games
-// waiting in Pending review). It returns how many it completed; a Job that is not active
-// is refused (ErrJobNotActive) before sel runs.
+// waiting in Pending review). It returns how many it completed; a Job that
+// is not active is refused (ErrJobNotActive) before sel runs.
 func (m *Module) CompleteItems(ctx context.Context, jobID string, sel Selector) (int, error) {
 	return m.endSelected(ctx, "complete_items", jobID, models.JobItemStatusCompleted, sel)
 }

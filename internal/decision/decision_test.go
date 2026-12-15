@@ -14,6 +14,7 @@ import (
 )
 
 func TestMatch_ActsOnEveryActiveJob(t *testing.T) {
+	truncateAllTables(t)
 	f := newFixture(t)
 	f.game("eg", "playstation-4")
 	f.job("older", "processing", 2*time.Hour)
@@ -45,6 +46,7 @@ func TestMatch_AddedOncePerJob(t *testing.T) {
 		{"creating edition not in the Job", []string{"eg-b"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
 			f := newFixture(t)
 			// eg-a is written first (id order), so its write creates the
 			// user game.
@@ -79,6 +81,7 @@ func TestSkip_SkippedRowOnTheTargetsOwnItemOnly(t *testing.T) {
 		{"only the edition in the Job", []string{"eg-a"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
 			f := newFixture(t)
 			f.game("eg-a", "playstation-4")
 			f.game("eg-b", "playstation-5")
@@ -112,6 +115,7 @@ func TestSkip_SkippedRowOnTheTargetsOwnItemOnly(t *testing.T) {
 // refused before either Job takes it, so the newer Job's item and the
 // library are left as they were.
 func TestMatch_StillWorkingInAnyJob_ChangesNothing(t *testing.T) {
+	truncateAllTables(t)
 	f := newFixture(t)
 	f.game("eg", "playstation-4")
 	f.job("older", "processing", 2*time.Hour)

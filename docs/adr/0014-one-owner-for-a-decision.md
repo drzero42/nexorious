@@ -9,11 +9,11 @@ We decided that `internal/decision` is the one owner of a Decision (#1822). Its 
 ## Considered options
 
 - **Move Settle into the module too.** Rejected. Settle (`IGDBMatchWorker.completeSameTitleReviews`) is not a user's Decision. It runs inside a sync's own work after a confident match, writes each same-title game in its own savepoint and is best effort: a game that cannot be written stays in review without failing the others. A Decision is all or nothing and answers the user with a refusal. Settle keeps calling `CompleteItems` directly.
-- **One transaction across every Job.** Rejected. The lifecycle locks one Job per transaction, and only one sync per storefront is active, so a second Job with open items is rare (an older one that Retry reopened). Each Job commits on its own. If two syncs of one storefront were ever raced, the later Job's Diff might miss the `added` row; that is accepted.
+- **One transaction across every Job.** Rejected. The lifecycle locks one Job per transaction, and at most one sync per storefront is active: a new sync, and a Retry that reopens an older one, are both refused while another is active ([ADR 0002](0002-rematch-and-unskip-are-not-job-work.md)). Several active Jobs with open items of one game come only from a race, so each Job commits on its own. If two syncs of one storefront were ever raced, the later Job's Diff might miss the `added` row; that is accepted.
 - **Keep the glue in the handlers and fix the drift.** Rejected. The copies drifted once already, and the rules, which Jobs a Decision touches and which Diff rows it writes, could not be tested without HTTP.
 
 ## Consequences
 
 - Match checks with a plain read before entering any Job that the game's own item is not pending, and checks again under the lock in each Job. Because each Job commits on its own, a refusal from a later Job would otherwise leave the Match made in the earlier ones.
-- A guard test in `internal/decision` fails if the module links `internal/api` or `internal/worker/tasks`, or if non-test code outside the module and `internal/externalgame` calls `externalgame.LockEditions` or the lifecycle's `SkipItems`. `CompleteItems` stays open to Settle.
+- A guard test in `internal/decision` fails if the module links `internal/api` or `internal/worker/tasks`, or if non-test code outside the module and `internal/externalgame` calls `externalgame.LockEditions` or the lifecycle's `SkipItems`, or takes either as a value. `CompleteItems` stays open to Settle.
 - The IGDB title for a new games row stays an input the handler looks up before calling, so the module never calls IGDB and holds no lock while IGDB answers.

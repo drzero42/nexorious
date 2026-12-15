@@ -20,12 +20,13 @@ const (
 	externalGamePath = modulePath + "/internal/externalgame"
 )
 
-// decisionCalls returns the positions of the calls in a Go file that make a
-// Decision outside this module: externalgame.LockEditions (under whatever name
-// the file imports the package), and a SkipItems method call on any value,
-// the lifecycle's Skip of a sync's items. A method's name is all the source
-// shows of its receiver, so any SkipItems call counts. CompleteItems is left
-// open: Settle in the match worker completes items with it.
+// decisionCalls returns the positions in a Go file that make a Decision
+// outside this module: a use of externalgame.LockEditions (under whatever name
+// the file imports the package), and of a SkipItems method on any value, the
+// lifecycle's Skip of a sync's items. A use is a call or the function taken as
+// a value, which this module itself does. A method's name is all the source
+// shows of its receiver, so any SkipItems counts. CompleteItems is left open:
+// Settle in the match worker completes items with it.
 func decisionCalls(t *testing.T, fset *token.FileSet, name string, src any) []string {
 	t.Helper()
 	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
@@ -43,11 +44,7 @@ func decisionCalls(t *testing.T, fset *token.FileSet, name string, src any) []st
 	}
 	var found []string
 	ast.Inspect(f, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
+		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
@@ -98,7 +95,8 @@ func TestDecisionCallScan(t *testing.T) {
 		{"lock editions", eg + `func f() { externalgame.LockEditions(ctx, tx, u, id) }`, true},
 		{"lock editions, renamed import", `import ext "` + externalGamePath + `"` + "\n" + `func f() { ext.LockEditions(ctx, tx, u, id) }`, true},
 		{"skip items", `func f() { h.lc.SkipItems(ctx, jobID, sel) }`, true},
-		{"skip items as a value", `func f() { g := lc.SkipItems; _ = g }`, false},
+		{"skip items as a value", `func f() { run(ctx, lc.SkipItems) }`, true},
+		{"lock editions as a value", eg + `func f() { g := externalgame.LockEditions; _ = g }`, true},
 
 		{"complete items", `func f() { w.LC.CompleteItems(ctx, jobID, sel) }`, false},
 		{"another package's lock", `func f() { other.LockEditions(ctx) }`, false},

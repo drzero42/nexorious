@@ -28,7 +28,8 @@ func onlyThisEdition(c *echo.Context) bool {
 }
 
 // decisionError answers a Decision's error: its refusals as their HTTP
-// errors, anything else as a logged 500 with public as its message.
+// errors, anything else as a logged 500 with public as its message. ctx is
+// the request's.
 func decisionError(ctx context.Context, err error, id, op, public string) error {
 	switch {
 	case errors.Is(err, externalgame.ErrNotFound):
@@ -40,8 +41,7 @@ func decisionError(ctx context.Context, err error, id, op, public string) error 
 	case errors.Is(err, externalgame.ErrOrphanActionRequired):
 		return echo.NewHTTPError(http.StatusConflict, externalgame.ErrOrphanActionRequired.Error())
 	}
-	slog.ErrorContext(ctx, "sync: "+op+" failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
-	return echo.NewHTTPError(http.StatusInternalServerError, public)
+	return dbWriteError(ctx, public, "sync: "+op+" failed", err, logging.KeyExternalGameID, id)
 }
 
 // HandleMatchExternalGame handles POST /api/sync/external-games/:id/match:
