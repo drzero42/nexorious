@@ -19,7 +19,7 @@ Pick an issue labelled `ready-for-agent`, `ready-for-human` or `help wanted`, no
 - **A claim without an open PR expires.** After 7 days the bot reminds you, and after 14 days it releases the issue. Comment `/assign` again to keep it for another 14 days.
 - **Comment `/unassign`** if you stop working on it, so someone else can pick it up.
 
-If an issue you want is taken, ask in the issue: the person holding it may welcome help or be ready to hand it over. A PR linked to an issue claimed by someone else gets a warning comment from the bot, and one linked to an issue that isn't ready, or that you haven't claimed, gets a note (unless you have write access, or the issue is an `epic`).
+If an issue you want is taken, ask in the issue: the person holding it may welcome help or be ready to hand it over. A PR linked to an issue claimed by someone else gets a warning comment from the bot, and one linked to an issue that isn't ready, or that you haven't claimed, gets a note (unless you have write access, or the issue's type is Epic).
 
 ## Pull requests
 

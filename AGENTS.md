@@ -163,7 +163,7 @@ Most of what you notice outside the task is not a finding. Raise one only when y
 
 This bar filters only what you raise unprompted during another task. It is not the test of whether work is worth doing: an architecture improvement, refactor or idea you are asked to review or work on is judged on what it improves against what it costs, not on whether it fixes a failure.
 
-Label an issue at creation (`gh issue create --label ...`), picking from `gh label list` (e.g. `documentation`, `enhancement`, `bug`, `tech-debt`, `security`, `observability`) — a docs feature request is `documentation` + `enhancement`.
+Give an issue its type and labels at creation (`gh issue create --type <Type> --label ...`): the type says what kind of work it is, the labels say everything else and never repeat the type. How to choose: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md#issue-types-and-labels).
 
 ### Branch Workflow (MANDATORY)
 - ✅ Always create a branch before starting task work.

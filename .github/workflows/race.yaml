@@ -172,6 +172,7 @@ jobs:
                 owner, repo,
                 title,
                 body,
+                type: 'Bug',
                 labels: [label, 'tech-debt'],
               });
             }

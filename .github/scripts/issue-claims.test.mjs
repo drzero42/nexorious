@@ -123,7 +123,13 @@ test('Part of links are case-insensitive, one keyword per issue, same-repo only'
   assert.deepEqual(partOfLinks(null), []);
 });
 
-const issue = (number, { state = 'open', labels = [], assignees = [] } = {}) => ({ number, state, labels, assignees });
+const issue = (number, { state = 'open', type = null, labels = [], assignees = [] } = {}) => ({
+  number,
+  state,
+  type,
+  labels,
+  assignees,
+});
 
 test('a PR gets a note for each linked issue that is not ready, not claimed or claimed by someone else', () => {
   const notes = prNotes({
@@ -131,14 +137,14 @@ test('a PR gets a note for each linked issue that is not ready, not claimed or c
     authorCanWrite: false,
     issues: [
       issue(1, { labels: ['needs-triage'] }),
-      issue(2, { labels: ['needs-info', 'bug'] }),
-      issue(3, { labels: ['bug'] }),
+      issue(2, { type: 'Bug', labels: ['needs-info'] }),
+      issue(3, { type: 'Bug' }),
       issue(4, { labels: ['ready-for-agent'] }),
       issue(5, { labels: ['help wanted'], assignees: ['other'] }),
       issue(6, { labels: ['ready-for-human'], assignees: ['author'] }),
       issue(7, { state: 'closed', labels: ['needs-triage'], assignees: ['other'] }),
-      issue(8, { labels: ['epic'] }),
-      issue(9, { labels: ['epic', 'needs-triage'], assignees: ['other'] }),
+      issue(8, { type: 'Epic' }),
+      issue(9, { type: 'Epic', labels: ['needs-triage'], assignees: ['other'] }),
     ],
   });
   assert.deepEqual(notes.claimed.map((i) => i.number), [5, 9]);

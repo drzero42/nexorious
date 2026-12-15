@@ -9,7 +9,7 @@
 // open linked PR gets a reminder after REMIND_AFTER_DAYS and is released once it is
 // RELEASE_AFTER_DAYS old and the reminder has stood for NOTICE_DAYS. The
 // holder commenting `/assign` again restarts the clock. Maintainers are held
-// to the same rules; `epic` issues are exempt, since no single PR closes one.
+// to the same rules; issues of the Epic type are exempt, since no single PR closes one.
 // The bot never assigns a PR's author: GitHub only assigns someone who has
 // commented on the issue, so `/assign` stays the way to claim.
 //
@@ -29,7 +29,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const REMIND_AFTER_DAYS = 7;
 export const RELEASE_AFTER_DAYS = 14;
 export const NOTICE_DAYS = 7;
-const EXEMPT_LABELS = ['epic'];
+const EXEMPT_TYPES = ['Epic'];
 
 const reminderMarker = (login) => `<!-- issue-claim-reminder @${login} -->`;
 // Finds the bot's one comment on a PR. It predates the notes beyond the
@@ -99,14 +99,15 @@ export function conflicts(prAuthor, issues) {
 const READY_LABELS = ['ready-for-agent', 'ready-for-human', 'help wanted'];
 
 // The notes a PR gets about the open issues it links, each a list of issues
-// ({ number, state, labels, assignees }, labels and assignees as names):
+// ({ number, state, type, labels, assignees }, the issue type's name or null,
+// labels and assignees as names):
 //   claimed     claimed by someone other than the author (every author)
 //   notReady    not labelled ready, so it may still change in triage
 //   notClaimed  ready but nobody has claimed it
 // notReady and notClaimed skip authors with write access and exempt issues.
 export function prNotes({ author, authorCanWrite, issues }) {
   const open = issues.filter((i) => i.state === 'open');
-  const nudged = authorCanWrite ? [] : open.filter((i) => !i.labels.some((l) => EXEMPT_LABELS.includes(l)));
+  const nudged = authorCanWrite ? [] : open.filter((i) => !EXEMPT_TYPES.includes(i.type));
   const ready = (i) => i.labels.some((l) => READY_LABELS.includes(l));
   return {
     claimed: conflicts(author, open),
@@ -321,7 +322,7 @@ async function handleCommand() {
 async function expireClaims() {
   const now = new Date();
   const issues = (await ghAll(`/repos/${repo()}/issues?state=open&assignee=*`)).filter(
-    (i) => !i.pull_request && !i.labels.some((l) => EXEMPT_LABELS.includes(l.name)),
+    (i) => !i.pull_request && !EXEMPT_TYPES.includes(i.type?.name),
   );
   const partOf = partOfLinksOfOpenPRs(await ghAll(`/repos/${repo()}/pulls?state=open`));
   for (const issue of issues) {
@@ -388,6 +389,7 @@ async function checkPR() {
     issues.push({
       number: n,
       state: res.state,
+      type: res.type?.name ?? null,
       labels: res.labels.map((l) => l.name),
       assignees: res.assignees.map((a) => a.login),
     });
