@@ -20,9 +20,9 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/decision"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
-	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
@@ -128,8 +128,8 @@ func connectedResponse(account string) connectionResponse {
 // SyncHandler handles sync configuration, trigger, and status endpoints.
 type SyncHandler struct {
 	db          *bun.DB
-	riverClient *river.Client[pgx.Tx]
 	lc          *joblifecycle.Module
+	decisions   *decision.Module
 	connections *storefront.Connections
 	igdbClient  *igdb.Client
 }
@@ -138,7 +138,7 @@ type SyncHandler struct {
 type SyncDeps struct {
 	DB *bun.DB
 	// River inserts the immediate metadata fetch after a Match or an
-	// unskip, which is not Job work.
+	// Unskip, which is not Job work.
 	River *river.Client[pgx.Tx]
 	// Lifecycle owns the sync Jobs.
 	Lifecycle *joblifecycle.Module
@@ -154,8 +154,8 @@ type SyncDeps struct {
 func NewSyncHandler(d SyncDeps) *SyncHandler {
 	return &SyncHandler{
 		db:          d.DB,
-		riverClient: d.River,
 		lc:          d.Lifecycle,
+		decisions:   decision.New(d.DB, d.Lifecycle, d.River),
 		connections: d.Connections,
 		igdbClient:  d.IGDB,
 	}
@@ -705,109 +705,6 @@ func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {
 		games = []models.ExternalGame{}
 	}
 	return c.JSON(http.StatusOK, games)
-}
-
-func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
-	userID := auth.UserIDFromContext(c)
-	id := c.Param("id")
-	onlyThis := onlyThisEdition(c)
-	reqCtx := c.Request().Context()
-	ctx := context.WithoutCancel(reqCtx)
-
-	// A plain read, no lock: the Jobs in which the game or one of its
-	// editions has an open item (with the option: the game itself). Each is
-	// entered through the module, which locks the Job row before the editions
-	// (one lock order everywhere).
-	findJobs := externalgame.EditionsOpenItemJobs
-	if onlyThis {
-		findJobs = externalgame.OwnOpenItemJobs
-	}
-	jobIDs, err := findJobs(reqCtx, h.db, userID, id)
-	if err != nil {
-		logDBError(reqCtx, "sync: skip game: find items", err, logging.KeyExternalGameID, id)
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to skip game")
-	}
-
-	flagged := false
-	for _, jobID := range jobIDs {
-		_, err := h.lc.SkipItems(ctx, jobID, func(ctx context.Context, tx bun.Tx, job *models.Job) ([]string, error) {
-			return skipEditions(ctx, tx, userID, id, job.ID, onlyThis)
-		})
-		switch {
-		case err == nil:
-			flagged = true
-		case errors.Is(err, joblifecycle.ErrJobNotActive), errors.Is(err, joblifecycle.ErrGone):
-			// Ended meanwhile: only the flags, below.
-		default:
-			return skipHTTPError(c, err, id)
-		}
-	}
-	if !flagged {
-		if err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-			_, err := skipEditions(ctx, tx, userID, id, "", onlyThis)
-			return err
-		}); err != nil {
-			return skipHTTPError(c, err, id)
-		}
-	}
-	return c.NoContent(http.StatusNoContent)
-}
-
-// isHTTPError reports whether err, or an error it wraps, is an HTTP error a
-// handler answers with as it is: an *echo.HTTPError or a coded
-// *apierror.Error raised inside a transaction. A module's coded error, which
-// wraps the module's sentinel (apierror Wrap), is not: a Match or Skip that
-// hits one answers with its own 500, as before codes.
-func isHTTPError(err error) bool {
-	var he *echo.HTTPError
-	if errors.As(err, &he) {
-		return true
-	}
-	coded := codedError(err)
-	return coded != nil && coded.Unwrap() == nil
-}
-
-func skipHTTPError(c *echo.Context, err error, id string) error {
-	if isHTTPError(err) {
-		return err
-	}
-	slog.ErrorContext(c.Request().Context(), "sync: skip game failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
-	return echo.NewHTTPError(http.StatusInternalServerError, "failed to skip game")
-}
-
-// skipEditions skips an External game and its editions
-// (externalgame.Editions.Skip). With jobID set it runs in the module's
-// transaction for that Job and returns the changed games' open items in it,
-// for the module to skip; the game's 'skipped' row is written only when the
-// game's own item is among them (its editions get none).
-//
-// With onlyThis it skips the given game alone and returns only its own items.
-func skipEditions(ctx context.Context, tx bun.Tx, userID, id, jobID string, onlyThis bool) ([]string, error) {
-	set, err := lockEditions(ctx, tx, userID, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := set.Skip(ctx, onlyThis); err != nil {
-		return nil, err
-	}
-	if jobID == "" {
-		return nil, nil
-	}
-	items, err := externalgame.EditionsOpenItems(ctx, tx, jobID, set.Changed(onlyThis))
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0, len(items))
-	for _, it := range items {
-		ids = append(ids, it.ID)
-		if it.ExternalGameID != id {
-			continue
-		}
-		if err := jobdiff.RecordSkipped(ctx, tx, jobID, userID, id, set.Game().Title); err != nil {
-			return nil, err
-		}
-	}
-	return ids, nil
 }
 
 func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
