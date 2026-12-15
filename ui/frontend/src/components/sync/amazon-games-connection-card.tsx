@@ -68,7 +68,6 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
 
   const isConnecting = connectMutation.isPending;
   const handoff = useHandoff(SyncStorefront.AMAZON_GAMES);
-  const handoffRunning = handoff.phase !== 'idle';
 
   /** Starts a sign-in attempt; resolves to it, or null when it could not start. */
   const startAttempt = async () => {
@@ -215,7 +214,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
                     placeholder={REDIRECT_URL_EXAMPLE}
                     autoComplete="off"
                     {...redirectUrlField}
-                    disabled={isConnecting || handoffRunning}
+                    disabled={isConnecting || handoff.running}
                     aria-invalid={errors.redirectUrl ? true : undefined}
                     aria-describedby={errors.redirectUrl ? 'amazonRedirectUrlError' : undefined}
                     className={errors.redirectUrl ? 'border-destructive' : undefined}
@@ -238,7 +237,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
 
                 <ConnectSubmitButton
                   isPending={isConnecting}
-                  disabled={handoffRunning}
+                  disabled={handoff.running}
                   idleLabel={
                     signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                   }
@@ -251,7 +250,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
                   variant="ghost"
                   className="w-full"
                   onClick={handleStart}
-                  disabled={startMutation.isPending || isConnecting || handoffRunning}
+                  disabled={startMutation.isPending || isConnecting || handoff.running}
                 >
                   {t('cards.amazon.startNew')}
                 </Button>

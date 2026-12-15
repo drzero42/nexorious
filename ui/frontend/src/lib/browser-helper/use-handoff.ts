@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { SyncStorefront } from '@/types';
-import { postToHelper, readHelperMessage } from './protocol';
+import { postToHelper, readHelperMessage, type HelperMessage } from './protocol';
 import { forgetBrowserHelper, useBrowserHelper } from './presence';
 
 /**
  * Where a card's Handoff is: none running, the helper's approval window open,
  * or the Storefront tab open and the helper waiting for a sign-in.
  */
-export type HandoffPhase = 'idle' | 'approving' | 'waiting';
+type HandoffPhase = 'idle' | 'approving' | 'waiting';
+
+interface RunningRequest {
+  id: string;
+  onValue: (value: string) => void;
+}
 
 let lastId = 0;
 
@@ -22,50 +27,60 @@ let lastId = 0;
  */
 export function useHandoff(storefront: SyncStorefront) {
   const { t } = useTranslation('sync');
-  const supported = useBrowserHelper();
+  const announced = useBrowserHelper();
   const [phase, setPhase] = useState<HandoffPhase>('idle');
-  const running = useRef<{ id: string; onValue: (value: string) => void } | null>(null);
+  const running = useRef<RunningRequest | null>(null);
 
+  /** Ends the running request, if any; with `notify`, tells the helper to cancel it. */
+  const finish = (notify: boolean) => {
+    const request = running.current;
+    running.current = null;
+    if (request && notify) postToHelper({ type: 'cancel', id: request.id });
+    return request;
+  };
+
+  const onAnswer = useEffectEvent((message: HelperMessage) => {
+    if (!('id' in message) || message.id !== running.current?.id) return;
+    if (message.type === 'progress') {
+      setPhase('waiting');
+      return;
+    }
+    const request = finish(false);
+    setPhase('idle');
+    if ('value' in message) {
+      request?.onValue(message.value);
+      return;
+    }
+    switch (message.error) {
+      case 'busy':
+        toast.error(t('browserHelper.busy'));
+        break;
+      case 'failed':
+        toast.error(t('browserHelper.failed'));
+        break;
+      case 'not-paired':
+        forgetBrowserHelper();
+        break;
+      case 'declined':
+      case 'cancelled':
+        break;
+    }
+  });
+
+  const onUnmount = useEffectEvent(() => finish(true));
+
+  // Registered once for the card's life, so only unmounting cancels a Handoff.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const message = readHelperMessage(event);
-      const request = running.current;
-      if (!request || !message || !('id' in message) || message.id !== request.id) return;
-      if (message.type === 'progress') {
-        setPhase('waiting');
-        return;
-      }
-      running.current = null;
-      setPhase('idle');
-      if ('value' in message) {
-        request.onValue(message.value);
-        return;
-      }
-      switch (message.error) {
-        case 'busy':
-          toast.error(t('browserHelper.busy'));
-          break;
-        case 'failed':
-          toast.error(t('browserHelper.failed'));
-          break;
-        case 'not-paired':
-          forgetBrowserHelper();
-          break;
-        case 'declined':
-        case 'cancelled':
-          break;
-      }
+      if (message) onAnswer(message);
     };
     window.addEventListener('message', onMessage);
     return () => {
       window.removeEventListener('message', onMessage);
-      const request = running.current;
-      if (request) {
-        running.current = null;
-        postToHelper({ type: 'cancel', id: request.id });
-      }
+      onUnmount();
     };
-  }, [t]);
+  }, []);
 
   const start = (onValue: (value: string) => void, signInUrl?: string) => {
     if (running.current) return;
@@ -82,11 +97,8 @@ export function useHandoff(storefront: SyncStorefront) {
   };
 
   const cancel = () => {
-    const request = running.current;
-    if (!request) return;
-    running.current = null;
+    if (!finish(true)) return;
     setPhase('idle');
-    postToHelper({ type: 'cancel', id: request.id });
   };
 
   const check = () => {
@@ -96,10 +108,12 @@ export function useHandoff(storefront: SyncStorefront) {
 
   return {
     /** A paired helper has announced itself, whatever it supports. */
-    helperPresent: supported !== null,
+    helperPresent: announced !== null,
     /** The paired helper runs Handoffs for this Storefront. */
-    available: supported?.includes(storefront) ?? false,
+    available: announced?.includes(storefront) ?? false,
     phase,
+    /** A Handoff runs; the card's manual connect waits for it. */
+    running: phase !== 'idle',
     start,
     cancel,
     check,

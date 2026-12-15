@@ -58,7 +58,6 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
 
   const isConnecting = connectMutation.isPending;
   const handoff = useHandoff(SyncStorefront.GOG);
-  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = async (data: GOGAuthCodeForm) => {
     const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
@@ -138,7 +137,7 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
                   placeholder={t('cards.gog.codePlaceholder')}
                   autoComplete="off"
                   {...authCodeField}
-                  disabled={isConnecting || handoffRunning}
+                  disabled={isConnecting || handoff.running}
                 />
                 {errors.authCode && (
                   <p className="text-sm text-destructive">{errors.authCode.message}</p>
@@ -172,7 +171,7 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                disabled={handoffRunning}
+                disabled={handoff.running}
                 idleLabel={
                   signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }

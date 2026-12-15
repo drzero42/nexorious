@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act, render, screen, waitFor } from '@/test/test-utils';
 import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import { toast } from 'sonner';
+import { i18n } from '@/i18n';
 import { ApiErrorException } from '@/api/client';
 import { HumbleConnectionCard } from './humble-connection-card';
 import * as hooks from '@/hooks';
@@ -158,6 +159,35 @@ describe('HumbleConnectionCard with the Browser helper', () => {
     expect(screen.queryByRole('button', getSignIn)).not.toBeInTheDocument();
   });
 
+  it('ignores a helper message from another origin or another window', async () => {
+    helper = fakeBrowserHelper();
+    render(<HumbleConnectionCard {...cardProps()} />);
+    const announce = { type: 'announce', storefronts: ['humble-bundle'] };
+
+    helper.post(announce, {}, { origin: 'https://elsewhere.example' });
+    helper.post(announce, {}, { window: null });
+
+    expect(screen.queryByRole('button', getSignIn)).not.toBeInTheDocument();
+  });
+
+  it('ignores a sign-in from another origin', async () => {
+    const mutateAsync = stubConnectHumble();
+    helper = fakeBrowserHelper({ storefronts: ['humble-bundle'] });
+    render(<HumbleConnectionCard {...cardProps()} />);
+    await userEvent.click(await screen.findByRole('button', getSignIn));
+
+    helper.post(
+      { type: 'result', id: helper.lastSent('handoff')?.id, value: 'planted' },
+      {},
+      { origin: 'https://elsewhere.example' },
+    );
+
+    expect(
+      screen.getByText("Approve the request in the Browser helper's window"),
+    ).toBeInTheDocument();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
   it('tells how to get the helper in the help while none has announced itself', async () => {
     helper = fakeBrowserHelper();
     render(<HumbleConnectionCard {...cardProps()} />);
@@ -275,6 +305,24 @@ describe('HumbleConnectionCard with the Browser helper', () => {
     unmount();
 
     expect(helper.lastSent('cancel')).toMatchObject({ id: helper.lastSent('handoff')?.id });
+  });
+
+  it('keeps the Handoff running when the language changes', async () => {
+    const mutateAsync = stubConnectHumble();
+    helper = fakeBrowserHelper({ storefronts: ['humble-bundle'] });
+    render(<HumbleConnectionCard {...cardProps()} />);
+    await userEvent.click(await screen.findByRole('button', getSignIn));
+
+    try {
+      await act(() => i18n.changeLanguage('es'));
+      expect(helper.lastSent('cancel')).toBeUndefined();
+
+      helper.value('ory_session_x=handed');
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('ory_session_x=handed'));
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 
   it.each(['declined', 'cancelled'])('goes back to the card quietly when %s', async (error) => {

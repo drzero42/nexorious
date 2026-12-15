@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react';
 import { vi } from 'vitest';
+import { HANDOFF_PROTOCOL } from '@/lib/browser-helper/protocol';
 
 interface FakeHelperOptions {
   /** The Storefronts the helper announces on `hello`; undefined for no helper. */
@@ -14,13 +15,27 @@ interface FakeHelperOptions {
 export function fakeBrowserHelper({ storefronts }: FakeHelperOptions = {}) {
   const sent: Record<string, unknown>[] = [];
 
-  const post = (body: Record<string, unknown>, envelope: Record<string, unknown> = {}) => {
+  /**
+   * Posts a helper message to the page. `envelope` overrides the message's
+   * `source` or `version`; `from` makes it come from another origin or
+   * another window (`window: null`).
+   */
+  const post = (
+    body: Record<string, unknown>,
+    envelope: Record<string, unknown> = {},
+    from: { origin?: string; window?: Window | null } = {},
+  ) => {
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
-          data: { source: 'nexorious-browser-helper', version: 1, ...body, ...envelope },
-          origin: window.location.origin,
-          source: window,
+          data: {
+            source: HANDOFF_PROTOCOL.helperSource,
+            version: HANDOFF_PROTOCOL.version,
+            ...body,
+            ...envelope,
+          },
+          origin: from.origin ?? window.location.origin,
+          source: from.window === undefined ? window : from.window,
         }),
       );
     });
@@ -28,7 +43,7 @@ export function fakeBrowserHelper({ storefronts }: FakeHelperOptions = {}) {
 
   const spy = vi.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
     const data = message as Record<string, unknown>;
-    if (data.source !== 'nexorious') return;
+    if (data.source !== HANDOFF_PROTOCOL.pageSource) return;
     sent.push(data);
     // The content script answers after the page's call returns.
     if (data.type === 'hello' && storefronts) {

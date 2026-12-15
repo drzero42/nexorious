@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
@@ -208,9 +208,12 @@ describe('PlaystationStoreConnectionCard', () => {
 });
 
 describe('PlaystationStoreConnectionCard with the Browser helper', () => {
+  let helper: ReturnType<typeof fakeBrowserHelper>;
+  afterEach(() => helper.restore());
+
   it('connects with the sign-in the helper hands back', async () => {
     mockConfigureMutateAsync.mockResolvedValue({ account: 'psn' });
-    const helper = fakeBrowserHelper({ storefronts: ['playstation-store'] });
+    helper = fakeBrowserHelper({ storefronts: ['playstation-store'] });
     render(<PlaystationStoreConnectionCard {...cardProps()} />);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Get sign-in from this browser' }),
@@ -220,6 +223,5 @@ describe('PlaystationStoreConnectionCard with the Browser helper', () => {
     helper.value('N'.repeat(64));
 
     await waitFor(() => expect(mockConfigureMutateAsync).toHaveBeenCalledWith('N'.repeat(64)));
-    helper.restore();
   });
 });

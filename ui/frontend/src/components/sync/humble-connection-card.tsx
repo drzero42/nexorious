@@ -55,7 +55,6 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
 
   const isConnecting = connectMutation.isPending;
   const handoff = useHandoff(SyncStorefront.HUMBLE);
-  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = (data: HumbleCredentialsForm) =>
     connect(() => connectMutation.mutateAsync(data.sessionCookie), {
@@ -117,7 +116,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
                   placeholder={t('cards.humble.cookiePlaceholder')}
                   autoComplete="off"
                   {...sessionCookieField}
-                  disabled={isConnecting || handoffRunning}
+                  disabled={isConnecting || handoff.running}
                 />
                 {errors.sessionCookie && (
                   <p className="text-sm text-destructive">{errors.sessionCookie.message}</p>
@@ -150,7 +149,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                disabled={handoffRunning}
+                disabled={handoff.running}
                 idleLabel={
                   signInError ? t('connection.reconnect') : t('connection.connect', { service })
                 }

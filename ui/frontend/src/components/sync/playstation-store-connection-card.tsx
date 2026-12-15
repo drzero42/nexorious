@@ -55,7 +55,6 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
 
   const isConnecting = connectMutation.isPending;
   const handoff = useHandoff(SyncStorefront.PLAYSTATION_STORE);
-  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = (data: PlaystationStoreCredentialsForm) =>
     connect(() => connectMutation.mutateAsync(data.npssoToken), {
@@ -116,7 +115,7 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
                   type="password"
                   placeholder={t('cards.psn.tokenPlaceholder')}
                   {...npssoTokenField}
-                  disabled={isConnecting || handoffRunning}
+                  disabled={isConnecting || handoff.running}
                 />
                 {errors.npssoToken && (
                   <p className="text-sm text-destructive">{errors.npssoToken.message}</p>
@@ -150,7 +149,7 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                disabled={handoffRunning}
+                disabled={handoff.running}
                 idleLabel={signInError ? t('connection.reconfigure') : t('cards.psn.configure')}
                 pendingLabel={
                   signInError ? t('connection.reconfiguring') : t('cards.psn.configuring')

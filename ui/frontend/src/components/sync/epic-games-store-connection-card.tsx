@@ -59,7 +59,6 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
 
   const isConnecting = connectMutation.isPending;
   const handoff = useHandoff(SyncStorefront.EPIC_GAMES_STORE);
-  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = async (data: EpicGamesStoreAuthCodeForm) => {
     const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
@@ -140,7 +139,7 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
                   placeholder={t('cards.epic.codePlaceholder')}
                   autoComplete="off"
                   {...authCodeField}
-                  disabled={isConnecting || handoffRunning}
+                  disabled={isConnecting || handoff.running}
                 />
                 {errors.authCode && (
                   <p className="text-sm text-destructive">{errors.authCode.message}</p>
@@ -172,7 +171,7 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
 
               <ConnectSubmitButton
                 isPending={isConnecting}
-                disabled={handoffRunning}
+                disabled={handoff.running}
                 idleLabel={
                   signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }

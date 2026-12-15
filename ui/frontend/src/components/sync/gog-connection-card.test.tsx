@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/test-utils';
@@ -73,9 +73,12 @@ describe('GOGConnectionCard', () => {
 });
 
 describe('GOGConnectionCard with the Browser helper', () => {
+  let helper: ReturnType<typeof fakeBrowserHelper>;
+  afterEach(() => helper.restore());
+
   it('connects with the sign-in the helper hands back', async () => {
     const mutateAsync = stubConnectGOG();
-    const helper = fakeBrowserHelper({ storefronts: ['gog'] });
+    helper = fakeBrowserHelper({ storefronts: ['gog'] });
     render(<GOGConnectionCard {...cardProps()} />);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Get sign-in from this browser' }),
@@ -85,6 +88,5 @@ describe('GOGConnectionCard with the Browser helper', () => {
     helper.value('handed-sign-in');
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('handed-sign-in'));
-    helper.restore();
   });
 });
