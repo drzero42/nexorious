@@ -4,5 +4,62 @@
   },
   "extensionDescription": {
     "message": "Entrega tus sesiones de las tiendas a tu Nexorious, para conectar una tienda sin copiar códigos a mano."
+  },
+  "pairOffer": {
+    "message": "Esta página es un Nexorious. Vincula el asistente de navegador con él para que este Nexorious pueda pedirle al asistente las sesiones de las tiendas."
+  },
+  "pairButton": {
+    "message": "Usar este Nexorious"
+  },
+  "pairDenied": {
+    "message": "El navegador no permitió que el asistente use este Nexorious, así que no está vinculado."
+  },
+  "pairFailed": {
+    "message": "No se pudo vincular. Inténtalo de nuevo."
+  },
+  "pairedStatus": {
+    "message": "El asistente de navegador está vinculado con este Nexorious."
+  },
+  "pairedPrivate": {
+    "message": "Esta vinculación es privada: solo funciona en ventanas privadas y se olvida al cerrar la última."
+  },
+  "unpairButton": {
+    "message": "Desvincular"
+  },
+  "howToPair": {
+    "message": "Para vincular el asistente de navegador, abre tu Nexorious y haz clic en el botón del asistente en la barra de herramientas en esa página."
+  },
+  "openOptions": {
+    "message": "Vincular por dirección o gestionar vinculaciones"
+  },
+  "optionsTitle": {
+    "message": "Ajustes del asistente de navegador de Nexorious"
+  },
+  "pairingsHeading": {
+    "message": "Nexorious vinculados"
+  },
+  "noPairings": {
+    "message": "Todavía no hay ningún Nexorious vinculado."
+  },
+  "privateLabel": {
+    "message": "privado"
+  },
+  "removeButton": {
+    "message": "Quitar"
+  },
+  "pairByUrlHeading": {
+    "message": "Vincular por dirección"
+  },
+  "pairByUrlHelp": {
+    "message": "Si el botón de la barra de herramientas no puede vincular tu Nexorious, escribe aquí su dirección."
+  },
+  "urlLabel": {
+    "message": "Dirección de tu Nexorious"
+  },
+  "pairByUrlButton": {
+    "message": "Vincular"
+  },
+  "invalidUrl": {
+    "message": "Escribe una dirección que empiece por http:// o https://."
   }
 }
