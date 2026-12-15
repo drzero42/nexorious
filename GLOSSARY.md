@@ -75,6 +75,18 @@ _Avoid_: service (the Storefront you connect), refresh, import (a one-off from a
 A user's stored sign-in to a Storefront, made when the user connects it. A Sync needs one; disconnecting removes it.
 _Avoid_: credentials (what a Connection stores), account, integration
 
+**Browser helper**:
+The Nexorious add-on for the user's web browser that hands a Storefront sign-in from the browser to Nexorious.
+_Avoid_: extension, add-on, plugin (in user-facing text)
+
+**Handoff**:
+One round of the Browser helper getting a Storefront sign-in from the browser and giving it to Nexorious to make or renew a Connection. The user starts it and approves it each time.
+_Avoid_: capture, import, sync
+
+**Pairing**:
+The user telling the Browser helper which Nexorious may ask it for Handoffs.
+_Avoid_: linking, registering
+
 **External game**:
 A game as it appears in a connected storefront's library, matched to at most one IGDB game.
 _Avoid_: storefront game
