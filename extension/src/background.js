@@ -3,9 +3,6 @@
 // storefronts.js and handoff.js. It answers the content script and the
 // approval window, and tells open pages when their origin is unpaired.
 
-/** The name of the content script's port for one Handoff. */
-const HANDOFF_PORT = "handoff";
-
 /**
  * The origin of a sender that is the helper's content script in the top frame
  * of a tab, or null. A content script is registered per host, for every port
@@ -83,11 +80,11 @@ api.runtime.onConnect.addListener((port) => {
   let handoff = null;
   let asked = false;
   let gone = false;
-  /** @param {Record<string, unknown>} answer */
-  const answer = (answer) => {
+  /** @param {Record<string, unknown>} message */
+  const answer = (message) => {
     if (gone) return;
     try {
-      port.postMessage(answer);
+      port.postMessage(message);
     } catch {
       // The page went away while answering; onDisconnect ends the Handoff.
     }

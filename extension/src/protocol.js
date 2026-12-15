@@ -55,6 +55,9 @@ var HANDOFF_PROTOCOL = Object.freeze({
   helperSource: "nexorious-browser-helper",
 });
 
+/** The name of the port the content script opens to the background for one Handoff. */
+var HANDOFF_PORT = "handoff";
+
 /** The errors a Handoff can end with. */
 var HANDOFF_ERRORS = Object.freeze(
   /** @type {const} */ (["declined", "cancelled", "failed", "busy", "not-paired"]),

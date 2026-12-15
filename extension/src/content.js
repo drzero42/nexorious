@@ -68,7 +68,7 @@ function openPageHandoff(version, request) {
   const { id, storefront, signInUrl } = request;
   if (handoffs.has(id)) return;
 
-  const port = api.runtime.connect({ name: "handoff" });
+  const port = api.runtime.connect({ name: HANDOFF_PORT });
   const timer = setInterval(() => {
     try {
       port.postMessage({ type: "keepalive" });

@@ -389,7 +389,7 @@ export function createFakeBrowser({ manifest = {} } = {}) {
        * @param {Partial<chrome.runtime.MessageSender>} sender
        */
       connectFrom(name, sender) {
-        const { connecting, connected } = portPair(name, { id: "helper@test", ...sender });
+        const { connecting, connected } = portPair(name, { id: "helper@test", ...structuredClone(sender) });
         onConnect.dispatch(connected);
         return connecting;
       },

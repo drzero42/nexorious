@@ -68,8 +68,10 @@ function createTestRule() {
  * paired Nexorious, and the store's host permission already granted unless
  * `granted` is false.
  */
-async function setUp({ granted = true, cookieStoreId = /** @type {string | undefined} */ (undefined) } = {}) {
+async function setUp({ granted = true, cookieStoreId = /** @type {string | undefined} */ (undefined), windows = true } = {}) {
   const browser = createFakeBrowser();
+  // Firefox for Android has no windows API.
+  if (!windows) delete (/** @type {Partial<typeof browser>} */ (browser)).windows;
   const clock = createClock();
   /** @type {unknown[][]} */
   const logged = [];
@@ -448,4 +450,42 @@ test("no sign-in value reaches a log call", async () => {
   assert.ok(logged.length > 0, "the Handoff logs what happens");
   assert.ok(!JSON.stringify(logged).includes("VERY-SECRET-VALUE"), JSON.stringify(logged));
   assert.ok(JSON.stringify(logged).includes("29 characters"));
+});
+
+test("in a browser without windows (Firefox for Android) the background still loads, and a Handoff fails without opening anything", async () => {
+  const { browser } = await setUp({ windows: false });
+  const { received } = await requestHandoff(browser);
+
+  assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
+  assert.deepEqual(browser.tabs.created, []);
+  const next = await requestHandoff(browser);
+  assert.deepEqual(results(next.received), [{ type: "result", error: "failed" }], "the helper is not left busy");
+});
+
+test("a requesting tab moved to another window during approval gets the Storefront tab and the focus there", async () => {
+  const { browser, rule } = await setUp();
+  const { received } = await requestHandoff(browser);
+  /** @type {{ windowId?: number }} */ (browser.tabs.list[0]).windowId = 9;
+
+  await approve(browser);
+  assert.equal(browser.tabs.created[0].windowId, 9);
+
+  rule.answer = { value: "v" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "a", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+  assert.deepEqual(browser.windows.focused, [9]);
+  assert.deepEqual(results(received), [{ type: "result", value: "v" }]);
+});
+
+test("a rule's error is logged by name only, so a sign-in in its message is not", async () => {
+  const { browser, rule, logged } = await setUp();
+  const { received } = await requestHandoff(browser);
+  rule.check = async () => {
+    throw new TypeError("could not parse session=VERY-SECRET-VALUE");
+  };
+  await approve(browser);
+
+  assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
+  assert.ok(JSON.stringify(logged).includes("TypeError"));
+  assert.ok(!JSON.stringify(logged).includes("VERY-SECRET-VALUE"));
 });

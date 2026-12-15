@@ -30,6 +30,16 @@ let lastHandoffId = 0;
  * @typedef {{ origin: string, tab: chrome.tabs.Tab, answer: (message: Record<string, unknown>) => void }} Requester
  */
 
+/**
+ * What a log line may say about an error: its name. Its message may hold a
+ * URL or a sign-in.
+ *
+ * @param {unknown} error
+ */
+function errorName(error) {
+  return typeof error === "object" && error !== null && "name" in error ? String(error.name) : typeof error;
+}
+
 /** @param {chrome.tabs.Tab} tab Firefox's container of a tab, or undefined in Chrome. */
 function tabCookieStoreId(tab) {
   return /** @type {{ cookieStoreId?: string }} */ (tab).cookieStoreId;
@@ -79,9 +89,21 @@ class Handoff {
     console.info(`Handoff ${this.id} for ${this.rule.storefront}: ${event}`);
   }
 
+  /**
+   * The requesting tab as it is now: the user may have moved it to another
+   * window since it asked.
+   */
+  async requestTab() {
+    const { tab } = this.requester;
+    if (tab.id === undefined) return tab;
+    return api.tabs.get(tab.id).catch(() => tab);
+  }
+
   /** Opens the approval window. */
   async askApproval() {
     try {
+      // Firefox for Android has no windows, so no approval window.
+      if (!api.windows) throw new Error("no windows API");
       const approvalWindow = await api.windows.create({
         url: api.runtime.getURL(`${APPROVAL_PAGE}?handoff=${this.id}`),
         type: "popup",
@@ -95,7 +117,7 @@ class Handoff {
       }
       this.approvalWindowId = approvalWindow?.id;
     } catch (error) {
-      this.log(`the approval window did not open (${String(error)})`);
+      this.log(`the approval window did not open (${errorName(error)})`);
       await this.end({ error: "failed" });
     }
   }
@@ -131,15 +153,16 @@ class Handoff {
     const cookieStoreId = this.cookieStoreId;
     let tab;
     try {
+      const requestTab = await this.requestTab();
       tab = await api.tabs.create({
         url: this.startUrl,
-        windowId: this.requester.tab.windowId,
+        windowId: requestTab.windowId,
         active: true,
         // Firefox: a Handoff from a container tab signs in within that container.
         ...(cookieStoreId !== undefined ? { cookieStoreId } : {}),
       });
     } catch (error) {
-      this.log(`the Storefront tab did not open (${String(error)})`);
+      this.log(`the Storefront tab did not open (${errorName(error)})`);
       await this.end({ error: "failed" });
       return;
     }
@@ -189,7 +212,7 @@ class Handoff {
     try {
       found = await this.rule.check({ tab, cookieStoreId: this.cookieStoreId });
     } catch (error) {
-      this.log(`the rule failed (${String(error)})`);
+      this.log(`the rule failed (${errorName(error)})`);
       await this.end({ error: "failed" });
       return;
     }
@@ -225,14 +248,14 @@ class Handoff {
     else this.log(`ended: ${result.error}`);
 
     await Promise.allSettled([
-      approvalWindowId !== undefined ? api.windows.remove(approvalWindowId) : undefined,
+      approvalWindowId !== undefined ? api.windows?.remove(approvalWindowId) : undefined,
       storefrontTabId !== undefined ? api.tabs.remove(storefrontTabId) : undefined,
     ]);
-    const { tab } = this.requester;
-    if (focus && tab.id !== undefined) {
+    if (focus) {
+      const tab = await this.requestTab();
       await Promise.allSettled([
-        api.tabs.update(tab.id, { active: true }),
-        tab.windowId !== undefined ? api.windows.update(tab.windowId, { focused: true }) : undefined,
+        tab.id !== undefined ? api.tabs.update(tab.id, { active: true }) : undefined,
+        tab.windowId !== undefined ? api.windows?.update(tab.windowId, { focused: true }) : undefined,
       ]);
     }
     if (result) this.requester.answer({ type: "result", ...result });
@@ -300,7 +323,7 @@ api.cookies.onChanged.addListener(({ cookie }) => {
   if (handoff.cookieStoreId === undefined || cookie.storeId === handoff.cookieStoreId) handoff.check();
 });
 
-api.windows.onRemoved.addListener((windowId) => {
+api.windows?.onRemoved.addListener((windowId) => {
   const handoff = runningHandoff;
   if (handoff && handoff.approvalWindowId === windowId) handoff.end({ error: "declined" });
 });
