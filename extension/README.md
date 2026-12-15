@@ -60,6 +60,12 @@ Firefox, in the requesting tab's container), waits until the Storefront's rule f
 closes the tab and hands the value to the page. Closing the approval window declines, and closing
 the Storefront tab cancels.
 
+Some sign-ins are only in the body of a JSON page (Epic Games Store's `authorizationCode`). Chrome
+shows the page as text, which the rule reads with `scripting.executeScript`. Firefox's JSON viewer
+refuses scripts, so the Firefox build asks for `webRequest`, `webRequestBlocking` and
+`webRequestFilterResponse` and reads the body as it loads, only in the Handoff's own tab, passing
+the bytes through unchanged.
+
 ## Checks
 
 ```bash
