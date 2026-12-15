@@ -1,0 +1,10 @@
+{
+  "extensionName": {
+    "message": "Nexorious Browser helper",
+    "description": "The add-on's name, shown in the browser's add-on list and store."
+  },
+  "extensionDescription": {
+    "message": "Hands your storefront sign-ins to your Nexorious, so you connect a storefront without copying codes by hand.",
+    "description": "The add-on's description, shown in the browser's add-on list and store."
+  }
+}

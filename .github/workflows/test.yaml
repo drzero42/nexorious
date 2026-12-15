@@ -16,11 +16,12 @@ concurrency:
 jobs:
   # Detect which areas a pull request touches so the heavy suites below only
   # run when relevant. On push to main (a merged PR) the Go, frontend and Helm
-  # suites validate everything; the Nix build stays path-filtered there too,
-  # against the commit before the merge (everything runs when that commit is
-  # missing, e.g. after a force-push). The `CI Gate` job aggregates the
-  # results and is the required status check — individual suites report
-  # "skipped" for untouched areas, which the gate treats as a pass.
+  # suites validate everything; the Nix build and the Browser helper stay
+  # path-filtered there too, against the commit before the merge (everything
+  # runs when that commit is missing, e.g. after a force-push). The `CI Gate`
+  # job aggregates the results and is the required status check — individual
+  # suites report "skipped" for untouched areas, which the gate treats as a
+  # pass.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
@@ -29,6 +30,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       helm: ${{ steps.filter.outputs.helm }}
       nix: ${{ steps.filter.outputs.nix }}
+      extension: ${{ steps.filter.outputs.extension }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +50,9 @@ jobs:
           frontend=false
           helm=false
           nix=false
+          # The Browser helper is self-contained, so like the Nix build it
+          # stays path-filtered on push to main too.
+          extension=false
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
           else
@@ -64,6 +69,7 @@ jobs:
             frontend=true
             helm=true
             nix=true
+            extension=true
             CHANGED=""
           else
             CHANGED="$(git diff --name-only "$BASE" HEAD)"
@@ -76,7 +82,7 @@ jobs:
               # This workflow and its composite action re-validate everything.
               # Other files under .github/ cannot affect these suites.
               .github/workflows/test.yaml|.github/actions/*)
-                go=true; frontend=true; helm=true; nix=true ;;
+                go=true; frontend=true; helm=true; nix=true; extension=true ;;
               # Everything the Go build and Go tests read: source, migrations,
               # testdata fixtures, and the pages (ui/ui.go) and guides
               # (docs/embed.go) embedded into the binary.
@@ -85,6 +91,7 @@ jobs:
               ui/frontend/*) frontend=true ;;
               ui/*) go=true ;;
               deploy/helm/*) helm=true ;;
+              extension/*) extension=true ;;
             esac
             # Inputs that can break the Nix build while every other suite
             # passes: the Go vendor hash and toolchain pin, the frontend's npm
@@ -95,12 +102,13 @@ jobs:
                 nix=true ;;
             esac
           done <<< "$CHANGED"
-          echo "Resolved areas: go=$go frontend=$frontend helm=$helm nix=$nix"
+          echo "Resolved areas: go=$go frontend=$frontend helm=$helm nix=$nix extension=$extension"
           {
             echo "go=$go"
             echo "frontend=$frontend"
             echo "helm=$helm"
             echo "nix=$nix"
+            echo "extension=$extension"
           } >> "$GITHUB_OUTPUT"
 
   # PR-only: on push to main, race.yaml runs the same suite under -race (and
@@ -325,6 +333,38 @@ jobs:
           fi
           exit "$BUILD_EXIT"
 
+  # The Browser helper (extension/): type check, unit tests, and web-ext lint
+  # on the Firefox build. web-ext lint rejects a Chrome manifest by design; a
+  # unit test checks that one instead.
+  browser-helper:
+    name: Browser Helper
+    needs: changes
+    if: needs.changes.outputs.extension == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: cd extension && npm ci
+
+      - name: Type check
+        run: cd extension && npm run check
+
+      - name: Unit tests
+        run: cd extension && npm test
+
+      - name: Build and lint the Firefox build
+        run: cd extension && npm run lint
+
   # Required status check. Passes when every suite either succeeded or was
   # skipped (area untouched); fails if any suite failed or was cancelled.
   # Branch protection requires this job rather than the suites, so path-skipped
@@ -340,6 +380,7 @@ jobs:
       - frontend-checks
       - helm-lint
       - nix-build
+      - browser-helper
     if: always()
     runs-on: ubuntu-latest
     steps:

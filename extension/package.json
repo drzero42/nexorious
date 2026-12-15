@@ -1,0 +1,19 @@
+{
+  "name": "nexorious-browser-helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Nexorious Browser helper for Firefox and Chrome",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc",
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "lint": "npm run build && web-ext lint --source-dir dist/firefox --warnings-as-errors"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "web-ext": "^10.10.0"
+  }
+}
