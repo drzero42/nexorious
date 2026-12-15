@@ -16,6 +16,9 @@ runs are the files in `src/`.
 | `src/storefronts.js` | The Storefront rules: what a Handoff opens for each Storefront and how it finds the sign-in. The helper announces the Storefronts that have one. |
 | `src/handoff.js` | The Handoff: the approval window, the Storefront tab and the waiting, one Handoff at a time. |
 | `src/approval.html` | The approval window, where the user allows or cancels one Handoff. |
+| `src/tokens.css` | The SPA's theme tokens the pages use, light and dark, copied from `ui/frontend/src/styles/globals.css`; `test/tokens.test.mjs` fails when a value differs. |
+| `src/page.css` | The look the popup, the options page and the approval window share, on those tokens. |
+| `src/icons/` | The Nexorious icon: the SVG Firefox uses and the PNGs Chrome uses. |
 | `src/_locales/` | The `en` and `es` message catalogs; both must have the same keys. |
 | `manifests/` | One manifest per browser. Firefox runs the background as an event page, Chrome as a service worker (`src/service-worker.js`) that loads the same scripts. |
 | `test/` | Unit tests (`node:test`), with a fake browser API (`fake-browser.mjs`) and a loader that runs sources against it (`load-scripts.mjs`). |
@@ -65,6 +68,22 @@ shows the page as text, which the rule reads with `scripting.executeScript`. Fir
 refuses scripts, so the Firefox build asks for `webRequest`, `webRequestBlocking` and
 `webRequestFilterResponse` and reads the body as it loads, only in the Handoff's own tab, passing
 the bytes through unchanged.
+
+## Theme and icon
+
+The pages follow the browser's light or dark setting with the SPA's token values. When a token
+changes in `ui/frontend/src/styles/globals.css`, copy the new value into `src/tokens.css`;
+`npm test` fails until they match.
+
+The icon is `ui/frontend/public/logo.svg`. After the logo changes, remake the icon files from
+`extension/` (`rsvg-convert` is in librsvg) and commit them:
+
+```bash
+cp ../ui/frontend/public/logo.svg src/icons/nexorious.svg
+for size in 16 32 48 128; do
+  rsvg-convert -w "$size" -h "$size" ../ui/frontend/public/logo.svg -o "src/icons/nexorious-$size.png"
+done
+```
 
 ## Checks
 

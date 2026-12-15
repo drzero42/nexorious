@@ -4,22 +4,24 @@
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
     <title data-i18n="approvalTitle"></title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="page.css" />
     <style>
-      body { margin: 1rem; font: 0.9375rem/1.5 system-ui, sans-serif; }
-      h1 { margin: 0 0 0.75rem; font-size: 1.125rem; }
+      body { margin: 1rem; font-size: 0.9375rem; line-height: 1.5; }
+      h1 { margin: 0 0 0.75rem; font-size: 1.125rem; line-height: 1.5rem; }
       p { margin: 0 0 0.75rem; }
-      button { font: inherit; }
-      .actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+      .actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin: 1rem 0 0; }
     </style>
   </head>
   <body>
     <main id="approval" hidden>
       <h1 data-i18n="approvalTitle"></h1>
       <p id="question"></p>
-      <p id="how-it-works"></p>
-      <p id="permission-note" hidden></p>
+      <p id="origin" class="panel origin"></p>
+      <p id="how-it-works" class="muted"></p>
+      <p id="permission-note" class="muted" hidden></p>
       <p class="actions">
-        <button id="decline-button" type="button" data-i18n="approvalDeclineButton"></button>
+        <button id="decline-button" class="outline" type="button" data-i18n="approvalDeclineButton"></button>
         <button id="allow-button" type="button" data-i18n="approvalAllowButton"></button>
       </p>
     </main>

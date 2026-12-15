@@ -88,6 +88,8 @@ jobs:
               # (docs/embed.go) embedded into the binary.
               *.go|go.mod|go.sum|.golangci.yml|cmd/*|internal/*) go=true ;;
               docs/user-guide.md|docs/admin-guide.md) go=true ;;
+              # The Browser helper's token copy is checked against the SPA's.
+              ui/frontend/src/styles/globals.css) frontend=true; extension=true ;;
               ui/frontend/*) frontend=true ;;
               ui/*) go=true ;;
               deploy/helm/*) helm=true ;;

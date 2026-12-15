@@ -1,0 +1,42 @@
+/* The SPA's theme tokens the helper's pages use, copied from
+   ui/frontend/src/styles/globals.css: light from :root, dark from .dark. The
+   helper ships its source files, so this is a copy, not generated;
+   test/tokens.test.mjs fails when a value here differs from the SPA's. Change
+   a token there and copy it here. No fonts are bundled, so the stacks fall
+   back to system-ui. */
+:root {
+  --font-geist-sans: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-geist-mono: 'Geist Mono', ui-monospace, monospace;
+  --font-display-family: 'Archivo Variable', var(--font-geist-sans);
+  --radius: 0.375rem;
+
+  --background: #f5f3fb;
+  --foreground: #1a1040;
+  --card: #ffffff;
+  --primary: #6d28d9;
+  --primary-foreground: #ffffff;
+  --muted-foreground: #5d5780;
+  --accent: #ece8f7;
+  --accent-foreground: #1a1040;
+  --destructive: #c0283f;
+  --border: #e2ddf1;
+  --input: #8e87b3;
+  --ring: #6d28d9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #110e24;
+    --foreground: #f1eefc;
+    --card: #1a1633;
+    --primary: #c4b5fd;
+    --primary-foreground: #1a1040;
+    --muted-foreground: #a9a3c9;
+    --accent: #2a2450;
+    --accent-foreground: #f1eefc;
+    --destructive: #ff8a98;
+    --border: #2f2a55;
+    --input: #6a63a3;
+    --ring: #c4b5fd;
+  }
+}

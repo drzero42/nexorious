@@ -8,10 +8,13 @@ async function renderPairings() {
   pageElement("pairings").replaceChildren(
     ...origins.map((origin) => {
       const item = document.createElement("li");
+      item.className = "panel";
       const name = document.createElement("span");
+      name.className = "origin";
       name.textContent = origin;
       const remove = document.createElement("button");
       remove.type = "button";
+      remove.className = "outline";
       remove.textContent = message("removeButton");
       remove.addEventListener("click", () => {
         unpairOrigin(origin).then(renderPairings);

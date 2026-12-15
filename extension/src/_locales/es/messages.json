@@ -60,14 +60,10 @@
     "message": "¿Entregar una sesión?"
   },
   "approvalQuestion": {
-    "message": "$ORIGIN$ pide tu sesión de $STOREFRONT$.",
+    "message": "Este Nexorious pide tu sesión de $STOREFRONT$:",
     "placeholders": {
-      "origin": {
-        "content": "$1",
-        "example": "https://nexorious.example.com"
-      },
       "storefront": {
-        "content": "$2",
+        "content": "$1",
         "example": "Humble Bundle"
       }
     }

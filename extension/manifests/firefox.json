@@ -3,12 +3,20 @@
   "name": "__MSG_extensionName__",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
+  "icons": {
+    "48": "icons/nexorious.svg",
+    "96": "icons/nexorious.svg"
+  },
   "incognito": "not_allowed",
   "background": {
     "scripts": ["browser-api.js", "protocol.js", "pairing.js", "storefronts.js", "handoff.js", "background.js"]
   },
   "action": {
     "default_title": "__MSG_extensionName__",
+    "default_icon": {
+      "48": "icons/nexorious.svg",
+      "96": "icons/nexorious.svg"
+    },
     "default_popup": "popup.html"
   },
   "options_ui": {
