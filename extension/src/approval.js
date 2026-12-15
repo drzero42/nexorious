@@ -40,7 +40,8 @@ function allowHandoff(details) {
 
 /** @param {ApprovalDetails} details */
 function showApproval(details) {
-  pageElement("question").textContent = api.i18n.getMessage("approvalQuestion", [details.origin, details.storefront]);
+  pageElement("question").textContent = api.i18n.getMessage("approvalQuestion", [details.storefront]);
+  pageElement("origin").textContent = details.origin;
   pageElement("how-it-works").textContent = api.i18n.getMessage("approvalHowItWorks", [details.storefront]);
   pageElement("permission-note").textContent = api.i18n.getMessage("approvalPermissionNote", [details.storefront]);
   pageElement("permission-note").hidden = !details.needsPermission;

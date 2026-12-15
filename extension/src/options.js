@@ -12,6 +12,7 @@ async function renderPairings() {
       name.textContent = origin;
       const remove = document.createElement("button");
       remove.type = "button";
+      remove.className = "outline";
       remove.textContent = message("removeButton");
       remove.addEventListener("click", () => {
         unpairOrigin(origin).then(renderPairings);

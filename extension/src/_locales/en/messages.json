@@ -80,15 +80,11 @@
     "description": "Title of the approval window that asks the user to approve one Handoff."
   },
   "approvalQuestion": {
-    "message": "$ORIGIN$ asks for your $STOREFRONT$ sign-in.",
-    "description": "Approval window: which Nexorious asks for which storefront's sign-in.",
+    "message": "This Nexorious asks for your $STOREFRONT$ sign-in:",
+    "description": "Approval window: which storefront's sign-in the Nexorious asks for. The Nexorious's address follows on its own line.",
     "placeholders": {
-      "origin": {
-        "content": "$1",
-        "example": "https://nexorious.example.com"
-      },
       "storefront": {
-        "content": "$2",
+        "content": "$1",
         "example": "Humble Bundle"
       }
     }

@@ -85,7 +85,8 @@ test("the window names the Storefront and the Nexorious that asks", async () => 
   const approval = await openApprovalWindow({ needsPermission: false });
 
   assert.equal(approval.element("approval").hidden, false);
-  assert.equal(approval.element("question").textContent, "approvalQuestion|http://nas.home.arpa:8000|Test Store");
+  assert.equal(approval.element("question").textContent, "approvalQuestion|Test Store");
+  assert.equal(approval.element("origin").textContent, "http://nas.home.arpa:8000");
   assert.equal(approval.element("permission-note").hidden, true);
 });
 

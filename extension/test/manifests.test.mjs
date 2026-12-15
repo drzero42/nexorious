@@ -54,3 +54,32 @@ test("only Firefox asks for webRequest, to read a JSON page its viewer will not 
     [],
   );
 });
+
+/**
+ * The icon files a manifest names, in `icons` and `action.default_icon`.
+ *
+ * @param {string} browser
+ * @returns {string[]}
+ */
+function iconFiles(browser) {
+  const manifest = readManifest(browser);
+  return [...Object.values(manifest.icons ?? {}), ...Object.values(manifest.action?.default_icon ?? {})];
+}
+
+test("both manifests set the Nexorious icon for the add-on and its toolbar button, and every icon file exists", () => {
+  for (const browser of ["firefox", "chrome"]) {
+    const manifest = readManifest(browser);
+    assert.ok(Object.keys(manifest.icons ?? {}).length > 0, `${browser}: icons`);
+    assert.deepEqual(manifest.action?.default_icon, manifest.icons, `${browser}: action.default_icon`);
+    for (const file of iconFiles(browser)) {
+      assert.ok(existsSync(new URL(`../src/${file}`, import.meta.url)), `${browser}: src/${file} is missing`);
+    }
+  }
+});
+
+test("Chrome gets PNG icons at 16, 32, 48 and 128, Firefox the SVG", () => {
+  const chrome = readManifest("chrome").icons;
+  assert.deepEqual(Object.keys(chrome), ["16", "32", "48", "128"]);
+  for (const file of Object.values(chrome)) assert.match(file, /\.png$/);
+  for (const file of iconFiles("firefox")) assert.match(file, /\.svg$/);
+});

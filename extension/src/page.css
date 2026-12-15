@@ -1,0 +1,81 @@
+/* The look the helper's pages (the popup, the options page and the approval
+   window) share, on the tokens in tokens.css and following the SPA's rules in
+   docs/frontend-style.md: 4px radius for buttons and inputs, 6px for panels,
+   one focus style. */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans);
+}
+
+h1,
+h2 {
+  font-weight: 600;
+}
+
+a {
+  color: var(--primary);
+  text-underline-offset: 4px;
+}
+
+button {
+  height: 2.25rem;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover {
+  background: color-mix(in oklab, var(--primary) 90%, transparent);
+}
+
+button.outline {
+  border-color: var(--input);
+  background: transparent;
+  color: var(--foreground);
+}
+
+button.outline:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+input {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+input::placeholder {
+  color: var(--muted-foreground);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--ring) 30%, transparent);
+}
+
+.muted {
+  color: var(--muted-foreground);
+}
+
+.error {
+  color: var(--destructive);
+}
