@@ -5,10 +5,8 @@ Nexorious server could bring in the games a user owns on itch.io, and how that w
 Storefront sync design. Gathered 2026-12-15 from itch.io's API and creator docs, IGDB's API
 docs, and the source of the projects named below. Nothing was tried against a real account.
 
-RetroAchievements, the other source the issue asks for, has its own note:
-[RetroAchievements sync](retroachievements-sync.md). Whether and how the two overlap is in
-[itch.io and RetroAchievements: overlap](itchio-retroachievements-overlap.md); settle that
-before implementing either.
+RetroAchievements, the other source the issue asks for, is independent of this one and has its
+own note: [RetroAchievements](retroachievements.md).
 
 Markers used below:
 
@@ -298,9 +296,6 @@ For the maintainer:
    today, or something else for browser games?
 5. **(Q5) Library.** go-itchio or our own client (see
    [Use a library or write a client?](#use-a-library-or-write-a-client))?
-6. **(Q6) Overlap with RetroAchievements.** Does an itch.io Sync need to leave room for
-   RetroAchievements data on its games? See
-   [itch.io and RetroAchievements: overlap](itchio-retroachievements-overlap.md).
 
 The issue reporter offered to test against their own accounts. These would answer the rest:
 
