@@ -3,10 +3,10 @@
 
 /**
  * The stored Pairings, copied out of the scripts' realm so they compare with
- * plain objects.
+ * plain arrays.
  *
  * @param {(expression: string) => unknown} evaluate
- * @returns {Promise<{ normal: string[], private: string[] }>}
+ * @returns {Promise<string[]>}
  */
 export async function storedPairings(evaluate) {
   return JSON.parse(/** @type {string} */ (await evaluate("loadPairings().then(JSON.stringify)")));
@@ -18,9 +18,8 @@ export async function storedPairings(evaluate) {
  *
  * @param {(expression: string) => unknown} evaluate
  * @param {string} origin
- * @param {boolean} incognito
  */
-export async function grantAndPair(evaluate, origin, incognito) {
-  const granted = await evaluate(`requestAndPair(${JSON.stringify(origin)}, ${incognito})`);
+export async function grantAndPair(evaluate, origin) {
+  const granted = await evaluate(`requestAndPair(${JSON.stringify(origin)})`);
   if (granted !== true) throw new Error(`pairing ${origin} was not granted`);
 }

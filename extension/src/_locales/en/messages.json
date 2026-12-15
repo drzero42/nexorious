@@ -27,10 +27,6 @@
     "message": "The Browser helper is paired with this Nexorious.",
     "description": "Popup, on a paired Nexorious."
   },
-  "pairedPrivate": {
-    "message": "This Pairing is private: it works only in private windows and is forgotten when the last one closes.",
-    "description": "Popup, when the current Nexorious was paired in a private window."
-  },
   "unpairButton": {
     "message": "Unpair",
     "description": "Popup button that removes the Pairing with the Nexorious in the current tab."
@@ -54,10 +50,6 @@
   "noPairings": {
     "message": "No Nexorious is paired yet.",
     "description": "Options page, when the list of Pairings is empty."
-  },
-  "privateLabel": {
-    "message": "private",
-    "description": "Options page, after the address of a Pairing made in a private window."
   },
   "removeButton": {
     "message": "Remove",

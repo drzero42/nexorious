@@ -1,30 +1,20 @@
 // The options page: lists the Pairings with Remove, and pairs by typed URL
-// when the toolbar button cannot. It lists private Pairings only when it is
-// open in a private context itself; Chrome opens it in a normal window, so
-// there a private Pairing is shown and removed only from the popup.
-
-const inPrivateContext = api.extension.inIncognitoContext;
+// when the toolbar button cannot.
 
 async function renderPairings() {
-  const pairings = await loadPairings();
-  /** @type {{ origin: string, kind: PairingKind }[]} */
-  const entries = [
-    ...pairings.normal.map((origin) => ({ origin, kind: /** @type {const} */ ("normal") })),
-    ...(inPrivateContext ? pairings.private.map((origin) => ({ origin, kind: /** @type {const} */ ("private") })) : []),
-  ];
+  const origins = await loadPairings();
 
-  pageElement("no-pairings").hidden = entries.length > 0;
+  pageElement("no-pairings").hidden = origins.length > 0;
   pageElement("pairings").replaceChildren(
-    ...entries.map((pairing) => {
+    ...origins.map((origin) => {
       const item = document.createElement("li");
       const name = document.createElement("span");
-      name.textContent =
-        pairing.kind === "private" ? `${pairing.origin} (${message("privateLabel")})` : pairing.origin;
+      name.textContent = origin;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = message("removeButton");
       remove.addEventListener("click", () => {
-        removePairing(pairing).then(renderPairings);
+        unpairOrigin(origin).then(renderPairings);
       });
       item.append(name, remove);
       return item;
@@ -47,7 +37,7 @@ pageElement("pair-form").addEventListener("submit", (event) => {
     showPairError("invalidUrl");
     return;
   }
-  requestAndPair(origin, inPrivateContext)
+  requestAndPair(origin)
     .then((granted) => {
       if (!granted) {
         showPairError("pairDenied");

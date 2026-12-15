@@ -56,11 +56,6 @@ class FakeStorageArea {
   async remove(keys) {
     for (const key of [keys].flat()) this.#items.delete(key);
   }
-
-  /** Empties the area, as the browser does to `storage.session` on restart. */
-  clear() {
-    this.#items.clear();
-  }
 }
 
 /**
@@ -141,7 +136,7 @@ class FakeScripting {
 
 /** `tabs`: `list` holds the open tabs. */
 class FakeTabs {
-  /** @type {{ id: number, url: string, incognito: boolean }[]} */
+  /** @type {{ id: number, url: string }[]} */
   list = [];
 
   /** @param {{ url?: string }} query */
@@ -152,7 +147,7 @@ class FakeTabs {
 
 /** `windows`: `list` holds the open windows; a test fires `onRemoved` itself. */
 class FakeWindows {
-  /** @type {{ id: number, incognito: boolean }[]} */
+  /** @type {{ id: number }[]} */
   list = [];
   /** @type {FakeEvent<[number]>} */
   onRemoved = new FakeEvent();
@@ -175,14 +170,11 @@ export function createFakeBrowser({ manifest = {} } = {}) {
       getManifest: () => structuredClone(manifest),
       /** @type {FakeEvent<[{ reason: string }]>} */
       onInstalled: new FakeEvent(),
-      /** @type {FakeEvent<[]>} */
-      onStartup: new FakeEvent(),
       /** @type {FakeEvent<[unknown, chrome.runtime.MessageSender, (response: unknown) => void]>} */
       onMessage: new FakeEvent(),
     },
     storage: {
       local: new FakeStorageArea(),
-      session: new FakeStorageArea(),
     },
     permissions: new FakePermissions(),
     scripting: new FakeScripting(),
