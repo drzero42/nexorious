@@ -57,8 +57,17 @@ function cookiesInStore(cookieStoreId, filter) {
  * @param {chrome.tabs.Tab} tab
  */
 function tabUrl(tab) {
+  return parseUrl(tab.url);
+}
+
+/**
+ * A URL, or null when there is none or it does not parse.
+ *
+ * @param {string | undefined} text
+ */
+function parseUrl(text) {
   try {
-    return tab.url ? new URL(tab.url) : null;
+    return text ? new URL(text) : null;
   } catch {
     return null;
   }
@@ -199,17 +208,17 @@ const epicRule = /** @type {StorefrontRule} */ ({
 });
 
 /**
- * The tab's whole URL once it is on a landing page (origin and path) and
- * carries a non-empty query parameter; nothing before that.
+ * The tab's whole URL once it is on the landing page and carries a non-empty
+ * query parameter; nothing before that.
  *
  * @param {chrome.tabs.Tab} tab
- * @param {string} landing the landing page's origin and path
+ * @param {(url: URL) => boolean} isLanding whether the tab's URL is on the landing page
  * @param {string} param
  * @returns {RuleAnswer}
  */
-function landingUrlWith(tab, landing, param) {
+function landingUrlWithParam(tab, isLanding, param) {
   const url = tabUrl(tab);
-  if (!url || `${url.origin}${url.pathname}` !== landing || !url.searchParams.get(param)) return null;
+  if (!url || !isLanding(url) || !url.searchParams.get(param)) return null;
   return { value: url.href };
 }
 
@@ -223,7 +232,8 @@ const gogRule = /** @type {StorefrontRule} */ ({
   name: "GOG",
   hosts: ["https://embed.gog.com/*"],
   startUrl: () => GOG_SIGN_IN_URL,
-  check: async ({ tab }) => landingUrlWith(tab, "https://embed.gog.com/on_login_success", "code"),
+  check: async ({ tab }) =>
+    landingUrlWithParam(tab, (url) => `${url.origin}${url.pathname}` === "https://embed.gog.com/on_login_success", "code"),
 });
 
 /**
@@ -237,16 +247,11 @@ const amazonGamesRule = /** @type {StorefrontRule} */ ({
   name: "Amazon Games",
   hosts: ["https://www.amazon.com/*"],
   startUrl({ signInUrl }) {
-    if (!signInUrl) return null;
-    let url;
-    try {
-      url = new URL(signInUrl);
-    } catch {
-      return null;
-    }
-    return url.protocol === "https:" && isOnDomain(url.hostname, "amazon.com") ? signInUrl : null;
+    const url = parseUrl(signInUrl);
+    return url && url.protocol === "https:" && isOnDomain(url.hostname, "amazon.com") ? signInUrl : null;
   },
-  check: async ({ tab }) => landingUrlWith(tab, "https://www.amazon.com/", "openid.oa2.authorization_code"),
+  check: async ({ tab }) =>
+    landingUrlWithParam(tab, (url) => url.origin === "https://www.amazon.com", "openid.oa2.authorization_code"),
 });
 
 /** @type {StorefrontRule[]} */

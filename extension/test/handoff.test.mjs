@@ -442,6 +442,7 @@ test("an Amazon Games request whose sign-in URL is not on amazon.com fails witho
   const refused = await requestHandoff(browser, { storefront: "amazon-games", signInUrl: "https://evilamazon.com/ap/signin" });
   assert.deepEqual(results(refused.received), [{ type: "result", error: "failed" }]);
   assert.deepEqual(browser.windows.list, []);
+  assert.deepEqual(browser.tabs.created, []);
   assert.deepEqual(browser.tabs.updated, []);
 });
 

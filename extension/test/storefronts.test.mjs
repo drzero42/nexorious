@@ -229,6 +229,8 @@ test("Amazon Games hands over the whole landing URL once it carries an authoriza
   assert.equal(await check("https://www.amazon.com/?openid.oa2.authorization_code="), null, "an empty code");
   assert.equal(await check("https://amazon.com.example.org/?openid.oa2.authorization_code=ANc0de"), null, "another host");
   assert.deepEqual(await check(AMAZON_LANDING), { value: AMAZON_LANDING });
+  const elsewhere = "https://www.amazon.com/ap/maplanding?openid.oa2.authorization_code=ANc0de";
+  assert.deepEqual(await check(elsewhere), { value: elsewhere }, "any page on www.amazon.com");
   assert.deepEqual(browser.cookies.queried, []);
 });
 
