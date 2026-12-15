@@ -3,7 +3,8 @@
 // rules about a game's editions (#1449, ADR 0008): the definition of a set of
 // editions, locking a game's editions
 // (LockEditions), the decisions on a locked set (Match, Skip and Unskip on
-// Editions), and taking a same-title game's decision (TakePrecedent). It sits
+// Editions; internal/decision adds the Jobs and Diff rows around them, ADR
+// 0014), and taking a same-title game's decision (TakePrecedent). It sits
 // between internal/joblifecycle, which owns the sync Job, and
 // internal/usergame, which owns the library.
 //

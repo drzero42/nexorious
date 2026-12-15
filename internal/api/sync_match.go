@@ -7,26 +7,19 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v5"
-	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
-	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/decision"
 	"github.com/drzero42/nexorious/internal/externalgame"
-	"github.com/drzero42/nexorious/internal/igdbgame"
-	"github.com/drzero42/nexorious/internal/jobdiff"
-	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
-// Match and Unskip are edits to one External game and its editions, not
-// sync work (#1338, ADR 0002): they write the library in the request's own
-// transaction with the same library write the sync worker uses, and create no
-// Job, no item and no River job. Match, Skip and Unskip act on every edition
-// of the game they are given, through any edition's id (#1449). With the
-// option only_this_edition=true they act on the given edition alone (#1452):
-// the whole set is still locked, but only that game is changed and only its
-// own open items are touched.
+// Match, Skip and Unskip are a user's Decision on an External game; the
+// rules, the Jobs they touch and their Diff rows, belong to internal/decision.
+// These handlers bind the request, call the module and answer its refusals.
+// With the option only_this_edition=true a Decision acts on the given edition
+// alone (#1452).
 
 // onlyThisEdition reads the only_this_edition query parameter: only "true"
 // sets it; anything else acts on the whole set.
@@ -34,32 +27,31 @@ func onlyThisEdition(c *echo.Context) bool {
 	return c.QueryParam("only_this_edition") == "true"
 }
 
-// lockEditions locks the user's External game id and its editions
-// (externalgame.LockEditions) and answers its refusals as HTTP errors: a
-// missing game 404, a set that kept changing 409. Each is marked so a module
-// transaction rolls back without logging it as a failed transition; errors.As
-// still finds the HTTP error.
-func lockEditions(ctx context.Context, tx bun.Tx, userID, id string) (*externalgame.Editions, error) {
-	set, err := externalgame.LockEditions(ctx, tx, userID, id)
+// decisionError answers a Decision's error: its refusals as their HTTP
+// errors, anything else as a logged 500 with public as its message.
+func decisionError(ctx context.Context, err error, id, op, public string) error {
 	switch {
 	case errors.Is(err, externalgame.ErrNotFound):
-		return nil, joblifecycle.Abort(apierror.New(apierror.NotFound))
+		return apierror.New(apierror.NotFound)
 	case errors.Is(err, externalgame.ErrEditionsChanged):
-		return nil, joblifecycle.Abort(apierror.New(apierror.GameChanged))
+		return apierror.New(apierror.GameChanged)
+	case errors.Is(err, decision.ErrStillWorking):
+		return apierror.New(apierror.SyncStillWorking)
+	case errors.Is(err, externalgame.ErrOrphanActionRequired):
+		return echo.NewHTTPError(http.StatusConflict, externalgame.ErrOrphanActionRequired.Error())
 	}
-	return set, err
+	slog.ErrorContext(ctx, "sync: "+op+" failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
+	return echo.NewHTTPError(http.StatusInternalServerError, public)
 }
 
 // HandleMatchExternalGame handles POST /api/sync/external-games/:id/match:
 // it resolves an External game and its editions (or, with
 // only_this_edition=true, the game alone) to a new IGDB id and writes them to
-// the library, all in one transaction (#1338).
+// the library (decision.Module.Match).
 func (h *SyncHandler) HandleMatchExternalGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	id := c.Param("id")
-	onlyThis := onlyThisEdition(c)
 	reqCtx := c.Request().Context()
-	ctx := context.WithoutCancel(reqCtx)
 
 	var body struct {
 		IGDBID       int    `json:"igdb_id"`
@@ -68,53 +60,13 @@ func (h *SyncHandler) HandleMatchExternalGame(c *echo.Context) error {
 	if err := c.Bind(&body); err != nil || body.IGDBID == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, "igdb_id is required")
 	}
-
-	// A plain read, no lock: the active Job in which the game or one of its
-	// editions has an open item, preferring the game's own (with the option:
-	// the game's own only). Then everything runs in the module's transaction
-	// for that Job: the Job row lock first, then the editions, as a sync
-	// worker does, so the two cannot deadlock.
-	findJobs := externalgame.EditionsOpenItemJobs
-	if onlyThis {
-		findJobs = externalgame.OwnOpenItemJobs
-	}
-	jobIDs, err := findJobs(reqCtx, h.db, userID, id)
-	if err != nil {
-		logDBError(reqCtx, "sync: match: find items", err, logging.KeyExternalGameID, id)
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to match external game")
-	}
-	jobID := ""
-	if len(jobIDs) > 0 {
-		jobID = jobIDs[0]
-	}
 	req := externalgame.MatchRequest{
 		IGDBID: body.IGDBID, IGDBTitle: h.igdbTitleForNewGame(reqCtx, userID, id, body.IGDBID),
-		OrphanAction: body.OrphanAction, OnlyThisEdition: onlyThis,
+		OrphanAction: body.OrphanAction, OnlyThisEdition: onlyThisEdition(c),
 	}
-
-	if jobID != "" {
-		_, err = h.lc.CompleteItems(ctx, jobID, func(ctx context.Context, tx bun.Tx, job *models.Job) ([]string, error) {
-			return matchEditions(ctx, tx, userID, id, req, job.ID)
-		})
-		if errors.Is(err, joblifecycle.ErrJobNotActive) || errors.Is(err, joblifecycle.ErrGone) {
-			jobID, err = "", nil // ended meanwhile: no items to touch
-		}
+	if err := h.decisions.Match(context.WithoutCancel(reqCtx), userID, id, req); err != nil {
+		return decisionError(reqCtx, err, id, "match", "failed to match external game")
 	}
-	if jobID == "" && err == nil {
-		err = h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-			_, err := matchEditions(ctx, tx, userID, id, req, "")
-			return err
-		})
-	}
-	if err != nil {
-		if isHTTPError(err) {
-			return err
-		}
-		slog.ErrorContext(reqCtx, "sync: match failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to match external game")
-	}
-
-	igdbgame.QueueFetch(ctx, h.db, h.riverClient, int32(body.IGDBID)) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 	return c.NoContent(http.StatusNoContent)
 }
 
@@ -123,8 +75,7 @@ func (h *SyncHandler) HandleMatchExternalGame(c *echo.Context) error {
 // the IGDB title rather than the storefront's (#1455). It returns "" (the row
 // takes the storefront title until the metadata fetch replaces it) when the
 // game is not the user's, the row exists, IGDB is not configured or a step
-// fails. It runs before the transaction, so no lock is held while IGDB
-// answers.
+// fails. It runs before the Match, so no lock is held while IGDB answers.
 func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string, igdbID int) string {
 	if !h.igdbClient.Configured() {
 		return ""
@@ -147,95 +98,29 @@ func (h *SyncHandler) igdbTitleForNewGame(ctx context.Context, userID, id string
 	return md.Title
 }
 
-// matchEditions resolves an External game and its editions to igdbID and
-// writes them to the library (externalgame.Editions.Match). With jobID set it
-// runs in the module's transaction for that Job and returns the items to
-// complete there, with their diff rows written: every open item of the
-// changed games in that Job. It refuses (409) while the given game's own item
-// is pending: the sync is not done with it.
-//
-// With onlyThis it resolves the given game alone and completes only its
-// own items.
-func matchEditions(ctx context.Context, tx bun.Tx, userID, id string, req externalgame.MatchRequest, jobID string) ([]string, error) {
-	onlyThis := req.OnlyThisEdition
-	set, err := lockEditions(ctx, tx, userID, id)
-	if err != nil {
-		return nil, err
+// HandleSkipGame handles POST /api/sync/ignored/:id: it skips an
+// External game and its editions (with only_this_edition=true, the game
+// alone) and their open items (decision.Module.Skip).
+func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	id := c.Param("id")
+	reqCtx := c.Request().Context()
+	if err := h.decisions.Skip(context.WithoutCancel(reqCtx), userID, id, onlyThisEdition(c)); err != nil {
+		return decisionError(reqCtx, err, id, "skip game", "failed to skip game")
 	}
-
-	var items []externalgame.OpenItem
-	if jobID != "" {
-		if items, err = externalgame.EditionsOpenItems(ctx, tx, jobID, set.Changed(onlyThis)); err != nil {
-			return nil, err
-		}
-	}
-	for _, it := range items {
-		if it.ExternalGameID == id && it.Status == models.JobItemStatusPending {
-			return nil, joblifecycle.Abort(apierror.New(apierror.SyncStillWorking))
-		}
-	}
-
-	writes, err := set.Match(ctx, req)
-	if errors.Is(err, externalgame.ErrOrphanActionRequired) {
-		return nil, joblifecycle.Abort(echo.NewHTTPError(http.StatusConflict, externalgame.ErrOrphanActionRequired.Error()))
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	// Diff rows for the items this completes, as the sync worker would have
-	// written them: 'added' once per Job when any write created the user game.
-	created := false
-	for _, lw := range writes {
-		if lw.Result.Created {
-			created = true
-		}
-	}
-	done := make([]string, 0, len(items))
-	for _, it := range items {
-		done = append(done, it.ID)
-		lw, ok := writes[it.ExternalGameID]
-		if !ok {
-			continue // not written (no platform rows): no diff row
-		}
-		if err := jobdiff.RecordLibraryWrite(ctx, tx, jobID, userID, lw, created); err != nil {
-			return nil, err
-		}
-		created = false
-	}
-	return done, nil
+	return c.NoContent(http.StatusNoContent)
 }
 
 // HandleUnskipGame handles DELETE /api/sync/ignored/:id. It clears the skip on
 // an External game and its editions (with only_this_edition=true, on the game
-// alone); matched ones are written to the library at once. Unmatched ones are
-// not written, and show as unmatched until the user matches them or the next
-// sync does (#1338). All of it is one transaction. It touches no items.
+// alone); matched ones are written to the library at once
+// (decision.Module.Unskip).
 func (h *SyncHandler) HandleUnskipGame(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	id := c.Param("id")
-	onlyThis := onlyThisEdition(c)
 	reqCtx := c.Request().Context()
-	ctx := context.WithoutCancel(reqCtx)
-
-	var wrote *int32
-	err := h.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		set, err := lockEditions(ctx, tx, userID, id)
-		if err != nil {
-			return err
-		}
-		wrote, err = set.Unskip(ctx, onlyThis)
-		return err
-	})
-	if err != nil {
-		if isHTTPError(err) {
-			return err
-		}
-		slog.ErrorContext(reqCtx, "sync: unskip failed", logging.KeyErr, err, logging.KeyExternalGameID, id, logging.Cat(logging.CategoryDB))
-		return echo.NewHTTPError(http.StatusInternalServerError, "failed to unskip game")
-	}
-	if wrote != nil {
-		igdbgame.QueueFetch(ctx, h.db, h.riverClient, *wrote)
+	if err := h.decisions.Unskip(context.WithoutCancel(reqCtx), userID, id, onlyThisEdition(c)); err != nil {
+		return decisionError(reqCtx, err, id, "unskip", "failed to unskip game")
 	}
 	return c.NoContent(http.StatusNoContent)
 }
