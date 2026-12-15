@@ -1,7 +1,7 @@
 // A fake of the browser API that `api` (src/browser-api.js) resolves to.
 // Tests build one with createFakeBrowser, hand it to loadScripts as `browser`
 // (Firefox) or `chrome`, and drive it: fire an event with `dispatch`, or seed
-// and inspect `storage`, `permissions`, `scripting`, `tabs` and `windows`.
+// and inspect `storage`, `cookies`, `permissions`, `scripting`, `tabs` and `windows`.
 // Like the browser, the fake answers asynchronously: a test awaits `settle()`
 // before it looks at what happened. Add
 // the namespaces a test needs as it needs them; keep each as small as the code
@@ -283,6 +283,45 @@ class FakeWindows {
 }
 
 /**
+ * A cookie in the fake's jar. `storeId` defaults to "0" (Chrome's one store);
+ * `partitionKey` marks a partitioned cookie; no `expirationDate` is a session
+ * cookie.
+ *
+ * @typedef {{ name: string, value: string, domain: string, storeId?: string, expirationDate?: number, partitionKey?: { topLevelSite?: string } }} FakeCookie
+ */
+
+/**
+ * `cookies`: `jar` holds the cookies and `queried` each `getAll` call's
+ * filter. `getAll` honours `name`, `domain` (the domain or a subdomain of
+ * it), `storeId` (Chrome's "0" when absent) and `partitionKey`: like the
+ * browser, it leaves out partitioned cookies unless `partitionKey` is given.
+ */
+class FakeCookies {
+  /** @type {FakeCookie[]} */
+  jar = [];
+  /** @type {Record<string, unknown>[]} */
+  queried = [];
+  /** @type {FakeEvent<[{ cookie: { name: string, domain: string, storeId: string }, removed: boolean }]>} */
+  onChanged = new FakeEvent();
+
+  /** @param {{ name?: string, domain?: string, storeId?: string, partitionKey?: object }} filter */
+  async getAll(filter) {
+    this.queried.push(structuredClone(filter));
+    const { name, domain, storeId = "0", partitionKey } = filter;
+    return this.jar
+      .filter((cookie) => name === undefined || cookie.name === name)
+      .filter((cookie) => {
+        if (domain === undefined) return true;
+        const host = cookie.domain.replace(/^\./, "");
+        return host === domain || host.endsWith(`.${domain}`);
+      })
+      .filter((cookie) => (cookie.storeId ?? "0") === storeId)
+      .filter((cookie) => partitionKey !== undefined || cookie.partitionKey === undefined)
+      .map((cookie) => ({ storeId: "0", ...structuredClone(cookie) }));
+  }
+}
+
+/**
  * One end of a `runtime.connect` port. A message posted on one end reaches
  * the other end's `onMessage` later, as a copy; disconnecting one end fires
  * the other end's `onDisconnect`, never its own.
@@ -403,10 +442,7 @@ export function createFakeBrowser({ manifest = {} } = {}) {
       local: new FakeStorageArea("local", storageChanged),
       onChanged: storageChanged,
     },
-    cookies: {
-      /** @type {FakeEvent<[{ cookie: { name: string, domain: string, storeId: string }, removed: boolean }]>} */
-      onChanged: new FakeEvent(),
-    },
+    cookies: new FakeCookies(),
     permissions: new FakePermissions(),
     scripting: new FakeScripting(),
     tabs: new FakeTabs(),
