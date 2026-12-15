@@ -11,7 +11,7 @@ import {
 import { useAuth } from '@/providers';
 import { useNavItems, NavLink, NavSectionCollapsible } from './index';
 import { VersionFooter } from './version-footer';
-import { NavDrawer, NavDrawerDot } from './nav-drawer';
+import { NavDrawer } from './nav-drawer';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -38,13 +38,7 @@ export function Sidebar() {
       {/* Rail only: expand into the full navigation, with the labels and the
           version footer the rail has no room for */}
       <div className="hidden pb-2 md:max-lg:flex md:max-lg:justify-center">
-        <NavDrawer>
-          <Button variant="ghost" size="icon" className="relative">
-            <PanelLeftOpen className="h-5 w-5" />
-            <span className="sr-only">{t('mobileNav.toggleMenu')}</span>
-            <NavDrawerDot />
-          </Button>
-        </NavDrawer>
+        <NavDrawer icon={PanelLeftOpen} />
       </div>
 
       {/* Navigation */}

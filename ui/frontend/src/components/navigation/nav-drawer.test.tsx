@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { NavDrawer, NavDrawerDot } from './nav-drawer';
+import { Menu } from 'lucide-react';
+import { NavDrawer } from './nav-drawer';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
@@ -12,12 +13,8 @@ vi.mock('@/providers', () => ({
   useAuth: () => ({ user: { username: 'abo', isAdmin: false }, logout: vi.fn() }),
 }));
 
-const mockUseVersion = vi.fn();
-const mockUseChangelogUnseen = vi.fn();
-vi.mock('@/hooks', () => ({
-  useVersion: () => mockUseVersion(),
-  useChangelogUnseen: () => mockUseChangelogUnseen(),
-}));
+const mockUseFooterNews = vi.fn();
+vi.mock('./use-footer-news', () => ({ useFooterNews: () => mockUseFooterNews() }));
 
 vi.mock('./nav-items', () => ({
   useNavItems: () => ({ mainItems: [], adminSection: {}, navHrefs: [] }),
@@ -29,49 +26,47 @@ vi.mock('./version-footer', () => ({
 }));
 
 describe('NavDrawer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseFooterNews.mockReturnValue({ showWhatsNew: false, unseenChanges: false });
+  });
+
   // The drawer is the only place a phone or the icon rail shows the version,
   // What's new and the update notice.
   it('shows the version footer when opened', async () => {
-    render(
-      <NavDrawer>
-        <button>open</button>
-      </NavDrawer>,
-    );
+    render(<NavDrawer icon={Menu} />);
     expect(screen.queryByText('version footer')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
 
     expect(screen.getByRole('dialog')).toHaveTextContent('version footer');
   });
-});
 
-describe('NavDrawerDot', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUseVersion.mockReturnValue({ data: { version: '0.9.0', update_available: false } });
-    mockUseChangelogUnseen.mockReturnValue({ data: { has_unseen: false } });
+  it('has no dot when the footer has no news', () => {
+    render(<NavDrawer icon={Menu} />);
+    expect(screen.getByRole('button')).toHaveAccessibleName('Open menu');
   });
 
-  it('renders nothing when the footer has no news', () => {
-    const { container } = render(<NavDrawerDot />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('flags a newer version', () => {
-    mockUseVersion.mockReturnValue({
-      data: {
-        version: '0.9.0',
-        update_available: true,
-        release_url: 'https://github.com/drzero42/nexorious/releases/tag/v0.10.0',
-      },
+  it('marks the button when a newer version is available', () => {
+    mockUseFooterNews.mockReturnValue({
+      version: '0.9.0',
+      showWhatsNew: true,
+      unseenChanges: false,
+      updateUrl: 'https://github.com/drzero42/nexorious/releases/tag/v0.10.0',
     });
-    render(<NavDrawerDot />);
-    expect(screen.getByText('A newer version is available')).toBeInTheDocument();
+    render(<NavDrawer icon={Menu} />);
+    expect(screen.getByRole('button')).toHaveAccessibleName(
+      'Open menu A newer version is available',
+    );
   });
 
-  it('flags unseen changelog entries', () => {
-    mockUseChangelogUnseen.mockReturnValue({ data: { has_unseen: true } });
-    render(<NavDrawerDot />);
-    expect(screen.getByText('new changelog entries')).toBeInTheDocument();
+  it('marks the button when there are unseen changelog entries', () => {
+    mockUseFooterNews.mockReturnValue({
+      version: '0.9.0',
+      showWhatsNew: true,
+      unseenChanges: true,
+    });
+    render(<NavDrawer icon={Menu} />);
+    expect(screen.getByRole('button')).toHaveAccessibleName('Open menu new changelog entries');
   });
 });

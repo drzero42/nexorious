@@ -1,19 +1,20 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut } from 'lucide-react';
+import { LogOut, type LucideIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useAuth } from '@/providers';
-import { useChangelogUnseen, useVersion } from '@/hooks';
 import { useNavItems } from './nav-items';
 import { NavLink } from './nav-link';
 import { NavSectionCollapsible } from './nav-section';
 import { VersionFooter } from './version-footer';
+import { useFooterNews } from './use-footer-news';
 
 interface NavDrawerProps {
-  /** The button that opens the drawer; it should hold a `NavDrawerDot`. */
-  children: ReactNode;
+  /** The icon of the button that opens the drawer. */
+  icon: LucideIcon;
 }
 
 /**
@@ -22,7 +23,7 @@ interface NavDrawerProps {
  * top bar, and the icon rail (md to lg) opens it to show what the rail has no
  * room for: the labels and the footer.
  */
-export function NavDrawer({ children }: NavDrawerProps) {
+export function NavDrawer({ icon: Icon }: NavDrawerProps) {
   const { t } = useTranslation('shell');
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
@@ -39,7 +40,12 @@ export function NavDrawer({ children }: NavDrawerProps) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>{children}</SheetTrigger>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative">
+          <Icon className="h-5 w-5" />
+          <span className="sr-only">{t('navDrawer.open')}</span> <NewsDot />
+        </Button>
+      </SheetTrigger>
       <SheetContent
         side="left"
         className="dark flex w-72 flex-col gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!"
@@ -117,21 +123,19 @@ export function NavDrawer({ children }: NavDrawerProps) {
 }
 
 /**
- * A dot for the drawer's button when its footer has news: a newer version or
- * changelog entries the user has not seen. Without it, nothing outside the
- * closed drawer would say so.
+ * A dot on the drawer's button while the footer inside has news: a newer
+ * version or changelog entries the user has not seen. Without it, nothing
+ * outside the closed drawer would say so.
  */
-export function NavDrawerDot() {
+function NewsDot() {
   const { t } = useTranslation('shell');
-  const { data: versionInfo } = useVersion();
-  const { data: unseen } = useChangelogUnseen();
+  const { unseenChanges, updateUrl } = useFooterNews();
 
-  const label =
-    versionInfo?.update_available && versionInfo.release_url
-      ? t('versionFooter.updateAvailable')
-      : unseen?.has_unseen === true
-        ? t('whatsNew.unseen')
-        : null;
+  const label = updateUrl
+    ? t('versionFooter.updateAvailable')
+    : unseenChanges
+      ? t('whatsNew.unseen')
+      : null;
   if (!label) return null;
 
   return (

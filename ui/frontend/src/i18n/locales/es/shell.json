@@ -45,8 +45,8 @@
     "profile": "Perfil",
     "signOut": "Cerrar sesión"
   },
-  "mobileNav": {
-    "toggleMenu": "Mostrar u ocultar menú"
+  "navDrawer": {
+    "open": "Abrir menú"
   },
   "versionFooter": {
     "version": "Versión: {{version}}",

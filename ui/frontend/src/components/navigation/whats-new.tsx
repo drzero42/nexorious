@@ -6,24 +6,26 @@ import { Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { changelogKeys, useChangelogContent, useChangelogUnseen } from '@/hooks';
+import { changelogKeys, useChangelogContent } from '@/hooks';
 
 const MarkdownDoc = lazy(() =>
   import('@/components/docs/markdown-doc').then((m) => ({ default: m.MarkdownDoc })),
 );
 
-export function WhatsNew() {
+interface WhatsNewProps {
+  /** Changelog entries the user has not seen yet (`useFooterNews`). */
+  hasUnseen: boolean;
+}
+
+export function WhatsNew({ hasUnseen }: WhatsNewProps) {
   const { t } = useTranslation('shell');
   const queryClient = useQueryClient();
-  const { data: unseen } = useChangelogUnseen();
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   // Content fetch is gated on the dialog being open; fetching marks releases
   // seen server-side, so we clear the dot after a successful open.
   const { data, isLoading } = useChangelogContent({ all: showAll }, open);
-
-  const hasUnseen = unseen?.has_unseen === true;
 
   function openDialog() {
     setShowAll(false);
