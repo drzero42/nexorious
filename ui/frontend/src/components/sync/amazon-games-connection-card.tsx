@@ -13,12 +13,15 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useConnectAmazonGames, useStartAmazonGamesLogin } from '@/hooks';
 import { SyncStorefront, type AmazonGamesLoginResponse } from '@/types';
+import { useHandoff } from '@/lib/browser-helper';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  HandoffControls,
   helpMarkup,
   UnavailableNotice,
   useStorefrontConnection,
@@ -57,33 +60,57 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
     handleSubmit,
     formState: { errors },
     setError,
+    setValue,
     reset,
   } = useForm<AmazonRedirectForm>({
     resolver: zodResolver(amazonRedirectSchema),
   });
 
   const isConnecting = connectMutation.isPending;
+  const handoff = useHandoff(SyncStorefront.AMAZON_GAMES);
+  const handoffRunning = handoff.phase !== 'idle';
 
-  const handleStart = async () => {
+  /** Starts a sign-in attempt; resolves to it, or null when it could not start. */
+  const startAttempt = async () => {
     try {
-      setLogin(await startMutation.mutateAsync());
+      const attempt = await startMutation.mutateAsync();
+      setLogin(attempt);
       reset();
+      return attempt;
     } catch (err) {
       toast.error(errorText(err, t('cards.amazon.startFailed')));
+      return null;
     }
   };
 
-  const onSubmit = async (data: AmazonRedirectForm) => {
-    if (!login) return;
+  const handleStart = () => void startAttempt();
+
+  const connectAttempt = async (attempt: AmazonGamesLoginResponse, redirectUrl: string) => {
     const ok = await connect(
-      () =>
-        connectMutation.mutateAsync({ attemptId: login.attemptId, redirectUrl: data.redirectUrl }),
+      () => connectMutation.mutateAsync({ attemptId: attempt.attemptId, redirectUrl }),
       { setError, fieldFor: () => 'redirectUrl' },
     );
     if (ok) {
       setLogin(null);
       reset();
     }
+  };
+
+  const onSubmit = async (data: AmazonRedirectForm) => {
+    if (login) await connectAttempt(login, data.redirectUrl);
+  };
+
+  // The Handoff asks the helper for the sign-in of an attempt, the one the
+  // user started by hand or a new one, and connects with that attempt.
+  const handoffFor = (attempt: AmazonGamesLoginResponse) =>
+    handoff.start((value) => {
+      setValue('redirectUrl', value);
+      void handleSubmit((data) => connectAttempt(attempt, data.redirectUrl))();
+    }, attempt.loginUrl);
+
+  const startHandoff = async () => {
+    const attempt = login ?? (await startAttempt());
+    if (attempt) handoffFor(attempt);
   };
 
   const markup = helpMarkup();
@@ -141,17 +168,33 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
             {playtimeNote}
 
             {!login ? (
-              <Button
-                type="button"
-                className="w-full"
-                onClick={handleStart}
-                disabled={startMutation.isPending}
-              >
-                {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {signInError ? t('cards.amazon.signInAgain') : t('cards.amazon.signIn')}
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={handleStart}
+                  disabled={startMutation.isPending}
+                >
+                  {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {signInError ? t('cards.amazon.signInAgain') : t('cards.amazon.signIn')}
+                </Button>
+                <HandoffControls
+                  handoff={handoff}
+                  onStart={() => void startHandoff()}
+                  disabled={startMutation.isPending}
+                />
+                <div className="text-sm text-muted-foreground">
+                  <BrowserHelperInstallLine handoff={handoff} />
+                </div>
+              </div>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <HandoffControls
+                  handoff={handoff}
+                  onStart={() => void startHandoff()}
+                  disabled={isConnecting}
+                />
+
                 <ol className="list-outside list-decimal pl-5 space-y-1 text-sm">
                   <li>
                     <Trans
@@ -172,7 +215,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
                     placeholder={REDIRECT_URL_EXAMPLE}
                     autoComplete="off"
                     {...redirectUrlField}
-                    disabled={isConnecting}
+                    disabled={isConnecting || handoffRunning}
                     aria-invalid={errors.redirectUrl ? true : undefined}
                     aria-describedby={errors.redirectUrl ? 'amazonRedirectUrlError' : undefined}
                     className={errors.redirectUrl ? 'border-destructive' : undefined}
@@ -195,6 +238,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
 
                 <ConnectSubmitButton
                   isPending={isConnecting}
+                  disabled={handoffRunning}
                   idleLabel={
                     signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                   }
@@ -207,7 +251,7 @@ export function AmazonGamesConnectionCard({ state, connected, account }: Connect
                   variant="ghost"
                   className="w-full"
                   onClick={handleStart}
-                  disabled={startMutation.isPending || isConnecting}
+                  disabled={startMutation.isPending || isConnecting || handoffRunning}
                 >
                   {t('cards.amazon.startNew')}
                 </Button>

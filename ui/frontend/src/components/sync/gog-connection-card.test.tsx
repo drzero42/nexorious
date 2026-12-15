@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/test-utils';
 import { GOGConnectionCard } from './gog-connection-card';
@@ -68,5 +69,22 @@ describe('GOGConnectionCard', () => {
 
     expect(await screen.findByText('Code expired')).toBeInTheDocument();
     expect(input).toHaveValue('old-code');
+  });
+});
+
+describe('GOGConnectionCard with the Browser helper', () => {
+  it('connects with the sign-in the helper hands back', async () => {
+    const mutateAsync = stubConnectGOG();
+    const helper = fakeBrowserHelper({ storefronts: ['gog'] });
+    render(<GOGConnectionCard {...cardProps()} />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Get sign-in from this browser' }),
+    );
+    expect(helper.lastSent('handoff')).toMatchObject({ storefront: 'gog' });
+
+    helper.value('handed-sign-in');
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('handed-sign-in'));
+    helper.restore();
   });
 });

@@ -9,3 +9,4 @@ export { connectionState, type ConnectionStatus } from './connection-state';
 export { useStorefrontConnection } from './use-storefront-connection';
 export { helpMarkup } from './help-markup';
 export type { ConnectionCardProps } from './card-props';
+export { HandoffControls, BrowserHelperInstallLine } from './handoff-controls';

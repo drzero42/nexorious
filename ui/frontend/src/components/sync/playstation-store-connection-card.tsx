@@ -8,12 +8,15 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useConnectPlaystationStore } from '@/hooks';
 import { SyncStorefront } from '@/types';
+import { useHandoff } from '@/lib/browser-helper';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  HandoffControls,
   helpMarkup,
   UnavailableNotice,
   useStorefrontConnection,
@@ -43,6 +46,7 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
     handleSubmit,
     formState: { errors },
     setError,
+    setValue,
   } = useForm<PlaystationStoreCredentialsForm>({
     resolver: zodResolver(playstationStoreCredentialsSchema),
   });
@@ -50,11 +54,19 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
   const connectMutation = useConnectPlaystationStore();
 
   const isConnecting = connectMutation.isPending;
+  const handoff = useHandoff(SyncStorefront.PLAYSTATION_STORE);
+  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = (data: PlaystationStoreCredentialsForm) =>
     connect(() => connectMutation.mutateAsync(data.npssoToken), {
       setError,
       fieldFor: () => 'npssoToken',
+    });
+
+  const startHandoff = () =>
+    handoff.start((value) => {
+      setValue('npssoToken', value);
+      void handleSubmit(onSubmit)();
     });
 
   const markup = helpMarkup();
@@ -95,6 +107,8 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
+
               <div className="space-y-2">
                 <Label htmlFor="npssoToken">{t('cards.psn.tokenLabel')}</Label>
                 <Input
@@ -102,7 +116,7 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
                   type="password"
                   placeholder={t('cards.psn.tokenPlaceholder')}
                   {...npssoTokenField}
-                  disabled={isConnecting}
+                  disabled={isConnecting || handoffRunning}
                 />
                 {errors.npssoToken && (
                   <p className="text-sm text-destructive">{errors.npssoToken.message}</p>
@@ -130,11 +144,13 @@ export function PlaystationStoreConnectionCard({ state, connected, account }: Co
                       <Trans t={t} i18nKey="cards.psn.ps3Note" components={markup} />
                     </div>
                   </div>
+                  <BrowserHelperInstallLine handoff={handoff} />
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
+                disabled={handoffRunning}
                 idleLabel={signInError ? t('connection.reconfigure') : t('cards.psn.configure')}
                 pendingLabel={
                   signInError ? t('connection.reconfiguring') : t('cards.psn.configuring')

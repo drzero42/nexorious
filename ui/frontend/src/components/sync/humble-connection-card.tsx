@@ -8,12 +8,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useConnectHumble } from '@/hooks';
 import { SyncStorefront } from '@/types';
+import { useHandoff } from '@/lib/browser-helper';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  HandoffControls,
   helpMarkup,
   UnavailableNotice,
   useStorefrontConnection,
@@ -43,6 +46,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
     handleSubmit,
     formState: { errors },
     setError,
+    setValue,
   } = useForm<HumbleCredentialsForm>({
     resolver: zodResolver(humbleCredentialsSchema),
   });
@@ -50,11 +54,19 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
   const connectMutation = useConnectHumble();
 
   const isConnecting = connectMutation.isPending;
+  const handoff = useHandoff(SyncStorefront.HUMBLE);
+  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = (data: HumbleCredentialsForm) =>
     connect(() => connectMutation.mutateAsync(data.sessionCookie), {
       setError,
       fieldFor: () => 'sessionCookie',
+    });
+
+  const startHandoff = () =>
+    handoff.start((value) => {
+      setValue('sessionCookie', value);
+      void handleSubmit(onSubmit)();
     });
 
   const markup = helpMarkup();
@@ -95,6 +107,8 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
+
               <div className="space-y-2">
                 <Label htmlFor="sessionCookie">{t('cards.humble.cookieLabel')}</Label>
                 <Input
@@ -103,7 +117,7 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
                   placeholder={t('cards.humble.cookiePlaceholder')}
                   autoComplete="off"
                   {...sessionCookieField}
-                  disabled={isConnecting}
+                  disabled={isConnecting || handoffRunning}
                 />
                 {errors.sessionCookie && (
                   <p className="text-sm text-destructive">{errors.sessionCookie.message}</p>
@@ -130,11 +144,13 @@ export function HumbleConnectionCard({ state, connected }: Omit<ConnectionCardPr
                   <div className="mt-2 rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">
                     <Trans t={t} i18nKey="cards.humble.securityNote" components={markup} />
                   </div>
+                  <BrowserHelperInstallLine handoff={handoff} />
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
+                disabled={handoffRunning}
                 idleLabel={
                   signInError ? t('connection.reconnect') : t('connection.connect', { service })
                 }

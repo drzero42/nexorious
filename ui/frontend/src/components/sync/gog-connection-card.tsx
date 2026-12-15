@@ -10,12 +10,15 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useConnectGOG } from '@/hooks';
 import { GOG_AUTH_URL, SyncStorefront } from '@/types';
+import { useHandoff } from '@/lib/browser-helper';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  HandoffControls,
   helpMarkup,
   UnavailableNotice,
   useStorefrontConnection,
@@ -48,11 +51,14 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
     formState: { errors },
     setError,
     reset,
+    setValue,
   } = useForm<GOGAuthCodeForm>({
     resolver: zodResolver(gogAuthCodeSchema),
   });
 
   const isConnecting = connectMutation.isPending;
+  const handoff = useHandoff(SyncStorefront.GOG);
+  const handoffRunning = handoff.phase !== 'idle';
 
   const onSubmit = async (data: GOGAuthCodeForm) => {
     const ok = await connect(() => connectMutation.mutateAsync(data.authCode), {
@@ -61,6 +67,12 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
     });
     if (ok) reset();
   };
+
+  const startHandoff = () =>
+    handoff.start((value) => {
+      setValue('authCode', value);
+      void handleSubmit(onSubmit)();
+    });
 
   const markup = helpMarkup();
   const authCodeField = register('authCode');
@@ -114,6 +126,8 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
               />
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
+
               {playtimeNote}
 
               <div className="space-y-2">
@@ -124,7 +138,7 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
                   placeholder={t('cards.gog.codePlaceholder')}
                   autoComplete="off"
                   {...authCodeField}
-                  disabled={isConnecting}
+                  disabled={isConnecting || handoffRunning}
                 />
                 {errors.authCode && (
                   <p className="text-sm text-destructive">{errors.authCode.message}</p>
@@ -152,11 +166,13 @@ export function GOGConnectionCard({ state, connected, account }: ConnectionCardP
                   <div className="mt-2 rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">
                     <Trans t={t} i18nKey="connection.authCode.singleUse" components={markup} />
                   </div>
+                  <BrowserHelperInstallLine handoff={handoff} />
                 </CodeHelpAccordion>
               </div>
 
               <ConnectSubmitButton
                 isPending={isConnecting}
+                disabled={handoffRunning}
                 idleLabel={
                   signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                 }
