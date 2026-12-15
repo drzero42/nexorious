@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { loadScripts } from "./load-scripts.mjs";
+
+/** @param {string} browser */
+function readManifest(browser) {
+  return JSON.parse(
+    readFileSync(new URL(`../manifests/${browser}.json`, import.meta.url), "utf8"),
+  );
+}
+
+// web-ext lint checks the Firefox build, but rejects a Chrome manifest by
+// design, so the Chrome manifest's rules are checked here.
+test("the Chrome manifest sets a minimum version and a service worker, and no Firefox-only key", () => {
+  const manifest = readManifest("chrome");
+
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.minimum_chrome_version, "120");
+  assert.equal(typeof manifest.background?.service_worker, "string");
+  assert.ok(
+    existsSync(new URL(`../src/${manifest.background.service_worker}`, import.meta.url)),
+    `src/${manifest.background.service_worker} is missing`,
+  );
+  assert.ok(!("browser_specific_settings" in manifest), "browser_specific_settings is Firefox-only");
+  assert.ok(!("scripts" in manifest.background), "background.scripts is Firefox-only");
+});
+
+test("Chrome's service worker loads the scripts Firefox's background page runs", () => {
+  /** @type {string[]} */
+  const imported = [];
+  loadScripts([readManifest("chrome").background.service_worker], {
+    /** @param {string[]} urls */
+    importScripts: (...urls) => imported.push(...urls),
+  });
+
+  assert.deepEqual(imported, readManifest("firefox").background.scripts);
+});
