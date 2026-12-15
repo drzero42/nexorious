@@ -1,26 +1,41 @@
 package config_test
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/caarlos0/env/v11"
+
 	"github.com/drzero42/nexorious/internal/config"
 )
 
+// TestMain unsets every variable Config reads, so each test starts from the
+// defaults whatever the shell exports (devenv sets PORT and DATABASE_URL), and
+// sets only what it needs with t.Setenv.
+func TestMain(m *testing.M) {
+	params, err := env.GetFieldParams(&config.Config{})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "reading Config's env tags: %v\n", err)
+		os.Exit(1)
+	}
+	for _, p := range params {
+		if p.Key != "" {
+			os.Unsetenv(p.Key)
+		}
+	}
+	os.Exit(m.Run())
+}
+
 func TestLoad_DatabaseURLFromIndividualVars(t *testing.T) {
-	// Clear DATABASE_URL so the fallback path is exercised.
-	t.Setenv("DATABASE_URL", "")
 	t.Setenv("DB_HOST", "db.example.com")
 	t.Setenv("DB_PORT", "5433")
 	t.Setenv("DB_USER", "myuser")
 	t.Setenv("DB_PASSWORD", "p@ss word!")
 	t.Setenv("DB_NAME", "mydb")
-	// Required fields.
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -37,8 +52,6 @@ func TestLoad_DatabaseURLFromIndividualVars(t *testing.T) {
 func TestLoad_DatabaseURLExplicit(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgresql://override:pass@host/db")
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -51,17 +64,7 @@ func TestLoad_DatabaseURLExplicit(t *testing.T) {
 }
 
 func TestLoad_RequiredFieldsMissing(t *testing.T) {
-	// DB_ENCRYPTION_KEY is required.
-	saved := os.Getenv("DB_ENCRYPTION_KEY")
-	os.Unsetenv("DB_ENCRYPTION_KEY") //nolint:errcheck
-	t.Cleanup(func() {
-		if saved != "" {
-			os.Setenv("DB_ENCRYPTION_KEY", saved) //nolint:errcheck
-		} else {
-			os.Unsetenv("DB_ENCRYPTION_KEY") //nolint:errcheck
-		}
-	})
-
+	// DB_ENCRYPTION_KEY is required, and TestMain leaves it unset.
 	_, err := config.Load()
 	if err == nil {
 		t.Fatal("expected error when DB_ENCRYPTION_KEY is missing, got nil")
@@ -70,9 +73,6 @@ func TestLoad_RequiredFieldsMissing(t *testing.T) {
 
 func TestLoad_SucceedsWithoutIGDBVars(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	// Explicitly unset IGDB vars to ensure they're not inherited.
-	os.Unsetenv("IGDB_CLIENT_ID")     //nolint:errcheck
-	os.Unsetenv("IGDB_CLIENT_SECRET") //nolint:errcheck
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -88,8 +88,6 @@ func TestLoad_SucceedsWithoutIGDBVars(t *testing.T) {
 
 func TestLoad_Defaults(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -111,13 +109,6 @@ func TestLoad_Defaults(t *testing.T) {
 
 func TestLoad_ObservabilityDefaults(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
-	// Isolate from ambient OTel/pprof env; empty values fall back to envDefault.
-	t.Setenv("OTEL_SERVICE_NAME", "")
-	t.Setenv("OTEL_METRICS_ENABLED", "")
-	t.Setenv("PPROF_ENABLED", "")
-	t.Setenv("PPROF_ADDR", "")
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -140,8 +131,6 @@ func TestLoad_ObservabilityDefaults(t *testing.T) {
 
 func TestLoad_ObservabilityOverrides(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
 	t.Setenv("OTEL_SERVICE_NAME", "nexorious-staging")
 	t.Setenv("OTEL_METRICS_ENABLED", "false")
 	t.Setenv("PPROF_ENABLED", "true")
@@ -168,9 +157,6 @@ func TestLoad_ObservabilityOverrides(t *testing.T) {
 
 func TestLoad_TracingEndpointDefaultEmpty(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "") // isolate from ambient OTel env
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -183,8 +169,6 @@ func TestLoad_TracingEndpointDefaultEmpty(t *testing.T) {
 
 func TestLoad_TracingEndpointOverride(t *testing.T) {
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
 
 	cfg, err := config.Load()
@@ -197,10 +181,7 @@ func TestLoad_TracingEndpointOverride(t *testing.T) {
 }
 
 func TestLoad_MetadataRefreshDefaults(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgresql://u:p@h/db")
 	t.Setenv("DB_ENCRYPTION_KEY", "test-db-encryption-key-32-bytes!!")
-	t.Setenv("IGDB_CLIENT_ID", "testclientid")
-	t.Setenv("IGDB_CLIENT_SECRET", "testclientsecret")
 
 	cfg, err := config.Load()
 	if err != nil {
