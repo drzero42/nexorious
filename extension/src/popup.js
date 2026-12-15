@@ -2,7 +2,7 @@
 // to pair the page's origin; on a paired origin it offers Unpair; anywhere
 // else it says how to pair.
 
-/** @typedef {{ tabId: number, origin: string, incognito: boolean, isNexorious: boolean }} Page */
+/** @typedef {{ tabId: number, origin: string, isNexorious: boolean }} Page */
 
 /**
  * Whether the tab shows a Nexorious, by the marker in its SPA's index.html.
@@ -28,16 +28,14 @@ async function readActivePage() {
   const [tab] = await api.tabs.query({ active: true, currentWindow: true });
   const origin = tab?.url ? pairingOrigin(tab.url) : null;
   if (tab?.id === undefined || !origin) return null;
-  return { tabId: tab.id, origin, incognito: tab.incognito, isNexorious: await hasNexoriousMarker(tab.id) };
+  return { tabId: tab.id, origin, isNexorious: await hasNexoriousMarker(tab.id) };
 }
 
 /** @param {Page | null} page */
 async function render(page) {
-  const kind = page && (await pairingKind(page.origin, page.incognito));
-  const paired = kind !== null;
+  const paired = page !== null && (await isPaired(page.origin));
 
   pageElement("paired").hidden = !paired;
-  pageElement("paired-private").hidden = kind !== "private";
   pageElement("pair").hidden = paired || !page?.isNexorious;
   pageElement("other").hidden = paired || Boolean(page?.isNexorious);
   pageElement("pair-denied").hidden = true;
@@ -48,7 +46,7 @@ async function render(page) {
 function listen(page) {
   pageElement("pair-button").addEventListener("click", () => {
     if (!page) return;
-    requestAndPair(page.origin, page.incognito)
+    requestAndPair(page.origin)
       .then(async (granted) => {
         if (!granted) {
           pageElement("pair-denied").hidden = false;
@@ -63,7 +61,7 @@ function listen(page) {
 
   pageElement("unpair-button").addEventListener("click", () => {
     if (!page) return;
-    unpairOrigin(page.origin, page.incognito).then(() => render(page));
+    unpairOrigin(page.origin).then(() => render(page));
   });
 
   pageElement("options-link").addEventListener("click", (event) => {

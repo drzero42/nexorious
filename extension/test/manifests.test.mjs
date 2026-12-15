@@ -37,3 +37,9 @@ test("Chrome's service worker loads the scripts Firefox's background page runs",
 
   assert.deepEqual(imported, readManifest("firefox").background.scripts);
 });
+
+test("neither browser offers to run the helper in a private window", () => {
+  for (const browser of ["firefox", "chrome"]) {
+    assert.equal(readManifest(browser).incognito, "not_allowed", browser);
+  }
+});

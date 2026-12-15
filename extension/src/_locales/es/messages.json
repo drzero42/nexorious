@@ -20,9 +20,6 @@
   "pairedStatus": {
     "message": "El asistente de navegador está emparejado con este Nexorious."
   },
-  "pairedPrivate": {
-    "message": "Este emparejamiento es privado: solo funciona en ventanas privadas y se olvida al cerrar la última."
-  },
   "unpairButton": {
     "message": "Desemparejar"
   },
@@ -40,9 +37,6 @@
   },
   "noPairings": {
     "message": "Todavía no hay ningún Nexorious emparejado."
-  },
-  "privateLabel": {
-    "message": "privado"
   },
   "removeButton": {
     "message": "Quitar"
