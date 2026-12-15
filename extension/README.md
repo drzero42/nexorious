@@ -12,6 +12,10 @@ runs are the files in `src/`.
 |---|---|
 | `src/` | The sources, shared by both browsers. They are classic scripts that share one global scope, as the browser loads them. |
 | `src/browser-api.js` | `api`, the browser's extension API (`browser` in Firefox, `chrome` in Chrome). Every other source uses it. |
+| `src/protocol.js` | The Handoff protocol between the Nexorious page and the helper, defined once; the content script and the background both load it. |
+| `src/storefronts.js` | The Storefront rules: what a Handoff opens for each Storefront and how it finds the sign-in. The helper announces the Storefronts that have one. |
+| `src/handoff.js` | The Handoff: the approval window, the Storefront tab and the waiting, one Handoff at a time. |
+| `src/approval.html` | The approval window, where the user allows or cancels one Handoff. |
 | `src/_locales/` | The `en` and `es` message catalogs; both must have the same keys. |
 | `manifests/` | One manifest per browser. Firefox runs the background as an event page, Chrome as a service worker (`src/service-worker.js`) that loads the same scripts. |
 | `test/` | Unit tests (`node:test`), with a fake browser API (`fake-browser.mjs`) and a loader that runs sources against it (`load-scripts.mjs`). |
@@ -46,6 +50,15 @@ allow the browser's permission prompt. The helper recognises Nexorious by
 Pairings, removes them, and pairs a typed `http://` or `https://` address.
 
 A Pairing is an exact origin (scheme, host and port).
+
+## Run a Handoff
+
+A paired Nexorious page asks for a Handoff over `window.postMessage` (`src/protocol.js`). The
+helper asks the user in its approval window, and the first Handoff for a Storefront also asks the
+browser for that Storefront's host permission. It then opens the Storefront in a new tab (in
+Firefox, in the requesting tab's container), waits until the Storefront's rule finds the sign-in,
+closes the tab and hands the value to the page. Closing the approval window declines, and closing
+the Storefront tab cancels.
 
 ## Checks
 

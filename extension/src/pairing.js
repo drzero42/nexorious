@@ -36,7 +36,7 @@ function hostPattern(origin) {
 const PAIRING_SCRIPT_PREFIX = "pairing:";
 
 /** The files the content script runs, in order. */
-const CONTENT_SCRIPT_FILES = ["browser-api.js", "content.js"];
+const CONTENT_SCRIPT_FILES = ["browser-api.js", "protocol.js", "content.js"];
 
 /** The storage.local key of the paired origins. */
 const PAIRINGS_KEY = "pairings";

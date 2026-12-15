@@ -6,7 +6,10 @@ import { loadScripts } from "./load-scripts.mjs";
 import { grantAndPair } from "./pairings.mjs";
 
 function loadBackground(browser = createFakeBrowser()) {
-  return loadScripts(["browser-api.js", "pairing.js", "background.js"], { browser, URL });
+  return loadScripts(["browser-api.js", "protocol.js", "pairing.js", "storefronts.js", "handoff.js", "background.js"], {
+    browser,
+    URL,
+  });
 }
 
 /**
@@ -23,27 +26,28 @@ function askPairingStatus(browser, sender) {
       resolve,
     );
     assert.deepEqual(handled, [true], "the listener answers asynchronously");
-  });
+  }).then((status) => JSON.parse(JSON.stringify(status)));
 }
 
-test("the background tells the content script whether its exact origin is paired", async () => {
+test("the background tells the content script whether its exact origin is paired, and the Storefronts to announce", async () => {
   const browser = createFakeBrowser();
   const evaluate = loadBackground(browser);
   await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  /** @type {unknown[]} */ (evaluate("storefrontRules")).push({ storefront: "test-store" });
   /** @param {string} url */
   const tab = (url) => ({ url, tab: /** @type {chrome.tabs.Tab} */ ({ id: 1 }) });
 
-  assert.equal(await askPairingStatus(browser, tab("http://nas.home.arpa:8000/games")), true);
-  assert.equal(await askPairingStatus(browser, tab("http://nas.home.arpa:9000/games")), false);
-  assert.equal(await askPairingStatus(browser, tab("https://games.example.com/")), false);
+  assert.deepEqual(await askPairingStatus(browser, tab("http://nas.home.arpa:8000/games")), { storefronts: ["test-store"] });
+  assert.equal(await askPairingStatus(browser, tab("http://nas.home.arpa:9000/games")), null);
+  assert.equal(await askPairingStatus(browser, tab("https://games.example.com/")), null);
   assert.equal(
     await askPairingStatus(browser, { ...tab("http://nas.home.arpa:8000/"), frameId: 3 }),
-    false,
+    null,
     "only the top frame speaks for the page",
   );
   assert.equal(
     await askPairingStatus(browser, { ...tab("http://nas.home.arpa:8000/"), id: "another-extension" }),
-    false,
+    null,
   );
-  assert.equal(await askPairingStatus(browser, { url: "http://nas.home.arpa:8000/" }), false, "a message not from a tab");
+  assert.equal(await askPairingStatus(browser, { url: "http://nas.home.arpa:8000/" }), null, "a message not from a tab");
 });

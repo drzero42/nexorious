@@ -74,5 +74,51 @@
   "invalidUrl": {
     "message": "Type an address that starts with http:// or https://.",
     "description": "Shown when the typed address is not an http or https URL."
+  },
+  "approvalTitle": {
+    "message": "Hand over a sign-in?",
+    "description": "Title of the approval window that asks the user to approve one Handoff."
+  },
+  "approvalQuestion": {
+    "message": "$ORIGIN$ asks for your $STOREFRONT$ sign-in.",
+    "description": "Approval window: which Nexorious asks for which storefront's sign-in.",
+    "placeholders": {
+      "origin": {
+        "content": "$1",
+        "example": "https://nexorious.example.com"
+      },
+      "storefront": {
+        "content": "$2",
+        "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalHowItWorks": {
+    "message": "If you allow it, the helper opens $STOREFRONT$ in a new tab. Sign in there, and the helper hands the sign-in to this Nexorious and closes the tab.",
+    "description": "Approval window: what happens after Allow.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalPermissionNote": {
+    "message": "The browser will also ask you to let the helper use $STOREFRONT$, so it can find your sign-in there.",
+    "description": "Approval window, the first time for a storefront: Allow also shows the browser's permission prompt.",
+    "placeholders": {
+      "storefront": {
+        "content": "$1",
+        "example": "Humble Bundle"
+      }
+    }
+  },
+  "approvalAllowButton": {
+    "message": "Allow",
+    "description": "Approval window button that approves the Handoff."
+  },
+  "approvalDeclineButton": {
+    "message": "Don't allow",
+    "description": "Approval window button that declines the Handoff; closing the window declines too."
   }
 }

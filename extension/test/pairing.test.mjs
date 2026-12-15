@@ -62,10 +62,10 @@ test("pairing starts the content script on the host and in the origin's open tab
 
   const [script] = await browser.scripting.getRegisteredContentScripts();
   assert.deepEqual(script.matches, ["http://nas.home.arpa/*"]);
-  assert.deepEqual(script.js, ["browser-api.js", "content.js"]);
+  assert.deepEqual(script.js, ["browser-api.js", "protocol.js", "content.js"]);
   assert.deepEqual(
     browser.scripting.injected,
-    [1, 4].map((tabId) => ({ tabId, files: ["browser-api.js", "content.js"] })),
+    [1, 4].map((tabId) => ({ tabId, files: ["browser-api.js", "protocol.js", "content.js"] })),
   );
 
   // Pairing another port on the host reuses the registration.

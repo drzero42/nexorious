@@ -1,6 +1,6 @@
-// Helpers the extension pages (the popup and the options page) share: their
-// text from the browser's message catalogs (_locales), in the browser's
-// language, and their elements by id.
+// Helpers the extension pages (the popup, the options page and the approval
+// window) share: their text from the browser's message catalogs (_locales), in
+// the browser's language, and their elements by id.
 
 /** @param {string} key */
 function message(key) {

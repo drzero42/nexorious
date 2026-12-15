@@ -5,7 +5,7 @@
   "default_locale": "en",
   "incognito": "not_allowed",
   "background": {
-    "scripts": ["browser-api.js", "pairing.js", "background.js"]
+    "scripts": ["browser-api.js", "protocol.js", "pairing.js", "storefronts.js", "handoff.js", "background.js"]
   },
   "action": {
     "default_title": "__MSG_extensionName__",
@@ -15,7 +15,7 @@
     "page": "options.html",
     "open_in_tab": true
   },
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "cookies", "scripting", "storage"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "browser_specific_settings": {
     "gecko": {
