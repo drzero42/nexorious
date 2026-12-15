@@ -117,8 +117,8 @@
     "message": "Allow",
     "description": "Approval window button that approves the Handoff."
   },
-  "approvalCancelButton": {
-    "message": "Cancel",
-    "description": "Approval window button that declines the Handoff."
+  "approvalDeclineButton": {
+    "message": "Don't allow",
+    "description": "Approval window button that declines the Handoff; closing the window declines too."
   }
 }

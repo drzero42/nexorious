@@ -93,7 +93,7 @@
   "approvalAllowButton": {
     "message": "Permitir"
   },
-  "approvalCancelButton": {
-    "message": "Cancelar"
+  "approvalDeclineButton": {
+    "message": "No permitir"
   }
 }

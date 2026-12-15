@@ -120,10 +120,10 @@ test("refusing the browser's permission prompt declines", async () => {
   assert.deepEqual(approval.answers, [{ type: "approval-answer", handoff: 3, allowed: false }]);
 });
 
-test("Cancel declines", async () => {
+test("Don't allow declines", async () => {
   const approval = await openApprovalWindow({ needsPermission: false });
 
-  approval.element("cancel-button").click();
+  approval.element("decline-button").click();
   await settle();
 
   assert.deepEqual(approval.answers, [{ type: "approval-answer", handoff: 3, allowed: false }]);

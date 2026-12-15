@@ -45,7 +45,7 @@ function showApproval(details) {
   pageElement("permission-note").textContent = api.i18n.getMessage("approvalPermissionNote", [details.storefront]);
   pageElement("permission-note").hidden = !details.needsPermission;
   pageElement("allow-button").addEventListener("click", () => allowHandoff(details));
-  pageElement("cancel-button").addEventListener("click", () => answerApproval(false));
+  pageElement("decline-button").addEventListener("click", () => answerApproval(false));
   pageElement("approval").hidden = false;
 }
 
