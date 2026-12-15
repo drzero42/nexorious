@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, User, ChevronDown } from 'lucide-react';
+import { LogOut, User, ChevronDown, PanelLeftOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -11,6 +11,7 @@ import {
 import { useAuth } from '@/providers';
 import { useNavItems, NavLink, NavSectionCollapsible } from './index';
 import { VersionFooter } from './version-footer';
+import { NavDrawer } from './nav-drawer';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -23,7 +24,7 @@ export function Sidebar() {
     // tokens, globals.css). `dark` gives everything inside it light text;
     // --accent and --ring follow the rail so ghost buttons and focus match it.
     // From md to lg it is a 72px icon rail; from lg the full 256px rail.
-    <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 md:w-[72px] lg:w-64 flex-col h-screen border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
+    <aside className="dark hidden md:flex md:fixed md:left-0 md:top-0 md:w-[72px] lg:w-64 flex-col h-dvh border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
       {/* Logo: a brand mark, not a heading (each page has its own h1) */}
       <div className="px-4 py-4 md:max-lg:px-0 md:max-lg:flex md:max-lg:justify-center">
         <Link to="/games" className="flex items-center gap-2.5 rounded-md">
@@ -32,6 +33,12 @@ export function Sidebar() {
             {t('appName')}
           </span>
         </Link>
+      </div>
+
+      {/* Rail only: expand into the full navigation, with the labels and the
+          version footer the rail has no room for */}
+      <div className="hidden pb-2 md:max-lg:flex md:max-lg:justify-center">
+        <NavDrawer icon={PanelLeftOpen} />
       </div>
 
       {/* Navigation */}
