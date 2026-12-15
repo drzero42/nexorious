@@ -18,16 +18,6 @@ export class FakeEvent {
     this.#listeners.add(listener);
   }
 
-  /** @param {(...args: A) => unknown} listener */
-  removeListener(listener) {
-    this.#listeners.delete(listener);
-  }
-
-  /** @param {(...args: A) => unknown} listener */
-  hasListener(listener) {
-    return this.#listeners.has(listener);
-  }
-
   /**
    * Calls every listener with the arguments, as the browser would, and
    * returns what each listener returned.
@@ -44,13 +34,11 @@ class FakeStorageArea {
   /** @type {Map<string, unknown>} */
   #items = new Map();
 
-  /** @param {string | string[] | null} [keys] */
+  /** @param {string | string[]} keys */
   async get(keys) {
-    const wanted =
-      keys == null ? [...this.#items.keys()] : [keys].flat();
     /** @type {Record<string, unknown>} */
     const result = {};
-    for (const key of wanted) {
+    for (const key of [keys].flat()) {
       if (this.#items.has(key)) result[key] = structuredClone(this.#items.get(key));
     }
     return result;
@@ -61,15 +49,6 @@ class FakeStorageArea {
     for (const [key, value] of Object.entries(items)) {
       this.#items.set(key, structuredClone(value));
     }
-  }
-
-  /** @param {string | string[]} keys */
-  async remove(keys) {
-    for (const key of [keys].flat()) this.#items.delete(key);
-  }
-
-  async clear() {
-    this.#items.clear();
   }
 }
 

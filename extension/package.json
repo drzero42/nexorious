@@ -8,7 +8,7 @@
     "build": "node scripts/build.mjs",
     "check": "tsc",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "lint": "npm run build && web-ext lint --source-dir dist/firefox --warnings-as-errors"
+    "lint": "npm run build && node scripts/lint.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",

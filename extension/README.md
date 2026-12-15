@@ -43,7 +43,7 @@ After a rebuild, reload the add-on from the same page.
 ```bash
 npm run check   # tsc --checkJs over the sources, tests and build script
 npm test        # unit tests
-npm run lint    # builds, then runs web-ext lint on the Firefox build
+npm run lint    # builds, then runs web-ext lint on the Firefox build; any error, warning or notice fails
 ```
 
 CI runs all three when a pull request changes `extension/`. `web-ext lint` is Firefox's linter and
