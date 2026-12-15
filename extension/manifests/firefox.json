@@ -4,8 +4,18 @@
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "background": {
-    "scripts": ["browser-api.js", "background.js"]
+    "scripts": ["browser-api.js", "pairing.js", "background.js"]
   },
+  "action": {
+    "default_title": "__MSG_extensionName__",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "browser_specific_settings": {
     "gecko": {
       "id": "browser-helper@nexorious.org",

@@ -6,5 +6,81 @@
   "extensionDescription": {
     "message": "Hands your storefront sign-ins to your Nexorious, so you connect a storefront without copying codes by hand.",
     "description": "The add-on's description, shown in the browser's add-on list and store."
+  },
+  "pairOffer": {
+    "message": "This page is a Nexorious. Pair the Browser helper with it, so this Nexorious can ask the helper for storefront sign-ins.",
+    "description": "Popup, on a Nexorious page that is not paired yet."
+  },
+  "pairButton": {
+    "message": "Use this Nexorious",
+    "description": "Popup button that pairs the helper with the Nexorious in the current tab."
+  },
+  "pairDenied": {
+    "message": "The browser did not let the helper use this Nexorious, so it is not paired.",
+    "description": "Shown when the user declines the browser's permission prompt while pairing."
+  },
+  "pairFailed": {
+    "message": "Pairing did not work. Try again.",
+    "description": "Shown when pairing fails for another reason than a declined permission."
+  },
+  "pairedStatus": {
+    "message": "The Browser helper is paired with this Nexorious.",
+    "description": "Popup, on a paired Nexorious."
+  },
+  "pairedPrivate": {
+    "message": "This Pairing is private: it works only in private windows and is forgotten when the last one closes.",
+    "description": "Popup, when the current Nexorious was paired in a private window."
+  },
+  "unpairButton": {
+    "message": "Unpair",
+    "description": "Popup button that removes the Pairing with the Nexorious in the current tab."
+  },
+  "howToPair": {
+    "message": "To pair the Browser helper, open your Nexorious and click the helper's button in the toolbar on that page.",
+    "description": "Popup, on a page that is not a Nexorious."
+  },
+  "openOptions": {
+    "message": "Pair by address or manage Pairings",
+    "description": "Popup link to the options page."
+  },
+  "optionsTitle": {
+    "message": "Nexorious Browser helper settings",
+    "description": "Title of the options page."
+  },
+  "pairingsHeading": {
+    "message": "Paired Nexorious",
+    "description": "Options page heading above the list of Pairings."
+  },
+  "noPairings": {
+    "message": "No Nexorious is paired yet.",
+    "description": "Options page, when the list of Pairings is empty."
+  },
+  "privateLabel": {
+    "message": "private",
+    "description": "Options page, after the address of a Pairing made in a private window."
+  },
+  "removeButton": {
+    "message": "Remove",
+    "description": "Options page button that removes one Pairing."
+  },
+  "pairByUrlHeading": {
+    "message": "Pair by address",
+    "description": "Options page heading of the form that pairs a typed address."
+  },
+  "pairByUrlHelp": {
+    "message": "If the toolbar button cannot pair your Nexorious, type its address here.",
+    "description": "Options page, above the form that pairs a typed address."
+  },
+  "urlLabel": {
+    "message": "Address of your Nexorious",
+    "description": "Label of the address field on the options page."
+  },
+  "pairByUrlButton": {
+    "message": "Pair",
+    "description": "Button that pairs the typed address."
+  },
+  "invalidUrl": {
+    "message": "Type an address that starts with http:// or https://.",
+    "description": "Shown when the typed address is not an http or https URL."
   }
 }

@@ -38,6 +38,25 @@ with the version from `package.json`. `dist/` is not committed.
 
 After a rebuild, reload the add-on from the same page.
 
+## Pair a Nexorious
+
+Open your Nexorious, click the helper's toolbar button and choose **Use this Nexorious**, then
+allow the browser's permission prompt. The helper recognises Nexorious by
+`<meta name="application-name" content="Nexorious">` in the page. The options page lists the
+Pairings, removes them, and pairs a typed `http://` or `https://` address.
+
+A Pairing is an exact origin (scheme, host and port). One made in a private window is kept in
+memory only, works only in private windows, and is forgotten when the last private window closes.
+
+## Private windows
+
+Neither browser runs an add-on in private windows until you allow it:
+
+- **Firefox:** open `about:addons`, click the helper, and set **Run in Private Windows** to
+  **Allow**.
+- **Chrome:** open `chrome://extensions`, click **Details** on the helper, and turn on
+  **Allow in Incognito**.
+
 ## Checks
 
 ```bash

@@ -87,6 +87,10 @@ _Avoid_: capture, import, sync
 The user telling the Browser helper which Nexorious may ask it for Handoffs.
 _Avoid_: linking, registering
 
+**Private Pairing**:
+A Pairing made in a private window. It holds only in private windows, and only until the last one closes.
+_Avoid_: incognito Pairing, temporary Pairing
+
 **External game**:
 A game as it appears in a connected storefront's library, matched to at most one IGDB game.
 _Avoid_: storefront game

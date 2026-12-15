@@ -6,5 +6,15 @@
   "minimum_chrome_version": "120",
   "background": {
     "service_worker": "service-worker.js"
-  }
+  },
+  "action": {
+    "default_title": "__MSG_extensionName__",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
 }

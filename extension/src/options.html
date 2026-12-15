@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-i18n="optionsTitle"></title>
+    <style>
+      body { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+      ul { padding: 0; list-style: none; }
+      li { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
+      label { display: block; margin-bottom: 0.25rem; }
+      input { width: 100%; box-sizing: border-box; font: inherit; }
+      button { font: inherit; }
+    </style>
+  </head>
+  <body>
+    <h1 data-i18n="optionsTitle"></h1>
+
+    <h2 data-i18n="pairingsHeading"></h2>
+    <p id="no-pairings" hidden data-i18n="noPairings"></p>
+    <ul id="pairings"></ul>
+
+    <h2 data-i18n="pairByUrlHeading"></h2>
+    <p data-i18n="pairByUrlHelp"></p>
+    <form id="pair-form" novalidate>
+      <label for="pair-url" data-i18n="urlLabel"></label>
+      <p><input id="pair-url" type="url" placeholder="https://" autocomplete="url" /></p>
+      <p><button type="submit" data-i18n="pairByUrlButton"></button></p>
+      <p id="pair-error" role="alert" hidden></p>
+    </form>
+
+    <script src="browser-api.js"></script>
+    <script src="page.js"></script>
+    <script src="pairing.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

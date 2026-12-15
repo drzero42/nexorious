@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-i18n="extensionName"></title>
+    <style>
+      body { width: 20rem; margin: 0.75rem; font: 0.875rem/1.4 system-ui, sans-serif; }
+      p { margin: 0 0 0.75rem; }
+      button { font: inherit; }
+    </style>
+  </head>
+  <body>
+    <section id="pair" hidden>
+      <p data-i18n="pairOffer"></p>
+      <p><button id="pair-button" type="button" data-i18n="pairButton"></button></p>
+      <p id="pair-denied" hidden data-i18n="pairDenied"></p>
+      <p id="pair-failed" hidden data-i18n="pairFailed"></p>
+    </section>
+    <section id="paired" hidden>
+      <p data-i18n="pairedStatus"></p>
+      <p id="paired-private" hidden data-i18n="pairedPrivate"></p>
+      <p><button id="unpair-button" type="button" data-i18n="unpairButton"></button></p>
+    </section>
+    <section id="other" hidden>
+      <p data-i18n="howToPair"></p>
+    </section>
+    <p><a id="options-link" href="options.html" data-i18n="openOptions"></a></p>
+    <script src="browser-api.js"></script>
+    <script src="page.js"></script>
+    <script src="pairing.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
