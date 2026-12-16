@@ -28,7 +28,7 @@
 
 ### Summary
 
-* Humble Bundle, PlayStation, Epic Games Store, GOG and Amazon Games can now get their sign-in from the Browser helper, a new optional add-on for Firefox and Chrome: choose **Get sign-in from this browser** on the storefront's card, sign in at the store, and the helper hands the sign-in to Nexorious instead of you copying a token or cookie by hand. You don't need it: every card still connects the way it does today. The helper is released on its own and is on its way to Firefox Add-ons and the Chrome Web Store. See [Browser helper](https://github.com/drzero42/nexorious/blob/main/docs/user-guide.md#browser-helper) in the user guide.
+* Humble Bundle, PlayStation, Epic Games Store, GOG and Amazon Games can now get their sign-in from the Browser helper, a new optional add-on for Firefox and Chrome: choose **Get sign-in from this browser** on the storefront's card, sign in at the store, and the helper hands the sign-in to Nexorious instead of you copying a token or cookie by hand. You don't need it: every card still connects the way it does today. The helper is released on its own and is on its way to Firefox Add-ons and the Chrome Web Store. See [Browser helper](https://github.com/drzero42/nexorious/blob/v0.112.0/docs/user-guide.md#browser-helper) in the user guide.
 * The version footer (the version, What's new and the update notice) is now on phones and tablets too, at the bottom of the navigation drawer.
 * Internal refactoring and small fixes.
 

@@ -72,11 +72,19 @@ test("the SPA links into the help only through its list", () => {
 test("the help has no front page, no /get and no version number", () => {
   assert.ok(!existsSync(`${dist}/get`), "the help build has /get");
   const index = readFileSync(`${dist}/index.html`, "utf8");
-  assert.ok(index.includes('href="/help/user-guide/"') && index.includes('href="/help/admin-guide/"'), "/help/ lists both guides");
+  assert.ok(index.includes('href="/help/user/"') && index.includes('href="/help/admin/"'), "/help/ lists both guides");
   const version = JSON.parse(readFileSync(`${root}.github/.release-please-manifest.json`, "utf8"))["."];
   // The version may appear in a link to a file on GitHub at its tag, never as text.
   for (const page of files(dist).filter((f) => f.endsWith(".html"))) {
     const text = readFileSync(page, "utf8").replace(/<[^>]*>/g, " ");
     assert.ok(!text.includes(version), `${relative(dist, page)} shows the version ${version}`);
+  }
+});
+
+test("each guide's old one-page URL leads to the guide's index", () => {
+  for (const [old, index] of [["user-guide", "/help/user/"], ["admin-guide", "/help/admin/"]]) {
+    const page = `${dist}/${old}/index.html`;
+    assert.ok(existsSync(page), `no /help/${old}/ page`);
+    assert.match(readFileSync(page, "utf8"), new RegExp(`http-equiv="refresh" content="0;url=${index}"`), `/help/${old}/`);
   }
 });

@@ -1,0 +1,40 @@
+---
+sidebar:
+  order: 13
+---
+
+# The admin section
+
+Accounts with the admin role get an extra section in the sidebar. It's where you manage users and look after the instance. Its backups page and the database role warning it can show have pages of their own: [Backups and restore](backups.md) and [Database role](database-role.md).
+
+## Admin dashboard
+
+A summary view: how many users and admins exist, the total number of games across the instance, and shortcuts to create or manage users.
+
+## User management
+
+Under **User Management** you can:
+
+- **Create users** with a username and password, optionally granting them the admin role.
+- **Edit a user** — change their username, toggle the admin role, or activate/deactivate the account. Deactivating blocks sign-in without deleting anything. You can't deactivate or remove your own account this way, so an instance can't lock itself out.
+- **Reset a password** for a user who's locked out. It signs the user out everywhere. Their API keys keep working unless you tick **Also revoke all of this user's API keys**: tick it when someone else may have had access to the account, since anyone who got into it could have created a key.
+- **Delete a user**, which also removes their games and data. Because that's destructive, it tells you how much will be removed and asks you to type the username to confirm.
+
+The admin role is what unlocks this section, backups, the activity feed, maintenance, and the database reset — so grant it sparingly.
+
+## Maintenance
+
+The **Maintenance** page runs occasional, instance-wide jobs by hand:
+
+- **Refresh metadata** — re-pull game details from IGDB (titles, cover art, ratings, and so on) so your catalogue reflects IGDB's latest data.
+- **Refresh store links** — re-resolve the direct storefront links shown on games.
+
+Each shows progress while running, lets you cancel it, and reports failures with a retry option. Alongside these, Nexorious runs its own periodic housekeeping in the background — pruning old sync history and finished jobs, polling for scheduled backups, and clearing out expired exports — so those tables don't grow without bound. That housekeeping needs no attention from you; some of its retention windows are adjustable through environment variables (for example sync-history and notification-event retention), while others are fixed.
+
+## Activity feed
+
+**Activity** is the instance's event log, newest first. Filter it by category, event type, scope (user-level vs admin-level), the user involved, or a date range, and expand any entry for its full detail. It's the first place to look when you want to know what happened and when.
+
+## Database reset
+
+The Maintenance page also has a **database reset** in its danger zone. It permanently clears the library data — every user's games, pools, tags, sync configurations, and jobs — and removes all non-admin users, returning the instance to a near-empty state. It deliberately keeps admin accounts and your existing backups, so it's a data wipe rather than a full factory reset. It's guarded by a typed confirmation (you type `RESET`). You'll rarely want this outside of testing, and it is not the upgrade mechanism (see below).

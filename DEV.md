@@ -182,7 +182,7 @@ With tracing on, log lines emitted inside a traced job/request carry `trace_id`/
 
 **Local Grafana:**
 
-`devenv tasks run otel:up` starts one shared `grafana/otel-lgtm` container (Grafana + Tempo + Prometheus + Loki) for every running dev instance: traces are pushed to it over OTLP, its Prometheus scrapes each instance's `/metrics`, and Grafana at <http://localhost:4000> provisions the committed dashboard `deploy/observability/nexorious-dashboard.json`. It needs Docker; `devenv tasks run otel:down` stops it. Restart a running server after `otel:up` so it sends traces. Details, including how instances are told apart: [docs/agents/dev-instance.md](docs/agents/dev-instance.md#observability-opt-in-needs-docker). The same dashboard JSON powers the Helm chart's opt-in `dashboard` object — see [docs/observability.md](docs/observability.md) for the production (ServiceMonitor + dashboard) side.
+`devenv tasks run otel:up` starts one shared `grafana/otel-lgtm` container (Grafana + Tempo + Prometheus + Loki) for every running dev instance: traces are pushed to it over OTLP, its Prometheus scrapes each instance's `/metrics`, and Grafana at <http://localhost:4000> provisions the committed dashboard `deploy/observability/nexorious-dashboard.json`. It needs Docker; `devenv tasks run otel:down` stops it. Restart a running server after `otel:up` so it sends traces. Details, including how instances are told apart: [docs/agents/dev-instance.md](docs/agents/dev-instance.md#observability-opt-in-needs-docker). The same dashboard JSON powers the Helm chart's opt-in `dashboard` object — see the admin guide's [Monitoring and operations](docs/admin/monitoring.md#metrics-in-production-helm) page for the production (ServiceMonitor + dashboard) side.
 
 ## Test Coverage
 
@@ -207,12 +207,12 @@ The packages, and the rule that guards each, are listed in the [Project Structur
 
 - **Backend**: Go 1.27, Echo v5, Bun ORM, River job queue, pgx/v5
 - **Frontend**: React 19, Vite 8, TypeScript, TanStack Router + Query, Tailwind CSS v4, shadcn/ui
-- **Database**: PostgreSQL; which versions Nexorious runs on, and which each deployment can back up and restore, are in [PostgreSQL versions](docs/admin-guide.md#postgresql-versions). CI and the dev database run 19.
+- **Database**: PostgreSQL; which versions Nexorious runs on, and which each deployment can back up and restore, are in [PostgreSQL versions](docs/admin/postgresql-versions.md). CI and the dev database run 19.
 - **Testing**: stdlib `testing` + testcontainers-go (Go); Vitest + @testing-library/react (frontend)
 
 ## Container Image (Docker)
 
-The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, the PostgreSQL client tools of every version its Alpine release packages (for backup/restore, see [PostgreSQL versions](docs/admin-guide.md#postgresql-versions)), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
+The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, the PostgreSQL client tools of every version its Alpine release packages (for backup/restore, see [PostgreSQL versions](docs/admin/postgresql-versions.md)), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
 
 **Build** (full source build — the default `runtime` target):
 

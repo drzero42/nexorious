@@ -1,0 +1,54 @@
+---
+sidebar:
+  order: 4
+---
+
+# Syncing your storefront libraries
+
+Sync is what makes Nexorious worth running if your games are spread across several stores: connect an account once and your purchases there show up in your library automatically, enriched with IGDB metadata. Each person connects their own accounts — your credentials are yours and are stored encrypted on the server.
+
+The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, and **Amazon Games** — with its connection status, when it last synced, and how many games are waiting for your attention.
+
+## Connecting a storefront
+
+Open a storefront to connect it. For every store except Steam, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
+
+- **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each.
+- **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
+- **GOG** and **Epic Games Store** — open the login page Nexorious gives you, sign in at the store, then paste the authorization code (or the redirect URL you land on) back into Nexorious.
+- **Humble Bundle** — sign in to bring across your Humble purchases.
+- **Amazon Games** — choose **Sign in with Amazon**, open the Amazon sign-in page it links to, sign in, then paste the full address of the amazon.com page you land on back into Nexorious within 15 minutes. This brings across your Amazon Games purchases and Prime Gaming claims.
+
+Once connected, the card shows your account on that storefront and a way to disconnect.
+
+## Sync schedule and running it manually
+
+For each storefront you can choose how often it syncs — manually only, or hourly, daily, or weekly. Whatever the schedule, **Sync Now** runs it on demand. The storefront's page shows the last sync time and the progress of a running one. If a scheduled sync fails, Nexorious tries again after 15 minutes, then waits twice as long after each further failure, but never longer than the schedule itself. You get one **Sync failed** notification when a storefront starts failing, not one per attempt; the next failure after a successful sync notifies again. When a storefront that sent **Sync failed** syncs successfully again, you get a **Sync working again** notification.
+
+## Reviewing matches
+
+Most games match to IGDB automatically. The ones Nexorious isn't sure about land in a **Pending Review** list on the storefront's page, and the Sync entry in the sidebar shows a badge with how many are waiting. For each one you can **find the right match** from IGDB search, or **skip** it so it's left out and not raised again. That search box accepts an **IGDB ID** as well as a title — handy when the title results miss the mark (see [Adding games](library.md#adding-games) for how to find the ID). Matched games can be **re-matched** if Nexorious got one wrong, and anything you skipped can be unskipped later. A game you unskip before it was ever matched appears under **Unmatched**, where you can find its match or skip it again; the next sync also tries to match it while it is still in your storefront library. Matching, re-matching and unskipping take effect in your library straight away. Games whose sync failed appear separately with the reason, and you can retry them individually or all at once.
+
+A sync won't be treated as fully done while items still need review, so it's worth clearing the list now and then.
+
+### Games with more than one edition
+
+Some stores list a game more than once: PlayStation Store has separate PS4 and PS5 versions, for example. Copies of a game with the same title on the same store, matched to the same game (or skipped together), are its **editions**. They show as one entry, and matching, skipping or unskipping it applies to all of them.
+
+When an entry has more than one edition, you can pick one edition instead. The match dialog, **Skip** and **Unskip** then ask whether to act on **All editions** (the default) or a single edition, each listed with its platforms, the store's ID for it and a link to its store page. In the Matched list, entries with more than one edition also have a **Skip** button for this.
+
+- **Two different games with the same title.** If two different games share a title on one store, Nexorious first treats them as one game. Open the entry, choose the edition that is the other game, and match it to the right game. It becomes its own entry with its own library game. Entries that share a title show their platforms and store ID under the title, so you can tell them apart.
+- **One edition you don't want.** If a store sells a game for several platforms in one package and you don't care about one of them, skip that edition alone. It moves to Skipped as its own entry and the others stay as they are. Skipping doesn't remove anything from your library. If that platform is already on the game in your library, remove it there.
+- **Putting them back together.** Match the edition back to the same game as the others, or unskip it, and it joins their entry again.
+
+One edition stays separate only while it has a match or a skip of its own. A copy with neither takes on the decision of the oldest copy with the same title the next time it's synced. That decision might be the one you just made. So decide every edition you mean to keep separate. An edition you unskip alone that has no match is skipped again at the next sync. The dialogs warn you when that can happen.
+
+## When credentials expire
+
+Store sessions don't last forever. When a storefront's credentials stop working, its card shows a credentials error and you'll need to reconnect it — re-enter the token or run the sign-in flow again, or, with the [Browser helper](browser-helper.md), choose **Get sign-in from this browser** and sign in at the store. You can also have Nexorious notify you when this happens (see below).
+
+## Why sync and import take a while
+
+Bringing in a large library isn't instant, and that's by design rather than a sign something's wrong. Every game Nexorious pulls in — from a storefront sync or an import alike — is looked up in IGDB to attach its cover art, description, release date, and the rest of its metadata. IGDB and the stores themselves each accept only a handful of requests per second, so Nexorious paces its work to stay comfortably within those limits and be a well-behaved guest. Pushing harder would risk being throttled or temporarily blocked, which would make everything slower in the end.
+
+So a first sync or import of hundreds of games can take a while to finish, and there's nothing on your side to fix. It all runs in the background — carry on using your library and watch the progress on the **Sync** or **Import / Export** page. Later syncs are usually much quicker, since only new purchases need looking up.

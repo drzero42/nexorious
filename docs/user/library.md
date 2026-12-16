@@ -1,0 +1,100 @@
+---
+sidebar:
+  order: 2
+---
+
+# Your library
+
+## Adding games
+
+Go to **Add Game** and search for a title. Results come from IGDB, so you get the canonical name, cover art, and details without typing them yourself. Each result tells you whether the game is already in your library or wishlist, so you don't add duplicates.
+
+If the title results don't surface the right game, you can search by **IGDB ID** instead. To find a game's ID, go to igdb.com and search for it there; open its page, and you'll find an **"IGDB ID: nnnnn"** field listing the number. Copy that number (not the page URL) and paste it into the Nexorious search box. A bare number looks the game up by ID *and* searches by title, so a game whose name is itself a number still turns up; prefix it with `igdb:` (for example `igdb:1020`) to match only that exact ID. The same trick works in `nexctl` — just pass the ID to `game add`.
+
+Pick a game and you'll see a preview — cover, developer, release date, the platforms IGDB knows about, and rough time-to-beat estimates. From here you:
+
+1. Choose whether it goes to your **library** (a game you own) or your **wishlist** (one you want).
+2. Pick the **platforms** you have it on. You can select more than one, and optionally note the storefront for each (for example Steam, GOG, or a physical copy).
+3. Optionally fill in ownership details there and then — how you own it, when you got it, and hours played — or leave that for later.
+
+Add it, and it lands in your collection. If a game genuinely isn't in IGDB you won't be able to add it by search; in practice almost everything is there.
+
+## Viewing and editing a game
+
+Click any game to open its page. You'll see the cover, the metadata pulled from IGDB (publisher, genres, release date, game modes, and so on), a link to its IGDB page, your play status and rating, and a row for each platform you own it on — including any direct links to the game's page on the storefronts you bought it from.
+
+Press **Edit** to change your own details:
+
+- **Play status** — where you are with the game (see below).
+- **Rating** — your personal score, one to five stars.
+- **Loved** — mark a game as a favourite.
+- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
+- **Tags** — attach your own labels, creating new ones inline as you go.
+- **Notes** — free-form notes, with basic formatting.
+
+Total hours played is shown as the sum across all your copies, so you don't add it up yourself.
+
+To remove a game entirely, use the **Remove** button on its page.
+
+## Tracking your progress
+
+Nexorious is as much about working through your backlog as cataloguing it. The main tracking tools are:
+
+- **Play status** — where you are with a game. Use whichever values make sense to you; the eight options mean:
+  - *Not Started* — owned but not yet started.
+  - *In Progress* — currently playing (also where a replay goes once you actually start it).
+  - *Completed* — finished the main story.
+  - *Mastered* — finished the main story **and all side quests**.
+  - *Dominated* — Mastered **and** earned every trophy/achievement (100%).
+  - *Shelved* — on hold, but you intend to return to it later.
+  - *Dropped* — abandoned, no longer playing.
+  - *Replay* — a game you *want* to replay; move it to *In Progress* when you actually start the replay.
+- **Rating** — your own one-to-five-star score, separate from the IGDB community rating shown alongside it.
+- **Hours played** — tracked per platform, and summed for you.
+- **Loved** — a simple favourite flag you can filter on.
+- **Notes** — anything you want to remember about a game.
+
+## Finding games in your library
+
+The **Library** page is built for digging through a large collection. At the top you have a search box (by title), a sort control with a direction toggle, and a switch between grid and list views.
+
+You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, and tags. Combine as many as you like; a clear-filters control resets them. Large collections are paged, and you can choose how many games to show at once.
+
+Selecting several games at once lets you act on them together — change their play status or remove them in bulk — which saves a lot of clicking when tidying up.
+
+## Library health
+
+**Library Health** runs a set of checks over your collection and lists the games whose data looks wrong or out of date. Nothing is changed until you say so. **Refresh** runs the checks again.
+
+The checks come in two tiers:
+
+- **Inconsistencies** — data that is wrong and probably needs fixing. The Library Health entry in the sidebar shows a badge with how many games these checks flag.
+- **Smells** — data that looks out of date or incomplete. It might be worth updating, but it isn't wrong.
+
+| Check | Tier | What it flags | Auto-fix |
+|---|---|---|---|
+| Storefront-less platform | Inconsistency | A copy that doesn't say which storefront it's from | — |
+| Orphan game | Inconsistency | A game in your library with no copies | — |
+| Wishlisted yet owned | Inconsistency | A game still on your wishlist that is already in your library | Takes it off the wishlist |
+| Missing ownership status | Inconsistency | A copy that doesn't say whether you own it, borrowed it, and so on | — |
+| Impossible acquired date | Inconsistency | A date you got the game that is in the future, or before the game was released | — |
+| Invalid storefront for platform | Inconsistency | A copy whose platform and storefront don't go together, like a PlayStation game on Steam | — |
+| Played but "not started" | Smell | A game marked **Not Started** that has playtime | Sets it to **In Progress** |
+| In progress but never touched | Smell | A game marked **In Progress** with no playtime | Sets it to **Not Started** |
+| Unrated after beating | Smell | A game you beat (**Completed**, **Mastered** or **Dominated**) that has no rating | — |
+
+Open a check to see the games it flags. For a check with an auto-fix, **Apply** fixes one game, and **Apply to all** fixes every game the check flags. A check without one leaves the fix to you: open the game and edit it.
+
+If a flagged game is how you want it, **Ignore** it. That check stops flagging the game; the other checks still look at it. **Show ignored** lists the games you've ignored for a check, and **Restore** makes the check flag a game again.
+
+The same works from the command line with [`nexctl doctor`](nexctl.md#the-everyday-commands), and from an AI chat or agent through the `library_smells_*` tools (see [Connecting AI chats and agents](ai-chats.md)).
+
+## Wishlist
+
+The **Wishlist** holds games you want but don't own. Add a game to it the same way you add to your library — just choose "wishlist" as the destination on the add screen.
+
+A wishlisted game's page shows price-and-deal links (for PC and for console) based on the deal region set in your profile, so you can check current prices at a glance. When you do buy it, open the game and use **Move to library**, pick the platform(s) you got it on, and it moves across. Games also leave your wishlist automatically if they turn up in a storefront sync — once you own it, it's no longer something to want.
+
+## Tags
+
+**Tags** are your own labels — "co-op night," "to finish in 2026," whatever suits you. On the Tags page you create them with a name and a colour, and you can see how many games use each one. Edit or delete a tag at any time; deleting it just removes the label, not the games. You attach tags to a game from its edit page.

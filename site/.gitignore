@@ -2,13 +2,13 @@ node_modules/
 dist/
 .astro/
 # Written by scripts/sync-docs.mjs from docs/, the release manifest and the SPA.
-src/content/docs/user-guide.md
-src/content/docs/admin-guide.md
+src/content/docs/user/
+src/content/docs/admin/
 src/content/docs/privacy/
 src/generated/
 public/favicon.svg
 public/favicon.ico
 public/apple-touch-icon.png
-src-help/content/docs/user-guide.md
-src-help/content/docs/admin-guide.md
+src-help/content/docs/user/
+src-help/content/docs/admin/
 src-help/content/docs/privacy/

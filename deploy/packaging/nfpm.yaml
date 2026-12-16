@@ -11,7 +11,7 @@ license: MIT
 overrides:
   # Backup and restore need the client of the database server's major version;
   # Nexorious finds it in the distro's versioned directories, so the admin
-  # installs that one (docs/admin-guide.md, "PostgreSQL versions"). These
+  # installs that one (docs/admin/postgresql-versions.md). These
   # dependencies only make sure some client is there.
   deb:
     # Debian/Ubuntu meta-package → psql/pg_dump

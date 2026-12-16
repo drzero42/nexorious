@@ -110,11 +110,12 @@ jobs:
             esac
             # What the public site and the help builds read: its own tree,
             # the pages and the release version it takes from elsewhere, the
-            # token values its colour copy is checked against, and the links
-            # into the help it checks (the SPA's list and the standalone
-            # pages).
+            # token values its colour copy is checked against, the links into
+            # the help it checks (the SPA's list and the standalone pages), and
+            # the files linking to nexorious.org, whose links it checks too
+            # (site/test-dist/ fails on such a file missing here).
             case "$f" in
-              site/*|.github/workflows/publish-site.yaml|docs/user-guide.md|docs/admin-guide.md|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png|ui/frontend/src/lib/help-links.ts|ui/migrate/index.html|ui/setup/index.html|ui/db-error/index.html)
+              site/*|.github/workflows/publish-site.yaml|docs/user/*|docs/admin/*|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png|ui/frontend/src/lib/help-links.ts|ui/migrate/index.html|ui/setup/index.html|ui/db-error/index.html|README.md|CHANGELOG.md|.env.example|deploy/docker/.env.example|deploy/docker/docker-compose.yml|deploy/helm/README.md|deploy/helm/values.yaml|deploy/helm/values.schema.json|deploy/helm/templates/NOTES.txt)
                 site=true ;;
             esac
           done <<< "$CHANGED"
@@ -385,7 +386,9 @@ jobs:
   # The public site (site/): the sync script's and token copy's unit tests,
   # then a build of the PR's own tree, which fails on a link to a missing page
   # or section (starlight-links-validator), and a check that the built site
-  # loads nothing from another origin and sets no cookies. Then the help an
+  # loads nothing from another origin and sets no cookies, and that every
+  # nexorious.org link elsewhere in the repository reaches a page and
+  # section of the build. Then the help an
   # install embeds (the same site built for /help/), and a check that every
   # link the app makes into it reaches a page and section.
   site:
@@ -416,7 +419,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
         run: cd site && npm run build
 
-      - name: No third-party requests or cookies
+      - name: No third-party requests or cookies, and nexorious.org links resolve
         run: cd site && npm run test:dist
 
       - name: Build the help an install serves

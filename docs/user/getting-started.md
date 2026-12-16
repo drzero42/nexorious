@@ -1,0 +1,56 @@
+---
+sidebar:
+  order: 1
+---
+
+# Getting started
+
+Nexorious is built around a simple idea: a **library** of the games you own and a **wishlist** of the ones you want. You fill both either by hand, a game at a time, or in bulk by **syncing** a storefront account — and whatever you add is enriched automatically with cover art and details from IGDB, so you rarely type more than a title.
+
+If you've just got an account, here's your first ten minutes:
+
+1. **Sign in** with your username and password.
+2. **Choose how to fill your library.** If your collection already lives on Steam, GOG, Epic, PlayStation, Humble Bundle, or Amazon Games, go to **Sync** and connect an account — for most people that's the quickest way to get going, since it pulls your whole purchase history in at once. If you only want to track a handful of titles, use **Add Game** to search for them instead. You can do both, and add more anytime.
+3. **Review any sync matches.** A sync brings most games in automatically; the few Nexorious isn't sure about wait in a **Pending Review** list for you to confirm. Clearing it once leaves your library tidy.
+4. **Explore your Library.** Browse, search, and filter your collection, and start tracking where you are with each game using its **play status**.
+
+The rest of this guide is reference detail — read the parts you need when you need them.
+
+## Signing in and getting around
+
+Open your Nexorious server in a browser and sign in with the username and password you were given (or that you created when first setting up the server). Sessions last a while, so you usually won't have to sign in again every visit.
+
+Once you're in, everything is reachable from the sidebar on the left (it collapses into a menu on narrow screens):
+
+- **Dashboard** — a landing page with a summary of your collection and recent activity.
+- **Library** — your full collection, where you search, filter, and sort.
+- **Wishlist** — games you want but don't own yet.
+- **Add Game** — search IGDB and add a game to your library or wishlist.
+- **Sync** — connect your Steam, PlayStation, GOG, Epic, Humble Bundle, and Amazon accounts so your purchases flow in automatically.
+- **Tags** — your own labels for organising games.
+- **Import / Export** — bring a collection in from a file, or take yours out.
+
+Your username sits at the top, with links to your **Profile** and to log out.
+
+If you ever see a banner saying IGDB isn't configured or its credentials are invalid, search and metadata enrichment won't work until whoever runs the server fixes it — that's an admin task, covered in the Admin Guide.
+
+### Installing it on your phone
+
+Nexorious can be installed on a phone like an app, so it opens full screen from its own icon. On Android, open the browser menu and choose **Install app** (or **Add to Home screen**). On an iPhone or iPad, tap **Share** in Safari, then **Add to Home Screen**.
+
+On an iPhone or iPad, the installed app keeps its own sign-in, separate from Safari's, so it asks you to sign in once more after you install it.
+
+If your browser doesn't offer to install it, ask whoever runs the server: installing needs the server to be reached over HTTPS.
+
+## Your account
+
+Open **Profile** from the user menu to manage your own account.
+
+- **Username** — you can change it. The page checks as you type whether the new name is free. Changing it signs you out, so you'll log back in with the new name.
+- **Password** — change it by entering your current password and a new one (at least 8 characters). A strength indicator gives you a rough sense of how good the new password is. Changing your password also signs you out. Your API keys keep working unless you tick **Also revoke all my API keys**: tick it when someone else may have had access to your account, since anyone who got into it could have created a key. Scripts and tools that use a revoked key stop working until you give them a new one.
+- **Language** — the language of the interface. **Browser default** follows your browser's language (English when your browser's language has no translation); choosing a language keeps it on every device you sign in on. The interface is available in English and Spanish (Español). The sign-in screen always follows your browser. Notifications sent to your notification channels use the language chosen here, and English when it is **Browser default**; the Activity page and test notifications follow the interface. The reason given inside a failure notification is still in English.
+- **Deal region** — sets the region used for the price and deal links shown on wishlisted games, so the prices you see match where you actually buy.
+- **API keys** — create keys here if you want to talk to Nexorious from a script or the command-line tool. Each key has a name, a scope, and an optional expiry. A **read** key can only read your data — any attempt to create, change, or delete is rejected — which makes it safe to hand to a script or third-party tool that only needs to look. (It can still search IGDB, which only reads, and connect an [AI agent](ai-chats.md) that gets only the read tools.) A **write** key has full access. A key's full value is shown only once when you create it, so copy it then. You can revoke a key at any time.
+- **Notifications** — set up where you want to be notified and what about (see [Notifications](notifications.md)).
+
+At the bottom is a **Clear Library** action. It removes every game from your collection in one go and can't be undone, so it asks you to type a confirmation first. It clears your games — it doesn't delete your account.

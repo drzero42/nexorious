@@ -131,7 +131,7 @@ are empty by default, and empty means:
 
 A value you set always wins; setting a newer major version is how you
 upgrade (see "Upgrading PostgreSQL to a new major version" in the
-[admin guide](../../docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version)).
+[admin guide](https://nexorious.org/admin/upgrading-postgresql/)).
 When the kept image is on an older major version than the default, the
 notes Helm prints after `helm upgrade` say so.
 
@@ -323,7 +323,7 @@ bundled PostgreSQL resources is still enabled, or while
 |---|---|---|
 | `cnpg.enabled` | `false` | Render the `Cluster` and connect the app to it. |
 | `cnpg.instances` | `1` | Number of PostgreSQL instances (one primary, the rest replicas). |
-| `cnpg.imageName` | `""` | PostgreSQL image. Empty keeps the image an existing `Cluster` runs on, and gives a new one the chart's default, `ghcr.io/cloudnative-pg/postgresql:19-standard-trixie`, rather than the operator's, which moves with operator releases. The default applies only to a new cluster: an existing one keeps its image through a chart upgrade, so an install on `18-standard-trixie` stays on PostgreSQL 18 until you upgrade it (see [Upgrading PostgreSQL to 19](#upgrading-postgresql-to-19)); set it with Argo CD or `helm template` (see [The PostgreSQL image](#the-postgresql-image)). The tag moves with each minor release of its major version, but the operator updates a cluster only when `cnpg.imageName` changes, so a pod that moves can change minor release and instances can run different ones. To fix one minor release, set a full tag such as `ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie`. Backup and restore work only on a server major version the Nexorious image ships a client for; see [PostgreSQL versions](../../docs/admin-guide.md#postgresql-versions). |
+| `cnpg.imageName` | `""` | PostgreSQL image. Empty keeps the image an existing `Cluster` runs on, and gives a new one the chart's default, `ghcr.io/cloudnative-pg/postgresql:19-standard-trixie`, rather than the operator's, which moves with operator releases. The default applies only to a new cluster: an existing one keeps its image through a chart upgrade, so an install on `18-standard-trixie` stays on PostgreSQL 18 until you upgrade it (see [Upgrading PostgreSQL to 19](#upgrading-postgresql-to-19)); set it with Argo CD or `helm template` (see [The PostgreSQL image](#the-postgresql-image)). The tag moves with each minor release of its major version, but the operator updates a cluster only when `cnpg.imageName` changes, so a pod that moves can change minor release and instances can run different ones. To fix one minor release, set a full tag such as `ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie`. Backup and restore work only on a server major version the Nexorious image ships a client for; see [PostgreSQL versions](https://nexorious.org/admin/postgresql-versions/). |
 | `cnpg.storage.size` | `5Gi` | Size of each instance's data volume. |
 | `cnpg.storage.storageClass` | `""` | StorageClass for the data volumes. Empty falls back to `global.storageClass`, then to the cluster default. |
 | `cnpg.extraSpec` | `{}` | Extra fields deep-merged into the `Cluster` spec. Lists replace rather than merge. |
@@ -353,7 +353,7 @@ cnpg:
 A chart upgrade leaves an existing cluster on its PostgreSQL 18 image, and
 the notes Helm prints say 19 is available. Upgrading is yours to choose; the
 admin guide's
-[Upgrading PostgreSQL to a new major version](../../docs/admin-guide.md#upgrading-postgresql-to-a-new-major-version)
+[Upgrading PostgreSQL to a new major version](https://nexorious.org/admin/upgrading-postgresql/)
 covers it for every deployment. On CloudNativePG, the operator must be
 1.30.3, 1.31.0 or newer.
 
@@ -409,7 +409,7 @@ used for point-in-time recovery on 19.
 The chart doesn't copy data from the bundled StatefulSet to the new cluster,
 and turning off `persistence.postgresql-data` deletes the bundled database.
 Move your data with a Nexorious backup and restore: see
-[Switching to CloudNativePG](../../docs/admin-guide.md#switching-to-cloudnativepg)
+[Switching to CloudNativePG](https://nexorious.org/admin/helm/#switching-to-cloudnativepg)
 in the admin guide.
 
 ## In-cluster vs external PostgreSQL
@@ -643,7 +643,7 @@ dashboard:
 | `alerts.victoriaLogs.delivery` | `vmrule` | `vmrule` = VMRule CR (operator); `configmap` = plain ConfigMap for setups without the operator. |
 | `alerts.victoriaLogs.ruleLabels` | `{}` | Extra labels on the rendered object (VMRule ruleSelector match, or ConfigMap discovery tag). |
 
-See [docs/observability.md](../../docs/observability.md) for full setup.
+See [Monitoring and operations](https://nexorious.org/admin/monitoring/#log-based-alerts) in the admin guide for full setup.
 
 ## Notes
 

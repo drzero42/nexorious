@@ -203,7 +203,7 @@ describe('HumbleConnectionCard with the Browser helper', () => {
     );
     expect(screen.getByRole('link', { name: 'Browser helper' })).toHaveAttribute(
       'href',
-      '/help/user-guide/#browser-helper',
+      '/help/user/browser-helper/',
     );
   });
 

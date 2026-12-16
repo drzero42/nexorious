@@ -25,6 +25,13 @@ export default defineConfig({
   // Every link Starlight renders ends in a slash, matching the pages
   // scripts/sync-docs.mjs links to.
   trailingSlash: "always",
+  // Each guide was one page before it was split into a page per topic; its
+  // old URL leads to the guide's first page. Astro adds the base path to
+  // the old URL, not to the page it leads to.
+  redirects: {
+    "/user-guide/": `${base}user/`,
+    "/admin-guide/": `${base}admin/`,
+  },
   integrations: [
     starlight({
       title: "Nexorious",
@@ -51,8 +58,10 @@ export default defineConfig({
       ],
       sidebar: [
         ...(help ? [] : [{ label: "Get Nexorious", slug: "get" }]),
-        { label: "User guide", slug: "user-guide" },
-        { label: "Admin guide", slug: "admin-guide" },
+        // Each guide's pages, from its folder in docs/, in the order their
+        // sidebar.order front-matter gives.
+        { label: "User guide", items: [{ autogenerate: { directory: "user" } }] },
+        { label: "Admin guide", items: [{ autogenerate: { directory: "admin" } }] },
         { label: "Browser helper privacy policy", slug: "privacy/browser-helper" },
       ],
       // Fails the build on a link to a page or a section that does not exist.
