@@ -52,10 +52,9 @@ A flake with a package, an overlay and a NixOS module, following the latest rele
 
 ### Single binary
 
-For any other Linux: the server binary from the release, next to your own PostgreSQL:
+For any other Linux: the server binary, built with `make` (or downloaded from the release), next to your own PostgreSQL. Set `DATABASE_URL` and `DB_ENCRYPTION_KEY`, then start it:
 
-<Code lang="bash" code={`chmod +x nexorious_${version}_linux_amd64
-./nexorious_${version}_linux_amd64 serve --migrate`} />
+<Code lang="bash" code={`./nexorious serve --migrate`} />
 
 [Run the single binary](/admin-guide/#single-binary)
 

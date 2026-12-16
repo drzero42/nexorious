@@ -37,7 +37,6 @@
 }
 
 :root[data-theme='light'] {
-  --sl-color-gray-5: var(--border);
   --sl-color-gray-6: var(--muted);
   --sl-color-gray-7: var(--card);
   --sl-color-text-invert: var(--primary-foreground);
@@ -60,4 +59,5 @@ h2 {
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--ring) 30%, transparent);
 }

@@ -112,7 +112,7 @@ jobs:
             # the release version it takes from elsewhere, and the token
             # values its colour copy is checked against.
             case "$f" in
-              site/*|docs/user-guide.md|docs/admin-guide.md|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png)
+              site/*|.github/workflows/publish-site.yaml|docs/user-guide.md|docs/admin-guide.md|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png)
                 site=true ;;
             esac
           done <<< "$CHANGED"

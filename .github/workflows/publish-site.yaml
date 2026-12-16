@@ -2,10 +2,11 @@
 name: Publish Site
 
 # Builds the public site, nexorious.org (site/ with the guides and the Browser
-# helper privacy policy from docs/), and deploys it to GitHub Pages. The site
-# always shows the latest Nexorious release: whichever release triggered the
-# run (a Browser helper release included), and on a manual run, it builds the
-# highest v[0-9]* tag, never main and never a browser-helper-v* tag.
+# helper privacy policy from docs/), and deploys it to GitHub Pages. Whatever
+# started the run (any published release, a Browser helper one included, or a
+# manual run from any branch), it builds the highest v[0-9]* tag: never main
+# and never a browser-helper-v* tag, so the site shows the latest Nexorious
+# release.
 #
 # Pages is set up in the repository settings (source: GitHub Actions, custom
 # domain nexorious.org). A tag older than the first release that contains
