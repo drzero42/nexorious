@@ -69,7 +69,8 @@
     "notFound": "No se encontró esa guía.",
     "loadFailed": "Algo salió mal al cargar esta guía.",
     "pageTitle": "Ayuda | Nexorious",
-    "pageTitleNamed": "{{title}} | Nexorious"
+    "pageTitleNamed": "{{title}} | Nexorious",
+    "back": "Atrás"
   },
   "starRating": {
     "rated": "Valoración: {{value}} de 5 estrellas",

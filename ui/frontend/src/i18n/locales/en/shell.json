@@ -69,7 +69,8 @@
     "notFound": "That guide could not be found.",
     "loadFailed": "Something went wrong loading this guide.",
     "pageTitle": "Help | Nexorious",
-    "pageTitleNamed": "{{title}} | Nexorious"
+    "pageTitleNamed": "{{title}} | Nexorious",
+    "back": "Back"
   },
   "starRating": {
     "rated": "Rated {{value}} out of 5 stars",

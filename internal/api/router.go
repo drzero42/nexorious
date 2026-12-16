@@ -204,7 +204,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand icon assets
+	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand assets
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			state := migrator.State()
@@ -212,8 +212,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 				path := c.Request().URL.Path
 				if strings.HasPrefix(path, "/migrate") || path == migrateScriptPath || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/health" || path == "/metrics" || path == "/static/app.css" ||
-					path == "/logo.svg" || path == "/favicon.svg" ||
-					path == "/favicon.ico" || path == "/apple-touch-icon.png" {
+					isBrandAsset(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -225,16 +224,14 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand icon assets
+	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand assets
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if migrator.NeedsSetup() {
 				path := c.Request().URL.Path
 				if path == "/setup" || path == setupScriptPath || strings.HasPrefix(path, "/api/auth/setup") ||
 					path == "/health" || path == "/metrics" || strings.HasPrefix(path, "/api/migrate") ||
-					path == "/static/app.css" ||
-					path == "/logo.svg" || path == "/favicon.svg" ||
-					path == "/favicon.ico" || path == "/apple-touch-icon.png" {
+					path == "/static/app.css" || isBrandAsset(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -607,8 +604,28 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 	})
 
 	// SPA catch-all — serves ui.UIBox; falls back to index.html
-	e.GET("/*", spaHandler())
+	spaFS, err := fs.Sub(ui.UIBox, "frontend/dist")
+	if err != nil {
+		panic(fmt.Sprintf("api: failed to create SPA sub-FS: %v", err))
+	}
+	e.GET("/*", spaHandler(spaFS))
 }
+
+// brandAssets are the SPA's icons and web app manifest that the standalone
+// migrate and setup pages link, and that browsers fetch on their own (an
+// installed app's icon, the manifest), so they load while those gates hold.
+var brandAssets = map[string]bool{
+	"/logo.svg":              true,
+	"/favicon.svg":           true,
+	"/favicon.ico":           true,
+	"/apple-touch-icon.png":  true,
+	"/manifest.webmanifest":  true,
+	"/icon-192.png":          true,
+	"/icon-512.png":          true,
+	"/icon-maskable-512.png": true,
+}
+
+func isBrandAsset(path string) bool { return brandAssets[path] }
 
 // The paths the standalone pages load their scripts from.
 const (
@@ -630,11 +647,9 @@ func serveScript(box fs.FS, name string) echo.HandlerFunc {
 	}
 }
 
-func spaHandler() echo.HandlerFunc {
-	fsys, err := fs.Sub(ui.UIBox, "frontend/dist")
-	if err != nil {
-		panic(fmt.Sprintf("api: failed to create SPA sub-FS: %v", err))
-	}
+// spaHandler serves the built SPA in fsys, and its index.html for any path
+// that is not a file in it.
+func spaHandler(fsys fs.FS) echo.HandlerFunc {
 	fileServer := http.FileServer(http.FS(fsys))
 	return func(c *echo.Context) error {
 		path := c.Request().URL.Path
@@ -648,6 +663,9 @@ func spaHandler() echo.HandlerFunc {
 		if _, err := fs.Stat(fsys, strings.TrimPrefix(path, "/")); err != nil {
 			// File not found → serve index.html for SPA routing
 			c.Request().URL.Path = "/"
+		} else if strings.HasSuffix(path, ".webmanifest") {
+			// Not in Go's MIME table: the file server would sniff text/plain.
+			c.Response().Header().Set("Content-Type", "application/manifest+json")
 		}
 		fileServer.ServeHTTP(c.Response(), c.Request())
 		return nil

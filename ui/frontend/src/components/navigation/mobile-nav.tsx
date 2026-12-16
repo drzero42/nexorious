@@ -11,7 +11,7 @@ export function MobileNav() {
   const { user } = useAuth();
 
   return (
-    <div className="dark flex md:hidden items-center justify-between border-b border-sidebar-border bg-sidebar px-3 py-2 text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
+    <div className="dark flex md:hidden items-center justify-between border-b border-sidebar-border bg-sidebar pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[calc(0.75rem+env(safe-area-inset-right))] pb-2 pl-[calc(0.75rem+env(safe-area-inset-left))] text-sidebar-foreground [--accent:var(--sidebar-accent)]! [--ring:var(--sidebar-ring)]!">
       {/* Hamburger and Logo */}
       <div className="flex items-center gap-3">
         <NavDrawer icon={Menu} />

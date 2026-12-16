@@ -10,6 +10,10 @@ try {
   if (theme === 'light' || theme === 'dark') {
     document.documentElement.classList.add(theme);
     document.documentElement.style.colorScheme = theme;
+    // The status bar takes the theme's --sidebar colour (globals.css), which
+    // is not loaded yet; components/theme/theme-color.tsx keeps it in step.
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute('content', theme === 'dark' ? '#0c0a1c' : '#4c1d95');
   }
 } catch {
   // No storage access: the app applies the default theme once it loads.

@@ -263,6 +263,10 @@ What to list:
 
 The proxy must add the client to `X-Forwarded-For`. Caddy and Traefik do by default. In nginx, set `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
+### Installing it as an app on phones
+
+Users can install Nexorious on their phones from the browser, as an app that opens full screen. Browsers offer this only over HTTPS (or on `localhost`): a server reached over plain HTTP won't offer to install it. Nothing else needs setting up.
+
 ## Configuration
 
 Nexorious is configured entirely through environment variables. Two things are genuinely required — a database connection and an encryption key — and IGDB credentials are required in practice. Everything else has a sensible default, so a minimal configuration is short.

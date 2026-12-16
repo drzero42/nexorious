@@ -33,7 +33,11 @@ func MaintenanceMiddleware() echo.MiddlewareFunc {
 				path == "/logo.svg" ||
 				path == "/favicon.svg" ||
 				path == "/favicon.ico" ||
-				path == "/apple-touch-icon.png" {
+				path == "/apple-touch-icon.png" ||
+				path == "/manifest.webmanifest" ||
+				path == "/icon-192.png" ||
+				path == "/icon-512.png" ||
+				path == "/icon-maskable-512.png" {
 				return next(c)
 			}
 			return c.JSON(http.StatusServiceUnavailable, map[string]any{
