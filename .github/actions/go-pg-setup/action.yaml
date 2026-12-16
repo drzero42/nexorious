@@ -132,3 +132,22 @@ runs:
           mkdir -p "$(dirname "$TAR")"
           docker save postgres:19-alpine -o "$TAR"
         fi
+
+    # testcontainers-go starts its Ryuk reaper from Docker Hub, whose
+    # anonymous pull limit failed Go Tests with 429s. The image name is fixed
+    # in the module, but it skips the pull when the image is already present,
+    # so pull the same image from ghcr.io and tag it with the name it asks
+    # for. The tag is read from the module in go.mod, so a testcontainers-go
+    # bump follows a new Ryuk version.
+    - name: Pull Ryuk from ghcr.io
+      shell: bash
+      run: |
+        set -euo pipefail
+        dir="$(go list -m -f '{{.Dir}}' github.com/testcontainers/testcontainers-go)"
+        image="$(sed -n 's/^const ReaperDefaultImage = "\(.*\)"$/\1/p' "$dir/internal/config/config.go")"
+        if [ -z "$image" ]; then
+          echo "::error::ReaperDefaultImage not found in testcontainers-go"
+          exit 1
+        fi
+        docker pull "ghcr.io/$image"
+        docker tag "ghcr.io/$image" "$image"
