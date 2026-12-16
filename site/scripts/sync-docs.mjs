@@ -2,8 +2,8 @@
 // before every dev, build and check run. Everything it writes is gitignored.
 //
 // The site builds two ways (the target is NEXORIOUS_SITE, read here and by
-// astro.config.mjs and src/content.config.ts): the public site at the root
-// (target "site", the default), and the help each install serves at /help/
+// astro.config.mjs): the public site at the root, from src/ (target "site",
+// the default), and the help each install serves at /help/, from src-help/
 // (target "help", embedded into the binary by docs/embed.go). It writes:
 //
 // - The user and admin guides and the Browser helper privacy policy, from

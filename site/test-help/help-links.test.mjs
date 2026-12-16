@@ -4,7 +4,8 @@
 // (ui/frontend/src/lib/help-links.ts) and from the standalone /migrate,
 // /setup and database-error pages. A renamed heading fails here.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -53,12 +54,29 @@ for (const file of standalonePages) {
   });
 }
 
+/** @returns {string[]} every file below dir */
+function files(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)],
+  );
+}
+
+test("the SPA links into the help only through its list", () => {
+  const src = `${root}ui/frontend/src`;
+  const list = `${src}/lib/help-links.ts`;
+  for (const file of files(src).filter((f) => /\.tsx?$/.test(f) && f !== list && !/\.test\.tsx?$/.test(f))) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /["'`]\/help\//, `${relative(root, file)} links to /help/ itself; add the link to lib/help-links.ts`);
+  }
+});
+
 test("the help has no front page, no /get and no version number", () => {
   assert.ok(!existsSync(`${dist}/get`), "the help build has /get");
   const index = readFileSync(`${dist}/index.html`, "utf8");
   assert.ok(index.includes('href="/help/user-guide/"') && index.includes('href="/help/admin-guide/"'), "/help/ lists both guides");
   const version = JSON.parse(readFileSync(`${root}.github/.release-please-manifest.json`, "utf8"))["."];
   // The version may appear in a link to a file on GitHub at its tag, never as text.
-  const text = index.replace(/<[^>]*>/g, " ");
-  assert.ok(!text.includes(version), `/help/ shows the version ${version}`);
+  for (const page of files(dist).filter((f) => f.endsWith(".html"))) {
+    const text = readFileSync(page, "utf8").replace(/<[^>]*>/g, " ");
+    assert.ok(!text.includes(version), `${relative(dist, page)} shows the version ${version}`);
+  }
 });

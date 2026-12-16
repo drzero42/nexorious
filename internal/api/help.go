@@ -40,16 +40,20 @@ func serveHelp(c *echo.Context, fsys fs.FS, csp string) error {
 	h := c.Response().Header()
 	h.Set("Content-Security-Policy", csp)
 
-	urlPath := c.Request().URL.Path
-	name := strings.TrimPrefix(strings.TrimPrefix(urlPath, "/help"), "/")
-	if urlPath == "/help" || (name != "" && !strings.HasSuffix(name, "/") && isDir(fsys, name)) {
-		return c.Redirect(http.StatusMovedPermanently, urlPath+"/")
+	u := c.Request().URL
+	name := strings.TrimPrefix(strings.TrimPrefix(u.Path, "/help"), "/")
+	if name != "" && !fs.ValidPath(strings.TrimSuffix(name, "/")) {
+		return serveHelpNotFound(c, fsys)
+	}
+	if u.Path == "/help" || (name != "" && !strings.HasSuffix(name, "/") && isDir(fsys, name)) {
+		target := u.Path + "/"
+		if u.RawQuery != "" {
+			target += "?" + u.RawQuery
+		}
+		return c.Redirect(http.StatusMovedPermanently, target)
 	}
 	if name == "" || strings.HasSuffix(name, "/") {
 		name += "index.html"
-	}
-	if !fs.ValidPath(name) {
-		return serveHelpNotFound(c, fsys)
 	}
 	data, err := fs.ReadFile(fsys, name)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -77,9 +81,6 @@ func serveHelpNotFound(c *echo.Context, fsys fs.FS) error {
 }
 
 func isDir(fsys fs.FS, name string) bool {
-	if !fs.ValidPath(name) {
-		return false
-	}
 	info, err := fs.Stat(fsys, name)
 	return err == nil && info.IsDir()
 }

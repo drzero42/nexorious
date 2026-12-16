@@ -102,8 +102,9 @@ func TestHelp_PolicyAllowsThePagesInlineScriptsByHash(t *testing.T) {
 func TestHelp_PathWithoutTrailingSlashRedirects(t *testing.T) {
 	e := newHelpEcho(t)
 	for path, want := range map[string]string{
-		"/help":            "/help/",
-		"/help/user-guide": "/help/user-guide/",
+		"/help":                "/help/",
+		"/help/user-guide":     "/help/user-guide/",
+		"/help/user-guide?x=1": "/help/user-guide/?x=1",
 	} {
 		rec := getHelp(e, path)
 		if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != want {
