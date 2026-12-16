@@ -64,14 +64,6 @@
   "docs": {
     "onThisPage": "On this page"
   },
-  "help": {
-    "forbidden": "You are not authorized to view this guide.",
-    "notFound": "That guide could not be found.",
-    "loadFailed": "Something went wrong loading this guide.",
-    "pageTitle": "Help | Nexorious",
-    "pageTitleNamed": "{{title}} | Nexorious",
-    "back": "Back"
-  },
   "starRating": {
     "rated": "Rated {{value}} out of 5 stars",
     "notRated": "Not rated",

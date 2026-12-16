@@ -8,7 +8,7 @@
 # server of another version needs `.override { postgresqlClient = pkgs.postgresql_18; }`.
 # The name is not a nixpkgs attribute, so callPackage leaves the default alone.
 { buildGoModule, makeWrapper, installShellFiles, stdenv, postgresql_19, legendary-gl, nile, lib
-, src, version, commit, nexorious-frontend, vendorHash, overrideModAttrs
+, src, version, commit, nexorious-frontend, nexorious-guides, vendorHash, overrideModAttrs
 , postgresqlClient ? postgresql_19 }:
 
 let
@@ -35,6 +35,8 @@ buildGoModule {
     # Populate the embed directory with built frontend assets.
     # go:embed in ui/ui.go expects ui/frontend/dist/ to contain real files.
     cp -r ${nexorious-frontend}/. ui/frontend/dist/
+    # Populate the help served at /help/ (go:embed all:dist in docs/embed.go).
+    cp -r ${nexorious-guides}/. docs/dist/
     # Populate the embedded changelog (go:embed all:data in internal/changelog).
     cp CHANGELOG.md internal/changelog/data/CHANGELOG.md
   '';

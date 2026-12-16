@@ -1,4 +1,4 @@
-.PHONY: all frontend build docker test test-backend test-frontend coverage deadcode print-version
+.PHONY: all frontend guides build docker test test-backend test-frontend coverage deadcode print-version
 
 COMMIT  := $(shell git rev-parse --short=7 HEAD 2>/dev/null || echo "unknown")
 TAG     := $(shell git describe --exact-match HEAD 2>/dev/null)
@@ -17,11 +17,17 @@ endif
 
 LDFLAGS  = -ldflags "-X main.version=$(VERSION) -X main.commit=$(COMMIT)"
 
-all: frontend build
+all: frontend guides build
 
 frontend:
 	cd ui/frontend && npm install && npm run build
 	touch ui/frontend/dist/.gitkeep
+
+# The help the binary serves at /help/ (docs/embed.go), built from docs/ by
+# the site into docs/dist/.
+guides:
+	cd site && npm install && npm run build:help
+	touch docs/dist/.gitkeep
 
 build:
 	cp CHANGELOG.md internal/changelog/data/CHANGELOG.md

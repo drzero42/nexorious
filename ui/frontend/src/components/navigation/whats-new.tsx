@@ -71,7 +71,7 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
             <p className="text-sm text-muted-foreground">{t('whatsNew.upToDate')}</p>
           ) : (
             <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-              <MarkdownDoc slug="changelog" markdown={data.markdown} />
+              <MarkdownDoc markdown={data.markdown} />
             </Suspense>
           )}
 

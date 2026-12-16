@@ -54,8 +54,14 @@
           inherit version;
         };
 
+        nexorious-guides = pkgs.callPackage ./nix/guides.nix {
+          buildNpmPackage = pkgs.buildNpmPackage.override { nodejs = pkgs.nodejs_26; };
+          src = self;
+          inherit version;
+        };
+
         nexorious = pkgs.callPackage ./nix/package.nix {
-          inherit buildGoModule nexorious-frontend;
+          inherit buildGoModule nexorious-frontend nexorious-guides;
           src = self;
           inherit version;
           commit = self.shortRev or "dirty";

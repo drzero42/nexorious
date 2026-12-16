@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
-import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { resolveDocHref } from '@/lib/doc-links';
 
 interface TocEntry {
   id: string;
@@ -16,59 +14,42 @@ function scrollToId(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function makeDocLink(
-  slug: string,
-  navigate: ReturnType<typeof useNavigate>,
-): NonNullable<Components['a']> {
-  return function DocLink({ href, children, node, ...props }) {
-    // `node` is the hast node react-markdown passes; strip it so it isn't
-    // spread onto the DOM <a>. (eslint here flags `_`-prefixed unused vars,
-    // so we discard it explicitly rather than renaming.)
-    void node;
-    const resolved = resolveDocHref(href ?? '', slug);
-    if (resolved.type === 'internal') {
-      const to = `/help/${resolved.slug}`;
-      return (
-        <a
-          href={to + (resolved.hash ?? '')}
-          onClick={(e) => {
-            e.preventDefault();
-            void navigate({ to, hash: resolved.hash ? resolved.hash.slice(1) : undefined });
-          }}
-          {...props}
-        >
-          {children}
-        </a>
-      );
-    }
-    if (resolved.type === 'anchor') {
-      return (
-        <a
-          href={resolved.value}
-          onClick={(e) => {
-            e.preventDefault();
-            scrollToId(resolved.value.slice(1));
-          }}
-          {...props}
-        >
-          {children}
-        </a>
-      );
-    }
+/**
+ * A link in the rendered Markdown: a same-page `#anchor` scrolls to its
+ * heading, anything else opens in a new tab.
+ */
+const DocLink: NonNullable<Components['a']> = ({ href, children, node, ...props }) => {
+  // `node` is the hast node react-markdown passes; strip it so it isn't
+  // spread onto the DOM <a>. (eslint here flags `_`-prefixed unused vars,
+  // so we discard it explicitly rather than renaming.)
+  void node;
+  if (href?.startsWith('#')) {
     return (
-      <a href={resolved.value} target="_blank" rel="noopener noreferrer" {...props}>
+      <a
+        href={href}
+        onClick={(e) => {
+          e.preventDefault();
+          scrollToId(href.slice(1));
+        }}
+        {...props}
+      >
         {children}
       </a>
     );
-  };
-}
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+      {children}
+    </a>
+  );
+};
 
-export function MarkdownDoc({ slug, markdown }: { slug: string; markdown: string }) {
+const components = { a: DocLink };
+
+export function MarkdownDoc({ markdown }: { markdown: string }) {
   const { t } = useTranslation('shell');
-  const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
-  const components = useMemo(() => ({ a: makeDocLink(slug, navigate) }), [slug, navigate]);
 
   // ReactMarkdown (the synchronous default export) commits headings to the DOM
   // before this effect runs, so reading their ids here is safe. Don't swap it
@@ -88,14 +69,7 @@ export function MarkdownDoc({ slug, markdown }: { slug: string; markdown: string
       });
     });
     setToc(entries);
-    // Honor a deep link (e.g. arriving at /help/sync#some-heading): the target
-    // heading only exists once the fetched markdown has rendered, which is when
-    // this effect re-runs, so scroll to it here rather than at navigation time.
-    const hash = window.location.hash;
-    if (hash.length > 1) {
-      scrollToId(hash.slice(1));
-    }
-  }, [markdown, slug]);
+  }, [markdown]);
 
   return (
     <div className="flex gap-8">

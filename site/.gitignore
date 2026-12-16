@@ -9,3 +9,6 @@ src/generated/
 public/favicon.svg
 public/favicon.ico
 public/apple-touch-icon.png
+src-help/content/docs/user-guide.md
+src-help/content/docs/admin-guide.md
+src-help/content/docs/privacy/

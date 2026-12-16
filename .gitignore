@@ -7,6 +7,10 @@ ui/frontend/dist/*
 !ui/frontend/dist/.gitkeep
 ui/frontend/node_modules/
 
+# The help an install serves at /help/ (make help, npm run build:help in site/)
+docs/dist/*
+!docs/dist/.gitkeep
+
 # Browser helper build output (npm run build in extension/)
 extension/dist/
 extension/node_modules/

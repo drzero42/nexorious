@@ -132,7 +132,6 @@ export { useThemePreference } from './use-theme-preference';
 export { useMediaQuery } from './use-media-query';
 
 // Docs hooks
-export { docKeys, useDoc } from './use-docs';
 
 // Changelog hooks
 export { useChangelogUnseen, useChangelogContent, changelogKeys } from './use-changelog';

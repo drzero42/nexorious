@@ -20,7 +20,9 @@
       A backup restore was interrupted or failed and could not be rolled back.
       The database may be only partly loaded, so the server will not migrate it
       or start background work. An administrator has to recover it by hand and
-      restart the server; see "Backups and restore" in the admin guide.
+      restart the server; see
+      <a href="/help/admin-guide/#when-a-restore-did-not-finish" target="_blank" rel="noopener">When a restore did not finish</a>
+      in the admin guide.
     </p>
     <label class="label">Backup being restored</label>
     <pre class="code">{{if .BackupID}}{{.BackupID}}{{else}}unknown{{end}}</pre>
@@ -36,8 +38,9 @@
       The database server runs PostgreSQL {{.ServerVersion}}. Nexorious does not
       run on PostgreSQL {{.RefusedMajor}} or older, so the server has not created
       or changed anything in the database. Upgrade the database server to
-      PostgreSQL {{.MinMajor}} or newer; see "Deploying Nexorious" in the admin
-      guide. Nexorious notices the upgrade on its own, without a restart: reload
+      PostgreSQL {{.MinMajor}} or newer; see
+      <a href="/help/admin-guide/#postgresql-versions" target="_blank" rel="noopener">PostgreSQL versions</a>
+      in the admin guide. Nexorious notices the upgrade on its own, without a restart: reload
       this page once the database server has been upgraded.
     </p>
     <label class="label">Connection</label>
@@ -48,6 +51,9 @@
     <h1 class="card-title">Database Unavailable</h1>
     <p class="card-description">
       The server cannot reach the database. This page refreshes every 5 seconds.
+      Check the database connection settings; see
+      <a href="/help/admin-guide/#the-essentials" target="_blank" rel="noopener">Configuration</a>
+      in the admin guide.
     </p>
     <label class="label">Connection</label>
     <pre class="code">{{.RedactedDSN}}</pre>

@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 	riverdatabasesql "github.com/riverqueue/river/riverdriver/riverdatabasesql"
 
+	"github.com/drzero42/nexorious/docs"
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/backup"
@@ -183,7 +184,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 
 	// Gate 1: DB unavailable, a restore that did not finish or a database
 	// server too old to run on — redirect everything except /db-error and its
-	// script, /health, /metrics, and /static/app.css. Restore-failed and
+	// script, /health, /metrics, /static/app.css and the help. Restore-failed and
 	// version-unsupported must be here, not in Gate 2, which lets /migrate
 	// through.
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -191,7 +192,8 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 			state := migrator.State()
 			if state.StopsAtDBError() {
 				path := c.Request().URL.Path
-				if path == "/db-error" || path == dbErrorScriptPath || path == "/health" || path == "/metrics" || path == "/static/app.css" {
+				if path == "/db-error" || path == dbErrorScriptPath || path == "/health" || path == "/metrics" || path == "/static/app.css" ||
+					maint.IsHelpPath(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -204,7 +206,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand assets
+	// Gate 2: migrations pending — redirect everything except /migrate* and its script, /api/migrate*, /health, /metrics, /static/app.css, brand assets, the help
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			state := migrator.State()
@@ -212,7 +214,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 				path := c.Request().URL.Path
 				if strings.HasPrefix(path, "/migrate") || path == migrateScriptPath || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/health" || path == "/metrics" || path == "/static/app.css" ||
-					maint.IsBrandAsset(path) {
+					maint.IsBrandAsset(path) || maint.IsHelpPath(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -224,14 +226,14 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 		}
 	})
 
-	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand assets
+	// Gate 3: setup required — redirect everything except /setup and its script, /api/auth/setup/*, /health, /metrics, /api/migrate*, /static/app.css, brand assets, the help
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			if migrator.NeedsSetup() {
 				path := c.Request().URL.Path
 				if path == "/setup" || path == setupScriptPath || strings.HasPrefix(path, "/api/auth/setup") ||
 					path == "/health" || path == "/metrics" || strings.HasPrefix(path, "/api/migrate") ||
-					path == "/static/app.css" || maint.IsBrandAsset(path) {
+					path == "/static/app.css" || maint.IsBrandAsset(path) || maint.IsHelpPath(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -330,6 +332,16 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 	e.GET(dbErrorScriptPath, serveScript(ui.DBErrorBox, "db-error/db-error.js"))
 	e.GET(migrateScriptPath, serveScript(ui.MigrateBox, "migrate/migrate.js"))
 	e.GET(setupScriptPath, serveScript(ui.SetupBox, "setup/setup.js"))
+
+	// The help this install was built with, without a session (every gate
+	// lets it through).
+	helpFS, err := fs.Sub(docs.FS, "dist")
+	if err != nil {
+		panic(fmt.Sprintf("api: help sub-FS: %v", err))
+	}
+	if err := registerHelpRoutes(e, helpFS); err != nil {
+		panic(fmt.Sprintf("api: help routes: %v", err))
+	}
 
 	// Setup page (bypassed by Gate 3)
 	e.GET("/setup", func(c *echo.Context) error {
@@ -450,11 +462,6 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		smellsGroup.POST("/:checkID/ignore", smellsHandler.HandleIgnore)
 		smellsGroup.DELETE("/:checkID/ignore", smellsHandler.HandleRestore)
 		smellsGroup.GET("/:checkID/ignored", smellsHandler.HandleListIgnored)
-
-		// Docs routes (auth-protected; admin-guide additionally gated in-handler)
-		dch := NewDocsHandler()
-		docsGroup := e.Group("/api/docs", auth.AuthMiddleware(db))
-		docsGroup.GET("/:slug", dch.HandleGetDoc)
 
 		// Games routes (all auth-protected)
 		gh := NewGamesHandler(db, igdbClient, cfg, lifecycle)

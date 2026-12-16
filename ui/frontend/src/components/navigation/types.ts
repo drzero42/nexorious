@@ -6,6 +6,8 @@ export interface NavItem {
   icon: ReactNode;
   badge?: number;
   badgeHref?: string; // Where clicking the badge navigates
+  /** A page outside the SPA (the help, lib/help-links.ts): a plain link opened in a new tab. */
+  fullPage?: boolean;
 }
 
 export interface NavSection {

@@ -38,3 +38,18 @@ test("links inside fenced code blocks are left alone", () => {
 test("a file with no H1 is refused", () => {
   assert.throws(() => toPage("no heading here\n", tag), /no H1/);
 });
+
+test("under a base path, a link to a published doc becomes its page below the base", () => {
+  const page = toPage(
+    "# T\n\nThe [policy](browser-helper-privacy.md) and [nexctl](admin-guide.md#nexctl-the-api-client).\n",
+    tag,
+    "/help/",
+  );
+  assert.match(page, /\[policy\]\(\/help\/privacy\/browser-helper\/\)/);
+  assert.match(page, /\[nexctl\]\(\/help\/admin-guide\/#nexctl-the-api-client\)/);
+});
+
+test("under a base path, links to other repository files still point at GitHub", () => {
+  const page = toPage("# T\n\n[chart](../deploy/helm/README.md)\n", tag, "/help/");
+  assert.match(page, /\(https:\/\/github\.com\/drzero42\/nexorious\/blob\/v1\.2\.3\/deploy\/helm\/README\.md\)/);
+});

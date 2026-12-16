@@ -252,7 +252,6 @@ var (
 	// NotificationServiceNotSupported is a channel URL of a service no channel
 	// may use (notify.CheckService): saving it, or sending to it.
 	NotificationServiceNotSupported = define("notification_service_not_supported", http.StatusUnprocessableEntity, "{{service}} channels are not supported")
-	DocNotFound                     = define("not_found", http.StatusNotFound, "doc not found")
 )
 
 // Param is a named value an error's text is filled with.

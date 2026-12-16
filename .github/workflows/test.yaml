@@ -89,10 +89,10 @@ jobs:
               .github/workflows/test.yaml|.github/actions/*)
                 go=true; frontend=true; helm=true; nix=true; extension=true; site=true ;;
               # Everything the Go build and Go tests read: source, migrations,
-              # testdata fixtures, and the pages (ui/ui.go) and guides
-              # (docs/embed.go) embedded into the binary.
+              # testdata fixtures, and the pages embedded into the binary
+              # (ui/ui.go). The help it embeds (docs/embed.go) is a
+              # placeholder in these jobs; the site job builds and checks it.
               *.go|go.mod|go.sum|.golangci.yml|cmd/*|internal/*) go=true ;;
-              docs/user-guide.md|docs/admin-guide.md) go=true ;;
               # The Browser helper's token copy is checked against the SPA's.
               ui/frontend/src/styles/globals.css) frontend=true; extension=true ;;
               ui/frontend/*) frontend=true ;;
@@ -105,14 +105,16 @@ jobs:
             # deps and build script (run under nixpkgs' Node), the nile patch
             # nix/package.nix applies, and the flake itself.
             case "$f" in
-              go.mod|go.sum|ui/frontend/package.json|ui/frontend/package-lock.json|deploy/docker/nile/*|nix/*|flake.nix|flake.lock)
+              go.mod|go.sum|ui/frontend/package.json|ui/frontend/package-lock.json|site/package.json|site/package-lock.json|deploy/docker/nile/*|nix/*|flake.nix|flake.lock)
                 nix=true ;;
             esac
-            # What the public site builds from: its own tree, the pages and
-            # the release version it takes from elsewhere, and the token
-            # values its colour copy is checked against.
+            # What the public site and the help builds read: its own tree,
+            # the pages and the release version it takes from elsewhere, the
+            # token values its colour copy is checked against, and the links
+            # into the help it checks (the SPA's list and the standalone
+            # pages).
             case "$f" in
-              site/*|.github/workflows/publish-site.yaml|docs/user-guide.md|docs/admin-guide.md|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png)
+              site/*|.github/workflows/publish-site.yaml|docs/user-guide.md|docs/admin-guide.md|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png|ui/frontend/src/lib/help-links.ts|ui/migrate/index.html|ui/setup/index.html|ui/db-error/index.html)
                 site=true ;;
             esac
           done <<< "$CHANGED"
@@ -383,7 +385,9 @@ jobs:
   # The public site (site/): the sync script's and token copy's unit tests,
   # then a build of the PR's own tree, which fails on a link to a missing page
   # or section (starlight-links-validator), and a check that the built site
-  # loads nothing from another origin and sets no cookies.
+  # loads nothing from another origin and sets no cookies. Then the help an
+  # install embeds (the same site built for /help/), and a check that every
+  # link the app makes into it reaches a page and section.
   site:
     name: Site
     needs: changes
@@ -414,6 +418,14 @@ jobs:
 
       - name: No third-party requests or cookies
         run: cd site && npm run test:dist
+
+      - name: Build the help an install serves
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: cd site && npm run build:help
+
+      - name: The app's help links resolve
+        run: cd site && npm run test:help
 
   # Required status check. Passes when every suite either succeeded or was
   # skipped (area untouched); fails if any suite failed or was cancelled.

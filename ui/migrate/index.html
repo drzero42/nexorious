@@ -24,7 +24,8 @@
     <p class="meta">
       First upgrade to <strong>v0.17.1</strong> and let it migrate fully, then upgrade to
       v0.90.0 or later. If the database is in an inconsistent state, the fallback is
-      export → fresh install → import (see the admin guide).
+      export → fresh install → import (see
+      <a href="/help/admin-guide/#upgrading-to-v0900-the-migration-squash" target="_blank" rel="noopener">the admin guide</a>).
     </p>
     {{else}}
     <p class="card-description">
@@ -34,6 +35,9 @@
     <button class="btn btn-primary" id="btn">{{if .Adopt}}Adopt &amp; Migrate{{else}}Run Migrations{{end}}</button>
     <p class="meta" id="status"></p>
     {{end}}
+    <div class="footer-row">
+      <a href="/help/admin-guide/#upgrades-and-versioning" class="btn-link" target="_blank" rel="noopener">Help with upgrades</a>
+    </div>
   </div>
 
   <script src="/static/migrate.js"></script>

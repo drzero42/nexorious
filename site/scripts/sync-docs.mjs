@@ -1,12 +1,18 @@
 // Brings what the site publishes from elsewhere in the repository into site/,
-// before every dev, build and check run. Everything it writes is gitignored:
+// before every dev, build and check run. Everything it writes is gitignored.
+//
+// The site builds two ways (the target is NEXORIOUS_SITE, read here and by
+// astro.config.mjs and src/content.config.ts): the public site at the root
+// (target "site", the default), and the help each install serves at /help/
+// (target "help", embedded into the binary by docs/embed.go). It writes:
 //
 // - The user and admin guides and the Browser helper privacy policy, from
-//   their single source in docs/. They carry no front-matter there, because
-//   the in-app viewer shows a file as it is, so the title front-matter
-//   Starlight needs is added here, from each file's H1. Links are rewritten
-//   for the site: one to a published doc becomes its page, any other
-//   relative link becomes the file on GitHub at the release tag.
+//   their single source in docs/, into the target's source directory. They
+//   carry no front-matter there, so GitHub shows them as they are, and the
+//   title front-matter Starlight needs is added here, from each file's H1.
+//   Links are rewritten for the target: one to a published doc becomes its
+//   page below the target's base path, any other relative link becomes the
+//   file on GitHub at the release tag.
 // - The release version, from release-please's manifest. At a release tag it
 //   is that tag's version (the deploy workflow checks this).
 // - The app's favicons, from the SPA's public/ directory.
@@ -15,6 +21,23 @@ import { dirname, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = "https://github.com/drzero42/nexorious";
+
+/**
+ * The two builds of the site: the base path each serves its pages under, and
+ * its Astro source directory. The help build has its own, src-help/, with its
+ * own index page and no front page or /get.
+ */
+export const targets = {
+  site: { base: "/", srcDir: "src" },
+  help: { base: "/help/", srcDir: "src-help" },
+};
+
+/** The build target NEXORIOUS_SITE names, "site" when it is unset. */
+export function currentTarget(env = process.env) {
+  const name = env.NEXORIOUS_SITE || "site";
+  if (!(name in targets)) throw new Error(`unknown NEXORIOUS_SITE ${JSON.stringify(name)}`);
+  return name;
+}
 
 /** The docs/ files the site publishes, and the page each becomes. */
 export const publishedDocs = {
@@ -29,9 +52,10 @@ export const publishedDocs = {
  *
  * @param {string} target
  * @param {string} tag the release tag that links to other repository files point at
+ * @param {string} base the base path the pages are served under, ending in "/"
  * @returns {string}
  */
-export function rewriteLink(target, tag) {
+export function rewriteLink(target, tag, base = "/") {
   if (target.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) {
     return target;
   }
@@ -41,7 +65,7 @@ export function rewriteLink(target, tag) {
   const fromRoot = posix.normalize(posix.join("docs", path));
   const docName = fromRoot.startsWith("docs/") ? fromRoot.slice("docs/".length) : null;
   if (docName !== null && docName in publishedDocs) {
-    return `/${publishedDocs[docName]}/${hash}`;
+    return `${base}${publishedDocs[docName]}/${hash}`;
   }
   return `${repo}/blob/${tag}/${fromRoot}${hash}`;
 }
@@ -52,9 +76,10 @@ export function rewriteLink(target, tag) {
  *
  * @param {string} markdown
  * @param {string} tag
+ * @param {string} base
  * @returns {string}
  */
-export function toPage(markdown, tag) {
+export function toPage(markdown, tag, base = "/") {
   const lines = markdown.split("\n");
   const h1 = lines.findIndex((line) => line.startsWith("# "));
   if (h1 === -1) throw new Error("no H1 to take the title from");
@@ -70,7 +95,7 @@ export function toPage(markdown, tag) {
       return line;
     }
     if (fence !== null) return line;
-    return line.replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${rewriteLink(target, tag)})`);
+    return line.replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${rewriteLink(target, tag, base)})`);
   });
 
   return `---\ntitle: ${JSON.stringify(title)}\n---\n${rewritten.join("\n").replace(/^\n+/, "\n")}`;
@@ -91,11 +116,12 @@ function main() {
 
   const version = releaseVersion(readFileSync(`${root}.github/.release-please-manifest.json`, "utf8"));
   const tag = `v${version}`;
+  const { base, srcDir } = targets[currentTarget()];
 
   for (const [file, slug] of Object.entries(publishedDocs)) {
-    const out = `${site}src/content/docs/${slug}.md`;
+    const out = `${site}${srcDir}/content/docs/${slug}.md`;
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, toPage(readFileSync(`${root}docs/${file}`, "utf8"), tag));
+    writeFileSync(out, toPage(readFileSync(`${root}docs/${file}`, "utf8"), tag, base));
   }
 
   mkdirSync(`${site}src/generated`, { recursive: true });

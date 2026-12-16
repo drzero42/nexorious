@@ -268,7 +268,7 @@ The helper doesn't run in private windows. To connect a second account on the sa
 
 ### What it sees and keeps
 
-The helper reads only the store's sign-in, only during a Handoff you allowed, and only in the tab it opened, and it hands it to nothing but the paired Nexorious page that asked. It keeps only your list of Pairings, never a sign-in; the full details are in its [privacy policy](https://github.com/drzero42/nexorious/blob/main/docs/browser-helper-privacy.md).
+The helper reads only the store's sign-in, only during a Handoff you allowed, and only in the tab it opened, and it hands it to nothing but the paired Nexorious page that asked. It keeps only your list of Pairings, never a sign-in; the full details are in its [privacy policy](browser-helper-privacy.md).
 
 ## Importing and exporting
 
