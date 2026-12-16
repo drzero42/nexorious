@@ -2,6 +2,14 @@
 
 ## 0.113.0 (2026-12-16)
 
+### Summary
+
+* Connect Steam with your profile address or custom URL name; you no longer have to look up your SteamID64. Existing Steam connections are untouched.
+* Nexorious can be installed as an app on phones (Add to Home Screen), with its own icon and a title bar that follows the theme. The user guide's "Installing it on your phone" has the steps.
+* The Browser helper's install links on the connection cards now go to its listings on addons.mozilla.org and the Chrome Web Store.
+* Nexorious now has a public site at https://nexorious.org, with install instructions for every method and the user and admin guides.
+* Small fixes: the migrate and setup pages colour the browser's title bar like the app.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
