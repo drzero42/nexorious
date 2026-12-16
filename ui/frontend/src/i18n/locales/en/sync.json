@@ -476,6 +476,6 @@
     "signedIn": "I have signed in",
     "busy": "The Browser helper is already getting a sign-in. Finish or cancel that one first.",
     "failed": "The Browser helper could not get the sign-in. Try again or paste it by hand.",
-    "install": "Or install the Browser helper (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) and click its button on this page to pair it."
+    "install": "Or install the <guide>Browser helper</guide> (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) and click its button on this page to pair it."
   }
 }

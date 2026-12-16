@@ -198,6 +198,10 @@ describe('HumbleConnectionCard with the Browser helper', () => {
       'https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/',
     );
     expect(screen.getByRole('link', { name: /Chrome/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browser helper' })).toHaveAttribute(
+      'href',
+      '/help/user-guide#browser-helper',
+    );
   });
 
   it('drops the install line once a helper has announced itself', async () => {

@@ -489,6 +489,6 @@
     "signedIn": "Ya he iniciado sesión",
     "busy": "El asistente de navegador ya está obteniendo un inicio de sesión. Termina o cancela ese primero.",
     "failed": "El asistente de navegador no pudo obtener el inicio de sesión. Inténtalo de nuevo o pégalo a mano.",
-    "install": "O instala el asistente de navegador (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) y haz clic en su botón en esta página para emparejarlo."
+    "install": "O instala el <guide>asistente de navegador</guide> (<firefox>Firefox</firefox> · <chrome>Chrome</chrome>) y haz clic en su botón en esta página para emparejarlo."
   }
 }
