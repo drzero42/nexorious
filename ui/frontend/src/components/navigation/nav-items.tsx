@@ -19,6 +19,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { NavItem, NavSection } from './types';
 import { usePendingReviewCount } from '@/hooks/use-jobs';
+import { helpLinks } from '@/lib/help-links';
 import { useImportSources, useSmellSummary } from '@/hooks';
 
 export function useNavItems() {
@@ -89,7 +90,8 @@ export function useNavItems() {
       badge: importReviewCount,
     },
     {
-      href: '/help/user-guide',
+      href: helpLinks.userGuide,
+      fullPage: true,
       label: t('nav.help'),
       icon: <HelpCircle className="h-4 w-4" />,
     },
@@ -125,7 +127,8 @@ export function useNavItems() {
         icon: <DatabaseBackup className="h-4 w-4" />,
       },
       {
-        href: '/help/admin-guide',
+        href: helpLinks.adminGuide,
+        fullPage: true,
         label: t('nav.adminGuide'),
         icon: <BookOpen className="h-4 w-4" />,
       },

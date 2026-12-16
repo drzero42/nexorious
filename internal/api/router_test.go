@@ -807,3 +807,51 @@ func TestRemovedEndpointsAreNotRegistered(t *testing.T) {
 		}
 	}
 }
+
+// The help an install serves is there without a session in every state, so
+// the migration, setup and database-error pages can link to it (ADR 0016).
+// Whether or not docs/dist holds a build, the help handler answers (a page or
+// its 404), never a gate: its policy is the help's own.
+func TestHelp_BypassesEveryGate(t *testing.T) {
+	states := []struct {
+		name     string
+		migrator func() *migrate.Migrator
+		restore  bool
+	}{
+		{name: "ready", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateReady) }},
+		{name: "db_unavailable", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateDBUnavailable) }},
+		{name: "restore_failed", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateRestoreFailed) }},
+		{name: "db_version_unsupported", migrator: func() *migrate.Migrator {
+			return migrate.NewMigratorForTest(migrate.AppStateDBVersionUnsupported)
+		}},
+		{name: "needs_migration", migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateNeedsMigration) }},
+		{name: "needs_setup", migrator: func() *migrate.Migrator {
+			m := migrate.NewMigratorForTest(migrate.AppStateReady)
+			m.SetNeedsSetup(true)
+			return m
+		}},
+		{name: "restore_in_progress", restore: true, migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateReady) }},
+	}
+	paths := []string{"/help", "/help/", "/help/user-guide/", "/help/admin-guide/", "/help/privacy/browser-helper/", "/help/user-guide"}
+
+	for _, st := range states {
+		t.Run(st.name, func(t *testing.T) {
+			if st.restore {
+				maint.SetMaintenanceMode(true)
+				t.Cleanup(func() { maint.SetMaintenanceMode(false) })
+			}
+			e := api.New(testEncrypter, testCfg(), st.migrator(), nil, "", nil, nil, "dev", "unknown", nil)
+			for _, path := range paths {
+				rec := httptest.NewRecorder()
+				e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+				if rec.Code == http.StatusFound || rec.Code == http.StatusServiceUnavailable || rec.Code == http.StatusUnauthorized {
+					t.Errorf("GET %s: status %d (Location %q), want the help", path, rec.Code, rec.Header().Get("Location"))
+					continue
+				}
+				if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "'wasm-unsafe-eval'") {
+					t.Errorf("GET %s: status %d with policy %q, want the help's", path, rec.Code, csp)
+				}
+			}
+		})
+	}
+}

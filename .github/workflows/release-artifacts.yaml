@@ -45,7 +45,9 @@ jobs:
         with:
           node-version: '26'
           cache: npm
-          cache-dependency-path: ui/frontend/package-lock.json
+          cache-dependency-path: |
+            ui/frontend/package-lock.json
+            site/package-lock.json
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -88,6 +90,12 @@ jobs:
 
       - name: Build frontend
         run: cd ui/frontend && npm ci && npm run build
+
+      # The help the binary serves at /help/ (docs/embed.go).
+      - name: Build help
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: cd site && npm ci && npm run build:help
 
       - name: Embed changelog
         run: cp CHANGELOG.md internal/changelog/data/CHANGELOG.md

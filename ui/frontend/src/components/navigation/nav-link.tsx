@@ -1,5 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { cn } from '@/lib/utils';
+import { helpLinkProps } from '@/lib/help-links';
 import { NavBadge } from '@/components/ui/nav-badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { NavItem } from './types';
@@ -44,6 +45,7 @@ export function NavLink({
   icon,
   badge,
   badgeHref,
+  fullPage = false,
   navHrefs,
   onNavigate,
   rail = false,
@@ -67,22 +69,15 @@ export function NavLink({
     onNavigate?.();
   };
 
-  const link = (
-    <Link
-      to={href}
-      onClick={handleClick}
-      // Exactly one item is current: ours, not the router's fuzzy match (the
-      // router only adds aria-current on an exact match, which is ours too).
-      activeOptions={{ exact: true, includeSearch: false }}
-      aria-current={isActive ? 'page' : undefined}
-      data-active={isActive || undefined}
-      className={cn(
-        'relative flex h-9 items-center justify-between gap-2 rounded-md px-3 text-sm text-sidebar-foreground transition-colors',
-        isActive ? 'bg-sidebar-accent font-medium' : 'hover:bg-sidebar-accent/70',
-        rail && 'md:max-lg:justify-center md:max-lg:px-0',
-        className,
-      )}
-    >
+  const linkClassName = cn(
+    'relative flex h-9 items-center justify-between gap-2 rounded-md px-3 text-sm text-sidebar-foreground transition-colors',
+    isActive ? 'bg-sidebar-accent font-medium' : 'hover:bg-sidebar-accent/70',
+    rail && 'md:max-lg:justify-center md:max-lg:px-0',
+    className,
+  );
+
+  const content = (
+    <>
       <span className="flex items-center gap-2.5">
         {icon}
         <span className={cn(rail && 'md:max-lg:sr-only')}>{label}</span>
@@ -110,6 +105,25 @@ export function NavLink({
           />
         )}
       </span>
+    </>
+  );
+
+  const link = fullPage ? (
+    <a href={href} {...helpLinkProps} onClick={handleClick} className={linkClassName}>
+      {content}
+    </a>
+  ) : (
+    <Link
+      to={href}
+      onClick={handleClick}
+      // Exactly one item is current: ours, not the router's fuzzy match (the
+      // router only adds aria-current on an exact match, which is ours too).
+      activeOptions={{ exact: true, includeSearch: false }}
+      aria-current={isActive ? 'page' : undefined}
+      data-active={isActive || undefined}
+      className={linkClassName}
+    >
+      {content}
     </Link>
   );
 

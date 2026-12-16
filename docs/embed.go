@@ -1,17 +1,19 @@
-// Package docs embeds the in-app Markdown guides so the running binary can
-// serve them at /api/docs/:slug. Only the user and admin guides are embedded;
-// the other docs here (reference docs, the Browser helper's privacy policy)
-// live in the repo for GitHub viewing but are intentionally not embedded or
-// served in-app.
+// Package docs embeds the help this install serves at /help/: the user and
+// admin guides and the Browser helper privacy policy, built from the Markdown
+// files here by the site (site/, NEXORIOUS_SITE=help) into dist/, so an
+// install's help always matches its version (ADR 0016).
+//
+// dist/ is gitignored and holds only a placeholder until make (or npm run
+// build:help in site/) fills it, so go build works in a fresh clone; /help/
+// then answers 404. A guide links to another published doc relatively (e.g.
+// browser-helper-privacy.md), which the site rewrites to its page, and to any
+// other repository file relatively too, which becomes the file on GitHub at
+// the release tag (site/scripts/sync-docs.mjs).
 package docs
 
 import "embed"
 
-// FS holds the two in-app guides. The SPA (ui/frontend/src/lib/doc-links.ts)
-// turns a relative link to any docs/*.md file into the in-app route
-// /help/<slug>, which 404s for a file not embedded here; only a relative link
-// outside docs/ becomes a GitHub source URL. So a guide links to the other
-// guide relatively, and to any other doc by its absolute GitHub URL.
+// FS holds the built help site below dist/.
 //
-//go:embed user-guide.md admin-guide.md
+//go:embed all:dist
 var FS embed.FS

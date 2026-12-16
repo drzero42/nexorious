@@ -10,13 +10,16 @@ nexorious
 *.out
 coverage.out
 storage/
-# docs/ is excluded from the build context, EXCEPT the files the Go binary
-# compiles and embeds: docs/embed.go (package docs) is imported by
-# internal/api/docs.go, and it //go:embeds the two in-app guides. Without these
-# exceptions the in-image `go build` fails with "no required module provides
-# package .../docs". The reference docs stay excluded — they are not
-# embedded.
+site/node_modules/
+site/dist/
+site/.astro/
+# docs/ is excluded from the build context, EXCEPT what the help build reads
+# (the guides and the privacy policy the site publishes) and what the Go
+# binary compiles: docs/embed.go (package docs), which embeds docs/dist/. That
+# comes from the image's own help build (the guides-build stage), never from
+# a local build, so docs/dist/ stays out. The reference docs stay excluded.
 docs/
 !docs/embed.go
 !docs/user-guide.md
 !docs/admin-guide.md
+!docs/browser-helper-privacy.md

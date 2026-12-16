@@ -1,8 +1,8 @@
 import { Loader2 } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { BROWSER_HELPER_STORE_URLS, type Handoff } from '@/lib/browser-helper';
+import { helpLinkProps, helpLinks } from '@/lib/help-links';
 import { helpMarkup } from './help-markup';
 
 interface HandoffControlsProps {
@@ -67,10 +67,9 @@ export function BrowserHelperInstallLine({ handoff }: { handoff: Handoff }) {
   const { anchor: firefox, icon } = helpMarkup(BROWSER_HELPER_STORE_URLS.firefox);
   const { anchor: chrome } = helpMarkup(BROWSER_HELPER_STORE_URLS.chrome);
   const guide = (
-    <Link
-      to="/help/$slug"
-      params={{ slug: 'user-guide' }}
-      hash="browser-helper"
+    <a
+      href={helpLinks.browserHelper}
+      {...helpLinkProps}
       className="text-primary underline underline-offset-4"
     />
   );

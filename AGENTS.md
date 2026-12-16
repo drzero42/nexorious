@@ -41,12 +41,13 @@ To run the app and check a change in it (start, ports, reset, login, Playwright)
 
 ### Build
 ```bash
-make             # frontend → go build
+make             # frontend → guides → go build
 make frontend    # builds React SPA into ui/frontend/dist/
+make guides      # builds the help served at /help/ into docs/dist/
 make build       # compiles the Go binary
 ```
 
-`ui/frontend/dist/` is gitignored and must be populated by `make frontend` before `go build`; the binary embeds it and the other UI dirs (`ui/ui.go`).
+`ui/frontend/dist/` and `docs/dist/` are gitignored and must be populated by `make frontend` and `make guides` before `go build`; the binary embeds them (`ui/ui.go`, `docs/embed.go`). Each holds a placeholder, so `go build` works without them.
 
 ### Initial Setup
 ```bash
@@ -104,8 +105,8 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
 - `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `extension/` — the Browser helper add-on for Firefox and Chrome (`extension/README.md`): plain JavaScript with JSDoc types and no bundler, so the files shipped are the source files; every source reaches the browser's API through `api` (`src/browser-api.js`), which tests replace with a fake.
-- `site/` — the public site, nexorious.org (Astro Starlight). It publishes the guides and the Browser helper privacy policy from their single source in `docs/` (`site/scripts/sync-docs.mjs`), so those files never carry front-matter.
-- `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).
+- `site/` — the public site, nexorious.org (Astro Starlight). It publishes the guides and the Browser helper privacy policy from their single source in `docs/` (`site/scripts/sync-docs.mjs`), so those files never carry front-matter, and builds them a second time (`NEXORIOUS_SITE=help`, pages in `site/src-help/`) as the help the binary embeds.
+- `docs/` — guides and reference docs. The guides and the Browser helper privacy policy are built by `site/` into `docs/dist/`, which the binary embeds and serves at `/help/` in every app state (`docs/embed.go`, ADR 0016); every app link into them comes from `ui/frontend/src/lib/help-links.ts` or a standalone page, and the site CI job fails on one that no longer resolves.
 
 ## Architecture
 
@@ -248,6 +249,6 @@ Release notes and labels, cutting a release, overrides, skipping a release, 1.0.
 - **`user_game_platforms.platform` / `.storefront` are FKs** to `platforms(name)` / `storefronts(name)` (`ON DELETE RESTRICT`). `platform` is NOT NULL; `storefront` is nullable (a row with no storefront is never matched by a `storefront = ?` filter). Tests inserting platform rows must use **seeded** names (e.g. platform `pc-windows`, storefront `steam`), not arbitrary strings like `pc`, or the insert fails with a foreign-key violation.
 - **bun raw scan struct tags** — when scanning raw SQL into a struct, bun maps columns by snake_casing the field name. If the column alias doesn't match exactly (e.g. `is_new_addition` → field `IsNewAdd` → bun expects `is_new_add`), the scan silently returns nil rows. Use explicit `bun:"column_name"` tags on all fields in raw-query result structs.
 - **MCP `jsonschema` struct tags** are bare description strings; the `description=…` form panics at `AddTool`.
-- **In-app doc links** — `ui/frontend/src/lib/doc-links.ts` turns a relative link to a `docs/*.md` sibling into an in-app `/help/:slug` route, but only the two guides are embedded (`docs/embed.go`). Linking a guide to any other doc means embedding it too, or the link 404s.
+- **Links in the guides** — a guide links to another published doc (the other guide, `browser-helper-privacy.md`) relatively; `site/scripts/sync-docs.mjs` rewrites it to its page on nexorious.org and under `/help/`. A relative link to any other repository file becomes that file on GitHub at the release tag.
 - **psql dev connection** — `psql nexorious` connects as you, the dev cluster's superuser. `psql "${DATABASE_URL/\/.s.PGSQL.5432/}"` connects as the unprivileged app role `nexorious_app`, as the server does: `DATABASE_URL` includes the full socket path, and this substitution strips the socket filename so psql gets just the directory as `host`.
 - **Helm `values.schema.json` must stay in sync** — `additionalProperties: false` on `nexorious` means a field added to `values.yaml` under `nexorious:` must be registered in `deploy/helm/values.schema.json`, or `helm lint --strict` fails. A field with a `fail` guard on its placeholder default also needs `--set nexorious.<field>=x` in the lint step of `.github/workflows/test.yaml`; removing the field means removing that flag too.

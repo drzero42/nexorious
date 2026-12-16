@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
@@ -10,6 +10,7 @@ import { useHealthStatus } from '@/hooks/use-health-status';
 import { useAdminHealthWarnings } from '@/hooks/use-admin-health-warnings';
 import { useAuth } from '@/providers';
 import { useJobEndedWatch } from '@/hooks';
+import { helpLinkProps, helpLinks } from '@/lib/help-links';
 import { JobType } from '@/types';
 
 export const Route = createFileRoute('/_authenticated')({
@@ -81,10 +82,9 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
                 components={{
                   ...bannerMarkup,
                   fix: (
-                    <Link
-                      to="/help/$slug"
-                      params={{ slug: 'admin-guide' }}
-                      hash="fixing-the-database-role-warning"
+                    <a
+                      href={helpLinks.databaseRoleWarning}
+                      {...helpLinkProps}
                       className="underline"
                     />
                   ),
@@ -105,10 +105,9 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
                 components={{
                   ...bannerMarkup,
                   fix: (
-                    <Link
-                      to="/help/$slug"
-                      params={{ slug: 'admin-guide' }}
-                      hash="postgresql-versions"
+                    <a
+                      href={helpLinks.postgresqlVersions}
+                      {...helpLinkProps}
                       className="underline"
                     />
                   ),

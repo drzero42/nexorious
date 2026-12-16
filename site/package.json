@@ -6,9 +6,11 @@
     "sync": "node scripts/sync-docs.mjs",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && astro build",
+    "build:help": "NEXORIOUS_SITE=help npm run build",
     "preview": "astro preview",
     "test": "node --test test/",
-    "test:dist": "node --test test-dist/"
+    "test:dist": "node --test test-dist/",
+    "test:help": "node --test test-help/"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.3",

@@ -8,6 +8,20 @@ RUN cd ui/frontend && npm ci
 COPY ui/frontend ./ui/frontend
 RUN cd ui/frontend && npm run build && touch dist/.gitkeep
 
+# ─── Stage 1b: build the help served at /help/ (docs/embed.go) ───────────────
+# The site reads the guides in docs/, the SPA's logo and favicons and the
+# release manifest, and writes docs/dist/.
+FROM docker.io/library/node:26-alpine AS guides-build
+WORKDIR /src
+COPY site/package.json site/package-lock.json ./site/
+RUN cd site && npm ci
+COPY site ./site
+COPY docs ./docs
+COPY ui/frontend/public ./ui/frontend/public
+COPY .github/.release-please-manifest.json ./.github/
+ENV ASTRO_TELEMETRY_DISABLED=1
+RUN cd site && npm run build:help
+
 # ─── Stage 2: build the Go binary ────────────────────────────────────────────
 FROM docker.io/library/golang:1.27-alpine AS go-build
 WORKDIR /src
@@ -16,6 +30,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=frontend-build /src/ui/frontend/dist ./ui/frontend/dist
+COPY --from=guides-build /src/docs/dist ./docs/dist
 ARG VERSION=dev
 ARG COMMIT=unknown
 RUN CGO_ENABLED=0 GOOS=linux \
