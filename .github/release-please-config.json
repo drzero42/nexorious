@@ -29,6 +29,7 @@
       "release-type": "node",
       "component": "browser-helper",
       "include-component-in-tag": true,
+      "make-latest": false,
       "changelog-type": "default",
       "changelog-path": "CHANGELOG.md",
       "initial-version": "0.1.0"

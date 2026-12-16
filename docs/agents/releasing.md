@@ -2,7 +2,7 @@
 
 Releases are produced by [release-please](https://github.com/googleapis/release-please) from the Conventional Commits on `main`.
 
-`main` has two release-please packages, each with its own release PR: Nexorious (the repository root, tags `vX.Y.Z`) and the Browser helper (`extension/`, tags `browser-helper-vX.Y.Z`). Nexorious's package excludes `extension/`, so a PR that changes only `extension/` bumps only the helper, and the `PR Labels` workflow gives it the `browser-helper` label, which keeps it out of Nexorious's release notes. The rest of this page is about Nexorious; the helper's release and its checklist are in [`extension/README.md`](../../extension/README.md#release).
+`main` has two release-please packages, each with its own release PR: Nexorious (the repository root, tags `vX.Y.Z`) and the Browser helper (`extension/`, tags `browser-helper-vX.Y.Z`). Nexorious's package excludes `extension/`, so a PR that changes only `extension/` bumps only the helper, and the `PR Labels` workflow gives it the `browser-helper` label, which keeps it out of Nexorious's release notes. A helper release is never marked the repository's latest release (`make-latest: false`): Nexorious's update check reads GitHub's latest release. The rest of this page is about Nexorious; the helper's release and its checklist are in [`extension/README.md`](../../extension/README.md#release).
 
 ## How a PR becomes a commit
 
