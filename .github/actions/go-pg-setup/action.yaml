@@ -128,7 +128,10 @@ runs:
         if [ -f "$TAR" ]; then
           docker load -i "$TAR"
         else
-          docker pull postgres:19-alpine
+          # From Google's Docker Hub cache: Docker Hub's anonymous pull limit
+          # (429) failed CI. Tagged with the name internal/testdb uses.
+          docker pull mirror.gcr.io/library/postgres:19-alpine
+          docker tag mirror.gcr.io/library/postgres:19-alpine postgres:19-alpine
           mkdir -p "$(dirname "$TAR")"
           docker save postgres:19-alpine -o "$TAR"
         fi
