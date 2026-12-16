@@ -226,6 +226,10 @@ describe('AmazonGamesConnectionCard with the Browser helper', () => {
       'href',
       'https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/',
     );
+    expect(screen.getByRole('link', { name: /Chrome/ })).toHaveAttribute(
+      'href',
+      'https://chromewebstore.google.com/detail/hpnmjelgjhlbkndcpiickgloidjmpfno',
+    );
   });
 
   it('drops the install line once a helper has announced itself', async () => {

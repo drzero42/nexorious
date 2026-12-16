@@ -230,7 +230,7 @@ It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG*
 
 ### Installing it
 
-The helper is on addons.mozilla.org for Firefox and in the Chrome Web Store for Chrome. While no helper is paired, each supported storefront's connection form links to both.
+The helper is on [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/) for Firefox and in the [Chrome Web Store](https://chromewebstore.google.com/detail/hpnmjelgjhlbkndcpiickgloidjmpfno) for Chrome. While no helper is paired, each supported storefront's connection form links to both.
 
 ### Pairing it with your Nexorious
 
