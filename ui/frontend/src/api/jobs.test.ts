@@ -141,6 +141,42 @@ describe('jobsApi', () => {
   });
 });
 
+describe('transformJobItem library entry mapping', () => {
+  const baseItem = {
+    id: 'item-1',
+    job_id: 'job-1',
+    item_key: 'k',
+    source_title: 'Test',
+    status: 'completed',
+    error_message: null,
+    error_code: null,
+    error_params: null,
+    created_at: '2026-05-26T00:00:00Z',
+    processed_at: null,
+    external_game_id: null,
+  };
+
+  it('reads the library entry the endpoint resolved for the item', () => {
+    const item = transformJobItem({
+      ...baseItem,
+      library_entry_id: 'ug-9',
+      library_entry_title: 'Hades II',
+    });
+    expect(item.libraryEntryId).toBe('ug-9');
+    expect(item.libraryEntryTitle).toBe('Hades II');
+  });
+
+  it('leaves both unset when the item has no library entry', () => {
+    const item = transformJobItem({
+      ...baseItem,
+      library_entry_id: null,
+      library_entry_title: null,
+    });
+    expect(item.libraryEntryId).toBeNull();
+    expect(item.libraryEntryTitle).toBeNull();
+  });
+});
+
 describe('transformJobItem external_game_id mapping', () => {
   it.each([
     ['non-null', 'item-1', 'pending_review', 'eg-123', 'eg-123'],
@@ -157,9 +193,8 @@ describe('transformJobItem external_game_id mapping', () => {
         error_message: null,
         error_code: null,
         error_params: null,
-        result_game_title: null,
-        result_igdb_id: null,
-        result_user_game_id: null,
+        library_entry_id: null,
+        library_entry_title: null,
         created_at: '2026-05-26T00:00:00Z',
         processed_at: null,
         external_game_id: externalGameId,
