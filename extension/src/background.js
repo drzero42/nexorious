@@ -171,7 +171,9 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case PAIRING_REQUESTED:
     case PAIRING_DENIED:
     case PAIRING_CHECK: {
-      if (!senderIsPopup(sender) || typeof origin !== "string" || pairingOrigin(origin) !== origin) return false;
+      if (!senderIsPopup(sender) || typeof origin !== "string" || pairingOrigin(origin) !== origin || !pairingAllowed(origin)) {
+        return false;
+      }
       answerPairingRequest(type, origin).then(sendResponse, () => sendResponse(null));
       return true;
     }

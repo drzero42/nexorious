@@ -40,6 +40,7 @@ async function render(page) {
   pageElement("other").hidden = paired || Boolean(page?.isNexorious);
   pageElement("pair-denied").hidden = true;
   pageElement("pair-failed").hidden = true;
+  pageElement("pair-refused").hidden = true;
 }
 
 /** @param {Page | null} page */
@@ -57,6 +58,10 @@ function listen(page) {
 
   pageElement("pair-button").addEventListener("click", () => {
     if (!page) return;
+    if (!pairingAllowed(page.origin)) {
+      pageElement("pair-refused").hidden = false;
+      return;
+    }
     requestPairing(page.origin, prompts ? () => window.close() : undefined)
       .then(async (granted) => {
         if (!granted) {

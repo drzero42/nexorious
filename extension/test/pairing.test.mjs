@@ -23,6 +23,56 @@ test("a typed URL pairs its origin, and only an http or https URL is accepted", 
   assert.equal(origin(""), null);
 });
 
+test("an https origin may be paired on any host, an http origin only on a local or private address", () => {
+  const evaluate = loadPairing();
+  /** @param {string} origin */
+  const allowed = (origin) => evaluate(`pairingAllowed(${JSON.stringify(origin)})`);
+
+  for (const origin of [
+    "https://games.example.com",
+    "https://203.0.113.7:8443",
+    "http://localhost:8000",
+    "http://nexorious.localhost",
+    "http://127.0.0.1:8000",
+    "http://127.200.3.4",
+    "http://10.0.0.1",
+    "http://10.255.255.255",
+    "http://172.16.0.1",
+    "http://172.31.255.254",
+    "http://192.168.1.10:8000",
+    "http://169.254.10.20",
+    "http://[::1]:8000",
+    "http://[fc00::1]",
+    "http://[fd12:3456::1]",
+    "http://[fe80::1]",
+    "http://[febf::1]",
+    "http://nas.local",
+    "http://nas.home.arpa:8000",
+    "http://nexorious.corp.internal",
+  ]) {
+    assert.equal(allowed(origin), true, origin);
+  }
+
+  for (const origin of [
+    "http://203.0.113.7",
+    "http://games.example.com",
+    "http://172.15.0.1",
+    "http://172.32.0.1",
+    "http://192.169.0.1",
+    "http://0.0.0.0",
+    "http://[::]",
+    "http://[::ffff:7f00:1]",
+    "http://[fec0::1]",
+    "http://[2001:db8::1]",
+    "http://local",
+    "http://notlocal",
+    "http://localhost.example.com",
+    "http://evil-home.arpa",
+  ]) {
+    assert.equal(allowed(origin), false, origin);
+  }
+});
+
 /**
  * @param {(expression: string) => unknown} evaluate
  * @param {string} origin
@@ -99,4 +149,23 @@ test("when the user declines the permission prompt, nothing is paired or registe
   assert.equal(await evaluate('requestAndPair("https://games.example.com")'), false);
   assert.deepEqual(await storedPairings(evaluate), []);
   assert.equal(browser.scripting.registered.size, 0);
+});
+
+test("an http origin on a public address is refused before the browser asks for its host permission", async () => {
+  const browser = createFakeBrowser();
+  /** @type {unknown[]} */
+  const toBackground = [];
+  browser.runtime.answerMessage = (message) => toBackground.push(message);
+  const evaluate = loadPairing(browser);
+
+  for (const request of ["requestAndPair", "requestPairing"]) {
+    await assert.rejects(
+      Promise.resolve(evaluate(`${request}("http://games.example.com:8000")`)),
+      /may not be paired/,
+      request,
+    );
+  }
+  assert.deepEqual(browser.permissions.requested, []);
+  assert.deepEqual(toBackground, [], "the popup's request does not reach the background");
+  assert.deepEqual(await storedPairings(evaluate), []);
 });
