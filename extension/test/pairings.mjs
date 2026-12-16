@@ -13,7 +13,7 @@ export async function storedPairings(evaluate) {
 }
 
 /**
- * Pairs an origin the way the popup and the options page do: the user grants
+ * Pairs an origin the way the options page does: the user grants
  * the host permission, then the origin is paired.
  *
  * @param {(expression: string) => unknown} evaluate

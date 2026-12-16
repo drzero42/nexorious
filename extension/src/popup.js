@@ -46,7 +46,7 @@ async function render(page) {
 function listen(page) {
   pageElement("pair-button").addEventListener("click", () => {
     if (!page) return;
-    requestAndPair(page.origin)
+    requestPairing(page.origin)
       .then(async (granted) => {
         if (!granted) {
           pageElement("pair-denied").hidden = false;
