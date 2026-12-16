@@ -1,6 +1,6 @@
 # Nexorious Browser helper: privacy policy
 
-This policy covers the Nexorious Browser helper, the add-on for Firefox and Chrome that hands a
+This policy covers the Nexorious Browser helper for Firefox and Chrome, which hands a
 storefront sign-in from your browser to your own Nexorious. It does not cover Nexorious itself,
 which you or your admin run.
 
@@ -24,7 +24,7 @@ issue there.
 A **Handoff** starts when a Nexorious page you paired asks for a storefront's sign-in. The helper
 first asks you in its own window, which names the storefront and the address of the Nexorious that
 asks. Only if you choose **Allow** does it open the storefront in a new tab and wait for you to
-sign in there. It then reads, from that tab only:
+sign in there. It then reads, from that tab and its cookies only:
 
 | Storefront | What the helper reads |
 |---|---|
@@ -64,16 +64,16 @@ The page also learns which storefronts the helper supports, and how a Handoff is
 goes to the publisher or to anyone else.
 
 The helper pairs a Nexorious at an `http://` address only when it is on your own machine or
-network: `localhost`, a private IP address, or a name ending in `.local`, `.home.arpa` or
-`.internal`. Anywhere else it requires `https://`, so a sign-in never crosses the internet
-unencrypted. `https://` is recommended everywhere.
+network: `localhost`, a private IP address, or a name ending in `.localhost`, `.local`,
+`.home.arpa` or `.internal`. Anywhere else it requires `https://`, so a sign-in never crosses
+the internet unencrypted. `https://` is recommended everywhere.
 
 ## How long it keeps data, and how to remove it
 
 - A sign-in is never kept: it lives in the helper's memory only until the Handoff ends.
 - A Pairing is kept until you remove it: choose **Unpair** in the toolbar popup on that Nexorious,
   or **Remove** on the helper's settings page. Removing a Pairing also gives back the browser
-  permission for that address.
+  permission for its host, once no other Pairing uses that host (on another port).
 - A storefront's site permission, granted at its first Handoff, stays until you remove it in the
   browser's add-on settings.
 - Uninstalling the helper removes its Pairings and permissions.
@@ -88,7 +88,7 @@ unencrypted. `https://` is recommended everywhere.
 | `cookies` | both | To read the Humble Bundle and PlayStation sign-in cookies, and to notice when you have signed in. |
 | `storage` | both | To keep your Pairings. |
 | `webRequest`, `webRequestBlocking`, `webRequestFilterResponse` | Firefox | To read Epic's sign-in page as it loads, only in the Handoff's own tab, passing it through unchanged. Firefox shows that page in a viewer the helper cannot read otherwise. |
-| Optional access to `http://*/*` and `https://*/*` | both | Your Nexorious can live at any address, so the add-on listing shows the widest range. The helper never asks for it all: it asks for the one address you pair, and for each storefront's site the first time you do a Handoff for it (`*.humblebundle.com`, `ca.account.sony.com`, `www.epicgames.com`, `embed.gog.com`, `www.amazon.com`). |
+| Optional access to `http://*/*` and `https://*/*` | both | Your Nexorious can live at any address, so the store listing shows the widest range. The helper never asks for it all: it asks for the host of each Nexorious you pair, and for each storefront's site the first time you do a Handoff for it (`*.humblebundle.com`, `ca.account.sony.com`, `www.epicgames.com`, `embed.gog.com`, `www.amazon.com`). |
 
 The helper does not run in private windows.
 

@@ -224,7 +224,7 @@ Store sessions don't last forever. When a storefront's credentials stop working,
 
 ## Browser helper
 
-The Browser helper is an add-on for Firefox and Chrome that connects a storefront for you: instead of copying a token, code or address from the store into Nexorious, you sign in at the store in a tab the helper opens, and it hands the sign-in to Nexorious. Each time it does this is a **Handoff**.
+You install the Browser helper in Firefox or Chrome, and it connects a storefront for you: instead of copying a token, code or address from the store into Nexorious, you sign in at the store in a tab the helper opens, and it hands the sign-in to Nexorious. Each time it does this is a **Handoff**.
 
 It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG** and **Amazon Games**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
 
@@ -242,7 +242,7 @@ The helper only answers a Nexorious you have paired it with:
 
 If the toolbar button cannot pair your Nexorious, open the helper's settings (**Pair by address or manage Pairings** in the same popup) and type its address under **Pair by address**. The settings page also lists your Pairings: **Remove** ends one, and **Unpair** in the popup does the same for the Nexorious you are on.
 
-A Nexorious at an `https://` address can always be paired. One at an `http://` address can be paired only on your own machine or network (`localhost`, a private IP address, or a name ending in `.local`, `.home.arpa` or `.internal`), because anywhere else the sign-in would cross the internet unencrypted.
+A Nexorious at an `https://` address can always be paired. One at an `http://` address can be paired only on your own machine or network (`localhost`, a private IP address, or a name ending in `.localhost`, `.local`, `.home.arpa` or `.internal`), because anywhere else the sign-in would cross the internet unencrypted.
 
 ### Connecting a storefront with it
 
