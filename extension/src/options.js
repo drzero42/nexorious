@@ -40,6 +40,10 @@ pageElement("pair-form").addEventListener("submit", (event) => {
     showPairError("invalidUrl");
     return;
   }
+  if (!pairingAllowed(origin)) {
+    showPairError("pairRefusedHttp");
+    return;
+  }
   requestAndPair(origin)
     .then((granted) => {
       if (!granted) {

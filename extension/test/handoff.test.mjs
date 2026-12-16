@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { createFakeBrowser, settle } from "./fake-browser.mjs";
 import { loadScripts } from "./load-scripts.mjs";
-import { grantAndPair } from "./pairings.mjs";
+import { grantAndPair, storedPairings } from "./pairings.mjs";
 
 const NEXORIOUS = "http://nas.home.arpa:8000";
 const STORE_HOSTS = ["https://store.example/*"];
@@ -357,6 +357,23 @@ test("a request from a tab whose origin is no longer paired is answered not-pair
 
   assert.deepEqual(results(received), [{ type: "result", error: "not-paired" }]);
   assert.deepEqual(browser.windows.list, []);
+});
+
+test("a request from an http Pairing on a public address, stored before the rule, is answered not-paired", async () => {
+  const { browser, evaluate } = await setUp();
+  const publicOrigin = "http://games.example.com:8000";
+  // A Pairing the helper stored before it refused http on a public address.
+  await browser.storage.local.set({ pairings: [NEXORIOUS, publicOrigin] });
+  browser.tabs.list.push({ id: 2, url: `${publicOrigin}/sync`, windowId: 7 });
+
+  const { received } = await requestHandoff(browser, { tabId: 2, url: `${publicOrigin}/sync` });
+
+  assert.deepEqual(results(received), [{ type: "result", error: "not-paired" }]);
+  assert.deepEqual(browser.windows.list, []);
+  assert.equal(await evaluate(`isPaired(${JSON.stringify(publicOrigin)})`), false);
+  assert.deepEqual(await storedPairings(evaluate), [NEXORIOUS, publicOrigin], "the options page still lists it");
+  await evaluate(`unpairOrigin(${JSON.stringify(publicOrigin)})`);
+  assert.deepEqual(await storedPairings(evaluate), [NEXORIOUS], "and can remove it");
 });
 
 test("a request from a frame, another extension or another port on the host is not run", async () => {

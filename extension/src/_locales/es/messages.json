@@ -14,6 +14,9 @@
   "pairDenied": {
     "message": "El navegador no permitió que el asistente use este Nexorious, así que no está emparejado."
   },
+  "pairRefusedHttp": {
+    "message": "El asistente solo empareja una dirección http:// en tu propia red: localhost, una dirección IP privada o un nombre que termine en .local, .home.arpa o .internal. En otro caso, los inicios de sesión cruzarían internet sin cifrar. Usa en su lugar la dirección https:// de tu Nexorious."
+  },
   "pairFailed": {
     "message": "No se pudo emparejar. Inténtalo de nuevo."
   },

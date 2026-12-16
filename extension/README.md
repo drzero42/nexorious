@@ -52,7 +52,17 @@ allow the browser's permission prompt. The helper recognises Nexorious by
 `<meta name="application-name" content="Nexorious">` in the page. The options page lists the
 Pairings, removes them, and pairs a typed `http://` or `https://` address.
 
-A Pairing is an exact origin (scheme, host and port).
+A Pairing is an exact origin (scheme, host and port). An `https://` origin may be paired on any
+host; an `http://` origin only when its host, as typed and never resolved, is local or private:
+
+- `localhost`, or a name ending in `.localhost`;
+- an IPv4 address in 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 or 169.254.0.0/16;
+- the IPv6 address `::1`, or one in fc00::/7 or fe80::/10;
+- a name ending in `.local`, `.home.arpa` or `.internal`.
+
+The popup and the options page refuse any other `http://` origin before the browser asks for
+permission, and the background refuses it too: a stored Pairing that fails the rule (one from an
+earlier version) answers no Handoff, but the options page still lists it so it can be removed.
 
 ## Run a Handoff
 

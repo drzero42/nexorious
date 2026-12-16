@@ -19,6 +19,10 @@
     "message": "The browser did not let the helper use this Nexorious, so it is not paired.",
     "description": "Shown when the user declines the browser's permission prompt while pairing."
   },
+  "pairRefusedHttp": {
+    "message": "The helper pairs an http:// address only on your own network: localhost, a private IP address, or a name ending in .local, .home.arpa or .internal. Elsewhere, sign-ins would cross the internet unencrypted. Use the https:// address of your Nexorious instead.",
+    "description": "Shown when the user tries to pair an http:// address that is not local or private."
+  },
   "pairFailed": {
     "message": "Pairing did not work. Try again.",
     "description": "Shown when pairing fails for another reason than a declined permission."

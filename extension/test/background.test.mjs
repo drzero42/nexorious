@@ -247,6 +247,25 @@ test("only the popup may ask the background to pair an origin", async () => {
   await assertNotPaired(browser, background);
 });
 
+test("the background refuses the popup's request for an http origin on a public address, though the host permission is held", async () => {
+  const browser = createFakeBrowser();
+  browser.permissions.granted.add("http://games.example.com/*");
+  const background = loadBackground(browser);
+
+  for (const type of ["pairing-requested", "pairing-check"]) {
+    const handled = browser.runtime.onMessage.dispatch(
+      { type, origin: "http://games.example.com:8000" },
+      { id: browser.runtime.id, url: browser.runtime.getURL("popup.html") },
+      () => {},
+    );
+    assert.deepEqual(handled, [false], type);
+  }
+  await settle();
+
+  assert.deepEqual(await browser.storage.session.get("pendingPairing"), {});
+  await assertNotPaired(browser, background);
+});
+
 test("the popup may close once the background holds its request, and the origin is still paired after the grant", async () => {
   const browser = browserAskingLater();
   const clock = createClock();

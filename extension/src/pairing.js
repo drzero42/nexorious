@@ -20,6 +20,47 @@ function pairingOrigin(text) {
   return url.protocol === "http:" || url.protocol === "https:" ? url.origin : null;
 }
 
+/** The name suffixes an http origin may be paired on, besides localhost. */
+const LOCAL_NAME_SUFFIXES = [".localhost", ".local", ".home.arpa", ".internal"];
+
+/**
+ * Whether an origin may be paired: https on any host, or http on a local or
+ * private address only, so a Pairing never sends a sign-in in the clear over
+ * the internet. The host is checked as URL gives it, never resolved.
+ *
+ * @param {string} origin
+ */
+function pairingAllowed(origin) {
+  const { protocol, hostname } = new URL(origin);
+  if (protocol === "https:") return true;
+  if (protocol !== "http:") return false;
+  if (hostname === "localhost" || LOCAL_NAME_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) return true;
+  if (hostname.startsWith("[")) return privateIPv6(hostname.slice(1, -1));
+  const octets = hostname.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
+  return octets !== undefined && privateIPv4(octets);
+}
+
+/**
+ * Whether an IPv4 address is loopback, private or link-local.
+ *
+ * @param {number[]} octets
+ */
+function privateIPv4([a, b]) {
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+}
+
+/**
+ * Whether an IPv6 address, as URL serializes it (lower case, shortest form),
+ * is loopback, unique local or link-local.
+ *
+ * @param {string} address
+ */
+function privateIPv6(address) {
+  if (address === "::1") return true;
+  const first = address.startsWith("::") ? 0 : parseInt(address.split(":")[0], 16);
+  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+}
+
 /**
  * The match pattern for an origin's host. A match pattern has no port, so it
  * covers every port on the host; the background checks the exact origin.
@@ -53,12 +94,24 @@ async function updatePairings(change) {
 }
 
 /**
- * Whether an origin is paired.
+ * Whether an origin is paired: stored, and allowed by pairingAllowed. A
+ * Pairing stored before the rule refused its origin stays in the list, so the
+ * user can remove it, but it is not paired.
  *
  * @param {string} origin
  */
 async function isPaired(origin) {
-  return (await loadPairings()).includes(origin);
+  return pairingAllowed(origin) && (await loadPairings()).includes(origin);
+}
+
+/**
+ * The error requestPairing and requestAndPair reject with for an origin that
+ * pairingAllowed refuses.
+ *
+ * @param {string} origin
+ */
+function refusedPairingError(origin) {
+  return new Error(`${origin} may not be paired: http is allowed only on a local or private address`);
 }
 
 /** The popup's messages to the background about a Pairing it asked for. */
@@ -73,6 +126,7 @@ const PAIRING_CHECK = "pairing-check";
  * then. Resolves to whether the user granted it, and rejects when the origin
  * is still not paired after a grant. Call it straight from the click handler:
  * it asks before any await, because Firefox drops the user gesture after one.
+ * It rejects, without asking, an origin that pairingAllowed refuses.
  * `whenAsked` runs once the background holds the request, from when on the
  * popup may close without losing the Pairing.
  *
@@ -81,6 +135,7 @@ const PAIRING_CHECK = "pairing-check";
  * @returns {Promise<boolean>}
  */
 function requestPairing(origin, whenAsked) {
+  if (!pairingAllowed(origin)) return Promise.reject(refusedPairingError(origin));
   const backgroundTold = api.runtime.sendMessage({ type: PAIRING_REQUESTED, origin });
   const userAnswer = api.permissions.request({ origins: [hostPattern(origin)] });
   if (whenAsked) backgroundTold.then(whenAsked, () => {});
@@ -101,12 +156,14 @@ function requestPairing(origin, whenAsked) {
  * origin when the user grants it; resolves to whether it did. For the options
  * page, which stays open while the browser asks; the popup uses
  * requestPairing. Call it straight from the submit handler: it asks before any
- * await, because Firefox drops the user gesture after one.
+ * await, because Firefox drops the user gesture after one. It rejects, without
+ * asking, an origin that pairingAllowed refuses.
  *
  * @param {string} origin
  * @returns {Promise<boolean>}
  */
 function requestAndPair(origin) {
+  if (!pairingAllowed(origin)) return Promise.reject(refusedPairingError(origin));
   return api.permissions.request({ origins: [hostPattern(origin)] }).then(async (granted) => {
     if (granted) await pairOrigin(origin);
     return granted;
