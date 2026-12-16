@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { BROWSER_HELPER_STORE_URLS, type Handoff } from '@/lib/browser-helper';
@@ -56,15 +57,26 @@ export function HandoffControls({ handoff, onStart, disabled }: HandoffControlsP
   );
 }
 
-/** The help line pointing to the Browser helper, shown while none has announced itself. */
+/**
+ * The help line pointing to the Browser helper's section of the user guide and
+ * its store listings, shown while none has announced itself.
+ */
 export function BrowserHelperInstallLine({ handoff }: { handoff: Handoff }) {
   const { t } = useTranslation('sync');
   if (handoff.helperPresent) return null;
   const { anchor: firefox, icon } = helpMarkup(BROWSER_HELPER_STORE_URLS.firefox);
   const { anchor: chrome } = helpMarkup(BROWSER_HELPER_STORE_URLS.chrome);
+  const guide = (
+    <Link
+      to="/help/$slug"
+      params={{ slug: 'user-guide' }}
+      hash="browser-helper"
+      className="text-primary underline underline-offset-4"
+    />
+  );
   return (
     <p>
-      <Trans t={t} i18nKey="browserHelper.install" components={{ firefox, chrome, icon }} />
+      <Trans t={t} i18nKey="browserHelper.install" components={{ guide, firefox, chrome, icon }} />
     </p>
   );
 }

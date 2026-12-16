@@ -49,11 +49,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
       children,
       to,
       params,
+      hash,
       ...props
     }: {
       children: React.ReactNode;
       to: string;
       params?: Record<string, string>;
+      hash?: string;
       [key: string]: unknown;
     }) => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -64,6 +66,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
           href = href.replace(`$${key}`, String(value));
         }
       }
+      if (hash) href += `#${hash}`;
       return React.createElement('a', { href, ...props }, children);
     },
   };
