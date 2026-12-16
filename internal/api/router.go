@@ -212,7 +212,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 				path := c.Request().URL.Path
 				if strings.HasPrefix(path, "/migrate") || path == migrateScriptPath || strings.HasPrefix(path, "/api/migrate") ||
 					path == "/health" || path == "/metrics" || path == "/static/app.css" ||
-					isBrandAsset(path) {
+					maint.IsBrandAsset(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -231,7 +231,7 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 				path := c.Request().URL.Path
 				if path == "/setup" || path == setupScriptPath || strings.HasPrefix(path, "/api/auth/setup") ||
 					path == "/health" || path == "/metrics" || strings.HasPrefix(path, "/api/migrate") ||
-					path == "/static/app.css" || isBrandAsset(path) {
+					path == "/static/app.css" || maint.IsBrandAsset(path) {
 					return next(c)
 				}
 				if strings.HasPrefix(path, "/api/") {
@@ -610,22 +610,6 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 	}
 	e.GET("/*", spaHandler(spaFS))
 }
-
-// brandAssets are the SPA's icons and web app manifest that the standalone
-// migrate and setup pages link, and that browsers fetch on their own (an
-// installed app's icon, the manifest), so they load while those gates hold.
-var brandAssets = map[string]bool{
-	"/logo.svg":              true,
-	"/favicon.svg":           true,
-	"/favicon.ico":           true,
-	"/apple-touch-icon.png":  true,
-	"/manifest.webmanifest":  true,
-	"/icon-192.png":          true,
-	"/icon-512.png":          true,
-	"/icon-maskable-512.png": true,
-}
-
-func isBrandAsset(path string) bool { return brandAssets[path] }
 
 // The paths the standalone pages load their scripts from.
 const (

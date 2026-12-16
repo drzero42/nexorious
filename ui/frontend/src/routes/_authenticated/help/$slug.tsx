@@ -55,7 +55,7 @@ function HelpDocPage() {
   const title = guideTitle(data);
   useDocumentTitleOverride(title ? t('help.pageTitleNamed', { title }) : undefined);
 
-  const back = navGuides.has(slug) ? undefined : <HelpBackButton />;
+  const backButton = navGuides.has(slug) ? undefined : <HelpBackButton />;
 
   if (isLoading) {
     return <DocSkeleton />;
@@ -69,6 +69,7 @@ function HelpDocPage() {
         : status === 404
           ? t('help.notFound')
           : t('help.loadFailed');
+    // Always a way back here, even on a guide: the page it failed to show is none.
     return (
       <div className="mx-auto max-w-5xl p-6">
         <PageHeader title={t('nav.help')} description={message} back={<HelpBackButton />} />
@@ -79,9 +80,9 @@ function HelpDocPage() {
   return (
     <div className="mx-auto max-w-5xl p-6">
       {title ? (
-        <PageHeader title={title} back={back} />
+        <PageHeader title={title} back={backButton} />
       ) : (
-        back && <PageHeader title={t('nav.help')} back={back} />
+        backButton && <PageHeader title={t('nav.help')} back={backButton} />
       )}
       <Suspense fallback={<DocSkeleton />}>
         <MarkdownDoc slug={slug} markdown={title ? guideBody(data) : (data ?? '')} />

@@ -133,3 +133,32 @@ describe('theme-init.js', () => {
     expect(meta.getAttribute('content')).toBe(sidebar);
   });
 });
+
+// The manifest and the SPA shell's initial meta are static too: both carry the
+// dark theme's sidebar colour, as the issue decided.
+describe('static theme colours', () => {
+  afterEach(() => {
+    document.getElementById('sidebar-rules')?.remove();
+    document.documentElement.className = '';
+  });
+
+  it('match the dark theme sidebar colour in globals.css', () => {
+    const style = document.createElement('style');
+    style.id = 'sidebar-rules';
+    style.textContent = sidebarRules();
+    document.head.appendChild(style);
+    document.documentElement.className = 'dark';
+    const dark = getComputedStyle(document.documentElement).getPropertyValue('--sidebar').trim();
+    expect(dark).toBe('#0c0a1c');
+
+    const frontend = path.resolve(__dirname, '../../..');
+    const manifest = JSON.parse(
+      readFileSync(path.join(frontend, 'public/manifest.webmanifest'), 'utf8'),
+    ) as { theme_color: string; background_color: string };
+    expect(manifest.theme_color).toBe(dark);
+    expect(manifest.background_color).toBe(dark);
+
+    const html = readFileSync(path.join(frontend, 'index.html'), 'utf8');
+    expect(html).toContain(`<meta name="theme-color" content="${dark}" />`);
+  });
+});
