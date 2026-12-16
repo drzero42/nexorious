@@ -46,6 +46,8 @@ export default defineConfig({
       defaultLocale: "root",
       locales: { root: { label: "English", lang: "en" } },
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/drzero42/nexorious" }],
+      // Outside src/, so both builds' source directories share it.
+      components: { Footer: "./components/Footer.astro" },
       customCss: [
         "@fontsource/geist-sans/400.css",
         "@fontsource/geist-sans/500.css",
