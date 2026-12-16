@@ -1,0 +1,49 @@
+/* The app's Night shelf colour tokens, copied from
+   ui/frontend/src/styles/globals.css; test/tokens.test.mjs keeps the values
+   equal. Starlight's default theme is dark, so night is :root and daylight
+   is data-theme="light". theme.css maps them onto Starlight's variables. */
+:root {
+  --background: #110e24;
+  --foreground: #f1eefc;
+  --card: #1a1633;
+  --popover: #241f44;
+  --primary: #c4b5fd;
+  --primary-foreground: #1a1040;
+  --muted: #241f44;
+  --muted-foreground: #a9a3c9;
+  --accent: #2a2450;
+  --border: #2f2a55;
+  --input: #6a63a3;
+  --ring: #c4b5fd;
+  --success: #5fd4a0;
+  --success-muted: #243142;
+  --warning: #ffa66b;
+  --warning-muted: #3a2a3b;
+  --info: #6cb6ff;
+  --info-muted: #252c50;
+  --destructive: #ff8a98;
+  --destructive-muted: #3a2641;
+}
+
+:root[data-theme='light'] {
+  --background: #f5f3fb;
+  --foreground: #1a1040;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #6d28d9;
+  --primary-foreground: #ffffff;
+  --muted: #ece8f7;
+  --muted-foreground: #5d5780;
+  --accent: #ece8f7;
+  --border: #e2ddf1;
+  --input: #8e87b3;
+  --ring: #6d28d9;
+  --success: #0f7a4f;
+  --success-muted: #e7f2ed;
+  --warning: #b04a0c;
+  --warning-muted: #f7ede7;
+  --info: #1d5fb8;
+  --info-muted: #e8eff8;
+  --destructive: #c0283f;
+  --destructive-muted: #f9eaec;
+}

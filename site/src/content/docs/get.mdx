@@ -1,0 +1,76 @@
+---
+title: Get Nexorious
+description: Install Nexorious with Docker Compose, native packages, Helm, NixOS or a single binary, and get nexctl and the Browser helper.
+---
+
+import { Code, LinkButton } from "@astrojs/starlight/components";
+import { tag, version } from "../../generated/release";
+
+export const release = `https://github.com/drzero42/nexorious/releases/tag/${tag}`;
+
+The latest release is **Nexorious {version}**. Every install method below runs the same server, a single binary with the web app built in, next to a PostgreSQL database you provide or the install method sets up. The admin guide covers each one in full.
+
+<LinkButton href={release} variant="secondary" icon="external">
+  Release notes and downloads for {tag}
+</LinkButton>
+
+## Run the server
+
+### Docker Compose
+
+The container image and a database, wired together. Fill in the secrets in `.env`, then start it:
+
+<Code lang="bash" code={`cd deploy/docker
+cp .env.example .env
+docker compose up -d`} />
+
+[Set it up with Docker Compose](/admin-guide/#docker-compose)
+
+### Debian, Ubuntu, RHEL, Fedora, Rocky
+
+Native `.deb` and `.rpm` packages from the release, for `amd64` and `arm64`, with a systemd service and a managed config file:
+
+<Code lang="bash" code={`sudo apt install ./nexorious_${version}_amd64.deb`} />
+
+[Install the native packages](/admin-guide/#native-packages-debianubuntu-rhelfedorarocky)
+
+### Kubernetes / Helm
+
+The chart, from the GitHub container registry:
+
+<Code lang="bash" code={`helm install nexorious oci://ghcr.io/drzero42/charts/nexorious --version ${version}`} />
+
+[Install it with Helm](/admin-guide/#kubernetes--helm)
+
+### NixOS
+
+A flake with a package, an overlay and a NixOS module, following the latest release:
+
+<Code lang="nix" code={`inputs.nexorious.url = "github:drzero42/nexorious/release";`} />
+
+[Set up the NixOS module](/admin-guide/#nixos)
+
+### Single binary
+
+For any other Linux: the server binary, built with `make` (or downloaded from the release), next to your own PostgreSQL. Set `DATABASE_URL` and `DB_ENCRYPTION_KEY`, then start it:
+
+<Code lang="bash" code={`./nexorious serve --migrate`} />
+
+[Run the single binary](/admin-guide/#single-binary)
+
+## Tools
+
+### nexctl
+
+The command-line client: everything in the web app, from the terminal. It is a separate download with each release (a binary, `.deb` and `.rpm`), and it is already inside the container image.
+
+[Using nexctl](/user-guide/#using-nexctl-the-command-line-client)
+
+### Browser helper
+
+An add-on for Firefox and Chrome that hands a storefront sign-in from your browser to your own Nexorious.
+
+- [Firefox, on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/)
+- [Chrome, in the Chrome Web Store](https://chromewebstore.google.com/detail/hpnmjelgjhlbkndcpiickgloidjmpfno)
+
+[About the Browser helper](/user-guide/#browser-helper) · [Privacy policy](/privacy/browser-helper/)
