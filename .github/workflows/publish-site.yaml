@@ -2,11 +2,12 @@
 name: Publish Site
 
 # Builds the public site, nexorious.org (site/ with the guides and the Browser
-# helper privacy policy from docs/), and deploys it to GitHub Pages. Whatever
-# started the run (any published release, a Browser helper one included, or a
-# manual run from any branch), it builds the highest v[0-9]* tag: never main
-# and never a browser-helper-v* tag, so the site shows the latest Nexorious
-# release.
+# helper privacy policy from docs/), and deploys it to GitHub Pages. On a
+# Nexorious release and on a manual run, it builds the highest v[0-9]* tag:
+# never main and never a browser-helper-v* tag, so the site shows the latest
+# Nexorious release. A Browser helper release is skipped: it would rebuild
+# the same tag, and the github-pages environment only deploys from main and
+# v* tags, so its run could not deploy anyway.
 #
 # Pages is set up in the repository settings (source: GitHub Actions, custom
 # domain nexorious.org). A tag older than the first release that contains
@@ -27,6 +28,9 @@ concurrency:
 jobs:
   build:
     name: Build
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
