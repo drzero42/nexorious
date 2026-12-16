@@ -23,6 +23,12 @@ concurrency:
 jobs:
   build:
     name: Build binaries and packages
+    # Nexorious tags are vX.Y.Z. A Browser helper release (browser-helper-vX.Y.Z)
+    # is published by publish-browser-helper.yaml; every other job here needs
+    # this one, so skipping it skips them all.
+    if: >-
+      github.event_name != 'release'
+      || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     permissions:
       contents: read

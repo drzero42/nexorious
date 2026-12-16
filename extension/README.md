@@ -106,3 +106,33 @@ npm run lint    # builds, then runs web-ext lint on the Firefox build; any error
 CI runs all three when a pull request changes `extension/`. `web-ext lint` is Firefox's linter and
 rejects a Chrome manifest by design, so `test/manifests.test.mjs` checks the Chrome manifest
 instead.
+
+## Release
+
+The helper is its own release-please package (`.github/release-please-config.json`): its commits
+go to a `chore(main): release browser-helper X.Y.Z` pull request, separate from Nexorious's, and
+never into Nexorious's release notes. Merging that pull request bumps `package.json`, writes
+`CHANGELOG.md` here and tags `browser-helper-vX.Y.Z`. The tag runs
+`.github/workflows/publish-browser-helper.yaml`, which submits the version to addons.mozilla.org
+and the Chrome Web Store; each store reviews it before users get it. The workflow's header lists
+the credentials it needs. To retry a failed submission, run the workflow by hand on the tag.
+
+### Before merging the release pull request
+
+Build the release pull request's branch (`npm run build`) and load it in Firefox and in Chrome
+([Load a build](#load-a-build)). In each browser, pair a Nexorious and run one Handoff per
+Storefront, each with a real account, and check that the Storefront connects in Nexorious:
+
+| Storefront | Firefox | Chrome |
+|---|---|---|
+| Humble Bundle | [ ] | [ ] |
+| PlayStation | [ ] | [ ] |
+| Epic Games Store | [ ] | [ ] |
+| GOG | [ ] | [ ] |
+| Amazon Games | [ ] | [ ] |
+
+One time only: the first time a PlayStation sign-in in Nexorious expires (about two months),
+reconnect it with a Handoff before signing in at Sony again. If Sony left the expired `npsso` in
+the browser, the helper hands it over and Nexorious refuses it (the known risk in #1913). Record in
+a comment on #1913 which happened, then remove this item; if the helper handed over the expired
+sign-in, also open an issue for it.

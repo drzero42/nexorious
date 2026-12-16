@@ -2,6 +2,8 @@
 
 Releases are produced by [release-please](https://github.com/googleapis/release-please) from the Conventional Commits on `main`.
 
+`main` has two release-please packages, each with its own release PR: Nexorious (the repository root, tags `vX.Y.Z`) and the Browser helper (`extension/`, tags `browser-helper-vX.Y.Z`). Nexorious's package excludes `extension/`, so a PR that changes only `extension/` bumps only the helper, and the `PR Labels` workflow gives it the `browser-helper` label, which keeps it out of Nexorious's release notes. A helper release is never marked the repository's latest release (`make-latest: false`): Nexorious's update check reads GitHub's latest release. The rest of this page is about Nexorious; the helper's release and its checklist are in [`extension/README.md`](../../extension/README.md#release).
+
 ## How a PR becomes a commit
 
 PRs are squash-merged with `squash_merge_commit_title=PR_TITLE` and `squash_merge_commit_message=BLANK`, so every commit on `main` is exactly `<PR title> (#N)` with no body, and the **PR title** is what release-please parses. The PR description never reaches the commit (#1208: Renovate's release-notes descriptions broke release-please's parser and silently dropped commits from the changelog); follow `(#N)` to the PR for context. The only way to give release-please more than the title is an override block in the PR description (see [Overrides](#overrides)). The `PR Commit Message` workflow parses whichever message release-please will use, and fails a PR whose title has no Conventional Commit type (unless an override block replaces it) or that has a `Release-As:` / `BREAKING CHANGE:` line outside an override block.
@@ -24,7 +26,7 @@ Each release also starts with a short **summary** written by hand when it is cut
 ## Cutting a release
 
 1. Wait until there is a `feat:` or `fix:` on `main` since the last release (otherwise release-please's Release PR will be empty).
-2. Find the open release PR, titled `chore: release main`, on the branch `release-please--branches--main` (opened by `release-please-action`).
+2. Find the open release PR, titled `chore(main): release X.Y.Z`, on the branch `release-please--branches--main` (opened by `release-please-action`).
 3. Review the proposed `CHANGELOG.md` diff (fix a misfiled entry by correcting the merged PR's label or title, then let release-please re-run), and the `Chart.yaml` / `docker-compose.yml` version bumps.
 4. Read every PR merged since the last release (listed in the release PR): its title and description, and the issues it closes, with their comments. The issues often carry what changes for an admin and why. While reading, check that every breaking change carries the `breaking` label: before 1.0 it is set by hand and can be forgotten.
 5. Draft the summary for someone running Nexorious from what you read. Each thing worth knowing gets a bullet of a line or two: new features worth trying, behaviour that changed, anything the admin has to do when upgrading. Refactoring, internal work and small fixes nobody will notice share one closing bullet with no details. Write it as a `### Summary` heading with `*` bullets.

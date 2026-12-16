@@ -37,6 +37,10 @@ sign in there. It then reads, from that tab and its cookies only:
 Once it has the sign-in, it closes the tab and the Handoff ends. Closing the tab or the helper's
 window, or choosing **Cancel** in Nexorious, ends it without a sign-in.
 
+In the stores' data categories, the sign-in is **Authentication information**, and the cookies,
+page bodies and page addresses the helper reads to find it are **Website content**. The helper
+declares both, in Firefox's add-on manifest and in the Chrome Web Store's privacy practices.
+
 ## What it handles on your device
 
 Besides the Handoff, the helper handles some data that never leaves your browser:
