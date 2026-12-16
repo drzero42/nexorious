@@ -7,6 +7,7 @@ import { ApiErrorException } from '@/api/client';
 import { i18n } from '@/i18n';
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { PageHeader } from '@/components/layout/page-header';
+import { HelpBackButton } from '@/components/docs/help-back-button';
 
 // Lazy-load the renderer so the heavy markdown stack (react-markdown + the
 // micromark/mdast/hast ecosystem) is code-split into its own chunk, fetched
@@ -19,6 +20,9 @@ export const Route = createFileRoute('/_authenticated/help/$slug')({
   head: () => ({ meta: [{ title: i18n.t('help.pageTitle', { ns: 'shell' }) }] }),
   component: HelpDocPage,
 });
+
+// The guides the navigation links; any other help page needs its own way back.
+const navGuides = new Set(['user-guide', 'admin-guide']);
 
 const titleHeading = /^# +(.+?)\s*#*\s*$/m;
 
@@ -51,6 +55,8 @@ function HelpDocPage() {
   const title = guideTitle(data);
   useDocumentTitleOverride(title ? t('help.pageTitleNamed', { title }) : undefined);
 
+  const backButton = navGuides.has(slug) ? undefined : <HelpBackButton />;
+
   if (isLoading) {
     return <DocSkeleton />;
   }
@@ -63,16 +69,21 @@ function HelpDocPage() {
         : status === 404
           ? t('help.notFound')
           : t('help.loadFailed');
+    // Always a way back here, even on a guide: the page it failed to show is none.
     return (
       <div className="mx-auto max-w-5xl p-6">
-        <PageHeader title={t('nav.help')} description={message} />
+        <PageHeader title={t('nav.help')} description={message} back={<HelpBackButton />} />
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      {title && <PageHeader title={title} />}
+      {title ? (
+        <PageHeader title={title} back={backButton} />
+      ) : (
+        backButton && <PageHeader title={t('nav.help')} back={backButton} />
+      )}
       <Suspense fallback={<DocSkeleton />}>
         <MarkdownDoc slug={slug} markdown={title ? guideBody(data) : (data ?? '')} />
       </Suspense>

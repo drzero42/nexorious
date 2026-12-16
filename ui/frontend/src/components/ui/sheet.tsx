@@ -53,6 +53,23 @@ const sheetVariants = cva(
   },
 );
 
+// An installed app on a phone with a notch or home indicator draws under them
+// (viewport-fit=cover). The sheet keeps its contents clear on the screen edges
+// it touches with a transparent border as wide as the inset: a border, not
+// padding, so it adds to whatever padding the caller sets, shows the sheet's
+// background, and the close button (positioned inside the border) clears it
+// too. Insets are 0 everywhere else, so nothing changes there.
+const safeAreaTop = 'border-t-[length:env(safe-area-inset-top)] border-t-transparent';
+const safeAreaBottom = 'border-b-[length:env(safe-area-inset-bottom)] border-b-transparent';
+const safeAreaLeft = 'border-l-[length:env(safe-area-inset-left)] border-l-transparent';
+const safeAreaRight = 'border-r-[length:env(safe-area-inset-right)] border-r-transparent';
+const sheetSafeArea = {
+  top: [safeAreaTop, safeAreaLeft, safeAreaRight],
+  bottom: [safeAreaBottom, safeAreaLeft, safeAreaRight],
+  left: [safeAreaTop, safeAreaBottom, safeAreaLeft],
+  right: [safeAreaTop, safeAreaBottom, safeAreaRight],
+};
+
 interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
@@ -64,7 +81,11 @@ const SheetContent = React.forwardRef<
 >(({ side = 'right', className, children, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
-    <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+    <SheetPrimitive.Content
+      ref={ref}
+      className={cn(sheetVariants({ side }), className, sheetSafeArea[side ?? 'right'])}
+      {...props}
+    >
       {children}
       <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />

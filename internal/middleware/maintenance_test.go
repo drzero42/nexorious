@@ -63,7 +63,7 @@ func TestMaintenanceMiddleware_AllowsExemptEndpoints(t *testing.T) {
 }
 
 func TestMaintenanceMiddleware_AllowsBrandIconAssets(t *testing.T) {
-	paths := []string{"/logo.svg", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"}
+	paths := []string{"/logo.svg", "/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			SetMaintenanceMode(true)

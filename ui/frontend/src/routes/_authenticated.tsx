@@ -61,7 +61,7 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
       <div className="flex h-dvh flex-col md:flex-row">
         <MobileNav />
         <Sidebar />
-        <div className="flex-1 flex flex-col md:ml-[72px] lg:ml-64 min-h-0 min-w-0">
+        <div className="flex-1 flex flex-col md:ml-[calc(72px+env(safe-area-inset-left))] lg:ml-[calc(16rem+env(safe-area-inset-left))] min-h-0 min-w-0">
           {health?.igdb_status === 'not_configured' && (
             <ShellBanner>
               <Trans t={t} i18nKey="banners.igdbNotConfigured" components={bannerMarkup} />
@@ -116,7 +116,9 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
               />
             </ShellBanner>
           )}
-          <main className="flex-1 p-6 overflow-auto min-h-0 min-w-0">{children ?? <Outlet />}</main>
+          <main className="flex-1 overflow-auto min-h-0 min-w-0 pt-6 pr-[calc(1.5rem+env(safe-area-inset-right))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1.5rem+env(safe-area-inset-left))] md:pl-6">
+            {children ?? <Outlet />}
+          </main>
         </div>
       </div>
     </RouteGuard>

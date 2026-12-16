@@ -8,6 +8,7 @@ import { DocumentTitle, DocumentTitleProvider } from '@/lib/document-title';
 import { takeRestoreOutcome } from '@/lib/server-restart';
 import { i18n } from '@/i18n';
 import { NotFoundPage } from '@/components/not-found/not-found-page';
+import { ThemeColor } from '@/components/theme/theme-color';
 import { AuthenticatedLayout } from './_authenticated';
 import '@fontsource/geist-sans/400.css';
 import '@fontsource/geist-sans/500.css';
@@ -54,6 +55,7 @@ function RootComponent() {
         enableSystem
         scriptProps={{ type: 'application/json' }}
       >
+        <ThemeColor />
         <AuthProvider>
           <DocumentTitleProvider>
             <DocumentTitle />

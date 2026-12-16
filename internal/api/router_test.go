@@ -201,13 +201,18 @@ func TestSetupGate_BypassesMigrateRoutes(t *testing.T) {
 }
 
 // brandIconPaths are referenced from the static migrate and setup HTML pages
-// (and auto-requested by browsers); they must pass through both Gate 2
-// (AppStateNeedsMigration) and Gate 3 (NeedsSetup) without redirecting.
+// (and auto-requested by browsers, the web app manifest among them); they must
+// pass through both Gate 2 (AppStateNeedsMigration) and Gate 3 (NeedsSetup)
+// and answer 200, not a redirect.
 var brandIconPaths = []string{
 	"/logo.svg",
 	"/favicon.svg",
 	"/favicon.ico",
 	"/apple-touch-icon.png",
+	"/manifest.webmanifest",
+	"/icon-192.png",
+	"/icon-512.png",
+	"/icon-maskable-512.png",
 }
 
 func TestMigrationGate_BypassesBrandIconAssets(t *testing.T) {
@@ -218,8 +223,9 @@ func TestMigrationGate_BypassesBrandIconAssets(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, req)
-			if loc := rec.Header().Get("Location"); loc == "/migrate" {
-				t.Errorf("brand asset %s should not redirect to /migrate", path)
+			if rec.Code != http.StatusOK {
+				t.Errorf("brand asset %s while migrating: status %d (Location %q), want 200",
+					path, rec.Code, rec.Header().Get("Location"))
 			}
 		})
 	}
@@ -234,8 +240,9 @@ func TestSetupGate_BypassesBrandIconAssets(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, req)
-			if loc := rec.Header().Get("Location"); loc == "/setup" {
-				t.Errorf("brand asset %s should not redirect to /setup", path)
+			if rec.Code != http.StatusOK {
+				t.Errorf("brand asset %s while setup is needed: status %d (Location %q), want 200",
+					path, rec.Code, rec.Header().Get("Location"))
 			}
 		})
 	}

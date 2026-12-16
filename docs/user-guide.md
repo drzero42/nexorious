@@ -37,6 +37,14 @@ Your username sits at the top, with links to your **Profile** and to log out.
 
 If you ever see a banner saying IGDB isn't configured or its credentials are invalid, search and metadata enrichment won't work until whoever runs the server fixes it — that's an admin task, covered in the Admin Guide.
 
+### Installing it on your phone
+
+Nexorious can be installed on a phone like an app, so it opens full screen from its own icon. On Android, open the browser menu and choose **Install app** (or **Add to Home screen**). On an iPhone or iPad, tap **Share** in Safari, then **Add to Home Screen**.
+
+On an iPhone or iPad, the installed app keeps its own sign-in, separate from Safari's, so it asks you to sign in once more after you install it.
+
+If your browser doesn't offer to install it, ask whoever runs the server: installing needs the server to be reached over HTTPS.
+
 ## Your account
 
 Open **Profile** from the user menu to manage your own account.
