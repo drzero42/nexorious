@@ -272,6 +272,18 @@ _Avoid_: match, recommendation
 
 ## Notifications
 
+**Channel**:
+A place a user's notifications are sent: a Shoutrrr channel or a Push channel. Which events reach it is decided by the user's subscriptions, the same for every channel.
+_Avoid_: target, destination
+
+**Shoutrrr channel**:
+A Channel given as a Shoutrrr URL the user typed, such as an ntfy, Gotify or Pushover address.
+_Avoid_: URL channel, service
+
+**Push channel**:
+A Channel that is one browser on one device, where a user turned on push notifications. It belongs to the last user who turned it on there, and ends when that user logs out in that browser.
+_Avoid_: browser channel, device, web push subscription
+
 **Blocked destinations**:
 The addresses the server refuses to connect to when sending a notification, set by the admin for the whole server: the server's own machine and link-local addresses (`local`, the default), those and private networks (`private`), or none (`none`).
 _Avoid_: destination policy, SSRF guard
