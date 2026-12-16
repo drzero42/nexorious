@@ -1,7 +1,8 @@
 // The helper's background: Firefox's event page and Chrome's service worker
 // both run this file after browser-api.js, protocol.js, pairing.js,
 // storefronts.js and handoff.js. It answers the content script and the
-// approval window, and tells open pages when their origin is unpaired.
+// approval window, finishes the Pairings the popup asks for, and tells open
+// pages when their origin is unpaired.
 
 /**
  * The origin of a sender that is the helper's content script in the top frame
@@ -154,8 +155,10 @@ function answerPairingRequest(type, origin) {
       return queuePairingStep(() => startPendingPairing(origin)).then(() => true);
     case PAIRING_DENIED:
       return queuePairingStep(() => denyPendingPairing(origin)).then(() => true);
-    default:
+    case PAIRING_CHECK:
       return queuePairingStep(checkPendingPairing).then(() => isPaired(origin));
+    default:
+      return Promise.resolve(null);
   }
 }
 

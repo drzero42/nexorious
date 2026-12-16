@@ -78,9 +78,9 @@ const PAIRING_CHECK = "pairing-check";
  * @returns {Promise<boolean>}
  */
 function requestPairing(origin) {
-  const told = api.runtime.sendMessage({ type: PAIRING_REQUESTED, origin });
-  const asked = api.permissions.request({ origins: [hostPattern(origin)] });
-  return Promise.all([told, asked]).then(async ([, granted]) => {
+  const backgroundTold = api.runtime.sendMessage({ type: PAIRING_REQUESTED, origin });
+  const userAnswer = api.permissions.request({ origins: [hostPattern(origin)] });
+  return Promise.all([backgroundTold, userAnswer]).then(async ([, granted]) => {
     if (!granted) {
       await api.runtime.sendMessage({ type: PAIRING_DENIED, origin });
       return false;
