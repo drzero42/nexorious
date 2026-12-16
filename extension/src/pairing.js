@@ -61,12 +61,47 @@ async function isPaired(origin) {
   return (await loadPairings()).includes(origin);
 }
 
+/** The popup's messages to the background about a Pairing it asked for. */
+const PAIRING_REQUESTED = "pairing-requested";
+const PAIRING_DENIED = "pairing-denied";
+const PAIRING_CHECK = "pairing-check";
+
+/**
+ * Asks the browser for host permission on an origin's host and has the
+ * background pair the origin once the user grants it, for the popup: Firefox
+ * closes the popup when the prompt takes focus, so the popup may be gone by
+ * then. Resolves to whether the user granted it, and rejects when the origin
+ * is still not paired after a grant. Call it straight from the click handler:
+ * it asks before any await, because Firefox drops the user gesture after one.
+ * `whenAsked` runs once the background holds the request, from when on the
+ * popup may close without losing the Pairing.
+ *
+ * @param {string} origin
+ * @param {() => unknown} [whenAsked]
+ * @returns {Promise<boolean>}
+ */
+function requestPairing(origin, whenAsked) {
+  const backgroundTold = api.runtime.sendMessage({ type: PAIRING_REQUESTED, origin });
+  const userAnswer = api.permissions.request({ origins: [hostPattern(origin)] });
+  if (whenAsked) backgroundTold.then(whenAsked, () => {});
+  return Promise.all([backgroundTold, userAnswer]).then(async ([, granted]) => {
+    if (!granted) {
+      await api.runtime.sendMessage({ type: PAIRING_DENIED, origin });
+      return false;
+    }
+    if ((await api.runtime.sendMessage({ type: PAIRING_CHECK, origin })) !== true) {
+      throw new Error(`${origin} is not paired`);
+    }
+    return true;
+  });
+}
+
 /**
  * Asks the browser for host permission on an origin's host and pairs the
- * origin when the user grants it; resolves to whether it did. Call it straight
- * from the click or submit handler: it asks before any await, because Firefox
- * drops the user gesture after one. Pairing finishes here, not on
- * permissions.onAdded, which Firefox does not fire.
+ * origin when the user grants it; resolves to whether it did. For the options
+ * page, which stays open while the browser asks; the popup uses
+ * requestPairing. Call it straight from the submit handler: it asks before any
+ * await, because Firefox drops the user gesture after one.
  *
  * @param {string} origin
  * @returns {Promise<boolean>}

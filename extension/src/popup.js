@@ -44,9 +44,20 @@ async function render(page) {
 
 /** @param {Page | null} page */
 function listen(page) {
+  // Whether the browser will prompt for the host permission, known before
+  // the click: the click handler asks before any await. When it prompts, the
+  // popup closes once the background holds the request, so it does not cover
+  // the prompt; the background finishes the Pairing.
+  let prompts = true;
+  if (page) {
+    api.permissions.contains({ origins: [hostPattern(page.origin)] }).then((held) => {
+      prompts = !held;
+    });
+  }
+
   pageElement("pair-button").addEventListener("click", () => {
     if (!page) return;
-    requestAndPair(page.origin)
+    requestPairing(page.origin, prompts ? () => window.close() : undefined)
       .then(async (granted) => {
         if (!granted) {
           pageElement("pair-denied").hidden = false;

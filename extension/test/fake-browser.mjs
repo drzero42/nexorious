@@ -31,6 +31,32 @@ export class FakeEvent {
   dispatch(...args) {
     return [...this.#listeners].map((listener) => listener(...args));
   }
+
+  removeAllListeners() {
+    this.#listeners.clear();
+  }
+}
+
+/**
+ * Stops the scripts loaded against a fake browser from hearing its events, as
+ * when the browser stops the background: every listener on every event is
+ * dropped, and the browser's state (storage, permissions, …) stays.
+ *
+ * @param {object} browser
+ */
+export function removeAllListeners(browser) {
+  const seen = new Set();
+  /** @param {unknown} value */
+  const visit = (value) => {
+    if (typeof value !== "object" || value === null || seen.has(value)) return;
+    seen.add(value);
+    if (value instanceof FakeEvent) {
+      value.removeAllListeners();
+      return;
+    }
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(browser);
 }
 
 /**
@@ -81,6 +107,20 @@ class FakeStorageArea {
     }
     setImmediate(() => this.#onChanged.dispatch(structuredClone(changes), this.#areaName));
   }
+
+  /** @param {string | string[]} keys */
+  async remove(keys) {
+    /** @type {Record<string, { oldValue?: unknown, newValue?: unknown }>} */
+    const changes = {};
+    for (const key of [keys].flat()) {
+      if (!this.#items.has(key)) continue;
+      changes[key] = { oldValue: this.#items.get(key) };
+      this.#items.delete(key);
+    }
+    if (Object.keys(changes).length > 0) {
+      setImmediate(() => this.#onChanged.dispatch(structuredClone(changes), this.#areaName));
+    }
+  }
 }
 
 /**
@@ -98,22 +138,56 @@ function matches(pattern, url) {
 /**
  * `permissions`: `granted` holds the host permissions the helper has,
  * `answer` is what the user says to the next `request`, and `requested`
- * records each `request` as it is called.
+ * records each `request` as it is called. With `answer` set to "later" a
+ * `request` waits in `waiting` until the test calls `answerWaiting`. A grant
+ * fires `onAdded`, unless `firesOnAdded` is false, as in Firefox.
  */
 class FakePermissions {
   /** @type {Set<string>} */
   granted = new Set();
+  /** @type {boolean | "later"} */
   answer = true;
+  firesOnAdded = true;
 
   /** @type {string[][]} each `request` call's origins */
   requested = [];
+  /** @type {{ origins: string[], resolve: (granted: boolean) => void }[]} the requests the user has not answered */
+  waiting = [];
+  /** @type {FakeEvent<[{ origins?: string[] }]>} */
+  onAdded = new FakeEvent();
 
   /** @param {{ origins?: string[] }} permissions */
-  async request({ origins = [] }) {
+  request({ origins = [] }) {
     this.requested.push([...origins]);
-    if (!this.answer) return false;
+    if (this.answer === "later") {
+      return new Promise((resolve) => this.waiting.push({ origins: [...origins], resolve }));
+    }
+    const granted = this.answer;
+    if (granted) this.#grant(origins);
+    return Promise.resolve(granted);
+  }
+
+  /**
+   * The user answers every waiting request. With `askerGone`, the page that
+   * asked has closed (as Firefox closes the popup when the prompt takes
+   * focus), so no request resolves: only the grant and `onAdded` remain.
+   *
+   * @param {boolean} granted
+   * @param {{ askerGone?: boolean }} [options]
+   */
+  answerWaiting(granted, { askerGone = false } = {}) {
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const { origins, resolve } of waiting) {
+      if (granted) this.#grant(origins);
+      if (!askerGone) resolve(granted);
+    }
+  }
+
+  /** @param {string[]} origins */
+  #grant(origins) {
     for (const origin of origins) this.granted.add(origin);
-    return true;
+    if (this.firesOnAdded) setImmediate(() => this.onAdded.dispatch({ origins: [...origins] }));
   }
 
   /** @param {{ origins?: string[] }} permissions */
@@ -546,15 +620,15 @@ export function createFakeBrowser({ manifest = {}, webRequest = false } = {}) {
       },
       connections,
       /**
-       * What the background answers a content script's `sendMessage`; a test
-       * replaces it.
+       * What the background answers a page's or content script's
+       * `sendMessage`, or a promise of it; a test replaces it.
        *
        * @type {(message: unknown) => unknown}
        */
       answerMessage: () => undefined,
       /** @param {unknown} message */
       async sendMessage(message) {
-        return structuredClone(this.answerMessage(structuredClone(message)));
+        return structuredClone(await this.answerMessage(structuredClone(message)));
       },
       /**
        * Connects to the background from a sender, as a content script would,
@@ -576,6 +650,7 @@ export function createFakeBrowser({ manifest = {}, webRequest = false } = {}) {
     },
     storage: {
       local: new FakeStorageArea("local", storageChanged),
+      session: new FakeStorageArea("session", storageChanged),
       onChanged: storageChanged,
     },
     cookies: new FakeCookies(),
