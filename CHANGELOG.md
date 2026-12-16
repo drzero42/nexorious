@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.113.0 (2026-12-16)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: connect Steam with the profile address instead of the SteamID64 by @drzero42 in https://github.com/drzero42/nexorious/pull/1955
+* feat: make Nexorious installable as an app on phones by @drzero42 in https://github.com/drzero42/nexorious/pull/1964
+* feat: add the public site nexorious.org by @drzero42 in https://github.com/drzero42/nexorious/pull/1966
+### Bug fixes
+* fix(frontend): link the Browser helper's store listings by @drzero42 in https://github.com/drzero42/nexorious/pull/1953
+* fix: use the sidebar colour as theme-color on the migrate and setup pages by @drzero42 in https://github.com/drzero42/nexorious/pull/1958
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.112.0...v0.113.0
+
 ## 0.112.0 (2026-12-16)
 
 ### Summary
