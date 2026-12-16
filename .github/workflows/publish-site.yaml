@@ -1,0 +1,105 @@
+---
+name: Publish Site
+
+# Builds the public site, nexorious.org (site/ with the guides and the Browser
+# helper privacy policy from docs/), and deploys it to GitHub Pages. The site
+# always shows the latest Nexorious release: whichever release triggered the
+# run (a Browser helper release included), and on a manual run, it builds the
+# highest v[0-9]* tag, never main and never a browser-helper-v* tag.
+#
+# Pages is set up in the repository settings (source: GitHub Actions, custom
+# domain nexorious.org). A tag older than the first release that contains
+# site/ cannot be built, so the deploy fails until that release exists.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer run replaces a queued one, never a running one.
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the latest release tag
+        id: tag
+        run: |
+          set -euo pipefail
+          # versionsort.suffix sorts a pre-release (v1.0.0-rc.1) below its release.
+          TAG="$(git -c versionsort.suffix=- tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)"
+          if [ -z "$TAG" ]; then
+            echo "::error::No v[0-9]* tag to build the site from."
+            exit 1
+          fi
+          echo "Building the site from $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the release tag
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: git checkout --quiet "refs/tags/$TAG"
+
+      - name: Check the release manifest matches the tag
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          MANIFEST="v$(jq -r '."."' .github/.release-please-manifest.json)"
+          if [ "$MANIFEST" != "$TAG" ]; then
+            echo "::error::The release manifest says $MANIFEST, but the site is built from $TAG."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install dependencies
+        working-directory: site
+        run: npm ci
+
+      - name: Build
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+      - name: Check the site loads nothing from another origin
+        working-directory: site
+        run: npm run test:dist
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

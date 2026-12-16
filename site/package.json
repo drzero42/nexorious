@@ -1,0 +1,22 @@
+{
+  "name": "nexorious-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "dev": "npm run sync && astro dev",
+    "build": "npm run sync && astro build",
+    "preview": "astro preview",
+    "test": "node --test test/",
+    "test:dist": "node --test test-dist/"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/geist-sans": "^5.3.1",
+    "astro": "^7.5.2",
+    "sharp": "^0.35.6",
+    "starlight-links-validator": "^0.27.2"
+  }
+}

@@ -104,6 +104,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
 - `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `extension/` — the Browser helper add-on for Firefox and Chrome (`extension/README.md`): plain JavaScript with JSDoc types and no bundler, so the files shipped are the source files; every source reaches the browser's API through `api` (`src/browser-api.js`), which tests replace with a fake.
+- `site/` — the public site, nexorious.org (Astro Starlight): its own pages, plus the user and admin guides and the Browser helper privacy policy, which `site/scripts/sync-docs.mjs` brings in from `docs/` at build time, so they keep a single source and need no front-matter. `.github/workflows/publish-site.yaml` deploys it from the latest `v*` release tag; the CI `Site` job fails on a broken internal link, a third-party request, or token values that differ from the SPA's.
 - `docs/` — guides and reference docs. Only `user-guide.md` and `admin-guide.md` are embedded and served in-app (`/help/:slug`).
 
 ## Architecture

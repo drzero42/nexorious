@@ -31,6 +31,7 @@ jobs:
       helm: ${{ steps.filter.outputs.helm }}
       nix: ${{ steps.filter.outputs.nix }}
       extension: ${{ steps.filter.outputs.extension }}
+      site: ${{ steps.filter.outputs.site }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +54,9 @@ jobs:
           # The Browser helper is self-contained, so like the Nix build it
           # stays path-filtered on push to main too.
           extension=false
+          # The public site (site/) builds from the guides and the privacy
+          # policy, so it is path-filtered on push to main too.
+          site=false
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
           else
@@ -70,6 +74,7 @@ jobs:
             helm=true
             nix=true
             extension=true
+            site=true
             CHANGED=""
           else
             CHANGED="$(git diff --name-only "$BASE" HEAD)"
@@ -82,7 +87,7 @@ jobs:
               # This workflow and its composite action re-validate everything.
               # Other files under .github/ cannot affect these suites.
               .github/workflows/test.yaml|.github/actions/*)
-                go=true; frontend=true; helm=true; nix=true; extension=true ;;
+                go=true; frontend=true; helm=true; nix=true; extension=true; site=true ;;
               # Everything the Go build and Go tests read: source, migrations,
               # testdata fixtures, and the pages (ui/ui.go) and guides
               # (docs/embed.go) embedded into the binary.
@@ -103,14 +108,22 @@ jobs:
               go.mod|go.sum|ui/frontend/package.json|ui/frontend/package-lock.json|deploy/docker/nile/*|nix/*|flake.nix|flake.lock)
                 nix=true ;;
             esac
+            # What the public site builds from: its own tree, the pages and
+            # the release version it takes from elsewhere, and the token
+            # values its colour copy is checked against.
+            case "$f" in
+              site/*|docs/user-guide.md|docs/admin-guide.md|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png)
+                site=true ;;
+            esac
           done <<< "$CHANGED"
-          echo "Resolved areas: go=$go frontend=$frontend helm=$helm nix=$nix extension=$extension"
+          echo "Resolved areas: go=$go frontend=$frontend helm=$helm nix=$nix extension=$extension site=$site"
           {
             echo "go=$go"
             echo "frontend=$frontend"
             echo "helm=$helm"
             echo "nix=$nix"
             echo "extension=$extension"
+            echo "site=$site"
           } >> "$GITHUB_OUTPUT"
 
   # PR-only: on push to main, race.yaml runs the same suite under -race (and
@@ -367,6 +380,41 @@ jobs:
       - name: Build and lint the Firefox build
         run: cd extension && npm run lint
 
+  # The public site (site/): the sync script's and token copy's unit tests,
+  # then a build of the PR's own tree, which fails on a link to a missing page
+  # or section (starlight-links-validator), and a check that the built site
+  # loads nothing from another origin and sets no cookies.
+  site:
+    name: Site
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install dependencies
+        run: cd site && npm ci
+
+      - name: Unit tests
+        run: cd site && npm test
+
+      - name: Build and check links
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: cd site && npm run build
+
+      - name: No third-party requests or cookies
+        run: cd site && npm run test:dist
+
   # Required status check. Passes when every suite either succeeded or was
   # skipped (area untouched); fails if any suite failed or was cancelled.
   # Branch protection requires this job rather than the suites, so path-skipped
@@ -383,6 +431,7 @@ jobs:
       - helm-lint
       - nix-build
       - browser-helper
+      - site
     if: always()
     runs-on: ubuntu-latest
     steps:

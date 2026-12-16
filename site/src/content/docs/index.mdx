@@ -1,0 +1,104 @@
+---
+title: Nexorious
+description: A self-hosted catalog and tracker for the games you own across every platform and storefront.
+template: splash
+hero:
+  tagline: One searchable library for every game you own, on every platform and storefront, enriched from IGDB and run on your own server.
+  image:
+    file: ../../../../ui/frontend/public/logo.svg
+  actions:
+    - text: Get Nexorious
+      link: /get/
+      icon: right-arrow
+    - text: Read the user guide
+      link: /user-guide/
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import dashboard from "../../assets/screenshots/dashboard.png";
+import game from "../../assets/screenshots/game.png";
+import library from "../../assets/screenshots/library.png";
+import planning from "../../assets/screenshots/planning.png";
+
+## What Nexorious is, and isn't
+
+Nexorious is a self-hosted catalog and tracker for the games you own across many platforms and storefronts: Steam, Epic, GOG, PlayStation, Xbox, Nintendo, physical media and more, gathered into one searchable source of truth and enriched automatically with metadata from IGDB. Increasingly, it is also a place to track play status and work through your backlog.
+
+It is **not** a launcher or a library manager. Nexorious never installs, downloads, launches or plays your games, and it does not touch your save files or game files. If that is what you are after, look at [Playnite](https://playnite.link/), [Heroic](https://heroicgameslauncher.com/) or [Lutris](https://lutris.net/).
+
+## See it
+
+<Image src={library} alt="The library: game covers with each game's platform, play status, rating, hours played and time to beat." widths={[720, 1440]} sizes="(min-width: 72rem) 72rem, 100vw" />
+
+<CardGrid>
+  <Image src={game} alt="A game's page: its cover, description, how long to beat, your status, rating, hours, tags, notes and the copies you own." widths={[480, 960]} sizes="(min-width: 50rem) 36rem, 100vw" />
+  <Image src={dashboard} alt="The dashboard: the games you're playing, totals, completion rate, hours and the pile of shame, and a breakdown by play status." widths={[480, 960]} sizes="(min-width: 50rem) 36rem, 100vw" />
+  <Image src={planning} alt="A planning pool: its queue with the game to play next, and candidates that fit the pool." widths={[480, 960]} sizes="(min-width: 50rem) 36rem, 100vw" />
+</CardGrid>
+
+The screenshots show the sample library from Nexorious's development setup.
+
+## Reasons to use it
+
+<CardGrid>
+  <Card title="Your library is scattered" icon="list-format">
+    If you buy games on Steam *and* Epic *and* GOG *and* PlayStation *and* pick up the odd physical copy, Nexorious gives you one consolidated, searchable view of everything you own.
+  </Card>
+  <Card title="Stop buying games you own" icon="magnifier">
+    Before grabbing that bundle or sale, check whether, and on which storefront, you already own the game.
+  </Card>
+  <Card title="Search, don't type" icon="star">
+    Add a game by searching for it. Cover art, descriptions, release dates, genres, ratings and time-to-beat estimates come from IGDB.
+  </Card>
+  <Card title="Own your data" icon="seti:lock">
+    Self-hosted, a single server binary, no third-party cloud, MIT-licensed.
+  </Card>
+  <Card title="Automatic library sync" icon="random">
+    From Steam, PlayStation Network, GOG, Epic Games Store, Humble Bundle and Amazon Games, with more sources on the way.
+  </Card>
+  <Card title="Bring your collection along" icon="download">
+    Leaving Darkadia (RIP), vglist, Grouvee or Completionator? Import your export: games, platforms, ratings, notes and the date you added each game come across. Any other tracker's CSV can be mapped column by column.
+  </Card>
+  <Card title="Face your pile of shame" icon="warning">
+    Nexorious counts the games you own but have never played, so you can confront, and maybe finally shrink, your backlog.
+  </Card>
+  <Card title="Decide what to play next" icon="rocket">
+    Planning pools turn your backlog into ordered queues, one per play partner, mood or genre, and suggest games from your library and wishlist that fit.
+  </Card>
+  <Card title="Terminal and AI agents" icon="seti:shell">
+    Everything in the web app is reachable from the `nexctl` command-line client, and AI chats and agents can browse and manage your collection over MCP.
+  </Card>
+</CardGrid>
+
+## Reasons not to use it
+
+- **You want to launch or play your games.** Nexorious is a catalog, not a launcher: use Playnite, Heroic or Lutris instead.
+- **You only use a single storefront.** If everything you own is on Steam (or only PlayStation, or only Xbox), that storefront already shows you your whole library.
+- **You want zero-ops or a hosted service.** There is no SaaS. You run the server and a PostgreSQL database yourself.
+- **You're uncomfortable with AI-assisted code.** Nexorious is built extensively with it, as an intentional choice.
+- **You do not want to be confronted by your pile of shame.** Seeing every unplayed game you own tallied up in one place can be sobering.
+
+## Alternatives
+
+- **Hosted web trackers**: [Backloggd](https://www.backloggd.com/), [Grouvee](https://www.grouvee.com/), [Completionator](https://www.completionator.com/) and [HowLongToBeat](https://howlongtobeat.com/) are the closest peers. They are zero-ops and often social, but cloud-hosted, and you do not own the data. Already on Grouvee or Completionator? Export your library and import it into Nexorious.
+- **[Playnite](https://playnite.link/)**: an open-source desktop library aggregator, similar in spirit, but it *is* a launcher and runs only on the Windows desktop.
+- **Spreadsheets or Notion**: total control, but everything is manual, with no library sync and no metadata enrichment.
+
+## Features
+
+- **Multi-platform tracking**: Steam, Epic Games Store, PlayStation, Xbox, Nintendo, GOG and physical media.
+- **Sync integrations**: automatic library sync from Steam, PlayStation Network, GOG, Humble Bundle, Epic Games Store and Amazon Games.
+- **Game discovery**: search and add games from IGDB, with their metadata filled in.
+- **Progress tracking**: play status, personal ratings, time played and notes.
+- **Wishlist**: the games you want but don't own yet, with price and deal links. A game moves to your library when you buy it or a storefront sync finds it.
+- **Tags**: your own coloured labels, usable in library filters.
+- **Planning**: pools of games you plan to play, ordered into queues, with filter-driven suggestions.
+- **Library health**: checks that flag inconsistent or out-of-date data in your collection, with one-click fixes.
+- **Notifications**: hear about failing syncs, expired storefront sign-ins, finished jobs and more on Telegram, Discord, Slack, Matrix, email or webhooks.
+- **Import and export**: JSON or CSV out; Nexorious JSON or CSV, vglist, Darkadia, Grouvee, Completionator or any CSV in.
+- **Command-line client**: `nexctl` covers cataloguing, pools, tags, syncs, import and export, and administration.
+- **AI agent access (MCP)**: AI chats and agents connect with a read- or write-scoped API key.
+- **Multi-user**: one server hosts several users, each with their own collection.
+- **Easy to self-host**: the container image, the Helm chart, native `.deb` and `.rpm` packages, a NixOS module or the raw binary. See [Get Nexorious](/get/).

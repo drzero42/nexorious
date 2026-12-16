@@ -1,0 +1,63 @@
+/* Starlight's colours and fonts from the app's Night shelf tokens (tokens.css)
+   and its fonts, which are bundled with the site (astro.config.mjs). Starlight
+   inverts its grey scale between themes (gray-1 is the strongest text in
+   both), so the two themes map the scale separately. */
+:root {
+  --sl-font: 'Geist Sans';
+  --sl-font-mono: 'Geist Mono';
+
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: var(--foreground);
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: var(--input);
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--card);
+  --sl-color-black: var(--background);
+
+  --sl-color-accent-low: var(--accent);
+  --sl-color-accent: var(--primary);
+  --sl-color-accent-high: var(--primary);
+
+  --sl-color-blue-low: var(--info-muted);
+  --sl-color-blue: var(--info);
+  --sl-color-blue-high: var(--info);
+  --sl-color-green-low: var(--success-muted);
+  --sl-color-green: var(--success);
+  --sl-color-green-high: var(--success);
+  --sl-color-orange-low: var(--warning-muted);
+  --sl-color-orange: var(--warning);
+  --sl-color-orange-high: var(--warning);
+  --sl-color-red-low: var(--destructive-muted);
+  --sl-color-red: var(--destructive);
+  --sl-color-red-high: var(--destructive);
+  --sl-color-purple-low: var(--accent);
+  --sl-color-purple: var(--primary);
+  --sl-color-purple-high: var(--primary);
+}
+
+:root[data-theme='light'] {
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--muted);
+  --sl-color-gray-7: var(--card);
+  --sl-color-text-invert: var(--primary-foreground);
+}
+
+/* Archivo is for titles only, as in the app (text-heading-xl and
+   text-heading-lg in globals.css); smaller headings stay Geist. */
+h1 {
+  font-family: 'Archivo Variable', var(--__sl-font);
+  font-weight: 700;
+  font-stretch: 125%;
+}
+
+h2 {
+  font-family: 'Archivo Variable', var(--__sl-font);
+  font-weight: 650;
+  font-stretch: 112%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
