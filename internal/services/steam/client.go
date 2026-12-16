@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -143,6 +144,53 @@ func (c *Client) GetPlayerSummaries(ctx context.Context, apiKey, steamID string)
 	}, nil
 }
 
+// steamVanityNoMatch is ResolveVanityURL's success value for a name no
+// profile uses.
+const steamVanityNoMatch = 42
+
+// ResolveVanityURL returns the SteamID64 of the profile whose custom URL is
+// name, or an empty id when no profile has it. It returns ErrRateLimited on
+// HTTP 429 and ErrAPIKeyRejected on HTTP 401 or 403.
+func (c *Client) ResolveVanityURL(ctx context.Context, apiKey, name string) (string, error) {
+	query := url.Values{"key": {apiKey}, "vanityurl": {name}, "format": {"json"}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		c.ownedGamesBase+"/ISteamUser/ResolveVanityURL/v0001/?"+query.Encode(), nil)
+	if err != nil {
+		return "", fmt.Errorf("steam: failed to create request: %w", err)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("steam network error: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusTooManyRequests:
+		return "", ErrRateLimited
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return "", ErrAPIKeyRejected
+	default:
+		return "", fmt.Errorf("steam HTTP %d", resp.StatusCode)
+	}
+
+	var body struct {
+		Response struct {
+			SteamID string `json:"steamid"`
+			Success int    `json:"success"`
+		} `json:"response"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", fmt.Errorf("steam decode error: %w", err)
+	}
+	switch {
+	case body.Response.Success == steamVanityNoMatch:
+		return "", nil
+	case body.Response.Success != 1 || body.Response.SteamID == "":
+		return "", fmt.Errorf("steam: ResolveVanityURL answered success %d", body.Response.Success)
+	}
+	return body.Response.SteamID, nil
+}
+
 // GetOwnedGames fetches the full Steam library for the given steamID.
 // playtime_forever from the API is in minutes; this method converts it to hours.
 func (c *Client) GetOwnedGames(ctx context.Context, apiKey, steamID string) ([]OwnedGame, error) {
@@ -203,13 +251,13 @@ func (c *Client) GetOwnedGames(ctx context.Context, apiKey, steamID string) ([]O
 
 // ErrRateLimited is returned when Steam responds with HTTP 429: by
 // GetAppDetailsPlatforms when a brief retry does not help, and by
-// GetPlayerSummaries at once. The caller should back off globally before
-// retrying the same request.
+// GetPlayerSummaries and ResolveVanityURL at once. The caller should back off
+// globally before retrying the same request.
 var ErrRateLimited = errors.New("steam: rate limited (429)")
 
-// ErrAPIKeyRejected is returned by GetOwnedGames and GetPlayerSummaries when
-// the Steam API responds with HTTP 401 or 403, indicating the API key is
-// invalid or revoked.
+// ErrAPIKeyRejected is returned by GetOwnedGames, GetPlayerSummaries and
+// ResolveVanityURL when the Steam API responds with HTTP 401 or 403,
+// indicating the API key is invalid or revoked.
 var ErrAPIKeyRejected = errors.New("steam: API key rejected")
 
 // ErrOwnedGamesUnavailable means Steam's response cannot be used for a

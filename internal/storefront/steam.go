@@ -4,23 +4,26 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strings"
 
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
-// SteamClient is the Steam Web API call connecting verifies a key and id with,
-// and the library adapter a sync reads through. *steamsvc.Client implements
-// it; the server passes one, so every Steam sync shares its rate limit.
+// SteamClient is the Steam Web API calls connecting resolves a custom URL
+// name and verifies a key and id with, and the library adapter a sync reads
+// through. *steamsvc.Client implements it; the server passes one, so every
+// Steam sync shares its rate limit.
 type SteamClient interface {
+	ResolveVanityURL(ctx context.Context, apiKey, name string) (string, error)
 	GetPlayerSummaries(ctx context.Context, apiKey, steamID string) (*steamsvc.SteamPlayerSummary, error)
 	Adapter(apiKey, steamID string) storefrontadapter.Adapter
 }
 
 // The ways ConnectSteam rejects a sign-in. Nothing is stored after any of them.
 var (
-	// ErrInvalidSteamID: the id is not a SteamID64, or Steam knows no such
-	// player.
+	// ErrInvalidSteamID: the input is neither a SteamID64, a Steam profile
+	// address nor a custom URL name, or Steam knows no such player or name.
 	ErrInvalidSteamID = errors.New("steam: invalid steam id")
 	// ErrInvalidSteamAPIKey: the key is not 32 hex digits, or Steam rejects
 	// it.
@@ -44,25 +47,38 @@ var (
 // communityvisibilitystate.
 const steamCommunityVisibilityPublic = 3
 
-// ConnectSteam verifies a Steam id and Web API key against Steam and stores
-// them as the user's Steam Connection. It returns the profile's display name.
-func (c *Connections) ConnectSteam(ctx context.Context, userID, steamID, webAPIKey string) (string, error) {
-	if !steamIDPattern.MatchString(steamID) {
+// ConnectSteam verifies a Steam profile and Web API key against Steam and
+// stores them as the user's Steam Connection. It returns the profile's
+// display name.
+//
+// The profile is a SteamID64, a steamcommunity.com/profiles/<SteamID64> or
+// steamcommunity.com/id/<name> address, or a bare custom URL name. A name is
+// resolved to its SteamID64 with Steam, and the Connection stores only the
+// SteamID64.
+func (c *Connections) ConnectSteam(ctx context.Context, userID, profile, webAPIKey string) (string, error) {
+	steamID, name, ok := parseSteamProfile(profile)
+	if !ok {
 		return "", ErrInvalidSteamID
 	}
 	if !steamAPIKeyPattern.MatchString(webAPIKey) {
 		return "", ErrInvalidSteamAPIKey
 	}
+	if name != "" {
+		resolved, err := c.clients.Steam.ResolveVanityURL(ctx, webAPIKey, name)
+		switch {
+		case err != nil:
+			return "", steamConnectError(err)
+		case resolved == "":
+			return "", ErrInvalidSteamID
+		case !steamIDPattern.MatchString(resolved):
+			return "", ErrSteamUnavailable
+		}
+		steamID = resolved
+	}
 	summary, err := c.clients.Steam.GetPlayerSummaries(ctx, webAPIKey, steamID)
-	// Only the sentinels are returned: Steam's errors can carry the request
-	// URL, and with it the Web API key.
 	switch {
-	case errors.Is(err, steamsvc.ErrRateLimited):
-		return "", ErrSteamRateLimited
-	case errors.Is(err, steamsvc.ErrAPIKeyRejected):
-		return "", ErrInvalidSteamAPIKey
 	case err != nil:
-		return "", ErrSteamUnavailable
+		return "", steamConnectError(err)
 	case summary == nil:
 		return "", ErrInvalidSteamID
 	case summary.CommunityVisibilityState != steamCommunityVisibilityPublic:
@@ -75,4 +91,58 @@ func (c *Connections) ConnectSteam(ctx context.Context, userID, steamID, webAPIK
 		return "", err
 	}
 	return summary.PersonaName, nil
+}
+
+// steamConnectError is the sentinel a failed Steam call while connecting
+// gives. Only the sentinels are returned: Steam's errors can carry the request
+// URL, and with it the Web API key.
+func steamConnectError(err error) error {
+	switch {
+	case errors.Is(err, steamsvc.ErrRateLimited):
+		return ErrSteamRateLimited
+	case errors.Is(err, steamsvc.ErrAPIKeyRejected):
+		return ErrInvalidSteamAPIKey
+	default:
+		return ErrSteamUnavailable
+	}
+}
+
+// parseSteamProfile reads what the user gave as their Steam profile: a
+// SteamID64 is returned as steamID, a custom URL name to resolve as name. An
+// address is accepted with or without the http(s) scheme, www. and a trailing
+// slash, and only for steamcommunity.com's /profiles/<SteamID64> and
+// /id/<name> paths. ok is false for anything else.
+func parseSteamProfile(profile string) (steamID, name string, ok bool) {
+	s := strings.TrimSpace(profile)
+	if s == "" {
+		return "", "", false
+	}
+	if !strings.Contains(s, "/") {
+		if steamIDPattern.MatchString(s) {
+			return s, "", true
+		}
+		return "", s, true
+	}
+	if scheme, rest, found := strings.Cut(s, "://"); found {
+		if !strings.EqualFold(scheme, "http") && !strings.EqualFold(scheme, "https") {
+			return "", "", false
+		}
+		s = rest
+	}
+	host, path, _ := strings.Cut(s, "/")
+	host = strings.ToLower(host)
+	if host != "steamcommunity.com" && host != "www.steamcommunity.com" {
+		return "", "", false
+	}
+	kind, value, _ := strings.Cut(strings.TrimSuffix(path, "/"), "/")
+	if value == "" || strings.ContainsAny(value, "/?#") {
+		return "", "", false
+	}
+	switch {
+	case kind == "profiles" && steamIDPattern.MatchString(value):
+		return value, "", true
+	case kind == "id":
+		return "", value, true
+	}
+	return "", "", false
 }

@@ -26,7 +26,7 @@ type storefrontCredField struct {
 // storefrontCreds maps each storefront slug to its required credential fields.
 var storefrontCreds = map[string][]storefrontCredField{
 	"steam": {
-		{bodyKey: "steam_id", flagName: "steam-id", label: "Steam ID", secret: false},
+		{bodyKey: "steam_id", flagName: "steam-id", label: "Steam profile address, custom URL name or SteamID64", secret: false},
 		{bodyKey: "web_api_key", flagName: "api-key", label: "Steam Web API key", secret: true},
 	},
 	"playstation-store": {
@@ -134,7 +134,7 @@ Flag reference by storefront:
 		},
 	}
 	f := cmd.Flags()
-	f.String("steam-id", "", "Steam ID (steam only)")
+	f.String("steam-id", "", "Steam profile address, custom URL name or SteamID64 (steam only)")
 	f.String("api-key", "", "Steam Web API key (steam only)")
 	f.String("npsso", "", "PSN npsso token (playstation-store only)")
 	f.String("auth-code", "", "Auth code (epic-games-store, gog)")

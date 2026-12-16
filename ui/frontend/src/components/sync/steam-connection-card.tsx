@@ -22,11 +22,12 @@ import {
 } from './connection';
 
 const steamCredentialsSchema = z.object({
+  // A SteamID64, a profile address or a custom URL name: the server reads
+  // each and is the authority on which it accepts.
   steamId: z
     .string()
-    .min(17, { error: () => i18n.t('cards.steam.steamIdLength', { ns: 'sync' }) })
-    .max(17, { error: () => i18n.t('cards.steam.steamIdLength', { ns: 'sync' }) })
-    .regex(/^7656119\d{10}$/, { error: () => i18n.t('cards.steam.steamIdFormat', { ns: 'sync' }) }),
+    .trim()
+    .min(1, { error: () => i18n.t('cards.steam.steamIdRequired', { ns: 'sync' }) }),
   webApiKey: z
     .string()
     .length(32, { error: () => i18n.t('cards.steam.apiKeyLength', { ns: 'sync' }) })
@@ -38,7 +39,6 @@ const steamCredentialsSchema = z.object({
 type SteamCredentialsForm = z.infer<typeof steamCredentialsSchema>;
 
 // Placeholders that show the value's shape, not words.
-const STEAM_ID_EXAMPLE = '76561198012345678';
 const API_KEY_MASK = '*'.repeat(32);
 
 // The refusal codes that mark the form field that was wrong; any other
@@ -126,7 +126,7 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
                 <Label htmlFor="steamId">{t('cards.steam.steamId')}</Label>
                 <Input
                   id="steamId"
-                  placeholder={STEAM_ID_EXAMPLE}
+                  placeholder={t('cards.steam.steamIdPlaceholder')}
                   {...steamIdField}
                   disabled={isConnecting}
                 />
@@ -141,22 +141,10 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
                       <Trans t={t} i18nKey="cards.steam.openProfile" components={markup} />
                     </li>
                     <li>
-                      {t('cards.steam.lookAtUrl')}
-                      <ul className="ml-4 list-outside list-disc pl-5">
-                        <li>
-                          <Trans t={t} i18nKey="cards.steam.profilesUrl" components={markup} />
-                        </li>
-                        <li>
-                          <Trans t={t} i18nKey="cards.steam.customUrl" components={markup} />
-                        </li>
-                      </ul>
+                      <Trans t={t} i18nKey="cards.steam.copyAddress" components={markup} />
                     </li>
                     <li>
-                      <Trans
-                        t={t}
-                        i18nKey="cards.steam.customUrlSteps"
-                        components={helpMarkup('https://steamid.io')}
-                      />
+                      <Trans t={t} i18nKey="cards.steam.pasteAddress" components={markup} />
                     </li>
                   </ol>
                   <div className="mt-2 rounded-md border border-warning/40 bg-warning-muted p-2 text-foreground">

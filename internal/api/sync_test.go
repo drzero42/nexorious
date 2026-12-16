@@ -48,6 +48,11 @@ func (s *stubSteamClient) GetPlayerSummaries(_ context.Context, _, _ string) (*s
 	return s.summary, s.err
 }
 
+// ResolveVanityURL finds no profile for any name.
+func (s *stubSteamClient) ResolveVanityURL(context.Context, string, string) (string, error) {
+	return "", nil
+}
+
 type stubPlaystationStoreClient struct {
 	onlineID string
 	err      error

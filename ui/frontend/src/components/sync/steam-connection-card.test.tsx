@@ -25,10 +25,10 @@ describe('SteamConnectionCard', () => {
   });
 
   describe('not configured state', () => {
-    it('shows connection form with Steam ID and API Key inputs', () => {
+    it('shows connection form with profile address and API Key inputs', () => {
       render(<SteamConnectionCard {...cardProps()} />);
 
-      expect(screen.getByLabelText('Steam ID')).toBeInTheDocument();
+      expect(screen.getByLabelText('Steam profile address')).toBeInTheDocument();
       expect(screen.getByLabelText('Steam Web API Key')).toBeInTheDocument();
     });
 
@@ -55,45 +55,58 @@ describe('SteamConnectionCard', () => {
     it('does not show connection form when configured', () => {
       render(<SteamConnectionCard {...cardProps({ connected: true, account: 'TestUser' })} />);
 
-      expect(screen.queryByLabelText('Steam ID')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Steam profile address')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Steam Web API Key')).not.toBeInTheDocument();
     });
   });
 
   describe('form validation', () => {
-    it('validates Steam ID format - shows error for too short ID', async () => {
+    it('asks for the profile address when it is left empty', async () => {
       const user = userEvent.setup({ delay: null });
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdInput = screen.getByLabelText('Steam ID');
-      await user.type(steamIdInput, '12345');
-
-      const submitButton = screen.getByRole('button', { name: 'Verify & Connect' });
-      await user.click(submitButton);
+      await user.type(
+        screen.getByLabelText('Steam Web API Key'),
+        'ABCD1234ABCD1234ABCD1234ABCD1234',
+      );
+      await user.click(screen.getByRole('button', { name: 'Verify & Connect' }));
 
       await waitFor(() => {
-        expect(screen.getByText('Steam ID must be 17 digits')).toBeInTheDocument();
+        expect(screen.getByText('Enter your Steam profile address')).toBeInTheDocument();
       });
+      expect(mockVerifyMutateAsync).not.toHaveBeenCalled();
     });
 
-    it('validates Steam ID format - shows error for invalid format', async () => {
+    // The server resolves every form; the card passes each through unchanged.
+    it.each([
+      'https://steamcommunity.com/id/ana_b/',
+      'steamcommunity.com/profiles/76561198012345678',
+      'ana_b',
+      '76561198012345678',
+    ])('submits the profile address %s as typed', async (profile) => {
       const user = userEvent.setup({ delay: null });
+      mockVerifyMutateAsync.mockResolvedValue({
+        connected: true,
+        credentialsError: false,
+        account: 'TestUser',
+        disabled: false,
+      });
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdInput = screen.getByLabelText('Steam ID');
-      // Valid length but doesn't start with 7656119
-      await user.type(steamIdInput, '12345678901234567');
-
-      const apiKeyInput = screen.getByLabelText('Steam Web API Key');
-      await user.type(apiKeyInput, 'ABCD1234ABCD1234ABCD1234ABCD1234');
-
-      const submitButton = screen.getByRole('button', { name: 'Verify & Connect' });
-      await user.click(submitButton);
+      await user.type(screen.getByLabelText('Steam profile address'), profile);
+      await user.type(
+        screen.getByLabelText('Steam Web API Key'),
+        'ABCD1234ABCD1234ABCD1234ABCD1234',
+      );
+      await user.click(screen.getByRole('button', { name: 'Verify & Connect' }));
 
       await waitFor(() => {
-        expect(screen.getByText('Invalid Steam ID format')).toBeInTheDocument();
+        expect(mockVerifyMutateAsync).toHaveBeenCalledWith({
+          steamId: profile,
+          webApiKey: 'ABCD1234ABCD1234ABCD1234ABCD1234',
+        });
       });
     });
 
@@ -102,7 +115,7 @@ describe('SteamConnectionCard', () => {
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdInput = screen.getByLabelText('Steam ID');
+      const steamIdInput = screen.getByLabelText('Steam profile address');
       await user.type(steamIdInput, '76561198012345678');
 
       const apiKeyInput = screen.getByLabelText('Steam Web API Key');
@@ -121,7 +134,7 @@ describe('SteamConnectionCard', () => {
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdInput = screen.getByLabelText('Steam ID');
+      const steamIdInput = screen.getByLabelText('Steam profile address');
       await user.type(steamIdInput, '76561198012345678');
 
       const apiKeyInput = screen.getByLabelText('Steam Web API Key');
@@ -149,7 +162,7 @@ describe('SteamConnectionCard', () => {
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdInput = screen.getByLabelText('Steam ID');
+      const steamIdInput = screen.getByLabelText('Steam profile address');
       await user.type(steamIdInput, '76561198012345678');
 
       const apiKeyInput = screen.getByLabelText('Steam Web API Key');
@@ -168,7 +181,7 @@ describe('SteamConnectionCard', () => {
   });
 
   describe('form submission', () => {
-    it('connects with the entered Steam ID and API key', async () => {
+    it('connects with the entered profile address and API key', async () => {
       const user = userEvent.setup({ delay: null });
       mockVerifyMutateAsync.mockResolvedValue({
         connected: true,
@@ -179,7 +192,7 @@ describe('SteamConnectionCard', () => {
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdInput = screen.getByLabelText('Steam ID');
+      const steamIdInput = screen.getByLabelText('Steam profile address');
       await user.type(steamIdInput, '76561198012345678');
 
       const apiKeyInput = screen.getByLabelText('Steam Web API Key');
@@ -199,7 +212,11 @@ describe('SteamConnectionCard', () => {
     // A refused sign-in is an API error and always a toast; its code marks the
     // field that was wrong, and any other refusal marks none.
     it.each([
-      ['invalid_steam_id', 'Steam ID', 'Steam ID not found. Please verify the number.'],
+      [
+        'invalid_steam_id',
+        'Steam profile address',
+        'Steam profile not found. Please check the profile address.',
+      ],
       [
         'invalid_steam_api_key',
         'Steam Web API Key',
@@ -218,7 +235,7 @@ describe('SteamConnectionCard', () => {
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      await user.type(screen.getByLabelText('Steam ID'), '76561198012345678');
+      await user.type(screen.getByLabelText('Steam profile address'), '76561198012345678');
       await user.type(
         screen.getByLabelText('Steam Web API Key'),
         'ABCD1234ABCD1234ABCD1234ABCD1234',
@@ -231,22 +248,23 @@ describe('SteamConnectionCard', () => {
       } else {
         expect(screen.queryByText(text)).not.toBeInTheDocument();
       }
-      expect(screen.getByLabelText('Steam ID')).toHaveValue('76561198012345678');
+      expect(screen.getByLabelText('Steam profile address')).toHaveValue('76561198012345678');
     });
   });
 
   describe('help accordions', () => {
-    it('expands Steam ID help accordion when clicked', async () => {
+    it('tells the user to paste their profile address, with no lookup site', async () => {
       const user = userEvent.setup({ delay: null });
 
       render(<SteamConnectionCard {...cardProps()} />);
 
-      const steamIdHelp = screen.getByText('How do I find my Steam ID?');
-      await user.click(steamIdHelp);
+      await user.click(screen.getByText('How do I find my profile address?'));
 
       await waitFor(() => {
-        expect(screen.getByText(/Your Steam ID is a 17-digit number/)).toBeInTheDocument();
+        expect(screen.getByText(/the link to your Steam profile page/)).toBeInTheDocument();
       });
+      expect(screen.queryByText(/steamid\.io/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Copy the address/)).toBeInTheDocument();
     });
 
     it('expands API key help accordion when clicked', async () => {
