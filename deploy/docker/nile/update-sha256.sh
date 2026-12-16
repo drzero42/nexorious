@@ -4,7 +4,8 @@
 # Renovate bumps NILE_VERSION and runs this as a postUpgradeTask, so a nile PR
 # arrives with NILE_SHA256 and the install block in
 # docs/admin/storefront-sync.md (the tarball URL, its sha256 and the
-# nile-<version> directory) in Renovate's own commit. It also works by hand from the repo root.
+# nile-<version> directory) in Renovate's own commit. It also works by hand
+# from the repo root.
 #
 # Whether the new release still takes library-status.patch is not checked
 # here: the image build applies it and fails the PR when it no longer does.
