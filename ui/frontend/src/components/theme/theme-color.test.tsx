@@ -134,8 +134,8 @@ describe('theme-init.js', () => {
   });
 });
 
-// The manifest and the SPA shell's initial meta are static too: both carry the
-// dark theme's sidebar colour, as the issue decided.
+// The manifest, the SPA shell's initial meta and the standalone pages are
+// static: they all carry the dark theme's sidebar colour.
 describe('static theme colours', () => {
   afterEach(() => {
     document.getElementById('sidebar-rules')?.remove();
@@ -160,5 +160,11 @@ describe('static theme colours', () => {
 
     const html = readFileSync(path.join(frontend, 'index.html'), 'utf8');
     expect(html).toContain(`<meta name="theme-color" content="${dark}" />`);
+
+    // The standalone migrate and setup pages have no theme switching (#1957).
+    for (const page of ['migrate', 'setup']) {
+      const standalone = readFileSync(path.join(frontend, `../${page}/index.html`), 'utf8');
+      expect(standalone, page).toContain(`<meta name="theme-color" content="${dark}">`);
+    }
   });
 });
