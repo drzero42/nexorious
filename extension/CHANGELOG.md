@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.0 (2026-12-16)
+
+
+### Features
+
+* **extension:** Handoff for Epic Games Store ([#1940](https://github.com/drzero42/nexorious/issues/1940)) ([7b84530](https://github.com/drzero42/nexorious/commit/7b84530bce513fdd71d39bb7bfa0da1660c9075d))
+* **extension:** Handoffs for GOG and Amazon Games ([#1941](https://github.com/drzero42/nexorious/issues/1941)) ([1f65ccd](https://github.com/drzero42/nexorious/commit/1f65ccd9722fe9304878a59abdce263f9cd83edc))
+* **extension:** Handoffs for Humble Bundle and PlayStation ([#1939](https://github.com/drzero42/nexorious/issues/1939)) ([79ea7c0](https://github.com/drzero42/nexorious/commit/79ea7c04ccf254ccd672890b8c68eab083a465ba))
+* **extension:** Nexorious look and icon for the Browser helper ([#1942](https://github.com/drzero42/nexorious/issues/1942)) ([d01d687](https://github.com/drzero42/nexorious/commit/d01d68709228f46f24be56c61d3a491ef4a11791))
+* **extension:** pair a Nexorious from the toolbar button ([#1933](https://github.com/drzero42/nexorious/issues/1933)) ([4afe844](https://github.com/drzero42/nexorious/commit/4afe844b4abb2784c67c0c6295f2a876fac3829d))
+* **extension:** pair http:// origins only on local and private addresses ([#1948](https://github.com/drzero42/nexorious/issues/1948)) ([62a3486](https://github.com/drzero42/nexorious/commit/62a3486c23b32164053155ff608903c1f304e287))
+* **extension:** run a Handoff with an approval window and a Storefront tab ([#1937](https://github.com/drzero42/nexorious/issues/1937)) ([ec34105](https://github.com/drzero42/nexorious/commit/ec34105d0d0b50062cf3c7edeb5379b2b6452049))
+* **extension:** scaffold the Browser helper with Firefox and Chrome builds and CI ([#1932](https://github.com/drzero42/nexorious/issues/1932)) ([0e82ba6](https://github.com/drzero42/nexorious/commit/0e82ba65906b7f7ff23fd58e924490d79cee8f19))
+* **extension:** stop running in private windows and drop Private Pairings ([#1935](https://github.com/drzero42/nexorious/issues/1935)) ([1a0012c](https://github.com/drzero42/nexorious/commit/1a0012c99d5701582fa9b4b54838bb6759fb9a78))
+
+
+### Bug Fixes
+
+* **extension:** finish a Pairing from the popup in the background ([#1946](https://github.com/drzero42/nexorious/issues/1946)) ([0f6f4f8](https://github.com/drzero42/nexorious/commit/0f6f4f8c049268812ff23bbac9519c68b62e3373))
