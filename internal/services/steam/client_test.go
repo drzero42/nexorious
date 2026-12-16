@@ -409,6 +409,72 @@ func TestGetPlayerSummaries_RejectedKey(t *testing.T) {
 	}
 }
 
+// ResolveVanityURL sends the name as one escaped query value and returns the
+// SteamID64 Steam resolves it to; success 42 (no match) is an empty id.
+func TestResolveVanityURL(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{name: "match", body: `{"response":{"steamid":"76561198012345678","success":1}}`, want: "76561198012345678"},
+		{name: "no match", body: `{"response":{"success":42,"message":"No match"}}`, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotPath string
+			var gotQuery map[string][]string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPath, gotQuery = r.URL.Path, r.URL.Query()
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+
+			c := newTestClient(srv.Client(), srv.URL, srv.URL)
+			got, err := c.ResolveVanityURL(context.Background(), "thekey", "foo&key=other")
+			if err != nil {
+				t.Fatalf("ResolveVanityURL: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("id = %q, want %q", got, tc.want)
+			}
+			if gotPath != "/ISteamUser/ResolveVanityURL/v0001/" {
+				t.Errorf("path = %q", gotPath)
+			}
+			if v := gotQuery["vanityurl"]; len(v) != 1 || v[0] != "foo&key=other" {
+				t.Errorf("vanityurl = %q, want the name as one value", v)
+			}
+			if v := gotQuery["key"]; len(v) != 1 || v[0] != "thekey" {
+				t.Errorf("key = %q, want only the caller's key", v)
+			}
+		})
+	}
+}
+
+// Steam's HTTP failures map to the errors GetPlayerSummaries gives.
+func TestResolveVanityURL_HTTPFailures(t *testing.T) {
+	for status, want := range map[int]error{
+		http.StatusTooManyRequests: steam.ErrRateLimited,
+		http.StatusUnauthorized:    steam.ErrAPIKeyRejected,
+		http.StatusForbidden:       steam.ErrAPIKeyRejected,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		c := newTestClient(srv.Client(), srv.URL, srv.URL)
+		if _, err := c.ResolveVanityURL(context.Background(), "key", "name"); !errors.Is(err, want) {
+			t.Errorf("HTTP %d: err = %v, want %v", status, err, want)
+		}
+		srv.Close()
+	}
+	// Any other answer is an error that is neither.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"response":{"success":2}}`))
+	}))
+	defer srv.Close()
+	c := newTestClient(srv.Client(), srv.URL, srv.URL)
+	if id, err := c.ResolveVanityURL(context.Background(), "key", "name"); err == nil || id != "" {
+		t.Errorf("success 2: id %q, err %v; want an error", id, err)
+	}
+}
+
 // noLimit lets every call through at once.
 type noLimit struct{}
 

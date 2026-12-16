@@ -1,6 +1,6 @@
-// Package steam is the Steam storefront: a Steam Web API client (player
-// summary, owned games, store platforms per app, achievements) and the library
-// Adapter, signed in with a user's Web API key and SteamID.
+// Package steam is the Steam storefront: a Steam Web API client (custom URL
+// lookup, player summary, owned games, store platforms per app, achievements)
+// and the library Adapter, signed in with a user's Web API key and SteamID.
 //
 // GetLibrary streams the owned games in batches with total playtime in hours.
 // A 429 from the store while fetching an app's platforms is retried until it

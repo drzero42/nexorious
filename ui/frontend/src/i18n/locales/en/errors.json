@@ -41,7 +41,7 @@
   "invalid_session_cookie": "Humble Bundle did not accept that session cookie. Copy it again and try again.",
   "session_cookie_format": "Paste the cookie whose name starts with ory_session_, as name=value.",
   "humble_unreachable": "Humble Bundle could not be reached. Try again later.",
-  "invalid_steam_id": "Steam ID not found. Please verify the number.",
+  "invalid_steam_id": "Steam profile not found. Please check the profile address.",
   "invalid_steam_api_key": "Steam did not accept that API key. Please check and try again.",
   "steam_private_profile": "Your Steam profile or game details are set to private. Please make them public and try again.",
   "steam_rate_limited": "Steam API rate limit reached. Please try again in a few minutes.",

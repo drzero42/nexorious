@@ -134,7 +134,7 @@ var (
 var (
 	SyncInProgress         = define("sync_in_progress", http.StatusConflict, "sync already in progress")
 	StorefrontNotConnected = define("storefront_not_connected", http.StatusConflict, "connect this storefront before syncing it")
-	InvalidSteamID         = define("invalid_steam_id", http.StatusBadRequest, "Steam ID not found")
+	InvalidSteamID         = define("invalid_steam_id", http.StatusBadRequest, "Steam profile not found")
 	InvalidSteamAPIKey     = define("invalid_steam_api_key", http.StatusBadRequest, "Steam did not accept that Web API key")
 	SteamPrivateProfile    = define("steam_private_profile", http.StatusBadRequest, "the Steam profile or its game details are private")
 	SteamRateLimited       = define("steam_rate_limited", http.StatusBadGateway, "Steam is rate limiting requests; try again in a few minutes")
