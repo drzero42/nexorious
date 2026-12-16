@@ -191,8 +191,21 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
     and its length decides whether the Connection is worth building.
   - The first dies right after the second sign-in: Blizzard allows one session per account.
 
-  Results are to be added here. Milestones: one night, a week, a month (whether the one-year
-  cookie expiry means anything).
+  Results so far:
+  - **First night (2026-12-15/16) [tested]**: the two sign-ins were made at 22:47 and 22:48
+    CET, and both renewed at 22:49. At its next check, at 00:47 after 1h58m unused, the 2-hour
+    session was refused: renewal ended at the `/login` password page. The daily one was
+    stopped after 8 hours, before its first check, so it gave no result.
+  - **What this settles**: a second sign-in does not end the first (the first renewed after
+    the second sign-in), so Blizzard allows more than one session per account. A session left
+    unused dies in under 2 hours, which fits game-vault's 15-minute keep-alive.
+  - **Still unknown**: whether that limit is an idle timeout or a fixed age under 2 hours.
+    Next: separate sign-ins renewed every 15, 30 and 60 minutes, run within a working day. If
+    the 15-minute one lives past 2 hours, the limit is idle time and a keep-alive works; if
+    all three die at the same age, a keep-alive cannot help.
+
+  Milestones after that: a day, a week, a month (whether the one-year cookie expiry means
+  anything).
 - **Data quality**: whether `games-and-subs` lists a game that was added or bought but never
   launched, and how it compares with what the desktop client shows.
 - **Datacenter IPs**, and regions other than EU.
@@ -231,7 +244,7 @@ shorter than the time a user may go between syncs.
 | Humble Bundle | Ory session, 90 days after sign-in ([docs/sync.md](../sync.md#credential-errors)); Ory extends a session only on a new sign-in or through the site's admin API ([Ory](https://www.ory.com/docs/kratos/session-management/refresh-extend-sessions)) | No: fixed age |
 | Epic | legendary's refresh token expires about 23 days after it was issued and is replaced on every refresh, so its expiry moves with use ([Heroic support thread](https://www.answeroverflow.com/m/1079344811733159976)) **[unverified]** | No: any scheduled sync keeps it alive; a manual-only user who waits 23 days reconnects |
 | GOG, Amazon | Refresh tokens with no published lifetime; long-lived in practice **[unverified]** | No evidence of a need |
-| Battle.net | The server-side session behind `BA-tassadar` + `cl`; unknown (see [Still open](#still-open)) | Only if its idle limit is short |
+| Battle.net | The server-side session behind `BA-tassadar` + `cl`; under 2 hours unused **[tested]**, idle limit or fixed age not yet known (see [Still open](#still-open)) | Only if its idle limit is short |
 
 The rule: an idle limit as long as Epic's is left to scheduled syncs. One of hours or a day
 gets a keep-alive job that runs whatever the sync frequency, since asking a user to reconnect
