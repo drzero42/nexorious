@@ -21,8 +21,8 @@ services:
   db:
     # The PostgreSQL major version is yours to upgrade. Changing only this tag
     # does not upgrade the database: a new major version refuses to start on
-    # the old one's data. See "Upgrading PostgreSQL to a new major version" in
-    # docs/admin-guide.md.
+    # the old one's data. See "Upgrading PostgreSQL to a new major version":
+    # https://nexorious.org/admin/upgrading-postgresql/
     image: docker.io/postgres:19-alpine
     environment:
       POSTGRES_USER: nexorious

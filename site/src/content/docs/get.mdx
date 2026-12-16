@@ -24,7 +24,7 @@ The container image and a database, wired together. Fill in the secrets in `.env
 cp .env.example .env
 docker compose up -d`} />
 
-[Set it up with Docker Compose](/admin-guide/#docker-compose)
+[Set it up with Docker Compose](/admin/docker-compose/)
 
 ### Debian, Ubuntu, RHEL, Fedora, Rocky
 
@@ -32,7 +32,7 @@ Native `.deb` and `.rpm` packages from the release, for `amd64` and `arm64`, wit
 
 <Code lang="bash" code={`sudo apt install ./nexorious_${version}_amd64.deb`} />
 
-[Install the native packages](/admin-guide/#native-packages-debianubuntu-rhelfedorarocky)
+[Install the native packages](/admin/native-packages/)
 
 ### Kubernetes / Helm
 
@@ -40,7 +40,7 @@ The chart, from the GitHub container registry:
 
 <Code lang="bash" code={`helm install nexorious oci://ghcr.io/drzero42/charts/nexorious --version ${version}`} />
 
-[Install it with Helm](/admin-guide/#kubernetes--helm)
+[Install it with Helm](/admin/helm/)
 
 ### NixOS
 
@@ -48,7 +48,7 @@ A flake with a package, an overlay and a NixOS module, following the latest rele
 
 <Code lang="nix" code={`inputs.nexorious.url = "github:drzero42/nexorious/release";`} />
 
-[Set up the NixOS module](/admin-guide/#nixos)
+[Set up the NixOS module](/admin/nixos/)
 
 ### Single binary
 
@@ -56,7 +56,7 @@ For any other Linux: the server binary, built with `make` (or downloaded from th
 
 <Code lang="bash" code={`./nexorious serve --migrate`} />
 
-[Run the single binary](/admin-guide/#single-binary)
+[Run the single binary](/admin/single-binary/)
 
 ## Tools
 
@@ -64,7 +64,7 @@ For any other Linux: the server binary, built with `make` (or downloaded from th
 
 The command-line client: everything in the web app, from the terminal. It is a separate download with each release (a binary, `.deb` and `.rpm`), and it is already inside the container image.
 
-[Using nexctl](/user-guide/#using-nexctl-the-command-line-client)
+[Using nexctl](/user/nexctl/)
 
 ### Browser helper
 
@@ -73,4 +73,4 @@ An add-on for Firefox and Chrome that hands a storefront sign-in from your brows
 - [Firefox, on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/)
 - [Chrome, in the Chrome Web Store](https://chromewebstore.google.com/detail/hpnmjelgjhlbkndcpiickgloidjmpfno)
 
-[About the Browser helper](/user-guide/#browser-helper) · [Privacy policy](/privacy/browser-helper/)
+[About the Browser helper](/user/browser-helper/) · [Privacy policy](/privacy/browser-helper/)

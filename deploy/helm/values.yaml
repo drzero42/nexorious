@@ -173,7 +173,7 @@ cnpg:
   # -- to fix one minor release, set a full tag such as
   # -- ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie.
   # -- Backup and restore work only on a server major version the nexorious
-  # -- image ships a client for; see "PostgreSQL versions" in docs/admin-guide.md.
+  # -- image ships a client for; see https://nexorious.org/admin/postgresql-versions/.
   imageName: ""
   storage:
     # -- Size of each instance's data volume.
@@ -192,7 +192,8 @@ cnpg:
 # =============================================================================
 # Wraps the source-of-truth rules in deploy/observability/ into each backend's
 # canonical object. All default OFF so a base install stays clean. See
-# docs/observability.md for setup and an example Alertmanager route.
+# https://nexorious.org/admin/monitoring/#log-based-alerts for setup and an
+# example Alertmanager route.
 alerts:
   # -- Master switch. Must be true for ANY alert object to render.
   enabled: false
@@ -361,7 +362,7 @@ controllers:
           # -- version is yours to upgrade, and changing only the tag does not
           # -- upgrade the database: a new major version refuses to start on
           # -- the old one's data in PGDATA. See "Upgrading PostgreSQL to a new
-          # -- major version" in docs/admin-guide.md.
+          # -- major version": https://nexorious.org/admin/upgrading-postgresql/.
           tag: ""
           pullPolicy: IfNotPresent
         env:

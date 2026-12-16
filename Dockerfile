@@ -58,14 +58,14 @@ RUN CGO_ENABLED=0 GOOS=linux \
 #
 # Renovate bumps LEGENDARY_VERSION and NILE_VERSION. A nile bump also runs
 # deploy/docker/nile/update-sha256.sh, which rewrites NILE_SHA256 and the
-# install block in docs/admin-guide.md; a nile release the patch no longer
+# install block in docs/admin/storefront-sync.md; a nile release the patch no longer
 # applies to fails the build, so check whether upstream fixed the bug.
 #
 # Backup and restore run the pg_dump/psql of the database server's major
 # version (#1402), so the image ships every client this Alpine release
 # packages (17 is in community, 18 and 19 in main) and names their
 # directories in PG_CLIENT_PATH. When Alpine is bumped, update this list, the
-# table in "PostgreSQL versions" (docs/admin-guide.md) and CI's PostgreSQL
+# table in docs/admin/postgresql-versions.md and CI's PostgreSQL
 # version (the newest client) together; a dropped client goes in the release
 # notes, as servers of that version lose backups.
 FROM docker.io/library/alpine:3.25 AS runtime-base

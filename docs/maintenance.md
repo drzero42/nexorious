@@ -4,8 +4,8 @@ Nexorious runs a set of periodic maintenance workers on cron-style schedules,
 registered in `scheduler.BuildPeriodicJobs()`. This document is a process
 reference — what each task does and why — not an implementation guide.
 
-> For log-based alerting on these maintenance and sync failures, see
-> [observability.md](observability.md).
+> For log-based alerting on these maintenance and sync failures, see the admin
+> guide's [Monitoring and operations](admin/monitoring.md#log-based-alerts) page.
 
 ## Sync history pruning
 

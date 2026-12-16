@@ -832,7 +832,7 @@ func TestHelp_BypassesEveryGate(t *testing.T) {
 		}},
 		{name: "restore_in_progress", restore: true, migrator: func() *migrate.Migrator { return migrate.NewMigratorForTest(migrate.AppStateReady) }},
 	}
-	paths := []string{"/help", "/help/", "/help/user-guide/", "/help/admin-guide/", "/help/privacy/browser-helper/", "/help/user-guide"}
+	paths := []string{"/help", "/help/", "/help/user/", "/help/admin/monitoring/", "/help/user-guide/", "/help/privacy/browser-helper/", "/help/user"}
 
 	for _, st := range states {
 		t.Run(st.name, func(t *testing.T) {

@@ -20,6 +20,6 @@ site/.astro/
 # a local build, so docs/dist/ stays out. The reference docs stay excluded.
 docs/
 !docs/embed.go
-!docs/user-guide.md
-!docs/admin-guide.md
+!docs/user
+!docs/admin
 !docs/browser-helper-privacy.md

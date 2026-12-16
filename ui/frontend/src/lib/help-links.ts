@@ -8,11 +8,11 @@
  * heading fails there instead of leaving a dead link.
  */
 export const helpLinks = {
-  userGuide: '/help/user-guide/',
-  adminGuide: '/help/admin-guide/',
-  browserHelper: '/help/user-guide/#browser-helper',
-  databaseRoleWarning: '/help/admin-guide/#fixing-the-database-role-warning',
-  postgresqlVersions: '/help/admin-guide/#postgresql-versions',
+  userGuide: '/help/user/',
+  adminGuide: '/help/admin/',
+  browserHelper: '/help/user/browser-helper/',
+  databaseRoleWarning: '/help/admin/database-role/#fixing-the-database-role-warning',
+  postgresqlVersions: '/help/admin/postgresql-versions/',
 } as const;
 
 /** The attributes of a link into the guides: it opens in a new tab. */

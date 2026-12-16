@@ -1,0 +1,44 @@
+---
+sidebar:
+  order: 5
+---
+
+# Browser helper
+
+You install the Browser helper in Firefox or Chrome, and it connects a storefront for you: instead of copying a token, code or address from the store into Nexorious, you sign in at the store in a tab the helper opens, and it hands the sign-in to Nexorious. Each time it does this is a **Handoff**.
+
+It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG** and **Amazon Games**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
+
+## Installing it
+
+The helper is on [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/nexorious-browser-helper/) for Firefox and in the [Chrome Web Store](https://chromewebstore.google.com/detail/hpnmjelgjhlbkndcpiickgloidjmpfno) for Chrome. While no helper is paired, each supported storefront's connection form links to both.
+
+## Pairing it with your Nexorious
+
+The helper only answers a Nexorious you have paired it with:
+
+1. Open your Nexorious in the browser.
+2. Click the helper's button in the toolbar and choose **Use this Nexorious**.
+3. Allow the browser's prompt to let the helper use that address.
+
+If the toolbar button cannot pair your Nexorious, open the helper's settings (**Pair by address or manage Pairings** in the same popup) and type its address under **Pair by address**. The settings page also lists your Pairings: **Remove** ends one, and **Unpair** in the popup does the same for the Nexorious you are on.
+
+A Nexorious at an `https://` address can always be paired. One at an `http://` address can be paired only on your own machine or network (`localhost`, a private IP address, or a name ending in `.localhost`, `.local`, `.home.arpa` or `.internal`), because anywhere else the sign-in would cross the internet unencrypted.
+
+## Connecting a storefront with it
+
+On a storefront's connection form, choose **Get sign-in from this browser**:
+
+1. The helper opens its own small window naming the storefront and the Nexorious that asks. Choose **Allow**. The first time for each storefront, the browser also asks you to let the helper use that store's site.
+2. The helper opens the store in a new tab. Sign in there if you aren't already.
+3. Once the helper finds the sign-in, it closes the tab, hands the sign-in to Nexorious and brings you back; Nexorious connects the storefront.
+
+While it waits, the form shows **Cancel**, which stops the Handoff and closes the store's tab, and **I have signed in**, which makes the helper look for the sign-in again straight away if it hasn't noticed you finished. Closing the store's tab or the helper's window also stops it. The helper runs one Handoff at a time.
+
+**Amazon Games** signs in through an attempt Nexorious starts. If you already chose **Sign in with Amazon**, the Handoff uses that attempt; otherwise it starts a new one.
+
+The helper doesn't run in private windows. To connect a second account on the same store, keep it apart from your usual one: in Firefox, start the Handoff from a tab in another container, and the store's tab opens in that container too; in Chrome, use another browser profile.
+
+## What it sees and keeps
+
+The helper reads only the store's sign-in, only during a Handoff you allowed, and only in the tab it opened, and it hands it to nothing but the paired Nexorious page that asked. It keeps only your list of Pairings, never a sign-in; the full details are in its [privacy policy](../browser-helper-privacy.md).

@@ -2,9 +2,10 @@
 # Pin the nile source tarball that NILE_VERSION in the Dockerfile names.
 #
 # Renovate bumps NILE_VERSION and runs this as a postUpgradeTask, so a nile PR
-# arrives with NILE_SHA256 and the install block in docs/admin-guide.md (the
-# tarball URL, its sha256 and the nile-<version> directory) in Renovate's own
-# commit. It also works by hand from the repo root.
+# arrives with NILE_SHA256 and the install block in
+# docs/admin/storefront-sync.md (the tarball URL, its sha256 and the
+# nile-<version> directory) in Renovate's own commit. It also works by hand
+# from the repo root.
 #
 # Whether the new release still takes library-status.patch is not checked
 # here: the image build applies it and fails the PR when it no longer does.
@@ -30,7 +31,7 @@ sha="$(sha256sum "$tarball" | awk '{print $1}')"
 
 sed -i -E "s|^ARG NILE_SHA256=[0-9a-f]{64}$|ARG NILE_SHA256=${sha}|" Dockerfile
 
-guide=docs/admin-guide.md
+guide=docs/admin/storefront-sync.md
 sed -i -E \
   -e "s|github\.com/imLinguin/nile/archive/refs/tags/v[^/]+\.tar\.gz|github.com/imLinguin/nile/archive/refs/tags/v${version}.tar.gz|" \
   -e "s|echo \"[0-9a-f]{64}  nile\.tar\.gz\"|echo \"${sha}  nile.tar.gz\"|" \
