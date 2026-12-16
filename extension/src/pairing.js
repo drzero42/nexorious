@@ -104,8 +104,13 @@ async function isPaired(origin) {
   return pairingAllowed(origin) && (await loadPairings()).includes(origin);
 }
 
-/** @param {string} origin */
-function refusedPairing(origin) {
+/**
+ * The error requestPairing and requestAndPair reject with for an origin that
+ * pairingAllowed refuses.
+ *
+ * @param {string} origin
+ */
+function refusedPairingError(origin) {
   return new Error(`${origin} may not be paired: http is allowed only on a local or private address`);
 }
 
@@ -130,7 +135,7 @@ const PAIRING_CHECK = "pairing-check";
  * @returns {Promise<boolean>}
  */
 function requestPairing(origin, whenAsked) {
-  if (!pairingAllowed(origin)) return Promise.reject(refusedPairing(origin));
+  if (!pairingAllowed(origin)) return Promise.reject(refusedPairingError(origin));
   const backgroundTold = api.runtime.sendMessage({ type: PAIRING_REQUESTED, origin });
   const userAnswer = api.permissions.request({ origins: [hostPattern(origin)] });
   if (whenAsked) backgroundTold.then(whenAsked, () => {});
@@ -158,7 +163,7 @@ function requestPairing(origin, whenAsked) {
  * @returns {Promise<boolean>}
  */
 function requestAndPair(origin) {
-  if (!pairingAllowed(origin)) return Promise.reject(refusedPairing(origin));
+  if (!pairingAllowed(origin)) return Promise.reject(refusedPairingError(origin));
   return api.permissions.request({ origins: [hostPattern(origin)] }).then(async (granted) => {
     if (granted) await pairOrigin(origin);
     return granted;
