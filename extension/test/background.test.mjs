@@ -246,3 +246,24 @@ test("only the popup may ask the background to pair an origin", async () => {
   assert.deepEqual(handled, [false]);
   await assertNotPaired(browser, background);
 });
+
+test("the popup may close once the background holds its request, and the origin is still paired after the grant", async () => {
+  const browser = browserAskingLater();
+  const clock = createClock();
+  const background = loadBackground(browser, clock);
+  const requestPairing = /** @type {(origin: string, whenAsked?: () => unknown) => Promise<boolean>} */ (
+    loadPopup(browser)("requestPairing")
+  );
+  /** @type {Record<string, unknown>[]} */
+  const heldWhenClosed = [];
+  requestPairing(NEXORIOUS, async () => heldWhenClosed.push(await browser.storage.session.get("pendingPairing")));
+  await settle();
+
+  assert.equal(heldWhenClosed.length, 1, "the popup is told it may close while the user is still asked");
+  assert.equal(/** @type {{ origin?: string }} */ (heldWhenClosed[0].pendingPairing)?.origin, NEXORIOUS);
+
+  browser.permissions.answerWaiting(true, { askerGone: true });
+  clock.tick();
+  await settle();
+  await assertPaired(browser, background);
+});

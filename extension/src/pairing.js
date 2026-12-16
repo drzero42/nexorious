@@ -73,13 +73,17 @@ const PAIRING_CHECK = "pairing-check";
  * then. Resolves to whether the user granted it, and rejects when the origin
  * is still not paired after a grant. Call it straight from the click handler:
  * it asks before any await, because Firefox drops the user gesture after one.
+ * `whenAsked` runs once the background holds the request, from when on the
+ * popup may close without losing the Pairing.
  *
  * @param {string} origin
+ * @param {() => unknown} [whenAsked]
  * @returns {Promise<boolean>}
  */
-function requestPairing(origin) {
+function requestPairing(origin, whenAsked) {
   const backgroundTold = api.runtime.sendMessage({ type: PAIRING_REQUESTED, origin });
   const userAnswer = api.permissions.request({ origins: [hostPattern(origin)] });
+  if (whenAsked) backgroundTold.then(whenAsked, () => {});
   return Promise.all([backgroundTold, userAnswer]).then(async ([, granted]) => {
     if (!granted) {
       await api.runtime.sendMessage({ type: PAIRING_DENIED, origin });
