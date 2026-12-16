@@ -7,6 +7,9 @@ changelog:
   exclude:
     labels:
       - internal
+      # A PR that changes only extension/ (pr-labels.yaml): it is released
+      # with the Browser helper, not with Nexorious.
+      - browser-helper
   categories:
     - title: ⚠ Breaking changes
       labels:

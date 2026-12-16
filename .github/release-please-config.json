@@ -1,14 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "bootstrap-sha": "9e1e5516e9d74fd1f9b974a773fc537f1b49bb1d",
-  "include-component-in-tag": false,
-  "separate-pull-requests": false,
+  "separate-pull-requests": true,
   "packages": {
     ".": {
       "release-type": "simple",
+      "include-component-in-tag": false,
       "changelog-type": "github",
       "changelog-path": "CHANGELOG.md",
       "initial-version": "0.1.0",
+      "exclude-paths": ["extension"],
       "extra-files": [
         {
           "type": "generic",
@@ -23,6 +24,14 @@
           "path": "flake.nix"
         }
       ]
+    },
+    "extension": {
+      "release-type": "node",
+      "component": "browser-helper",
+      "include-component-in-tag": true,
+      "changelog-type": "default",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0"
     }
   }
 }

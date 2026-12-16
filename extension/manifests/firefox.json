@@ -30,7 +30,7 @@
       "id": "browser-helper@nexorious.org",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["authenticationInfo"]
+        "required": ["authenticationInfo", "websiteContent"]
       }
     },
     "gecko_android": {
