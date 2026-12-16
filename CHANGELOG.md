@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.112.0 (2026-12-16)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat(sync): get a Connection's sign-in from the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/1938
+### Bug fixes
+* fix(frontend): show the version footer on phones and tablets by @drzero42 in https://github.com/drzero42/nexorious/pull/1903
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.111.0...v0.112.0
+
 ## 0.111.0 (2026-12-14)
 
 ### Summary
