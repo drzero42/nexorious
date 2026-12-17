@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.114.1 (2026-12-17)
+
+### Summary
+
+* Helm: the Pre-migration backup now goes to the same volume the server lists backups from. The chart mounts every volume the `main` container has under `STORAGE_PATH` or `BACKUP_PATH` on the `migrate` initContainer too, so a separate backups volume no longer needs a `migrate:` mount (an existing one still works). The chart now refuses to render if the two containers set `STORAGE_PATH` or `BACKUP_PATH` differently.
+* If you kept backups on a separate volume mounted only on `main` (the `persistence.backups` example before this release), up to 3 Pre-migration backups may be stranded on the storage PVC under the path the backups volume covers (`/app/storage/backups` by default), hidden by that volume. To recover them, mount the storage PVC without the backups volume; or delete them to reclaim the space.
+* `nexorious migrate` and `serve --migrate` now check on every run that they can write to `BACKUP_PATH`, even when no migration is pending, so a bad backup path fails the deploy that introduced it. `--skip-backup` skips the check along with the backup.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Bug fixes
+* fix: mount main's storage volumes on the migrate initContainer and check BACKUP_PATH on every run by @drzero42 in https://github.com/drzero42/nexorious/pull/1998
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.114.0...v0.114.1
+
 ## 0.114.0 (2026-12-17)
 
 ### Summary
