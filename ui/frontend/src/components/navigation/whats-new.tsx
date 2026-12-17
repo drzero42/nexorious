@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 
@@ -20,18 +21,32 @@ interface WhatsNewProps {
 export function WhatsNew({ hasUnseen }: WhatsNewProps) {
   const { t } = useTranslation('shell');
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  // A link to the changelog (the new-version push notification) opens the
+  // dashboard with ?changelog=1, which opens the dialog.
+  const search: { changelog?: unknown } = useSearch({ strict: false });
+  const openedByLink = String(search.changelog) === '1';
+  const isOpen = open || openedByLink;
 
   // Content fetch is gated on the dialog being open; fetching marks releases
   // seen server-side, so we clear the dot after a successful open.
-  const { data, isLoading } = useChangelogContent({ all: showAll }, open);
+  const { data, isLoading } = useChangelogContent({ all: showAll }, isOpen);
 
   function openDialog() {
     setShowAll(false);
     setOpen(true);
     // After the since-last fetch marks things seen, refresh the dot.
     void queryClient.invalidateQueries({ queryKey: changelogKeys.unseen() });
+  }
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      void queryClient.invalidateQueries({ queryKey: changelogKeys.unseen() });
+      if (openedByLink) void navigate({ to: '/dashboard', search: {}, replace: true });
+    }
   }
 
   return (
@@ -50,7 +65,7 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
         )}
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">

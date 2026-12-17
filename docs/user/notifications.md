@@ -7,10 +7,24 @@ sidebar:
 
 Nexorious can let you know when something needs your attention — a sync's credentials have expired, a job finished, and so on. You set this up under **Notifications** on your profile in two parts:
 
-- **Channels** — where notifications go. Each channel is a [Shoutrrr](https://shoutrrr.nickfedor.com/latest/) URL, so any service Shoutrrr supports works here — Telegram, Discord, Slack, Matrix, email, generic webhooks, and [many more](https://shoutrrr.nickfedor.com/latest/services/overview/). Give the channel a name, paste its URL, and add as many as you like.
+- **Channels** — where notifications go. A channel is either a browser where you turned on push notifications (see [Push notifications in your browser](#push-notifications-in-your-browser)), or a [Shoutrrr](https://shoutrrr.nickfedor.com/latest/) URL, so any service Shoutrrr supports works here — Telegram, Discord, Slack, Matrix, email, generic webhooks, and [many more](https://shoutrrr.nickfedor.com/latest/services/overview/). Give a Shoutrrr channel a name, paste its URL, and add as many as you like.
 - **Events** — which kinds of events you want to hear about, grouped by category, each one a simple on/off switch. There's a reset-to-defaults option if you want to start over.
 
 If you don't set up any channels, nothing is sent; the in-app badges (like the sync review count) still work regardless.
+
+## Push notifications in your browser
+
+Nexorious can show its notifications as your browser's own notifications, even when no Nexorious tab is open. Clicking one opens the page it is about — the job, the sync page or the review list — in an open Nexorious tab, or in a new one.
+
+To turn it on, open **Notifications** on your profile in the browser you want them in, choose **Enable on this browser**, and allow notifications when the browser asks. The browser then appears in your channel list, named after the browser and system (for example "Firefox on Linux"). You can rename it, send it a test or remove it there. Push is turned on per browser: do this once in each browser and on each device you want notifications in. Every channel, browser or Shoutrrr, gets the same events you switched on under **Events**.
+
+A few things to know:
+
+- **iPhone and iPad** only offer push notifications to web apps on the Home Screen. In Safari, tap **Share**, then **Add to Home Screen**, open Nexorious from the Home Screen icon, and turn push on from there.
+- **Logging out turns push off in that browser.** Log in and choose **Enable on this browser** again to get it back. If someone else logs in to Nexorious in the same browser and turns push on, the browser's notifications go to them instead of you.
+- **If you blocked notifications** for Nexorious, the button stays disabled until you allow them again in your browser's site settings (usually behind the icon to the left of the address bar) and reload the page.
+- **The button is also disabled** when Nexorious is opened over plain HTTP rather than HTTPS, or in a browser without push support. Ask the person running your instance about HTTPS.
+- **A browser that was offline** gets the notifications sent in the last 24 hours when it comes back; older ones are dropped.
 
 ## Example: Telegram
 
