@@ -35,6 +35,10 @@ Nexorious keeps the 3 most recent pre-migration backups and deletes older ones e
 
 The backup is taken like any other (see [Backups and restore](backups.md)): it needs the `pg_dump` of your database server's major version, a writable `BACKUP_PATH`, and room in `/tmp`. On Helm the chart gives the `migrate` init container the storage volume, a writable `/tmp` and a 256 MiB memory limit for this; raise the limit if the backup is stopped for lack of memory.
 
+`serve --migrate` and `nexorious migrate` check that `BACKUP_PATH` is writable on every run, also when there is nothing to migrate, so a path the backup could not use stops the deploy that brought it rather than the next upgrade with migrations. When the check fails, nothing is migrated and the error names the path. Skipping the backup (below) skips the check too.
+
+On Helm, keeping backups (or cover art) on a volume of its own needs only a mount on the main container at `BACKUP_PATH` (or under `STORAGE_PATH`): the chart gives the `migrate` init container every main mount at `STORAGE_PATH`, `BACKUP_PATH` or under them, so the backup writes where the server lists backups. See the `persistence.backups` example in the chart's `values.yaml`. The chart refuses to render when the two containers set `STORAGE_PATH` or `BACKUP_PATH` differently.
+
 ### When the pre-migration backup fails
 
 If the backup fails, nothing is migrated and the database is left as it was. The run fails with the reason, for example no `pg_dump` for your server's PostgreSQL version, a `BACKUP_PATH` that cannot be written, or a full disk, and reports it the way a failed migration is reported: the `/migrate` page shows it, and `serve --migrate` and `nexorious migrate` exit with an error (on Helm the pod stays in its init phase). Fix the cause and run the migrations again.

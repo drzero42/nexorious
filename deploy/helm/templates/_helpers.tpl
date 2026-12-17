@@ -565,6 +565,68 @@ the loader sees the injected entry.
 {{- end }}
 
 {{/*
+Give the migrate initContainer every storage mount the main container has
+(#1997). The pre-migration backup reads cover art from STORAGE_PATH and
+writes to BACKUP_PATH, so a volume mounted on main at either path, or under
+one, must be the same volume on migrate: otherwise migrate sees the storage
+PVC's directory underneath it, and the backup fails, lands where main can't
+see it, or leaves the cover art out. A persistence entry whose
+`advancedMounts.nexorious.main` has such a path gets the same mount under
+`advancedMounts.nexorious.migrate`, unless migrate already mounts that path.
+Mounts elsewhere (e.g. /var/lib/legendary) are not copied.
+
+Refuses to render when main and migrate set STORAGE_PATH or BACKUP_PATH
+differently: the backup must use main's paths. Call BEFORE
+bjw-s.common.loader.all, after every helper that adds persistence entries.
+*/}}
+{{- define "nexorious.injectMigrateStorageMounts" -}}
+{{- $ctrl := .Values.controllers.nexorious -}}
+{{- $mainEnv := default dict (dig "containers" "main" "env" dict $ctrl) -}}
+{{- $migrateEnv := default dict (dig "initContainers" "migrate" "env" dict $ctrl) -}}
+{{- range $var := list "STORAGE_PATH" "BACKUP_PATH" -}}
+  {{- $mainVal := get $mainEnv $var -}}
+  {{- $migrateVal := get $migrateEnv $var -}}
+  {{- if ne (toJson $mainVal) (toJson $migrateVal) -}}
+    {{- fail (printf "controllers.nexorious: %s must be the same on the main container (%s) and the migrate initContainer (%s): the pre-migration backup uses main's storage" $var (toJson $mainVal) (toJson $migrateVal)) -}}
+  {{- end -}}
+{{- end -}}
+{{- $roots := list -}}
+{{- range $var := list "STORAGE_PATH" "BACKUP_PATH" -}}
+  {{- $val := get $mainEnv $var -}}
+  {{- if and $val (kindIs "string" $val) -}}
+    {{- $roots = append $roots (trimSuffix "/" $val) -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Paths migrate mounts already. A mount without a path is at /<name>. */ -}}
+{{- $migratePaths := list -}}
+{{- range $name, $p := .Values.persistence -}}
+  {{- if and $p (kindIs "map" $p) (dig "enabled" true $p) -}}
+    {{- range $m := concat (default list (dig "advancedMounts" "nexorious" "migrate" list $p)) (default list (get $p "globalMounts")) -}}
+      {{- $migratePaths = append $migratePaths (trimSuffix "/" (default (printf "/%s" $name) $m.path)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $name, $p := .Values.persistence -}}
+  {{- if and $p (kindIs "map" $p) (dig "enabled" true $p) -}}
+    {{- range $m := default list (dig "advancedMounts" "nexorious" "main" list $p) -}}
+      {{- $path := trimSuffix "/" (default (printf "/%s" $name) $m.path) -}}
+      {{- $underRoot := false -}}
+      {{- range $root := $roots -}}
+        {{- if or (eq $path $root) (hasPrefix (printf "%s/" $root) $path) -}}
+          {{- $underRoot = true -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if and $underRoot (not (has $path $migratePaths)) -}}
+        {{- $nexMounts := $p.advancedMounts.nexorious -}}
+        {{- $_ := set $nexMounts "migrate" (append (default list (get $nexMounts "migrate")) (deepCopy $m)) -}}
+        {{- $migratePaths = append $migratePaths $path -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Returns "true" when the chart wires the app to the bundled Postgres itself:
 the postgresql controller is enabled and no custom DB connection
 (databaseUrl, databaseUrlFrom, db*From) is configured. Only then does the

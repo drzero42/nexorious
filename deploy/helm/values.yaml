@@ -733,8 +733,10 @@ persistence:
   #       nexorious:
   #         main:
   #           - path: /app/storage/backups
-  #         migrate:
-  #           - path: /app/storage/backups
+  #
+  # Mounting it on main is enough: the chart gives the migrate initContainer
+  # every main mount at STORAGE_PATH, BACKUP_PATH or under them, so the
+  # pre-migration backup uses the same volumes.
   storage:
     enabled: true
     type: persistentVolumeClaim

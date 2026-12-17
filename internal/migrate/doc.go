@@ -47,6 +47,9 @@
 // server and the migrate command set, so this package does not import
 // internal/backup. A failed backup fails the run with nothing migrated; a
 // later failure names the backup. ReinitAfterRestore's catch-up takes none.
+// The migrate command and `serve --migrate` also check, through the same hook
+// and on every run, that the backup could be written
+// (CheckPreMigrationBackup).
 // A backup can only be restored within the migration versions this binary can
 // bring up to date.
 package migrate
