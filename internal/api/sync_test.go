@@ -135,15 +135,15 @@ func TestSyncConfig_ListDefaults(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if resp["total"].(float64) != 6 {
-		t.Fatalf("expected total=6, got %v", resp["total"])
+	if resp["total"].(float64) != 7 {
+		t.Fatalf("expected total=7, got %v", resp["total"])
 	}
 	configs := resp["configs"].([]any)
-	if len(configs) != 6 {
-		t.Fatalf("expected 6 configs, got %d", len(configs))
+	if len(configs) != 7 {
+		t.Fatalf("expected 7 configs, got %d", len(configs))
 	}
 	// The order is part of the API: clients list the storefronts in it.
-	wantOrder := []string{"steam", "playstation-store", "epic-games-store", "gog", "humble-bundle", "amazon-games"}
+	wantOrder := []string{"steam", "playstation-store", "epic-games-store", "gog", "humble-bundle", "amazon-games", "itch-io"}
 	for i, c := range configs {
 		cfg := c.(map[string]any)
 		if cfg["storefront"] != wantOrder[i] {
@@ -1005,8 +1005,8 @@ func TestSyncListConfig_AfterPut(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if resp["total"].(float64) != 6 {
-		t.Fatalf("expected total=6, got %v", resp["total"])
+	if resp["total"].(float64) != 7 {
+		t.Fatalf("expected total=7, got %v", resp["total"])
 	}
 	configs := resp["configs"].([]any)
 	// Find steam config and verify it has frequency=daily.
@@ -1108,6 +1108,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 	seedSyncConfig(t, userID, "gog", encrypt(`{"refresh_token":"r"}`), false)
 	seedSyncConfig(t, userID, "humble-bundle", encrypt(`{"session_cookie":"c"}`), true)
 	seedSyncConfig(t, userID, "epic-games-store", encrypt(`{}`), true)
+	seedSyncConfig(t, userID, "itch-io", encrypt(`{"token":"t","username":"player1"}`), true)
 
 	want := map[string]bool{
 		"steam":             false, // the row's flag
@@ -1116,6 +1117,7 @@ func TestSyncConfig_CredentialsError(t *testing.T) {
 		"humble-bundle":     true,  // flagged by a sync
 		"epic-games-store":  false, // disabled on the server
 		"amazon-games":      false, // not connected
+		"itch-io":           true,  // flagged by a sync
 	}
 
 	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/config", token)

@@ -8,6 +8,25 @@ docs, and the source of the projects named below. Nothing was tried against a re
 RetroAchievements, the other source the issue asks for, is independent of this one and has its
 own note: [RetroAchievements](retroachievements.md).
 
+**Corrections, 2026-12-16.** Checks against itch.io with the shared app and a second account
+([#1954](https://github.com/drzero42/nexorious/issues/1954)) settled or corrected the following.
+Where the text below disagrees, these hold:
+
+- **Free games.** A free (pay-what-you-want) game gives a key only when the user pays
+  something; skipping payment gives none. A paid game at 100% off gives a key when claimed.
+- **The empty page** is `"owned_keys": {}`, an empty object, and that is also the answer for
+  an empty library. go-itchio decodes it as an empty list.
+- **A dead token** answers `403 {"errors":["invalid key"]}`, not 401. A missing scope also
+  answers 403.
+- **The credential (Q1)** is an OAuth token from one shared Nexorious OAuth app, with the scopes
+  `profile:owned` and `profile:me`, the PKCE code flow and the out-of-band redirect. A second
+  approval returns the same token with the wider scope; disconnecting does not revoke it
+  ([ADR 0017](../adr/0017-one-shared-itch-io-oauth-app.md)).
+- **The client (Q5)** is go-itchio, on our traced `http.Client`.
+- Bundles (Q2): only claimed games. Non-games (Q3): only `classification` `game`. Platforms
+  (Q4): a game of `type` `html` gets a new Web browser platform; one with no platform gets
+  PC (Windows).
+
 Markers used below:
 
 - **[doc]**: stated in itch.io's or IGDB's own documentation or terms.
@@ -122,7 +141,8 @@ Claims in the issue that turned out wrong or partly wrong:
 - **Lutris** notes in a comment that the last page can come back as `{}` rather than an empty
   list **[code]**
   ([itchio.py](https://github.com/lutris/lutris/blob/6269f65b95f169d0ca6df1cbabca447267fcba7d/lutris/services/itchio.py#L293-L313)).
-  A decoder should accept both **[inferred]**.
+  A decoder should accept both **[inferred]**. *Corrected:* the empty page is
+  `"owned_keys": {}` (checked 2026-12-16).
 
 ## What owned-keys misses
 
@@ -146,7 +166,8 @@ Claims in the issue that turned out wrong or partly wrong:
   will not own a game just by downloading it for free" **[doc]**
   ([Download keys](https://itch.io/docs/creators/download-keys)).
   - A free game the user paid $0 or more for through the purchase dialog does get a key
-    **[doc]**.
+    **[doc]**. *Corrected:* only when the user pays something; skipping payment gives none.
+    A paid game at 100% off gives a key when claimed.
   - Lutris also reads the user's collections for this reason, and uses only a collection named
     "lutris" when one exists **[code]**
     ([itchio.py](https://github.com/lutris/lutris/blob/6269f65b95f169d0ca6df1cbabca447267fcba7d/lutris/services/itchio.py#L419-L440)).
@@ -268,7 +289,8 @@ wraps them.
   - Title from the game; Ownership status owned.
   - Platforms from the `traits`.
   - No playtime and no achievements.
-  - A 401 maps to `ErrCredentials` **[inferred]**.
+  - A 401 maps to `ErrCredentials` **[inferred]**. *Corrected:* a dead token answers 403, and
+    any 403 maps to `ErrCredentials`.
 - **Defaults to decide.** An entry with no platform trait (an HTML5 game or a ROM) becomes PC
   (Windows) by the sync's default **[code]**
   ([internal/worker/tasks/sync.go:194-201](../../internal/worker/tasks/sync.go)). Whether that

@@ -344,6 +344,24 @@
       "expiry": "<strong>Nota:</strong> El inicio de sesión caduca a los 15 minutos. Si caduca, elige “Empezar de nuevo”.",
       "startNew": "Empezar de nuevo"
     },
+    "itchIo": {
+      "codeRequired": "Pega el código que te mostró itch.io",
+      "startFailed": "No se pudo iniciar un inicio de sesión en itch.io",
+      "connectDescription": "Conecta tu cuenta de itch.io para sincronizar los juegos que tienes allí",
+      "signInInvalid": "itch.io ya no acepta esta conexión",
+      "signInAgainDescription": "Puede que se haya retirado el acceso en itch.io. Inicia sesión en itch.io de nuevo para seguir sincronizando tu biblioteca.",
+      "signInAgain": "Iniciar sesión en itch.io de nuevo",
+      "signIn": "Iniciar sesión con itch.io",
+      "openSignIn": "<anchor>Abre itch.io <icon /></anchor> y aprueba Nexorious",
+      "copyCode": "Copia el código que muestra itch.io",
+      "pasteBelow": "Pégalo abajo",
+      "codeLabel": "Código de itch.io",
+      "help": "¿A qué tiene acceso Nexorious?",
+      "helpBody": "Nexorious solo pide leer tu perfil y la lista de juegos que tienes. No puede comprar, descargar ni cambiar nada en tu cuenta.",
+      "expiry": "<strong>Nota:</strong> El código caduca a los 10 minutos y solo funciona una vez. Si no funciona, elige «Iniciar un nuevo inicio de sesión».",
+      "startNew": "Iniciar un nuevo inicio de sesión",
+      "revokeNote": "Al desconectar, la conexión solo se elimina de Nexorious. Para retirar el acceso de Nexorious a tu cuenta de itch.io, usa la <anchor>página de claves de API <icon /></anchor> en itch.io."
+    },
     "psn": {
       "tokenLength": "El token NPSSO debe tener exactamente 64 caracteres",
       "tokenFormat": "El token NPSSO solo puede contener caracteres alfanuméricos",
@@ -364,7 +382,7 @@
   "overview": {
     "pageTitle": "Sincronización | Nexorious",
     "heading": "Sincronización",
-    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle y Amazon Games con Nexorious.",
+    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games e itch.io con Nexorious.",
     "syncStarted": "Sincronización de {{storefront}} iniciada correctamente",
     "syncFailed": "No se pudo iniciar la sincronización",
     "errorTitle": "Error",

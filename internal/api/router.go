@@ -34,6 +34,7 @@ import (
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
@@ -622,6 +623,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 				GOG:              gogsvc.NewClient(),
 				HumbleBundle:     humblesvc.NewClient(),
 				Amazon:           amazongamessvc.NewClient(),
+				ItchIO:           itchiosvc.NewClient(),
 			}),
 			IGDB: igdbClient,
 		})

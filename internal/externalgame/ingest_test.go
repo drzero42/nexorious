@@ -117,3 +117,43 @@ func TestSeen_EmptyOwnershipStatusIsOwned(t *testing.T) {
 		}
 	}
 }
+
+// A sighting's store link (itch.io's page URL) is stored, a later one
+// replaces it, and a sighting without one keeps the stored link.
+func TestSeen_StoreLink(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+	see := func(link string) string {
+		t.Helper()
+		id, _, err := Seen(ctx, testDB, Sighting{
+			UserID: userID, Storefront: "itch-io", ExternalID: "10", Title: "Game",
+			Platforms: []string{"pc-windows"}, StoreLink: link,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	stored := func(id string) *string {
+		t.Helper()
+		var link *string
+		if err := testDB.NewRaw(`SELECT store_link FROM external_games WHERE id = ?`, id).Scan(ctx, &link); err != nil {
+			t.Fatal(err)
+		}
+		return link
+	}
+
+	id := see("https://dev.itch.io/game")
+	if got := stored(id); got == nil || *got != "https://dev.itch.io/game" {
+		t.Fatalf("store_link = %v after the first sighting", got)
+	}
+	see("https://dev.itch.io/renamed")
+	if got := stored(id); got == nil || *got != "https://dev.itch.io/renamed" {
+		t.Fatalf("store_link = %v, want the newer link", got)
+	}
+	see("")
+	if got := stored(id); got == nil || *got != "https://dev.itch.io/renamed" {
+		t.Fatalf("store_link = %v, a sighting without a link must keep it", got)
+	}
+}

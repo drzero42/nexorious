@@ -8,6 +8,7 @@ import type {
   SyncFrequency,
   StorefrontConnection,
   AmazonGamesLoginResponse,
+  ItchIOLoginResponse,
   ExternalGame,
 } from '@/types';
 
@@ -257,6 +258,25 @@ export function connectAmazonGames(
     attempt_id: attemptId,
     redirect_url: redirectUrl,
   });
+}
+
+interface ItchIOLoginApiResponse {
+  attempt_id: string;
+  login_url: string;
+}
+
+/**
+ * Start an itch.io sign-in: the itch.io page to approve Nexorious on, and the
+ * attempt id that carries the sign-in's PKCE verifier, sealed by the server.
+ */
+export async function startItchIOLogin(): Promise<ItchIOLoginResponse> {
+  const response = await api.post<ItchIOLoginApiResponse>('/sync/itch-io/connection/login');
+  return { attemptId: response.attempt_id, loginUrl: response.login_url };
+}
+
+/** Finish an itch.io sign-in with the code itch.io showed after approving. */
+export function connectItchIO(attemptId: string, authCode: string): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.ITCH_IO, { attempt_id: attemptId, auth_code: authCode });
 }
 
 // ============================================================================

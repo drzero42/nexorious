@@ -8,7 +8,7 @@
 //
 // The stored shapes:
 //
-//   - Steam, PlayStation Store, GOG and Humble Bundle store a typed value
+//   - Steam, PlayStation Store, GOG, Humble Bundle and itch.io store a typed value
 //     (SteamCredentials and friends). Connect stores it, and every reader
 //     decodes it, through that one type, so a field connect starts storing
 //     survives a sync's refresh. Unknown fields in older rows are ignored on
@@ -39,8 +39,9 @@
 // cookie, an auth code, a two-step sign-in), so each gets its own, which
 // validates its input and returns typed errors, never HTTP ones (ConnectSteam,
 // ConnectPlayStationStore, ConnectGOG, ConnectHumbleBundle,
-// ConnectEpicGamesStore, and Amazon's StartAmazonGamesSignIn then
-// ConnectAmazonGames). What is the same for every storefront is shared:
+// ConnectEpicGamesStore, Amazon's StartAmazonGamesSignIn then
+// ConnectAmazonGames, and itch.io's StartItchIOSignIn then ConnectItchIO).
+// What is the same for every storefront is shared:
 // Status reports a Connection with its account's display name, decoded from
 // the stored sign-in, and Disconnect removes it. CredentialsFlagged gives the
 // credentials error from a sync config row already read, without a query, a
@@ -63,6 +64,12 @@
 // encrypted with the server's key, marked as an Amazon sign-in attempt, bound
 // to the user who started it and valid for 15 minutes, so a start and a
 // finish may reach different servers.
+//
+// itch.io's sign-in takes two requests too: the PKCE verifier travels in the
+// attempt id the same way, bound to the user and valid for 15 minutes, and
+// starting calls nothing at itch.io. Its token never expires and is never
+// refreshed, and disconnecting does not revoke it: every Nexorious connected
+// to the same itch.io account holds the same token (ADR 0017).
 //
 // Below that, Connections stores and loads the stored sign-in. Store also
 // clears credentials_error, so a reconnect heals a sign-in a sync found
@@ -99,9 +106,11 @@
 // A definition may also give the storefront store links: how to build a
 // product-page URL from one (StoreURL) and how to build the resolver the
 // store-link enrichment worker uses (Connections.StoreLinkResolverFactory).
-// Steam, PlayStation Store, Epic and GOG have them; StoreLinkStorefronts
-// lists them. The PlayStation Store resolver signs in with the user's stored
-// token; the others need no sign-in. The resolvers themselves live in
+// Steam, PlayStation Store, Epic and GOG have both; StoreLinkStorefronts
+// lists them. itch.io has a URL but no resolver: its store link is the page
+// URL its sync stores, so the enrichment never selects it. The PlayStation
+// Store resolver signs in with the user's stored token; the others need no
+// sign-in. The resolvers themselves live in
 // internal/services/storelink.
 //
 // The package imports the storefront service packages, storefrontadapter,

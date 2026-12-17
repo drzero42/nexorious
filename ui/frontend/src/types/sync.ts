@@ -9,6 +9,7 @@ export enum SyncStorefront {
   PLAYSTATION_STORE = 'playstation-store',
   HUMBLE = 'humble-bundle',
   AMAZON_GAMES = 'amazon-games',
+  ITCH_IO = 'itch-io',
 }
 
 export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
@@ -18,6 +19,7 @@ export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
   SyncStorefront.PLAYSTATION_STORE,
   SyncStorefront.HUMBLE,
   SyncStorefront.AMAZON_GAMES,
+  SyncStorefront.ITCH_IO,
 ];
 
 export enum SyncFrequency {
@@ -124,6 +126,12 @@ export interface ExternalGameEdition {
 
 // Amazon Games Auth Types
 export interface AmazonGamesLoginResponse {
+  attemptId: string;
+  loginUrl: string;
+}
+
+// itch.io Auth Types
+export interface ItchIOLoginResponse {
   attemptId: string;
   loginUrl: string;
 }

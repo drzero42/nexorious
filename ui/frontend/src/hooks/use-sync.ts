@@ -15,6 +15,7 @@ import type {
   ManualSyncResponse,
   StorefrontConnection,
   AmazonGamesLoginResponse,
+  ItchIOLoginResponse,
 } from '@/types';
 
 // Query Keys
@@ -235,6 +236,26 @@ export function useConnectAmazonGames() {
     SyncStorefront.AMAZON_GAMES,
     ({ attemptId, redirectUrl }: { attemptId: string; redirectUrl: string }) =>
       syncApi.connectAmazonGames(attemptId, redirectUrl),
+  );
+}
+
+/**
+ * Starts an itch.io sign-in; returns the itch.io page to open and the attempt id.
+ */
+export function useStartItchIOLogin() {
+  return useMutation<ItchIOLoginResponse, Error>({
+    mutationFn: () => syncApi.startItchIOLogin(),
+  });
+}
+
+/**
+ * Finishes an itch.io sign-in with the pasted code.
+ */
+export function useConnectItchIO() {
+  return useConnectionMutation(
+    SyncStorefront.ITCH_IO,
+    ({ attemptId, authCode }: { attemptId: string; authCode: string }) =>
+      syncApi.connectItchIO(attemptId, authCode),
   );
 }
 

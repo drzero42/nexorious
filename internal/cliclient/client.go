@@ -972,17 +972,18 @@ func (c *Client) ConnectStorefront(ctx context.Context, key, storefront string, 
 	return out, nil
 }
 
-// AmazonGamesLogin is a started Amazon sign-in: the address to open and the
-// attempt id to finish it with (PUT /api/sync/amazon-games/connection).
-type AmazonGamesLogin struct {
+// SignIn is a started two-step sign-in (Amazon Games, itch.io): the address
+// to open and the attempt id to finish it with (PUT
+// /api/sync/<storefront>/connection).
+type SignIn struct {
 	AttemptID string `json:"attempt_id"`
 	LoginURL  string `json:"login_url"`
 }
 
-// StartAmazonGamesLogin starts an Amazon sign-in.
-func (c *Client) StartAmazonGamesLogin(ctx context.Context, key string) (*AmazonGamesLogin, error) {
-	var out AmazonGamesLogin
-	if err := c.doBearer(ctx, http.MethodPost, "/api/sync/amazon-games/connection/login", key, nil, &out); err != nil {
+// StartSignIn starts a two-step sign-in to storefront.
+func (c *Client) StartSignIn(ctx context.Context, key, storefront string) (*SignIn, error) {
+	var out SignIn
+	if err := c.doBearer(ctx, http.MethodPost, "/api/sync/"+url.PathEscape(storefront)+"/connection/login", key, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

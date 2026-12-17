@@ -39,6 +39,7 @@ import (
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
 	"github.com/drzero42/nexorious/internal/storefront"
@@ -265,6 +266,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		Epic:   epicClient,
 		Amazon: amazongamessvc.NewClient(),
 		GOG:    gogsvc.NewClient(),
+		ItchIO: itchiosvc.NewClient(),
 	})
 	dispatchSyncWorker := &tasks.DispatchSyncWorker{
 		DB:      db,

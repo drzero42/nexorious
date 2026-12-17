@@ -24,6 +24,11 @@ type ExternalGameEntry struct {
 	// (e.g. Epic's namespace). Persisted to external_games.source_metadata; never
 	// used to render store_link directly. Nil/empty for stores that need nothing.
 	SourceMetadata map[string]string
+	// StoreLink is the game's store link when the storefront's library names
+	// it and it cannot be resolved later (itch.io's page URL). Empty for the
+	// stores whose links the store-link refresh resolves; an empty one leaves
+	// the stored link as it was.
+	StoreLink string
 }
 
 // Adapter is the interface every storefront adapter must satisfy.

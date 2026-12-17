@@ -7,19 +7,30 @@ sidebar:
 
 Sync is what makes Nexorious worth running if your games are spread across several stores: connect an account once and your purchases there show up in your library automatically, enriched with IGDB metadata. Each person connects their own accounts — your credentials are yours and are stored encrypted on the server.
 
-The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, and **Amazon Games** — with its connection status, when it last synced, and how many games are waiting for your attention.
+The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, **Amazon Games**, and **itch.io** — with its connection status, when it last synced, and how many games are waiting for your attention.
 
 ## Connecting a storefront
 
-Open a storefront to connect it. For every store except Steam, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
+Open a storefront to connect it. For every store except Steam and itch.io, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
 
 - **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each.
 - **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
 - **GOG** and **Epic Games Store** — open the login page Nexorious gives you, sign in at the store, then paste the authorization code (or the redirect URL you land on) back into Nexorious.
 - **Humble Bundle** — sign in to bring across your Humble purchases.
 - **Amazon Games** — choose **Sign in with Amazon**, open the Amazon sign-in page it links to, sign in, then paste the full address of the amazon.com page you land on back into Nexorious within 15 minutes. This brings across your Amazon Games purchases and Prime Gaming claims.
+- **itch.io** — choose **Sign in with itch.io**, open the itch.io page it links to, approve Nexorious, then paste the code itch.io shows back into Nexorious. The code works once and expires after 10 minutes. Nexorious can only read your profile and the games you own. Disconnecting removes the connection from Nexorious; to remove Nexorious's access on itch.io too, use itch.io's [API keys page](https://itch.io/user/settings/api-keys).
 
 Once connected, the card shows your account on that storefront and a way to disconnect.
+
+### What an itch.io sync brings in
+
+An itch.io sync brings in the games in your itch.io library: games you bought or were given, and games you claimed from a bundle or a free sale. Three things often surprise people:
+
+- **Bundle games appear once claimed.** Games in a large bundle get into your itch.io library only when you claim each one on itch.io. Claim a game there and the next sync brings it in.
+- **A free game you downloaded without paying is not owned.** itch.io records ownership only when you go through the purchase dialog, even if you pay nothing for a pay-what-you-want game. A game you downloaded straight away is not in your itch.io library, so it does not appear.
+- **A game IGDB does not have can only be skipped.** Many itch.io games are small and not in IGDB. They land in **Pending Review**, and if search does not find them there is nothing to match them to; skip them.
+
+Only games are brought in: tools, comics, books, soundtracks and asset packs are left out. A game played in the browser gets the **Web browser** platform.
 
 ## Sync schedule and running it manually
 

@@ -227,7 +227,7 @@ func TestResetSyncData(t *testing.T) {
 	}
 }
 
-func TestStartAmazonGamesLogin(t *testing.T) {
+func TestStartSignIn(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/sync/amazon-games/connection/login", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -238,9 +238,9 @@ func TestStartAmazonGamesLogin(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	login, err := New(srv.URL).StartAmazonGamesLogin(t.Context(), "k")
+	login, err := New(srv.URL).StartSignIn(t.Context(), "k", "amazon-games")
 	if err != nil {
-		t.Fatalf("StartAmazonGamesLogin: %v", err)
+		t.Fatalf("StartSignIn: %v", err)
 	}
 	if login.AttemptID != "att-1" || login.LoginURL != "https://amazon.com/ap/signin" {
 		t.Errorf("login = %+v", login)

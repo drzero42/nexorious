@@ -41,12 +41,31 @@ var storefrontCreds = map[string][]storefrontCredField{
 	"humble-bundle": {
 		{bodyKey: "session_cookie", flagName: "session-cookie", label: "Humble session cookie", secret: true},
 	},
-	// amazon-games is two steps: without --attempt-id, connect first starts a
-	// sign-in (startAmazonGamesLogin) and fills it in.
+	// amazon-games and itch-io are two steps: without --attempt-id, connect
+	// first starts a sign-in (startSignIn) and fills it in.
 	"amazon-games": {
 		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
 		{bodyKey: "redirect_url", flagName: "redirect-url", label: "Address Amazon took you to", secret: false},
 	},
+	"itch-io": {
+		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
+		{bodyKey: "auth_code", flagName: "auth-code", label: "Code itch.io showed you", secret: true},
+	},
+}
+
+// twoStepSignIn is how connect starts a two-step sign-in: the flag the
+// second step reads, what to tell the user to do at the address, and how
+// long the attempt lasts.
+type twoStepSignIn struct {
+	name      string // the store, for messages
+	finish    string // the flag holding what the user brings back
+	what      string // placeholder for it in the printed command
+	afterOpen string // what to do at the address
+}
+
+var twoStepSignIns = map[string]twoStepSignIn{
+	"amazon-games": {name: "Amazon", finish: "redirect-url", what: "<address>", afterOpen: "sign in to Amazon, then copy the address of the page you land on"},
+	"itch-io":      {name: "itch.io", finish: "auth-code", what: "<code>", afterOpen: "approve Nexorious on itch.io, then copy the code it shows"},
 }
 
 func newSyncCmd() *cobra.Command {
@@ -70,7 +89,9 @@ Flag reference by storefront:
   gog                --auth-code
   humble-bundle      --session-cookie
   amazon-games       --redirect-url (and --attempt-id from an earlier run);
-                     without --attempt-id it prints the Amazon sign-in address first`,
+                     without --attempt-id it prints the Amazon sign-in address first
+  itch-io            --auth-code (and --attempt-id from an earlier run);
+                     without --attempt-id it prints the itch.io address first`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
@@ -88,8 +109,8 @@ Flag reference by storefront:
 				return fmt.Errorf("no credential fields defined for storefront %q", sf)
 			}
 
-			if sf == "amazon-games" {
-				done, err := startAmazonGamesLogin(cmd, c, p.Key)
+			if two, ok := twoStepSignIns[sf]; ok {
+				done, err := startSignIn(cmd, c, p.Key, sf, two)
 				if err != nil || done {
 					return err
 				}
@@ -137,32 +158,33 @@ Flag reference by storefront:
 	f.String("steam-id", "", "Steam profile address, custom URL name or SteamID64 (steam only)")
 	f.String("api-key", "", "Steam Web API key (steam only)")
 	f.String("npsso", "", "PSN npsso token (playstation-store only)")
-	f.String("auth-code", "", "Auth code (epic-games-store, gog)")
+	f.String("auth-code", "", "Auth code (epic-games-store, gog, itch-io)")
 	f.String("session-cookie", "", "Session cookie (humble-bundle only)")
-	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games only)")
+	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games, itch-io)")
 	f.String("redirect-url", "", "Address Amazon took you to after signing in (amazon-games only)")
 	return cmd
 }
 
-// startAmazonGamesLogin starts an Amazon sign-in unless --attempt-id names one,
+// startSignIn starts a two-step sign-in unless --attempt-id names one,
 // prints the address to open, and sets --attempt-id for the field loop, which
-// then prompts for the address. Off a TTY there is nothing to read the address
-// from, so it prints the command that finishes the sign-in and reports done.
-func startAmazonGamesLogin(cmd *cobra.Command, c *cliclient.Client, key string) (done bool, err error) {
+// then prompts for what the user brings back. Off a TTY there is nothing to
+// read it from, so it prints the command that finishes the sign-in and
+// reports done.
+func startSignIn(cmd *cobra.Command, c *cliclient.Client, key, sf string, two twoStepSignIn) (done bool, err error) {
 	out := cmd.OutOrStdout()
 	attempt, _ := cmd.Flags().GetString("attempt-id") //nolint:errcheck // absent flag yields ""
 	if attempt != "" {
 		return false, nil
 	}
-	if redirect, _ := cmd.Flags().GetString("redirect-url"); redirect != "" { //nolint:errcheck // absent flag yields ""
-		// An address only finishes the attempt it was signed in for.
-		return false, errors.New("--redirect-url needs the --attempt-id printed with its sign-in address; run without --redirect-url to start one")
+	if v, _ := cmd.Flags().GetString(two.finish); v != "" { //nolint:errcheck // absent flag yields ""
+		// What the user brings back only finishes the attempt it was made for.
+		return false, fmt.Errorf("--%s needs the --attempt-id printed with its sign-in address; run without --%s to start one", two.finish, two.finish)
 	}
-	login, err := c.StartAmazonGamesLogin(cmd.Context(), key)
+	login, err := c.StartSignIn(cmd.Context(), key, sf)
 	if err != nil {
-		return false, fmt.Errorf("start Amazon sign-in failed: %w", err)
+		return false, fmt.Errorf("start %s sign-in failed: %w", two.name, err)
 	}
-	fmt.Fprintf(out, "Open this address, sign in to Amazon, then copy the address of the page you land on:\n\n  %s\n\n", login.LoginURL)
+	fmt.Fprintf(out, "Open this address, %s:\n\n  %s\n\n", two.afterOpen, login.LoginURL)
 	if !interactive(cmd) {
 		// The attempt is encrypted with the key of the server this profile
 		// points at, so the finish command must name the same profile.
@@ -170,7 +192,7 @@ func startAmazonGamesLogin(cmd *cobra.Command, c *cliclient.Client, key string) 
 		if name, _ := cmd.Flags().GetString("profile"); name != "" { //nolint:errcheck // absent flag yields ""
 			profile = " --profile '" + strings.ReplaceAll(name, "'", `'\''`) + "'"
 		}
-		fmt.Fprintf(out, "Then, within 15 minutes, run:\n  nexctl%s sync connect amazon-games --attempt-id %s --redirect-url '<address>'\n", profile, login.AttemptID)
+		fmt.Fprintf(out, "Then, within 15 minutes, run:\n  nexctl%s sync connect %s --attempt-id %s --%s '%s'\n", profile, sf, login.AttemptID, two.finish, two.what)
 		return true, nil
 	}
 	return false, cmd.Flags().Set("attempt-id", login.AttemptID)

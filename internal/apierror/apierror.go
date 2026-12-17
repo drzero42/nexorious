@@ -161,6 +161,10 @@ var (
 	AmazonNoCodeInAddress  = define("amazon_no_code_in_address", http.StatusBadRequest, "that address has no sign-in code: copy the full address from the browser's address bar after signing in to Amazon")
 	AmazonAttemptUnusable  = define("amazon_attempt_unusable", http.StatusConflict, "this Amazon sign-in has expired or cannot be finished here; start again")
 	AmazonSignInRejected   = define("amazon_sign_in_rejected", http.StatusBadRequest, "Amazon did not accept that sign-in; start again and paste the address you land on")
+	ItchIOStartBroken      = define("itch_io_start_broken", http.StatusInternalServerError, "could not start an itch.io sign-in")
+	ItchIOAttemptUnusable  = define("itch_io_attempt_unusable", http.StatusConflict, "this itch.io sign-in has expired or cannot be finished here; start again")
+	ItchIOCodeRejected     = define("itch_io_code_rejected", http.StatusBadRequest, "itch.io did not accept that code; start again and paste the new code itch.io shows")
+	ItchIOUnreachable      = define("itch_io_unreachable", http.StatusBadGateway, "could not reach itch.io")
 )
 
 // Import, export and jobs.
