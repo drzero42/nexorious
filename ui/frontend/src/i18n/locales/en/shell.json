@@ -51,6 +51,8 @@
   "versionFooter": {
     "version": "Version: {{version}}",
     "github": "GitHub",
+    "helpAndFeedback": "Help & feedback",
+    "reportProblem": "Report a problem",
     "updateAvailable": "A newer version is available"
   },
   "whatsNew": {

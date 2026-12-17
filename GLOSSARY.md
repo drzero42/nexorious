@@ -301,3 +301,13 @@ _Avoid_: pre-upgrade backup
 **Pre-restore backup**:
 The Backup Nexorious takes before a restore replaces the database; the way back when the restored database turns out wrong.
 _Avoid_: rollback backup
+
+## Documentation
+
+**Guide**:
+A page of the user or admin documentation. Each Guide has one text, read on nexorious.org for the latest release or in an install's Help.
+_Avoid_: docs, manual
+
+**Help**:
+The Guides as an install serves them, written for the version it runs (ADR 0016).
+_Avoid_: the guides (when meaning the copy an install serves), docs
