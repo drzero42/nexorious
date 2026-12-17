@@ -298,6 +298,21 @@ export async function skipExternalGame(id: string, onlyThisEdition?: boolean): P
   await api.post(`/sync/ignored/${id}`, undefined, { params: editionParams(onlyThisEdition) });
 }
 
+/** A game Skip the rest did not skip, with the API error code of the reason. */
+export interface NotSkippedGame {
+  id: string;
+  code: string;
+}
+
+/**
+ * Skip the rest: skip the External games ids, each with its editions, in one
+ * request. Returns the games the server could not skip.
+ */
+export async function skipExternalGames(ids: string[]): Promise<NotSkippedGame[]> {
+  const response = await api.post<{ not_skipped: NotSkippedGame[] }>('/sync/ignored', { ids });
+  return response.not_skipped;
+}
+
 export async function unskipExternalGame(id: string, onlyThisEdition?: boolean): Promise<void> {
   await api.delete(`/sync/ignored/${id}`, { params: editionParams(onlyThisEdition) });
 }

@@ -187,6 +187,7 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.GET("/itch-io/connection", h.getConnection("itch-io"))
 	g.DELETE("/itch-io/connection", h.disconnect("itch-io"))
 	g.GET("/ignored", h.HandleListIgnored)
+	g.POST("/ignored", h.HandleSkipGames)
 	g.POST("/ignored/:id", h.HandleSkipGame)
 	g.DELETE("/ignored/:id", h.HandleUnskipGame)
 	g.POST("/external-games/:id/match", h.HandleMatchExternalGame)

@@ -469,4 +469,46 @@ describe('ExternalGamesSection', () => {
     expect(retried).toBe('item-1');
     expect(retry).toBeEnabled();
   });
+
+  describe('Skip the rest', () => {
+    function pendingReview() {
+      let requests = 0;
+      let body: unknown;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json([
+            game({ id: 'eg-a', title: 'Alpha', sync_status: 'needs_review' }),
+            game({ id: 'eg-b', title: 'Beta', sync_status: 'needs_review' }),
+            game({ id: 'eg-c', title: 'Gamma', sync_status: 'unmatched' }),
+          ]),
+        ),
+        http.post(`${API_URL}/sync/ignored`, async ({ request }) => {
+          requests++;
+          body = await request.json();
+          return HttpResponse.json({ not_skipped: [{ id: 'eg-b', code: 'not_found' }] });
+        }),
+      );
+      return { requests: () => requests, body: () => body };
+    }
+
+    it('names the count, skips nothing on cancel, and sends the ids shown', async () => {
+      const sent = pendingReview();
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip the rest' }));
+      let dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('Skip 2 games?')).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(sent.requests()).toBe(0);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Skip the rest' }));
+      dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Skip 2 games' }));
+
+      await waitFor(() => expect(sent.body()).toEqual({ ids: ['eg-a', 'eg-b'] }));
+      expect(sent.requests()).toBe(1);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 game could not be skipped.'));
+    });
+  });
 });

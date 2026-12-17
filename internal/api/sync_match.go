@@ -111,6 +111,52 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// skipNotDone is a game Skip the rest did not skip, with the API error code
+// of the reason, which the SPA translates.
+type skipNotDone struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+}
+
+// HandleSkipGames handles POST /api/sync/ignored, Skip the rest: it skips
+// each External game of the body's ids with its editions, each as its own
+// Decision (decision.Module.Skip), so one game's failure neither stops nor
+// undoes the others. It answers 200 with the games not skipped.
+func (h *SyncHandler) HandleSkipGames(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	reqCtx := c.Request().Context()
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if err := c.Bind(&body); err != nil || len(body.IDs) == 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "ids is required")
+	}
+	ctx := context.WithoutCancel(reqCtx)
+	seen := make(map[string]bool, len(body.IDs))
+	notSkipped := []skipNotDone{}
+	for _, id := range body.IDs {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		err := h.decisions.Skip(ctx, userID, id, false)
+		if err == nil {
+			continue
+		}
+		code := apierror.InternalError
+		switch {
+		case errors.Is(err, externalgame.ErrNotFound):
+			code = apierror.NotFound
+		case errors.Is(err, externalgame.ErrEditionsChanged):
+			code = apierror.GameChanged
+		default:
+			logDBWriteError(reqCtx, "sync: skip the rest: skip game failed", err, logging.KeyExternalGameID, id)
+		}
+		notSkipped = append(notSkipped, skipNotDone{ID: id, Code: code.ID()})
+	}
+	return c.JSON(http.StatusOK, map[string]any{"not_skipped": notSkipped})
+}
+
 // HandleUnskipGame handles DELETE /api/sync/ignored/:id. It clears the skip on
 // an External game and its editions (with only_this_edition=true, on the game
 // alone); matched ones are written to the library at once

@@ -445,6 +445,17 @@
     "changeMatch": "Change Match",
     "skip": "Skip",
     "unskip": "Unskip",
+    "skipRest": {
+      "button": "Skip the rest",
+      "title_one": "Skip {{count}} game?",
+      "title_other": "Skip {{count}} games?",
+      "description_one": "The game in Pending Review is skipped with all its editions. Later syncs won't search for it, and you can unskip it from the Skipped list.",
+      "description_other": "Every game in Pending Review is skipped with all its editions. Later syncs won't search for them, and you can unskip each one from the Skipped list.",
+      "confirm_one": "Skip {{count}} game",
+      "confirm_other": "Skip {{count}} games",
+      "notSkipped_one": "{{count}} game could not be skipped.",
+      "notSkipped_other": "{{count}} games could not be skipped."
+    },
     "retry": "Retry",
     "retryAll": "Retry All",
     "matchTitle": "Match \"{{title}}\"",
