@@ -353,6 +353,30 @@ export function useUnskipExternalGame() {
 }
 
 /**
+ * Unskip all: unskips the given ids, then says how many the server could not
+ * unskip. The list refreshes after a failure too: the games of the requests
+ * before it were unskipped.
+ */
+export function useUnskipExternalGames() {
+  const { t } = useTranslation('sync');
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => syncApi.unskipExternalGames(ids),
+    onSettled: () => {
+      markDecisionChanged(queryClient, 'unskip');
+    },
+    onSuccess: (notUnskipped) => {
+      if (notUnskipped.length > 0) {
+        toast.error(t('externalGames.unskipAll.notUnskipped', { count: notUnskipped.length }));
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(errorText(err, t('actions.unskipFailed')));
+    },
+  });
+}
+
+/**
  * Refreshes what a Retry changes on the store's page: its External games and
  * its sync status. A Retry can reopen the store's Sync Job, and the status
  * would otherwise show it only at the next idle poll.

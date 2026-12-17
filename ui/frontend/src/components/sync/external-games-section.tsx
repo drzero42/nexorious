@@ -30,6 +30,7 @@ import {
   useSkipExternalGame,
   useSkipExternalGames,
   useUnskipExternalGame,
+  useUnskipExternalGames,
   useMatchExternalGame,
   useRetryFailedExternalGames,
   useRetryExternalGame,
@@ -229,6 +230,50 @@ function EditionDecisionDialog({ decision, onCancel, onConfirm }: EditionDecisio
   );
 }
 
+// UnskipAllDialog asks before Unskip all, saying how many of games are added
+// to the library now (those with a match) and how many wait for a sync.
+function UnskipAllDialog({
+  games,
+  onCancel,
+  onConfirm,
+}: {
+  games: ExternalGame[];
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation('sync');
+  const matchedNow = games.filter((g) => g.resolved_igdb_id !== null).length;
+  const unmatchedLater = games.length - matchedNow;
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('externalGames.unskipAll.title', { count: games.length })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {matchedNow > 0 && t('externalGames.unskipAll.matchedNow', { count: matchedNow })}
+            {matchedNow > 0 && unmatchedLater > 0 && ' '}
+            {unmatchedLater > 0 &&
+              t('externalGames.unskipAll.unmatchedLater', { count: unmatchedLater })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onCancel}>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>
+            {t('externalGames.unskipAll.confirm', { count: games.length })}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function ExternalGamesSection({ storefront, isSyncing = false }: ExternalGamesSectionProps) {
   const { data: games = [], isLoading } = useExternalGames(storefront, {
     refetchInterval: isSyncing ? 5000 : undefined,
@@ -236,6 +281,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const { mutate: skip, isPending: isSkipping } = useSkipExternalGame();
   const { mutate: skipRest, isPending: isSkippingRest } = useSkipExternalGames();
   const { mutate: unskip, isPending: isUnskipping } = useUnskipExternalGame();
+  const { mutate: unskipAll, isPending: isUnskippingAll } = useUnskipExternalGames();
   const { mutate: match, isPending: isMatching } = useMatchExternalGame();
   const { mutate: retryAll, isPending: isRetryingAll } = useRetryFailedExternalGames();
   const {
@@ -253,6 +299,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   // The ids of the Pending Review entries Skip the rest asks about: those
   // shown when it was clicked, not ones that arrive while the dialog is open.
   const [skipRestIds, setSkipRestIds] = useState<string[] | null>(null);
+  // The Skipped entries Unskip all asks about: those shown when it was
+  // clicked, not ones skipped while the dialog is open.
+  const [unskipAllGames, setUnskipAllGames] = useState<ExternalGame[] | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [matchedOpen, setMatchedOpen] = useState(false);
 
@@ -511,8 +560,8 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
         {skipped.length > 0 && (
           <Collapsible open={skippedOpen} onOpenChange={setSkippedOpen}>
             <Card>
-              <CardHeader className="py-3">
-                <CollapsibleTrigger className="flex w-full items-center justify-between">
+              <CardHeader className="flex flex-row items-center gap-4 py-3">
+                <CollapsibleTrigger className="flex flex-1 items-center justify-between">
                   <CardTitle className="text-base">
                     {t('externalGames.skipped', { count: skipped.length })}
                   </CardTitle>
@@ -523,6 +572,16 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                     )}
                   />
                 </CollapsibleTrigger>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setUnskipAllGames(skipped)}
+                  disabled={isUnskippingAll}
+                >
+                  {isUnskippingAll
+                    ? t('externalGames.unskipAll.unskipping')
+                    : t('externalGames.unskipAll.button')}
+                </Button>
               </CardHeader>
               <CollapsibleContent>
                 <CardContent className="p-0">
@@ -607,6 +666,17 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      )}
+
+      {unskipAllGames && (
+        <UnskipAllDialog
+          games={unskipAllGames}
+          onCancel={() => setUnskipAllGames(null)}
+          onConfirm={() => {
+            unskipAll(unskipAllGames.map((g) => g.id));
+            setUnskipAllGames(null);
+          }}
+        />
       )}
 
       {pendingMatch && (

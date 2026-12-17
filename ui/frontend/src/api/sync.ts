@@ -298,30 +298,50 @@ export async function skipExternalGame(id: string, onlyThisEdition?: boolean): P
   await api.post(`/sync/ignored/${id}`, undefined, { params: editionParams(onlyThisEdition) });
 }
 
-/** A game Skip the rest did not skip, with the API error code of the reason. */
-export interface NotSkippedGame {
+/**
+ * A game Skip the rest or Unskip all did not decide, with the API error code
+ * of the reason.
+ */
+export interface NotDecidedGame {
   id: string;
   code: string;
 }
 
-// The most ids the server takes in one Skip the rest request.
-const SKIP_IDS_PER_REQUEST = 200;
+// The most ids the server takes in one Skip the rest or Unskip all request.
+const DECISION_IDS_PER_REQUEST = 200;
 
 /**
  * Skip the rest: skip the External games ids, each with its editions, in
- * requests of at most SKIP_IDS_PER_REQUEST ids, one after another. Returns the
+ * requests of at most DECISION_IDS_PER_REQUEST ids, one after another. Returns the
  * games the server could not skip. A failed request rejects, and the ids after
  * it are not sent; those before it stay skipped.
  */
-export async function skipExternalGames(ids: string[]): Promise<NotSkippedGame[]> {
-  const notSkipped: NotSkippedGame[] = [];
-  for (let i = 0; i < ids.length; i += SKIP_IDS_PER_REQUEST) {
-    const response = await api.post<{ not_skipped: NotSkippedGame[] }>('/sync/ignored', {
-      ids: ids.slice(i, i + SKIP_IDS_PER_REQUEST),
+export async function skipExternalGames(ids: string[]): Promise<NotDecidedGame[]> {
+  const notSkipped: NotDecidedGame[] = [];
+  for (let i = 0; i < ids.length; i += DECISION_IDS_PER_REQUEST) {
+    const response = await api.post<{ not_skipped: NotDecidedGame[] }>('/sync/ignored', {
+      ids: ids.slice(i, i + DECISION_IDS_PER_REQUEST),
     });
     notSkipped.push(...response.not_skipped);
   }
   return notSkipped;
+}
+
+/**
+ * Unskip all: unskip the External games ids, each as a single Unskip of it,
+ * in requests of at most DECISION_IDS_PER_REQUEST ids, one after another.
+ * Returns the games the server could not unskip. A failed request rejects,
+ * and the ids after it are not sent; those before it stay unskipped.
+ */
+export async function unskipExternalGames(ids: string[]): Promise<NotDecidedGame[]> {
+  const notUnskipped: NotDecidedGame[] = [];
+  for (let i = 0; i < ids.length; i += DECISION_IDS_PER_REQUEST) {
+    const response = await api.delete<{ not_unskipped: NotDecidedGame[] }>('/sync/ignored', {
+      body: JSON.stringify({ ids: ids.slice(i, i + DECISION_IDS_PER_REQUEST) }),
+    });
+    notUnskipped.push(...response.not_unskipped);
+  }
+  return notUnskipped;
 }
 
 export async function unskipExternalGame(id: string, onlyThisEdition?: boolean): Promise<void> {
