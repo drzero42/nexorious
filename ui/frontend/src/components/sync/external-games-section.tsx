@@ -28,6 +28,7 @@ import { EditionChoice } from './edition-choice';
 import {
   useExternalGames,
   useSkipExternalGame,
+  useSkipExternalGames,
   useUnskipExternalGame,
   useMatchExternalGame,
   useRetryFailedExternalGames,
@@ -233,6 +234,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
     refetchInterval: isSyncing ? 5000 : undefined,
   });
   const { mutate: skip, isPending: isSkipping } = useSkipExternalGame();
+  const { mutate: skipRest, isPending: isSkippingRest } = useSkipExternalGames();
   const { mutate: unskip, isPending: isUnskipping } = useUnskipExternalGame();
   const { mutate: match, isPending: isMatching } = useMatchExternalGame();
   const { mutate: retryAll, isPending: isRetryingAll } = useRetryFailedExternalGames();
@@ -248,6 +250,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const [matching, setMatching] = useState<Matching | null>(null);
   const [pendingMatch, setPendingMatch] = useState<MatchRequest | null>(null);
   const [editionDecision, setEditionDecision] = useState<EditionDecision | null>(null);
+  // The ids of the Pending Review entries Skip the rest asks about: those
+  // shown when it was clicked, not ones that arrive while the dialog is open.
+  const [skipRestIds, setSkipRestIds] = useState<string[] | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [matchedOpen, setMatchedOpen] = useState(false);
 
@@ -332,10 +337,20 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
       <div className="space-y-4">
         {needsReview.length > 0 && (
           <Card id="needs-review" className="scroll-mt-4">
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between py-3">
               <CardTitle className="text-base">
                 {t('externalGames.pendingReview', { count: needsReview.length })}
               </CardTitle>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setSkipRestIds(needsReview.map((g) => g.id))}
+                disabled={isSkippingRest}
+              >
+                {isSkippingRest
+                  ? t('externalGames.skipRest.skipping')
+                  : t('externalGames.skipRest.button')}
+              </Button>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
@@ -559,6 +574,39 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
           onCancel={() => setEditionDecision(null)}
           onConfirm={(editionId) => handleEditionDecision(editionDecision, editionId)}
         />
+      )}
+
+      {skipRestIds && (
+        <AlertDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setSkipRestIds(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('externalGames.skipRest.title', { count: skipRestIds.length })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('externalGames.skipRest.description', { count: skipRestIds.length })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setSkipRestIds(null)}>
+                {t('cancel', { ns: 'common' })}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  skipRest(skipRestIds);
+                  setSkipRestIds(null);
+                }}
+              >
+                {t('externalGames.skipRest.confirm', { count: skipRestIds.length })}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {pendingMatch && (

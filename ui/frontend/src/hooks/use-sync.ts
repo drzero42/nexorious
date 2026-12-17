@@ -311,6 +311,30 @@ export function useSkipExternalGame() {
 }
 
 /**
+ * Skip the rest: skips the given ids, then says how many the server could not
+ * skip. The list refreshes after a failure too: the games of the requests
+ * before it were skipped.
+ */
+export function useSkipExternalGames() {
+  const { t } = useTranslation('sync');
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => syncApi.skipExternalGames(ids),
+    onSettled: () => {
+      markDecisionChanged(queryClient, 'skip');
+    },
+    onSuccess: (notSkipped) => {
+      if (notSkipped.length > 0) {
+        toast.error(t('externalGames.skipRest.notSkipped', { count: notSkipped.length }));
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(errorText(err, t('actions.skipFailed')));
+    },
+  });
+}
+
+/**
  * Names the decision on success (stale-views).
  */
 export function useUnskipExternalGame() {

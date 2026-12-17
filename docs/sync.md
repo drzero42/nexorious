@@ -320,6 +320,8 @@ An edition skipped alone keeps its own library links (another platform of the sa
 
 The user Skips a game. `is_skipped` is set to `true` on every edition, by the External game module (`Skip` on the locked set). When the game or an edition has an open item in an active Job, this runs in the Job lifecycle module's transaction for each such Job: those items become `skipped`, a River job working on one is cancelled, and the game's `skipped` change is written when its own item was skipped. Otherwise only the flags are set. On future syncs the dispatch creates no job item for a skipped game and records a `skipped` change instead. A new edition of a skipped game that appears later gets an item, which takes the skip in Stage 2 and ends `skipped` (see [Editions](#editions)).
 
+**Skip the rest** (`POST /api/sync/ignored`, body `{"ids": [...]}`) skips each listed game and its editions as its own Skip, exactly as above: one game's failure neither stops nor undoes the others, and a repeated id or a second edition of one set changes nothing. It answers 200 with `not_skipped`, the games it could not skip, each with its `id` and an API error `code` (`not_found` for a game that is not the user's or no longer exists, `game_changed`, or `internal_error`). A request takes at most 200 ids, since each is its own transaction; more is refused whole with `too_many_games`. The SPA sends the ids of the Pending Review entries it showed, so a game that reaches Pending Review after the click is not skipped, in requests of 200 one after another; when one fails it sends no more, and the games of the requests before it stay skipped.
+
 ### Unskipping a game
 
 The user removes the skip. In one transaction `HandleUnskipGame` locks the game's editions and the External game module (`Unskip` on the locked set) clears `is_skipped` on them and, if they are matched, writes each to the library. Editions have one match by definition. Unmatched ones are not written: the set shows as **Unmatched**, where the user can match it; the next sync matches it if it is still in the storefront library. Unskip has no Job lookup and touches no items.
@@ -584,7 +586,7 @@ A permanent view of all external games for this storefront, organised into five 
 
 | Group | Condition | Default | Actions |
 |---|---|---|---|
-| **Pending Review** | Newest job item in `pending_review` | Expanded | Pick IGDB match, Skip |
+| **Pending Review** | Newest job item in `pending_review` | Expanded | Pick IGDB match, Skip; Skip the rest |
 | **Failed** | Newest job item failed | Expanded | Retry (per game), Retry All |
 | **Unmatched** | Not skipped and no match, e.g. after unskipping a game that was never matched | Expanded | Pick IGDB match, Skip |
 | **Matched** | `resolved_igdb_id` set | Collapsed | Change match; Skip on entries of more than one edition |

@@ -469,4 +469,108 @@ describe('ExternalGamesSection', () => {
     expect(retried).toBe('item-1');
     expect(retry).toBeEnabled();
   });
+
+  describe('Skip the rest', () => {
+    function pendingReview() {
+      let requests = 0;
+      let body: unknown;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json([
+            game({ id: 'eg-a', title: 'Alpha', sync_status: 'needs_review' }),
+            game({ id: 'eg-b', title: 'Beta', sync_status: 'needs_review' }),
+            game({ id: 'eg-c', title: 'Gamma', sync_status: 'unmatched' }),
+          ]),
+        ),
+        http.post(`${API_URL}/sync/ignored`, async ({ request }) => {
+          requests++;
+          body = await request.json();
+          return HttpResponse.json({ not_skipped: [{ id: 'eg-b', code: 'not_found' }] });
+        }),
+      );
+      return { requests: () => requests, body: () => body };
+    }
+
+    it('names the count, skips nothing on cancel, and sends the ids shown', async () => {
+      const sent = pendingReview();
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip the rest' }));
+      let dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('Skip 2 games?')).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(sent.requests()).toBe(0);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Skip the rest' }));
+      dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Skip 2 games' }));
+
+      await waitFor(() => expect(sent.body()).toEqual({ ids: ['eg-a', 'eg-b'] }));
+      expect(sent.requests()).toBe(1);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 game could not be skipped.'));
+    });
+    // n games in Pending review, ids eg-0 … eg-(n-1).
+    function manyInReview(n: number) {
+      return Array.from({ length: n }, (_, i) =>
+        game({ id: `eg-${i}`, title: `Game ${i}`, sync_status: 'needs_review' }),
+      );
+    }
+
+    async function confirmSkipRest(count: number) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip the rest' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: `Skip ${count} games` }));
+    }
+
+    it('sends more than 200 games in requests of at most 200, and adds up the games not skipped', async () => {
+      const bodies: string[][] = [];
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json(manyInReview(201)),
+        ),
+        http.post(`${API_URL}/sync/ignored`, async ({ request }) => {
+          const { ids } = (await request.json()) as { ids: string[] };
+          bodies.push(ids);
+          return HttpResponse.json({ not_skipped: [{ id: ids[0], code: 'game_changed' }] });
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await confirmSkipRest(201);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('2 games could not be skipped.'),
+      );
+      expect(bodies.map((ids) => ids.length)).toEqual([200, 1]);
+      expect(bodies.flat()).toEqual(manyInReview(201).map((g) => g.id));
+    });
+
+    it('sends no more requests after one fails, and shows its error', async () => {
+      let requests = 0;
+      server.use(
+        http.get(`${API_URL}/sync/steam/external-games`, () =>
+          HttpResponse.json(manyInReview(401)),
+        ),
+        http.post(`${API_URL}/sync/ignored`, () => {
+          requests++;
+          if (requests === 1) return HttpResponse.json({ not_skipped: [] });
+          return HttpResponse.json(
+            { code: 'internal_error', message: 'internal server error' },
+            { status: 500 },
+          );
+        }),
+      );
+      render(<ExternalGamesSection storefront={SyncStorefront.STEAM} />);
+
+      await confirmSkipRest(401);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Something went wrong on the server. Try again later.',
+        ),
+      );
+      expect(requests).toBe(2);
+    });
+  });
 });
