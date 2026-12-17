@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.114.1 (2026-12-17)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Bug fixes
+* fix: mount main's storage volumes on the migrate initContainer and check BACKUP_PATH on every run by @drzero42 in https://github.com/drzero42/nexorious/pull/1998
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.114.0...v0.114.1
+
 ## 0.114.0 (2026-12-17)
 
 ### Summary
