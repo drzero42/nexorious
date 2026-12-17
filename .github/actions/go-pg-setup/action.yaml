@@ -1,12 +1,13 @@
 ---
 name: Go + Postgres test setup
 description: >-
-  Set up Go from go.mod, install the PostgreSQL 19 client and load the
-  postgres:19-alpine image the testcontainers-based Go tests use. Shared by
-  test.yaml (Go Tests) and race.yaml (Go Tests -race). CI tests one
-  PostgreSQL version: the newest client the container image ships (Dockerfile,
-  runtime-base). Backup tests run the client of the server's major version,
-  which discovery finds in /usr/lib/postgresql/19/bin.
+  Set up Go from go.mod, install the PostgreSQL client and load the image the
+  testcontainers-based Go tests use, both of the major version
+  internal/testdb names. Shared by test.yaml (Go Tests) and race.yaml (Go
+  Tests -race). CI tests one PostgreSQL version: the newest client the
+  container image ships (Dockerfile, runtime-base). Backup tests run the
+  client of the server's major version, which discovery finds in
+  /usr/lib/postgresql/<major>/bin.
 
 runs:
   using: composite
@@ -16,34 +17,58 @@ runs:
       with:
         go-version-file: go.mod
 
-    # Rolls weekly so the cached .debs and image pick up new 19.x patch
-    # releases instead of pinning whatever was first cached.
+    # internal/testdb names the image, and Renovate updates it there, so the
+    # image, its cache and the client below all follow that one line.
+    - name: Read the Postgres test image
+      id: pg
+      shell: bash
+      run: |
+        set -euo pipefail
+        image="$(sed -n 's/^const image = "\(.*\)"$/\1/p' "$GITHUB_WORKSPACE/internal/testdb/testdb.go")"
+        tag="${image##*:}"
+        major="${tag%%[.-]*}"
+        if [ -z "$image" ] || ! [[ "$major" =~ ^[0-9]+$ ]]; then
+          echo "::error::No PostgreSQL image with a numeric major tag in internal/testdb/testdb.go (found '$image')"
+          exit 1
+        fi
+        echo "Postgres test image: $image (client $major)"
+        {
+          echo "image=$image"
+          echo "major=$major"
+          echo "slug=${image//[:\/]/-}"
+        } >> "$GITHUB_OUTPUT"
+
+    # Rolls weekly so the cached .debs and image pick up new patch releases of
+    # the major instead of pinning whatever was first cached.
     - name: Compute cache week
       id: week
       shell: bash
       run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
     # The cache and install below only run on a runner image without the
-    # PGDG postgresql-client-19. pg_dump on PATH is Debian's pg_wrapper, which
-    # may pick another installed version, so look in 19's own directory.
-    - name: Check for PostgreSQL 19 client
+    # PGDG client of the test image's major. pg_dump on PATH is Debian's
+    # pg_wrapper, which may pick another installed version, so look in the
+    # major's own directory.
+    - name: Check for the PostgreSQL client
       id: pgclient
       shell: bash
+      env:
+        PG_MAJOR: ${{ steps.pg.outputs.major }}
       run: |
-        if /usr/lib/postgresql/19/bin/pg_dump --version 2>/dev/null; then
+        if "/usr/lib/postgresql/$PG_MAJOR/bin/pg_dump" --version 2>/dev/null; then
           echo "present=true" >> "$GITHUB_OUTPUT"
         fi
 
     # v2: caches saved before the cache-hit install below can hold several
     # weeks' packages, which dpkg can't install together.
-    - name: Cache PostgreSQL 19 client packages
+    - name: Cache PostgreSQL client packages
       id: pgclient-cache
       if: steps.pgclient.outputs.present != 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/apt-archives
-        key: apt-pgclient19-v2-${{ runner.os }}-${{ steps.week.outputs.week }}
-        restore-keys: apt-pgclient19-v2-${{ runner.os }}-
+        key: apt-pgclient${{ steps.pg.outputs.major }}-v2-${{ runner.os }}-${{ steps.week.outputs.week }}
+        restore-keys: apt-pgclient${{ steps.pg.outputs.major }}-v2-${{ runner.os }}-
 
     # This week's packages are cached: install them as they are, without
     # reaching postgresql.org (whose key download failed CI in #1241). The
@@ -51,7 +76,7 @@ runs:
     # The cache holds only what the runner image lacked when it was saved; if
     # the image now lacks more (or the cache is empty), dpkg fails and the
     # step below installs instead.
-    - name: Install PostgreSQL 19 client from cache
+    - name: Install PostgreSQL client from cache
       id: pgclient-from-cache
       if: steps.pgclient-cache.outputs.cache-hit == 'true'
       continue-on-error: true
@@ -60,11 +85,13 @@ runs:
         set -euo pipefail
         sudo dpkg -i "$GITHUB_WORKSPACE"/apt-archives/*.deb
 
-    - name: Install PostgreSQL 19 client
+    - name: Install PostgreSQL client
       if: >-
         steps.pgclient.outputs.present != 'true' &&
         (steps.pgclient-cache.outputs.cache-hit != 'true' || steps.pgclient-from-cache.outcome == 'failure')
       shell: bash
+      env:
+        PG_MAJOR: ${{ steps.pg.outputs.major }}
       run: |
         set -euo pipefail
         # curl and ca-certificates are preinstalled on ubuntu-latest, so we
@@ -96,7 +123,7 @@ runs:
         # leaves packages half-installed; apt completes them here.
         sudo apt-get install -y --fix-broken \
           -o Dir::Cache::archives="$ARCHIVES" \
-          postgresql-client-19
+          "postgresql-client-$PG_MAJOR"
         for deb in "$ARCHIVES"/*.deb; do
           [ -e "$deb" ] || continue
           pkg="$(dpkg-deb -f "$deb" Package)"
@@ -117,23 +144,26 @@ runs:
     - name: Cache Postgres test image
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ github.workspace }}/.docker-cache/postgres-19-alpine.tar
-        key: docker-postgres-19-alpine-${{ steps.week.outputs.week }}
+        path: ${{ github.workspace }}/.docker-cache/${{ steps.pg.outputs.slug }}.tar
+        key: docker-${{ steps.pg.outputs.slug }}-${{ steps.week.outputs.week }}
 
     - name: Load or pull Postgres test image
       shell: bash
+      env:
+        IMAGE: ${{ steps.pg.outputs.image }}
+        SLUG: ${{ steps.pg.outputs.slug }}
       run: |
         set -euo pipefail
-        TAR="$GITHUB_WORKSPACE/.docker-cache/postgres-19-alpine.tar"
+        TAR="$GITHUB_WORKSPACE/.docker-cache/$SLUG.tar"
         if [ -f "$TAR" ]; then
           docker load -i "$TAR"
         else
           # From Google's Docker Hub cache: Docker Hub's anonymous pull limit
           # (429) failed CI. Tagged with the name internal/testdb uses.
-          docker pull mirror.gcr.io/library/postgres:19-alpine
-          docker tag mirror.gcr.io/library/postgres:19-alpine postgres:19-alpine
+          docker pull "mirror.gcr.io/library/$IMAGE"
+          docker tag "mirror.gcr.io/library/$IMAGE" "$IMAGE"
           mkdir -p "$(dirname "$TAR")"
-          docker save postgres:19-alpine -o "$TAR"
+          docker save "$IMAGE" -o "$TAR"
         fi
 
     # testcontainers-go starts its Ryuk reaper from Docker Hub, whose

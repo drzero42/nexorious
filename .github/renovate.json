@@ -42,9 +42,23 @@
       "matchStrings": [
         "\\{\\{- /\\* renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) \\*/ -\\}\\}\\n(?:\\S+:)?(?<currentValue>[^\\s:]+)\\n"
       ]
+    },
+    {
+      "description": "The PostgreSQL image the Go tests run (internal/testdb), on the `const` line after a `// renovate: datasource=docker depName=<image>` comment. CI's go-pg-setup action reads the image and its major version from that line, so this one value moves the tests, the cached image and the client CI installs.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^internal/testdb/testdb\\.go$/"],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\w+ = \"[^\":]+:(?<currentValue>[^\"]+)\"\\n"
+      ]
     }
   ],
   "packageRules": [
+    {
+      "description": "One PR for a new PostgreSQL major: the image a new database starts on (docker-compose, the Helm chart's postgres and CloudNativePG defaults), the image the Go tests and the release image's checks run on. Their tags carry only the major, so Renovate proposes nothing else for them. The PR is the reminder, not the whole upgrade: add the new client to the Dockerfile's runtime-base (apk list and PG_CLIENT_PATH) by hand in the same PR.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres", "docker.io/postgres", "docker.io/library/postgres", "ghcr.io/cloudnative-pg/postgresql"],
+      "groupName": "PostgreSQL"
+    },
     {
       "description": "Hold every npm release back until it is 3 days old. A hijacked maintainer account or publishing pipeline can push a malicious version (e.g. the TanStack compromise of May 2026, CVE-2026-45321), and such versions are usually pulled within hours. Without the hold, Renovate would open a PR on the new version and CI's npm ci would run its install scripts. internalChecksFilter strict (the default, stated so it does not drift) leaves a version that is still too young out of the update, so no branch is created for it.",
       "matchDatasources": ["npm"],
