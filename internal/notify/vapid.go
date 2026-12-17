@@ -2,6 +2,8 @@ package notify
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -43,6 +45,20 @@ func (s *VAPIDStore) Keys(ctx context.Context) (VAPIDKeys, error) {
 	if s.keys != nil {
 		return *s.keys, nil
 	}
+	keys, err := s.load(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		keys, err = s.create(ctx)
+	}
+	if err != nil {
+		return VAPIDKeys{}, err
+	}
+	s.keys = &keys
+	return keys, nil
+}
+
+// create generates a key pair and stores it unless another instance stored
+// one first, and returns the stored pair either way.
+func (s *VAPIDStore) create(ctx context.Context) (VAPIDKeys, error) {
 	priv, pub, err := webpush.GenerateVAPIDKeys()
 	if err != nil {
 		return VAPIDKeys{}, fmt.Errorf("generate VAPID keys: %w", err)
@@ -59,6 +75,11 @@ func (s *VAPIDStore) Keys(ctx context.Context) (VAPIDKeys, error) {
 	).Exec(ctx); err != nil {
 		return VAPIDKeys{}, fmt.Errorf("store VAPID keys: %w", err)
 	}
+	return s.load(ctx)
+}
+
+// load reads the stored key pair; sql.ErrNoRows when there is none yet.
+func (s *VAPIDStore) load(ctx context.Context) (VAPIDKeys, error) {
 	var row struct {
 		PublicKey           string `bun:"public_key"`
 		EncryptedPrivateKey string `bun:"encrypted_private_key"`
@@ -70,6 +91,5 @@ func (s *VAPIDStore) Keys(ctx context.Context) (VAPIDKeys, error) {
 	if err != nil {
 		return VAPIDKeys{}, fmt.Errorf("decrypt VAPID key: %w", err)
 	}
-	s.keys = &VAPIDKeys{Public: row.PublicKey, Private: string(plain)}
-	return *s.keys, nil
+	return VAPIDKeys{Public: row.PublicKey, Private: string(plain)}, nil
 }

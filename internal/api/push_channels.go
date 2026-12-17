@@ -146,10 +146,10 @@ func (h *PushChannelsHandler) HandleTest(c *echo.Context) error {
 		return dbError(ctx, "push: load channel", err)
 	}
 	title, body := notify.TestNotification(c.QueryParam("lang"))
-	err = h.sender.Push(ctx, notify.PushSubscription{Endpoint: ch.Endpoint, P256dh: ch.P256dh, Auth: ch.Auth},
+	err = h.sender.Push(ctx, notify.Subscription(ch),
 		notify.PushMessage{Title: title, Body: body, URL: notify.TestNotificationLink})
 	if errors.Is(err, notify.ErrPushGone) {
-		if _, derr := notify.DeletePushChannel(context.WithoutCancel(ctx), h.db, userID, ch.ID); derr != nil {
+		if derr := notify.DeleteGonePushChannel(context.WithoutCancel(ctx), h.db, ch); derr != nil {
 			slog.WarnContext(ctx, "push: delete gone channel", logging.KeyErr, derr, logging.Cat(logging.CategoryDB))
 		}
 		return apierror.New(apierror.PushChannelGone)

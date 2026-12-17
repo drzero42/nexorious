@@ -120,9 +120,6 @@ func runServe(cmd *cobra.Command, _ []string) error {
 
 	resolvedDatabaseURL := cfg.DatabaseURL
 	db := openBunDB(resolvedDatabaseURL)
-	// The push sender shares the notify policy; its VAPID keys live in db.
-	vapidStore := notify.NewVAPIDStore(db, encrypter)
-	pushSender := notify.NewWebPushSender(notifyPolicy, vapidStore)
 	db = db.WithQueryHook(bunotel.NewQueryHook(
 		bunotel.WithMeterProvider(obs.MeterProvider),
 		bunotel.WithTracerProvider(obs.TracerProvider),
@@ -130,6 +127,9 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// Counts failed queries into nexorious_db_errors_total — bunotel records
 	// timing but no error signal (#913). No-op when metrics are disabled.
 	db = db.WithQueryHook(observability.NewDBErrorHook())
+	// The push sender shares the notify policy; its VAPID keys live in db.
+	vapidStore := notify.NewVAPIDStore(db, encrypter)
+	pushSender := notify.NewWebPushSender(notifyPolicy, vapidStore)
 	db.SetMaxOpenConns(25)
 	db.SetMaxIdleConns(nexdb.MaxIdleConns)
 	defer func() { _ = db.Close() }()

@@ -80,6 +80,11 @@ func SubscribePush(ctx context.Context, db bun.IDB, userID, name string, sub Pus
 	return ch, err
 }
 
+// Subscription returns the subscription a push to ch is sent to.
+func Subscription(ch models.PushChannel) PushSubscription {
+	return PushSubscription{Endpoint: ch.Endpoint, P256dh: ch.P256dh, Auth: ch.Auth}
+}
+
 // ListPushChannels returns userID's push channels, oldest first.
 func ListPushChannels(ctx context.Context, db bun.IDB, userID string) ([]models.PushChannel, error) {
 	channels := []models.PushChannel{}
@@ -125,10 +130,10 @@ func DeletePushChannelByEndpoint(ctx context.Context, db bun.IDB, userID, endpoi
 	return err
 }
 
-// deleteGonePushChannel deletes the channel a push service answered 404 or 410
-// for. It matches the endpoint the send went to, so a channel the browser
-// re-subscribed in the meantime, with a new endpoint, stays.
-func deleteGonePushChannel(ctx context.Context, db bun.IDB, ch models.PushChannel) error {
+// DeleteGonePushChannel deletes the channel a push service answered 404 or 410
+// for (ErrPushGone). It matches the endpoint the send went to, so a channel the
+// browser re-subscribed in the meantime, with a new endpoint, stays.
+func DeleteGonePushChannel(ctx context.Context, db bun.IDB, ch models.PushChannel) error {
 	_, err := db.NewDelete().Model((*models.PushChannel)(nil)).Where("id = ? AND endpoint = ?", ch.ID, ch.Endpoint).Exec(ctx)
 	return err
 }

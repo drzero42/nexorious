@@ -46,10 +46,11 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 	for _, userID := range recipients {
 		// Every line about this recipient's channels carries the recipient.
 		ctx := logging.WithUserID(ctx, userID)
+		// Each kind of channel is loaded on its own, so a failure to read one
+		// still delivers to the other.
 		channels, err := w.loadChannels(ctx, userID)
 		if err != nil {
 			slog.WarnContext(ctx, "notify: load channels", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			continue
 		}
 		pushChannels, err := ListPushChannels(ctx, w.DB, userID)
 		if err != nil {
@@ -87,12 +88,12 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 // push sends msg to one push channel. A failure is logged and swallowed; a
 // channel whose browser is gone is deleted.
 func (w *NotifyWorker) push(ctx context.Context, ch models.PushChannel, eventType string, msg PushMessage) {
-	err := w.PushSender.Push(ctx, PushSubscription{Endpoint: ch.Endpoint, P256dh: ch.P256dh, Auth: ch.Auth}, msg)
+	err := w.PushSender.Push(ctx, Subscription(ch), msg)
 	switch {
 	case err == nil:
 		slog.DebugContext(ctx, "notify: pushed", "push_channel_id", ch.ID, "type", eventType)
 	case errors.Is(err, ErrPushGone):
-		if derr := deleteGonePushChannel(ctx, w.DB, ch); derr != nil {
+		if derr := DeleteGonePushChannel(ctx, w.DB, ch); derr != nil {
 			slog.WarnContext(ctx, "notify: delete gone push channel", "push_channel_id", ch.ID, logging.KeyErr, derr, logging.Cat(logging.CategoryDB))
 			return
 		}
