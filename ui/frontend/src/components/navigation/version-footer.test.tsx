@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { VersionFooter } from './version-footer';
 
@@ -145,5 +147,17 @@ describe('VersionFooter', () => {
     mockUseVersion.mockReturnValue({ data: undefined });
     const { container } = render(<VersionFooter />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+// The Report a problem link names the issue form and one of its fields. GitHub
+// ignores a template or field it doesn't know, so a rename would leave the link
+// quietly opening the wrong form or dropping the version.
+describe('the issue form Report a problem links to', () => {
+  const form = path.resolve(__dirname, '../../../../../.github/ISSUE_TEMPLATE/problem.yml');
+
+  it('exists and has a version input', () => {
+    expect(existsSync(form)).toBe(true);
+    expect(readFileSync(form, 'utf8')).toMatch(/^\s*id: version\s*$/m);
   });
 });

@@ -41,9 +41,10 @@ export function VersionFooter() {
           href={reportProblemUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline hover:text-sidebar-foreground"
+          className="inline-flex items-center gap-1 underline hover:text-sidebar-foreground"
         >
           {t('versionFooter.reportProblem')}
+          <ExternalLink className="h-3 w-3" />
         </a>
         {showWhatsNew && <WhatsNew hasUnseen={unseenChanges} />}
       </div>
