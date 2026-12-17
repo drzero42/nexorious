@@ -85,7 +85,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
         run: npm run build
 
-      - name: Check the site loads nothing from another origin
+      - name: Test the built site
         working-directory: site
         run: npm run test:dist
 
@@ -93,6 +93,22 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site/dist
+          # .well-known/ starts with a dot, and the action leaves such
+          # directories out unless told otherwise.
+          include-hidden-files: true
+
+      - name: Check the uploaded site contains security.txt
+        run: |
+          set -euo pipefail
+          # A release tag older than security.txt builds a site without it.
+          if [ ! -f site/dist/.well-known/security.txt ]; then
+            echo "::notice::This release's site has no security.txt to check."
+            exit 0
+          fi
+          if ! tar -tf "$RUNNER_TEMP/artifact.tar" | grep -qx './.well-known/security.txt'; then
+            echo "::error::The uploaded site has no .well-known/security.txt."
+            exit 1
+          fi
 
   deploy:
     name: Deploy

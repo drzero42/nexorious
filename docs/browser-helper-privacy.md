@@ -7,8 +7,8 @@ which you or your admin run.
 ## Who publishes it
 
 The Browser helper is part of the open-source Nexorious project,
-<https://github.com/drzero42/nexorious>. For questions about this policy or the helper, open an
-issue there.
+<https://github.com/drzero42/nexorious>. For questions about this policy or the helper, write to
+<contact@nexorious.org>, or open an issue there.
 
 ## The short version
 

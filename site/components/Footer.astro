@@ -1,0 +1,19 @@
+---
+// Starlight's footer, with the one-line trademarks disclaimer below it on
+// every page of both builds (the public site and the help).
+import Default from "@astrojs/starlight/components/Footer.astro";
+---
+
+<Default {...Astro.props}><slot /></Default>
+<p class="trademarks">
+  Platform and storefront names belong to their owners; Nexorious is not affiliated with them.
+</p>
+
+<style>
+  .trademarks {
+    margin-top: 1.5rem;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+    text-align: center;
+  }
+</style>
