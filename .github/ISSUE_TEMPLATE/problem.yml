@@ -23,14 +23,14 @@ body:
       label: Which part of Nexorious?
       description: Pick the closest one. "Not sure" is fine.
       options:
-        - Not sure
         - Library & games
         - Sync
         - Import/export
         - Browser helper
         - Installing/upgrading
         - Notifications
-      default: 0
+        - Not sure
+      default: 6
     validations:
       required: false
   - type: input
@@ -44,7 +44,7 @@ body:
     id: install
     attributes:
       label: How is Nexorious installed?
-      description: Skip it if you're not sure, or if someone else runs the server for you.
+      description: Whoever set up the server knows; if that's someone else, you can ask them or pick "Someone else runs it for me". Skip it if you're not sure.
       options:
         - Docker Compose
         - Helm (Kubernetes)
