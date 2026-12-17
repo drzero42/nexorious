@@ -11,6 +11,9 @@ Please report security vulnerabilities privately through GitHub's
 
 Please do **not** open a public issue for security reports.
 
+Not sure whether it's a security problem? Report it privately anyway. If it
+turns out not to be one, I'll close the report and open a normal issue for it.
+
 ## Verifying releases
 
 Every released artifact carries signed [SLSA Build L2](https://slsa.dev/spec/v1.0/levels)
