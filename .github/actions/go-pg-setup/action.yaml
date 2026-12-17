@@ -171,11 +171,13 @@ runs:
     # in the module, but it skips the pull when the image is already present,
     # so pull the same image from ghcr.io and tag it with the name it asks
     # for. The tag is read from the module in go.mod, so a testcontainers-go
-    # bump follows a new Ryuk version.
+    # bump follows a new Ryuk version. The module is downloaded first: on a
+    # Go module cache miss (a new go.sum) go list has no directory to report.
     - name: Pull Ryuk from ghcr.io
       shell: bash
       run: |
         set -euo pipefail
+        go mod download github.com/testcontainers/testcontainers-go
         dir="$(go list -m -f '{{.Dir}}' github.com/testcontainers/testcontainers-go)"
         image="$(sed -n 's/^const ReaperDefaultImage = "\(.*\)"$/\1/p' "$dir/internal/config/config.go")"
         if [ -z "$image" ]; then
