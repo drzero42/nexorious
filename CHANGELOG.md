@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.114.0 (2026-12-17)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: serve each install's own guides at /help/ from the binary by @drzero42 in https://github.com/drzero42/nexorious/pull/1967
+* feat: split the user and admin guides into a page per topic by @drzero42 in https://github.com/drzero42/nexorious/pull/1972
+* feat: browser push notifications as a notification channel by @drzero42 in https://github.com/drzero42/nexorious/pull/1975
+* feat: sync the itch.io library by @drzero42 in https://github.com/drzero42/nexorious/pull/1986
+* feat: skip the rest of a Sync's games in Pending review at once by @drzero42 in https://github.com/drzero42/nexorious/pull/1988
+* feat: unskip all of a storefront's skipped games at once by @drzero42 in https://github.com/drzero42/nexorious/pull/1991
+* feat: Help & feedback and Report a problem links in the version footer by @drzero42 in https://github.com/drzero42/nexorious/pull/1992
+### Bug fixes
+* fix: fail the IGDB search when a title variant's search fails by @drzero42 in https://github.com/drzero42/nexorious/pull/1993
+### Dependencies
+* fix(deps): update go non-major by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/1936
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.113.0...v0.114.0
+
 ## 0.113.0 (2026-12-16)
 
 ### Summary
