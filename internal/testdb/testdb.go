@@ -52,9 +52,12 @@ import (
 	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
-// image is the PostgreSQL image every test container runs. CI pulls and caches
-// the same image in .github/actions/go-pg-setup/action.yaml, so a change here
-// belongs there too.
+// image is the PostgreSQL image every test container runs. CI's
+// .github/actions/go-pg-setup/action.yaml reads it from this line, then pulls
+// and caches it and installs the client of its major version. Renovate updates
+// it through the comment below, which must stay right above the line.
+//
+// renovate: datasource=docker depName=postgres
 const image = "postgres:19-alpine"
 
 type containerOptions struct {

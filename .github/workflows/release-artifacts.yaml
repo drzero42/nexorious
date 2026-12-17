@@ -307,6 +307,9 @@ jobs:
       # server through its own shutdown, River drain included, before the kill
       # timeout (above the server's 20s drain budget).
       - name: Verify the image reaps orphaned processes
+        env:
+          # renovate: datasource=docker depName=postgres
+          POSTGRES_VERSION: 19-alpine
         run: |
           set -euo pipefail
           STOP_TIMEOUT=30
@@ -324,7 +327,7 @@ jobs:
           trap 'docker logs init-check-app 2>&1 | tail -n 50 || true; docker rm -f init-check-app init-check-db >/dev/null 2>&1 || true; docker network rm init-check >/dev/null 2>&1 || true' EXIT
           docker run -d --name init-check-db --network init-check \
             -e POSTGRES_USER=nexorious -e POSTGRES_PASSWORD=nexorious -e POSTGRES_DB=nexorious \
-            mirror.gcr.io/library/postgres:19-alpine
+            "mirror.gcr.io/library/postgres:${POSTGRES_VERSION}"
           wait_for "PostgreSQL" docker exec init-check-db pg_isready -U nexorious -d nexorious
           docker run -d --name init-check-app --network init-check \
             -e DATABASE_URL='postgres://nexorious:nexorious@init-check-db:5432/nexorious?sslmode=disable' \
