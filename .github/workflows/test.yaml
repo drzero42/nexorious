@@ -296,6 +296,33 @@ jobs:
               --set dashboard.enabled=true
           done
 
+      - name: Render the migrate initContainer's storage mounts
+        run: |
+          base=(
+            --set nexorious.dbEncryptionKey=x
+            --set nexorious.postgresql.password=x
+            --set nexorious.igdbClientId=x
+            --set nexorious.igdbClientSecret=x
+          )
+          # A backups volume mounted on main only is mounted on migrate too, so
+          # the pre-migration backup writes where main reads backups (#1997).
+          helm template nexorious deploy/helm/ "${base[@]}" \
+            --set persistence.backups.enabled=true \
+            --set persistence.backups.type=emptyDir \
+            --set 'persistence.backups.advancedMounts.nexorious.main[0].path=/app/storage/backups' \
+            > /tmp/backups.yaml
+          migrate_mounts=$(yq 'select(.kind == "Deployment" and .metadata.name == "nexorious") | .spec.template.spec.initContainers[] | select(.name == "migrate") | .volumeMounts[] | .name + " " + .mountPath' /tmp/backups.yaml)
+          echo "$migrate_mounts"
+          grep -qx 'backups /app/storage/backups' <<<"$migrate_mounts"
+          # main and migrate must agree on BACKUP_PATH and STORAGE_PATH.
+          for var in BACKUP_PATH STORAGE_PATH; do
+            if out=$(helm template nexorious deploy/helm/ "${base[@]}" \
+                --set "controllers.nexorious.initContainers.migrate.env.$var=/elsewhere" 2>&1); then
+              echo "rendered with migrate's $var differing from main's"; exit 1
+            fi
+            grep -q "$var must be the same" <<<"$out"
+          done
+
       - name: Lint and render Helm chart with CloudNativePG
         run: |
           cnpg_values=(

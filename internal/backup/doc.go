@@ -17,6 +17,7 @@
 // Service runs every backup, deletion, retention run and restore under one
 // lock, and a second operation started meanwhile gets ErrOperationInProgress;
 // other callers that must not overlap them take the same lock with Exclusive.
+// CheckBackupPath, which only writes and deletes a file of its own, takes none.
 // A backup can be restored only when its migration version lies inside the
 // window the server sets (SetMigrationWindow, from internal/migrate);
 // otherwise it is an IncompatibleBackupError.

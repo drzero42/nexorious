@@ -568,11 +568,15 @@ func recoverLifecycleAtStartup(ctx context.Context, lc *joblifecycle.Module) {
 }
 
 // runStartupMigrations implements the `serve --migrate` startup path: wait for
-// the database (retrying like the `migrate` subcommand), then apply any
-// pending application and River migrations. A non-nil error means startup must
-// abort — serving with pending or half-applied migrations is never safe.
+// the database (retrying like the `migrate` subcommand), check the
+// pre-migration backup's destination, then apply any pending application and
+// River migrations. A non-nil error means startup must abort — serving with
+// pending or half-applied migrations is never safe.
 func runStartupMigrations(ctx context.Context, db *bun.DB, migrator *migrate.Migrator, waitTimeout time.Duration) error {
 	if err := waitForDB(ctx, db, waitTimeout); err != nil {
+		return fmt.Errorf("serve --migrate: %w", err)
+	}
+	if err := migrator.CheckPreMigrationBackup(); err != nil {
 		return fmt.Errorf("serve --migrate: %w", err)
 	}
 	if err := migrator.DetermineState(); err != nil {

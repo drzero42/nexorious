@@ -33,12 +33,14 @@ func newMigrateCmd() *cobra.Command {
 		Long: "Run all pending database migrations and exit. Intended for use as a\n" +
 			"Kubernetes initContainer or one-shot migration step. Replaces the\n" +
 			"legacy --migrate-only flag.\n\n" +
-			"Before it applies anything it takes a pre-migration backup into\n" +
-			"BACKUP_PATH, and migrates nothing when that fails.",
+			"Every run first checks that BACKUP_PATH is writable, also with\n" +
+			"nothing to migrate. Before it applies anything it takes a\n" +
+			"pre-migration backup into BACKUP_PATH, and migrates nothing when\n" +
+			"either fails.",
 		RunE: runMigrate,
 	}
 	cmd.Flags().Bool("skip-backup", false,
-		"Skip the pre-migration backup for this run (as SKIP_PRE_MIGRATION_BACKUP=true does); "+
+		"Skip the pre-migration backup and the BACKUP_PATH check for this run (as SKIP_PRE_MIGRATION_BACKUP=true does); "+
 			"the migration then has no way back but a backup you took yourself")
 	cmd.AddCommand(&cobra.Command{
 		Use:   "status",
@@ -154,12 +156,16 @@ func runMigrate(cmd *cobra.Command, _ []string) error {
 // preMigrationBackup is the pre-migration backup a migration run takes on svc
 // (#1833), or skips when skip is set.
 func preMigrationBackup(svc *backup.Service, skip bool) migrate.PreMigrationBackup {
-	return migrate.PreMigrationBackup{Take: svc.CreatePreMigrationBackup, Skip: skip}
+	return migrate.PreMigrationBackup{Take: svc.CreatePreMigrationBackup, Check: svc.CheckBackupPath, Skip: skip}
 }
 
 // migrateDatabase is the migrate command once the database answers: it
-// computes the state and, when migrations are pending, runs them on ctx.
+// checks the pre-migration backup's destination, computes the state and, when
+// migrations are pending, runs them on ctx.
 func migrateDatabase(ctx context.Context, migrator *migrate.Migrator) error {
+	if err := migrator.CheckPreMigrationBackup(); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
 	if err := migrator.DetermineState(); err != nil {
 		return fmt.Errorf("determine state: %w", err)
 	}
