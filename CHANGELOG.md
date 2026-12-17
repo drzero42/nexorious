@@ -2,6 +2,15 @@
 
 ## 0.114.0 (2026-12-17)
 
+### Summary
+
+* **itch.io sync.** Connect itch.io on the Sync page: approve Nexorious on itch.io and paste the code back. A sync brings in the games in your itch.io library, including bundle games once you've claimed them. Games played in the browser get the new **Web browser** platform. Many itch.io games are small and not in IGDB. Those land in Pending Review with nothing to match them to and can only be skipped, so expect part of your itch.io library not to make it into Nexorious. See [Syncing your storefront libraries](https://nexorious.org/user/sync/#what-an-itchio-sync-brings-in).
+* **Browser push notifications.** Turn them on per browser in Profile → Notifications. They get the same event subscriptions as your other channels, and clicking one opens the page it is about. They need HTTPS, and your server needs outbound access to the browsers' push services.
+* **Help built in.** Each install now serves the guides for its own version at `/help/`, even while it is migrating, being set up or can't reach its database. The guides are now split into one page per topic, and old links to the one-page guides redirect to the guide's first page. The version footer adds **Help & feedback** and **Report a problem** links, and Report a problem fills in your version.
+* **Bulk review actions.** **Skip the rest** skips every game left in Pending Review at once, and **Unskip all** brings back every game in a storefront's Skipped list.
+* **Building from source:** the binary now embeds the guides, so build with `make` (or run `make guides` before `go build`). A plain `go build` serves a 404 at `/help/`.
+* A failed IGDB search is now retried instead of matching against a partial list of candidates. Also dependency updates and smaller internal fixes.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
