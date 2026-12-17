@@ -42,6 +42,8 @@ Most games match to IGDB automatically. The ones Nexorious isn't sure about land
 
 When you have found the matches you care about, **Skip the rest** at the top of the Pending Review list skips every game still in it in one go, with all its editions. It asks first, with the number of games it will skip. Later syncs don't search for them again, and you can unskip any of them from the Skipped list. A game that reaches Pending Review after you click is left alone. If some games could not be skipped, for example because they changed meanwhile, Nexorious says how many; they stay in the list. A long list is skipped 200 games at a time: if that stops with an error, the games skipped before it stay skipped, and you can click **Skip the rest** again for the others.
 
+To take many skips back, **Unskip all** at the top of the Skipped list unskips every game in it, each as if you had unskipped it on its own: a game you skipped with all its editions gets them all back, and an edition you skipped alone comes back alone. It asks first, with the number of games, how many of them go into your library straight away because they already had a match, and how many appear under **Unmatched** instead, for the next sync to try to match. A game you skip after you click is left alone. If some games could not be unskipped, Nexorious says how many; they stay in the Skipped list. A long list is unskipped 200 games at a time: if that stops with an error, the games unskipped before it stay unskipped, and you can click **Unskip all** again for the others.
+
 A sync won't be treated as fully done while items still need review, so it's worth clearing the list now and then.
 
 ### Games with more than one edition

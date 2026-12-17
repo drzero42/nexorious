@@ -326,6 +326,8 @@ The user Skips a game. `is_skipped` is set to `true` on every edition, by the Ex
 
 The user removes the skip. In one transaction `HandleUnskipGame` locks the game's editions and the External game module (`Unskip` on the locked set) clears `is_skipped` on them and, if they are matched, writes each to the library. Editions have one match by definition. Unmatched ones are not written: the set shows as **Unmatched**, where the user can match it; the next sync matches it if it is still in the storefront library. Unskip has no Job lookup and touches no items.
 
+**Unskip all** (`DELETE /api/sync/ignored`, body `{"ids": [...]}`) unskips each listed game as its own Unskip, exactly as above, on the game's set: an edition skipped alone is a set of its own, so only it is unskipped. One game's failure neither stops nor undoes the others, and a repeated id changes nothing. It answers 200 with `not_unskipped`, in the shape and with the codes of Skip the rest's `not_skipped`, takes at most 200 ids and refuses more whole with `too_many_games`. The SPA sends the ids of the Skipped entries it showed, so a game skipped after the click is not unskipped, in requests of 200 one after another; when one fails it sends no more, and the games of the requests before it stay unskipped. Its confirmation counts the entries with a `resolved_igdb_id` as the games written to the library at once.
+
 ### Retrying failed games
 
 "Retry all" on a storefront retries every External game whose newest item failed by the view's rule, each edition on its own. The items are retried through the module, per Job, newest Job first. An item whose Job cannot be retried is left as it is: a `failed` or `cancelled` Job is never reopened, and a `completed` one is not reopened while another sync of the storefront is active (including one this request has just reopened). The endpoint answers 204 either way.
@@ -590,7 +592,7 @@ A permanent view of all external games for this storefront, organised into five 
 | **Failed** | Newest job item failed | Expanded | Retry (per game), Retry All |
 | **Unmatched** | Not skipped and no match, e.g. after unskipping a game that was never matched | Expanded | Pick IGDB match, Skip |
 | **Matched** | `resolved_igdb_id` set | Collapsed | Change match; Skip on entries of more than one edition |
-| **Skipped** | `is_skipped = true` | Collapsed | Unskip |
+| **Skipped** | `is_skipped = true` | Collapsed | Unskip; Unskip all |
 
 On an entry of more than one edition, each action can apply to all editions (the default) or one alone (see [One edition alone](#one-edition-alone)): the match dialog offers the choice above the search, which it then scopes by the chosen edition's id, and Skip and Unskip ask in a small dialog before they act. Each edition is listed with its platforms, the storefront's id and its store link. Where a decision on one edition will not last (an unmatched edition unskipped alone, or one of several undecided editions skipped alone), the dialog says so. A Match is always sent first without `orphan_action`, and the keep-or-remove question is asked only when the server answers 409 `orphan_action required`: only the server knows that a rematch onto the game already matched unlinks nothing, and which edition keeps a shared link. The list's orphan fields are not used for it. Entries of one edition show no choice. A row whose title another entry of the list also has shows its platforms and its representative's storefront id under the title.
 

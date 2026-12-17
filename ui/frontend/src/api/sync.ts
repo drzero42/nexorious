@@ -298,30 +298,58 @@ export async function skipExternalGame(id: string, onlyThisEdition?: boolean): P
   await api.post(`/sync/ignored/${id}`, undefined, { params: editionParams(onlyThisEdition) });
 }
 
-/** A game Skip the rest did not skip, with the API error code of the reason. */
-export interface NotSkippedGame {
+/**
+ * A game Skip the rest or Unskip all did not decide, with the API error code
+ * of the reason.
+ */
+export interface NotDecidedGame {
   id: string;
   code: string;
 }
 
-// The most ids the server takes in one Skip the rest request.
-const SKIP_IDS_PER_REQUEST = 200;
+// The most ids the server takes in one Skip the rest or Unskip all request.
+const DECISION_IDS_PER_REQUEST = 200;
 
 /**
- * Skip the rest: skip the External games ids, each with its editions, in
- * requests of at most SKIP_IDS_PER_REQUEST ids, one after another. Returns the
- * games the server could not skip. A failed request rejects, and the ids after
- * it are not sent; those before it stay skipped.
+ * Sends ids to a Decision on many games in requests of at most
+ * DECISION_IDS_PER_REQUEST ids, one after another, and returns the games the
+ * server did not decide, read from each response's notDoneKey. A failed
+ * request rejects, and the ids after it are not sent; those before it stay
+ * decided.
  */
-export async function skipExternalGames(ids: string[]): Promise<NotSkippedGame[]> {
-  const notSkipped: NotSkippedGame[] = [];
-  for (let i = 0; i < ids.length; i += SKIP_IDS_PER_REQUEST) {
-    const response = await api.post<{ not_skipped: NotSkippedGame[] }>('/sync/ignored', {
-      ids: ids.slice(i, i + SKIP_IDS_PER_REQUEST),
-    });
-    notSkipped.push(...response.not_skipped);
+async function decideInBatches<K extends string>(
+  ids: string[],
+  notDoneKey: K,
+  send: (batch: string[]) => Promise<Record<K, NotDecidedGame[]>>,
+): Promise<NotDecidedGame[]> {
+  const notDone: NotDecidedGame[] = [];
+  for (let i = 0; i < ids.length; i += DECISION_IDS_PER_REQUEST) {
+    const response = await send(ids.slice(i, i + DECISION_IDS_PER_REQUEST));
+    notDone.push(...response[notDoneKey]);
   }
-  return notSkipped;
+  return notDone;
+}
+
+/**
+ * Skip the rest: skip the External games ids, each with its editions
+ * (decideInBatches). Returns the games the server could not skip.
+ */
+export function skipExternalGames(ids: string[]): Promise<NotDecidedGame[]> {
+  return decideInBatches(ids, 'not_skipped', (batch) =>
+    api.post<{ not_skipped: NotDecidedGame[] }>('/sync/ignored', { ids: batch }),
+  );
+}
+
+/**
+ * Unskip all: unskip the External games ids, each as a single Unskip of it
+ * (decideInBatches). Returns the games the server could not unskip.
+ */
+export function unskipExternalGames(ids: string[]): Promise<NotDecidedGame[]> {
+  return decideInBatches(ids, 'not_unskipped', (batch) =>
+    api.delete<{ not_unskipped: NotDecidedGame[] }>('/sync/ignored', {
+      body: JSON.stringify({ ids: batch }),
+    }),
+  );
 }
 
 export async function unskipExternalGame(id: string, onlyThisEdition?: boolean): Promise<void> {
