@@ -21,6 +21,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/loginlimit"
+	"github.com/drzero42/nexorious/internal/notify"
 )
 
 // AuthHandler handles authentication endpoints.
@@ -190,8 +191,26 @@ func (h *AuthHandler) forgiveLoginAttempt(ctx context.Context, addr, username st
 	}
 }
 
-// HandleLogout handles POST /api/auth/logout.
+// logoutRequest is the optional body of a logout. PushEndpoint is the push
+// subscription endpoint of the browser logging out, when push is on in it.
+type logoutRequest struct {
+	PushEndpoint string `json:"push_endpoint"`
+}
+
+// HandleLogout handles POST /api/auth/logout. Logging out in a browser turns
+// push off there: the push channel of the endpoint the body names is deleted
+// when it is the user's.
 func (h *AuthHandler) HandleLogout(c *echo.Context) error {
+	var req logoutRequest
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidRequestBody)
+	}
+	if req.PushEndpoint != "" {
+		if err := notify.DeletePushChannelByEndpoint(context.WithoutCancel(c.Request().Context()), h.db,
+			auth.UserIDFromContext(c), req.PushEndpoint); err != nil {
+			slog.ErrorContext(c.Request().Context(), "logout: delete push channel", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
+	}
 	cookie, err := c.Cookie("session_id")
 	if err == nil && cookie.Value != "" {
 		hash := auth.HashToken(cookie.Value)

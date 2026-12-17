@@ -120,6 +120,9 @@ func runServe(cmd *cobra.Command, _ []string) error {
 
 	resolvedDatabaseURL := cfg.DatabaseURL
 	db := openBunDB(resolvedDatabaseURL)
+	// The push sender shares the notify policy; its VAPID keys live in db.
+	vapidStore := notify.NewVAPIDStore(db, encrypter)
+	pushSender := notify.NewWebPushSender(notifyPolicy, vapidStore)
 	db = db.WithQueryHook(bunotel.NewQueryHook(
 		bunotel.WithMeterProvider(obs.MeterProvider),
 		bunotel.WithTracerProvider(obs.TracerProvider),
@@ -307,7 +310,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, &scheduler.CleanupDiffWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckPendingSyncsWorker{DB: db, LC: lifecycle, Connections: connections})
 	river.AddWorker(workers, &scheduler.CheckScheduledBackupWorker{DB: db, BackupSvc: backupSvc})
-	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notifySender})
+	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notifySender, PushSender: pushSender})
 	river.AddWorker(workers, &notify.PruneEventsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckForUpdatesWorker{
 		DB:             db,
@@ -360,7 +363,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	backupSvc.SetMigrationWindow(migrate.LatestMigration(), migrate.MinRestorableMigration)
 
 	e := api.New(encrypter, cfg, migrator, db, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState,
-		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithSteamClient(steamClient))
+		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithPushSender(pushSender), api.WithVAPIDStore(vapidStore), api.WithSteamClient(steamClient))
 
 	// StartDBProbe — polls every 5s, calls initAppState on recovery.
 	stopProbe := migrator.StartDBProbe(shutdownCtx, db, initAppState)

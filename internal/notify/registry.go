@@ -1,11 +1,16 @@
 // Package notify implements user/admin notification emission and delivery.
 //
-// A channel is a URL a user typed, and delivering to it makes the server
-// connect to wherever it points. Every delivery therefore goes through a
-// ShoutrrrSender, whose DestinationPolicy (NOTIFY_BLOCKED_DESTINATIONS)
-// refuses blocked addresses and whose limits bound a send's time and how much
-// it reads. Code that sends to a channel uses the Sender it is given and never
-// opens a connection of its own.
+// A channel is a Shoutrrr URL a user typed, or a push channel: the push
+// service endpoint a browser handed out. Either way, delivering to it makes the
+// server connect to wherever it points. Every delivery therefore goes through a
+// ShoutrrrSender or a WebPushSender, whose DestinationPolicy
+// (NOTIFY_BLOCKED_DESTINATIONS) refuses blocked addresses and whose limits
+// bound a send's time and how much it reads. Code that sends to a channel uses
+// the Sender or PushSender it is given and never opens a connection of its own.
+//
+// Each event type declares in the registry the page a push of it opens (Link).
+// The server's VAPID key pair is created once and shared by every instance
+// (VAPIDStore).
 package notify
 
 // Scope constants for events.
@@ -62,36 +67,40 @@ type EventTypeMeta struct {
 	Category   string `json:"category"`
 	Label      string `json:"label"`
 	DefaultOn  bool   `json:"default_on"`
+
+	// link resolves the page a push notification of this type opens, from the
+	// event's payload. Every entry declares one, or noLink.
+	link linkFunc
 }
 
 // event declares a registry entry; its category name comes from categoryNames,
 // so an ID always carries the same name. An unknown ID panics at startup.
-func event(eventType, scope, categoryID, label string, defaultOn bool) EventTypeMeta {
+func event(eventType, scope, categoryID, label string, defaultOn bool, link linkFunc) EventTypeMeta {
 	name, ok := categoryNames[categoryID]
 	if !ok {
 		panic("notify: unknown event category " + categoryID)
 	}
-	return EventTypeMeta{Type: eventType, Scope: scope, CategoryID: categoryID, Category: name, Label: label, DefaultOn: defaultOn}
+	return EventTypeMeta{Type: eventType, Scope: scope, CategoryID: categoryID, Category: name, Label: label, DefaultOn: defaultOn, link: link}
 }
 
 // registry preserves declaration order (used for stable UI ordering).
 var registry = []EventTypeMeta{
-	event(TypeSyncCompleted, ScopeUser, CategorySync, "Sync completed", false),
-	event(TypeSyncCompletedWithErrors, ScopeUser, CategorySync, "Sync completed with errors", true),
-	event(TypeSyncFailed, ScopeUser, CategorySync, "Sync failed", true),
-	event(TypeSyncRecovered, ScopeUser, CategorySync, "Sync working again", true),
-	event(TypeSyncAuthExpired, ScopeUser, CategorySync, "Storefront needs reconnect", true),
-	event(TypeSyncNeedsReview, ScopeUser, CategorySync, "Sync has items needing review", false),
-	event(TypeSyncDiff, ScopeUser, CategorySync, "Game changes digest per sync", false),
-	event(TypeImportCompleted, ScopeUser, CategoryImportExport, "Import completed", false),
-	event(TypeImportFailed, ScopeUser, CategoryImportExport, "Import failed", true),
-	event(TypeExportCompleted, ScopeUser, CategoryImportExport, "Export completed", false),
-	event(TypeExportFailed, ScopeUser, CategoryImportExport, "Export failed", true),
-	event(TypeAdminBackupCompleted, ScopeAdmin, CategoryBackups, "Scheduled backup completed", false),
-	event(TypeAdminBackupFailed, ScopeAdmin, CategoryBackups, "Scheduled backup failed", true),
-	event(TypeAdminMaintCompleted, ScopeAdmin, CategoryMaintenance, "Maintenance tasks completed", false),
-	event(TypeAdminMaintFailed, ScopeAdmin, CategoryMaintenance, "Maintenance tasks failed", true),
-	event(TypeAdminVersionAvailable, ScopeAdmin, CategoryUpdates, "New version available", true),
+	event(TypeSyncCompleted, ScopeUser, CategorySync, "Sync completed", false, jobLink),
+	event(TypeSyncCompletedWithErrors, ScopeUser, CategorySync, "Sync completed with errors", true, jobLink),
+	event(TypeSyncFailed, ScopeUser, CategorySync, "Sync failed", true, jobLink),
+	event(TypeSyncRecovered, ScopeUser, CategorySync, "Sync working again", true, jobLink),
+	event(TypeSyncAuthExpired, ScopeUser, CategorySync, "Storefront needs reconnect", true, storefrontSyncLink),
+	event(TypeSyncNeedsReview, ScopeUser, CategorySync, "Sync has items needing review", false, fixedLink(reviewPath)),
+	event(TypeSyncDiff, ScopeUser, CategorySync, "Game changes digest per sync", false, jobLink),
+	event(TypeImportCompleted, ScopeUser, CategoryImportExport, "Import completed", false, jobLink),
+	event(TypeImportFailed, ScopeUser, CategoryImportExport, "Import failed", true, jobLink),
+	event(TypeExportCompleted, ScopeUser, CategoryImportExport, "Export completed", false, jobLink),
+	event(TypeExportFailed, ScopeUser, CategoryImportExport, "Export failed", true, jobLink),
+	event(TypeAdminBackupCompleted, ScopeAdmin, CategoryBackups, "Scheduled backup completed", false, fixedLink(adminBackupsPath)),
+	event(TypeAdminBackupFailed, ScopeAdmin, CategoryBackups, "Scheduled backup failed", true, fixedLink(adminBackupsPath)),
+	event(TypeAdminMaintCompleted, ScopeAdmin, CategoryMaintenance, "Maintenance tasks completed", false, fixedLink(adminMaintenancePath)),
+	event(TypeAdminMaintFailed, ScopeAdmin, CategoryMaintenance, "Maintenance tasks failed", true, fixedLink(adminMaintenancePath)),
+	event(TypeAdminVersionAvailable, ScopeAdmin, CategoryUpdates, "New version available", true, fixedLink(changelogPath)),
 }
 
 var metaByType = func() map[string]EventTypeMeta {

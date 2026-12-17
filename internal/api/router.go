@@ -107,6 +107,8 @@ type options struct {
 	riverClient  *river.Client[pgx.Tx]
 	lifecycle    *joblifecycle.Module
 	notifySender notify.Sender
+	pushSender   notify.PushSender
+	vapidStore   *notify.VAPIDStore
 	steamClient  *steamsvc.Client
 }
 
@@ -126,6 +128,19 @@ func WithLifecycle(lc *joblifecycle.Module) Option {
 // refuses local addresses (notify.BlockLocal), never one that allows all.
 func WithNotifySender(s notify.Sender) Option {
 	return func(o *options) { o.notifySender = s }
+}
+
+// WithPushSender gives the push channel test endpoint the process's push
+// sender, the one the notify worker pushes with. Without it New builds one that
+// refuses local addresses (notify.BlockLocal).
+func WithPushSender(s notify.PushSender) Option {
+	return func(o *options) { o.pushSender = s }
+}
+
+// WithVAPIDStore gives the push endpoints the process's VAPID key store.
+// Without it New builds one on db.
+func WithVAPIDStore(s *notify.VAPIDStore) Option {
+	return func(o *options) { o.vapidStore = s }
 }
 
 // WithSteamClient gives the sync handlers the process's Steam client, the one
@@ -170,6 +185,14 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	notifySender := o.notifySender
 	if notifySender == nil {
 		notifySender = notify.NewShoutrrrSender(notify.BlockLocal)
+	}
+	vapidStore := o.vapidStore
+	if vapidStore == nil {
+		vapidStore = notify.NewVAPIDStore(db, encrypter)
+	}
+	pushSender := o.pushSender
+	if pushSender == nil {
+		pushSender = notify.NewWebPushSender(notify.BlockLocal, vapidStore)
 	}
 	steamClient := o.steamClient
 	if steamClient == nil {
@@ -260,12 +283,12 @@ func New(encrypter *crypto.Encrypter, cfg *config.Config, migrator *migrate.Migr
 	}
 
 	mh := migrate.NewHandler(migrator, db)
-	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, steamClient)
+	registerRoutes(e, encrypter, cfg, mh, db, migrator, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState, rc, lifecycle, notifySender, pushSender, vapidStore, steamClient)
 
 	return e
 }
 
-func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, steamClient *steamsvc.Client) {
+func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Config, mh *migrate.Handler, db *bun.DB, migrator *migrate.Migrator, resolvedDatabaseURL string, igdbClient *igdb.Client, backupSvc *backup.Service, version, commit string, updateState *updatecheck.State, riverClient *river.Client[pgx.Tx], lifecycle *joblifecycle.Module, notifySender notify.Sender, pushSender notify.PushSender, vapidStore *notify.VAPIDStore, steamClient *steamsvc.Client) {
 	// Migration routes (bypass gate 2 via prefix)
 	e.GET("/migrate", mh.HandleMigrateUI)
 	e.GET("/api/migrate/status", mh.HandleStatus)
@@ -573,6 +596,13 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		notificationsGroup.GET("/subscriptions", nh.HandleListSubscriptions)
 		notificationsGroup.PUT("/subscriptions", nh.HandlePutSubscriptions)
 		notificationsGroup.POST("/subscriptions/reset", nh.HandleResetSubscriptions)
+		pch := NewPushChannelsHandler(db, pushSender, vapidStore)
+		notificationsGroup.GET("/push/key", pch.HandleGetKey)
+		notificationsGroup.GET("/push/channels", pch.HandleList)
+		notificationsGroup.POST("/push/channels", pch.HandleSubscribe)
+		notificationsGroup.PATCH("/push/channels/:id", pch.HandleRename)
+		notificationsGroup.DELETE("/push/channels/:id", pch.HandleDelete)
+		notificationsGroup.POST("/push/channels/:id/test", pch.HandleTest)
 
 		// Settings routes (all auth-protected)
 		sh := NewSettingsHandler(db)
