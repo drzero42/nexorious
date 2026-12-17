@@ -182,22 +182,26 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 	// "Batman: Arkham Knight", whose exact search finds the base game (score 1.0)
 	// and beats DLC skins (score 0.88) in post-ranking.
 	for _, expandedQuery := range queries[1:] {
+		// A failed variant search fails the whole search: dropping it would
+		// return fewer candidates as a successful result (#1981).
 		exactExp, err := c.searchIGDB(ctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, igdbGameFields, escapeIGDB(expandedQuery), whereSuffix, limit))
-		if err == nil {
-			for _, game := range exactExp {
-				if !seen[game.ID] {
-					seen[game.ID] = true
-					merged = append(merged, game)
-				}
+		if err != nil {
+			return nil, fmt.Errorf("igdb: exact search for variant %q: %w", expandedQuery, err)
+		}
+		for _, game := range exactExp {
+			if !seen[game.ID] {
+				seen[game.ID] = true
+				merged = append(merged, game)
 			}
 		}
 		fuzzyExp, err := c.searchIGDB(ctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(expandedQuery), igdbGameFields, limit, searchTail))
-		if err == nil {
-			for _, game := range fuzzyExp {
-				if !seen[game.ID] {
-					seen[game.ID] = true
-					merged = append(merged, game)
-				}
+		if err != nil {
+			return nil, fmt.Errorf("igdb: fuzzy search for variant %q: %w", expandedQuery, err)
+		}
+		for _, game := range fuzzyExp {
+			if !seen[game.ID] {
+				seen[game.ID] = true
+				merged = append(merged, game)
 			}
 		}
 	}

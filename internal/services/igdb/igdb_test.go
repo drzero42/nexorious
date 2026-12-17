@@ -463,3 +463,78 @@ func testIGDBClient(t *testing.T, srv *httptest.Server) *Client {
 		configured: true,
 	}
 }
+
+// variantSearchServer answers SearchGames' IGDB searches for "Halo: Reach",
+// whose variant is "Halo Reach". The title's own searches find one game; the
+// variant's exact or fuzzy search answers with status 500 when failExact or
+// failFuzzy is set, and otherwise finds nothing.
+func variantSearchServer(t *testing.T, failTitle, failExact, failFuzzy bool) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read body: %v", err)
+		}
+		q := string(body)
+		switch {
+		case strings.Contains(q, `where name ~ "Halo Reach"`):
+			if failExact {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]igdbGameResponse{})
+		case strings.Contains(q, `search "Halo Reach"`):
+			if failFuzzy {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]igdbGameResponse{})
+		default:
+			if failTitle {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]igdbGameResponse{{ID: 1, Name: "Halo: Reach"}})
+		}
+	}))
+}
+
+func TestClient_SearchGames_VariantSearchErrors(t *testing.T) {
+	if got := expandQueries("Halo: Reach"); len(got) != 2 || got[1] != "Halo Reach" {
+		t.Fatalf("expandQueries(%q) = %v, want the variant %q", "Halo: Reach", got, "Halo Reach")
+	}
+
+	tests := []struct {
+		name                            string
+		failTitle, failExact, failFuzzy bool
+		wantErr                         bool
+	}{
+		{name: "variant exact search fails", failExact: true, wantErr: true},
+		{name: "variant fuzzy search fails", failFuzzy: true, wantErr: true},
+		{name: "title search fails", failTitle: true, wantErr: true},
+		{name: "variant finds nothing", wantErr: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := variantSearchServer(t, tt.failTitle, tt.failExact, tt.failFuzzy)
+			defer srv.Close()
+
+			results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected an error, got nil and %d candidates", len(results))
+				}
+				if results != nil {
+					t.Fatalf("expected no candidates with the error, got %d", len(results))
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(results) != 1 || results[0].IgdbID != 1 {
+				t.Fatalf("expected the title's candidate (IGDB ID 1), got %+v", results)
+			}
+		})
+	}
+}
