@@ -186,7 +186,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 		// return fewer candidates as a successful result (#1981).
 		exactExp, err := c.searchIGDB(ctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, igdbGameFields, escapeIGDB(expandedQuery), whereSuffix, limit))
 		if err != nil {
-			return nil, fmt.Errorf("igdb: exact search for variant %q: %w", expandedQuery, err)
+			return nil, fmt.Errorf("exact search for variant %q: %w", expandedQuery, err)
 		}
 		for _, game := range exactExp {
 			if !seen[game.ID] {
@@ -196,7 +196,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 		}
 		fuzzyExp, err := c.searchIGDB(ctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(expandedQuery), igdbGameFields, limit, searchTail))
 		if err != nil {
-			return nil, fmt.Errorf("igdb: fuzzy search for variant %q: %w", expandedQuery, err)
+			return nil, fmt.Errorf("fuzzy search for variant %q: %w", expandedQuery, err)
 		}
 		for _, game := range fuzzyExp {
 			if !seen[game.ID] {

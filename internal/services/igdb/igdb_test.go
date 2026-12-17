@@ -465,9 +465,10 @@ func testIGDBClient(t *testing.T, srv *httptest.Server) *Client {
 }
 
 // variantSearchServer answers SearchGames' IGDB searches for "Halo: Reach",
-// whose variant is "Halo Reach". The title's own searches find one game; the
-// variant's exact or fuzzy search answers with status 500 when failExact or
-// failFuzzy is set, and otherwise finds nothing.
+// whose variant is "Halo Reach". The title's own searches find one game, or
+// answer with status 500 when failTitle is set; the variant's exact or fuzzy
+// search answers with status 500 when failExact or failFuzzy is set, and
+// otherwise finds nothing.
 func variantSearchServer(t *testing.T, failTitle, failExact, failFuzzy bool) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
