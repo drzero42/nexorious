@@ -55,15 +55,18 @@ func decodesTo(key string, n int) bool {
 	return err == nil && len(b) == n
 }
 
-// SubscribePush stores sub as a push channel of userID named name, and
-// returns it. The endpoint is unique across the server: subscribing an
-// endpoint that is already a channel updates that channel's keys, keeping its
-// name when userID already owns it, and moves it to userID, under name, when
-// another user does.
-func SubscribePush(ctx context.Context, db bun.IDB, userID, name string, sub PushSubscription) (models.PushChannel, error) {
+// SubscribePush stores sub, the subscription of the browser whose User-Agent
+// is userAgent, as a push channel of userID, and returns it. A new channel is
+// named after the browser (deviceName). The endpoint is unique across the
+// server: subscribing an endpoint that is already a channel updates that
+// channel's keys, keeping its name when userID already owns it (the user may
+// have renamed it), and moves it to userID, named after the browser again,
+// when another user does.
+func SubscribePush(ctx context.Context, db bun.IDB, userID, userAgent string, sub PushSubscription) (models.PushChannel, error) {
 	if err := sub.validate(); err != nil {
 		return models.PushChannel{}, err
 	}
+	name := deviceName(userAgent)
 	var ch models.PushChannel
 	err := db.NewRaw(
 		`INSERT INTO push_channels AS pc (id, user_id, name, endpoint, p256dh, auth, created_at, updated_at)

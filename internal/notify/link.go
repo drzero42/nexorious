@@ -12,7 +12,8 @@ const (
 	reviewPath           = "/review"
 	adminBackupsPath     = "/admin/backups"
 	adminMaintenancePath = "/admin/maintenance"
-	// changelogPath opens the in-app changelog over the dashboard.
+	// changelogPath opens the in-app changelog over the dashboard: the SPA reads
+	// the parameter with isChangelogLink (ui/frontend/src/components/navigation/whats-new-link.ts).
 	changelogPath = "/dashboard?changelog=1"
 	// TestNotificationLink is the page a test notification opens: the
 	// notification settings on the Profile page.
@@ -36,7 +37,8 @@ func decodeLinkFields(payload json.RawMessage) linkFields {
 	return f
 }
 
-// noLink is the link of an event type with no page of its own: the dashboard.
+// noLink is the link an event type declares when it has no page of its own;
+// its pushes open the dashboard.
 func noLink(json.RawMessage) string { return dashboardPath }
 
 // fixedLink links every event of a type to path.

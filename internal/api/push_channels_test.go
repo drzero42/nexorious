@@ -131,33 +131,6 @@ func TestSubscribePushNamesTheBrowserAndDoesNotDuplicate(t *testing.T) {
 	}
 }
 
-func TestSubscribePushDeviceNames(t *testing.T) {
-	truncateAllTables(t)
-	h := newPushTestEcho(t, &fakePushSender{})
-	insertAuthTestUser(t, testDB, "u-push", "push", "pw", true, false)
-	session := insertAuthTestSession(t, testDB, "u-push")
-
-	cases := map[string]string{
-		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36":                         "Chrome on Windows",
-		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0":     "Edge on macOS",
-		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1": "Safari on iPhone",
-		"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36":                   "Chrome on Android",
-		"Mozilla/5.0 (Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0":                                                                    "Firefox on Android",
-		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/115.0.0.0":           "Opera on Windows",
-		"curl/8.0":         "Browser",
-		"":                 "Browser",
-		"Firefox/1 X11; ;": "Firefox",
-	}
-	i := 0
-	for ua, want := range cases {
-		i++
-		ch := subscribeBrowser(t, h, session, ua, "https://push.example.com/"+string(rune('a'+i)))
-		if ch.Name != want {
-			t.Errorf("%q: name = %q, want %q", ua, ch.Name, want)
-		}
-	}
-}
-
 func TestSubscribePushRejectsInvalidSubscription(t *testing.T) {
 	truncateAllTables(t)
 	h := newPushTestEcho(t, &fakePushSender{})

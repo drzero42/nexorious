@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { changelogKeys, useChangelogContent } from '@/hooks';
+import { isChangelogLink } from './whats-new-link';
 
 const MarkdownDoc = lazy(() =>
   import('@/components/docs/markdown-doc').then((m) => ({ default: m.MarkdownDoc })),
@@ -24,10 +25,8 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  // A link to the changelog (the new-version push notification) opens the
-  // dashboard with ?changelog=1, which opens the dialog.
-  const search: { changelog?: unknown } = useSearch({ strict: false });
-  const openedByLink = String(search.changelog) === '1';
+  // A link to the changelog (the new-version push notification) opens the dialog.
+  const openedByLink = isChangelogLink(useSearch({ strict: false }));
   const isOpen = open || openedByLink;
 
   // Content fetch is gated on the dialog being open; fetching marks releases

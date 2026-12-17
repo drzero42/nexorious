@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -78,15 +77,15 @@ func (h *PushChannelsHandler) HandleList(c *echo.Context) error {
 }
 
 // HandleSubscribe handles POST /api/notifications/push/channels: the browser
-// the request comes from turned push on. Its channel is named from the
-// request's User-Agent.
+// the request comes from turned push on. notify.SubscribePush names its
+// channel from the request's User-Agent.
 func (h *PushChannelsHandler) HandleSubscribe(c *echo.Context) error {
 	var req subscribePushRequest
 	if err := c.Bind(&req); err != nil {
 		return apierror.New(apierror.InvalidRequestBody)
 	}
 	ch, err := notify.SubscribePush(context.WithoutCancel(c.Request().Context()), h.db,
-		auth.UserIDFromContext(c), deviceName(c.Request().UserAgent()),
+		auth.UserIDFromContext(c), c.Request().UserAgent(),
 		notify.PushSubscription{Endpoint: req.Endpoint, P256dh: req.Keys.P256dh, Auth: req.Keys.Auth})
 	if err != nil {
 		if apiErr, ok := errors.AsType[*apierror.Error](err); ok {
@@ -158,65 +157,4 @@ func (h *PushChannelsHandler) HandleTest(c *echo.Context) error {
 		return testSendError(err)
 	}
 	return c.NoContent(http.StatusNoContent)
-}
-
-// deviceName names a browser from its User-Agent, as "<browser> on <system>"
-// (e.g. "Firefox on Linux"). A part it cannot tell is left out; with neither,
-// it is "Browser". The user can rename the channel.
-func deviceName(userAgent string) string {
-	browser := uaBrowser(userAgent)
-	system := uaSystem(userAgent)
-	switch {
-	case browser != "" && system != "":
-		return browser + " on " + system
-	case browser != "":
-		return browser
-	case system != "":
-		return "Browser on " + system
-	}
-	return "Browser"
-}
-
-// uaBrowser returns the browser a User-Agent names. Order matters: Edge and
-// Opera also claim Chrome, and Chrome claims Safari.
-func uaBrowser(ua string) string {
-	for _, b := range []struct{ token, name string }{
-		{"Edg/", "Edge"},
-		{"EdgA/", "Edge"},
-		{"EdgiOS/", "Edge"},
-		{"OPR/", "Opera"},
-		{"SamsungBrowser/", "Samsung Internet"},
-		{"Firefox/", "Firefox"},
-		{"FxiOS/", "Firefox"},
-		{"Chromium/", "Chromium"},
-		{"Chrome/", "Chrome"},
-		{"CriOS/", "Chrome"},
-		{"Safari/", "Safari"},
-	} {
-		if strings.Contains(ua, b.token) {
-			return b.name
-		}
-	}
-	return ""
-}
-
-// uaSystem returns the operating system a User-Agent names. Android before
-// Linux, which Android's User-Agent also names; iPhone and iPad before macOS,
-// whose "Mac OS X" theirs also contain.
-func uaSystem(ua string) string {
-	for _, s := range []struct{ token, name string }{
-		{"Android", "Android"},
-		{"iPhone", "iPhone"},
-		{"iPad", "iPad"},
-		{"CrOS", "ChromeOS"},
-		{"Windows", "Windows"},
-		{"Macintosh", "macOS"},
-		{"Mac OS X", "macOS"},
-		{"Linux", "Linux"},
-	} {
-		if strings.Contains(ua, s.token) {
-			return s.name
-		}
-	}
-	return ""
 }

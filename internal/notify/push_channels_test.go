@@ -6,10 +6,16 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+)
+
+const (
+	firefoxOnLinuxUA  = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
+	chromeOnWindowsUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
 // testPushSubscription returns a well-formed subscription for endpoint, with
@@ -41,7 +47,7 @@ func TestSubscribePushCreatesOneChannelPerEndpoint(t *testing.T) {
 	uid := insertWorkerUser(t, "alice", false)
 	sub := testPushSubscription("https://push.example.com/a")
 
-	first, err := SubscribePush(ctx, testDB, uid, "Firefox on Linux", sub)
+	first, err := SubscribePush(ctx, testDB, uid, firefoxOnLinuxUA, sub)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +59,7 @@ func TestSubscribePushCreatesOneChannelPerEndpoint(t *testing.T) {
 	}
 
 	// The same browser subscribing again keeps its one channel and its name.
-	again, err := SubscribePush(ctx, testDB, uid, "Firefox on Linux", sub)
+	again, err := SubscribePush(ctx, testDB, uid, firefoxOnLinuxUA, sub)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,10 +78,10 @@ func TestSubscribePushMovesEndpointToNewUser(t *testing.T) {
 	bob := insertWorkerUser(t, "bob", false)
 	sub := testPushSubscription("https://push.example.com/shared")
 
-	if _, err := SubscribePush(ctx, testDB, alice, "Chrome on Windows", sub); err != nil {
+	if _, err := SubscribePush(ctx, testDB, alice, firefoxOnLinuxUA, sub); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SubscribePush(ctx, testDB, bob, "Chrome on Windows", sub); err != nil {
+	if _, err := SubscribePush(ctx, testDB, bob, chromeOnWindowsUA, sub); err != nil {
 		t.Fatal(err)
 	}
 	if n := countPushChannels(t); n != 1 {
@@ -92,6 +98,9 @@ func TestSubscribePushMovesEndpointToNewUser(t *testing.T) {
 	if len(aliceChannels) != 0 || len(bobChannels) != 1 {
 		t.Fatalf("alice has %d, bob has %d; want 0 and 1", len(aliceChannels), len(bobChannels))
 	}
+	if bobChannels[0].Name != "Chrome on Windows" {
+		t.Fatalf("moved channel is named %q, want Chrome on Windows", bobChannels[0].Name)
+	}
 }
 
 func TestSubscribePushRejectsMalformedSubscriptions(t *testing.T) {
@@ -107,7 +116,7 @@ func TestSubscribePushRejectsMalformedSubscriptions(t *testing.T) {
 		"bad auth":          {Endpoint: good.Endpoint, P256dh: good.P256dh, Auth: "!!"},
 	}
 	for name, sub := range cases {
-		_, err := SubscribePush(ctx, testDB, uid, "x", sub)
+		_, err := SubscribePush(ctx, testDB, uid, firefoxOnLinuxUA, sub)
 		apiErr, ok := errors.AsType[*apierror.Error](err)
 		if !ok || apiErr.Code() != apierror.PushSubscriptionInvalid {
 			t.Errorf("%s: err = %v, want push_subscription_invalid", name, err)
@@ -123,7 +132,7 @@ func TestDeletePushChannelOnlyTouchesOwnChannels(t *testing.T) {
 	ctx := context.Background()
 	alice := insertWorkerUser(t, "alice", false)
 	bob := insertWorkerUser(t, "bob", false)
-	ch, err := SubscribePush(ctx, testDB, alice, "x", testPushSubscription("https://push.example.com/a"))
+	ch, err := SubscribePush(ctx, testDB, alice, firefoxOnLinuxUA, testPushSubscription("https://push.example.com/a"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,5 +151,33 @@ func TestDeletePushChannelOnlyTouchesOwnChannels(t *testing.T) {
 	}
 	if n := countPushChannels(t); n != 0 {
 		t.Fatalf("push channels = %d, want 0", n)
+	}
+}
+
+func TestSubscribePushNamesTheBrowser(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	uid := insertWorkerUser(t, "alice", false)
+
+	cases := []struct{ ua, want string }{
+		{firefoxOnLinuxUA, "Firefox on Linux"},
+		{chromeOnWindowsUA, "Chrome on Windows"},
+		{"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0", "Edge on macOS"},
+		{"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", "Safari on iPhone"},
+		{"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", "Chrome on Android"},
+		{"Mozilla/5.0 (Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0", "Firefox on Android"},
+		{"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/115.0.0.0", "Opera on Windows"},
+		{"Firefox/1 X11; ;", "Firefox"},
+		{"curl/8.0", "Browser"},
+		{"", "Browser"},
+	}
+	for i, c := range cases {
+		ch, err := SubscribePush(ctx, testDB, uid, c.ua, testPushSubscription(fmt.Sprintf("https://push.example.com/%d", i)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ch.Name != c.want {
+			t.Errorf("%q: name = %q, want %q", c.ua, ch.Name, c.want)
+		}
 	}
 }

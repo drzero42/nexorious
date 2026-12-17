@@ -16,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Bell, BellRing, Plus, Pencil, Send, Trash2, Loader2, RotateCcw } from 'lucide-react';
+import { Bell, BellRing, Plus, Loader2, RotateCcw } from 'lucide-react';
 import {
   useChannels,
   usePushChannels,
@@ -25,13 +25,12 @@ import {
   useDeleteChannel,
   useDeletePushChannel,
   useEnablePush,
-  useTestPushChannel,
   usePutSubscriptions,
   useResetSubscriptions,
 } from '@/hooks/use-notifications';
-import { useDateFormat } from '@/hooks';
 import { useEventTypeText } from '@/hooks/use-event-type-text';
 import { ChannelDialog } from './channel-dialog';
+import { PushChannelRow, ShoutrrrChannelRow } from './channel-rows';
 import { PushRenameDialog } from './push-rename-dialog';
 import { errorText } from '@/api/error-text';
 import type { NotificationChannel, PushChannel } from '@/api/notifications';
@@ -44,7 +43,6 @@ type ListedChannel =
 export function NotificationsSection() {
   const { t } = useTranslation('profile');
   const { eventTypeLabel, categoryName } = useEventTypeText();
-  const { formatDate } = useDateFormat();
   const { data: channels, isLoading: shoutrrrLoading } = useChannels();
   const { data: pushChannels, isLoading: pushLoading } = usePushChannels();
   const channelsLoading = shoutrrrLoading || pushLoading;
@@ -58,7 +56,6 @@ export function NotificationsSection() {
   const deleteChannel = useDeleteChannel();
   const deletePushChannel = useDeletePushChannel();
   const enablePush = useEnablePush();
-  const testPush = useTestPushChannel();
 
   // Why push cannot be turned on here. Checked again after asking for
   // permission, which the user may have refused for good.
@@ -112,15 +109,6 @@ export function NotificationsSection() {
         return;
       }
       toast.error(errorText(err, t('notifications.push.enableFailed')));
-    }
-  };
-
-  const handleTestPush = async (channel: PushChannel) => {
-    try {
-      await testPush.mutateAsync(channel.id);
-      toast.success(t('notifications.push.testSent'));
-    } catch (err) {
-      toast.error(errorText(err, t('notifications.push.testFailed')));
     }
   };
 
@@ -211,63 +199,23 @@ export function NotificationsSection() {
               <p className="text-sm text-muted-foreground">{t('notifications.channels.empty')}</p>
             ) : (
               <div className="divide-y rounded-md border">
-                {listed.map((item) => {
-                  const ch = item.channel;
-                  return (
-                    <div
-                      key={`${item.kind}-${ch.id}`}
-                      className="flex items-center justify-between px-4 py-3"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">{ch.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.kind === 'push'
-                            ? t('notifications.channels.kindPush')
-                            : t('notifications.channels.kindShoutrrr')}
-                          {' · '}
-                          {t('notifications.channels.added', { date: formatDate(ch.created_at) })}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {item.kind === 'push' && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleTestPush(item.channel)}
-                            disabled={testPush.isPending}
-                            aria-label={t('notifications.channels.testLabel', { name: ch.name })}
-                          >
-                            <Send className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            item.kind === 'push'
-                              ? setRenameTarget(item.channel)
-                              : handleOpenEdit(item.channel)
-                          }
-                          aria-label={
-                            item.kind === 'push'
-                              ? t('notifications.channels.renameLabel', { name: ch.name })
-                              : t('notifications.channels.editLabel', { name: ch.name })
-                          }
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={t('notifications.channels.deleteLabel', { name: ch.name })}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
+                {listed.map((item) =>
+                  item.kind === 'push' ? (
+                    <PushChannelRow
+                      key={`push-${item.channel.id}`}
+                      channel={item.channel}
+                      onRename={() => setRenameTarget(item.channel)}
+                      onDelete={() => setDeleteTarget(item)}
+                    />
+                  ) : (
+                    <ShoutrrrChannelRow
+                      key={`shoutrrr-${item.channel.id}`}
+                      channel={item.channel}
+                      onEdit={() => handleOpenEdit(item.channel)}
+                      onDelete={() => setDeleteTarget(item)}
+                    />
+                  ),
+                )}
               </div>
             )}
           </section>

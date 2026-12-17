@@ -39,7 +39,7 @@ func (r *recorderPushSender) Sent() []sentPush {
 
 func subscribeWorkerPush(t *testing.T, userID, endpoint string) {
 	t.Helper()
-	if _, err := SubscribePush(context.Background(), testDB, userID, "Firefox on Linux", testPushSubscription(endpoint)); err != nil {
+	if _, err := SubscribePush(context.Background(), testDB, userID, firefoxOnLinuxUA, testPushSubscription(endpoint)); err != nil {
 		t.Fatal(err)
 	}
 }

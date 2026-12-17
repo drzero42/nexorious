@@ -10,13 +10,12 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { PlayStatus } from '@/types';
+import { parseChangelogSearch } from '@/components/navigation/whats-new-link';
 
 export const Route = createFileRoute('/_authenticated/dashboard')({
   head: () => ({ meta: [{ title: i18n.t('dashboard.pageTitle', { ns: 'games' }) }] }),
-  // changelog=1 opens the in-app changelog (WhatsNew), as a push notification
-  // about a new version links to.
-  validateSearch: (search: Record<string, unknown>): { changelog?: number } =>
-    search.changelog === undefined ? {} : { changelog: Number(search.changelog) },
+  // The changelog link opens the in-app changelog (WhatsNew) over the dashboard.
+  validateSearch: parseChangelogSearch,
   component: DashboardPage,
 });
 
