@@ -6,6 +6,7 @@ import type { User } from '@/types';
 import * as authApi from '@/api/auth';
 import { ApiErrorException } from '@/api/client';
 import { endSession } from '@/lib/session';
+import { unsubscribeThisBrowser } from '@/lib/push';
 import { errorText } from '@/api/error-text';
 
 interface AuthContextValue {
@@ -66,7 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     try {
-      await authApi.logout();
+      // Logging out in a browser turns push off there.
+      await authApi.logout(await unsubscribeThisBrowser());
     } catch {
       // Ignore errors — the server clears the cookie; we clear local state regardless.
     }

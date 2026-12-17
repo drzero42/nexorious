@@ -195,7 +195,11 @@
       "editLabel": "Edit {{name}}",
       "deleteLabel": "Delete {{name}}",
       "deleted": "Channel deleted",
-      "deleteFailed": "Failed to delete channel"
+      "deleteFailed": "Failed to delete channel",
+      "kindShoutrrr": "Shoutrrr",
+      "kindPush": "Push",
+      "testLabel": "Send a test to {{name}}",
+      "renameLabel": "Rename {{name}}"
     },
     "events": {
       "sectionLabel": "Event subscriptions",
@@ -238,6 +242,27 @@
       "updated": "Channel updated",
       "created": "Channel added",
       "saveFailed": "Failed to save channel"
+    },
+    "push": {
+      "enable": "Enable on this browser",
+      "enabled": "Push notifications are on in this browser",
+      "enableFailed": "Could not turn on push notifications",
+      "permissionDismissed": "Push notifications were not allowed. Try again and choose Allow.",
+      "testSent": "Test notification sent",
+      "testFailed": "Test failed",
+      "renamed": "Browser renamed",
+      "renameFailed": "Failed to rename browser",
+      "blocked": {
+        "insecure": "Push notifications need Nexorious to be opened over HTTPS.",
+        "denied": "Notifications are blocked for this site. Allow them in your browser’s site settings (usually the icon to the left of the address bar), then reload the page.",
+        "unsupported": "This browser does not support push notifications.",
+        "iosNotInstalled": "On iPhone and iPad, push notifications only work once Nexorious is added to the Home Screen: tap Share, then Add to Home Screen, and open it from there."
+      },
+      "renameDialog": {
+        "title": "Rename browser",
+        "name": "Name",
+        "save": "Save"
+      }
     }
   }
 }

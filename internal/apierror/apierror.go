@@ -252,6 +252,12 @@ var (
 	// NotificationServiceNotSupported is a channel URL of a service no channel
 	// may use (notify.CheckService): saving it, or sending to it.
 	NotificationServiceNotSupported = define("notification_service_not_supported", http.StatusUnprocessableEntity, "{{service}} channels are not supported")
+	// PushSubscriptionInvalid is a browser's push subscription that is not one
+	// a browser hands out: an endpoint that is not an HTTPS URL, or malformed keys.
+	PushSubscriptionInvalid = define("push_subscription_invalid", http.StatusBadRequest, "the browser's push subscription is not valid")
+	// PushChannelGone is a test send to a push channel whose browser no longer
+	// accepts pushes; the channel has been removed.
+	PushChannelGone = define("push_channel_gone", http.StatusGone, "this browser no longer accepts push notifications, so it was removed; turn push on there again")
 )
 
 // Param is a named value an error's text is filled with.

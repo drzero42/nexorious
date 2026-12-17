@@ -198,7 +198,11 @@
       "editLabel": "Editar {{name}}",
       "deleteLabel": "Eliminar {{name}}",
       "deleted": "Canal eliminado",
-      "deleteFailed": "No se pudo eliminar el canal"
+      "deleteFailed": "No se pudo eliminar el canal",
+      "kindShoutrrr": "Shoutrrr",
+      "kindPush": "Push",
+      "testLabel": "Enviar una prueba a {{name}}",
+      "renameLabel": "Renombrar {{name}}"
     },
     "events": {
       "sectionLabel": "Suscripciones a eventos",
@@ -241,6 +245,27 @@
       "updated": "Canal actualizado",
       "created": "Canal añadido",
       "saveFailed": "No se pudo guardar el canal"
+    },
+    "push": {
+      "enable": "Activar en este navegador",
+      "enabled": "Las notificaciones push están activadas en este navegador",
+      "enableFailed": "No se pudieron activar las notificaciones push",
+      "permissionDismissed": "No se permitieron las notificaciones push. Vuelve a intentarlo y elige Permitir.",
+      "testSent": "Notificación de prueba enviada",
+      "testFailed": "La prueba falló",
+      "renamed": "Navegador renombrado",
+      "renameFailed": "No se pudo renombrar el navegador",
+      "blocked": {
+        "insecure": "Las notificaciones push necesitan que Nexorious se abra por HTTPS.",
+        "denied": "Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración del sitio del navegador (normalmente el icono a la izquierda de la barra de direcciones) y vuelve a cargar la página.",
+        "unsupported": "Este navegador no admite notificaciones push.",
+        "iosNotInstalled": "En iPhone y iPad, las notificaciones push solo funcionan cuando Nexorious está añadido a la pantalla de inicio: toca Compartir, luego Añadir a pantalla de inicio, y ábrelo desde allí."
+      },
+      "renameDialog": {
+        "title": "Renombrar navegador",
+        "name": "Nombre",
+        "save": "Guardar"
+      }
     }
   }
 }

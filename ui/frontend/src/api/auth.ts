@@ -24,8 +24,10 @@ export async function login(username: string, password: string): Promise<User> {
   return transformUser(response);
 }
 
-export async function logout(): Promise<void> {
-  await api.post('/auth/logout');
+// pushEndpoint is this browser's push subscription endpoint, when push was on
+// here: the server deletes its push channel.
+export async function logout(pushEndpoint?: string | null): Promise<void> {
+  await api.post('/auth/logout', pushEndpoint ? { push_endpoint: pushEndpoint } : undefined);
 }
 
 export async function getMe(): Promise<User> {

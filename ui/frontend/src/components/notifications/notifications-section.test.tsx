@@ -1,10 +1,23 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { act } from 'react';
 import { render, screen } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
+import { i18n } from '@/i18n';
+import type { PushBlocker } from '@/lib/push';
 import { NotificationsSection } from './notifications-section';
 
-// Hoist putMock so it can be referenced inside the vi.mock factory.
-const { putMock } = vi.hoisted(() => ({ putMock: vi.fn().mockResolvedValue(undefined) }));
+// Hoist the mocks so they can be referenced inside the vi.mock factories.
+const { putMock, enableMock, testPushMock, blocker } = vi.hoisted(() => ({
+  putMock: vi.fn().mockResolvedValue(undefined),
+  enableMock: vi.fn().mockResolvedValue(undefined),
+  testPushMock: vi.fn().mockResolvedValue(undefined),
+  blocker: { current: null as PushBlocker | null },
+}));
+
+vi.mock('@/lib/push', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/push')>()),
+  pushBlocker: () => blocker.current,
+}));
 
 vi.mock('@/hooks/use-notifications', () => ({
   notificationKeys: {
@@ -21,6 +34,14 @@ vi.mock('@/hooks/use-notifications', () => ({
     isPending: false,
     isError: false,
   }),
+  usePushChannels: () => ({
+    data: [{ id: 'p1', name: 'Firefox on Linux', created_at: '2026-01-02T00:00:00Z' }],
+    isLoading: false,
+  }),
+  useEnablePush: () => ({ mutateAsync: enableMock, isPending: false }),
+  useTestPushChannel: () => ({ mutateAsync: testPushMock, isPending: false }),
+  useDeletePushChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRenamePushChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEventTypes: () => ({
     data: [
       {
@@ -77,6 +98,11 @@ vi.mock('@/hooks/use-notifications', () => ({
 }));
 
 describe('NotificationsSection', () => {
+  beforeEach(() => {
+    blocker.current = null;
+    vi.clearAllMocks();
+  });
+
   it('renders channels and event-type toggles', () => {
     render(<NotificationsSection />);
 
@@ -95,5 +121,47 @@ describe('NotificationsSection', () => {
 
     expect(putMock).toHaveBeenCalledOnce();
     expect(putMock).toHaveBeenCalledWith(expect.arrayContaining(['sync.failed']));
+  });
+
+  it('lists Shoutrrr and push channels together', () => {
+    render(<NotificationsSection />);
+
+    expect(screen.getByText('Phone')).toBeInTheDocument();
+    expect(screen.getByText('Firefox on Linux')).toBeInTheDocument();
+    expect(screen.getByText(/^Push ·/)).toBeInTheDocument();
+    expect(screen.getByText(/^Shoutrrr ·/)).toBeInTheDocument();
+  });
+
+  it('turns push on in this browser and tests a push channel', async () => {
+    const user = userEvent.setup();
+    render(<NotificationsSection />);
+
+    await user.click(screen.getByRole('button', { name: 'Enable on this browser' }));
+    expect(enableMock).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole('button', { name: 'Send a test to Firefox on Linux' }));
+    expect(testPushMock).toHaveBeenCalledWith('p1');
+  });
+
+  it.each<[PushBlocker, RegExp, RegExp]>([
+    ['insecure', /opened over HTTPS/, /se abra por HTTPS/],
+    ['denied', /blocked for this site/, /bloqueadas para este sitio/],
+    ['unsupported', /does not support push/, /no admite notificaciones push/],
+    ['iosNotInstalled', /added to the Home Screen/, /pantalla de inicio/],
+  ])('disables the button and says why when %s', async (reason, english, spanish) => {
+    blocker.current = reason;
+    render(<NotificationsSection />);
+
+    const button = screen.getByRole('button', { name: 'Enable on this browser' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(english);
+
+    try {
+      await act(() => i18n.changeLanguage('es'));
+      expect(screen.getByRole('button', { name: 'Activar en este navegador' })).toBeDisabled();
+      expect(screen.getByText(spanish)).toBeInTheDocument();
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 });

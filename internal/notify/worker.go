@@ -14,16 +14,21 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 )
 
-// NotifyWorker delivers one event to all subscribed recipients' channels.
+// NotifyWorker delivers one event to all subscribed recipients' channels: their
+// Shoutrrr channels through Sender, and their push channels through
+// PushSender, with the event type's Link.
 type NotifyWorker struct {
 	river.WorkerDefaults[NotifyArgs]
-	DB        *bun.DB
-	Encrypter *crypto.Encrypter
-	Sender    Sender
+	DB         *bun.DB
+	Encrypter  *crypto.Encrypter
+	Sender     Sender
+	PushSender PushSender
 }
 
 // Work loads the event, resolves recipients, renders, and sends. Per-channel
 // failures are logged and swallowed; missing/unreadable events are not retried.
+// A push channel whose push service answers that the browser is gone is
+// deleted.
 func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) error {
 	var ev models.Event
 	if err := w.DB.NewSelect().Model(&ev).Where("id = ?", job.Args.EventID).Scan(ctx); err != nil {
@@ -41,12 +46,17 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 	for _, userID := range recipients {
 		// Every line about this recipient's channels carries the recipient.
 		ctx := logging.WithUserID(ctx, userID)
+		// Each kind of channel is loaded on its own, so a failure to read one
+		// still delivers to the other.
 		channels, err := w.loadChannels(ctx, userID)
 		if err != nil {
 			slog.WarnContext(ctx, "notify: load channels", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			continue
 		}
-		if len(channels) == 0 {
+		pushChannels, err := ListPushChannels(ctx, w.DB, userID)
+		if err != nil {
+			slog.WarnContext(ctx, "notify: load push channels", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		}
+		if len(channels) == 0 && len(pushChannels) == 0 {
 			continue
 		}
 		// Each recipient reads the event in their own saved language.
@@ -67,8 +77,30 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 			}
 			slog.DebugContext(ctx, "notify: sent", "channel_id", ch.ID, "type", ev.Type)
 		}
+		msg := PushMessage{Title: title, Body: body, URL: Link(ev.Type, ev.Payload)}
+		for _, ch := range pushChannels {
+			w.push(ctx, ch, ev.Type, msg)
+		}
 	}
 	return nil
+}
+
+// push sends msg to one push channel. A failure is logged and swallowed; a
+// channel whose browser is gone is deleted.
+func (w *NotifyWorker) push(ctx context.Context, ch models.PushChannel, eventType string, msg PushMessage) {
+	err := w.PushSender.Push(ctx, Subscription(ch), msg)
+	switch {
+	case err == nil:
+		slog.DebugContext(ctx, "notify: pushed", "push_channel_id", ch.ID, "type", eventType)
+	case errors.Is(err, ErrPushGone):
+		if derr := DeleteGonePushChannel(ctx, w.DB, ch); derr != nil {
+			slog.WarnContext(ctx, "notify: delete gone push channel", "push_channel_id", ch.ID, logging.KeyErr, derr, logging.Cat(logging.CategoryDB))
+			return
+		}
+		slog.InfoContext(ctx, "notify: push channel gone, deleted", "push_channel_id", ch.ID)
+	default:
+		slog.WarnContext(ctx, "notify: push", "push_channel_id", ch.ID, "type", eventType, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+	}
 }
 
 // resolveRecipients returns the user IDs to deliver to.
