@@ -32,6 +32,7 @@ You're welcome to use AI to help write an issue, a comment or a pull request. To
 - Read what you post before you post it.
 - Only post what you believe is true for your own setup.
 - Be ready to answer follow-up questions yourself.
+- Planning a pull request? Whenever you can, open an issue first and claim it once it's ready to work on, before you write the code. That way we agree on the change before you put time into it, and nobody does the same work twice. [Contributing](../../CONTRIBUTING.md#claiming-an-issue) explains how to claim an issue.
 
 You're welcome to mention that you used AI, but you don't have to.
 
