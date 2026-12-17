@@ -105,7 +105,7 @@ jobs:
             echo "::notice::This release's site has no security.txt to check."
             exit 0
           fi
-          if ! tar -tf "$RUNNER_TEMP/artifact.tar" | grep -qx './.well-known/security.txt'; then
+          if ! tar -tf "$RUNNER_TEMP/artifact.tar" | grep -x './.well-known/security.txt' >/dev/null; then
             echo "::error::The uploaded site has no .well-known/security.txt."
             exit 1
           fi
