@@ -67,6 +67,44 @@ describe('VersionFooter', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('links to the Help & feedback guide page in a new tab', () => {
+    mockUseVersion.mockReturnValue({
+      data: {
+        version: '0.9.0',
+        commit: 'abc1234',
+        update_check_enabled: false,
+        update_available: false,
+        latest_version: '',
+        release_url: '',
+      },
+    });
+    render(<VersionFooter />);
+    const link = screen.getByRole('link', { name: /help & feedback/i });
+    expect(link).toHaveAttribute('href', '/help/user/help-and-feedback/');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('links to the problem issue form with the running version filled in', () => {
+    mockUseVersion.mockReturnValue({
+      data: {
+        version: '0.9.0+dev',
+        commit: 'abc1234',
+        update_check_enabled: false,
+        update_available: false,
+        latest_version: '',
+        release_url: '',
+      },
+    });
+    render(<VersionFooter />);
+    const link = screen.getByRole('link', { name: /report a problem/i });
+    expect(link).toHaveAttribute(
+      'href',
+      'https://github.com/drzero42/nexorious/issues/new?template=problem.yml&version=0.9.0%2Bdev',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('renders no update link when no update is available', () => {
     mockUseVersion.mockReturnValue({
       data: {

@@ -11,6 +11,7 @@ export const helpLinks = {
   userGuide: '/help/user/',
   adminGuide: '/help/admin/',
   browserHelper: '/help/user/browser-helper/',
+  helpAndFeedback: '/help/user/help-and-feedback/',
   databaseRoleWarning: '/help/admin/database-role/#fixing-the-database-role-warning',
   postgresqlVersions: '/help/admin/postgresql-versions/',
 } as const;

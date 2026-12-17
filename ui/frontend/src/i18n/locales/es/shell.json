@@ -51,6 +51,8 @@
   "versionFooter": {
     "version": "Versión: {{version}}",
     "github": "GitHub",
+    "helpAndFeedback": "Ayuda y comentarios",
+    "reportProblem": "Informar de un problema",
     "updateAvailable": "Hay una versión más reciente disponible"
   },
   "whatsNew": {
