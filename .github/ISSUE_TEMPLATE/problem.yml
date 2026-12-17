@@ -1,0 +1,72 @@
+name: Something isn't working
+description: Something is broken, confusing, or not doing what you expected.
+type: Bug
+labels:
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling me! You don't need to be technical, and you don't need to know the cause: what you saw is enough. Only the first box is required. Skip anything you're not sure about, and I'll ask if I need more.
+
+        New here? [Help & feedback](https://nexorious.org/user/help-and-feedback/) explains what happens next.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Your own words are perfect.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Nexorious?
+      description: Pick the closest one. "Not sure" is fine.
+      options:
+        - Not sure
+        - Library & games
+        - Sync
+        - Import/export
+        - Browser helper
+        - Installing/upgrading
+        - Notifications
+      default: 0
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It's at the bottom of the menu in Nexorious, for example 0.113.0. Skip it if you're not sure.
+    validations:
+      required: false
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is Nexorious installed?
+      description: Skip it if you're not sure, or if someone else runs the server for you.
+      options:
+        - Docker Compose
+        - Helm (Kubernetes)
+        - NixOS
+        - .deb or .rpm package
+        - Single binary
+        - Someone else runs it for me
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: If you run the server, the lines it printed around the time it happened help me a lot. Please remove anything private first. Skip it if you're not sure where to find them.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: A picture of what you saw can help. Drag images into this box. Skip it if you don't have one.
+    validations:
+      required: false
