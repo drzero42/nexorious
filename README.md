@@ -1,8 +1,6 @@
 # Nexorious
 
-Nexorious is a self-hosted catalog and tracker for the games you own across every platform and storefront: Steam, Epic, GOG, PlayStation, Xbox, Nintendo, physical media and more, gathered into one searchable library, synced from your storefronts and enriched with metadata from IGDB. It runs as a single server binary with a PostgreSQL database, and you own your data.
-
-**[nexorious.org](https://nexorious.org/)** has the rest: what Nexorious is and isn't, how to get it, and the user and admin guides.
+Nexorious is a self-hosted catalog and tracker for the games you own across every platform and storefront: Steam, Epic, GOG, PlayStation, Xbox, Nintendo, physical media and more, gathered into one searchable library, synced from your storefronts and enriched with metadata from IGDB. It runs as a single server binary with a PostgreSQL database, and you own your data. **Get it, and read the guides, at [nexorious.org](https://nexorious.org/).**
 
 ## Contributing
 
