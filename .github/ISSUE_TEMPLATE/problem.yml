@@ -1,5 +1,5 @@
 name: Something isn't working
-description: Something is broken, confusing, or not doing what you expected.
+description: Something is broken or not doing what you expected.
 type: Bug
 labels:
   - needs-triage
