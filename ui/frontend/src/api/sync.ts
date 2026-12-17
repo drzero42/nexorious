@@ -304,13 +304,24 @@ export interface NotSkippedGame {
   code: string;
 }
 
+// The most ids the server takes in one Skip the rest request.
+const SKIP_IDS_PER_REQUEST = 200;
+
 /**
- * Skip the rest: skip the External games ids, each with its editions, in one
- * request. Returns the games the server could not skip.
+ * Skip the rest: skip the External games ids, each with its editions, in
+ * requests of at most SKIP_IDS_PER_REQUEST ids, one after another. Returns the
+ * games the server could not skip. A failed request rejects, and the ids after
+ * it are not sent; those before it stay skipped.
  */
 export async function skipExternalGames(ids: string[]): Promise<NotSkippedGame[]> {
-  const response = await api.post<{ not_skipped: NotSkippedGame[] }>('/sync/ignored', { ids });
-  return response.not_skipped;
+  const notSkipped: NotSkippedGame[] = [];
+  for (let i = 0; i < ids.length; i += SKIP_IDS_PER_REQUEST) {
+    const response = await api.post<{ not_skipped: NotSkippedGame[] }>('/sync/ignored', {
+      ids: ids.slice(i, i + SKIP_IDS_PER_REQUEST),
+    });
+    notSkipped.push(...response.not_skipped);
+  }
+  return notSkipped;
 }
 
 export async function unskipExternalGame(id: string, onlyThisEdition?: boolean): Promise<void> {

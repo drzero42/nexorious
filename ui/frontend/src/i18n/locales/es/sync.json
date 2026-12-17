@@ -460,6 +460,7 @@
     "unskip": "Dejar de omitir",
     "skipRest": {
       "button": "Omitir el resto",
+      "skipping": "Omitiendo…",
       "title_one": "¿Omitir {{count}} juego?",
       "title_other": "¿Omitir {{count}} juegos?",
       "title_many": "¿Omitir {{count}} juegos?",

@@ -347,7 +347,9 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                 onClick={() => setSkipRestIds(needsReview.map((g) => g.id))}
                 disabled={isSkippingRest}
               >
-                {t('externalGames.skipRest.button')}
+                {isSkippingRest
+                  ? t('externalGames.skipRest.skipping')
+                  : t('externalGames.skipRest.button')}
               </Button>
             </CardHeader>
             <CardContent className="p-0">

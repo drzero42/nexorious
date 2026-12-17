@@ -122,6 +122,7 @@ var (
 	PoolNameTaken            = define("name_taken", http.StatusConflict, "pool name already exists")
 	TagNameTaken             = define("name_taken", http.StatusConflict, "tag name already exists")
 	TooManyGames             = define("too_many_games", http.StatusBadRequest, "too many user_game_ids (max {{max}})")
+	TooManyExternalGameIDs   = define("too_many_games", http.StatusBadRequest, "too many ids (max {{max}})")
 	IGDBGameNotFound         = define("igdb_game_not_found", http.StatusNotFound, "Game not found in IGDB")
 	IGDBNotConfigured        = define("igdb_not_configured", http.StatusServiceUnavailable, "IGDB credentials not configured")
 	IGDBAuthFailed           = define("igdb_auth_failed", http.StatusServiceUnavailable, "IGDB authentication failed")

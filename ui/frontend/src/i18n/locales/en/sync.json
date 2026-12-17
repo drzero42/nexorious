@@ -447,6 +447,7 @@
     "unskip": "Unskip",
     "skipRest": {
       "button": "Skip the rest",
+      "skipping": "Skipping…",
       "title_one": "Skip {{count}} game?",
       "title_other": "Skip {{count}} games?",
       "description_one": "The game in Pending Review is skipped with all its editions. Later syncs won't search for it, and you can unskip it from the Skipped list.",

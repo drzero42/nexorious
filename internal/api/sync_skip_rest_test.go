@@ -115,3 +115,24 @@ func TestSkipRest_RequiresIDs(t *testing.T) {
 	f := newRM(t, "skip-rest-empty")
 	wantCode(t, f.skipRest(), http.StatusBadRequest)
 }
+
+// A batch over the cap is refused whole: nothing is skipped.
+func TestSkipRest_RefusesMoreThan200IDs(t *testing.T) {
+	f := newRM(t, "skip-rest-cap")
+	f.game("eg", 0, false, "playstation-4")
+	ids := make([]string, 201)
+	for i := range ids {
+		ids[i] = "eg"
+	}
+	rec := f.skipRest(ids...)
+	wantCode(t, rec, http.StatusBadRequest)
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil || body.Code != "too_many_games" {
+		t.Errorf("code = %q (%v), want too_many_games", body.Code, err)
+	}
+	if n := f.count(`SELECT COUNT(*) FROM external_games WHERE is_skipped`); n != 0 {
+		t.Errorf("skipped %d games", n)
+	}
+}

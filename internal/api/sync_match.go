@@ -27,18 +27,28 @@ func onlyThisEdition(c *echo.Context) bool {
 	return c.QueryParam("only_this_edition") == "true"
 }
 
+// decisionRefusal is the API error code of a Decision's coded refusal; ok is
+// false for any other error.
+func decisionRefusal(err error) (code apierror.Code, ok bool) {
+	switch {
+	case errors.Is(err, externalgame.ErrNotFound):
+		return apierror.NotFound, true
+	case errors.Is(err, externalgame.ErrEditionsChanged):
+		return apierror.GameChanged, true
+	case errors.Is(err, decision.ErrStillWorking):
+		return apierror.SyncStillWorking, true
+	}
+	return apierror.Code{}, false
+}
+
 // decisionError answers a Decision's error: its refusals as their HTTP
 // errors, anything else as a logged 500 with public as its message. ctx is
 // the request's.
 func decisionError(ctx context.Context, err error, id, op, public string) error {
-	switch {
-	case errors.Is(err, externalgame.ErrNotFound):
-		return apierror.New(apierror.NotFound)
-	case errors.Is(err, externalgame.ErrEditionsChanged):
-		return apierror.New(apierror.GameChanged)
-	case errors.Is(err, decision.ErrStillWorking):
-		return apierror.New(apierror.SyncStillWorking)
-	case errors.Is(err, externalgame.ErrOrphanActionRequired):
+	if code, ok := decisionRefusal(err); ok {
+		return apierror.New(code)
+	}
+	if errors.Is(err, externalgame.ErrOrphanActionRequired) {
 		return echo.NewHTTPError(http.StatusConflict, externalgame.ErrOrphanActionRequired.Error())
 	}
 	return dbWriteError(ctx, public, "sync: "+op+" failed", err, logging.KeyExternalGameID, id)
@@ -111,8 +121,13 @@ func (h *SyncHandler) HandleSkipGame(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// maxSkipIDsPerRequest caps the ids of one Skip the rest request: each is
+// its own Decision, so the cap bounds the request's time. The SPA sends a
+// longer list in requests of this size.
+const maxSkipIDsPerRequest = 200
+
 // skipNotDone is a game Skip the rest did not skip, with the API error code
-// of the reason, which the SPA translates.
+// of the reason.
 type skipNotDone struct {
 	ID   string `json:"id"`
 	Code string `json:"code"`
@@ -121,7 +136,8 @@ type skipNotDone struct {
 // HandleSkipGames handles POST /api/sync/ignored, Skip the rest: it skips
 // each External game of the body's ids with its editions, each as its own
 // Decision (decision.Module.Skip), so one game's failure neither stops nor
-// undoes the others. It answers 200 with the games not skipped.
+// undoes the others. It answers 200 with the games not skipped, and refuses
+// more than maxSkipIDsPerRequest ids whole.
 func (h *SyncHandler) HandleSkipGames(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	reqCtx := c.Request().Context()
@@ -129,7 +145,10 @@ func (h *SyncHandler) HandleSkipGames(c *echo.Context) error {
 		IDs []string `json:"ids"`
 	}
 	if err := c.Bind(&body); err != nil || len(body.IDs) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "ids is required")
+		return apierror.New(apierror.InvalidBody)
+	}
+	if len(body.IDs) > maxSkipIDsPerRequest {
+		return apierror.New(apierror.TooManyExternalGameIDs, apierror.P("max", maxSkipIDsPerRequest))
 	}
 	ctx := context.WithoutCancel(reqCtx)
 	seen := make(map[string]bool, len(body.IDs))
@@ -143,13 +162,9 @@ func (h *SyncHandler) HandleSkipGames(c *echo.Context) error {
 		if err == nil {
 			continue
 		}
-		code := apierror.InternalError
-		switch {
-		case errors.Is(err, externalgame.ErrNotFound):
-			code = apierror.NotFound
-		case errors.Is(err, externalgame.ErrEditionsChanged):
-			code = apierror.GameChanged
-		default:
+		code, ok := decisionRefusal(err)
+		if !ok {
+			code = apierror.InternalError
 			logDBWriteError(reqCtx, "sync: skip the rest: skip game failed", err, logging.KeyExternalGameID, id)
 		}
 		notSkipped = append(notSkipped, skipNotDone{ID: id, Code: code.ID()})
