@@ -27,6 +27,7 @@ type Clients struct {
 	GOG              *gogsvc.Client
 	HumbleBundle     HumbleBundleClient
 	Amazon           AmazonGamesClient
+	ItchIO           ItchIOClient
 }
 
 // AdapterFactory is the sync worker's adapter factory: it builds the
@@ -67,6 +68,7 @@ var definitions = []definition{
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
 	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
+	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}},
 }
 
 func lookup(storefront string) (definition, bool) {

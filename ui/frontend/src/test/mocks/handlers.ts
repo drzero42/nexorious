@@ -51,6 +51,7 @@ const storefrontDisplayNames: Record<string, string> = {
   'playstation-store': 'PlayStation Store',
   'humble-bundle': 'Humble Bundle',
   'amazon-games': 'Amazon Games',
+  'itch-io': 'Itch.io',
 };
 
 const mockTags = [

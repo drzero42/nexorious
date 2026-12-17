@@ -26,6 +26,9 @@ type Sighting struct {
 	OwnershipStatus enum.OwnershipStatus
 	// SourceMetadata is kept as stored when empty.
 	SourceMetadata map[string]string
+	// StoreLink is the store link the storefront's library names (itch.io's
+	// page URL); the stored one is kept when it is empty.
+	StoreLink string
 	// Platforms are canonical platform slugs, already resolved by the caller.
 	// The playtime and achievements go on the first one.
 	Platforms            []string
@@ -51,17 +54,18 @@ func Seen(ctx context.Context, db bun.IDB, s Sighting) (id string, skipped bool,
 		sourceMetaJSON, _ = json.Marshal(s.SourceMetadata) //nolint:errcheck // marshaling a map[string]string cannot fail
 	}
 	if err := db.NewRaw(`
-		INSERT INTO external_games (id, user_id, storefront, external_id, title, is_available, ownership_status, source_metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, true, ?, ?, now(), now())
+		INSERT INTO external_games (id, user_id, storefront, external_id, title, is_available, ownership_status, source_metadata, store_link, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, true, ?, ?, NULLIF(?, ''), now(), now())
 		ON CONFLICT (user_id, storefront, external_id) DO UPDATE SET
 			title = EXCLUDED.title,
 			ownership_status = EXCLUDED.ownership_status,
 			source_metadata = COALESCE(EXCLUDED.source_metadata, external_games.source_metadata),
+			store_link = COALESCE(EXCLUDED.store_link, external_games.store_link),
 			is_available = true,
 			updated_at = now()
 		RETURNING id, is_skipped`,
 		uuid.NewString(), s.UserID, s.Storefront, s.ExternalID, s.Title,
-		s.OwnershipStatus, nullableJSON(sourceMetaJSON),
+		s.OwnershipStatus, nullableJSON(sourceMetaJSON), s.StoreLink,
 	).Scan(ctx, &row); err != nil {
 		return "", false, fmt.Errorf("upsert external_game: %w", err)
 	}

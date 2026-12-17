@@ -6,7 +6,7 @@ This document is the source of truth for how Nexorious syncs a user's game libra
 
 ## Overview
 
-Syncing imports a user's game library from an external storefront (Steam, PSN, GOG, Epic Games Store, Humble Bundle, or Amazon Games) into Nexorious. The process fetches the library, matches each game to an entry in the IGDB game database, and creates or updates the user's Nexorious library accordingly.
+Syncing imports a user's game library from an external storefront (Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, or itch.io) into Nexorious. The process fetches the library, matches each game to an entry in the IGDB game database, and creates or updates the user's Nexorious library accordingly.
 
 The sync pipeline is designed to be:
 
@@ -20,7 +20,7 @@ The sync pipeline is designed to be:
 
 | Term | Meaning |
 |---|---|
-| **Storefront** | An external game store: Steam, PSN, GOG, Epic Games Store, Humble Bundle, or Amazon Games |
+| **Storefront** | An external game store: Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, or itch.io |
 | **ExternalGame** | A game record fetched from a storefront; persisted across sync runs |
 | **ExternalGamePlatform** | A platform slug (e.g. `pc-windows`, `playstation-5`) that an ExternalGame is available on |
 | **Job** | A sync run for one user and one storefront; tracks overall progress and status |
@@ -356,6 +356,7 @@ All storefronts expose credential problems through a unified `credentials_error`
 | **Epic** | Decryption failure of `storefront_credentials`, the stored sign-in's `user.json` has no refresh token, or Legendary CLI reports that Epic refused the stored sign-in |
 | **Humble Bundle** | Decryption failure of `storefront_credentials`; a stored sign-in that is not an `ory_session_…` cookie (one stored before Humble's new site, a bare `_simpleauth_sess` value), refused without calling Humble; or Humble rejects the session: the library page or a purchase page answers with a redirect to the login page, or the library list answers `not_authenticated`. The session expires 90 days after sign-in and must be re-pasted |
 | **Amazon Games** | Decryption failure of `storefront_credentials`, or nile reports Amazon refused the refresh token (a 4xx on token refresh) or finds no signed-in user |
+| **itch.io** | Decryption failure of `storefront_credentials`, or any 403 from itch.io: a token the user revoked (`403 {"errors":["invalid key"]}`) and a missing scope both answer it |
 
 When a credential error occurs mid-sync, the job is marked `failed` and all pending job_items are cancelled.
 
@@ -383,10 +384,11 @@ A single `external_games.store_link` column holds whatever a store needs to buil
 | `playstation-store` | concept ID | `https://store.playstation.com/en-us/concept/{store_link}` |
 | `humble-bundle` | — (always null) | no link |
 | `amazon-games` | — (always null) | no link |
+| `itch-io` | the game's page URL, set by the sync | `{store_link}`, when it is an `https` address on `itch.io` or a subdomain |
 
-### Ownership: enrichment is the sole writer
+### Ownership: enrichment writes resolved links, itch.io's sync writes its own
 
-`store_link` is written **only** by the enrichment worker, through the External game module (`externalgame.SetStoreLink`); the sync upsert (Stage 1) never touches it, so a re-sync can never null a resolved link. Sync's only contribution is capturing resolution *inputs*: the Epic adapter records its `namespace` into `external_games.source_metadata` (Epic's `productmapping` is keyed by namespace, which is not derivable from `external_id` alone). The other stores resolve from `external_id` directly.
+`store_link` is written by the enrichment worker, through the External game module (`externalgame.SetStoreLink`), for the storefronts it resolves. The one exception is itch.io: its page URL comes with the library and cannot be built from the game id, so the itch.io adapter passes it on the entry (`ExternalGameEntry.StoreLink`) and the sync upsert (Stage 1) stores it. The upsert never clears a link: an entry without one keeps the stored link, so a re-sync can never null a resolved link. itch.io has no resolver, so the enrichment never selects its rows, a forced run included. Sync's only contribution is capturing resolution *inputs*: the Epic adapter records its `namespace` into `external_games.source_metadata` (Epic's `productmapping` is keyed by namespace, which is not derivable from `external_id` alone). The other stores resolve from `external_id` directly.
 
 ### Workers
 
@@ -498,6 +500,19 @@ All adapters implement the same interface. The differences below are the only pl
 - **Matching:** Title-based, as for Epic; IGDB has no Amazon Games external id
 - **Store link:** none; `store_link` stays null
 
+### itch.io
+
+- **Auth:** Nexorious's shared OAuth app ([ADR 0017](adr/0017-one-shared-itch-io-oauth-app.md)): the authorization code flow with PKCE and the out-of-band redirect `urn:ietf:wg:oauth:2.0:oob`, scopes `profile:owned` and `profile:me`, and a client id that is a constant in the code (no secret, no setting). `POST /api/sync/itch-io/connection/login` makes a PKCE verifier and returns the `https://itch.io/user/oauth` URL for its challenge and an `attempt_id`: the verifier, the user id and an expiry 15 minutes out, encrypted with `DB_ENCRYPTION_KEY`, as for Amazon. It calls nothing at itch.io. The user approves, itch.io shows a code (single use, valid for 10 minutes), and the user pastes it to `PUT /api/sync/itch-io/connection` with the `attempt_id`, which exchanges it at `https://api.itch.io/oauth/token`, reads the username from `GET /profile`, and stores both encrypted. The token does not expire and there is no refresh token, so nothing is refreshed
+- **Disconnect:** `DELETE /api/sync/itch-io/connection` deletes the stored token and does **not** revoke it at itch.io: itch.io issues one token per account per app, so every Nexorious connected to the same itch.io account holds the same token, and revoking it would disconnect them all. The card points the user to itch.io's API keys page to remove access
+- **Client:** itch.io's own Go client, `github.com/itchio/go-itchio`, on the traced `http.Client`
+- **Library fetch:** `GET https://api.itch.io/profile/owned-keys`, 500 a page, paged until a page comes back empty: `"owned_keys": {}`, an object, which is also the answer for an empty library. Each page is a batch. These are the games the itch.io library shows: purchases, gifts, and games claimed from a bundle or a 100%-off sale. Bundle games not yet claimed, free games downloaded without paying, and collections are not read
+- **External ID:** itch.io's game id. A user can hold several keys for one game; it is one External game
+- **Not games:** only entries whose `classification` is `game`; tools, comics, books, soundtracks and asset packs are left out
+- **Platforms:** Windows → `pc-windows`, macOS → `mac`, Linux → `pc-linux`, from the download platforms itch.io reports; a game of `type` `html` also gets `web-browser`. One with neither gets the default, `pc-windows`
+- **Playtime and achievements:** none; itch.io has neither
+- **Matching:** Title-based; many itch.io games are not in IGDB and can only be skipped
+- **Store link:** the game's page URL from the API (`https://<developer>.itch.io/<game>`), stored by the sync (see [Ownership](#ownership-enrichment-writes-resolved-links-itchios-sync-writes-its-own))
+
 ### Microsoft Store (Xbox)
 
 > **Status:** not yet implemented. The notes below record what a spike (issue #752) validated end-to-end against a live Microsoft account, including the auth chain, the ownership/play-data endpoints, and the platform model. Storefront key is `microsoft-store` (already seeded; display name "Microsoft Store"). Treat the residual unknowns at the end as implementation to-dos.
@@ -548,7 +563,7 @@ The storefront name and a connection status badge. The badge is one of: **Connec
 Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Sign-in error, Not connected or Unavailable on this server.
 
 Contains:
-- Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games)
+- Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games, a pasted itch.io code)
 - Sync frequency setting (Manual / Hourly / Daily / Weekly)
 - Disconnect action
 

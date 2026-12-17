@@ -332,6 +332,24 @@
       "expiry": "<strong>Note:</strong> The sign-in expires after 15 minutes. If it does, choose “Start a new sign-in”.",
       "startNew": "Start a new sign-in"
     },
+    "itchIo": {
+      "codeRequired": "Paste the code itch.io showed you",
+      "startFailed": "Could not start an itch.io sign-in",
+      "connectDescription": "Connect your itch.io account to sync the games you own there",
+      "signInInvalid": "itch.io no longer accepts this connection",
+      "signInAgainDescription": "Access may have been removed on itch.io. Sign in to itch.io again to continue syncing your library.",
+      "signInAgain": "Sign in to itch.io again",
+      "signIn": "Sign in with itch.io",
+      "openSignIn": "<anchor>Open itch.io <icon /></anchor> and approve Nexorious",
+      "copyCode": "Copy the code itch.io shows",
+      "pasteBelow": "Paste it below",
+      "codeLabel": "Code from itch.io",
+      "help": "What does Nexorious get access to?",
+      "helpBody": "Nexorious asks only to read your profile and the list of games you own. It cannot buy, download, or change anything on your account.",
+      "expiry": "<strong>Note:</strong> The code expires after 10 minutes and works once. If it does not work, choose “Start a new sign-in”.",
+      "startNew": "Start a new sign-in",
+      "revokeNote": "Disconnecting removes the connection from Nexorious only. To remove Nexorious's access to your itch.io account, use the <anchor>API keys page <icon /></anchor> on itch.io."
+    },
     "psn": {
       "tokenLength": "NPSSO token must be exactly 64 characters",
       "tokenFormat": "NPSSO token must contain only alphanumeric characters",
@@ -352,7 +370,7 @@
   "overview": {
     "pageTitle": "Sync | Nexorious",
     "heading": "Sync",
-    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, and Amazon Games libraries with Nexorious.",
+    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, and itch.io libraries with Nexorious.",
     "syncStarted": "{{storefront}} sync started successfully",
     "syncFailed": "Failed to trigger sync",
     "errorTitle": "Error",

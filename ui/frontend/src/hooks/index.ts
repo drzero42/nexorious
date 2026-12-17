@@ -57,6 +57,8 @@ export {
   useConnectHumble,
   useStartAmazonGamesLogin,
   useConnectAmazonGames,
+  useStartItchIOLogin,
+  useConnectItchIO,
   useDisconnect,
   useResetSyncData,
 } from './use-sync';

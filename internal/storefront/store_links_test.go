@@ -23,6 +23,8 @@ func TestStoreURL(t *testing.T) {
 		{"psn", "playstation-store", "10002694", "https://store.playstation.com/en-us/concept/10002694", true},
 		{"humble null", "humble-bundle", "", "", false},
 		{"empty link", "steam", "", "", false},
+		{"itch.io page", "itch-io", "https://dev.itch.io/game", "https://dev.itch.io/game", true},
+		{"itch.io link off itch.io", "itch-io", "https://evil.example/game", "", false},
 		{"unknown storefront", "itch", "abc", "", false},
 	}
 	for _, c := range cases {
@@ -36,7 +38,8 @@ func TestStoreURL(t *testing.T) {
 	}
 }
 
-// The storefronts with store links, which the enrichment worker selects on.
+// The storefronts whose store links the enrichment worker resolves, and so
+// selects on. itch.io's links come from its sync and are never resolved.
 func TestStoreLinkStorefronts(t *testing.T) {
 	want := []string{"steam", "playstation-store", "epic-games-store", "gog"}
 	if got := StoreLinkStorefronts(); !slices.Equal(got, want) {

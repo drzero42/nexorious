@@ -182,6 +182,10 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/amazon-games/connection", h.HandleAmazonGamesConnect)
 	g.GET("/amazon-games/connection", h.getConnection("amazon-games"))
 	g.DELETE("/amazon-games/connection", h.HandleAmazonGamesDisconnect)
+	g.POST("/itch-io/connection/login", h.HandleItchIOLoginStart)
+	g.PUT("/itch-io/connection", h.HandleItchIOConnect)
+	g.GET("/itch-io/connection", h.getConnection("itch-io"))
+	g.DELETE("/itch-io/connection", h.disconnect("itch-io"))
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored/:id", h.HandleSkipGame)
 	g.DELETE("/ignored/:id", h.HandleUnskipGame)
@@ -681,6 +685,55 @@ func (h *SyncHandler) HandleAmazonGamesDisconnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to disconnect amazon-games")
 	}
 	return c.NoContent(http.StatusNoContent)
+}
+
+// HandleItchIOLoginStart is POST /sync/itch-io/connection/login: it starts
+// an itch.io sign-in and returns the itch.io page to open and the attempt id
+// to finish it with. It calls nothing at itch.io.
+func (h *SyncHandler) HandleItchIOLoginStart(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	signIn, err := h.connections.StartItchIOSignIn(userID)
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "itch.io: start sign-in failed", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryAuth))
+		return apierror.New(apierror.ItchIOStartBroken)
+	}
+	return c.JSON(http.StatusOK, map[string]string{
+		"attempt_id": signIn.AttemptID,
+		"login_url":  signIn.LoginURL,
+	})
+}
+
+// HandleItchIOConnect is PUT /sync/itch-io/connection: it finishes the
+// sign-in with the code itch.io showed the user and stores the token.
+func (h *SyncHandler) HandleItchIOConnect(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var body struct {
+		AttemptID string `json:"attempt_id"`
+		AuthCode  string `json:"auth_code"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return apierror.New(apierror.AuthCodeRequired)
+	}
+	username, err := h.connections.ConnectItchIO(c.Request().Context(), userID, body.AttemptID, body.AuthCode)
+	switch {
+	case errors.Is(err, storefront.ErrItchIOAttemptIDMissing):
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	case errors.Is(err, storefront.ErrItchIOCodeMissing):
+		return apierror.New(apierror.AuthCodeRequired)
+	case errors.Is(err, storefront.ErrItchIOAttemptUnusable):
+		return apierror.New(apierror.ItchIOAttemptUnusable)
+	case errors.Is(err, storefront.ErrItchIOCodeRejected):
+		// itch.io's answer is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "itch.io: code exchange refused", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.ItchIOCodeRejected)
+	case errors.Is(err, storefront.ErrItchIOSignInFailed):
+		slog.WarnContext(c.Request().Context(), "itch.io: sign-in failed", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.ItchIOUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "itch.io: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "itch-io", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist itch.io connection")
+	}
+	return c.JSON(http.StatusOK, connectedResponse(username))
 }
 
 func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {

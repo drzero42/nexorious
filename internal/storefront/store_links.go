@@ -12,13 +12,17 @@ import (
 // A store link is the storefront's own id for a game's product page,
 // external_games.store_link. A storefront has store links when its definition
 // has storeLinks: how to build the page's URL from one and how to resolve
-// one. Humble Bundle and Amazon Games have none.
+// one. itch.io's are the page URLs its sync stores, never resolved. Humble
+// Bundle and Amazon Games have none.
 
 // storeLinks is the store-link half of a definition.
 type storeLinks struct {
-	// url builds the product-page URL from a non-empty store link.
+	// url builds the product-page URL from a non-empty store link, or
+	// returns "" for a link it does not accept.
 	url func(link string) string
-	// resolver builds the resolver for a user's store links.
+	// resolver builds the resolver for a user's store links; nil for a
+	// storefront whose sync sets them (itch.io), which the store-link
+	// enrichment never selects.
 	resolver func(ctx context.Context, c *Connections, userID string) (storelink.Resolver, error)
 }
 
@@ -43,15 +47,17 @@ func StoreURL(storefront, storeLink string) (string, bool) {
 	if !ok || def.storeLinks == nil || storeLink == "" {
 		return "", false
 	}
-	return def.storeLinks.url(storeLink), true
+	u := def.storeLinks.url(storeLink)
+	return u, u != ""
 }
 
 // StoreLinkStorefronts returns the slugs of the storefronts whose store links
-// can be resolved, in registry order.
+// can be resolved, in registry order: the ones the store-link enrichment
+// selects. itch.io is not among them.
 func StoreLinkStorefronts() []string {
 	var slugs []string
 	for _, d := range definitions {
-		if d.storeLinks != nil {
+		if d.storeLinks != nil && d.storeLinks.resolver != nil {
 			slugs = append(slugs, d.slug)
 		}
 	}
@@ -64,8 +70,8 @@ func StoreLinkStorefronts() []string {
 func (c *Connections) StoreLinkResolverFactory() func(ctx context.Context, storefront, userID string) (storelink.Resolver, error) {
 	return func(ctx context.Context, storefront, userID string) (storelink.Resolver, error) {
 		def, ok := lookup(storefront)
-		if !ok || def.storeLinks == nil {
-			return nil, fmt.Errorf("no store links for storefront: %s", storefront)
+		if !ok || def.storeLinks == nil || def.storeLinks.resolver == nil {
+			return nil, fmt.Errorf("no store-link resolver for storefront: %s", storefront)
 		}
 		return def.storeLinks.resolver(ctx, c, userID)
 	}
