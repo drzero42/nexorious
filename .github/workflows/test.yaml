@@ -115,7 +115,7 @@ jobs:
             # the files linking to nexorious.org, whose links it checks too
             # (site/test-dist/ fails on such a file missing here).
             case "$f" in
-              site/*|.github/workflows/publish-site.yaml|docs/user/*|docs/admin/*|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png|ui/frontend/src/lib/help-links.ts|ui/migrate/index.html|ui/setup/index.html|ui/db-error/index.html|README.md|CHANGELOG.md|.env.example|deploy/docker/.env.example|deploy/docker/docker-compose.yml|deploy/helm/README.md|deploy/helm/values.yaml|deploy/helm/values.schema.json|deploy/helm/templates/NOTES.txt|.github/ISSUE_TEMPLATE/*)
+              site/*|.github/workflows/publish-site.yaml|docs/user/*|docs/admin/*|docs/browser-helper-privacy.md|.github/.release-please-manifest.json|ui/frontend/src/styles/globals.css|ui/frontend/public/logo.svg|ui/frontend/public/favicon.svg|ui/frontend/public/favicon.ico|ui/frontend/public/apple-touch-icon.png|ui/frontend/src/lib/help-links.ts|ui/migrate/index.html|ui/setup/index.html|ui/db-error/index.html|README.md|CHANGELOG.md|.env.example|deploy/docker/.env.example|deploy/docker/docker-compose.yml|deploy/helm/README.md|deploy/helm/values.yaml|deploy/helm/values.schema.json|deploy/helm/templates/NOTES.txt|.github/ISSUE_TEMPLATE/*|CONTRIBUTING.md)
                 site=true ;;
             esac
           done <<< "$CHANGED"

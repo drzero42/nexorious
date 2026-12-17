@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parser } from '@conventional-commits/parser';
-import { commitOverride, missingCommitType, releaseMessage, releaseRelevant, strandedTrailers } from './check-pr-commit-message.mjs';
+import { commitOverride, missingCommitType, MISSING_TYPE_ERROR, releaseMessage, releaseRelevant, strandedTrailers } from './check-pr-commit-message.mjs';
 
 test('without an override, the message is the title plus PR number, body ignored', () => {
   assert.equal(releaseMessage('fix(deps): update go non-major', 'foo(bar(baz))\n\nlots of notes', '1227'), 'fix(deps): update go non-major (#1227)');
@@ -63,4 +63,14 @@ test('with an override, the override is judged instead of the title', () => {
   const broken = 'BEGIN_COMMIT_OVERRIDE\nnot (a) commit\nEND_COMMIT_OVERRIDE';
   assert.ok(!missingCommitType('A password over 72 bytes fails with a 500', broken));
   assert.throws(() => parser(releaseMessage('A password over 72 bytes fails with a 500', broken, '1804')));
+});
+
+test('the missing-type error says in one sentence how to fix the title and that the maintainer can edit it', () => {
+  const error = MISSING_TYPE_ERROR;
+  assert.ok(error.startsWith('::error::'), error);
+  const text = error.slice('::error::'.length);
+  assert.equal(text.match(/[.!?](\s|$)/g)?.length, 1, `not one sentence: ${text}`);
+  assert.match(text, /`fix: /);
+  assert.match(text, /maintainer can edit/);
+  assert.doesNotMatch(text, /release-please/);
 });
