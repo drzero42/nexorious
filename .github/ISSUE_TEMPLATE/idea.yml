@@ -1,0 +1,19 @@
+name: I have an idea
+description: Something missing, or something you wish worked differently.
+type: Feature
+labels:
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your idea! You don't need to know how it would be built: telling me what you'd like and why is enough.
+
+        New here? [Help & feedback](https://nexorious.org/user/help-and-feedback/) explains what happens next.
+  - type: textarea
+    id: what-youd-like
+    attributes:
+      label: What you'd like
+      description: What would you like Nexorious to do, and what would it help you with? Your own words are perfect.
+    validations:
+      required: true

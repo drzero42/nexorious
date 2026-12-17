@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/drzero42/nexorious/discussions/categories/q-a
+    about: '"How do I…?", "Is this a bug?": ask in Questions & answers. No question is too basic.'
+  - name: Report a security problem privately
+    url: https://github.com/drzero42/nexorious/security/policy
+    about: Please don't open a public issue for security problems. Not sure if it is one? Report it privately anyway.
+  - name: Help & feedback
+    url: https://nexorious.org/user/help-and-feedback/
+    about: Where to ask, what to expect, and how I handle your reports.
