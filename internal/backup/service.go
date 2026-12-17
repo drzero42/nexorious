@@ -896,3 +896,32 @@ func copyFile(src, dst string) error {
 	}
 	return nil
 }
+
+// CheckBackupPath checks that a backup can be written to BACKUP_PATH: it
+// creates the directory if missing, then creates and deletes a file in it. A
+// migration run checks this on every run, also with nothing to migrate, so a
+// path the pre-migration backup could not use shows before a release needs
+// it (#1997). It takes no lock: it touches only a file of its own. The error
+// names the path.
+func (s *Service) CheckBackupPath() error {
+	if err := s.writeCheck(); err != nil {
+		return fmt.Errorf("BACKUP_PATH %s is not writable: %w", s.backupPath, err)
+	}
+	return nil
+}
+
+// writeCheck is CheckBackupPath's work, its errors unwrapped.
+func (s *Service) writeCheck() error {
+	if err := os.MkdirAll(s.backupPath, 0o750); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(s.backupPath, ".nexorious-write-check-*")
+	if err != nil {
+		return err
+	}
+	closeErr := f.Close()
+	if err := os.Remove(f.Name()); err != nil {
+		return fmt.Errorf("delete the check file: %w", err)
+	}
+	return closeErr
+}

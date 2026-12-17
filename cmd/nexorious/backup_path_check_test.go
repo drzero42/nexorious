@@ -14,6 +14,26 @@ import (
 	"github.com/drzero42/nexorious/internal/migrate"
 )
 
+// unwritablePath returns a path that cannot be created, whoever runs the
+// test: it lies under a regular file.
+func unwritablePath(t *testing.T) string {
+	t.Helper()
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(blocker, "backups")
+}
+
+// migratorWithBackup returns a migrator on db whose pre-migration backup
+// writes to backupPath, as the migrate command and serve build it.
+func migratorWithBackup(t *testing.T, db *bun.DB, backupPath string, skip bool) *migrate.Migrator {
+	t.Helper()
+	mg := migrate.NewMigrator(db, "")
+	mg.SetPreMigrationBackup(preMigrationBackup(backup.NewService(db, "", backupPath, t.TempDir(), "test"), skip))
+	return mg
+}
+
 // Every `nexorious migrate` and `serve --migrate` run checks that BACKUP_PATH
 // is writable, also when nothing is pending, so a bad path shows on the next
 // deploy rather than on the next release with migrations (#1997).
@@ -36,22 +56,10 @@ func TestMigrationRun_ChecksBackupPath(t *testing.T) {
 	}
 	for name, run := range runs {
 		t.Run(name, func(t *testing.T) {
-			// A path under a regular file cannot be created, whoever runs the test.
-			blocker := filepath.Join(t.TempDir(), "file")
-			if err := os.WriteFile(blocker, nil, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			unwritable := filepath.Join(blocker, "backups")
+			unwritable := unwritablePath(t)
 			writable := t.TempDir()
 
-			migratorFor := func(backupPath string, skip bool) *migrate.Migrator {
-				mg := migrate.NewMigrator(db, "")
-				svc := backup.NewService(db, "", backupPath, t.TempDir(), "test")
-				mg.SetPreMigrationBackup(preMigrationBackup(svc, skip))
-				return mg
-			}
-
-			err := run(context.Background(), db, migratorFor(unwritable, false))
+			err := run(context.Background(), db, migratorWithBackup(t, db, unwritable, false))
 			if err == nil {
 				t.Fatal("run with an unwritable BACKUP_PATH succeeded, want an error")
 			}
@@ -59,11 +67,11 @@ func TestMigrationRun_ChecksBackupPath(t *testing.T) {
 				t.Errorf("error %q does not name the path %s", err, unwritable)
 			}
 
-			if err := run(context.Background(), db, migratorFor(unwritable, true)); err != nil {
+			if err := run(context.Background(), db, migratorWithBackup(t, db, unwritable, true)); err != nil {
 				t.Errorf("run with the backup skipped: %v, want nil", err)
 			}
 
-			if err := run(context.Background(), db, migratorFor(writable, false)); err != nil {
+			if err := run(context.Background(), db, migratorWithBackup(t, db, writable, false)); err != nil {
 				t.Fatalf("run with a writable BACKUP_PATH: %v", err)
 			}
 			entries, err := os.ReadDir(writable)
@@ -83,12 +91,7 @@ func TestMigrationRun_UnwritableBackupPathMigratesNothing(t *testing.T) {
 		t.Skip("skipping container-backed test in -short mode")
 	}
 	db := freshDB(t, "migrate_backup_path_nothing")
-	blocker := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	mg := migrate.NewMigrator(db, "")
-	mg.SetPreMigrationBackup(preMigrationBackup(backup.NewService(db, "", filepath.Join(blocker, "backups"), t.TempDir(), "test"), false))
+	mg := migratorWithBackup(t, db, unwritablePath(t), false)
 	if err := runStartupMigrations(context.Background(), db, mg, 10*time.Second); err == nil {
 		t.Fatal("run with an unwritable BACKUP_PATH succeeded, want an error")
 	}

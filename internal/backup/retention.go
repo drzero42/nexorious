@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/drzero42/nexorious/internal/logging"
@@ -127,29 +126,5 @@ func (s *Service) ApplyRetention(retentionMode string, retentionValue int) error
 		}
 	}
 
-	return nil
-}
-
-// CheckBackupPath checks that a backup can be written to BACKUP_PATH: it
-// creates the directory if missing, then creates and deletes a file in it. A
-// migration run checks this on every run, also with nothing to migrate, so a
-// path the pre-migration backup could not use shows before a release needs
-// it (#1997). The error names the path.
-func (s *Service) CheckBackupPath() error {
-	if err := os.MkdirAll(s.backupPath, 0o750); err != nil {
-		return fmt.Errorf("BACKUP_PATH %s is not writable: %w", s.backupPath, err)
-	}
-	f, err := os.CreateTemp(s.backupPath, ".nexorious-write-check-*")
-	if err != nil {
-		return fmt.Errorf("BACKUP_PATH %s is not writable: %w", s.backupPath, err)
-	}
-	name := f.Name()
-	closeErr := f.Close()
-	if err := os.Remove(name); err != nil {
-		return fmt.Errorf("BACKUP_PATH %s: delete the write check file: %w", s.backupPath, err)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("BACKUP_PATH %s is not writable: %w", s.backupPath, closeErr)
-	}
 	return nil
 }

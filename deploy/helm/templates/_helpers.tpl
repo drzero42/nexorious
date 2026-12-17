@@ -583,45 +583,43 @@ bjw-s.common.loader.all, after every helper that adds persistence entries.
 {{- $ctrl := .Values.controllers.nexorious -}}
 {{- $mainEnv := default dict (dig "containers" "main" "env" dict $ctrl) -}}
 {{- $migrateEnv := default dict (dig "initContainers" "migrate" "env" dict $ctrl) -}}
+{{- $roots := list -}}
 {{- range $var := list "STORAGE_PATH" "BACKUP_PATH" -}}
   {{- $mainVal := get $mainEnv $var -}}
   {{- $migrateVal := get $migrateEnv $var -}}
   {{- if ne (toJson $mainVal) (toJson $migrateVal) -}}
     {{- fail (printf "controllers.nexorious: %s must be the same on the main container (%s) and the migrate initContainer (%s): the pre-migration backup uses main's storage" $var (toJson $mainVal) (toJson $migrateVal)) -}}
   {{- end -}}
-{{- end -}}
-{{- $roots := list -}}
-{{- range $var := list "STORAGE_PATH" "BACKUP_PATH" -}}
-  {{- $val := get $mainEnv $var -}}
-  {{- if and $val (kindIs "string" $val) -}}
-    {{- $roots = append $roots (trimSuffix "/" $val) -}}
+  {{- if and $mainVal (kindIs "string" $mainVal) -}}
+    {{- $roots = append $roots (trimSuffix "/" $mainVal) -}}
   {{- end -}}
 {{- end -}}
-{{- /* Paths migrate mounts already. A mount without a path is at /<name>. */ -}}
+{{- /* The nexorious mounts of each enabled entry, a mount without a path at
+       /<name>: migrate's (with the global ones) and main's. */ -}}
 {{- $migratePaths := list -}}
+{{- $mainMounts := list -}}
 {{- range $name, $p := .Values.persistence -}}
   {{- if and $p (kindIs "map" $p) (dig "enabled" true $p) -}}
     {{- range $m := concat (default list (dig "advancedMounts" "nexorious" "migrate" list $p)) (default list (get $p "globalMounts")) -}}
       {{- $migratePaths = append $migratePaths (trimSuffix "/" (default (printf "/%s" $name) $m.path)) -}}
     {{- end -}}
+    {{- range $m := default list (dig "advancedMounts" "nexorious" "main" list $p) -}}
+      {{- $mainMounts = append $mainMounts (dict "entry" $p "mount" $m "path" (trimSuffix "/" (default (printf "/%s" $name) $m.path))) -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- range $name, $p := .Values.persistence -}}
-  {{- if and $p (kindIs "map" $p) (dig "enabled" true $p) -}}
-    {{- range $m := default list (dig "advancedMounts" "nexorious" "main" list $p) -}}
-      {{- $path := trimSuffix "/" (default (printf "/%s" $name) $m.path) -}}
-      {{- $underRoot := false -}}
-      {{- range $root := $roots -}}
-        {{- if or (eq $path $root) (hasPrefix (printf "%s/" $root) $path) -}}
-          {{- $underRoot = true -}}
-        {{- end -}}
-      {{- end -}}
-      {{- if and $underRoot (not (has $path $migratePaths)) -}}
-        {{- $nexMounts := $p.advancedMounts.nexorious -}}
-        {{- $_ := set $nexMounts "migrate" (append (default list (get $nexMounts "migrate")) (deepCopy $m)) -}}
-        {{- $migratePaths = append $migratePaths $path -}}
-      {{- end -}}
+{{- range $mainMounts -}}
+  {{- $path := .path -}}
+  {{- $underRoot := false -}}
+  {{- range $root := $roots -}}
+    {{- if or (eq $path $root) (hasPrefix (printf "%s/" $root) $path) -}}
+      {{- $underRoot = true -}}
     {{- end -}}
+  {{- end -}}
+  {{- if and $underRoot (not (has $path $migratePaths)) -}}
+    {{- $nexMounts := .entry.advancedMounts.nexorious -}}
+    {{- $_ := set $nexMounts "migrate" (append (default list (get $nexMounts "migrate")) (deepCopy .mount)) -}}
+    {{- $migratePaths = append $migratePaths $path -}}
   {{- end -}}
 {{- end -}}
 {{- end }}
