@@ -16,8 +16,13 @@ import { DATE_FORMAT_OPTIONS, type DateFormatPref } from '@/lib/format-date';
 import { THEME_OPTIONS, type ThemePref } from '@/lib/theme';
 
 export function PreferencesSection() {
-  const { t } = useTranslation('profile');
+  const { t, i18n } = useTranslation('profile');
   const { data: settings } = useSettings();
+  // Regions in alphabetical order of their names in the interface language.
+  const collator = new Intl.Collator(i18n.language);
+  const regions = DEAL_REGIONS.map((code) => ({ code, name: t(`dealRegions.${code}`) })).sort(
+    (a, b) => collator.compare(a.name, b.name),
+  );
   const updateSettings = useUpdateSettings();
   const { pref: themePref, setPref: setThemePref } = useThemePreference();
 
@@ -60,9 +65,9 @@ export function PreferencesSection() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {DEAL_REGIONS.map((code) => (
-                <SelectItem key={code} value={code}>
-                  {t(`dealRegions.${code}`)}
+              {regions.map((r) => (
+                <SelectItem key={r.code} value={r.code}>
+                  {r.name}
                 </SelectItem>
               ))}
             </SelectContent>
