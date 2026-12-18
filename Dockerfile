@@ -61,6 +61,11 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # install block in docs/admin/storefront-sync.md; a nile release the patch no longer
 # applies to fails the build, so check whether upstream fixed the bug.
 #
+# legendary and nile are GPL-3.0, and the image ships a modified nile, so
+# THIRD-PARTY.md and the nile patch go into /usr/share/doc/nexorious/ next to
+# them: they say what was modified and where the complete source is. The
+# licenses' own texts come with each package's dist-info.
+#
 # Backup and restore run the pg_dump/psql of the database server's major
 # version (#1402), so the image ships every client this Alpine release
 # packages (17 is in community, 18 and 19 in main) and names their
@@ -74,7 +79,10 @@ ARG LEGENDARY_VERSION=0.21.1
 # renovate: datasource=github-releases depName=imLinguin/nile extractVersion=^v(?<version>.*)$
 ARG NILE_VERSION=1.2.0
 ARG NILE_SHA256=a06dd595248f0b4bf8fccf2b14a534391c94b810f725b6bbeaca92bc3ac2673d
-COPY deploy/docker/nile/library-status.patch /tmp/nile-library-status.patch
+LABEL org.opencontainers.image.source="https://github.com/drzero42/nexorious" \
+      org.opencontainers.image.licenses="MIT AND GPL-3.0-or-later AND GPL-3.0-only"
+COPY LICENSE THIRD-PARTY.md /usr/share/doc/nexorious/
+COPY deploy/docker/nile/library-status.patch /usr/share/doc/nexorious/nile-library-status.patch
 ENV PG_CLIENT_PATH=/usr/libexec/postgresql17:/usr/libexec/postgresql18:/usr/libexec/postgresql19
 RUN apk add --no-cache \
       ca-certificates tini \
@@ -87,8 +95,7 @@ RUN apk add --no-cache \
  && echo "${NILE_SHA256}  /tmp/nile.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/nile.tar.gz -C /tmp \
  && rm -rf "/tmp/nile-${NILE_VERSION}"/assets \
- && patch -d "/tmp/nile-${NILE_VERSION}" -p1 < /tmp/nile-library-status.patch \
- && rm /tmp/nile-library-status.patch \
+ && patch -d "/tmp/nile-${NILE_VERSION}" -p1 < /usr/share/doc/nexorious/nile-library-status.patch \
  && pip install --no-cache-dir --break-system-packages --no-deps --no-build-isolation "/tmp/nile-${NILE_VERSION}" \
  && rm -rf /tmp/nile.tar.gz "/tmp/nile-${NILE_VERSION}" \
  && apk del .pip-tmp \
