@@ -9,6 +9,7 @@ import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
 import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
 import type { GameReturn } from '@/lib/game-return';
+import { DEFAULT_PER_PAGE, parsePage, parsePerPage } from '@/lib/page-params';
 import {
   saveLibraryPrefs,
   loadLibraryPrefs,
@@ -30,14 +31,6 @@ export const Route = createFileRoute('/_authenticated/games/')({
   head: () => ({ meta: [{ title: i18n.t('library.pageTitle', { ns: 'games' }) }] }),
   component: GamesPage,
 });
-
-const VALID_PER_PAGE = [25, 50, 100, 500] as const;
-type PerPage = (typeof VALID_PER_PAGE)[number];
-
-function parsePerPage(raw: string): PerPage {
-  const n = parseInt(raw, 10);
-  return (VALID_PER_PAGE as readonly number[]).includes(n) ? (n as PerPage) : 50;
-}
 
 function GamesPageContent() {
   const { t } = useTranslation(['games', 'common']);
@@ -88,9 +81,8 @@ function GamesPageContent() {
   const sortBy = (s['sort'] as SortField) ?? 'title';
   const sortOrder = (s['order'] as SortOrder) ?? 'asc';
   const viewMode = (s['view'] as 'grid' | 'list') ?? 'grid';
-  const rawPage = parseInt(s['page'] ?? '1', 10);
-  const currentPage = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
-  const currentPerPage = parsePerPage(s['perPage'] ?? '50');
+  const currentPage = parsePage(s['page']);
+  const currentPerPage = parsePerPage(s['perPage']);
 
   // Reflect the active filters/sort in the browser tab title. Besides being
   // informative, this keeps Firefox Android from reverting the tab to the URL
@@ -310,7 +302,7 @@ function GamesPageContent() {
   const handlePerPageChange = useCallback(
     (perPage: number) => {
       updateParams({
-        perPage: perPage === 50 ? undefined : String(perPage),
+        perPage: perPage === DEFAULT_PER_PAGE ? undefined : String(perPage),
         page: undefined,
       });
       setSelectedIds(new Set());
