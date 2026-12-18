@@ -57,17 +57,23 @@ func StoreURL(storefront, storeLink string) (string, bool) {
 	return u, u != ""
 }
 
-// StoreSearchURL turns an External game's own title into a Store search
-// link: a search on the storefront for it, offered where the game has no Store
-// link. It returns false for an empty title and for a storefront that offers
-// none; only the Epic Games Store does. Like StoreURL, it is built when a
-// response is, never stored.
-func StoreSearchURL(storefront, title string) (string, bool) {
+// Links returns the links a response gives an External game: its Store link's
+// product-page URL when it has one (StoreURL), and otherwise a Store search
+// link, a search on the storefront for the game's own title. Either is nil
+// when there is none; only the Epic Games Store offers a search link. Like
+// StoreURL, both are built when a response is, never stored (#2009).
+func Links(storefront string, storeLink *string, title string) (storeURL, searchURL *string) {
+	if storeLink != nil {
+		if u, ok := StoreURL(storefront, *storeLink); ok {
+			return &u, nil
+		}
+	}
 	def, ok := lookup(storefront)
 	if !ok || def.storeLinks == nil || def.storeLinks.search == nil || title == "" {
-		return "", false
+		return nil, nil
 	}
-	return def.storeLinks.search(title), true
+	u := def.storeLinks.search(title)
+	return nil, &u
 }
 
 // StoreLinkStorefronts returns the slugs of the storefronts whose store links

@@ -7,6 +7,7 @@
     "dark": "Oscuro"
   },
   "storeSearch": "Buscar {{title}} en {{storefront}}",
+  "storeSearchThisGame": "Buscar este juego en {{storefront}}",
   "unknown": "Desconocido",
   "hoursShort": "{{hours}} h",
   "playStatus": {

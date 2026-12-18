@@ -39,11 +39,10 @@ describe('StorefrontLabel', () => {
       <StorefrontLabel
         storefront={{ ...steam, name: 'epic-games-store', display_name: 'Epic Games Store' }}
         storeSearchUrl="https://store.epicgames.com/en-US/browse?q=Vampire%20Survivors"
-        title="Vampire Survivors"
       />,
     );
     const link = screen.getByRole('link', {
-      name: 'Search Epic Games Store for Vampire Survivors',
+      name: 'Search Epic Games Store for this game',
     });
     expect(link).toHaveAttribute(
       'href',

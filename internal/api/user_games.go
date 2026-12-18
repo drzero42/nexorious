@@ -99,15 +99,8 @@ func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformRes
 		sr := toStorefrontResponse(*ugp.StorefrontRecord)
 		resp.StorefrontDetails = &sr
 	}
-	if ugp.ExternalGame != nil && ugp.ExternalGame.StoreLink != nil {
-		if url, ok := storefront.StoreURL(ugp.ExternalGame.Storefront, *ugp.ExternalGame.StoreLink); ok {
-			resp.StoreURL = &url
-		}
-	}
-	if ugp.ExternalGame != nil && resp.StoreURL == nil {
-		if url, ok := storefront.StoreSearchURL(ugp.ExternalGame.Storefront, ugp.ExternalGame.Title); ok {
-			resp.StoreSearchURL = &url
-		}
+	if eg := ugp.ExternalGame; eg != nil {
+		resp.StoreURL, resp.StoreSearchURL = storefront.Links(eg.Storefront, eg.StoreLink, eg.Title)
 	}
 	return resp
 }

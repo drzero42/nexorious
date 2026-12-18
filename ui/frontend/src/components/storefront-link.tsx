@@ -8,16 +8,9 @@ interface StorefrontLabelProps {
   storeUrl?: string;
   /** A Store search link, used only when there is no storeUrl (#2009). */
   storeSearchUrl?: string;
-  /** The game's title, naming the search in the link's accessible label. */
-  title?: string;
 }
 
-export function StorefrontLabel({
-  storefront,
-  storeUrl,
-  storeSearchUrl,
-  title,
-}: StorefrontLabelProps) {
+export function StorefrontLabel({ storefront, storeUrl, storeSearchUrl }: StorefrontLabelProps) {
   const { t } = useTranslation('common');
   const inner = (
     <span className="inline-flex items-center gap-1">
@@ -42,7 +35,7 @@ export function StorefrontLabel({
         target="_blank"
         rel="noopener noreferrer"
         className={linkClass}
-        aria-label={t('storeSearch', { storefront: storefront.display_name, title: title ?? '' })}
+        aria-label={t('storeSearchThisGame', { storefront: storefront.display_name })}
       >
         {inner}
         <Search className="h-3 w-3" aria-hidden />

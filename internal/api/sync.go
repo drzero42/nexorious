@@ -851,16 +851,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 		} else {
 			games[i].Platforms = []string{}
 		}
-		if games[i].StoreLink != nil {
-			if url, ok := storefront.StoreURL(games[i].Storefront, *games[i].StoreLink); ok {
-				games[i].StoreURL = &url
-			}
-		}
-		if games[i].StoreURL == nil {
-			if url, ok := storefront.StoreSearchURL(games[i].Storefront, games[i].Title); ok {
-				games[i].StoreSearchURL = &url
-			}
-		}
+		games[i].StoreURL, games[i].StoreSearchURL = storefront.Links(games[i].Storefront, games[i].StoreLink, games[i].Title)
 		if err := json.Unmarshal(games[i].EditionsJSON, &games[i].Editions); err != nil {
 			slog.ErrorContext(ctx, "sync: list external games: decode editions", logging.KeyErr, err, logging.KeyExternalGameID, games[i].ID, logging.Cat(logging.CategoryDB))
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to list external games")

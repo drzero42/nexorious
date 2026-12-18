@@ -7,6 +7,7 @@
     "dark": "Dark"
   },
   "storeSearch": "Search {{storefront}} for {{title}}",
+  "storeSearchThisGame": "Search {{storefront}} for this game",
   "unknown": "Unknown",
   "hoursShort": "{{hours}}h",
   "playStatus": {

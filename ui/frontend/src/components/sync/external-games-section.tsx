@@ -115,7 +115,7 @@ function OrphanQuestion({ req }: { req: MatchRequest }) {
 // another entry has the same title, its platforms and the storefront's id of
 // its representative go under the title to tell the two apart.
 function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?: boolean }) {
-  const { t } = useTranslation('sync');
+  const { t } = useTranslation('common');
   // The storefront's name is only needed to label a search link.
   const { data: storefront } = useStorefront(game.store_search_url ? game.storefront : undefined);
   const storefrontName = storefront?.display_name ?? game.storefront;
@@ -136,7 +136,6 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
       aria-label={t('storeSearch', {
-        ns: 'common',
         storefront: storefrontName,
         title: game.title,
       })}

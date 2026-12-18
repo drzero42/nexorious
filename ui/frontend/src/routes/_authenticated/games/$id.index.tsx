@@ -505,7 +505,6 @@ export function GameDetailPage() {
                     storefront={p.storefront_details}
                     storeUrl={p.store_url}
                     storeSearchUrl={p.store_search_url}
-                    title={game.game.title}
                   />
                 )}
               </div>

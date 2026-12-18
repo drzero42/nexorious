@@ -38,31 +38,43 @@ func TestStoreURL(t *testing.T) {
 	}
 }
 
-// Only the Epic Games Store gets a Store search link, on its own search for
-// the external game's title, URL-encoded (#2009).
-func TestStoreSearchURL(t *testing.T) {
+// A game gets its Store link when it has one; only an Epic Games Store game
+// without one gets a Store search link instead, on its own title, URL-encoded
+// (#2009).
+func TestLinks(t *testing.T) {
+	link := func(s string) *string { return &s }
 	cases := []struct {
 		name       string
 		storefront string
+		storeLink  *string
 		title      string
-		wantURL    string
-		wantOK     bool
+		wantStore  string
+		wantSearch string
 	}{
-		{"epic", "epic-games-store", "Art of Rally", "https://store.epicgames.com/en-US/browse?q=Art%20of%20Rally", true},
-		{"epic special characters", "epic-games-store", "Tom & Jerry: 50% +1/2?", "https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry%3A%2050%25%20%2B1%2F2%3F", true},
-		{"epic empty title", "epic-games-store", "", "", false},
-		{"steam", "steam", "Portal", "", false},
-		{"gog", "gog", "Portal", "", false},
-		{"psn", "playstation-store", "Portal", "", false},
-		{"itch.io", "itch-io", "Portal", "", false},
-		{"unknown storefront", "itch", "Portal", "", false},
+		{"epic without store link", "epic-games-store", nil, "Art of Rally", "", "https://store.epicgames.com/en-US/browse?q=Art%20of%20Rally"},
+		{"epic empty store link", "epic-games-store", link(""), "Art of Rally", "", "https://store.epicgames.com/en-US/browse?q=Art%20of%20Rally"},
+		{"epic special characters", "epic-games-store", nil, "Tom & Jerry: 50% +1/2?", "", "https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry%3A%2050%25%20%2B1%2F2%3F"},
+		{"epic with store link", "epic-games-store", link("art-of-rally"), "Art of Rally", "https://store.epicgames.com/en-US/p/art-of-rally", ""},
+		{"epic empty title", "epic-games-store", nil, "", "", ""},
+		{"steam with store link", "steam", link("440"), "Portal", "https://store.steampowered.com/app/440/", ""},
+		{"steam", "steam", nil, "Portal", "", ""},
+		{"gog", "gog", nil, "Portal", "", ""},
+		{"psn", "playstation-store", nil, "Portal", "", ""},
+		{"itch.io", "itch-io", nil, "Portal", "", ""},
+		{"unknown storefront", "itch", nil, "Portal", "", ""},
+	}
+	deref := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			gotURL, gotOK := StoreSearchURL(c.storefront, c.title)
-			if gotURL != c.wantURL || gotOK != c.wantOK {
-				t.Fatalf("StoreSearchURL(%q,%q) = (%q,%v), want (%q,%v)",
-					c.storefront, c.title, gotURL, gotOK, c.wantURL, c.wantOK)
+			gotStore, gotSearch := Links(c.storefront, c.storeLink, c.title)
+			if deref(gotStore) != c.wantStore || deref(gotSearch) != c.wantSearch {
+				t.Fatalf("Links(%q,%v,%q) = (%q,%q), want (%q,%q)",
+					c.storefront, deref(c.storeLink), c.title, deref(gotStore), deref(gotSearch), c.wantStore, c.wantSearch)
 			}
 		})
 	}
