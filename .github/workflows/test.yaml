@@ -14,14 +14,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Detect which areas a pull request touches so the heavy suites below only
-  # run when relevant. On push to main (a merged PR) the Go, frontend and Helm
-  # suites validate everything; the Nix build and the Browser helper stay
-  # path-filtered there too, against the commit before the merge (everything
-  # runs when that commit is missing, e.g. after a force-push). The `CI Gate`
-  # job aggregates the results and is the required status check — individual
-  # suites report "skipped" for untouched areas, which the gate treats as a
-  # pass.
+  # Detect which areas a change touches so the heavy suites below only run
+  # when relevant: on a pull request against its base, on push to main (a
+  # merged PR) against the commit before the merge. Everything runs when that
+  # commit is missing, e.g. after a force-push. A PR need not be up to date
+  # with main to merge, so a merge can combine changes no PR run saw together;
+  # but a suite whose area the merge leaves alone checks the same files it
+  # passed on the commit before. The `CI Gate` job aggregates the results and
+  # is the required status check — individual suites report "skipped" for
+  # untouched areas, which the gate treats as a pass.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
@@ -51,19 +52,11 @@ jobs:
           frontend=false
           helm=false
           nix=false
-          # The Browser helper is self-contained, so like the Nix build it
-          # stays path-filtered on push to main too.
           extension=false
-          # The public site (site/) builds from the guides and the privacy
-          # policy, so it is path-filtered on push to main too.
           site=false
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
           else
-            # push to main — validate all suites except the Nix build.
-            go=true
-            frontend=true
-            helm=true
             BASE="$PUSH_BEFORE_SHA"
           fi
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
@@ -92,9 +85,15 @@ jobs:
               # testdata fixtures, and the pages embedded into the binary
               # (ui/ui.go). The help it embeds (docs/embed.go) is a
               # placeholder in these jobs; the site job builds and checks it.
+              # race.yaml's push paths mirror this Go area; change both.
               *.go|go.mod|go.sum|.golangci.yml|cmd/*|internal/*) go=true ;;
               # The Browser helper's token copy is checked against the SPA's.
               ui/frontend/src/styles/globals.css) frontend=true; extension=true ;;
+              # SPA files Go tests read: the English catalogs the error-code
+              # guards check (internal/repotest), the language list and the
+              # deal regions. race.yaml's paths list them too.
+              ui/frontend/src/i18n/locales/en/*|ui/frontend/src/i18n/languages.ts|ui/frontend/src/lib/deal-regions.ts)
+                frontend=true; go=true ;;
               ui/frontend/*) frontend=true ;;
               ui/*) go=true ;;
               deploy/helm/*) helm=true ;;
@@ -129,8 +128,9 @@ jobs:
             echo "site=$site"
           } >> "$GITHUB_OUTPUT"
 
-  # PR-only: on push to main, race.yaml runs the same suite under -race (and
-  # opens an issue on failure), so running the plain suite too is redundant.
+  # PR-only: on push to main, race.yaml runs the same suite under -race when a
+  # Go input changed (and opens an issue on failure), so running the plain
+  # suite too is redundant.
   go-tests:
     name: Go Tests
     needs: changes
@@ -144,7 +144,8 @@ jobs:
       - name: Set up Go and Postgres test dependencies
         uses: ./.github/actions/go-pg-setup
 
-      # Saved by race.yaml after every merge to main; PRs only restore it.
+      # Saved by race.yaml after every merge to main that changes a Go input;
+      # PRs only restore it.
       - name: Restore Go test build cache
         id: test-build-cache
         uses: ./.github/actions/go-test-build-cache

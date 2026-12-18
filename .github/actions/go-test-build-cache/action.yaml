@@ -2,10 +2,11 @@
 name: Go test build cache
 description: >-
   Restore or save the build cache of the plain (non-race) Go test binaries.
-  race.yaml saves it after every merge to main; PR Go Tests in test.yaml
-  restore it. setup-go's own cache can't serve them: it is saved once per
-  go.sum by a main job that builds no plain test binaries. Point GOCACHE at
-  the `dir` output for every go command that should use or fill this cache.
+  race.yaml saves it after every merge to main that changes a Go input; PR
+  Go Tests in test.yaml restore it. setup-go's own cache can't serve them: it
+  is saved once per go.sum by a main job that builds no plain test binaries.
+  Point GOCACHE at the `dir` output for every go command that should use or
+  fill this cache.
 
 inputs:
   mode:
@@ -14,7 +15,7 @@ inputs:
   seed:
     description: >-
       On a restore miss, start from setup-go's build cache rather than empty.
-      Off in race.yaml, whose setup-go cache also holds -race builds.
+      Off in race.yaml, which restores no setup-go cache to seed from.
     default: "true"
 
 outputs:
