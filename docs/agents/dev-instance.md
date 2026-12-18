@@ -23,6 +23,10 @@ devenv processes down                # stop everything
 
 The server process (`dev/run-server.sh`) runs `make build`, then `nexorious serve --migrate`, so a pending migration is applied on start. Before it starts, the `dev:db-role` task makes the app role `nexorious_app` an unprivileged owner of the database, as production does; `DATABASE_URL` in the shell names that role. Frontend changes need no restart: Vite reloads them.
 
+## Waiting for the server
+
+After a start or restart, the server is up once `devenv processes status nexorious` shows `Phase: ready`; devenv's readiness probe checks `/health` for it. To check by hand, `curl -sf "http://localhost:$PORT/health"`. The health endpoint is at the root, not under `/api`: `/api/health` does not exist and never answers 200, so a wait loop on it runs until its timeout.
+
 ## Reset and log in
 
 The dev database is disposable and may be reset at any time; never keep anything in it you need.
