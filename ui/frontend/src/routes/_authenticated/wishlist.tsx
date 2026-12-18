@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Suspense, useCallback, useEffect } from 'react';
+import { Suspense, useCallback } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useUserGames } from '@/hooks';
 import { GameGrid, GamesPagination } from '@/components/games';
-import { DEFAULT_PER_PAGE, parsePage, parsePerPage } from '@/lib/page-params';
+import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
 import { Plus } from 'lucide-react';
 import { PageHeader, PageHeaderLinkAction } from '@/components/layout/page-header';
 
@@ -51,28 +51,12 @@ function WishlistPageContent() {
   );
 
   // Removing the last game on the last page leaves the URL past the end: the
-  // page is empty but the wishlist is not, so show it loading while heading
-  // back to the first page.
-  const pastLastPage = !!data && data.pages > 0 && currentPage > data.pages;
-  useEffect(() => {
-    if (pastLastPage) {
-      updateParams({ page: undefined });
-    }
-  }, [pastLastPage, updateParams]);
-
-  const handlePageChange = useCallback(
-    (page: number) => updateParams({ page: page === 1 ? undefined : String(page) }),
-    [updateParams],
-  );
-
-  const handlePerPageChange = useCallback(
-    (perPage: number) =>
-      updateParams({
-        perPage: perPage === DEFAULT_PER_PAGE ? undefined : String(perPage),
-        page: undefined,
-      }),
-    [updateParams],
-  );
+  // wishlist then shows loading, not its empty message, while it heads back.
+  const { pastLastPage, onPageChange, onPerPageChange } = useGamesListPageParams({
+    page: currentPage,
+    pages: data?.pages,
+    writeParams: updateParams,
+  });
 
   const renderPagination = ({ showPerPageSelector }: { showPerPageSelector: boolean }) =>
     data && (
@@ -81,8 +65,8 @@ function WishlistPageContent() {
         perPage={currentPerPage}
         totalPages={data.pages}
         totalCount={data.total}
-        onPageChange={handlePageChange}
-        onPerPageChange={handlePerPageChange}
+        onPageChange={onPageChange}
+        onPerPageChange={onPerPageChange}
         showPerPageSelector={showPerPageSelector}
       />
     );
