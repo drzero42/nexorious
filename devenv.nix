@@ -16,7 +16,7 @@ let
   # The shared, opt-in observability stack (dev/otel.sh). Its Grafana is on
   # 4000, outside both instance port ranges (8000-8899, 3000-3899).
   # renovate: datasource=docker depName=docker.io/grafana/otel-lgtm
-  otelLgtmImage = "docker.io/grafana/otel-lgtm:0.43.0";
+  otelLgtmImage = "docker.io/grafana/otel-lgtm:0.44.0";
 in
 {
   # https://devenv.sh/basics/
