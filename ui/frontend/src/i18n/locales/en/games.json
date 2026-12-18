@@ -57,11 +57,13 @@
     "selected_one": "{{count}} game selected",
     "selected_other": "{{count}} games selected",
     "changeStatus": "Change status",
+    "changeStatusFailed": "Failed to change the status of the games",
     "addToPool": "Add to pool",
     "poolFallback": "pool",
     "addedToPool_one": "Added {{count}} game to {{pool}}",
     "addedToPool_other": "Added {{count}} games to {{pool}}",
     "addToPoolFailed": "Failed to add games to pool",
+    "removeFailed": "Failed to remove the games",
     "removeTitle": "Remove from collection?",
     "removeDescription_one": "Are you sure you want to remove {{count}} game from your collection? This action cannot be undone.",
     "removeDescription_other": "Are you sure you want to remove {{count}} games from your collection? This action cannot be undone."

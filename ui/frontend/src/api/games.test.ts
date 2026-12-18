@@ -688,57 +688,41 @@ describe('games.ts', () => {
   });
 
   describe('bulkUpdateUserGames', () => {
-    it('bulk updates multiple games', async () => {
+    it('sends the ids and the play status, and returns how many were updated', async () => {
+      let body: unknown;
       server.use(
         http.put(`${API_URL}/user-games/bulk-update`, async ({ request }) => {
-          const body = (await request.json()) as {
-            user_game_ids: string[];
-            play_status?: string;
-            is_loved?: boolean;
-          };
-          expect(body.user_game_ids).toEqual(['game-1', 'game-2', 'game-3']);
-          expect(body.play_status).toBe(PlayStatus.COMPLETED);
-          expect(body.is_loved).toBe(true);
-
-          return HttpResponse.json({
-            message: 'Successfully updated 3 games',
-            updated_count: 3,
-            failed_count: 0,
-          });
+          body = await request.json();
+          return HttpResponse.json({ updated: 3 });
         }),
       );
 
       const result = await bulkUpdateUserGames(['game-1', 'game-2', 'game-3'], {
         playStatus: PlayStatus.COMPLETED,
-        isLoved: true,
       });
 
-      expect(result.message).toBe('Successfully updated 3 games');
-      expect(result.updatedCount).toBe(3);
-      expect(result.failedCount).toBe(0);
+      expect(body).toEqual({
+        ids: ['game-1', 'game-2', 'game-3'],
+        updates: { play_status: 'completed' },
+      });
+      expect(result).toEqual({ updated: 3 });
     });
   });
 
   describe('bulkDeleteUserGames', () => {
-    it('bulk deletes multiple games', async () => {
+    it('sends the ids and returns how many were deleted', async () => {
+      let body: unknown;
       server.use(
         http.delete(`${API_URL}/user-games/bulk-delete`, async ({ request }) => {
-          const body = (await request.json()) as { user_game_ids: string[] };
-          expect(body.user_game_ids).toEqual(['game-1', 'game-2']);
-
-          return HttpResponse.json({
-            message: 'Successfully deleted 2 games',
-            deleted_count: 2,
-            failed_count: 0,
-          });
+          body = await request.json();
+          return HttpResponse.json({ deleted: 2 });
         }),
       );
 
       const result = await bulkDeleteUserGames(['game-1', 'game-2']);
 
-      expect(result.message).toBe('Successfully deleted 2 games');
-      expect(result.deletedCount).toBe(2);
-      expect(result.failedCount).toBe(0);
+      expect(body).toEqual({ ids: ['game-1', 'game-2'] });
+      expect(result).toEqual({ deleted: 2 });
     });
   });
 

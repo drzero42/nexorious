@@ -6,6 +6,8 @@ import type {
   UserGameUpdateData,
   UserGamesListResponse,
   BulkUpdateData,
+  BulkUpdateResult,
+  BulkDeleteResult,
   FilterOptions,
 } from '@/api/games';
 import type { UserGame, IGDBGameCandidate, Game, GameId, UserGamePlatform } from '@/types';
@@ -173,11 +175,7 @@ export function useImportFromIGDB() {
 export function useBulkUpdateUserGames() {
   const queryClient = useQueryClient();
 
-  return useMutation<
-    { message: string; updatedCount: number; failedCount: number },
-    Error,
-    { ids: string[]; updates: BulkUpdateData }
-  >({
+  return useMutation<BulkUpdateResult, Error, { ids: string[]; updates: BulkUpdateData }>({
     mutationFn: ({ ids, updates }) => gamesApi.bulkUpdateUserGames(ids, updates),
     onSuccess: () => {
       markLibraryChanged(queryClient);
@@ -188,11 +186,7 @@ export function useBulkUpdateUserGames() {
 export function useBulkDeleteUserGames() {
   const queryClient = useQueryClient();
 
-  return useMutation<
-    { message: string; deletedCount: number; failedCount: number },
-    Error,
-    string[]
-  >({
+  return useMutation<BulkDeleteResult, Error, string[]>({
     mutationFn: (ids: string[]) => gamesApi.bulkDeleteUserGames(ids),
     onSuccess: () => {
       markLibraryChanged(queryClient);
