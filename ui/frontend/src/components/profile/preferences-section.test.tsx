@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, within } from '@/test/test-utils';
+import { DEAL_REGIONS } from '@/lib/deal-regions';
 import { PreferencesSection } from './preferences-section';
 
 const mockMutate = vi.fn();
@@ -74,5 +75,40 @@ describe('PreferencesSection language select', () => {
     await user.click(languageSelect());
     await user.click(await screen.findByRole('option', { name: 'Browser default' }));
     expect(mockMutate).toHaveBeenCalledWith({ language: 'auto' });
+  });
+});
+
+describe('PreferencesSection deal region select', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSettings = settings('en');
+  });
+
+  async function regionOptions() {
+    await userEvent.setup().click(screen.getByRole('combobox', { name: 'Deal region' }));
+    const listbox = await screen.findByRole('listbox');
+    return within(listbox)
+      .getAllByRole('option')
+      .map((o) => o.textContent ?? '');
+  }
+
+  function sorted(names: string[]) {
+    return [...names].sort(new Intl.Collator('en').compare);
+  }
+
+  it('offers every region in alphabetical order of its name', async () => {
+    render(<PreferencesSection />);
+    const options = await regionOptions();
+    expect(options).toHaveLength(DEAL_REGIONS.length);
+    expect(options).toEqual(sorted(options));
+    expect(options.slice(0, 3)).toEqual(['Argentina', 'Australia', 'Austria']);
+  });
+
+  it('saves a region added for #2000', async () => {
+    const user = userEvent.setup();
+    render(<PreferencesSection />);
+    await user.click(screen.getByRole('combobox', { name: 'Deal region' }));
+    await user.click(await screen.findByRole('option', { name: 'Austria' }));
+    expect(mockMutate).toHaveBeenCalledWith({ dealRegion: 'at' });
   });
 });
