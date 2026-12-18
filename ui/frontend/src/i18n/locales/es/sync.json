@@ -248,6 +248,7 @@
     "reauthorize": "Vuelve a autorizar con {{service}} para seguir sincronizando tu biblioteca.",
     "noPlaytime": "<strong>Nota:</strong> {{service}} no proporciona datos de tiempo de juego.",
     "disabled": "La sincronización con {{service}} está desactivada en este servidor. Contacta con tu administrador para activarla.",
+    "unofficial": "Esta conexión no es oficial y {{service}} no la admite. Inicias sesión en {{service}} tú mismo, así que Nexorious nunca ve tu contraseña. Guarda la sesión iniciada que {{service}} le devuelve y solo la usa para leer tu biblioteca de juegos. {{service}} puede cambiar o bloquear esto en cualquier momento, así que la sincronización podría dejar de funcionar sin previo aviso.",
     "signInIfPrompted": "Inicia sesión con tu cuenta de {{service}} si se te pide",
     "pasteAbove": "Pégalo en el campo de arriba",
     "connect": "Conectar {{service}}",

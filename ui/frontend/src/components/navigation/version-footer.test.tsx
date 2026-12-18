@@ -143,10 +143,15 @@ describe('VersionFooter', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders nothing while version data is missing', () => {
+  it('credits IGDB, and shows no version lines, while version data is missing', () => {
     mockUseVersion.mockReturnValue({ data: undefined });
-    const { container } = render(<VersionFooter />);
-    expect(container).toBeEmptyDOMElement();
+    render(<VersionFooter />);
+    expect(screen.getByRole('link', { name: /IGDB\.com/ })).toHaveAttribute(
+      'href',
+      'https://www.igdb.com/',
+    );
+    expect(screen.queryByText(/^Version:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /report a problem/i })).not.toBeInTheDocument();
   });
 });
 

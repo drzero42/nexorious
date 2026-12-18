@@ -114,7 +114,7 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
         </nav>
 
         {/* Version: pinned below the scrolling nav, as in the sidebar */}
-        <div className="border-t border-sidebar-border pt-3 empty:hidden">
+        <div className="border-t border-sidebar-border pt-3">
           <VersionFooter />
         </div>
       </SheetContent>

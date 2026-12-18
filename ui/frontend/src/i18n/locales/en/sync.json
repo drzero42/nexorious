@@ -236,6 +236,7 @@
     "reauthorize": "Please re-authorize with {{service}} to continue syncing your library.",
     "noPlaytime": "<strong>Note:</strong> {{service}} does not provide playtime data.",
     "disabled": "{{service}} sync is disabled on this server. Contact your administrator to enable it.",
+    "unofficial": "This connection is unofficial and not supported by {{service}}. You sign in at {{service}} yourself, so Nexorious never sees your password. It keeps the signed-in session {{service}} gives back and uses it only to read your game library. {{service}} can change or block this at any time, so syncing may stop working without warning.",
     "signInIfPrompted": "Sign in with your {{service}} account if prompted",
     "pasteAbove": "Paste it into the field above",
     "connect": "Connect {{service}}",

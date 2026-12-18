@@ -53,7 +53,8 @@
     "github": "GitHub",
     "helpAndFeedback": "Help & feedback",
     "reportProblem": "Report a problem",
-    "updateAvailable": "A newer version is available"
+    "updateAvailable": "A newer version is available",
+    "igdbCredit": "Game data and cover art from <anchor>IGDB.com</anchor>"
   },
   "whatsNew": {
     "title": "What's new",
