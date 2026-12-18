@@ -88,9 +88,13 @@ func RunPgDump(client Client, conn DBConnParams, outputPath string, timeout time
 	return nil
 }
 
+// psqlCommandTimeout is how long RunPsqlCommand waits for psql before killing
+// it.
+const psqlCommandTimeout = 60 * time.Second
+
 // RunPsqlCommand runs one SQL command with the client's psql.
 var RunPsqlCommand = func(client Client, conn DBConnParams, command string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), psqlCommandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, client.Psql(), //nolint:gosec // a discovered psql; only validated DB-connection flag values are interpolated, not the command
 		"--host="+conn.Host, "--port="+conn.Port,

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -138,16 +139,40 @@ func TestGetAppDetailsPlatforms_ReturnsZeroValueNoError(t *testing.T) {
 	}
 }
 
-func TestGetAppDetailsPlatforms_HTTP429_ReturnsError(t *testing.T) {
+// A 429 is retried once, after the wait Retry-After asks for, and a second
+// 429 is ErrRateLimited.
+func TestGetAppDetailsPlatforms_HTTP429_RetriesOnceThenRateLimited(t *testing.T) {
+	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Retry-After", "0")
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	defer srv.Close()
 
 	c := newTestClient(srv.Client(), srv.URL, srv.URL)
 	_, err := c.GetAppDetailsPlatforms(context.Background(), 730)
-	if err == nil {
-		t.Fatal("expected error for HTTP 429, got nil")
+	if !errors.Is(err, steam.ErrRateLimited) {
+		t.Fatalf("err = %v, want ErrRateLimited", err)
+	}
+	if got := requests.Load(); got != 2 {
+		t.Errorf("requests = %d, want 2", got)
+	}
+}
+
+// The retry after a 429 waits as long as Retry-After says, or 10 seconds
+// without a usable header.
+func TestRetryAfterDelay(t *testing.T) {
+	for header, want := range map[string]time.Duration{
+		"":     10 * time.Second,
+		"3":    3 * time.Second,
+		" 0 ":  0,
+		"soon": 10 * time.Second,
+		"-1":   10 * time.Second,
+	} {
+		if got := steam.RetryAfterDelay(header); got != want {
+			t.Errorf("RetryAfterDelay(%q) = %s, want %s", header, got, want)
+		}
 	}
 }
 

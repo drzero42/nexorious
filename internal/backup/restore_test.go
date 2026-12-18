@@ -480,13 +480,28 @@ func TestRestore_PanicStillRestarts(t *testing.T) {
 	assertLockHeld(t, svc, f.backupID)
 }
 
-// A drop that waits for a lock gives up on the server side, before psql's own
-// limit, and does not commit when the lock is released afterwards: killing psql
-// alone would not cancel it (#1341).
-func TestDropPublic_LockWaitTimesOutAndNeverCommits(t *testing.T) {
-	if testing.Short() {
-		t.Skip("waits for the server-side lock timeout")
+// A restore's drop gives up on the server side before psql's own limit:
+// killing psql alone would not cancel a drop waiting for a lock (#1341). The
+// test below runs the drop with a shorter lock timeout, so this one checks
+// that the restore's drop carries both limits.
+func TestDropPublic_ServerGivesUpBeforePsql(t *testing.T) {
+	if want := backup.DropSchemaSQL(backup.DropLockTimeout, backup.DropStatementTimeout); backup.DropPublicSQL != want {
+		t.Errorf("the restore drops with %q, want %q", backup.DropPublicSQL, want)
 	}
+	for name, limit := range map[string]time.Duration{
+		"lock_timeout":      backup.DropLockTimeout,
+		"statement_timeout": backup.DropStatementTimeout,
+	} {
+		if limit >= backup.PsqlCommandTimeout {
+			t.Errorf("%s = %s, want below psql's %s", name, limit, backup.PsqlCommandTimeout)
+		}
+	}
+}
+
+// A drop that waits for a lock gives up on the server side and does not
+// commit when the lock is released afterwards (#1341). The drop here waits one
+// second for the lock rather than a restore's twenty.
+func TestDropPublic_LockWaitTimesOutAndNeverCommits(t *testing.T) {
 	conn := requirePsqlTools(t)
 	truncateAllTables(t)
 	insertUser(t, "survivor")
@@ -501,17 +516,13 @@ func TestDropPublic_LockWaitTimesOutAndNeverCommits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	start := time.Now()
-	err = backup.RunPsqlCommand(requireClient(t), conn, backup.DropPublicSQL)
-	elapsed := time.Since(start)
+	err = backup.RunPsqlCommand(requireClient(t), conn,
+		backup.DropSchemaSQL(time.Second, backup.DropStatementTimeout))
 	if err == nil {
 		t.Fatal("drop succeeded while a lock was held")
 	}
 	if !strings.Contains(err.Error(), "lock timeout") {
 		t.Errorf("error = %v, want the server's lock timeout", err)
-	}
-	if elapsed >= 60*time.Second {
-		t.Errorf("drop gave up after %s, want before psql's 60 s limit", elapsed)
 	}
 
 	// Release the lock; nothing may be left waiting to commit.
