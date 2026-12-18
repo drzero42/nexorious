@@ -26,7 +26,7 @@ Once connected, the card shows your account on that storefront and a way to disc
 
 Steam and itch.io offer official APIs, and Nexorious uses them: you give it a Steam Web API key, or approve Nexorious on itch.io.
 
-**PlayStation Store**, **Epic Games Store**, **Amazon Games**, **GOG** and **Humble Bundle** offer no such API to apps like Nexorious. To read your library there, Nexorious signs in as you, with a session token or the store's own launcher sign-in. These connections are unofficial and not supported by the storefronts. Other library tools, such as Playnite and Heroic, widely use the same method. Whether to connect is your choice; each of these storefronts' cards says so before you sign in.
+**PlayStation Store**, **Epic Games Store**, **Amazon Games**, **GOG** and **Humble Bundle** offer no such API to apps like Nexorious. To read your library there, you sign in at the store yourself, so Nexorious never sees your password. It keeps the signed-in session the store gives back and uses it only to read your library. These connections are unofficial and not supported by the storefronts. Other library tools, such as Playnite and Heroic, widely use the same method. A store can change or block this at any time, so syncing may stop working without warning. Each of these storefronts' cards says so before you sign in.
 
 ### What a Steam connection stores
 
