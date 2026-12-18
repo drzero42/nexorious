@@ -1,3 +1,11 @@
+Modifies nile 1.2.0 (https://github.com/imLinguin/nile) for the Nexorious
+container image; first applied 2026-12-06. nile checks a library page's HTTP
+status only after reading the page, so a failed last page was accepted and a
+partial library returned as complete. This moves the check ahead of reading.
+
+This patch is licensed under the GNU General Public License version 3, like
+nile itself, not under Nexorious's MIT license.
+
 --- a/nile/api/library.py
 +++ b/nile/api/library.py
 @@ -117,6 +117,10 @@
