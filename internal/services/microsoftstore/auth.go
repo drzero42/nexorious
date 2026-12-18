@@ -43,6 +43,8 @@ type Endpoints struct {
 	XSTS        string // Xbox security tokens
 	Collections string // the Store's Collections service
 	Catalog     string // the Store's public catalog
+	TitleHub    string // Xbox play history
+	XboxWeb     string // xbox.com's own service, for what the account may do with a product
 }
 
 // DefaultEndpoints are Microsoft's.
@@ -53,6 +55,8 @@ func DefaultEndpoints() Endpoints {
 		XSTS:        "https://xsts.auth.xboxlive.com",
 		Collections: "https://collections.mp.microsoft.com",
 		Catalog:     "https://displaycatalog.mp.microsoft.com",
+		TitleHub:    "https://titlehub.xboxlive.com",
+		XboxWeb:     "https://emerald.xboxservices.com",
 	}
 }
 
@@ -229,10 +233,11 @@ func (t xboxToken) userHash() string {
 	return t.DisplayClaims.XUI[0].UserHash
 }
 
-// session is what the Store calls of one fetch need.
+// session is what the calls of one fetch need.
 type session struct {
-	account       Account
-	authorization string // the XBL3.0 header for the Store
+	account           Account
+	authorization     string // the XBL3.0 header for the Store
+	xboxAuthorization string // the XBL3.0 header for Xbox services
 }
 
 // Account returns the Xbox profile accessToken belongs to. An account with
@@ -242,19 +247,22 @@ func (c *Client) Account(ctx context.Context, accessToken string) (Account, erro
 	if err != nil {
 		return Account{}, err
 	}
-	return c.account(ctx, user)
+	account, _, err := c.account(ctx, user)
+	return account, err
 }
 
-func (c *Client) account(ctx context.Context, user xboxToken) (Account, error) {
+// account returns the profile a user token belongs to, with the XBL3.0
+// header Xbox services accept for it.
+func (c *Client) account(ctx context.Context, user xboxToken) (Account, string, error) {
 	xbox, err := c.xsts(ctx, user.Token, relyingPartyXbox)
 	if err != nil {
-		return Account{}, err
+		return Account{}, "", err
 	}
-	if len(xbox.DisplayClaims.XUI) == 0 || xbox.DisplayClaims.XUI[0].XUID == "" {
-		return Account{}, errors.New("microsoft store: the Xbox token names no account")
+	if len(xbox.DisplayClaims.XUI) == 0 || xbox.DisplayClaims.XUI[0].XUID == "" || xbox.userHash() == "" {
+		return Account{}, "", errors.New("microsoft store: the Xbox token names no account")
 	}
 	claims := xbox.DisplayClaims.XUI[0]
-	return Account{XUID: claims.XUID, Gamertag: claims.Gamertag}, nil
+	return Account{XUID: claims.XUID, Gamertag: claims.Gamertag}, "XBL3.0 x=" + xbox.userHash() + ";" + xbox.Token, nil
 }
 
 // signIn runs the Xbox token chain for one fetch.
@@ -263,7 +271,7 @@ func (c *Client) signIn(ctx context.Context, accessToken string) (session, error
 	if err != nil {
 		return session{}, err
 	}
-	account, err := c.account(ctx, user)
+	account, xboxAuthorization, err := c.account(ctx, user)
 	if err != nil {
 		return session{}, err
 	}
@@ -275,8 +283,9 @@ func (c *Client) signIn(ctx context.Context, accessToken string) (session, error
 		return session{}, errors.New("microsoft store: the Store token is incomplete")
 	}
 	return session{
-		account:       account,
-		authorization: "XBL3.0 x=" + store.userHash() + ";" + store.Token,
+		account:           account,
+		authorization:     "XBL3.0 x=" + store.userHash() + ";" + store.Token,
+		xboxAuthorization: xboxAuthorization,
 	}, nil
 }
 

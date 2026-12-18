@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -42,6 +43,16 @@ type fakeMicrosoft struct {
 	catalogRequests []string
 	userTickets     []string
 	relyingParties  []string
+	// history is the play history answer; empty means no titles played.
+	history       string
+	historyStatus int
+	historyAuth   []string
+	// actions holds xbox.com's answer per product id; actionStatus
+	// overrides the status for one.
+	actions        map[string]string
+	actionStatus   map[string]int
+	actionRequests []string
+	actionAuth     []string
 }
 
 func (f *fakeMicrosoft) client() *microsoftstore.Client {
@@ -49,6 +60,7 @@ func (f *fakeMicrosoft) client() *microsoftstore.Client {
 	f.t.Cleanup(srv.Close)
 	return microsoftstore.NewClientWithEndpoints(microsoftstore.Endpoints{
 		Login: srv.URL, UserAuth: srv.URL, XSTS: srv.URL, Collections: srv.URL, Catalog: srv.URL,
+		TitleHub: srv.URL, XboxWeb: srv.URL,
 	})
 }
 
@@ -56,7 +68,32 @@ func (f *fakeMicrosoft) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	body, _ := io.ReadAll(r.Body)
+	if id, ok := strings.CutPrefix(r.URL.Path, "/xboxcomfd/productActions/"); ok {
+		f.actionRequests = append(f.actionRequests, id)
+		f.actionAuth = append(f.actionAuth, r.Header.Get("Authorization"))
+		if r.Header.Get("Ms-Cv") == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if status, ok := f.actionStatus[id]; ok {
+			w.WriteHeader(status)
+			return
+		}
+		_, _ = w.Write([]byte(f.actions[id]))
+		return
+	}
 	switch r.URL.Path {
+	case "/users/xuid(2533274800000000)/titles/titlehistory/decoration/detail":
+		f.historyAuth = append(f.historyAuth, r.Header.Get("Authorization"))
+		if f.historyStatus != 0 {
+			w.WriteHeader(f.historyStatus)
+			return
+		}
+		if f.history == "" {
+			_, _ = w.Write([]byte(`{"titles":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(f.history))
 	case "/consumers/oauth2/v2.0/devicecode":
 		_, _ = w.Write([]byte(`{"device_code":"dev-1","user_code":"ABCD1234","verification_uri":"https://www.microsoft.com/link","expires_in":900,"interval":5}`))
 	case "/consumers/oauth2/v2.0/token":
@@ -145,6 +182,43 @@ func catalogProduct(id, title string, gens []string, deps ...string) string {
 		}}}},
 	}
 	raw, _ := json.Marshal(p)
+	return string(raw)
+}
+
+// xbox360Product is the catalog entry of an Xbox 360 game the newer consoles
+// can run.
+func xbox360Product(id, title string) string {
+	var p map[string]any
+	_ = json.Unmarshal([]byte(catalogProduct(id, title, []string{"ConsoleGen8", "ConsoleGen9"}, "Windows.Xbox")), &p)
+	p["Properties"].(map[string]any)["PackageFamilyName"] = "Xbox360BackwardCompatibil.PrimaryExample_abc"
+	raw, _ := json.Marshal(p)
+	return string(raw)
+}
+
+// playedTitle is one play history title.
+func playedTitle(devices []string, productIDs ...string) string {
+	var av []map[string]string
+	for _, id := range productIDs {
+		av = append(av, map[string]string{"ProductId": id})
+	}
+	raw, _ := json.Marshal(map[string]any{"devices": devices, "detail": map[string]any{"availabilities": av}})
+	return string(raw)
+}
+
+// offers is xbox.com's answer for a product: what it offers for the product
+// and for its one SKU.
+func offers(product []string, sku ...string) string {
+	types := func(names []string) []map[string]string {
+		out := []map[string]string{}
+		for _, n := range names {
+			out = append(out, map[string]string{"actionType": n})
+		}
+		return out
+	}
+	raw, _ := json.Marshal(map[string]any{"productActions": []map[string]any{{
+		"productActions":    types(product),
+		"skuActionsBySkuId": map[string]any{"0001": types(sku)},
+	}}})
 	return string(raw)
 }
 
@@ -385,5 +459,92 @@ func TestAdapterStopsWhenTheRefreshIsRefused(t *testing.T) {
 	}
 	if !slices.Equal(lib.calls, []string{"refresh:refresh-1"}) {
 		t.Errorf("calls = %v", lib.calls)
+	}
+}
+
+func TestGetLibraryAddsXbox360Purchases(t *testing.T) {
+	microsoftstore.SetXbox360CheckPauseForTest(t, 0)
+	console := []string{"Xbox360", "XboxOne", "XboxSeries"}
+	newFake := func(t *testing.T) *fakeMicrosoft {
+		return &fakeMicrosoft{
+			t:     t,
+			pages: []string{`{"items":[{"productId":"9AAAAAAAAAA1","productKind":"Game","status":"Active"}]}`},
+			catalog: map[string]string{
+				"9AAAAAAAAAA1": catalogProduct("9AAAAAAAAAA1", "Modern Game", []string{"ConsoleGen9"}, "Windows.Xbox"),
+				"BAAAAAAAAAA1": xbox360Product("BAAAAAAAAAA1", "Arcade Game"),
+				"BAAAAAAAAAA2": xbox360Product("BAAAAAAAAAA2", "Disc Game"),
+				"BAAAAAAAAAA3": xbox360Product("BAAAAAAAAAA3", "Game Pass Game"),
+				"BAAAAAAAAAA4": xbox360Product("BAAAAAAAAAA4", "Bundled Game"),
+			},
+			history: `{"titles":[` + strings.Join([]string{
+				playedTitle(console, "baaaaaaaaaa1"),
+				playedTitle(console, "BAAAAAAAAAA2"),
+				playedTitle(console, "BAAAAAAAAAA3", "BAAAAAAAAAA4"),
+				playedTitle([]string{"Xbox360"}),                    // not in the Store
+				playedTitle([]string{"XboxSeries"}, "9AAAAAAAAAA9"), // never an Xbox 360 game
+				playedTitle(console, "9AAAAAAAAAA1"),                // already in Collections
+				playedTitle(console, "../../other", "BAAAAAAAAAA1"), // not a product id; a repeat
+			}, ",") + `]}`,
+			actions: map[string]string{
+				"BAAAAAAAAAA1": offers([]string{"Install", "RedeemACode"}, "Wishlist"),
+				"BAAAAAAAAAA2": offers([]string{"RedeemACode"}, "Acquisition", "Cart"),
+				"BAAAAAAAAAA3": offers([]string{"Install"}, "BuyToOwn"),
+				"BAAAAAAAAAA4": offers([]string{"NotSoldSeparately", "Install"}),
+			},
+		}
+	}
+
+	t.Run("only the games xbox.com says are owned are added, as Xbox 360 games", func(t *testing.T) {
+		f := newFake(t)
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []storefrontadapter.ExternalGameEntry{
+			{ExternalID: "9AAAAAAAAAA1", Title: "Modern Game", Platforms: []string{"xbox-series"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "9AAAAAAAAAA1"},
+			{ExternalID: "BAAAAAAAAAA1", Title: "Arcade Game", Platforms: []string{"xbox-360"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "BAAAAAAAAAA1"},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("library:\n got %+v\nwant %+v", got, want)
+		}
+		if want := []string{"BAAAAAAAAAA1", "BAAAAAAAAAA2", "BAAAAAAAAAA3", "BAAAAAAAAAA4"}; !reflect.DeepEqual(f.actionRequests, want) {
+			t.Errorf("products asked about: got %v, want %v", f.actionRequests, want)
+		}
+		if f.historyAuth[0] != "XBL3.0 x=hash-1;xbox-token" {
+			t.Errorf("play history was asked with %q", f.historyAuth[0])
+		}
+		if f.actionAuth[0] != "XBL3.0 x=hash-1;store-token" {
+			t.Errorf("xbox.com was asked with %q", f.actionAuth[0])
+		}
+	})
+
+	t.Run("a product xbox.com no longer knows is not owned", func(t *testing.T) {
+		f := newFake(t)
+		f.actionStatus = map[string]int{"BAAAAAAAAAA1": http.StatusNotFound}
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 {
+			t.Errorf("got %d games, want the modern one only", len(got))
+		}
+	})
+
+	for name, break_ := range map[string]func(*fakeMicrosoft){
+		"play history refused":      func(f *fakeMicrosoft) { f.historyStatus = http.StatusInternalServerError },
+		"play history without list": func(f *fakeMicrosoft) { f.history = `{}` },
+		"an ownership answer fails": func(f *fakeMicrosoft) { f.actionStatus = map[string]int{"BAAAAAAAAAA2": http.StatusBadRequest} },
+	} {
+		t.Run(name+" fails the fetch instead of shortening the library", func(t *testing.T) {
+			f := newFake(t)
+			break_(f)
+			got, err := collect(t, f.client())
+			if err == nil {
+				t.Fatal("want an error")
+			}
+			if len(got) != 0 {
+				t.Errorf("%d games were handed on before the failure", len(got))
+			}
+		})
 	}
 }

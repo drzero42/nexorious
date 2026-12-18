@@ -27,4 +27,13 @@
 // catalog then gives each product its title and platforms, and drops demos
 // and the add-ons Collections labels as games. A product the catalog does not
 // know is left out. Xbox reports no playtime to this path.
+//
+// Collections does not list Xbox 360 games bought digitally, so they are
+// added from two more answers: the account's play history names the Xbox 360
+// games it has played that the Store carries, and xbox.com's own service says
+// of each whether the account owns it (productActions.owned). A game played
+// from a disc is not owned, and a purchase never played on the account is not
+// found. Either answer failing fails the fetch, for the same reason a short
+// Collections list does. An Xbox 360 game has the Xbox 360 as its only
+// platform, though the catalog lists the consoles that can run it.
 package microsoftstore

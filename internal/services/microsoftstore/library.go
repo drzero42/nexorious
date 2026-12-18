@@ -43,6 +43,11 @@ const (
 	platformWindows    = "pc-windows"
 	platformXboxOne    = "xbox-one"
 	platformXboxSeries = "xbox-series"
+	platformXbox360    = "xbox-360"
+
+	// xbox360PackagePrefix starts the package family name of every Xbox 360
+	// game the Store carries as a backward-compatible product.
+	xbox360PackagePrefix = "Xbox360BackwardCompatibil."
 )
 
 // item is one product in an account's Collections list.
@@ -152,6 +157,7 @@ type product struct {
 	} `json:"LocalizedProperties"`
 	Properties struct {
 		IsDemo                   bool     `json:"IsDemo"`
+		PackageFamilyName        string   `json:"PackageFamilyName"`
 		XboxConsoleGenCompatible []string `json:"XboxConsoleGenCompatible"`
 	} `json:"Properties"`
 	DisplaySkuAvailabilities []struct {
@@ -193,14 +199,17 @@ func (p product) bundled() []string {
 }
 
 // platformSet is which platforms a product runs on.
-type platformSet struct{ windows, xboxOne, xboxSeries bool }
+type platformSet struct{ windows, xbox360, xboxOne, xboxSeries bool }
 
 func (s platformSet) union(o platformSet) platformSet {
-	return platformSet{s.windows || o.windows, s.xboxOne || o.xboxOne, s.xboxSeries || o.xboxSeries}
+	return platformSet{s.windows || o.windows, s.xbox360 || o.xbox360, s.xboxOne || o.xboxOne, s.xboxSeries || o.xboxSeries}
 }
 
 func (s platformSet) slugs() []string {
 	var out []string
+	if s.xbox360 {
+		out = append(out, platformXbox360)
+	}
 	if s.windows {
 		out = append(out, platformWindows)
 	}
@@ -216,8 +225,13 @@ func (s platformSet) slugs() []string {
 // platforms reads a product's own platforms: Windows from a Windows package
 // or the Play Anywhere mark, and the Xbox generations the catalog says it
 // runs on. A console package with no generation named is taken as Xbox One.
+// An Xbox 360 game is an Xbox 360 game only, though the catalog lists the
+// newer consoles that can run it.
 func (p product) platforms() platformSet {
 	var s platformSet
+	if strings.HasPrefix(p.Properties.PackageFamilyName, xbox360PackagePrefix) {
+		return platformSet{xbox360: true}
+	}
 	console := false
 	for _, a := range p.DisplaySkuAvailabilities {
 		if a.Sku.Properties.XboxXPA {
@@ -324,6 +338,9 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 	}
 	games, err := c.ownedGames(ctx, s)
 	if err != nil {
+		return err
+	}
+	if games, err = c.addXbox360Purchases(ctx, s, games); err != nil {
 		return err
 	}
 	unknown := 0
