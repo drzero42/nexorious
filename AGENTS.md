@@ -145,7 +145,7 @@ There is no coverage gate in CI. The quality gate is: does the PR touching non-t
 
 ### Shared database
 
-Each package that needs a real database uses a shared PostgreSQL container that its `TestMain` gets from `internal/testdb`: it starts once per package per `go test` run, with migrations applied once. Each test calls `truncateAllTables(t)` at the top for isolation and uses the shared `testDB` package variable — a per-test helper that starts its own container is too slow.
+Each package that needs a real database uses a shared PostgreSQL container that its `TestMain` gets from `internal/testdb`: it starts once per package per `go test` run, with migrations applied once. Each test calls `truncateAllTables(t)` at the top for isolation (it empties the package's tables with `testdb.Empty`, never `TRUNCATE`, which costs tens of milliseconds a call) and uses the shared `testDB` package variable — a per-test helper that starts its own container is too slow.
 
 ## Development Rules
 

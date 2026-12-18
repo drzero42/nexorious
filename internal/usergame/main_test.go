@@ -24,11 +24,14 @@ func TestMain(m *testing.M) {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	// Truncate the tables these operation tests touch. CASCADE clears dependents.
-	_, err := testDB.ExecContext(context.Background(),
-		`TRUNCATE users, games, user_games, user_game_platforms, tags, user_game_tags, pools, pool_games, changes CASCADE`)
+	// Empty the tables these operation tests touch, and the tables referencing
+	// them.
+	err := testdb.Empty(context.Background(), testDB,
+		"users", "games", "user_games", "user_game_platforms", "tags",
+		"user_game_tags", "pools", "pool_games", "changes",
+	)
 	if err != nil {
-		t.Fatalf("truncate: %v", err)
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

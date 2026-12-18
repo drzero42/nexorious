@@ -49,28 +49,13 @@ func TestMain(m *testing.M) {
 // and tests rely on them being present.
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	_, err := testDB.ExecContext(context.Background(), `
-		TRUNCATE TABLE
-			users,
-			user_sessions,
-			api_keys,
-			games,
-			user_games,
-			user_game_platforms,
-			tags,
-			user_game_tags,
-			pools,
-			pool_games,
-			external_games,
-			user_sync_configs,
-			jobs,
-			job_items,
-			river_job,
-			rate_limiter_tokens,
-			login_failures
-		RESTART IDENTITY CASCADE
-	`)
+	err := testdb.Empty(context.Background(), testDB,
+		"users", "user_sessions", "api_keys", "games", "user_games",
+		"user_game_platforms", "tags", "user_game_tags", "pools", "pool_games",
+		"external_games", "user_sync_configs", "jobs", "job_items",
+		"river_job", "rate_limiter_tokens", "login_failures",
+	)
 	if err != nil {
-		t.Fatalf("truncateAllTables: %v", err)
+		t.Fatalf("empty tables: %v", err)
 	}
 }
