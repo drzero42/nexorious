@@ -2,6 +2,15 @@
 
 ## 0.115.0 (2026-12-18)
 
+### Summary
+
+* 🎄 Just in time for Christmas: Nexorious can now sync your Microsoft Store (Xbox) library! Connect by entering a code at Microsoft, and your digital games come in, including Xbox 360 games you bought digitally and played on that account. Game Pass games and games on disc aren't brought in.
+* The library's bulk "Change status" and "Remove" work again. They used to fail without telling you; if they fail now, you'll see an error.
+* The wishlist has pages now, so you can reach every game on it, not just the first 25.
+* Store links now show up while you're reviewing a sync, not only after it finishes. An Epic game with no Store link gets a link that searches Epic's store for it instead.
+* You can now pick any of the 76 psprices deal regions on your profile page (only 27 were listed before), so regions such as Austria, Switzerland and Belgium are finally there. They're sorted by name.
+* Plus smaller fixes, dependency updates and some build hardening.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
