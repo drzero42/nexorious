@@ -99,6 +99,14 @@ _Avoid_: rematch (for a first match)
 The storefront's own identifier for an External game, such as a Steam appid. A sync uses it to recognise the game again; it is not the External game's id, which Nexorious assigns.
 _Avoid_: external game id (the External game's own id)
 
+**Store link**:
+The storefront's product page for an External game.
+_Avoid_: store URL, store page link
+
+**Store search link**:
+A search on the storefront for an External game's title, offered in place of a Store link the storefront gives no way to find. Only Epic Games Store games get one.
+_Avoid_: search URL, fallback link
+
 **Same-title game**:
 An External game of the same user and storefront with the same title as another, whatever its match and skip. Same-title games that also agree on their Decision are Editions of each other; the others are not, but a game without a Decision can take one of theirs as its Precedent.
 _Avoid_: duplicate, related game
