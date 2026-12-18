@@ -14,10 +14,11 @@ Renovate proposes an npm, Go, PyPI, GitHub Actions or tag-pinned tool release on
 
 ## Post-upgrade tasks
 
-Renovate runs three scripts as `postUpgradeTasks` (all are in the self-hosted `allowedCommands`; the runner needs `nix` and `curl`):
+Renovate runs four scripts as `postUpgradeTasks` (all are in the self-hosted `allowedCommands`; the runner needs `nix` and `curl`):
 
 - `nix/update-go-vendor-hash.sh` on every gomod update, so a Go PR (including a rebase) arrives with `goVendorHash` recomputed in the same commit. See [nix.md](nix.md).
 - `ui/frontend/scripts/regen-route-tree.sh` on TanStack Router updates, so a router bump's PR arrives with the regenerated `routeTree.gen.ts`. The script also works by hand.
+- `deploy/docker/legendary/update-sha256.sh` on legendary updates, so the PR arrives with `LEGENDARY_SHA256` in the `Dockerfile` matching the new wheel. The image build fails on a stale hash.
 - `deploy/docker/nile/update-sha256.sh` on nile updates, so the PR arrives with `NILE_SHA256` in the `Dockerfile` and the install block in `docs/admin/storefront-sync.md` matching the new release. If the PR's image build fails at `patch`, the release no longer takes `deploy/docker/nile/library-status.patch`: check whether upstream fixed the bug, then drop or rework the patch.
 
 No workflow pushes to Renovate branches; the `Nix Build` job in `test.yaml` only verifies.
