@@ -10,6 +10,7 @@ export enum SyncStorefront {
   HUMBLE = 'humble-bundle',
   AMAZON_GAMES = 'amazon-games',
   ITCH_IO = 'itch-io',
+  MICROSOFT_STORE = 'microsoft-store',
 }
 
 export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
@@ -20,6 +21,7 @@ export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
   SyncStorefront.HUMBLE,
   SyncStorefront.AMAZON_GAMES,
   SyncStorefront.ITCH_IO,
+  SyncStorefront.MICROSOFT_STORE,
 ];
 
 export enum SyncFrequency {
@@ -134,4 +136,16 @@ export interface AmazonGamesLoginResponse {
 export interface ItchIOLoginResponse {
   attemptId: string;
   loginUrl: string;
+}
+
+// Microsoft Store Auth Types
+export interface MicrosoftStoreLoginResponse {
+  attemptId: string;
+  /** The code the user enters at verificationUri. */
+  userCode: string;
+  verificationUri: string;
+  /** Seconds until the sign-in can no longer be finished. */
+  expiresIn: number;
+  /** Seconds to wait between asking whether the code has been entered. */
+  interval: number;
 }

@@ -166,6 +166,12 @@ var (
 	ItchIOAttemptUnusable  = define("itch_io_attempt_unusable", http.StatusConflict, "this itch.io sign-in has expired or cannot be finished here; start again")
 	ItchIOCodeRejected     = define("itch_io_code_rejected", http.StatusBadRequest, "itch.io did not accept that code; start again and paste the new code itch.io shows")
 	ItchIOUnreachable      = define("itch_io_unreachable", http.StatusBadGateway, "could not reach itch.io")
+
+	MicrosoftStoreStartBroken     = define("microsoft_store_start_broken", http.StatusInternalServerError, "could not start a Microsoft sign-in")
+	MicrosoftStoreAttemptUnusable = define("microsoft_store_attempt_unusable", http.StatusConflict, "this Microsoft sign-in has expired or cannot be finished here; start again")
+	MicrosoftStoreDeclined        = define("microsoft_store_declined", http.StatusBadRequest, "the sign-in was declined at Microsoft; start again")
+	MicrosoftStoreNoXboxProfile   = define("microsoft_store_no_xbox_profile", http.StatusBadRequest, "this Microsoft account has no Xbox profile; sign in at xbox.com once to create one, then start again")
+	MicrosoftStoreUnreachable     = define("microsoft_store_unreachable", http.StatusBadGateway, "could not reach Microsoft")
 )
 
 // Import, export and jobs.

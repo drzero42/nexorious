@@ -1,0 +1,30 @@
+// Package microsoftstore is the Microsoft Store (Xbox) storefront: the
+// device-code sign-in, the Xbox token chain, the account's owned games from
+// the Store's Collections service, their titles and platforms from the Store's
+// public catalog, and the library Adapter. Nothing here is documented by
+// Microsoft for consumers; what it rests on is recorded in
+// docs/research/microsoft-store-library-sync.md.
+//
+// Signing in is the OAuth device-code flow as xbox.com's own public client:
+// StartDeviceCode asks Microsoft for a code the user enters at
+// microsoft.com/link, and PollDeviceCode trades the device code for tokens
+// once they have (ErrAuthorizationPending until then). Only the refresh token
+// is stored. The Adapter refreshes it before every fetch and hands the new
+// one, which Microsoft replaces on every use, to onNewRefreshToken for
+// storing. A refresh token Microsoft refuses is a credentials failure.
+//
+// The access token is traded for an Xbox user token and then one XSTS token
+// per relying party: xboxlive.com for the account's id and gamertag
+// (Account), mp.microsoft.com for the Store. No request is signed and no
+// device token is used. An account with no Xbox profile is ErrNoXboxProfile.
+//
+// Owned games are read from Collections to the last page before anything is
+// handed on: a list that cannot be read to its end is an
+// IncompleteLibraryError, never a short library. Collections holds every kind
+// of product, so the list is filtered here (classify): a subscription, a
+// product that is not a game, a revoked item and a trial are left out; a
+// Games with Gold grant is a subscription Copy; anything else is owned. The
+// catalog then gives each product its title and platforms, and drops demos
+// and the add-ons Collections labels as games. A product the catalog does not
+// know is left out. Xbox reports no playtime to this path.
+package microsoftstore

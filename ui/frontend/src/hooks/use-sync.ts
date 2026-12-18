@@ -16,6 +16,7 @@ import type {
   StorefrontConnection,
   AmazonGamesLoginResponse,
   ItchIOLoginResponse,
+  MicrosoftStoreLoginResponse,
 } from '@/types';
 
 // Query Keys
@@ -257,6 +258,28 @@ export function useConnectItchIO() {
     ({ attemptId, authCode }: { attemptId: string; authCode: string }) =>
       syncApi.connectItchIO(attemptId, authCode),
   );
+}
+
+/**
+ * Starts a Microsoft Store sign-in; returns the code to enter at Microsoft and the attempt id.
+ */
+export function useStartMicrosoftStoreLogin() {
+  return useMutation<MicrosoftStoreLoginResponse, Error>({
+    mutationFn: () => syncApi.startMicrosoftStoreLogin(),
+  });
+}
+
+/**
+ * Asks whether the code of a Microsoft Store sign-in has been entered. Resolves
+ * to null while it has not; the connection state is refreshed only once it has.
+ */
+export function useConnectMicrosoftStore() {
+  const queryClient = useQueryClient();
+  return useMutation<StorefrontConnection | null, Error, string>({
+    mutationFn: (attemptId) => syncApi.connectMicrosoftStore(attemptId),
+    onSuccess: (connection) =>
+      connection ? refreshConnectionState(queryClient, SyncStorefront.MICROSOFT_STORE) : undefined,
+  });
 }
 
 /**

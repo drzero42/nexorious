@@ -9,6 +9,7 @@ import type {
   StorefrontConnection,
   AmazonGamesLoginResponse,
   ItchIOLoginResponse,
+  MicrosoftStoreLoginResponse,
   ExternalGame,
 } from '@/types';
 
@@ -277,6 +278,45 @@ export async function startItchIOLogin(): Promise<ItchIOLoginResponse> {
 /** Finish an itch.io sign-in with the code itch.io showed after approving. */
 export function connectItchIO(attemptId: string, authCode: string): Promise<StorefrontConnection> {
   return connect(SyncStorefront.ITCH_IO, { attempt_id: attemptId, auth_code: authCode });
+}
+
+interface MicrosoftStoreLoginApiResponse {
+  attempt_id: string;
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+  interval: number;
+}
+
+/**
+ * Start a Microsoft Store sign-in: the code to enter at Microsoft, and the
+ * attempt id that carries the sign-in, sealed by the server.
+ */
+export async function startMicrosoftStoreLogin(): Promise<MicrosoftStoreLoginResponse> {
+  const response = await api.post<MicrosoftStoreLoginApiResponse>(
+    '/sync/microsoft-store/connection/login',
+  );
+  return {
+    attemptId: response.attempt_id,
+    userCode: response.user_code,
+    verificationUri: response.verification_uri,
+    expiresIn: response.expires_in,
+    interval: response.interval,
+  };
+}
+
+/**
+ * Ask whether the code of a Microsoft Store sign-in has been entered. Resolves
+ * to the connection once it has, and to null while it has not.
+ */
+export async function connectMicrosoftStore(
+  attemptId: string,
+): Promise<StorefrontConnection | null> {
+  const response = await api.put<ConnectionApiResponse | { pending: true }>(
+    `/sync/${SyncStorefront.MICROSOFT_STORE}/connection`,
+    { attempt_id: attemptId },
+  );
+  return 'pending' in response ? null : transformConnection(response);
 }
 
 // ============================================================================

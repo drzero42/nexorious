@@ -59,6 +59,8 @@ export {
   useConnectAmazonGames,
   useStartItchIOLogin,
   useConnectItchIO,
+  useStartMicrosoftStoreLogin,
+  useConnectMicrosoftStore,
   useDisconnect,
   useResetSyncData,
 } from './use-sync';

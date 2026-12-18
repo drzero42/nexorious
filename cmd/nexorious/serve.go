@@ -40,6 +40,7 @@ import (
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
+	microsoftstoresvc "github.com/drzero42/nexorious/internal/services/microsoftstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
 	"github.com/drzero42/nexorious/internal/storefront"
@@ -262,11 +263,12 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	}
 	steamClient := newSteamClient(cfg, db, steamsvc.Options{})
 	connections := storefront.NewConnections(db, encrypter, storefront.Clients{
-		Steam:  steamClient,
-		Epic:   epicClient,
-		Amazon: amazongamessvc.NewClient(),
-		GOG:    gogsvc.NewClient(),
-		ItchIO: itchiosvc.NewClient(),
+		Steam:          steamClient,
+		Epic:           epicClient,
+		Amazon:         amazongamessvc.NewClient(),
+		GOG:            gogsvc.NewClient(),
+		ItchIO:         itchiosvc.NewClient(),
+		MicrosoftStore: microsoftstoresvc.NewClient(),
 	})
 	dispatchSyncWorker := &tasks.DispatchSyncWorker{
 		DB:      db,
