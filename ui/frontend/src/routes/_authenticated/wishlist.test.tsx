@@ -91,6 +91,23 @@ describe('wishlist pagination (#1999)', () => {
     expect(requests.at(-1)?.get('wishlist')).toBe('true');
   });
 
+  it('shows the rest of the wishlist after moving to the next page', async () => {
+    serveWishlist(120);
+    const user = userEvent.setup();
+    const { rerender } = renderWishlist();
+    await screen.findByRole('link', { name: 'Wished Game 50' });
+
+    await user.click(screen.getAllByRole('link', { name: /next/i })[0]);
+    // Follow the URL change the page asked for, as the router would.
+    searchState.current = mockNavigate.mock.lastCall?.[0].search;
+    const Page = Route.options.component as React.ComponentType;
+    rerender(<Page />);
+
+    expect(await screen.findByRole('link', { name: 'Wished Game 51' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Wished Game 100' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wished Game 50' })).not.toBeInTheDocument();
+  });
+
   it('puts the chosen page and page size in the URL', async () => {
     serveWishlist(120);
     const user = userEvent.setup();
@@ -130,5 +147,9 @@ describe('wishlist pagination (#1999)', () => {
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith({ to: '/wishlist', search: {}, replace: true }),
     );
+    // The wishlist still holds 30 games, so it must not claim to be empty or
+    // suggest changing filters while it heads back.
+    expect(screen.queryByText('Your wishlist is empty.')).not.toBeInTheDocument();
+    expect(screen.queryByText('No games found')).not.toBeInTheDocument();
   });
 });

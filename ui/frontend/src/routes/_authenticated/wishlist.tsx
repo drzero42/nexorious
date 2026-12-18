@@ -50,12 +50,15 @@ function WishlistPageContent() {
     [navigate, search],
   );
 
-  // Removing the last game on the last page leaves the URL past the end.
+  // Removing the last game on the last page leaves the URL past the end: the
+  // page is empty but the wishlist is not, so show it loading while heading
+  // back to the first page.
+  const pastLastPage = !!data && data.pages > 0 && currentPage > data.pages;
   useEffect(() => {
-    if (data && data.pages > 0 && currentPage > data.pages) {
+    if (pastLastPage) {
       updateParams({ page: undefined });
     }
-  }, [data, currentPage, updateParams]);
+  }, [pastLastPage, updateParams]);
 
   const handlePageChange = useCallback(
     (page: number) => updateParams({ page: page === 1 ? undefined : String(page) }),
@@ -71,7 +74,7 @@ function WishlistPageContent() {
     [updateParams],
   );
 
-  const pagination = (showPerPageSelector: boolean) =>
+  const renderPagination = ({ showPerPageSelector }: { showPerPageSelector: boolean }) =>
     data && (
       <GamesPagination
         page={currentPage}
@@ -92,7 +95,7 @@ function WishlistPageContent() {
         actions={<WishlistAddAction />}
       />
 
-      {!isLoading && games.length === 0 ? (
+      {!isLoading && !pastLastPage && games.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <p className="mb-2">{t('wishlist.empty')}</p>
           <p className="text-sm">
@@ -107,14 +110,14 @@ function WishlistPageContent() {
         </div>
       ) : (
         <>
-          {pagination(true)}
+          {renderPagination({ showPerPageSelector: true })}
           <GameGrid
             games={games}
-            isLoading={isLoading}
+            isLoading={isLoading || pastLastPage}
             gameReturn={{ to: '/wishlist', search, label: 'wishlist' }}
             hideWishlistBadge
           />
-          {pagination(false)}
+          {renderPagination({ showPerPageSelector: false })}
         </>
       )}
     </div>
