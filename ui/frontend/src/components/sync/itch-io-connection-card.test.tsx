@@ -34,6 +34,12 @@ describe('ItchIOConnectionCard', () => {
     stubConnect();
   });
 
+  it('says nothing about an unofficial connection: itch.io has an official API', () => {
+    render(<ItchIOConnectionCard {...cardProps()} />);
+
+    expect(screen.queryByText(/unofficial/i)).not.toBeInTheDocument();
+  });
+
   it('starts a sign-in, links to itch.io, and finishes with the pasted code', async () => {
     const user = userEvent.setup();
     const start = stubStart();

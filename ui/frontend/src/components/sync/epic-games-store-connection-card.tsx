@@ -21,6 +21,7 @@ import {
   HandoffControls,
   helpMarkup,
   UnavailableNotice,
+  UnofficialConnectionNote,
   useStorefrontConnection,
   type ConnectionCardProps,
 } from './connection';
@@ -126,6 +127,7 @@ export function EpicGamesStoreConnectionCard({ state, connected, account }: Conn
                 description={t('connection.reauthorize', { service })}
               />
             )}
+            {status === 'notConnected' && <UnofficialConnectionNote service={service} />}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isConnecting} />
 

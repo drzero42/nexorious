@@ -22,6 +22,16 @@ Open a storefront to connect it. For every store except Steam and itch.io, the [
 
 Once connected, the card shows your account on that storefront and a way to disconnect.
 
+### How connections work
+
+Steam and itch.io offer official APIs, and Nexorious uses them: you give it a Steam Web API key, or approve Nexorious on itch.io.
+
+**PlayStation Store**, **Epic Games Store**, **Amazon Games**, **GOG** and **Humble Bundle** offer no such API to apps like Nexorious. To read your library there, Nexorious signs in as you, with a session token or the store's own launcher sign-in. These connections are unofficial and not supported by the storefronts. Other library tools, such as Playnite and Heroic, widely use the same method. Whether to connect is your choice; each of these storefronts' cards says so before you sign in.
+
+### What a Steam connection stores
+
+A Steam connection stores your SteamID, your Steam display name and your Steam Web API key, encrypted. For each game you own on Steam, a sync stores its title, your hours played, your achievement counts (unlocked and total) and the platforms it supports. All of it stays on your own Nexorious server.
+
 ### What an itch.io sync brings in
 
 An itch.io sync brings in the games in your itch.io library: games you bought or were given, and games you claimed from a bundle or a free sale. Three things often surprise people:

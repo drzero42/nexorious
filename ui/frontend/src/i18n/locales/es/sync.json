@@ -248,6 +248,7 @@
     "reauthorize": "Vuelve a autorizar con {{service}} para seguir sincronizando tu biblioteca.",
     "noPlaytime": "<strong>Nota:</strong> {{service}} no proporciona datos de tiempo de juego.",
     "disabled": "La sincronización con {{service}} está desactivada en este servidor. Contacta con tu administrador para activarla.",
+    "unofficial": "Esta conexión no es oficial y {{service}} no la admite. Inicia sesión en tu nombre, igual que lo hacen otras herramientas de biblioteca como Playnite y Heroic. Tú decides si conectarte.",
     "signInIfPrompted": "Inicia sesión con tu cuenta de {{service}} si se te pide",
     "pasteAbove": "Pégalo en el campo de arriba",
     "connect": "Conectar {{service}}",

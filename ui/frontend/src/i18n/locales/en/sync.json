@@ -236,6 +236,7 @@
     "reauthorize": "Please re-authorize with {{service}} to continue syncing your library.",
     "noPlaytime": "<strong>Note:</strong> {{service}} does not provide playtime data.",
     "disabled": "{{service}} sync is disabled on this server. Contact your administrator to enable it.",
+    "unofficial": "This connection is unofficial and not supported by {{service}}. It signs in as you, the same way other library tools such as Playnite and Heroic do. Whether to connect is your choice.",
     "signInIfPrompted": "Sign in with your {{service}} account if prompted",
     "pasteAbove": "Paste it into the field above",
     "connect": "Connect {{service}}",

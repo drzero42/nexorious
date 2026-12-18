@@ -37,6 +37,12 @@ describe('SteamConnectionCard', () => {
 
       expect(screen.getByRole('button', { name: 'Verify & Connect' })).toBeInTheDocument();
     });
+
+    it('says nothing about an unofficial connection: Steam has an official API', () => {
+      render(<SteamConnectionCard {...cardProps()} />);
+
+      expect(screen.queryByText(/unofficial/i)).not.toBeInTheDocument();
+    });
   });
 
   describe('configured state', () => {
