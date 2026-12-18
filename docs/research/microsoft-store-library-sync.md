@@ -67,10 +67,71 @@ There is nothing to import for this. No Go module lists owned games, and no comm
 in the style of legendary or nile exists ([Q1](#q1-is-there-something-to-build-on)). The client
 would be written by hand, ported from an MIT-licensed C# implementation of about 600 lines.
 
-Recommendation: **run a short spike of this recipe on an account with modern purchases before
-designing the sync** ([What a spike must settle](#what-a-spike-must-settle)). Everything about
-the ownership call rests on other projects' code and one project's measurements, and two of
-those projects disagree about which client id works.
+Recommendation: **build the sync from this recipe.** The requests, the response structure and
+the rule for telling items apart are all in the source of projects that ship them, so none of it
+has to be discovered. What nobody here has seen is the recipe working on an account of ours, and
+how well the rule holds across many kinds of account
+([Not yet verified on a real account](#not-yet-verified-on-a-real-account)). The first is checked
+while building; the second only shows once people use it.
+
+## How the sync should work
+
+Decided 2026-12-18, from the findings below. Where a later section lists alternatives, these
+are the ones chosen.
+
+**Connecting**
+
+- The user connects with a short code: Nexorious shows a code and the address
+  `microsoft.com/link`, the user enters the code there in any browser, and the Connection is
+  made. Nothing is pasted back, and the Browser helper is not involved.
+- Nexorious signs in as xbox.com's own public client. Neither the maintainers nor a self-hoster
+  register an app with Microsoft.
+- The Connection stores a refresh token. Every Sync renews it and stores the new one.
+- When Microsoft refuses the refresh token, the Connection needs a new sign-in, and the user is
+  told so, as for any other Storefront. A Connection left unused for about 90 days is expected
+  to end this way, and Microsoft can end one sooner, for example when the user changes their
+  password **[doc]**.
+
+**What a Sync brings in**
+
+- **Only what the account owns.** The games come from Collections. A title the user has played
+  but does not own is not added. Adding those is a possible later change.
+- **A purchase** becomes a Copy that is owned.
+- **A Games with Gold grant** becomes a Copy held through a subscription, since it is playable
+  only while the subscription lasts.
+- **Left out:** subscriptions themselves, trials and demos, revoked or expired items, add-ons,
+  and anything that is not a game.
+- **No Game Pass titles** in the first version.
+- **Backward-compatible Xbox 360 purchases** are brought in if the three-source path in
+  [What is missing from Collections](#what-is-missing-from-collections) proves to work with the
+  same sign-in. Otherwise they are left out.
+- **An incomplete answer brings in nothing.** If the list of what the account owns cannot be read
+  to its end, the Sync fails. It never treats the games it did not see as no longer owned.
+
+**What each game carries**
+
+- **External id:** the Store's product id.
+- **Title:** from the Store's public catalog.
+- **Platforms:** PC (Windows) for a product with a Windows package, and an Xbox Platform for one
+  with a console package. A product with both gets both.
+- **Last played:** from play history, attached by product id, for games the account owns.
+- **Hours played:** none. Xbox does not provide them.
+
+**How it is built**
+
+- The client is written by hand in Nexorious. No Go module covers these calls, and the path needs
+  no request signing, which is what the one sign-in module offers
+  ([A Go module](#a-go-module)).
+- It talks to Microsoft directly. No hosted service sits between the user and Microsoft.
+
+**If Microsoft closes this path**
+
+- If signed requests become required, `df-mc/go-xsapi` provides them.
+- If the short-code sign-in is refused for xbox.com's client, two fallbacks exist: the Xbox
+  app's client, if it turns out to return the same list, and a Handoff of xbox.com's own
+  sign-in through the Browser helper. The second is expected to be worse: it needs the Browser
+  helper installed just to connect, and Microsoft documents a 24-hour lifetime for refresh tokens
+  issued to a web page **[doc]**, against 90 days here. Not tested against xbox.com.
 
 ## What the earlier spike got wrong
 
@@ -366,7 +427,10 @@ titles (ludarium's note above).
 - **A library that is only part of the picture.** A user whose Xbox games are mostly Game Pass or
   Xbox 360 purchases would connect and see little.
 
-## What a spike must settle
+## Not yet verified on a real account
+
+Nothing below blocks building the sync. Each is something to look at when a real account is
+first connected.
 
 On an account with modern purchases:
 
@@ -386,7 +450,11 @@ On an account with only Xbox 360-era purchases:
 
 ## Still open
 
-- Whether Game Pass titles should be synced at all, and from where (titlehub's flag covers only
+- Which Xbox Platform a console game gets when the account has never played it. The console
+  generation is known only from play history. The catalog may say more than was read here.
+- The Store link for a game. A product page address built from the product id is the obvious
+  candidate; no project read was checked for it.
+- Whether Game Pass titles should ever be synced, and from where (titlehub's flag covers only
   played titles).
 - Whether Xbox 360 purchases that are not backward-compatible can be found anywhere.
 - The market to query with. Implementations pass the user's country or a fixed `US`; whether the
