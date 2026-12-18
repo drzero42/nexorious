@@ -9,7 +9,7 @@ import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
 import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
 import type { GameReturn } from '@/lib/game-return';
-import { DEFAULT_PER_PAGE, parsePage, parsePerPage } from '@/lib/page-params';
+import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
 import {
   saveLibraryPrefs,
   loadLibraryPrefs,
@@ -179,12 +179,11 @@ function GamesPageContent() {
   const totalCount = data?.total ?? 0;
   const visibleCount = games.length;
 
-  // Reset to page 1 if the URL page exceeds available pages after data loads
-  useEffect(() => {
-    if (data && data.pages > 0 && currentPage > data.pages) {
-      updateParams({ page: undefined });
-    }
-  }, [data, currentPage, updateParams]);
+  const { pastLastPage, onPageChange, onPerPageChange } = useGamesListPageParams({
+    page: currentPage,
+    pages: data?.pages,
+    writeParams: updateParams,
+  });
 
   // Hook for fetching all IDs (disabled by default)
   const { refetch: fetchAllIds } = useUserGameIds(idsQueryParams, { enabled: false });
@@ -292,23 +291,18 @@ function GamesPageContent() {
 
   const handlePageChange = useCallback(
     (page: number) => {
-      updateParams({ page: page === 1 ? undefined : String(page) });
-      setSelectedIds(new Set());
-      setSelectionMode('manual');
+      onPageChange(page);
+      clearSelection();
     },
-    [updateParams],
+    [onPageChange, clearSelection],
   );
 
   const handlePerPageChange = useCallback(
     (perPage: number) => {
-      updateParams({
-        perPage: perPage === DEFAULT_PER_PAGE ? undefined : String(perPage),
-        page: undefined,
-      });
-      setSelectedIds(new Set());
-      setSelectionMode('manual');
+      onPerPageChange(perPage);
+      clearSelection();
     },
-    [updateParams],
+    [onPerPageChange, clearSelection],
   );
 
   const gameReturn: GameReturn = {
@@ -371,7 +365,7 @@ function GamesPageContent() {
       {viewMode === 'grid' ? (
         <GameGrid
           games={games}
-          isLoading={isLoading}
+          isLoading={isLoading || pastLastPage}
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
           gameReturn={gameReturn}
@@ -379,7 +373,7 @@ function GamesPageContent() {
       ) : (
         <GameList
           games={games}
-          isLoading={isLoading}
+          isLoading={isLoading || pastLastPage}
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
           gameReturn={gameReturn}
