@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.115.0 (2026-12-18)
+
+### Summary
+
+* 🎄 Just in time for Christmas: Nexorious can now sync your Microsoft Store (Xbox) library! Connect by entering a code at Microsoft, and your digital games come in, including Xbox 360 games you bought digitally and played on that account. Game Pass games and games on disc aren't brought in.
+* The library's bulk "Change status" and "Remove" work again. They used to fail without telling you; if they fail now, you'll see an error.
+* The wishlist has pages now, so you can reach every game on it, not just the first 25.
+* Store links now show up while you're reviewing a sync, not only after it finishes. An Epic game with no Store link gets a link that searches Epic's store for it instead.
+* You can now pick any of the 76 psprices deal regions on your profile page (only 27 were listed before), so regions such as Austria, Switzerland and Belgium are finally there. They're sorted by name.
+* Plus smaller fixes, dependency updates and some build hardening.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: credit IGDB and explain unofficial storefront connections by @drzero42 in https://github.com/drzero42/nexorious/pull/2013
+* feat: sync the Microsoft Store (Xbox) library by @drzero42 in https://github.com/drzero42/nexorious/pull/2036
+* feat: link Epic games with no Store link to a Store search by @drzero42 in https://github.com/drzero42/nexorious/pull/2040
+### Bug fixes
+* fix: paginate the wishlist so every wished-for game can be reached by @drzero42 in https://github.com/drzero42/nexorious/pull/2003
+* fix: offer every psprices deal region in the profile picker by @drzero42 in https://github.com/drzero42/nexorious/pull/2008
+* fix: look up store links as soon as a sync waits for review by @drzero42 in https://github.com/drzero42/nexorious/pull/2010
+* fix: keep the library from showing "No games found" past its last page by @drzero42 in https://github.com/drzero42/nexorious/pull/2014
+* fix: make the library's bulk status change and remove work by @drzero42 in https://github.com/drzero42/nexorious/pull/2021
+### Dependencies
+* fix(deps): update go non-major to v0.51.3 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2004
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.114.1...v0.115.0
+
 ## 0.114.1 (2026-12-17)
 
 ### Summary
