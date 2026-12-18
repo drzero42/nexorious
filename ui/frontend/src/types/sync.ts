@@ -113,6 +113,9 @@ export interface ExternalGame {
   failed_job_item_id: string | null;
   platforms: string[];
   store_url: string | null;
+  /** A search on the store for the title, sent only when store_url is null
+   * and the storefront offers one (Epic Games Store, #2009). */
+  store_search_url?: string;
   /** The entry's editions in id order, at least one (#1452). */
   editions: ExternalGameEdition[];
 }

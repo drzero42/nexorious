@@ -1523,6 +1523,51 @@ func TestListExternalGames_StoreURL(t *testing.T) {
 	}
 }
 
+func TestListExternalGames_StoreSearchURL(t *testing.T) {
+	// An Epic game with no store link gets a Store search link on its own
+	// title; one with a store link gets only its store_url, and so do both
+	// entries' editions (#2009).
+	truncateAllTables(t)
+	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
+	userID, token := loginNewUser(t, e, "list-store-search-url", false)
+
+	storeLink := "art-of-rally"
+	egtest.Insert(t, testDB, egtest.Game{ID: "eg-link", UserID: userID, Storefront: "epic-games-store", ExternalID: "rally", Title: "Art of Rally", StoreLink: &storeLink})
+	egtest.Insert(t, testDB, egtest.Game{ID: "eg-nolink", UserID: userID, Storefront: "epic-games-store", ExternalID: "tj", Title: "Tom & Jerry: Origins"})
+
+	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/epic-games-store/external-games", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	byID := make(map[string]map[string]any, len(resp))
+	for _, g := range resp {
+		byID[g["id"].(string)] = g
+	}
+	if got := byID["eg-nolink"]["store_search_url"]; got != "https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry%3A%20Origins" {
+		t.Errorf("eg-nolink store_search_url = %v, want the Epic search for its title", got)
+	}
+	if got := byID["eg-nolink"]["store_url"]; got != nil {
+		t.Errorf("eg-nolink store_url = %v, want nil", got)
+	}
+	if got := byID["eg-link"]["store_url"]; got != "https://store.epicgames.com/en-US/p/art-of-rally" {
+		t.Errorf("eg-link store_url = %v, want its product page", got)
+	}
+	if _, ok := byID["eg-link"]["store_search_url"]; ok {
+		t.Errorf("eg-link has store_search_url %v, want none", byID["eg-link"]["store_search_url"])
+	}
+	for _, id := range []string{"eg-link", "eg-nolink"} {
+		for _, ed := range byID[id]["editions"].([]any) {
+			if _, ok := ed.(map[string]any)["store_search_url"]; ok {
+				t.Errorf("%s edition has a store_search_url, want none", id)
+			}
+		}
+	}
+}
+
 // ─── TestMatchExternalGame ────────────────────────────────────────────────────
 
 func insertUserGameAndPlatform(t *testing.T, db *bun.DB, ugID, userID, gameIDInt, ugpID, externalGameID string) {

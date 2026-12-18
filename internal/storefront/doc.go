@@ -124,6 +124,9 @@
 // Store resolver signs in with the user's stored token; the others need no
 // sign-in. The resolvers themselves live in
 // internal/services/storelink.
+// An Epic Games Store game with no store link gets a Store search link
+// instead (Links): the store's search for the game's own title,
+// since Epic's product mapping covers only part of its catalog.
 //
 // The package imports the storefront service packages, storefrontadapter,
 // storelink, crypto and models; it imports neither internal/api,

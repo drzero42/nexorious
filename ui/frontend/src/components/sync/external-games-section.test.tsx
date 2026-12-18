@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/mocks/server';
@@ -432,6 +432,77 @@ describe('ExternalGamesSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Find Match' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText('All editions')).not.toBeInTheDocument();
+  });
+
+  // An Epic game with no Store link gets a Store search link (#2009).
+  it('links a Pending Review title to the store search, or to its store page when it has one', async () => {
+    server.use(
+      http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) =>
+        HttpResponse.json({
+          name: params.name,
+          display_name: 'Epic Games Store',
+          icon_url: null,
+        }),
+      ),
+      http.get(`${API_URL}/sync/epic-games-store/external-games`, () =>
+        HttpResponse.json([
+          game({
+            id: 'eg-search',
+            storefront: 'epic-games-store',
+            title: 'Tom & Jerry',
+            sync_status: 'needs_review',
+            store_search_url: 'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+          }),
+          game({
+            id: 'eg-page',
+            storefront: 'epic-games-store',
+            title: 'Art of Rally',
+            sync_status: 'needs_review',
+            store_url: 'https://store.epicgames.com/en-US/p/art-of-rally',
+          }),
+        ]),
+      ),
+    );
+    render(<ExternalGamesSection storefront={SyncStorefront.EPIC_GAMES_STORE} />);
+
+    const search = await screen.findByRole('link', {
+      name: 'Search Epic Games Store for Tom & Jerry',
+    });
+    expect(search).toHaveAttribute(
+      'href',
+      'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+    );
+    expect(search).toHaveAttribute('target', '_blank');
+    expect(search).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(search.querySelector('svg.lucide-search')).toBeInTheDocument();
+
+    const page = screen.getByRole('link', { name: 'Art of Rally' });
+    expect(page).toHaveAttribute('href', 'https://store.epicgames.com/en-US/p/art-of-rally');
+    expect(page.querySelector('svg.lucide-external-link')).toBeInTheDocument();
+    expect(page.querySelector('svg.lucide-search')).not.toBeInTheDocument();
+  });
+
+  // Until the storefront's name loads, the search link's label names no store.
+  it("labels a store search without the store's name while that name loads", async () => {
+    server.use(
+      http.get(`${API_URL}/platforms/storefronts/:name`, () => delay('infinite')),
+      http.get(`${API_URL}/sync/epic-games-store/external-games`, () =>
+        HttpResponse.json([
+          game({
+            id: 'eg-search',
+            storefront: 'epic-games-store',
+            title: 'Tom & Jerry',
+            sync_status: 'needs_review',
+            store_search_url: 'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+          }),
+        ]),
+      ),
+    );
+    render(<ExternalGamesSection storefront={SyncStorefront.EPIC_GAMES_STORE} />);
+
+    expect(
+      await screen.findByRole('link', { name: 'Search the store for Tom & Jerry' }),
+    ).toBeInTheDocument();
   });
 
   // A failed retry used to stop the spinner and say nothing (#1677).

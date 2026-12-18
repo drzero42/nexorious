@@ -539,6 +539,47 @@ func TestHandleGetUserGame_StoreURL(t *testing.T) {
 	}
 }
 
+// An Epic platform row whose external game has no store link gets a Store
+// search link on that game's own title, not the IGDB title (#2009).
+func TestHandleGetUserGame_StoreSearchURL(t *testing.T) {
+	truncateAllTables(t)
+	cfg := testCfg()
+	e := newTestEcho(t, testDB, cfg)
+	userID, token := loginNewUser(t, e, "store-search-url", false)
+	gameID := insertTestGame(t, testDB, "Vampire Survivors (IGDB)")
+	insertTestUserGame(t, testDB, "ug-ssurl-1", userID, int(gameID))
+
+	egID := "eg-ssurl-epic"
+	egtest.Insert(t, testDB, egtest.Game{ID: egID, UserID: userID, Storefront: "epic-games-store", ExternalID: "vs", Title: "Vampire Survivors"})
+	_, err := testDB.ExecContext(context.Background(),
+		`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, external_game_id)
+		 VALUES ('ugp-ssurl-1', 'ug-ssurl-1', 'pc-windows', 'epic-games-store', ?)`, egID)
+	if err != nil {
+		t.Fatalf("insert user_game_platform: %v", err)
+	}
+
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/ug-ssurl-1", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	platforms, ok := resp["platforms"].([]any)
+	if !ok || len(platforms) != 1 {
+		t.Fatalf("expected 1 platform, got: %v", resp["platforms"])
+	}
+	platform := platforms[0].(map[string]any)
+	if got, ok := platform["store_url"]; ok {
+		t.Errorf("store_url = %v, want none", got)
+	}
+	const want = "https://store.epicgames.com/en-US/browse?q=Vampire%20Survivors"
+	if got := platform["store_search_url"]; got != want {
+		t.Errorf("store_search_url = %v, want %q", got, want)
+	}
+}
+
 // TestHandleGetUserGame_TagsFlattened pins the API contract that GET
 // /api/user-games/:id serializes "tags" as a flat array of tag DTOs
 // ({id,name,color}), not as raw user_game_tags join rows. The detail page and

@@ -80,6 +80,8 @@ export interface UserGamePlatform {
   platform_details?: Platform;
   storefront_details?: Storefront;
   store_url?: string;
+  /** A search on the store, sent only when store_url is absent (#2009). */
+  store_search_url?: string;
   is_available: boolean;
   hours_played: number;
   achievements_unlocked?: number | null;

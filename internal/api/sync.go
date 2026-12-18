@@ -87,6 +87,9 @@ type externalGameResponse struct {
 	Platforms                  []string `bun:"-"                              json:"platforms"`
 	StoreLink                  *string  `bun:"store_link"                     json:"-"`
 	StoreURL                   *string  `bun:"-"                              json:"store_url"`
+	// StoreSearchURL is the Store search link, only when StoreURL is absent
+	// (#2009). Editions never get one: they share the title.
+	StoreSearchURL *string `bun:"-" json:"store_search_url,omitempty"`
 	// EditionsJSON is the entry's editions as the list query aggregates them;
 	// Editions is what the client gets, with store_url built (#1452).
 	EditionsJSON []byte                      `bun:"editions_json" json:"-"`
@@ -848,11 +851,7 @@ func (h *SyncHandler) HandleListExternalGames(c *echo.Context) error {
 		} else {
 			games[i].Platforms = []string{}
 		}
-		if games[i].StoreLink != nil {
-			if url, ok := storefront.StoreURL(games[i].Storefront, *games[i].StoreLink); ok {
-				games[i].StoreURL = &url
-			}
-		}
+		games[i].StoreURL, games[i].StoreSearchURL = storefront.Links(games[i].Storefront, games[i].StoreLink, games[i].Title)
 		if err := json.Unmarshal(games[i].EditionsJSON, &games[i].Editions); err != nil {
 			slog.ErrorContext(ctx, "sync: list external games: decode editions", logging.KeyErr, err, logging.KeyExternalGameID, games[i].ID, logging.Cat(logging.CategoryDB))
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to list external games")
