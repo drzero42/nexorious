@@ -97,10 +97,15 @@ export interface UserGamePlatformData {
 }
 
 export interface BulkUpdateData {
-  playStatus?: PlayStatus;
-  ownershipStatus?: OwnershipStatus;
-  personalRating?: number;
-  isLoved?: boolean;
+  playStatus: PlayStatus;
+}
+
+export interface BulkUpdateResult {
+  updated: number;
+}
+
+export interface BulkDeleteResult {
+  deleted: number;
 }
 
 // ============================================================================
@@ -261,8 +266,8 @@ export async function deleteUserGame(id: string): Promise<void> {
 /**
  * Remove all games from the authenticated user's library.
  */
-export async function clearLibrary(): Promise<{ deleted: number }> {
-  return api.delete<{ deleted: number }>('/user-games');
+export async function clearLibrary(): Promise<BulkDeleteResult> {
+  return api.delete<BulkDeleteResult>('/user-games');
 }
 
 /**
@@ -302,50 +307,25 @@ export async function importFromIGDB(igdbId: GameId): Promise<Game> {
 }
 
 /**
- * Bulk update multiple user games.
+ * Bulk update multiple user games. The API only takes a play status.
  */
 export async function bulkUpdateUserGames(
   ids: string[],
   updates: BulkUpdateData,
-): Promise<{ message: string; updatedCount: number; failedCount: number }> {
-  const requestBody = {
-    user_game_ids: ids,
-    play_status: updates.playStatus,
-    ownership_status: updates.ownershipStatus,
-    personal_rating: updates.personalRating,
-    is_loved: updates.isLoved,
-  };
-
-  const response = await api.put<{
-    message: string;
-    updated_count: number;
-    failed_count: number;
-  }>('/user-games/bulk-update', requestBody);
-
-  return {
-    message: response.message,
-    updatedCount: response.updated_count,
-    failedCount: response.failed_count,
-  };
+): Promise<BulkUpdateResult> {
+  return api.put<BulkUpdateResult>('/user-games/bulk-update', {
+    ids,
+    updates: { play_status: updates.playStatus },
+  });
 }
 
 /**
  * Bulk delete multiple user games.
  */
-export async function bulkDeleteUserGames(
-  ids: string[],
-): Promise<{ message: string; deletedCount: number; failedCount: number }> {
-  const response = await api.delete<{
-    message: string;
-    deleted_count: number;
-    failed_count: number;
-  }>('/user-games/bulk-delete', { body: JSON.stringify({ user_game_ids: ids }) });
-
-  return {
-    message: response.message,
-    deletedCount: response.deleted_count,
-    failedCount: response.failed_count,
-  };
+export async function bulkDeleteUserGames(ids: string[]): Promise<BulkDeleteResult> {
+  return api.delete<BulkDeleteResult>('/user-games/bulk-delete', {
+    body: JSON.stringify({ ids }),
+  });
 }
 
 /**
