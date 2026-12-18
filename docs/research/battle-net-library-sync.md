@@ -71,6 +71,9 @@ Open questions after the desk research, and where they stand after testing:
    last about a year. But the only use anyone has made of it is signing in to a game's own
    BGS (Battle.net's protobuf RPC) session. Nobody has used it to list licenses, and doing so
    would mean speaking BGS and evaluating Blizzard's catalog rules, with the highest ToS risk.
+   *A second use is untested: the website renewal above already turns an `ST` into a site
+   session at `oauth.battle.net/authorize?ST=...`, so a game ticket might do the same (see
+   [Still open](#still-open)).*
 
 Recommendation: if Battle.net sync is built, build it as a **cookie-paste Connection with
 SSO renewal and keep-alive**, modelled on game-vault. Use a small static title-id catalog
@@ -208,6 +211,13 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
   anything).
 - **Data quality**: whether `games-and-subs` lists a game that was added or bought but never
   launched, and how it compares with what the desktop client shows.
+- **Game ticket → site session.** Sign in through the `externalChallenge` login on the
+  throwaway account and copy the `ST` from the `localhost:0` URL. Have the probe call
+  `oauth.battle.net/authorize` for the `account-settings` client with that `ST` and no other
+  cookies, follow the redirects, and record whether `games-and-subs` answers 200. If it does,
+  repeat with the same ticket after an hour and after a day, to learn whether it can be used
+  more than once and how long it lasts. Run this only once the data check shows
+  `games-and-subs` is worth reading.
 - **Datacenter IPs**, and regions other than EU.
 
 ## How Nexorious signs in today (for comparison)
@@ -420,6 +430,15 @@ No Go module talks to the account website or to BGS for ownership.
 - **Unknowns.** Would a session signed in for one program return the whole account's
   licenses? Would the license IDs then need the PUB catalog rules to become games? How
   would a server fetch that catalog? None of this is checked.
+- **The ticket and the account website [inferred].** The renewal flow already hands an `ST`
+  ticket to `oauth.battle.net/authorize?ST=...` and gets a site session back (see
+  [Renewal works](#renewal-works-and-what-it-needs)). If that endpoint also accepts a game
+  ticket from the `externalChallenge` login, and accepts it more than once, a server could
+  mint a fresh site session for every sync. Setup would then be pasting a URL once, like
+  Epic, and the session's short lifetime would stop mattering. The ticket may be bound to
+  its program code or work only once. Even if it works, it fixes only the sign-in, not data
+  quality: the games still come from `games-and-subs`. Untested; see
+  [Still open](#still-open).
 - This route needs a BGS client in Go (TLS or WebSocket framing, protobuf, the
   service-hash dispatch) and sits squarely under the EULA's "unauthorized connection"
   clause (Q5) **[inferred]**.
