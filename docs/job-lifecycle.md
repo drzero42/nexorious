@@ -147,7 +147,7 @@ stateDiagram-v2
 | (new) | `pending` | Create with a dispatch | Duplicate check under an advisory lock; `dispatch_complete` written as `false`; dispatch River job inserted and recorded |
 | (new) | `processing` | Create with all items, when the creator inserts every item itself | Duplicate check under the lock; items and their River jobs inserted; dispatch marked done; completion evaluated |
 | `pending` | `processing` | The dispatch owner starts the dispatch | Refused when the Job is not active, when the caller is not the dispatch owner, or when the dispatch is already done. A dispatch that is run again finds the Job `processing` and continues |
-| `processing` | `processing` | The dispatch owner adds items, or marks the dispatch done | Items and their River jobs inserted; on "done": the owner's own writes, dispatch owner cleared, completion evaluated |
+| `processing` | `processing` | The dispatch owner adds items, or marks the dispatch done | Items and their River jobs inserted; on "done": the owner's own writes and the River jobs it queues that are not Job work, dispatch owner cleared, completion evaluated |
 | `processing` | `completed` | Completion (below). Never requested by a caller | Ending effects queued |
 | active | `failed` | Fail, by the dispatch owner or by recovery | The caller's own writes; open items cancelled; River jobs cancelled or signalled, except the calling River job itself; ending effects queued |
 | active | `cancelled` | Cancel, by the user | Open items cancelled; River jobs cancelled or signalled |
@@ -306,7 +306,7 @@ What is left is handled by the rule. River jobs queued by the older version are 
 | Export | With a dispatch. It has no items; its worker is its dispatch, and marking the dispatch done completes it | None | None | No | Export completed / failed notification |
 | Generic import (every import source except `nexorious`) | By the upload handler, with all items | User and source | Match, then finalize | Yes | Completed: import completed, or import failed when any item failed. Failed (by recovery only): import failed |
 | Nexorious import | By the upload handler, with all items | User and source | One | No | Completed: the notification as for the generic import, then, on the Job's first end only, apply the imported pools |
-| Sync | With a dispatch, which adds items in batches while it reads the library | User and storefront | Match, then write | Yes | Completed: sync completed (or completed with errors), sync diff, store-link refresh. Failed: sync failed or auth expired. Awaiting review: needs-review notification, store-link refresh |
+| Sync | With a dispatch, which adds items in batches while it reads the library, and queues the store-link refresh when it marks the dispatch done | User and storefront | Match, then write | Yes | Completed: sync completed (or completed with errors), sync diff, store-link refresh. Failed: sync failed or auth expired. Awaiting review: needs-review notification, store-link refresh |
 
 A River job names the Job or item it works on in its args (`job_id` for a dispatch, `job_item_id` for an item). Recovery uses that to adopt River jobs it has no record of, looking only at the kind's own River kinds.
 

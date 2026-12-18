@@ -302,9 +302,12 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 
 	// Mark the dispatch done, recording the fetch (last_synced_at,
 	// last_fetched_at and the cleared credentials flag) as this sync's own
-	// write, with sync.recovered when this fetch ends an outage. The module
-	// then evaluates completion (an empty library completes here).
+	// write, with sync.recovered when this fetch ends an outage, and queue
+	// the store-link refresh: every game's row exists now, and games reach
+	// Pending Review while the rest are still matched. The module then
+	// evaluates completion (an empty library completes here).
 	return exitOrRetry(ctx, w.LC.MarkDispatched(ctx, p.JobID, rj.ID, joblifecycle.Dispatched{
+		Insert: []river.JobArgs{StoreLinkRefreshDispatchArgs{UserID: p.UserID, Storefront: p.Storefront}},
 		Own: func(ctx context.Context, tx bun.Tx) error {
 			endedOutage, err := storefront.RecordFetch(ctx, tx, p.UserID, p.Storefront, p.JobID, time.Now().UTC())
 			if err != nil || !endedOutage {

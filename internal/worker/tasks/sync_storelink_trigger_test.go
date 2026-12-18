@@ -9,6 +9,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/notify"
+	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 // TestSyncCompletion_EnqueuesStoreLinkRefresh verifies that a sync's completed
@@ -89,4 +90,24 @@ func storeLinkDispatchCount(t *testing.T, userID, storefront string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// A sync queues the store-link refresh as soon as it has read the library,
+// while its games are still being matched: games reach Pending Review during
+// the matching, and every game's row exists once the library is read (#2001).
+func TestSyncDispatched_EnqueuesStoreLinkRefresh(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID, jobID := seedBoundSync(t, "steam", nil)
+	fetched := []tasks.ExternalGameEntry{{ExternalID: "1", Title: "Batman", Platforms: []string{"pc-windows"}, OwnershipStatus: "owned"}}
+	w := &tasks.DispatchSyncWorker{DB: testDB, Adapter: adapterFactory(&fakeStorefrontAdapter{batches: [][]tasks.ExternalGameEntry{fetched}}), LC: newTestLC(t)}
+	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
+		t.Fatalf("job: want processing (its game still to match), got %q", got)
+	}
+	if n := storeLinkDispatchCount(t, userID, "steam"); n != 1 {
+		t.Fatalf("expected 1 store_link_refresh_dispatch river job, got %d", n)
+	}
 }
