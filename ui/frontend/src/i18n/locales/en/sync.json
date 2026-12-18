@@ -366,7 +366,7 @@
       "waiting": "Waiting for you to enter the code…",
       "expired": "The code expired before it was entered. Start a new sign-in.",
       "startNew": "Start a new sign-in",
-      "scope": "<strong>Note:</strong> Only games you own are synced. Game Pass games and Xbox 360 purchases are not included, and Xbox does not provide playtime data."
+      "scope": "<strong>Note:</strong> Only games you own digitally are synced. An Xbox 360 game you bought digitally is found only once you have played it on this account. Game Pass games and games on disc are not included, and Xbox does not provide playtime data."
     },
     "psn": {
       "tokenLength": "NPSSO token must be exactly 64 characters",

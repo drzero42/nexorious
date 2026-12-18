@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/cliclient"
 )
@@ -167,4 +168,22 @@ func ResolveExternalDecision(ctx context.Context, c *cliclient.Client, key, sf, 
 		}
 	}
 	return ExternalTarget{}, cands, nil
+}
+
+// WaitForMicrosoftStore finishes the Microsoft Store sign-in attemptID names,
+// asking every `every` until the user has entered the code. It ends with the
+// Connection, with the server's error (the code expired, or was refused), or
+// when ctx ends.
+func WaitForMicrosoftStore(ctx context.Context, c *cliclient.Client, key, attemptID string, every time.Duration) (cliclient.Connection, error) {
+	for {
+		conn, pending, err := c.ConnectMicrosoftStore(ctx, key, attemptID)
+		if err != nil || !pending {
+			return conn, err
+		}
+		select {
+		case <-ctx.Done():
+			return cliclient.Connection{}, ctx.Err()
+		case <-time.After(every):
+		}
+	}
 }

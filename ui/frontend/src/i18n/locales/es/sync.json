@@ -378,7 +378,7 @@
       "waiting": "Esperando a que introduzcas el código…",
       "expired": "El código caducó antes de introducirlo. Empieza de nuevo.",
       "startNew": "Empezar de nuevo",
-      "scope": "<strong>Nota:</strong> Solo se sincronizan los juegos que tienes en propiedad. No se incluyen los juegos de Game Pass ni las compras de Xbox 360, y Xbox no proporciona datos de tiempo de juego."
+      "scope": "<strong>Nota:</strong> Solo se sincronizan los juegos que tienes en propiedad en formato digital. Un juego de Xbox 360 comprado en digital solo se encuentra si ya has jugado con esta cuenta. No se incluyen los juegos de Game Pass ni los juegos en disco, y Xbox no proporciona datos de tiempo de juego."
     },
     "psn": {
       "tokenLength": "El token NPSSO debe tener exactamente 64 caracteres",

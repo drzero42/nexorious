@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/cliclient"
 )
@@ -149,4 +150,53 @@ func TestResolveExternalDecision(t *testing.T) {
 	if _, _, err := ResolveExternalDecision(t.Context(), c, "k", "steam", "nothing", false); !errors.Is(err, ErrNoExternalGame) {
 		t.Errorf("no match: err %v, want ErrNoExternalGame", err)
 	}
+}
+
+func TestWaitForMicrosoftStore(t *testing.T) {
+	serve := func(t *testing.T, answers ...func(http.ResponseWriter)) (*cliclient.Client, *int) {
+		t.Helper()
+		calls := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if r.Method != http.MethodPut || r.URL.Path != "/api/sync/microsoft-store/connection" || body["attempt_id"] != "att-1" {
+				t.Errorf("request = %s %s %v", r.Method, r.URL.Path, body)
+			}
+			if calls >= len(answers) {
+				t.Fatalf("unexpected try %d", calls+1)
+			}
+			answers[calls](w)
+			calls++
+		}))
+		t.Cleanup(srv.Close)
+		return cliclient.New(srv.URL), &calls
+	}
+	pending := func(w http.ResponseWriter) {
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(map[string]bool{"pending": true})
+	}
+
+	t.Run("asks again until the code is entered", func(t *testing.T) {
+		c, calls := serve(t, pending, pending, func(w http.ResponseWriter) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"connected": true, "account": "Player One"})
+		})
+		conn, err := WaitForMicrosoftStore(t.Context(), c, "k", "att-1", time.Millisecond)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !conn.Connected || conn.Account != "Player One" || *calls != 3 {
+			t.Errorf("conn = %+v after %d tries", conn, *calls)
+		}
+	})
+
+	t.Run("stops when the server refuses the attempt", func(t *testing.T) {
+		c, calls := serve(t, pending, func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]string{"message": "That code is no longer valid."})
+		})
+		_, err := WaitForMicrosoftStore(t.Context(), c, "k", "att-1", time.Millisecond)
+		if err == nil || *calls != 2 {
+			t.Fatalf("err = %v after %d tries, want the refusal after 2", err, *calls)
+		}
+	})
 }
