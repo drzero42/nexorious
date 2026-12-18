@@ -6,9 +6,16 @@ on:
     types: [published]
   pull_request:
     branches: [main]
+    # What the packages and the image are built from, beyond the binaries:
+    # the image applies the nile patch and ships the licence notices, and
+    # .dockerignore decides which files reach the build.
     paths:
       - 'deploy/packaging/**'
+      - 'deploy/docker/nile/**'
       - 'Dockerfile'
+      - '.dockerignore'
+      - 'LICENSE'
+      - 'THIRD-PARTY.md'
       - '.github/workflows/release-artifacts.yaml'
 
 permissions:
@@ -182,8 +189,11 @@ jobs:
             dist/nexorious*
             dist/nexctl*
 
+  # Each target smoke-tests the client and then the server package in one
+  # container. The client goes first: its test fails on the server's system
+  # user, which the server package creates.
   smoke-test:
-    name: Smoke ${{ matrix.bin }} ${{ matrix.target.pkg }} on ${{ matrix.target.image }} (${{ matrix.target.arch }})
+    name: Smoke ${{ matrix.target.pkg }} on ${{ matrix.target.image }} (${{ matrix.target.arch }})
     needs: build
     runs-on: ${{ matrix.target.runner }}
     container:
@@ -191,8 +201,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Server and client packages are smoke-tested on the same targets.
-        bin: [nexorious, nexctl]
         target:
           - {runner: ubuntu-latest,    image: 'mirror.gcr.io/library/debian:13', pkg: deb, arch: amd64}
           - {runner: ubuntu-latest,    image: 'mirror.gcr.io/rockylinux/rockylinux:10', pkg: rpm, arch: amd64}
@@ -223,29 +231,34 @@ jobs:
           name: dist
           path: dist
 
-      - name: Run smoke test
+      - name: Run smoke tests
         env:
-          BIN: ${{ matrix.bin }}
           PKG_TYPE: ${{ matrix.target.pkg }}
           ARCH: ${{ matrix.target.arch }}
         run: |
           set -euo pipefail
-          case "${PKG_TYPE}-${ARCH}" in
-            deb-amd64) PKG=$(ls dist/"${BIN}"_*_amd64.deb) ;;
-            deb-arm64) PKG=$(ls dist/"${BIN}"_*_arm64.deb) ;;
-            rpm-amd64) PKG=$(ls dist/"${BIN}"-*.x86_64.rpm) ;;
-            rpm-arm64) PKG=$(ls dist/"${BIN}"-*.aarch64.rpm) ;;
-          esac
-          case "$BIN" in
-            nexorious) SCRIPT=deploy/packaging/smoke-test.sh ;;
-            nexctl)    SCRIPT=deploy/packaging/smoke-test-nexctl.sh ;;
-          esac
-          bash "$SCRIPT" "$PKG_TYPE" "$PKG"
+          for BIN in nexctl nexorious; do
+            case "${PKG_TYPE}-${ARCH}" in
+              deb-amd64) PKG=$(ls dist/"${BIN}"_*_amd64.deb) ;;
+              deb-arm64) PKG=$(ls dist/"${BIN}"_*_arm64.deb) ;;
+              rpm-amd64) PKG=$(ls dist/"${BIN}"-*.x86_64.rpm) ;;
+              rpm-arm64) PKG=$(ls dist/"${BIN}"-*.aarch64.rpm) ;;
+            esac
+            case "$BIN" in
+              nexorious) SCRIPT=deploy/packaging/smoke-test.sh ;;
+              nexctl)    SCRIPT=deploy/packaging/smoke-test-nexctl.sh ;;
+            esac
+            echo "::group::Smoke $BIN"
+            bash "$SCRIPT" "$PKG_TYPE" "$PKG"
+            echo "::endgroup::"
+          done
 
+  # Builds the amd64 image and checks it runs as it should, on pull requests
+  # and before a release publishes the image (the `image` job needs it). It
+  # needs only the binaries, so it runs alongside the package smoke tests.
   image-check:
-    name: Container image (PR checks)
-    needs: smoke-test
-    if: github.event_name != 'release'
+    name: Container image checks
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -253,7 +266,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: >-
+            ${{ github.event_name == 'release'
+                && github.event.release.tag_name || github.sha }}
 
       - name: Download ci-binaries artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -282,22 +297,23 @@ jobs:
           target: runtime-ci
           platforms: linux/amd64
           load: true
-          tags: nexorious:pr-test
+          tags: nexorious:check
           push: false
 
       # Regression guard: actually execute the binary in the built image. The
       # binary arrives via an artifact round-trip that strips the +x bit; if the
       # Dockerfile fails to restore it (--chmod), this exits 126 instead of 0.
       - name: Verify the image binary executes
-        run: docker run --rm nexorious:pr-test version
+        run: docker run --rm nexorious:check version
 
       # The storefront CLIs are Python installed with --no-deps, so a dependency
       # a new legendary or nile release adds is missing until the image's apk
-      # list names it. Starting each one fails the PR instead of the first sync.
+      # list names it. Starting each one fails the PR or the release instead of
+      # the first sync.
       - name: Verify the storefront CLIs start in the image
         run: |
-          docker run --rm --entrypoint legendary nexorious:pr-test --version
-          docker run --rm --entrypoint nile nexorious:pr-test --version
+          docker run --rm --entrypoint legendary nexorious:check --version
+          docker run --rm --entrypoint nile nexorious:check --version
 
       # Each legendary run orphans a multiprocessing helper (#1724); only an
       # init as PID 1 reaps it. This runs the server under the image's real
@@ -332,7 +348,7 @@ jobs:
           docker run -d --name init-check-app --network init-check \
             -e DATABASE_URL='postgres://nexorious:nexorious@init-check-db:5432/nexorious?sslmode=disable' \
             -e DB_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
-            nexorious:pr-test serve --migrate
+            nexorious:check serve --migrate
           wait_for "the server" docker exec init-check-app wget -qO /dev/null http://127.0.0.1:8000/
           # River starts only once the app is ready, which needs the first admin.
           docker exec init-check-app wget -qO /dev/null --header 'Content-Type: application/json' \
@@ -363,7 +379,7 @@ jobs:
 
   image:
     name: Container image
-    needs: smoke-test
+    needs: [smoke-test, image-check]
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
