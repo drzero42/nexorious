@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -109,5 +110,19 @@ func TestSyncDispatched_EnqueuesStoreLinkRefresh(t *testing.T) {
 	}
 	if n := storeLinkDispatchCount(t, userID, "steam"); n != 1 {
 		t.Fatalf("expected 1 store_link_refresh_dispatch river job, got %d", n)
+	}
+}
+
+// Store-link lookups run on their own queue, so they neither wait behind a
+// sync's metadata fetches on the default queue nor take a worker from its
+// matching (#2001).
+func TestStoreLinkRefresh_RunsOnItsOwnQueue(t *testing.T) {
+	for name, opts := range map[string]river.InsertOpts{
+		"dispatch": tasks.StoreLinkRefreshDispatchArgs{}.InsertOpts(),
+		"item":     tasks.StoreLinkRefreshItemArgs{}.InsertOpts(),
+	} {
+		if opts.Queue != tasks.QueueStoreLinkRefresh {
+			t.Errorf("%s queue = %q, want %q", name, opts.Queue, tasks.QueueStoreLinkRefresh)
+		}
 	}
 }
