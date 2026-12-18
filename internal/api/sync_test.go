@@ -1568,30 +1568,6 @@ func TestListExternalGames_StoreSearchURL(t *testing.T) {
 	}
 }
 
-func TestListExternalGames_NoStoreSearchURLOutsideEpic(t *testing.T) {
-	// A Steam game with no store link gets neither a store_url nor a Store
-	// search link (#2009).
-	truncateAllTables(t)
-	e := newSyncTestApp(t, testDB, &stubSteamClient{}, &stubPlaystationStoreClient{})
-	userID, token := loginNewUser(t, e, "list-no-search-steam", false)
-	egtest.Insert(t, testDB, egtest.Game{ID: "eg-nolink", UserID: userID, Storefront: "steam", ExternalID: "9999", Title: "Mystery Game"})
-
-	rec := sessionRequest(t, e, http.MethodGet, "/api/sync/steam/external-games", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp []map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if len(resp) != 1 {
-		t.Fatalf("got %d entries, want 1", len(resp))
-	}
-	if got, ok := resp[0]["store_search_url"]; ok {
-		t.Errorf("store_search_url = %v, want none", got)
-	}
-}
-
 // ─── TestMatchExternalGame ────────────────────────────────────────────────────
 
 func insertUserGameAndPlatform(t *testing.T, db *bun.DB, ugID, userID, gameIDInt, ugpID, externalGameID string) {

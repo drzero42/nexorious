@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ExternalLink, Search } from 'lucide-react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 import { useRouterState } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,6 +38,7 @@ import {
 import { isOrphanActionRequired } from '@/api/sync';
 import { useEditionLabel } from '@/hooks/use-edition-label';
 import { useStorefront } from '@/hooks';
+import { StoreSearchLink } from '@/components/storefront-link';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ExternalGame, ExternalGameEdition, IGDBGameCandidate, SyncStorefront } from '@/types';
@@ -118,7 +119,6 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
   const { t } = useTranslation('common');
   // The storefront's name is only needed to label a search link.
   const { data: storefront } = useStorefront(game.store_search_url ? game.storefront : undefined);
-  const storefrontName = storefront?.display_name ?? game.storefront;
   const title = game.store_url ? (
     <a
       href={game.store_url}
@@ -130,19 +130,17 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
       <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden />
     </a>
   ) : game.store_search_url ? (
-    <a
+    <StoreSearchLink
       href={game.store_search_url}
-      target="_blank"
-      rel="noopener noreferrer"
+      label={
+        storefront
+          ? t('storeSearch', { storefront: storefront.display_name, title: game.title })
+          : t('storeSearchUnnamed', { title: game.title })
+      }
       className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
-      aria-label={t('storeSearch', {
-        storefront: storefrontName,
-        title: game.title,
-      })}
     >
       {game.title}
-      <Search className="h-3 w-3 text-muted-foreground" aria-hidden />
-    </a>
+    </StoreSearchLink>
   ) : (
     <>{game.title}</>
   );

@@ -8,6 +8,7 @@
   },
   "storeSearch": "Search {{storefront}} for {{title}}",
   "storeSearchThisGame": "Search {{storefront}} for this game",
+  "storeSearchUnnamed": "Search the store for {{title}}",
   "unknown": "Unknown",
   "hoursShort": "{{hours}}h",
   "playStatus": {
