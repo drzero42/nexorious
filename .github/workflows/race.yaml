@@ -43,13 +43,16 @@ jobs:
   race:
     name: Go Tests (-race)
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
+    # Read-only: this job runs the test suite and everything it imports. The
+    # `report` job below files the issue.
+    outputs:
+      kind: ${{ steps.classify.outputs.kind }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go and Postgres test dependencies
         uses: ./.github/actions/go-pg-setup
@@ -89,10 +92,22 @@ jobs:
             echo "kind=test" >> "$GITHUB_OUTPUT"
           fi
 
+  # Files the failure issue. Its own job, so the token that can write issues
+  # never reaches a job that runs repository or dependency code: this one
+  # checks nothing out.
+  report:
+    name: Report failure
+    needs: race
+    if: ${{ always() && needs.race.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+
+    steps:
       - name: Open or update a failure issue
-        if: failure()
         env:
-          FAILURE_KIND: ${{ steps.classify.outputs.kind }}
+          # Empty if the job died before its classify step ran.
+          FAILURE_KIND: ${{ needs.race.outputs.kind || 'setup' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -182,6 +197,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # cache: false: this job's builds go to the test build cache, so the
       # setup-go cache it would save for a new go.sum holds no compiled
