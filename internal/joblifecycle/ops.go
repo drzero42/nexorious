@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -262,6 +263,9 @@ type Dispatched struct {
 	TotalItems *int
 	FilePath   *string
 	Own        OwnWrite
+	// Insert are River jobs that are not Job work, queued in the same
+	// transaction (the store-link refresh once a sync has read the library).
+	Insert []river.JobArgs
 }
 
 // MarkDispatched marks the dispatch done for its owner, with the Job fields
@@ -295,6 +299,11 @@ func (m *Module) MarkDispatched(ctx context.Context, jobID string, riverJobID in
 		}
 		if d.Own != nil {
 			if err := d.Own(ctx, tx); err != nil {
+				return err
+			}
+		}
+		for _, args := range d.Insert {
+			if _, err := m.insertOne(ctx, tx, args); err != nil {
 				return err
 			}
 		}

@@ -90,19 +90,29 @@ func syncEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
 	case joblifecycle.OutcomeFailed:
 		return syncFailedEffects(ctx, db, e)
 	case joblifecycle.OutcomeAwaitingReview:
-		var n int
-		if err := db.NewRaw(
-			`SELECT count(*) FROM job_items WHERE job_id = ? AND status = ?`, e.Job.ID, models.JobItemStatusPendingReview,
-		).Scan(ctx, &n); err != nil {
-			return fmt.Errorf("count items in review: %w", err)
-		}
-		return emitAll(ctx, db, notify.EmitParams{
-			Type: notify.TypeSyncNeedsReview, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID,
-			Payload:  notify.SyncNeedsReviewPayload{Storefront: e.Job.Source, Count: n, JobID: e.Job.ID},
-			DedupKey: e.Job.ID + ":" + notify.TypeSyncNeedsReview,
-		})
+		return syncAwaitingReviewEffects(ctx, db, e)
 	}
 	return nil
+}
+
+// syncAwaitingReviewEffects sends sync.needs_review and queues the store-link
+// refresh for the storefront: the Pending Review list shows each game's store
+// link, and the sync completes only once the user has decided every game.
+func syncAwaitingReviewEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
+	var n int
+	if err := db.NewRaw(
+		`SELECT count(*) FROM job_items WHERE job_id = ? AND status = ?`, e.Job.ID, models.JobItemStatusPendingReview,
+	).Scan(ctx, &n); err != nil {
+		return fmt.Errorf("count items in review: %w", err)
+	}
+	if err := emitAll(ctx, db, notify.EmitParams{
+		Type: notify.TypeSyncNeedsReview, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID,
+		Payload:  notify.SyncNeedsReviewPayload{Storefront: e.Job.Source, Count: n, JobID: e.Job.ID},
+		DedupKey: e.Job.ID + ":" + notify.TypeSyncNeedsReview,
+	}); err != nil {
+		return err
+	}
+	return queueStoreLinkRefresh(ctx, e)
 }
 
 // syncCompletedEffects sends sync completed (or completed with errors) and the
@@ -137,9 +147,14 @@ func syncCompletedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect
 	if err := emitAll(ctx, db, events...); err != nil {
 		return err
 	}
-	// Scoped, incremental store-link enrichment for this storefront. Its
-	// dispatch creates its own Job; run again it finds nothing new to do.
-	if err := e.Insert(ctx, StoreLinkRefreshDispatchArgs{UserID: job.UserID, Storefront: job.Source}); err != nil {
+	return queueStoreLinkRefresh(ctx, e)
+}
+
+// queueStoreLinkRefresh queues the scoped, incremental store-link enrichment
+// for the sync's user and storefront. Its dispatch creates its own Job, skips
+// while an equivalent one is active, and run again finds nothing new to do.
+func queueStoreLinkRefresh(ctx context.Context, e joblifecycle.Effect) error {
+	if err := e.Insert(ctx, StoreLinkRefreshDispatchArgs{UserID: e.Job.UserID, Storefront: e.Job.Source}); err != nil {
 		return fmt.Errorf("queue store-link refresh: %w", err)
 	}
 	return nil

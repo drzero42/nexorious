@@ -503,8 +503,9 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 		Logger:  logging.RiverLogger(),
 		Workers: workers,
 		Queues: map[string]river.QueueConfig{
-			river.QueueDefault:         {MaxWorkers: cfg.WorkerCount},
-			tasks.QueueMetadataRefresh: {MaxWorkers: cfg.MetadataRefreshWorkers},
+			river.QueueDefault:          {MaxWorkers: cfg.WorkerCount},
+			tasks.QueueMetadataRefresh:  {MaxWorkers: cfg.MetadataRefreshWorkers},
+			tasks.QueueStoreLinkRefresh: {MaxWorkers: 1},
 		},
 		PeriodicJobs: scheduler.BuildPeriodicJobs(cfg),
 		Plugins: []rivertype.Plugin{
