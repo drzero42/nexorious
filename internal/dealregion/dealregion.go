@@ -1,6 +1,10 @@
 // Package dealregion holds the set of region codes supported by psprices.com
 // (ISO 3166-1 alpha-2, lowercase), used to validate the per-user deal_region
 // preference and build psprices deal-search deep links.
+//
+// The SPA's region picker (ui/frontend/src/lib/deal-regions.ts) offers exactly
+// these codes, each with an English dealRegions label; spa_test.go fails when
+// they differ.
 package dealregion
 
 // codes is the psprices region switcher set (scraped 2026-06-08).
