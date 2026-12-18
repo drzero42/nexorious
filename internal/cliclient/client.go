@@ -989,6 +989,41 @@ func (c *Client) StartSignIn(ctx context.Context, key, storefront string) (*Sign
 	return &out, nil
 }
 
+// MicrosoftStoreSignIn is a started Microsoft Store sign-in: the code the user
+// enters at VerificationURI, the attempt id to finish it with, and how often
+// (Interval, in seconds) and for how long (ExpiresIn, in seconds) to ask
+// whether they have.
+type MicrosoftStoreSignIn struct {
+	AttemptID       string `json:"attempt_id"`
+	UserCode        string `json:"user_code"`
+	VerificationURI string `json:"verification_uri"`
+	ExpiresIn       int    `json:"expires_in"`
+	Interval        int    `json:"interval"`
+}
+
+// StartMicrosoftStoreSignIn starts a Microsoft Store sign-in.
+func (c *Client) StartMicrosoftStoreSignIn(ctx context.Context, key string) (*MicrosoftStoreSignIn, error) {
+	var out MicrosoftStoreSignIn
+	if err := c.doBearer(ctx, http.MethodPost, "/api/sync/microsoft-store/connection/login", key, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ConnectMicrosoftStore finishes the sign-in attemptID names. Until the user
+// has entered the code the server answers that it is pending, and the
+// Connection is empty.
+func (c *Client) ConnectMicrosoftStore(ctx context.Context, key, attemptID string) (conn Connection, pending bool, err error) {
+	var out struct {
+		Connection
+		Pending bool `json:"pending"`
+	}
+	if err := c.doBearer(ctx, http.MethodPut, "/api/sync/microsoft-store/connection", key, map[string]string{"attempt_id": attemptID}, &out); err != nil {
+		return Connection{}, false, err
+	}
+	return out.Connection, out.Pending, nil
+}
+
 // DisconnectStorefront removes the connection credentials for a storefront.
 func (c *Client) DisconnectStorefront(ctx context.Context, key, storefront string) error {
 	return c.doBearer(ctx, http.MethodDelete, "/api/sync/"+url.PathEscape(storefront)+"/connection", key, nil, nil)

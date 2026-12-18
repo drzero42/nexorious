@@ -363,6 +363,23 @@
       "startNew": "Iniciar un nuevo inicio de sesión",
       "revokeNote": "Al desconectar, la conexión solo se elimina de Nexorious. Para retirar el acceso de Nexorious a tu cuenta de itch.io, usa la <anchor>página de claves de API <icon /></anchor> en itch.io."
     },
+    "microsoftStore": {
+      "startFailed": "No se pudo iniciar el inicio de sesión de Microsoft",
+      "connectDescription": "Conecta tu cuenta de Microsoft para sincronizar los juegos que tienes en Xbox y en Microsoft Store",
+      "signInInvalid": "Microsoft ya no acepta esta conexión",
+      "signInAgainDescription": "Puede que el inicio de sesión haya caducado o que tu contraseña haya cambiado. Vuelve a iniciar sesión en Microsoft para seguir sincronizando tus juegos.",
+      "signInAgain": "Volver a iniciar sesión en Microsoft",
+      "signIn": "Iniciar sesión con Microsoft",
+      "openLink": "<anchor>Abre la página de inicio de sesión de Microsoft <icon /></anchor>",
+      "enterCode": "Introduce allí este código:",
+      "copyCode": "Copiar código",
+      "codeCopied": "Código copiado",
+      "approve": "Inicia sesión con tu cuenta de Microsoft y aprueba",
+      "waiting": "Esperando a que introduzcas el código…",
+      "expired": "El código caducó antes de introducirlo. Empieza de nuevo.",
+      "startNew": "Empezar de nuevo",
+      "scope": "<strong>Nota:</strong> Solo se sincronizan los juegos que tienes en propiedad en formato digital. Un juego de Xbox 360 comprado en digital solo se encuentra si ya has jugado con esta cuenta. No se incluyen los juegos de Game Pass ni los juegos en disco, y Xbox no proporciona datos de tiempo de juego."
+    },
     "psn": {
       "tokenLength": "El token NPSSO debe tener exactamente 64 caracteres",
       "tokenFormat": "El token NPSSO solo puede contener caracteres alfanuméricos",
@@ -383,7 +400,7 @@
   "overview": {
     "pageTitle": "Sincronización | Nexorious",
     "heading": "Sincronización",
-    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games e itch.io con Nexorious.",
+    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io y Microsoft Store con Nexorious.",
     "syncStarted": "Sincronización de {{storefront}} iniciada correctamente",
     "syncFailed": "No se pudo iniciar la sincronización",
     "errorTitle": "Error",

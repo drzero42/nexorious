@@ -3,9 +3,11 @@
 Research for [#752](https://github.com/drzero42/nexorious/issues/752): how a headless Nexorious
 server could bring in the games a user owns on the Microsoft Store, on Xbox consoles and on
 Windows. Gathered 2026-12-18 from the source of the projects named below, Microsoft's
-documentation, and one issue thread. **Nothing here was tried against a signed-in account.** The
-only live check was asking Microsoft for a device code, which needs no account
-([Sign-in](#q2-sign-in)).
+documentation, and one issue thread. The research itself tried nothing against a signed-in
+account; its only live check was asking Microsoft for a device code, which needs no account
+([Sign-in](#q2-sign-in)). The sync was then built and run on two real accounts the same day, and
+what that showed is in [Measured on real accounts](#measured-on-real-accounts). Where that
+section and an older one disagree, it is the one to trust.
 
 This note replaces the spike notes that issue #752 and `docs/sync.md` carried until now. Those
 were written from a test against an account with no modern purchases, and several of their
@@ -20,6 +22,7 @@ Markers used below:
 - **[reported]**: stated by another project or a person, with no claim of measurement.
 - **[probed]**: checked here against Microsoft's servers, without signing in.
 - **[inferred]**: my conclusion, not stated in any source.
+- **[measured]**: seen here, with the sync signed in to a real account.
 
 Pinned commits:
 
@@ -102,20 +105,24 @@ are the ones chosen.
 - **Left out:** subscriptions themselves, trials and demos, revoked or expired items, add-ons,
   and anything that is not a game.
 - **No Game Pass titles** in the first version.
-- **Backward-compatible Xbox 360 purchases** are brought in if the three-source path in
-  [What is missing from Collections](#what-is-missing-from-collections) proves to work with the
-  same sign-in. Otherwise they are left out.
+- **Backward-compatible Xbox 360 purchases** are brought in, as Xbox 360 games that are owned:
+  found through play history and confirmed by xbox.com's own answer, with the same sign-in
+  ([Measured on real accounts](#measured-on-real-accounts)). Order history is not used.
+- **A game the account only played** (from a disc, for example) is not brought in.
 - **An incomplete answer brings in nothing.** If the list of what the account owns cannot be read
-  to its end, the Sync fails. It never treats the games it did not see as no longer owned.
+  to its end, or the Xbox 360 answers cannot be read, the Sync fails. It never treats the games it
+  did not see as no longer owned.
 
 **What each game carries**
 
 - **External id:** the Store's product id.
 - **Title:** from the Store's public catalog.
 - **Platforms:** PC (Windows) for a product with a Windows package, and an Xbox Platform for one
-  with a console package. A product with both gets both.
-- **Last played:** from play history, attached by product id, for games the account owns.
-- **Hours played:** none. Xbox does not provide them.
+  with a console package. A product with both gets both. The console generation comes from the
+  catalog. An Xbox 360 game gets Xbox 360 alone.
+- **Store link:** the product id, which gives the product's page.
+- **Hours played and last played:** none. Xbox does not provide hours, and Nexorious stores no
+  last-played time from any Storefront, so play history adds nothing to a game the account owns.
 
 **How it is built**
 
@@ -132,6 +139,59 @@ are the ones chosen.
   sign-in through the Browser helper. The second is expected to be worse: it needs the Browser
   helper installed just to connect, and Microsoft documents a 24-hour lifetime for refresh tokens
   issued to a web page **[doc]**, against 90 days here. Not tested against xbox.com.
+
+## Measured on real accounts
+
+Measured 2026-12-18 with the sync as built, on a new account made for the test and on one
+long-lived account with Xbox 360 history. All **[measured]**.
+
+**Sign-in and the list of owned games**
+
+- The device-code sign-in as xbox.com's client, the token chain without signing or a device
+  token, and the v7 Collections call with an `xuid` beneficiary work as described in
+  [Q2](#q2-sign-in) and [Q3](#q3-ownership).
+- A free game claimed in the Store arrives as an ordinary owned game.
+- Microsoft gives accounts games nobody asked for: both accounts held Candy Crush Saga. The sync
+  brings such a game in like any other. Leaving them out was considered and dropped: hiding
+  games a user does not care about is not this sync's job.
+- The long-lived account's Xbox 360 purchases were absent from Collections, as other projects
+  reported.
+
+**The catalog**
+
+- `Properties.XboxConsoleGenCompatible` names the console generations a product runs on
+  (`ConsoleGen8` Xbox One, `ConsoleGen9` Xbox Series), so the generation does not depend on play
+  history. A console package with no generation named was seen on an old phone-era game.
+- A standard edition can be a bundle with no packages of its own; its parts are in
+  `BundledSkus[].BigId`.
+- An id the catalog does not know gives `200` with no products, not an error.
+- Every backward-compatible Xbox 360 product looked at has a `Properties.PackageFamilyName`
+  starting `Xbox360BackwardCompatibil.`. The catalog lists both newer generations for it. Its
+  title can be a short form of the game's name.
+- `https://www.microsoft.com/store/productId/<id>` redirects to the product's page.
+
+**Xbox 360 purchases**
+
+- **Order history** (`purchase.mp.microsoft.com/v7.0/users/me/orders`, Store token) answered,
+  but held only the modern claim: purchases made on the Xbox 360's own marketplace are not in
+  it. It also carries payment details. The sync does not call it.
+- **Play history** (`titlehub.xboxlive.com/users/xuid(<xuid>)/titles/titlehistory/decoration/detail`,
+  Xbox token, `x-xbl-contract-version: 2`) lists each played title with `devices`. A
+  backward-compatible Xbox 360 title has `Xbox360`, `XboxOne` and `XboxSeries` there, whatever it
+  was played on, and Store product ids under `detail.availabilities[].ProductId`. A title with
+  `Xbox360` alone has no product id and cannot be checked.
+- **xbox.com's answer** (`emerald.xboxservices.com/xboxcomfd/productActions/<id>?locale=en-US`,
+  Store token, `x-ms-api-version: 1.0`) now refuses a request without an `MS-CV` header with
+  `400`; the project it was learned from sends none. With the header it answered for every
+  candidate. Reading it as owned when it offers `Install` and neither `BuyToOwn` nor
+  `NotSoldSeparately` gave the right answer for every candidate the account's owner could vouch
+  for: the digital purchases were owned, the games played from disc were not, a current game
+  the account has was owned and one it lacks was not.
+- **Not found this way:** a digital purchase never played on the account, and a purchase of a
+  game that is not backward compatible.
+
+**Not seen on either account:** a paid modern purchase, a Games with Gold item, a trial, an
+add-on labelled as a game, and a Collections list longer than one page.
 
 ## What the earlier spike got wrong
 
@@ -419,9 +479,12 @@ titles (ludarium's note above).
   documented for consumers, and we would sign in as xbox.com's client. GG.deals' own comment:
   "Microsoft can restrict this client's Collections access." This is the same footing as the GOG
   and Epic Games Store connections.
-- **No measurement of our own.** The ownership call, the classification rule and the
-  client-id claim all rest on other projects. The earlier spike shows how an empty `200` can be
-  misread.
+- **Little measurement of our own.** The sync has run on two accounts
+  ([Measured on real accounts](#measured-on-real-accounts)). The classification rule for Games
+  with Gold and trials still rests on other projects.
+- **xbox.com's own backend.** The Xbox 360 ownership answer comes from a service made for
+  xbox.com's pages, and it changed what it requires at least once in 2026. When it changes
+  again, a Sync for an account with Xbox 360 play history fails until the client is fixed.
 - **A young body of work.** The projects that do this are months old. None has an issue tracker
   with breakage reports, which says little either way.
 - **A library that is only part of the picture.** A user whose Xbox games are mostly Game Pass or
@@ -429,8 +492,10 @@ titles (ludarium's note above).
 
 ## Not yet verified on a real account
 
-Nothing below blocks building the sync. Each is something to look at when a real account is
-first connected.
+Written before the sync was run. Items 1, 6 and 7 are answered in
+[Measured on real accounts](#measured-on-real-accounts): yes; yes for product ids, while
+`devices` says what can run a title, not what it was played on; and yes for `productActions`,
+no for order history. Items 2 to 5 were not looked at.
 
 On an account with modern purchases:
 
@@ -450,12 +515,11 @@ On an account with only Xbox 360-era purchases:
 
 ## Still open
 
-- Which Xbox Platform a console game gets when the account has never played it. The console
-  generation is known only from play history. The catalog may say more than was read here.
-- The Store link for a game. A product page address built from the product id is the obvious
-  candidate; no project read was checked for it.
 - Whether Game Pass titles should ever be synced, and from where (titlehub's flag covers only
   played titles).
-- Whether Xbox 360 purchases that are not backward-compatible can be found anywhere.
+- Whether Xbox 360 purchases that are not backward-compatible, or were never played on the
+  account, can be found anywhere.
+- Whether games the account has only played should be offered to the user, for example as
+  physical Copies. Play history cannot tell a disc the user owns from a borrowed one.
 - The market to query with. Implementations pass the user's country or a fixed `US`; whether the
   list changes with it is not established.

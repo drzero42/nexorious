@@ -351,6 +351,23 @@
       "startNew": "Start a new sign-in",
       "revokeNote": "Disconnecting removes the connection from Nexorious only. To remove Nexorious's access to your itch.io account, use the <anchor>API keys page <icon /></anchor> on itch.io."
     },
+    "microsoftStore": {
+      "startFailed": "Could not start a Microsoft sign-in",
+      "connectDescription": "Connect your Microsoft account to sync the games you own on Xbox and the Microsoft Store",
+      "signInInvalid": "Microsoft no longer accepts this connection",
+      "signInAgainDescription": "The sign-in may have expired, or your password may have changed. Sign in to Microsoft again to continue syncing your games.",
+      "signInAgain": "Sign in to Microsoft again",
+      "signIn": "Sign in with Microsoft",
+      "openLink": "<anchor>Open Microsoft's sign-in page <icon /></anchor>",
+      "enterCode": "Enter this code there:",
+      "copyCode": "Copy code",
+      "codeCopied": "Code copied",
+      "approve": "Sign in with your Microsoft account and approve",
+      "waiting": "Waiting for you to enter the code…",
+      "expired": "The code expired before it was entered. Start a new sign-in.",
+      "startNew": "Start a new sign-in",
+      "scope": "<strong>Note:</strong> Only games you own digitally are synced. An Xbox 360 game you bought digitally is found only once you have played it on this account. Game Pass games and games on disc are not included, and Xbox does not provide playtime data."
+    },
     "psn": {
       "tokenLength": "NPSSO token must be exactly 64 characters",
       "tokenFormat": "NPSSO token must contain only alphanumeric characters",
@@ -371,7 +388,7 @@
   "overview": {
     "pageTitle": "Sync | Nexorious",
     "heading": "Sync",
-    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, and itch.io libraries with Nexorious.",
+    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io, and Microsoft Store libraries with Nexorious.",
     "syncStarted": "{{storefront}} sync started successfully",
     "syncFailed": "Failed to trigger sync",
     "errorTitle": "Error",

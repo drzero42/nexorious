@@ -31,6 +31,8 @@ type Connections struct {
 	amazonSignOuts       sync.WaitGroup   // device sign-outs still running after a disconnect
 
 	itchIOLoginClock func() time.Time // nil: time.Now
+
+	microsoftStoreLoginClock func() time.Time // nil: time.Now
 }
 
 // NewConnections returns the Connections backed by db, encrypting stored

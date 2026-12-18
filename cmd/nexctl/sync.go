@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -91,7 +93,11 @@ Flag reference by storefront:
   amazon-games       --redirect-url (and --attempt-id from an earlier run);
                      without --attempt-id it prints the Amazon sign-in address first
   itch-io            --auth-code (and --attempt-id from an earlier run);
-                     without --attempt-id it prints the itch.io address first`,
+                     without --attempt-id it prints the itch.io address first
+  microsoft-store    no flags: it prints a code to enter at microsoft.com/link
+                     and waits for you to enter it; off a terminal it prints
+                     the command that finishes the sign-in instead
+                     (--attempt-id)`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
@@ -102,6 +108,10 @@ Flag reference by storefront:
 			sf, err := clientops.ResolveStorefront(cmd.Context(), c, p.Key, args[0])
 			if err != nil {
 				return err
+			}
+
+			if sf == microsoftStore {
+				return connectMicrosoftStore(cmd, c, p.Key)
 			}
 
 			fields, ok := storefrontCreds[sf]
@@ -141,17 +151,7 @@ Flag reference by storefront:
 			if err != nil {
 				return fmt.Errorf("connect failed: %w", err)
 			}
-			// An older server answers a refused Steam sign-in with 200 and no
-			// connected field, so only connected: true means connected.
-			if !conn.Connected {
-				return errors.New("connect failed: the server did not report the storefront as connected")
-			}
-			if conn.Account != "" {
-				fmt.Fprintf(out, "connected %s as %s\n", sf, conn.Account)
-				return nil
-			}
-			fmt.Fprintf(out, "connected %s\n", sf)
-			return nil
+			return reportConnected(out, sf, conn)
 		},
 	}
 	f := cmd.Flags()
@@ -160,9 +160,81 @@ Flag reference by storefront:
 	f.String("npsso", "", "PSN npsso token (playstation-store only)")
 	f.String("auth-code", "", "Auth code (epic-games-store, gog, itch-io)")
 	f.String("session-cookie", "", "Session cookie (humble-bundle only)")
-	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games, itch-io)")
+	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games, itch-io, microsoft-store)")
 	f.String("redirect-url", "", "Address Amazon took you to after signing in (amazon-games only)")
 	return cmd
+}
+
+// reportConnected prints the outcome of a connect. An older server answers a
+// refused Steam sign-in with 200 and no connected field, so only connected:
+// true means connected.
+func reportConnected(out io.Writer, sf string, conn cliclient.Connection) error {
+	if !conn.Connected {
+		return errors.New("connect failed: the server did not report the storefront as connected")
+	}
+	if conn.Account != "" {
+		fmt.Fprintf(out, "connected %s as %s\n", sf, conn.Account)
+		return nil
+	}
+	fmt.Fprintf(out, "connected %s\n", sf)
+	return nil
+}
+
+const microsoftStore = "microsoft-store"
+
+// microsoftStorePoll turns the server's polling interval, in seconds, into
+// the wait between two tries.
+func microsoftStorePoll(seconds int) time.Duration {
+	if seconds <= 0 {
+		seconds = 5
+	}
+	return time.Duration(seconds) * time.Second
+}
+
+// connectMicrosoftStore signs in to the Microsoft Store: the user enters a
+// code on Microsoft's site, with nothing to bring back. On a terminal it
+// waits for them; off one it prints the command that finishes the sign-in,
+// which --attempt-id runs.
+func connectMicrosoftStore(cmd *cobra.Command, c *cliclient.Client, key string) error {
+	out := cmd.OutOrStdout()
+	attempt, _ := cmd.Flags().GetString("attempt-id") //nolint:errcheck // absent flag yields ""
+	if attempt != "" {
+		conn, pending, err := c.ConnectMicrosoftStore(cmd.Context(), key, attempt)
+		if err != nil {
+			return fmt.Errorf("connect failed: %w", err)
+		}
+		if pending {
+			return errors.New("connect failed: the code has not been entered yet; enter it, then run this again")
+		}
+		return reportConnected(out, microsoftStore, conn)
+	}
+	login, err := c.StartMicrosoftStoreSignIn(cmd.Context(), key)
+	if err != nil {
+		return fmt.Errorf("start Microsoft sign-in failed: %w", err)
+	}
+	minutes := login.ExpiresIn / 60
+	fmt.Fprintf(out, "Open %s and enter this code within %d minutes:\n\n  %s\n\n", login.VerificationURI, minutes, login.UserCode)
+	if !interactive(cmd) {
+		fmt.Fprintf(out, "Then run:\n  nexctl%s sync connect %s --attempt-id %s\n", profileFlag(cmd), microsoftStore, login.AttemptID)
+		return nil
+	}
+	fmt.Fprintln(out, "Waiting for you to enter the code...")
+	conn, err := clientops.WaitForMicrosoftStore(cmd.Context(), c, key, login.AttemptID, microsoftStorePoll(login.Interval))
+	if err != nil {
+		return fmt.Errorf("connect failed: %w", err)
+	}
+	return reportConnected(out, microsoftStore, conn)
+}
+
+// profileFlag is the --profile flag to repeat in a printed command. A
+// sign-in attempt is encrypted with the key of the server this profile
+// points at, so the command that finishes it must name the same profile.
+func profileFlag(cmd *cobra.Command) string {
+	name, _ := cmd.Flags().GetString("profile") //nolint:errcheck // absent flag yields ""
+	if name == "" {
+		return ""
+	}
+	return " --profile '" + strings.ReplaceAll(name, "'", `'\''`) + "'"
 }
 
 // startSignIn starts a two-step sign-in unless --attempt-id names one,
@@ -186,13 +258,7 @@ func startSignIn(cmd *cobra.Command, c *cliclient.Client, key, sf string, two tw
 	}
 	fmt.Fprintf(out, "Open this address, %s:\n\n  %s\n\n", two.afterOpen, login.LoginURL)
 	if !interactive(cmd) {
-		// The attempt is encrypted with the key of the server this profile
-		// points at, so the finish command must name the same profile.
-		profile := ""
-		if name, _ := cmd.Flags().GetString("profile"); name != "" { //nolint:errcheck // absent flag yields ""
-			profile = " --profile '" + strings.ReplaceAll(name, "'", `'\''`) + "'"
-		}
-		fmt.Fprintf(out, "Then, within 15 minutes, run:\n  nexctl%s sync connect %s --attempt-id %s --%s '%s'\n", profile, sf, login.AttemptID, two.finish, two.what)
+		fmt.Fprintf(out, "Then, within 15 minutes, run:\n  nexctl%s sync connect %s --attempt-id %s --%s '%s'\n", profileFlag(cmd), sf, login.AttemptID, two.finish, two.what)
 		return true, nil
 	}
 	return false, cmd.Flags().Set("attempt-id", login.AttemptID)

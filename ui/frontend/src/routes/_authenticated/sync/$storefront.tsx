@@ -24,6 +24,7 @@ import {
   HumbleConnectionCard,
   AmazonGamesConnectionCard,
   ItchIOConnectionCard,
+  MicrosoftStoreConnectionCard,
   ExternalGamesSection,
   ConnectionBadge,
   connectionState,
@@ -482,6 +483,9 @@ function SyncDetailPage() {
             <AmazonGamesConnectionCard {...cardProps} />
           )}
           {storefront === SyncStorefront.ITCH_IO && <ItchIOConnectionCard {...cardProps} />}
+          {storefront === SyncStorefront.MICROSOFT_STORE && (
+            <MicrosoftStoreConnectionCard {...cardProps} />
+          )}
         </CollapsibleContent>
       </Collapsible>
 

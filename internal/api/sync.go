@@ -186,6 +186,10 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/itch-io/connection", h.HandleItchIOConnect)
 	g.GET("/itch-io/connection", h.getConnection("itch-io"))
 	g.DELETE("/itch-io/connection", h.disconnect("itch-io"))
+	g.POST("/microsoft-store/connection/login", h.HandleMicrosoftStoreLoginStart)
+	g.PUT("/microsoft-store/connection", h.HandleMicrosoftStoreConnect)
+	g.GET("/microsoft-store/connection", h.getConnection("microsoft-store"))
+	g.DELETE("/microsoft-store/connection", h.disconnect("microsoft-store"))
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored", h.HandleSkipGames)
 	g.DELETE("/ignored", h.HandleUnskipGames)
@@ -736,6 +740,63 @@ func (h *SyncHandler) HandleItchIOConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist itch.io connection")
 	}
 	return c.JSON(http.StatusOK, connectedResponse(username))
+}
+
+// HandleMicrosoftStoreLoginStart is POST
+// /sync/microsoft-store/connection/login: it asks Microsoft for a sign-in
+// code and returns the code, the address to enter it at, the attempt id to
+// finish with, and how often and for how long to ask.
+func (h *SyncHandler) HandleMicrosoftStoreLoginStart(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	signIn, err := h.connections.StartMicrosoftStoreSignIn(c.Request().Context(), userID)
+	switch {
+	case errors.Is(err, storefront.ErrMicrosoftStoreSignInFailed):
+		slog.WarnContext(c.Request().Context(), "microsoft store: start sign-in failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.MicrosoftStoreUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "microsoft store: seal sign-in attempt failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryAuth))
+		return apierror.New(apierror.MicrosoftStoreStartBroken)
+	}
+	return c.JSON(http.StatusOK, map[string]any{
+		"attempt_id":       signIn.AttemptID,
+		"user_code":        signIn.UserCode,
+		"verification_uri": signIn.VerificationURI,
+		"expires_in":       int(signIn.ExpiresIn.Seconds()),
+		"interval":         int(signIn.Interval.Seconds()),
+	})
+}
+
+// HandleMicrosoftStoreConnect is PUT /sync/microsoft-store/connection: it
+// asks Microsoft whether the user has entered the code. It answers 202 while
+// they have not, and stores the sign-in and answers 200 once they have.
+func (h *SyncHandler) HandleMicrosoftStoreConnect(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var body struct {
+		AttemptID string `json:"attempt_id"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	}
+	gamertag, err := h.connections.ConnectMicrosoftStore(c.Request().Context(), userID, body.AttemptID)
+	switch {
+	case errors.Is(err, storefront.ErrMicrosoftStoreAttemptIDMissing):
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	case errors.Is(err, storefront.ErrMicrosoftStorePending):
+		return c.JSON(http.StatusAccepted, map[string]bool{"pending": true})
+	case errors.Is(err, storefront.ErrMicrosoftStoreAttemptUnusable):
+		return apierror.New(apierror.MicrosoftStoreAttemptUnusable)
+	case errors.Is(err, storefront.ErrMicrosoftStoreDeclined):
+		return apierror.New(apierror.MicrosoftStoreDeclined)
+	case errors.Is(err, storefront.ErrMicrosoftStoreNoXboxProfile):
+		return apierror.New(apierror.MicrosoftStoreNoXboxProfile)
+	case errors.Is(err, storefront.ErrMicrosoftStoreSignInFailed):
+		slog.WarnContext(c.Request().Context(), "microsoft store: sign-in failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.MicrosoftStoreUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "microsoft store: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "microsoft-store", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Microsoft Store connection")
+	}
+	return c.JSON(http.StatusOK, connectedResponse(gamertag))
 }
 
 func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {

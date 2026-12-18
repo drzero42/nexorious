@@ -25,6 +25,7 @@ export enum JobSource {
   HUMBLE_BUNDLE = 'humble-bundle',
   AMAZON_GAMES = 'amazon-games',
   ITCH_IO = 'itch-io',
+  MICROSOFT_STORE = 'microsoft-store',
   MANUAL = 'manual',
   VGLIST = 'vglist',
   NEXORIOUS = 'nexorious',

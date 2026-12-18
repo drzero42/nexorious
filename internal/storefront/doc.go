@@ -8,7 +8,8 @@
 //
 // The stored shapes:
 //
-//   - Steam, PlayStation Store, GOG, Humble Bundle and itch.io store a typed value
+//   - Steam, PlayStation Store, GOG, Humble Bundle, itch.io and the Microsoft
+//     Store store a typed value
 //     (SteamCredentials and friends). Connect stores it, and every reader
 //     decodes it, through that one type, so a field connect starts storing
 //     survives a sync's refresh. Unknown fields in older rows are ignored on
@@ -40,7 +41,8 @@
 // validates its input and returns typed errors, never HTTP ones (ConnectSteam,
 // ConnectPlayStationStore, ConnectGOG, ConnectHumbleBundle,
 // ConnectEpicGamesStore, Amazon's StartAmazonGamesSignIn then
-// ConnectAmazonGames, and itch.io's StartItchIOSignIn then ConnectItchIO).
+// ConnectAmazonGames, itch.io's StartItchIOSignIn then ConnectItchIO, and the
+// Microsoft Store's StartMicrosoftStoreSignIn then ConnectMicrosoftStore).
 // What is the same for every storefront is shared:
 // Status reports a Connection with its account's display name, decoded from
 // the stored sign-in, and Disconnect removes it. CredentialsFlagged gives the
@@ -71,6 +73,14 @@
 // refreshed, and disconnecting does not revoke it: every Nexorious connected
 // to the same itch.io account holds the same token (ADR 0017).
 //
+// The Microsoft Store's sign-in has the user enter a code at Microsoft, with
+// nothing to bring back: starting asks Microsoft for the code, the device
+// code that goes with it travels in the attempt id the same way, and
+// ConnectMicrosoftStore is called again and again, answering
+// ErrMicrosoftStorePending until the code is entered. Microsoft replaces the
+// refresh token on every use, so a sync stores the new one before it reads
+// the library.
+//
 // Below that, Connections stores and loads the stored sign-in. Store also
 // clears credentials_error, so a reconnect heals a sign-in a sync found
 // expired. Load hands back the sign-in decrypted.
@@ -93,8 +103,9 @@
 // lists them (Slugs). Through it, Connections.AdapterFactory builds a
 // storefront's library adapter from a stored Connection.
 // A missing, undecryptable or undecodable sign-in gives
-// storefrontadapter.ErrCredentials. A sign-in the sync refreshed (GOG's
-// refresh token, Epic's user.json, Amazon's user data) is saved only while the
+// storefrontadapter.ErrCredentials. A sign-in the sync refreshed (GOG's and
+// the Microsoft Store's refresh token, Epic's user.json, Amazon's user data)
+// is saved only while the
 // stored ciphertext is still the one the sync last read or wrote, in one
 // UPDATE, so a reconnect or disconnect during the sync wins. That UPDATE, and
 // the one that flags a credentials failure, compare a SHA-256 hash of the
@@ -107,8 +118,9 @@
 // product-page URL from one (StoreURL) and how to build the resolver the
 // store-link enrichment worker uses (Connections.StoreLinkResolverFactory).
 // Steam, PlayStation Store, Epic and GOG have both; StoreLinkStorefronts
-// lists them. itch.io has a URL but no resolver: its store link is the page
-// URL its sync stores, so the enrichment never selects it. The PlayStation
+// lists them. itch.io and the Microsoft Store have a URL but no resolver:
+// their store link is what their sync stores (itch.io's page URL, the Store's
+// product id), so the enrichment never selects them. The PlayStation
 // Store resolver signs in with the user's stored token; the others need no
 // sign-in. The resolvers themselves live in
 // internal/services/storelink.

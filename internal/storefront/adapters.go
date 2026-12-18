@@ -28,6 +28,7 @@ type Clients struct {
 	HumbleBundle     HumbleBundleClient
 	Amazon           AmazonGamesClient
 	ItchIO           ItchIOClient
+	MicrosoftStore   MicrosoftStoreClient
 }
 
 // AdapterFactory is the sync worker's adapter factory: it builds the
@@ -69,6 +70,7 @@ var definitions = []definition{
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
 	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
 	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}},
+	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}},
 }
 
 func lookup(storefront string) (definition, bool) {

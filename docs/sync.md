@@ -6,7 +6,7 @@ This document is the source of truth for how Nexorious syncs a user's game libra
 
 ## Overview
 
-Syncing imports a user's game library from an external storefront (Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, or itch.io) into Nexorious. The process fetches the library, matches each game to an entry in the IGDB game database, and creates or updates the user's Nexorious library accordingly.
+Syncing imports a user's game library from an external storefront (Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, itch.io, or the Microsoft Store) into Nexorious. The process fetches the library, matches each game to an entry in the IGDB game database, and creates or updates the user's Nexorious library accordingly.
 
 The sync pipeline is designed to be:
 
@@ -20,7 +20,7 @@ The sync pipeline is designed to be:
 
 | Term | Meaning |
 |---|---|
-| **Storefront** | An external game store: Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, or itch.io |
+| **Storefront** | An external game store: Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, itch.io, or the Microsoft Store (Xbox) |
 | **ExternalGame** | A game record fetched from a storefront; persisted across sync runs |
 | **ExternalGamePlatform** | A platform slug (e.g. `pc-windows`, `playstation-5`) that an ExternalGame is available on |
 | **Job** | A sync run for one user and one storefront; tracks overall progress and status |
@@ -361,6 +361,7 @@ All storefronts expose credential problems through a unified `credentials_error`
 | **Humble Bundle** | Decryption failure of `storefront_credentials`; a stored sign-in that is not an `ory_session_…` cookie (one stored before Humble's new site, a bare `_simpleauth_sess` value), refused without calling Humble; or Humble rejects the session: the library page or a purchase page answers with a redirect to the login page, or the library list answers `not_authenticated`. The session expires 90 days after sign-in and must be re-pasted |
 | **Amazon Games** | Decryption failure of `storefront_credentials`, or nile reports Amazon refused the refresh token (a 4xx on token refresh) or finds no signed-in user |
 | **itch.io** | Decryption failure of `storefront_credentials`, or any 403 from itch.io: a token the user revoked (`403 {"errors":["invalid key"]}`) and a missing scope both answer it |
+| **Microsoft Store** | Decryption failure of `storefront_credentials`, or Microsoft refuses the refresh token (a 400 or 401 from the token endpoint): it was unused for 90 days, the user changed their password, or they removed the access |
 
 When a credential error occurs mid-sync, the job is marked `failed` and all pending job_items are cancelled.
 
@@ -389,10 +390,11 @@ A single `external_games.store_link` column holds whatever a store needs to buil
 | `humble-bundle` | — (always null) | no link |
 | `amazon-games` | — (always null) | no link |
 | `itch-io` | the game's page URL, set by the sync | `{store_link}`, when it is an `https` address on `itch.io` or a subdomain |
+| `microsoft-store` | product id, set by the sync | `https://www.microsoft.com/store/productId/{store_link}`, when it is 12 letters and digits |
 
 ### Ownership: enrichment writes resolved links, itch.io's sync writes its own
 
-`store_link` is written by the enrichment worker, through the External game module (`externalgame.SetStoreLink`), for the storefronts it resolves. The one exception is itch.io: its page URL comes with the library and cannot be built from the game id, so the itch.io adapter passes it on the entry (`ExternalGameEntry.StoreLink`) and the sync upsert (Stage 1) stores it. The upsert never clears a link: an entry without one keeps the stored link, so a re-sync can never null a resolved link. itch.io has no resolver, so the enrichment never selects its rows, a forced run included. Sync's only contribution is capturing resolution *inputs*: the Epic adapter records its `namespace` into `external_games.source_metadata` (Epic's `productmapping` is keyed by namespace, which is not derivable from `external_id` alone). The other stores resolve from `external_id` directly.
+`store_link` is written by the enrichment worker, through the External game module (`externalgame.SetStoreLink`), for the storefronts it resolves. The exceptions are itch.io and the Microsoft Store. itch.io's page URL comes with the library and cannot be built from the game id, and the Microsoft Store's product id is its link, so each adapter passes it on the entry (`ExternalGameEntry.StoreLink`) and the sync upsert (Stage 1) stores it. The upsert never clears a link: an entry without one keeps the stored link, so a re-sync can never null a resolved link. Neither has a resolver, so the enrichment never selects their rows, a forced run included. Sync's only contribution is capturing resolution *inputs*: the Epic adapter records its `namespace` into `external_games.source_metadata` (Epic's `productmapping` is keyed by namespace, which is not derivable from `external_id` alone). The other stores resolve from `external_id` directly.
 
 ### Workers
 
@@ -517,6 +519,22 @@ All adapters implement the same interface. The differences below are the only pl
 - **Matching:** Title-based; many itch.io games are not in IGDB and can only be skipped
 - **Store link:** the game's page URL from the API (`https://<developer>.itch.io/<game>`), stored by the sync (see [Ownership](#ownership-enrichment-writes-resolved-links-itchios-sync-writes-its-own))
 
+### Microsoft Store (Xbox)
+
+Microsoft documents none of this for consumers. What it rests on, and what was measured on real accounts, is in [docs/research/microsoft-store-library-sync.md](research/microsoft-store-library-sync.md).
+
+- **Auth:** the OAuth device-code flow as xbox.com's own public client (`1f907974-e22b-4810-a9de-d9647380c97e`, no secret), scope `XboxLive.signin offline_access`. `POST /api/sync/microsoft-store/connection/login` asks `login.microsoftonline.com/consumers/oauth2/v2.0/devicecode` for a code and returns it with Microsoft's sign-in address, the polling interval and an `attempt_id`: the device code, the user id and an expiry 15 minutes out, encrypted with `DB_ENCRYPTION_KEY`, as for Amazon. The user enters the code at Microsoft. The client polls `PUT /api/sync/microsoft-store/connection` with the `attempt_id`, which answers `202 {"pending": true}` until the code is entered, then trades the device code for tokens, reads the gamertag, and stores the refresh token and gamertag encrypted. An account with no Xbox profile is refused
+- **Tokens:** every fetch refreshes first. Microsoft replaces the refresh token on each use, so the new one is stored before the library is read. A refresh token lasts 90 days unused. The access token is traded for an Xbox user token (`user.auth.xboxlive.com`), then for one XSTS token per relying party: `http://xboxlive.com` (the account's id and gamertag, and play history) and `http://mp.microsoft.com/` (the Store). No request is signed and no device token is used
+- **Disconnect:** `DELETE /api/sync/microsoft-store/connection` deletes the stored token and does not revoke it at Microsoft
+- **Library fetch:** `POST https://collections.mp.microsoft.com/v7.0/collections/query`, 100 a page, paged by `continuationToken` to the end before anything is stored; a list that cannot be read to its end fails the sync. Left out: subscriptions (product ids starting `CFQ7TTC0`), products that are not games, items that are not `Active`, and trials. An item with `licensingRequired: true` is a Games with Gold grant and is stored with ownership `subscription`; anything else is `owned`. Game Pass games are not in the list
+- **Xbox 360 purchases:** Collections does not list them. Play history (`titlehub.xboxlive.com`, `titlehistory/decoration/detail`) names the games played on an Xbox 360 that the Store carries, and xbox.com's own service (`emerald.xboxservices.com/xboxcomfd/productActions/{id}`, one request a game, with an `MS-CV` header) says of each whether the account owns it: it offers `Install` and neither `BuyToOwn` nor `NotSoldSeparately`. A game played from a disc is not owned and is left out; a purchase never played on the account is not found. Either service failing fails the sync, so a missing answer is never taken for games the account no longer has
+- **Titles and platforms:** the Store's public catalog, `GET https://displaycatalog.mp.microsoft.com/v7.0/products`, 20 products a request, market `US`, language `en-US`. Each catalog batch is a batch. Demos are left out, and so are add-ons Collections labels as games (by title: add-on, DLC, soundtrack, season pass and the like). A product the catalog does not know is left out and counted in a warning
+- **External ID:** the Store product id
+- **Platforms:** a Windows package or the Play Anywhere mark → `pc-windows`; `XboxConsoleGenCompatible` `ConsoleGen8` → `xbox-one`, `ConsoleGen9` → `xbox-series`; a console package with no generation named → `xbox-one`. A bundle with no packages of its own gets the platforms of the products in it. An Xbox 360 game (package family name starting `Xbox360BackwardCompatibil.`) gets `xbox-360` alone
+- **Playtime and achievements:** none
+- **Matching:** Title-based
+- **Store link:** the product id, stored by the sync, as for itch.io; there is no resolver
+
 ---
 
 ## User Interface
@@ -549,7 +567,7 @@ The storefront name and a connection status badge. The badge is one of: **Connec
 Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Sign-in error, Not connected or Unavailable on this server.
 
 Contains:
-- Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games, a pasted itch.io code)
+- Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games, a pasted itch.io code, a code to enter at Microsoft for the Microsoft Store)
 - Sync frequency setting (Manual / Hourly / Daily / Weekly)
 - Disconnect action
 
