@@ -38,6 +38,36 @@ func TestStoreURL(t *testing.T) {
 	}
 }
 
+// Only the Epic Games Store gets a Store search link, on its own search for
+// the external game's title, URL-encoded (#2009).
+func TestStoreSearchURL(t *testing.T) {
+	cases := []struct {
+		name       string
+		storefront string
+		title      string
+		wantURL    string
+		wantOK     bool
+	}{
+		{"epic", "epic-games-store", "Art of Rally", "https://store.epicgames.com/en-US/browse?q=Art%20of%20Rally", true},
+		{"epic special characters", "epic-games-store", "Tom & Jerry: 50% +1/2?", "https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry%3A%2050%25%20%2B1%2F2%3F", true},
+		{"epic empty title", "epic-games-store", "", "", false},
+		{"steam", "steam", "Portal", "", false},
+		{"gog", "gog", "Portal", "", false},
+		{"psn", "playstation-store", "Portal", "", false},
+		{"itch.io", "itch-io", "Portal", "", false},
+		{"unknown storefront", "itch", "Portal", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			gotURL, gotOK := StoreSearchURL(c.storefront, c.title)
+			if gotURL != c.wantURL || gotOK != c.wantOK {
+				t.Fatalf("StoreSearchURL(%q,%q) = (%q,%v), want (%q,%v)",
+					c.storefront, c.title, gotURL, gotOK, c.wantURL, c.wantOK)
+			}
+		})
+	}
+}
+
 // The storefronts whose store links the enrichment worker resolves, and so
 // selects on. itch.io's links come from its sync and are never resolved.
 func TestStoreLinkStorefronts(t *testing.T) {

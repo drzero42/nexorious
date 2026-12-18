@@ -501,7 +501,12 @@ export function GameDetailPage() {
                   {p.platform_details?.display_name || p.platform || t('unknown', { ns: 'common' })}
                 </span>
                 {p.storefront_details && (
-                  <StorefrontLabel storefront={p.storefront_details} storeUrl={p.store_url} />
+                  <StorefrontLabel
+                    storefront={p.storefront_details}
+                    storeUrl={p.store_url}
+                    storeSearchUrl={p.store_search_url}
+                    title={game.game.title}
+                  />
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">

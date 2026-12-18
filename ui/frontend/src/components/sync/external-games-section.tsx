@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink, Search } from 'lucide-react';
 import { useRouterState } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,6 +37,7 @@ import {
 } from '@/hooks/use-sync';
 import { isOrphanActionRequired } from '@/api/sync';
 import { useEditionLabel } from '@/hooks/use-edition-label';
+import { useStorefront } from '@/hooks';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ExternalGame, ExternalGameEdition, IGDBGameCandidate, SyncStorefront } from '@/types';
@@ -109,10 +110,15 @@ function OrphanQuestion({ req }: { req: MatchRequest }) {
 
 // GameTitle renders the storefront title, linking to the game's store page when
 // a store URL is available so users can disambiguate same-named titles (e.g. the
-// 1993 vs 2024 "Alone in the Dark"). Falls back to plain text otherwise. When
+// 1993 vs 2024 "Alone in the Dark"). Without one, an Epic game links to a search
+// of the store for its title (#2009); otherwise it is plain text. When
 // another entry has the same title, its platforms and the storefront's id of
 // its representative go under the title to tell the two apart.
 function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?: boolean }) {
+  const { t } = useTranslation('sync');
+  // The storefront's name is only needed to label a search link.
+  const { data: storefront } = useStorefront(game.store_search_url ? game.storefront : undefined);
+  const storefrontName = storefront?.display_name ?? game.storefront;
   const title = game.store_url ? (
     <a
       href={game.store_url}
@@ -122,6 +128,21 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
     >
       {game.title}
       <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden />
+    </a>
+  ) : game.store_search_url ? (
+    <a
+      href={game.store_search_url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+      aria-label={t('storeSearch', {
+        ns: 'common',
+        storefront: storefrontName,
+        title: game.title,
+      })}
+    >
+      {game.title}
+      <Search className="h-3 w-3 text-muted-foreground" aria-hidden />
     </a>
   ) : (
     <>{game.title}</>

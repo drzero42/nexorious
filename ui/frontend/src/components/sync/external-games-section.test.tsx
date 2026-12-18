@@ -434,6 +434,54 @@ describe('ExternalGamesSection', () => {
     expect(within(dialog).queryByText('All editions')).not.toBeInTheDocument();
   });
 
+  // An Epic game with no Store link gets a Store search link (#2009).
+  it('links a Pending Review title to the store search, or to its store page when it has one', async () => {
+    server.use(
+      http.get(`${API_URL}/platforms/storefronts/:name`, ({ params }) =>
+        HttpResponse.json({
+          name: params.name,
+          display_name: 'Epic Games Store',
+          icon_url: null,
+        }),
+      ),
+      http.get(`${API_URL}/sync/epic-games-store/external-games`, () =>
+        HttpResponse.json([
+          game({
+            id: 'eg-search',
+            storefront: 'epic-games-store',
+            title: 'Tom & Jerry',
+            sync_status: 'needs_review',
+            store_search_url: 'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+          }),
+          game({
+            id: 'eg-page',
+            storefront: 'epic-games-store',
+            title: 'Art of Rally',
+            sync_status: 'needs_review',
+            store_url: 'https://store.epicgames.com/en-US/p/art-of-rally',
+          }),
+        ]),
+      ),
+    );
+    render(<ExternalGamesSection storefront={SyncStorefront.EPIC_GAMES_STORE} />);
+
+    const search = await screen.findByRole('link', {
+      name: 'Search Epic Games Store for Tom & Jerry',
+    });
+    expect(search).toHaveAttribute(
+      'href',
+      'https://store.epicgames.com/en-US/browse?q=Tom%20%26%20Jerry',
+    );
+    expect(search).toHaveAttribute('target', '_blank');
+    expect(search).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(search.querySelector('svg.lucide-search')).toBeInTheDocument();
+
+    const page = screen.getByRole('link', { name: 'Art of Rally' });
+    expect(page).toHaveAttribute('href', 'https://store.epicgames.com/en-US/p/art-of-rally');
+    expect(page.querySelector('svg.lucide-external-link')).toBeInTheDocument();
+    expect(page.querySelector('svg.lucide-search')).not.toBeInTheDocument();
+  });
+
   // A failed retry used to stop the spinner and say nothing (#1677).
   it('shows the translated error when retrying one failed game fails', async () => {
     let retried: string | undefined;

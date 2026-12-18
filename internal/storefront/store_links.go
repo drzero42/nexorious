@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	"github.com/drzero42/nexorious/internal/services/storelink"
@@ -20,6 +22,10 @@ type storeLinks struct {
 	// url builds the product-page URL from a non-empty store link, or
 	// returns "" for a link it does not accept.
 	url func(link string) string
+	// search builds a Store search link: the storefront's search page for a
+	// non-empty title. nil for a storefront that gets none; only the Epic
+	// Games Store has one, as its store links cover only part of its catalog.
+	search func(title string) string
 	// resolver builds the resolver for a user's store links; nil for a
 	// storefront whose sync sets them (itch.io), which the store-link
 	// enrichment never selects.
@@ -49,6 +55,19 @@ func StoreURL(storefront, storeLink string) (string, bool) {
 	}
 	u := def.storeLinks.url(storeLink)
 	return u, u != ""
+}
+
+// StoreSearchURL turns an External game's own title into a Store search
+// link: a search on the storefront for it, offered where the game has no Store
+// link. It returns false for an empty title and for a storefront that offers
+// none; only the Epic Games Store does. Like StoreURL, it is built when a
+// response is, never stored.
+func StoreSearchURL(storefront, title string) (string, bool) {
+	def, ok := lookup(storefront)
+	if !ok || def.storeLinks == nil || def.storeLinks.search == nil || title == "" {
+		return "", false
+	}
+	return def.storeLinks.search(title), true
 }
 
 // StoreLinkStorefronts returns the slugs of the storefronts whose store links
@@ -87,6 +106,12 @@ func playStationStoreURL(link string) string {
 
 func epicGamesStoreURL(link string) string {
 	return fmt.Sprintf("https://store.epicgames.com/en-US/p/%s", link)
+}
+
+// epicGamesStoreSearchURL encodes spaces as %20, as the store's own search
+// box does; QueryEscape has already escaped any literal plus.
+func epicGamesStoreSearchURL(title string) string {
+	return "https://store.epicgames.com/en-US/browse?q=" + strings.ReplaceAll(url.QueryEscape(title), "+", "%20")
 }
 
 func gogStoreURL(link string) string {

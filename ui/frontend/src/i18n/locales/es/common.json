@@ -6,6 +6,7 @@
     "light": "Claro",
     "dark": "Oscuro"
   },
+  "storeSearch": "Buscar {{title}} en {{storefront}}",
   "unknown": "Desconocido",
   "hoursShort": "{{hours}} h",
   "playStatus": {

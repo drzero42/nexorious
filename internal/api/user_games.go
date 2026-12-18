@@ -69,6 +69,9 @@ type userGamePlatformResponse struct {
 	PlatformDetails      *platformResponse     `json:"platform_details,omitempty"`
 	StorefrontDetails    *storefrontResponse   `json:"storefront_details,omitempty"`
 	StoreURL             *string               `json:"store_url,omitempty"`
+	// StoreSearchURL is the Store search link, only when StoreURL is absent
+	// (#2009).
+	StoreSearchURL *string `json:"store_search_url,omitempty"`
 }
 
 func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformResponse {
@@ -99,6 +102,11 @@ func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformRes
 	if ugp.ExternalGame != nil && ugp.ExternalGame.StoreLink != nil {
 		if url, ok := storefront.StoreURL(ugp.ExternalGame.Storefront, *ugp.ExternalGame.StoreLink); ok {
 			resp.StoreURL = &url
+		}
+	}
+	if ugp.ExternalGame != nil && resp.StoreURL == nil {
+		if url, ok := storefront.StoreSearchURL(ugp.ExternalGame.Storefront, ugp.ExternalGame.Title); ok {
+			resp.StoreSearchURL = &url
 		}
 	}
 	return resp
