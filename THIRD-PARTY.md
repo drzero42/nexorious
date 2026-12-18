@@ -8,10 +8,10 @@ The official container image ships two storefront command-line tools. Nexorious 
 
 | Tool | Used for | License | Version | Source |
 |------|----------|---------|---------|--------|
-| [legendary](https://github.com/derrod/legendary) | Epic Games Store sync | GPL-3.0 | 0.21.1 | [derrod/legendary](https://github.com/derrod/legendary) |
-| [nile](https://github.com/imLinguin/nile) | Amazon Games sync | GPL-3.0 | 1.2.0, modified | [imLinguin/nile](https://github.com/imLinguin/nile) and [our patch](deploy/docker/nile/library-status.patch) |
+| [legendary](https://github.com/derrod/legendary) | Epic Games Store sync | GPL-3.0-or-later | 0.21.1 | [derrod/legendary](https://github.com/derrod/legendary) |
+| [nile](https://github.com/imLinguin/nile) | Amazon Games sync | GPL-3.0-only | 1.2.0, modified | [imLinguin/nile](https://github.com/imLinguin/nile) and [our patch](deploy/docker/nile/library-status.patch) |
 
-The image carries one change to nile: `deploy/docker/nile/library-status.patch`, which makes nile stop on a library page that failed to load instead of accepting the library read so far as complete. The patch is licensed under GPL-3.0, like nile, not under Nexorious's MIT license. The complete source of the nile in the image is the upstream release tag named above with that patch applied, as the [Dockerfile](Dockerfile) does. The versions above are the ones the image pins in the Dockerfile.
+The image carries one change to nile: `deploy/docker/nile/library-status.patch`, which makes nile stop on a library page that failed to load instead of accepting the library read so far as complete. The patch is licensed under GPL-3.0, like nile, not under Nexorious's MIT license. The complete source of the nile in the image is the upstream release tag named above with that patch applied, as the [Dockerfile](Dockerfile) does. The versions above are the ones the image pins in the Dockerfile. In the image, this file, Nexorious's license and the nile patch are in `/usr/share/doc/nexorious/`, and each tool's license text is in its package's `dist-info/licenses/` directory under `/usr/lib/python3*/site-packages/`.
 
 ## Game data
 
