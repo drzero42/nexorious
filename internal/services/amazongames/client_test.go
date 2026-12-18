@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -634,7 +635,9 @@ func TestRunNile_DeadlineKillsTheProcessGroup(t *testing.T) {
 	marker := filepath.Join(dir, "child-alive")
 	script := filepath.Join(dir, "fake-nile")
 	// The child sleeps holding stdout/stderr, then would write a marker file.
-	body := "#!/bin/sh\n(sleep 5; touch '" + marker + "') &\nsleep 30\n"
+	// The test looks for the marker a second after the child would write it.
+	const childDelay = 2 * time.Second
+	body := fmt.Sprintf("#!/bin/sh\n(sleep %d; touch '%s') &\nsleep 30\n", int(childDelay.Seconds()), marker)
 	if err := os.WriteFile(script, []byte(body), 0o700); err != nil { //nolint:gosec // test script
 		t.Fatal(err)
 	}
@@ -648,7 +651,7 @@ func TestRunNile_DeadlineKillsTheProcessGroup(t *testing.T) {
 	if took := time.Since(start); took > nileWaitDelay+2*time.Second {
 		t.Errorf("runNile returned after %v, want within the deadline plus %v", took, nileWaitDelay)
 	}
-	time.Sleep(6 * time.Second)
+	time.Sleep(time.Until(start.Add(childDelay + time.Second)))
 	if _, statErr := os.Stat(marker); statErr == nil {
 		t.Error("nile's child outlived the deadline")
 	}

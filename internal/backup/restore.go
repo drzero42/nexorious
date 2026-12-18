@@ -48,12 +48,24 @@ var ErrBackgroundStillRunning = errors.New("background work did not stop in time
 // stopTimeout bounds how long a restore waits for River to stop.
 const stopTimeout = 30 * time.Second
 
-// Server-side limits on dropping the public schema. They are shorter than the
-// 60 s after which RunPsqlCommand gives up, because killing psql does not
-// cancel a DROP that waits for a lock: it could commit later, after the server
-// has gone back to normal.
-const dropPublicSQL = "SET lock_timeout = '20s'; SET statement_timeout = '45s'; " +
-	"DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"
+// Server-side limits on dropping the public schema. They are shorter than
+// psqlCommandTimeout, because killing psql does not cancel a DROP that waits
+// for a lock: it could commit later, after the server has gone back to normal.
+const (
+	dropLockTimeout      = 20 * time.Second
+	dropStatementTimeout = 45 * time.Second
+)
+
+// dropPublicSQL is the statement a restore drops the public schema with.
+var dropPublicSQL = dropSchemaSQL(dropLockTimeout, dropStatementTimeout)
+
+// dropSchemaSQL drops and recreates the public schema, giving up on the server
+// once it has waited lockTimeout for a lock or run for statementTimeout.
+func dropSchemaSQL(lockTimeout, statementTimeout time.Duration) string {
+	return fmt.Sprintf("SET lock_timeout = '%dms'; SET statement_timeout = '%dms'; "+
+		"DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;",
+		lockTimeout.Milliseconds(), statementTimeout.Milliseconds())
+}
 
 // terminateSQL ends every other session on the database, so nothing holds a
 // lock the drop needs.

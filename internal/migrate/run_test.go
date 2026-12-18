@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -255,15 +256,22 @@ func TestRunMigrations_CancelStopsStatementInFlight(t *testing.T) {
 	}
 }
 
-// A migration may run longer than the application's 10-second read timeout:
-// the run's connections have none (#1634).
+// A migration may run longer than the read timeout of the application's
+// database connections (pgdriver's default, 10 seconds): the run's connections
+// have none (#1634). Here every connection is given a one-second read timeout,
+// which the run has to turn off for its two-second migration.
 func TestRunMigrations_LongMigrationIsApplied(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs an 11-second migration")
+	u, err := url.Parse(setupTestContainer(t))
+	if err != nil {
+		t.Fatal(err)
 	}
-	db := setupTestDB(t)
-	set := setWith(t, map[string]string{synthA: "CREATE TABLE long_marker (id int);\nSELECT pg_sleep(11);"})
-	m := stateDetermined(t, db, testDSN, set)
+	q := u.Query()
+	q.Set("read_timeout", "1s")
+	u.RawQuery = q.Encode()
+	dsn := u.String()
+	db := makeBunDB(t, dsn)
+	set := setWith(t, map[string]string{synthA: "CREATE TABLE long_marker (id int);\nSELECT pg_sleep(2);"})
+	m := stateDetermined(t, db, dsn, set)
 
 	if err := m.RunMigrations(context.Background()); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
