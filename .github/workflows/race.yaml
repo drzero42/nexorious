@@ -7,27 +7,45 @@ name: Race Detector
 # `CI Gate` required check (see test.yaml) — a red run here pings via an
 # auto-opened issue rather than blocking a merge.
 #
-# Triggered on every push to main (attributes a race to the single squash
-# commit, caught within minutes) and on demand before a risky merge. It is also
-# the only post-merge Go test run: test.yaml runs the plain suite on PRs only.
+# Triggered on every push to main that changes a Go input (attributes a race
+# to the single squash commit, caught within minutes) and on demand before a
+# risky merge. It is also the only post-merge Go test run: test.yaml runs the
+# plain suite on PRs only. The paths below are test.yaml's Go area, less the
+# lint config: a merge outside them leaves everything the previous run tested
+# unchanged, and the build cache below still matches it.
 #
-# It also builds (without running) the plain test binaries and saves them as
-# the build cache PR Go Tests restore, since nothing else on main builds them.
+# Alongside, it builds (without running) the plain test binaries and saves
+# them as the build cache PR Go Tests restore, since nothing else on main
+# builds them.
 on:
   push:
     branches: [main]
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - "cmd/**"
+      - "internal/**"
+      - "ui/**"
+      - "!ui/frontend/**"
+      # SPA files Go tests read (see test.yaml's changes job).
+      - "ui/frontend/src/i18n/locales/en/**"
+      - ui/frontend/src/i18n/languages.ts
+      - ui/frontend/src/lib/deal-regions.ts
+      - ".github/actions/**"
+      - .github/workflows/race.yaml
   workflow_dispatch:
 
 permissions:
   contents: read
-  issues: write
-  # The Go test build cache step deletes the entries its new one replaces.
-  actions: write
 
 jobs:
   race:
     name: Go Tests (-race)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
 
     steps:
       - name: Checkout code
@@ -50,38 +68,6 @@ jobs:
           # race apart from an ordinary (e.g. flaky) test failure: both make
           # `go test` exit non-zero, but only a race prints "DATA RACE".
           go test -race -timeout 600s ./... 2>&1 | tee race-output.log
-
-      # PR Go Tests' build cache (.github/actions/go-test-build-cache): the
-      # plain suite doesn't run on main, and -race builds can't serve a plain
-      # build. So compile the plain test binaries without running them
-      # (-exec /bin/true, which also keeps go test from caching results), with
-      # the env PR Go Tests use. A failing race run doesn't stop this: the build
-      # still holds. Only on main, which PRs read caches from.
-      # continue-on-error: these steps feed a cache, and a failure here must
-      # not open a race-lane issue.
-      - name: Restore Go test build cache
-        id: test-build-cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.race.outcome != 'skipped' }}
-        continue-on-error: true
-        uses: ./.github/actions/go-test-build-cache
-        with:
-          mode: restore
-          seed: "false"
-
-      - name: Build plain test binaries
-        id: test-build
-        if: ${{ !cancelled() && steps.test-build-cache.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          GOCACHE: ${{ steps.test-build-cache.outputs.dir }}
-        run: go test -exec /bin/true ./...
-
-      - name: Save Go test build cache
-        if: ${{ !cancelled() && steps.test-build.outcome == 'success' }}
-        continue-on-error: true
-        uses: ./.github/actions/go-test-build-cache
-        with:
-          mode: save
 
       - name: Classify failure (data race vs. test failure vs. setup failure)
         id: classify
@@ -176,3 +162,49 @@ jobs:
                 labels: [label, 'tech-debt'],
               });
             }
+
+  # PR Go Tests' build cache (.github/actions/go-test-build-cache): the plain
+  # suite doesn't run on main, and -race builds can't serve a plain build. So
+  # compile the plain test binaries without running them (-exec /bin/true,
+  # which also keeps go test from caching results), with the env PR Go Tests
+  # use. Its own job, so the cache is saved without waiting for the race run
+  # and a failure here is never reported as a race-lane failure. Only on main,
+  # which PRs read caches from.
+  test-build-cache:
+    name: Go test build cache
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The save step deletes the entries its new one replaces.
+      actions: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # cache: false: this job's builds go to the test build cache, so the
+      # setup-go cache it would save for a new go.sum holds no compiled
+      # packages, and Go Lint and the seed below would restore that.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Restore Go test build cache
+        id: test-build-cache
+        uses: ./.github/actions/go-test-build-cache
+        with:
+          mode: restore
+          seed: "false"
+
+      - name: Build plain test binaries
+        env:
+          GOCACHE: ${{ steps.test-build-cache.outputs.dir }}
+        run: go test -exec /bin/true ./...
+
+      - name: Save Go test build cache
+        uses: ./.github/actions/go-test-build-cache
+        with:
+          mode: save
