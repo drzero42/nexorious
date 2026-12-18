@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.115.0 (2026-12-18)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: credit IGDB and explain unofficial storefront connections by @drzero42 in https://github.com/drzero42/nexorious/pull/2013
+* feat: sync the Microsoft Store (Xbox) library by @drzero42 in https://github.com/drzero42/nexorious/pull/2036
+* feat: link Epic games with no Store link to a Store search by @drzero42 in https://github.com/drzero42/nexorious/pull/2040
+### Bug fixes
+* fix: paginate the wishlist so every wished-for game can be reached by @drzero42 in https://github.com/drzero42/nexorious/pull/2003
+* fix: offer every psprices deal region in the profile picker by @drzero42 in https://github.com/drzero42/nexorious/pull/2008
+* fix: look up store links as soon as a sync waits for review by @drzero42 in https://github.com/drzero42/nexorious/pull/2010
+* fix: keep the library from showing "No games found" past its last page by @drzero42 in https://github.com/drzero42/nexorious/pull/2014
+* fix: make the library's bulk status change and remove work by @drzero42 in https://github.com/drzero42/nexorious/pull/2021
+### Dependencies
+* fix(deps): update go non-major to v0.51.3 by @cloudzero-renovate-operator[bot] in https://github.com/drzero42/nexorious/pull/2004
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.114.1...v0.115.0
+
 ## 0.114.1 (2026-12-17)
 
 ### Summary
