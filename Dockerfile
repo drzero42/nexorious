@@ -1,7 +1,7 @@
-# syntax=docker/dockerfile:1.29
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # ─── Stage 1: build the React SPA ────────────────────────────────────────────
-FROM docker.io/library/node:26-alpine AS frontend-build
+FROM docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-build
 WORKDIR /src
 COPY ui/frontend/package.json ui/frontend/package-lock.json ./ui/frontend/
 RUN cd ui/frontend && npm ci
@@ -11,7 +11,7 @@ RUN cd ui/frontend && npm run build && touch dist/.gitkeep
 # ─── Stage 1b: build the help served at /help/ (docs/embed.go) ───────────────
 # The site reads the guides in docs/, the SPA's logo and favicons and the
 # release manifest, and writes docs/dist/.
-FROM docker.io/library/node:26-alpine AS guides-build
+FROM docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS guides-build
 WORKDIR /src
 COPY site/package.json site/package-lock.json ./site/
 RUN cd site && npm ci
@@ -23,7 +23,7 @@ ENV ASTRO_TELEMETRY_DISABLED=1
 RUN cd site && npm run build:help
 
 # ─── Stage 2: build the Go binary ────────────────────────────────────────────
-FROM docker.io/library/golang:1.27-alpine AS go-build
+FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go-build
 WORKDIR /src
 RUN apk add --no-cache git ca-certificates
 COPY go.mod go.sum ./
@@ -73,7 +73,7 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # table in docs/admin/postgresql-versions.md and CI's PostgreSQL
 # version (the newest client) together; a dropped client goes in the release
 # notes, as servers of that version lose backups.
-FROM docker.io/library/alpine:3.25 AS runtime-base
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime-base
 # renovate: datasource=pypi depName=legendary-gl
 ARG LEGENDARY_VERSION=0.21.1
 # renovate: datasource=github-releases depName=imLinguin/nile extractVersion=^v(?<version>.*)$

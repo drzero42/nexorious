@@ -66,19 +66,18 @@ jobs:
           # earlier runs on main.
           cache: ${{ github.event_name != 'release' }}
 
+      # Built from the module at this version, which Go checks against its
+      # checksum database. A release tarball fetched with curl had nothing to
+      # check it against, and nfpm builds the packages.
       - name: Install nfpm
         env:
           # renovate: datasource=github-releases depName=goreleaser/nfpm
           NFPM_TOOL_VERSION: v2.49.2
         run: |
           set -euo pipefail
-          cd /tmp
-          curl -sSL \
-            "https://github.com/goreleaser/nfpm/releases/download/${NFPM_TOOL_VERSION}/nfpm_${NFPM_TOOL_VERSION#v}_Linux_x86_64.tar.gz" \
-            -o nfpm.tgz
-          tar xzf nfpm.tgz nfpm
-          sudo install -m0755 nfpm /usr/local/bin/nfpm
-          nfpm --version
+          GOBIN="$RUNNER_TEMP/bin" go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@${NFPM_TOOL_VERSION}"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/nfpm" --version
 
       - name: Compute versions
         id: versions

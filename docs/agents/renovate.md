@@ -6,6 +6,12 @@ Renovate is self-hosted (a few runs a day), not the Mend app, so `@renovatebot` 
 
 Non-major npm and Go updates arrive **pre-grouped** — one "npm non-major" PR (`package-lock.json`) and one "go non-major" PR (`go.sum` + `goVendorHash` in `flake.nix`), configured via `packageRules` in `.github/renovate.json`. These two group PRs touch disjoint files, so they do **not** conflict with each other — merge them independently. `flake.lock` updates come from Renovate's nix manager as their own weekly lockfile-maintenance PR (Monday morning), never bundled into an unrelated PR.
 
+The Dockerfile's images are pinned by digest, and their digest updates arrive as one "Dockerfile image digests" PR. A release ships the base image that PR pinned, so a patched Alpine reaches the container image only once it is merged.
+
+## Release-age hold
+
+Renovate proposes an npm, Go, PyPI, GitHub Actions or tag-pinned tool release only once it is 3 days old (`minimumReleaseAge` in `.github/renovate.json`); security updates skip the hold. A source that reports no release date must stay out of that rule: Renovate would hold its updates forever.
+
 ## Post-upgrade tasks
 
 Renovate runs three scripts as `postUpgradeTasks` (all are in the self-hosted `allowedCommands`; the runner needs `nix` and `curl`):

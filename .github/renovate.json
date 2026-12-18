@@ -16,6 +16,7 @@
     "npm": "^11"
   },
   "timezone": "Europe/Copenhagen",
+  "osvVulnerabilityAlerts": true,
   "nix": {
     "description": [
       "Opt in to the (beta) nix manager so flake.lock updates arrive as their own PRs instead of riding along in unrelated ones. Requires nix in the Renovate runner. Lockfile maintenance is enabled only for this manager, so npm/Go lockfiles are not refreshed by it."
@@ -64,6 +65,23 @@
       "matchDatasources": ["npm"],
       "minimumReleaseAge": "3 days",
       "internalChecksFilter": "strict"
+    },
+    {
+      "description": "The same 3-day hold for the other sources whose releases run in CI or ship in a release: Go modules, GitHub Actions and the tools pinned by tag or release (github-tags, github-releases), and PyPI (legendary). A digest pin does not help when the new digest is the hijacked one. Only sources that report a release date are listed: Renovate holds an update with no release date forever, which rules out images outside Docker Hub (ghcr.io, mirror.gcr.io). Security updates (osvVulnerabilityAlerts) skip the hold.",
+      "matchDatasources": ["go", "github-tags", "github-releases", "pypi"],
+      "minimumReleaseAge": "3 days",
+      "internalChecksFilter": "strict"
+    },
+    {
+      "description": "Pin the Dockerfile's images (the base images and the syntax frontend) by digest, so a build uses the image the PR's checks ran on and not whatever the tag points to that day. One PR for their digest updates: a patched base image ships only once that PR is merged.",
+      "matchManagers": ["dockerfile"],
+      "pinDigests": true
+    },
+    {
+      "description": "Group the Dockerfile's digest updates into a single PR.",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "groupName": "Dockerfile image digests"
     },
     {
       "description": "Group all non-major npm updates into a single PR (they share package-lock.json, so separate PRs conflict).",
