@@ -306,7 +306,7 @@ What is left is handled by the rule. River jobs queued by the older version are 
 | Export | With a dispatch. It has no items; its worker is its dispatch, and marking the dispatch done completes it | None | None | No | Export completed / failed notification |
 | Generic import (every import source except `nexorious`) | By the upload handler, with all items | User and source | Match, then finalize | Yes | Completed: import completed, or import failed when any item failed. Failed (by recovery only): import failed |
 | Nexorious import | By the upload handler, with all items | User and source | One | No | Completed: the notification as for the generic import, then, on the Job's first end only, apply the imported pools |
-| Sync | With a dispatch, which adds items in batches while it reads the library | User and storefront | Match, then write | Yes | Completed: sync completed (or completed with errors), sync diff, store-link refresh. Failed: sync failed or auth expired. Awaiting review: needs-review notification |
+| Sync | With a dispatch, which adds items in batches while it reads the library | User and storefront | Match, then write | Yes | Completed: sync completed (or completed with errors), sync diff, store-link refresh. Failed: sync failed or auth expired. Awaiting review: needs-review notification, store-link refresh |
 
 A River job names the Job or item it works on in its args (`job_id` for a dispatch, `job_item_id` for an item). Recovery uses that to adopt River jobs it has no record of, looking only at the kind's own River kinds.
 

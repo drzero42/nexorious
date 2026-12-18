@@ -50,13 +50,7 @@ func TestSyncCompletion_EnqueuesStoreLinkRefresh(t *testing.T) {
 		t.Fatalf("effects: %v", err)
 	}
 
-	var n int
-	if err := testDB.NewRaw(
-		`SELECT count(*) FROM river_job WHERE kind = 'store_link_refresh_dispatch' AND args->>'storefront' = 'steam' AND args->>'user_id' = ?`, userID,
-	).Scan(ctx, &n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
+	if n := storeLinkDispatchCount(t, userID, "steam"); n != 1 {
 		t.Fatalf("expected 1 store_link_refresh_dispatch river job, got %d", n)
 	}
 }
@@ -66,7 +60,6 @@ func TestSyncCompletion_EnqueuesStoreLinkRefresh(t *testing.T) {
 // completes once every game is decided (#2001).
 func TestSyncAwaitingReview_EnqueuesStoreLinkRefresh(t *testing.T) {
 	truncateAllTables(t)
-	ctx := context.Background()
 	lc := newTestLC(t)
 	userID, jobID, items := syncCompletionFixture(t, "playstation-store", true, 1, models.JobItemStatusPendingReview)
 	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
@@ -80,13 +73,20 @@ func TestSyncAwaitingReview_EnqueuesStoreLinkRefresh(t *testing.T) {
 		t.Fatalf("sync.needs_review events = %d, want 1", n)
 	}
 
-	var n int
-	if err := testDB.NewRaw(
-		`SELECT count(*) FROM river_job WHERE kind = 'store_link_refresh_dispatch' AND args->>'storefront' = 'playstation-store' AND args->>'user_id' = ?`, userID,
-	).Scan(ctx, &n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
+	if n := storeLinkDispatchCount(t, userID, "playstation-store"); n != 1 {
 		t.Fatalf("expected 1 store_link_refresh_dispatch river job, got %d", n)
 	}
+}
+
+// storeLinkDispatchCount is the number of store-link refresh dispatches queued
+// for the user and storefront.
+func storeLinkDispatchCount(t *testing.T, userID, storefront string) int {
+	t.Helper()
+	var n int
+	if err := testDB.NewRaw(
+		`SELECT count(*) FROM river_job WHERE kind = 'store_link_refresh_dispatch' AND args->>'storefront' = ? AND args->>'user_id' = ?`, storefront, userID,
+	).Scan(context.Background(), &n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
