@@ -33,8 +33,9 @@ func TestMain(m *testing.M) {
 
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	if _, err := testDB.ExecContext(context.Background(),
-		`TRUNCATE TABLE users, jobs, job_items, river_job, events RESTART IDENTITY CASCADE`); err != nil {
-		t.Fatalf("truncate: %v", err)
+	if err := testdb.Empty(context.Background(), testDB,
+		"users", "jobs", "job_items", "river_job", "events",
+	); err != nil {
+		t.Fatalf("empty tables: %v", err)
 	}
 }

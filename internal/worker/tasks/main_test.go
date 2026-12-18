@@ -50,17 +50,15 @@ func TestMain(m *testing.M) {
 // the convention in internal/api's truncateAllTables.
 func truncateAllTables(t *testing.T) {
 	t.Helper()
-	_, err := testDB.ExecContext(context.Background(), `
-		TRUNCATE TABLE
-			users, user_sessions, games, external_games, external_game_platforms,
-			tags, user_games, user_game_tags, user_game_platforms,
-			jobs, job_items, river_job, backup_config,
-			user_sync_configs, rate_limiter_tokens,
-			events, changes
-		RESTART IDENTITY CASCADE
-	`)
+	err := testdb.Empty(context.Background(), testDB,
+		"users", "user_sessions", "games", "external_games",
+		"external_game_platforms", "tags", "user_games", "user_game_tags",
+		"user_game_platforms", "jobs", "job_items", "river_job",
+		"backup_config", "user_sync_configs", "rate_limiter_tokens", "events",
+		"changes",
+	)
 	if err != nil {
-		t.Fatalf("truncateAllTables: %v", err)
+		t.Fatalf("empty tables: %v", err)
 	}
 }
 

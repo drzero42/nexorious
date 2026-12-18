@@ -24,8 +24,8 @@
 // test sends, through the QueryLog it returns.
 //
 // Only test code may import this package; its guard test fails otherwise.
-// Each package keeps its own truncateAllTables, because each truncates the
-// tables it writes.
+// Each package keeps its own truncateAllTables, because each empties the
+// tables it writes; it empties them with Empty.
 package testdb
 
 import (

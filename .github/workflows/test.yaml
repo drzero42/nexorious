@@ -157,7 +157,10 @@ jobs:
           # Tests use testcontainers to spin up their own PostgreSQL container.
           # Point testcontainers at the Docker daemon available on GitHub-hosted runners.
           DOCKER_HOST: unix:///var/run/docker.sock
-        run: go test -timeout 600s ./...
+        # -p 8: the packages mostly wait on their own PostgreSQL container, so
+        # twice the runner's 4 cores finishes sooner than go test's default of
+        # one package per core.
+        run: go test -p 8 -timeout 600s ./...
 
   go-lint:
     name: Go Lint
