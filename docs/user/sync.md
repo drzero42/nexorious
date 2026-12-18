@@ -30,7 +30,7 @@ Steam and itch.io offer official APIs, and Nexorious uses them: you give it a St
 
 ### What a Steam connection stores
 
-A Steam connection stores your SteamID, your Steam display name and your Steam Web API key, encrypted. For each game you own on Steam, a sync stores its title, your hours played, your achievement counts (unlocked and total) and the platforms it supports. All of it stays on your own Nexorious server.
+A Steam connection stores your SteamID, your Steam display name and your Steam Web API key, encrypted. For each game you own on Steam, a sync stores its title, your hours played, the platforms it supports and, once you have played it, your achievement counts (unlocked and total). All of it stays on your own Nexorious server.
 
 ### What an itch.io sync brings in
 

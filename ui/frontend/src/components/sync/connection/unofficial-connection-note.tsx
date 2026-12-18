@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 export function UnofficialConnectionNote({ service }: { service: string }) {
   const { t } = useTranslation('sync');
   return (
-    <Alert>
+    <Alert variant="info">
       <Info className="h-4 w-4" />
       <AlertDescription>{t('connection.unofficial', { service })}</AlertDescription>
     </Alert>
