@@ -380,6 +380,22 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
+      # The store from the last main run that built a new set of locked inputs:
+      # the toolchains, the npm packages and the Go modules, which otherwise
+      # take about a minute to fetch. A PR whose lockfiles differ restores the
+      # newest one and fetches only what changed. Only main saves, so a PR
+      # never writes a store main or another PR restores. Main restores only
+      # its exact key: on new lockfiles it starts empty, so the store it saves
+      # holds this set of inputs and one build, not every earlier one (each
+      # save is over 1 GiB). nix-cache-prune below deletes the ones it
+      # replaces.
+      - name: Restore the Nix store
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock', 'go.sum', 'ui/frontend/package-lock.json', 'site/package-lock.json') }}
+          restore-prefixes-first-match: ${{ github.ref != 'refs/heads/main' && format('nix-{0}-', runner.os) || '' }}
+          save: ${{ github.ref == 'refs/heads/main' }}
+
       # Verify only: nothing here pushes to the PR branch. Renovate updates
       # goVendorHash itself (postUpgradeTasks → nix/update-go-vendor-hash.sh);
       # for a hand-made go.mod/go.sum change, run that script and commit.
@@ -392,10 +408,39 @@ jobs:
           nix build .#nexorious .#nexctl 2>&1 | tee /tmp/nix-build.log
           BUILD_EXIT=${PIPESTATUS[0]}
           set -e
-          if [ "$BUILD_EXIT" -ne 0 ] && grep -q "hash mismatch" /tmp/nix-build.log; then
+          # With a restored store, a stale hash reuses the vendored modules
+          # cached under it, and go build fails on them instead of the fetch.
+          if [ "$BUILD_EXIT" -ne 0 ] && grep -qE "hash mismatch|inconsistent vendoring" /tmp/nix-build.log; then
             echo "::error file=flake.nix::goVendorHash is stale. Run ./nix/update-go-vendor-hash.sh and commit flake.nix."
           fi
           exit "$BUILD_EXIT"
+
+  # Deletes the Nix store caches older than the newest one main saved: each is
+  # over 1 GiB, against the repository's 10 GB for every cache. Its own job,
+  # so the token that can delete caches never reaches a job that runs
+  # repository or dependency code: this one checks nothing out. Not part of
+  # CI Gate: it only runs on main.
+  nix-cache-prune:
+    name: Prune Nix store caches
+    needs: nix-build
+    if: github.ref == 'refs/heads/main' && needs.nix-build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+
+    steps:
+      - name: Delete all but the newest Nix store cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREFIX: nix-${{ runner.os }}-
+        run: |
+          set -euo pipefail
+          gh cache list --key "$PREFIX" --ref refs/heads/main \
+            --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
+            while read -r id; do
+              gh cache delete "$id"
+            done
 
   # The Browser helper (extension/): type check, unit tests, and web-ext lint
   # on the Firefox build. web-ext lint rejects a Chrome manifest by design; a
