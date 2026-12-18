@@ -56,7 +56,10 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # last page is accepted and a partial library written as complete. The patch
 # moves that check ahead of reading the page (deploy/docker/nile/).
 #
-# Renovate bumps LEGENDARY_VERSION and NILE_VERSION. A nile bump also runs
+# Renovate bumps LEGENDARY_VERSION and NILE_VERSION, and both are installed
+# only if they match the sha256 pinned next to them. A legendary bump also
+# runs deploy/docker/legendary/update-sha256.sh, which rewrites
+# LEGENDARY_SHA256 (its wheel on PyPI). A nile bump also runs
 # deploy/docker/nile/update-sha256.sh, which rewrites NILE_SHA256 and the
 # install block in docs/admin/storefront-sync.md; a nile release the patch no longer
 # applies to fails the build, so check whether upstream fixed the bug.
@@ -76,6 +79,7 @@ RUN CGO_ENABLED=0 GOOS=linux \
 FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime-base
 # renovate: datasource=pypi depName=legendary-gl
 ARG LEGENDARY_VERSION=0.21.1
+ARG LEGENDARY_SHA256=e1beedfaaed45ab372b7af047c092723f62a69e65666d81ffe654c61fac09e9c
 # renovate: datasource=github-releases depName=imLinguin/nile extractVersion=^v(?<version>.*)$
 ARG NILE_VERSION=1.2.0
 ARG NILE_SHA256=a06dd595248f0b4bf8fccf2b14a534391c94b810f725b6bbeaca92bc3ac2673d
@@ -90,7 +94,9 @@ RUN apk add --no-cache \
       python3 py3-requests py3-filelock \
       py3-protobuf py3-pycryptodome py3-pycryptodomex py3-zstandard py3-json5 py3-platformdirs \
  && apk add --no-cache --virtual .pip-tmp py3-pip py3-setuptools patch \
- && pip install --no-cache-dir --break-system-packages --no-deps "legendary-gl==${LEGENDARY_VERSION}" \
+ && echo "legendary-gl==${LEGENDARY_VERSION} --hash=sha256:${LEGENDARY_SHA256}" > /tmp/legendary.txt \
+ && pip install --no-cache-dir --break-system-packages --no-deps --require-hashes -r /tmp/legendary.txt \
+ && rm /tmp/legendary.txt \
  && wget -qO /tmp/nile.tar.gz "https://github.com/imLinguin/nile/archive/refs/tags/v${NILE_VERSION}.tar.gz" \
  && echo "${NILE_SHA256}  /tmp/nile.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/nile.tar.gz -C /tmp \

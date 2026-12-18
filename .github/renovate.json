@@ -115,6 +115,15 @@
       }
     },
     {
+      "description": "Re-pin the legendary wheel on a legendary update: rewrite LEGENDARY_SHA256 in the Dockerfile, so the PR arrives with a buildable image in Renovate's own commit. Requires the self-hosted allowedCommands to permit this script and curl in the Renovate runner.",
+      "matchPackageNames": ["legendary-gl"],
+      "postUpgradeTasks": {
+        "commands": ["./deploy/docker/legendary/update-sha256.sh"],
+        "fileFilters": ["Dockerfile"],
+        "executionMode": "branch"
+      }
+    },
+    {
       "description": "Re-pin the nile source tarball on a nile update: rewrite NILE_SHA256 in the Dockerfile and the install block in docs/admin/storefront-sync.md, so the PR arrives with a buildable image in Renovate's own commit. Whether the release still takes deploy/docker/nile/library-status.patch shows in the image build. Requires the self-hosted allowedCommands to permit this script and curl in the Renovate runner.",
       "matchPackageNames": ["imLinguin/nile"],
       "postUpgradeTasks": {
