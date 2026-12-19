@@ -146,17 +146,3 @@ is written for someone who uses the helper: which browsers and Storefronts gain 
 anything they must do after the update; the PostgreSQL paragraph does not apply. It goes directly
 under the version heading in `extension/CHANGELOG.md` on the release pull request's branch, and
 in the pull request's description, which has no `<details>` section.
-
-One time only: the first time a PlayStation sign-in in Nexorious expires (about two months),
-reconnect it with a Handoff before signing in at Sony again. If Sony left the expired `npsso` in
-the browser, the helper hands it over and Nexorious refuses it (the known risk in #1913). Record in
-a comment on #1913 which happened, then remove this item; if the helper handed over the expired
-sign-in, also open an issue for it.
-
-One time only: once the first release with Android support is published, check that its
-addons.mozilla.org listing names Firefox for Android. If it does not, mark the version compatible
-with Firefox for Android in the Developer Hub, then remove this item.
-
-One time only: once the first release with the Nintendo eShop rule is published, add the Nintendo
-eShop to the Storefronts the description names on addons.mozilla.org and in the Chrome Web Store,
-then remove this item.
