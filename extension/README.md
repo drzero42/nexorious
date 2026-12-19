@@ -140,6 +140,13 @@ connects in Nexorious:
 | Amazon Games | [ ] | [ ] | [ ] |
 | Nintendo eShop | [ ] | [ ] | [ ] |
 
+Each release starts with a hand-written summary, drafted, approved and added the way Nexorious's
+is ([Cutting a release](../docs/agents/releasing.md#cutting-a-release), steps 4 to 7 and 9). It
+is written for someone who uses the helper: which browsers and Storefronts gain or change, and
+anything they must do after the update; the PostgreSQL paragraph does not apply. It goes directly
+under the version heading in `extension/CHANGELOG.md` on the release pull request's branch, and
+in the pull request's description, which has no `<details>` section.
+
 One time only: the first time a PlayStation sign-in in Nexorious expires (about two months),
 reconnect it with a Handoff before signing in at Sony again. If Sony left the expired `npsso` in
 the browser, the helper hands it over and Nexorious refuses it (the known risk in #1913). Record in
