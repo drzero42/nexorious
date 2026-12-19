@@ -405,7 +405,7 @@
   "overview": {
     "pageTitle": "Sync | Nexorious",
     "heading": "Sync",
-    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io, and Microsoft Store libraries with Nexorious.",
+    "description": "Sync your Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io, Microsoft Store, and Nintendo eShop libraries with Nexorious.",
     "syncStarted": "{{storefront}} sync started successfully",
     "syncFailed": "Failed to trigger sync",
     "errorTitle": "Error",

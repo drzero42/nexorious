@@ -25,7 +25,9 @@ const (
 	// a browser.
 	browserUserAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"
 
-	// shopID, language and nasLanguage are the portal's. English titles match
+	// shopID and language are the portal's shop and catalog language;
+	// nasLanguage is the same language in the Nintendo Account's own form
+	// ("en-US"), which the card list's titles follow. English titles match
 	// IGDB best.
 	shopID      = 3
 	language    = "en"

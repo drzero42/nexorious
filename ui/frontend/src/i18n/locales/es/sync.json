@@ -417,7 +417,7 @@
   "overview": {
     "pageTitle": "Sincronización | Nexorious",
     "heading": "Sincronización",
-    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io y Microsoft Store con Nexorious.",
+    "description": "Sincroniza tus bibliotecas de Steam, Epic Games, GOG, PlayStation, Humble Bundle, Amazon Games, itch.io, Microsoft Store y Nintendo eShop con Nexorious.",
     "syncStarted": "Sincronización de {{storefront}} iniciada correctamente",
     "syncFailed": "No se pudo iniciar la sincronización",
     "errorTitle": "Error",

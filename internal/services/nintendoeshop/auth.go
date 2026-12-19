@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -112,23 +111,4 @@ func (c *Client) ExchangeCode(ctx context.Context, code, verifier string) (strin
 		return "", errors.New("nintendo: exchange code: no session token in the answer")
 	}
 	return out.SessionToken, nil
-}
-
-// doJSON sends req and decodes a 2xx JSON answer into out. Any other status
-// is an error carrying the status, never the body, which may hold a token.
-func (c *Client) doJSON(req *http.Request, userAgent string, out any) (int, error) {
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "application/json")
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode/100 != 2 {
-		return resp.StatusCode, fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return resp.StatusCode, fmt.Errorf("decode answer: %w", err)
-	}
-	return resp.StatusCode, nil
 }
