@@ -61,6 +61,8 @@ export {
   useConnectItchIO,
   useStartMicrosoftStoreLogin,
   useConnectMicrosoftStore,
+  useStartNintendoEShopLogin,
+  useConnectNintendoEShop,
   useDisconnect,
   useResetSyncData,
 } from './use-sync';

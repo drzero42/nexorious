@@ -43,7 +43,7 @@ var storefrontCreds = map[string][]storefrontCredField{
 	"humble-bundle": {
 		{bodyKey: "session_cookie", flagName: "session-cookie", label: "Humble session cookie", secret: true},
 	},
-	// amazon-games and itch-io are two steps: without --attempt-id, connect
+	// amazon-games, itch-io and nintendo-eshop are two steps: without --attempt-id, connect
 	// first starts a sign-in (startSignIn) and fills it in.
 	"amazon-games": {
 		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
@@ -52,6 +52,10 @@ var storefrontCreds = map[string][]storefrontCredField{
 	"itch-io": {
 		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
 		{bodyKey: "auth_code", flagName: "auth-code", label: "Code itch.io showed you", secret: true},
+	},
+	"nintendo-eshop": {
+		{bodyKey: "attempt_id", flagName: "attempt-id", label: "Sign-in attempt id", secret: false},
+		{bodyKey: "link", flagName: "link", label: "Link of the \"Select this person\" button", secret: true},
 	},
 }
 
@@ -66,8 +70,9 @@ type twoStepSignIn struct {
 }
 
 var twoStepSignIns = map[string]twoStepSignIn{
-	"amazon-games": {name: "Amazon", finish: "redirect-url", what: "<address>", afterOpen: "sign in to Amazon, then copy the address of the page you land on"},
-	"itch-io":      {name: "itch.io", finish: "auth-code", what: "<code>", afterOpen: "approve Nexorious on itch.io, then copy the code it shows"},
+	"amazon-games":   {name: "Amazon", finish: "redirect-url", what: "<address>", afterOpen: "sign in to Amazon, then copy the address of the page you land on"},
+	"itch-io":        {name: "itch.io", finish: "auth-code", what: "<code>", afterOpen: "approve Nexorious on itch.io, then copy the code it shows"},
+	"nintendo-eshop": {name: "Nintendo", finish: "link", what: "<link>", afterOpen: "sign in to Nintendo, then right-click the \"Select this person\" button and copy its link"},
 }
 
 func newSyncCmd() *cobra.Command {
@@ -94,6 +99,8 @@ Flag reference by storefront:
                      without --attempt-id it prints the Amazon sign-in address first
   itch-io            --auth-code (and --attempt-id from an earlier run);
                      without --attempt-id it prints the itch.io address first
+  nintendo-eshop     --link (and --attempt-id from an earlier run);
+                     without --attempt-id it prints the Nintendo address first
   microsoft-store    no flags: it prints a code to enter at microsoft.com/link
                      and waits for you to enter it; off a terminal it prints
                      the command that finishes the sign-in instead
@@ -160,8 +167,9 @@ Flag reference by storefront:
 	f.String("npsso", "", "PSN npsso token (playstation-store only)")
 	f.String("auth-code", "", "Auth code (epic-games-store, gog, itch-io)")
 	f.String("session-cookie", "", "Session cookie (humble-bundle only)")
-	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games, itch-io, microsoft-store)")
+	f.String("attempt-id", "", "Sign-in attempt id from an earlier run (amazon-games, itch-io, microsoft-store, nintendo-eshop)")
 	f.String("redirect-url", "", "Address Amazon took you to after signing in (amazon-games only)")
+	f.String("link", "", "Link of Nintendo's \"Select this person\" button (nintendo-eshop only)")
 	return cmd
 }
 

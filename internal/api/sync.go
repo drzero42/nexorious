@@ -193,6 +193,10 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/microsoft-store/connection", h.HandleMicrosoftStoreConnect)
 	g.GET("/microsoft-store/connection", h.getConnection("microsoft-store"))
 	g.DELETE("/microsoft-store/connection", h.disconnect("microsoft-store"))
+	g.POST("/nintendo-eshop/connection/login", h.HandleNintendoEShopLoginStart)
+	g.PUT("/nintendo-eshop/connection", h.HandleNintendoEShopConnect)
+	g.GET("/nintendo-eshop/connection", h.getConnection("nintendo-eshop"))
+	g.DELETE("/nintendo-eshop/connection", h.disconnect("nintendo-eshop"))
 	g.GET("/ignored", h.HandleListIgnored)
 	g.POST("/ignored", h.HandleSkipGames)
 	g.DELETE("/ignored", h.HandleUnskipGames)
@@ -800,6 +804,59 @@ func (h *SyncHandler) HandleMicrosoftStoreConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Microsoft Store connection")
 	}
 	return c.JSON(http.StatusOK, connectedResponse(gamertag))
+}
+
+// HandleNintendoEShopLoginStart is POST
+// /sync/nintendo-eshop/connection/login: it starts a Nintendo sign-in and
+// returns Nintendo's page to open and the attempt id to finish it with. It
+// calls nothing at Nintendo.
+func (h *SyncHandler) HandleNintendoEShopLoginStart(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	signIn, err := h.connections.StartNintendoEShopSignIn(userID)
+	if err != nil {
+		slog.ErrorContext(c.Request().Context(), "nintendo eshop: start sign-in failed", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryAuth))
+		return apierror.New(apierror.NintendoEShopStartBroken)
+	}
+	return c.JSON(http.StatusOK, map[string]string{
+		"attempt_id": signIn.AttemptID,
+		"login_url":  signIn.LoginURL,
+	})
+}
+
+// HandleNintendoEShopConnect is PUT /sync/nintendo-eshop/connection: it
+// finishes the sign-in with the link the user copied from Nintendo's "Select
+// this person" button and stores the session token.
+func (h *SyncHandler) HandleNintendoEShopConnect(c *echo.Context) error {
+	userID := auth.UserIDFromContext(c)
+	var body struct {
+		AttemptID string `json:"attempt_id"`
+		Link      string `json:"link"`
+	}
+	if err := c.Bind(&body); err != nil {
+		return apierror.New(apierror.NintendoEShopLinkRequired)
+	}
+	err := h.connections.ConnectNintendoEShop(c.Request().Context(), userID, body.AttemptID, body.Link)
+	switch {
+	case errors.Is(err, storefront.ErrNintendoEShopAttemptIDMissing):
+		return echo.NewHTTPError(http.StatusBadRequest, "attempt_id is required")
+	case errors.Is(err, storefront.ErrNintendoEShopLinkMissing):
+		return apierror.New(apierror.NintendoEShopLinkRequired)
+	case errors.Is(err, storefront.ErrNintendoEShopNotASignInLink):
+		return apierror.New(apierror.NintendoEShopNotASignInLink)
+	case errors.Is(err, storefront.ErrNintendoEShopAttemptUnusable):
+		return apierror.New(apierror.NintendoEShopAttemptUnusable)
+	case errors.Is(err, storefront.ErrNintendoEShopCodeRejected):
+		// Nintendo's answer is logged, not echoed (#1528).
+		slog.WarnContext(c.Request().Context(), "nintendo eshop: code exchange refused", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.NintendoEShopLinkRejected)
+	case errors.Is(err, storefront.ErrNintendoEShopSignInFailed):
+		slog.WarnContext(c.Request().Context(), "nintendo eshop: sign-in failed", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.NintendoEShopUnreachable)
+	case err != nil:
+		slog.ErrorContext(c.Request().Context(), "nintendo eshop: persist storefront credentials failed", logging.KeyErr, err, logging.KeySource, "nintendo-eshop", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Nintendo eShop connection")
+	}
+	return c.JSON(http.StatusOK, connectedResponse(""))
 }
 
 func (h *SyncHandler) HandleListIgnored(c *echo.Context) error {

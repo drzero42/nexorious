@@ -172,6 +172,13 @@ var (
 	MicrosoftStoreDeclined        = define("microsoft_store_declined", http.StatusBadRequest, "the sign-in was declined at Microsoft; start again")
 	MicrosoftStoreNoXboxProfile   = define("microsoft_store_no_xbox_profile", http.StatusBadRequest, "this Microsoft account has no Xbox profile; sign in at xbox.com once to create one, then start again")
 	MicrosoftStoreUnreachable     = define("microsoft_store_unreachable", http.StatusBadGateway, "could not reach Microsoft")
+
+	NintendoEShopStartBroken     = define("nintendo_eshop_start_broken", http.StatusInternalServerError, "could not start a Nintendo sign-in")
+	NintendoEShopLinkRequired    = define("nintendo_eshop_link_required", http.StatusBadRequest, "paste the link of the \"Select this person\" button")
+	NintendoEShopNotASignInLink  = define("nintendo_eshop_not_a_sign_in_link", http.StatusBadRequest, "that is not the link of the \"Select this person\" button: right-click the button, copy its link and paste it")
+	NintendoEShopAttemptUnusable = define("nintendo_eshop_attempt_unusable", http.StatusConflict, "this Nintendo sign-in has expired or cannot be finished here; start again")
+	NintendoEShopLinkRejected    = define("nintendo_eshop_link_rejected", http.StatusBadRequest, "Nintendo did not accept that link; start again and copy the new link")
+	NintendoEShopUnreachable     = define("nintendo_eshop_unreachable", http.StatusBadGateway, "could not reach Nintendo")
 )
 
 // Import, export and jobs.

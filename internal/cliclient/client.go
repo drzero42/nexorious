@@ -972,8 +972,8 @@ func (c *Client) ConnectStorefront(ctx context.Context, key, storefront string, 
 	return out, nil
 }
 
-// SignIn is a started two-step sign-in (Amazon Games, itch.io): the address
-// to open and the attempt id to finish it with (PUT
+// SignIn is a started two-step sign-in (Amazon Games, itch.io, Nintendo
+// eShop): the address to open and the attempt id to finish it with (PUT
 // /api/sync/<storefront>/connection).
 type SignIn struct {
 	AttemptID string `json:"attempt_id"`

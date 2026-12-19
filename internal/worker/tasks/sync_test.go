@@ -994,6 +994,7 @@ func TestDispatchSync_FetchFailureCodes(t *testing.T) {
 		{"gog", incomplete, ""},
 		{"humble-bundle", siteChanged, jobfailure.HumbleSiteChanged.ID()},
 		{"gog", siteChanged, ""},
+		{"nintendo-eshop", siteChanged, jobfailure.NintendoAPIKeyChanged.ID()},
 		{"epic-games-store", rateLimited, jobfailure.EpicRateLimited.ID()},
 		{"gog", rateLimited, ""},
 	} {

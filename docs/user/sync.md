@@ -7,11 +7,11 @@ sidebar:
 
 Sync is what makes Nexorious worth running if your games are spread across several stores: connect an account once and your purchases there show up in your library automatically, enriched with IGDB metadata. Each person connects their own accounts — your credentials are yours and are stored encrypted on the server.
 
-The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, **Amazon Games**, **itch.io**, and **Microsoft Store (Xbox)** — with its connection status, when it last synced, and how many games are waiting for your attention.
+The **Sync** page shows a card for each supported storefront — **Steam**, **Epic Games Store**, **PlayStation Store**, **GOG**, **Humble Bundle**, **Amazon Games**, **itch.io**, **Microsoft Store (Xbox)**, and **Nintendo eShop** — with its connection status, when it last synced, and how many games are waiting for your attention.
 
 ## Connecting a storefront
 
-Open a storefront to connect it. For every store except Steam, itch.io and the Microsoft Store, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
+Open a storefront to connect it. For every store except Steam, itch.io, the Microsoft Store and the Nintendo eShop, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
 
 - **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each.
 - **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
@@ -20,6 +20,7 @@ Open a storefront to connect it. For every store except Steam, itch.io and the M
 - **Amazon Games** — choose **Sign in with Amazon**, open the Amazon sign-in page it links to, sign in, then paste the full address of the amazon.com page you land on back into Nexorious within 15 minutes. This brings across your Amazon Games purchases and Prime Gaming claims.
 - **itch.io** — choose **Sign in with itch.io**, open the itch.io page it links to, approve Nexorious, then paste the code itch.io shows back into Nexorious. The code works once and expires after 10 minutes. Nexorious can only read your profile and the games you own. Disconnecting removes the connection from Nexorious; to remove Nexorious's access on itch.io too, use itch.io's [API keys page](https://itch.io/user/settings/api-keys).
 - **Microsoft Store (Xbox)** — choose **Sign in with Microsoft**. Nexorious shows a code; open Microsoft's sign-in page it links to, enter the code, sign in with your Microsoft account and approve. Nexorious notices by itself and connects; there is nothing to paste back. The code expires after 15 minutes. The account needs an Xbox profile. Disconnecting removes the connection from Nexorious.
+- **Nintendo eShop** — choose **Sign in with Nintendo** and open Nintendo's sign-in page it links to. Sign in if asked; if you are already signed in to Nintendo in that browser, you go straight to the last page. Right-click the **Select this person** button, copy its link (clicking the button does nothing), and paste the link back into Nexorious within 15 minutes. The link works once. Disconnecting removes the connection from Nexorious.
 
 Once connected, the card shows your account on that storefront and a way to disconnect.
 
@@ -27,7 +28,7 @@ Once connected, the card shows your account on that storefront and a way to disc
 
 Steam and itch.io offer official APIs, and Nexorious uses them: you give it a Steam Web API key, or approve Nexorious on itch.io.
 
-**PlayStation Store**, **Epic Games Store**, **Amazon Games**, **GOG**, **Humble Bundle** and the **Microsoft Store** offer no such API to apps like Nexorious. To read your library there, you sign in at the store yourself, so Nexorious never sees your password. It keeps the signed-in session the store gives back and uses it only to read your library. These connections are unofficial and not supported by the storefronts. Other library tools, such as Playnite and Heroic, widely use the same method. A store can change or block this at any time, so syncing may stop working without warning. Each of these storefronts' cards says so before you sign in.
+**PlayStation Store**, **Epic Games Store**, **Amazon Games**, **GOG**, **Humble Bundle**, the **Microsoft Store** and the **Nintendo eShop** offer no such API to apps like Nexorious. To read your library there, you sign in at the store yourself, so Nexorious never sees your password. It keeps the signed-in session the store gives back and uses it only to read your library. These connections are unofficial and not supported by the storefronts. Other library tools, such as Playnite and Heroic, widely use the same method. A store can change or block this at any time, so syncing may stop working without warning. Each of these storefronts' cards says so before you sign in.
 
 ### What a Steam connection stores
 
@@ -54,6 +55,16 @@ A Microsoft Store sync brings in the games your Microsoft account owns digitally
 - **Some titles are shortened.** The Store names a few older games in short form, so they may land in **Pending Review** for you to match.
 
 Add-ons, demos, trials and apps are left out.
+
+### What a Nintendo eShop sync brings in
+
+A Nintendo eShop sync brings in the digital Nintendo Switch and Nintendo Switch 2 games your Nintendo Account owns: the ones it shows as virtual game cards, including free games you got from the eShop and games you hid. A game you own for both consoles gets both platforms. What to expect:
+
+- **Games on a cartridge are not brought in.** A cartridge is not tied to your account. Add those games yourself, with **Physical** as the storefront. Add-on content you bought digitally for a cartridge game is not brought in either.
+- **Games borrowed from your family group are not brought in.** They belong to the family member who lends them.
+- **Whether a game is on your console does not matter.** A game you deleted from your console is still yours.
+- **No playtime.** Nexorious does not read your hours played from Nintendo yet.
+- **Wii U and 3DS purchases are not brought in.** Nintendo does not list them with your Switch games.
 
 ## Sync schedule and running it manually
 

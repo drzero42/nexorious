@@ -9,6 +9,7 @@ import type {
   StorefrontConnection,
   AmazonGamesLoginResponse,
   ItchIOLoginResponse,
+  NintendoEShopLoginResponse,
   MicrosoftStoreLoginResponse,
   ExternalGame,
 } from '@/types';
@@ -278,6 +279,30 @@ export async function startItchIOLogin(): Promise<ItchIOLoginResponse> {
 /** Finish an itch.io sign-in with the code itch.io showed after approving. */
 export function connectItchIO(attemptId: string, authCode: string): Promise<StorefrontConnection> {
   return connect(SyncStorefront.ITCH_IO, { attempt_id: attemptId, auth_code: authCode });
+}
+
+interface NintendoEShopLoginApiResponse {
+  attempt_id: string;
+  login_url: string;
+}
+
+/**
+ * Start a Nintendo sign-in: Nintendo's sign-in page, and the attempt id that
+ * carries the sign-in's PKCE verifier, sealed by the server.
+ */
+export async function startNintendoEShopLogin(): Promise<NintendoEShopLoginResponse> {
+  const response = await api.post<NintendoEShopLoginApiResponse>(
+    '/sync/nintendo-eshop/connection/login',
+  );
+  return { attemptId: response.attempt_id, loginUrl: response.login_url };
+}
+
+/** Finish a Nintendo sign-in with the link of the "Select this person" button. */
+export function connectNintendoEShop(
+  attemptId: string,
+  link: string,
+): Promise<StorefrontConnection> {
+  return connect(SyncStorefront.NINTENDO_ESHOP, { attempt_id: attemptId, link });
 }
 
 interface MicrosoftStoreLoginApiResponse {

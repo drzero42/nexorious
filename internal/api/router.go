@@ -36,6 +36,7 @@ import (
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
 	microsoftstoresvc "github.com/drzero42/nexorious/internal/services/microsoftstore"
+	nintendoeshopsvc "github.com/drzero42/nexorious/internal/services/nintendoeshop"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
@@ -626,6 +627,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 				Amazon:           amazongamessvc.NewClient(),
 				ItchIO:           itchiosvc.NewClient(),
 				MicrosoftStore:   microsoftstoresvc.NewClient(),
+				NintendoEShop:    nintendoeshopsvc.NewClient(),
 			}),
 			IGDB: igdbClient,
 		})

@@ -25,6 +25,7 @@ import {
   AmazonGamesConnectionCard,
   ItchIOConnectionCard,
   MicrosoftStoreConnectionCard,
+  NintendoEShopConnectionCard,
   ExternalGamesSection,
   ConnectionBadge,
   connectionState,
@@ -485,6 +486,9 @@ function SyncDetailPage() {
           {storefront === SyncStorefront.ITCH_IO && <ItchIOConnectionCard {...cardProps} />}
           {storefront === SyncStorefront.MICROSOFT_STORE && (
             <MicrosoftStoreConnectionCard {...cardProps} />
+          )}
+          {storefront === SyncStorefront.NINTENDO_ESHOP && (
+            <NintendoEShopConnectionCard {...cardProps} />
           )}
         </CollapsibleContent>
       </Collapsible>

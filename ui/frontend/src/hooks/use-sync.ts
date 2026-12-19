@@ -16,6 +16,7 @@ import type {
   StorefrontConnection,
   AmazonGamesLoginResponse,
   ItchIOLoginResponse,
+  NintendoEShopLoginResponse,
   MicrosoftStoreLoginResponse,
 } from '@/types';
 
@@ -257,6 +258,26 @@ export function useConnectItchIO() {
     SyncStorefront.ITCH_IO,
     ({ attemptId, authCode }: { attemptId: string; authCode: string }) =>
       syncApi.connectItchIO(attemptId, authCode),
+  );
+}
+
+/**
+ * Starts a Nintendo sign-in; returns Nintendo's page to open and the attempt id.
+ */
+export function useStartNintendoEShopLogin() {
+  return useMutation<NintendoEShopLoginResponse, Error>({
+    mutationFn: () => syncApi.startNintendoEShopLogin(),
+  });
+}
+
+/**
+ * Finishes a Nintendo sign-in with the pasted link.
+ */
+export function useConnectNintendoEShop() {
+  return useConnectionMutation(
+    SyncStorefront.NINTENDO_ESHOP,
+    ({ attemptId, link }: { attemptId: string; link: string }) =>
+      syncApi.connectNintendoEShop(attemptId, link),
   );
 }
 

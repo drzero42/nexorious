@@ -6,7 +6,7 @@ This document is the source of truth for how Nexorious syncs a user's game libra
 
 ## Overview
 
-Syncing imports a user's game library from an external storefront (Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, itch.io, or the Microsoft Store) into Nexorious. The process fetches the library, matches each game to an entry in the IGDB game database, and creates or updates the user's Nexorious library accordingly.
+Syncing imports a user's game library from an external storefront (Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, itch.io, the Microsoft Store, or the Nintendo eShop) into Nexorious. The process fetches the library, matches each game to an entry in the IGDB game database, and creates or updates the user's Nexorious library accordingly.
 
 The sync pipeline is designed to be:
 
@@ -20,7 +20,7 @@ The sync pipeline is designed to be:
 
 | Term | Meaning |
 |---|---|
-| **Storefront** | An external game store: Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, itch.io, or the Microsoft Store (Xbox) |
+| **Storefront** | An external game store: Steam, PSN, GOG, Epic Games Store, Humble Bundle, Amazon Games, itch.io, the Microsoft Store (Xbox), or the Nintendo eShop |
 | **ExternalGame** | A game record fetched from a storefront; persisted across sync runs |
 | **ExternalGamePlatform** | A platform slug (e.g. `pc-windows`, `playstation-5`) that an ExternalGame is available on |
 | **Job** | A sync run for one user and one storefront; tracks overall progress and status |
@@ -362,6 +362,7 @@ All storefronts expose credential problems through a unified `credentials_error`
 | **Amazon Games** | Decryption failure of `storefront_credentials`, or nile reports Amazon refused the refresh token (a 4xx on token refresh) or finds no signed-in user |
 | **itch.io** | Decryption failure of `storefront_credentials`, or any 403 from itch.io: a token the user revoked (`403 {"errors":["invalid key"]}`) and a missing scope both answer it |
 | **Microsoft Store** | Decryption failure of `storefront_credentials`, or Microsoft refuses the refresh token (a 400 or 401 from the token endpoint): it was unused for 90 days, the user changed their password, or they removed the access |
+| **Nintendo eShop** | Decryption failure of `storefront_credentials`, or Nintendo refuses the session token (a 400, 401 or 403 from the token endpoint) |
 
 When a credential error occurs mid-sync, the job is marked `failed` and all pending job_items are cancelled.
 
@@ -391,6 +392,7 @@ A single `external_games.store_link` column holds whatever a store needs to buil
 | `amazon-games` | — (always null) | no link |
 | `itch-io` | the game's page URL, set by the sync | `{store_link}`, when it is an `https` address on `itch.io` or a subdomain |
 | `microsoft-store` | product id, set by the sync | `https://www.microsoft.com/store/productId/{store_link}`, when it is 12 letters and digits |
+| `nintendo-eshop` | — (always null) | no link |
 
 ### Ownership: enrichment writes resolved links, itch.io's sync writes its own
 
@@ -535,6 +537,22 @@ Microsoft documents none of this for consumers. What it rests on, and what was m
 - **Matching:** Title-based
 - **Store link:** the product id, stored by the sync, as for itch.io; there is no resolver
 
+### Nintendo eShop
+
+Nintendo documents none of this. What it rests on, and what was tested with a real account, is in [docs/research/nintendo-eshop-library-sync.md](research/nintendo-eshop-library-sync.md).
+
+- **Auth:** OAuth with PKCE as Nintendo's own phone app for Nintendo Accounts (client `5c38e31cd085304b`, no secret), `response_type=session_token_code`. `POST /api/sync/nintendo-eshop/connection/login` returns Nintendo's sign-in address and an `attempt_id`: the PKCE verifier, the user id and an expiry 15 minutes out, encrypted with `DB_ENCRYPTION_KEY`, as for itch.io; it calls nothing at Nintendo. The sign-in ends on a page whose **Select this person** button links to `npf5c38e31cd085304b://auth#session_token_code=…`, which a browser cannot open, so the user copies the link and pastes it. `PUT /api/sync/nintendo-eshop/connection` with the `attempt_id` and the `link` exchanges the code for a session token and stores it encrypted. No Browser helper is needed
+- **Tokens:** the session token lasts two years and is not replaced when used. Every fetch exchanges it for a 15-minute ID token (`accounts.nintendo.com/connect/1.0.0/api/token`)
+- **Disconnect:** `DELETE /api/sync/nintendo-eshop/connection` deletes the stored token and does not revoke it at Nintendo
+- **Library fetch:** the account's virtual game cards, through the `getVgcs` GraphQL query at `wb.lp1.savanna.srv.nintendo.net/graphql`: the ID token as the `idToken` variable, the country from the ID token's `country` claim, language `en`, 300 cards a page. The query needs the Virtual Game Cards portal's API key in `X-Nintendo-Savanna-Client-Id`, shipped as a constant: Nexorious never fetches the portal page. The visible and the hidden cards are read separately, so hiding a game never looks like removing it, and every card is read before anything is stored
+- **Ownership:** a card that holds the game itself (`hasReleasedApplication`) and is not borrowed from a family member (`isLending`, or `ownerNaId` other than `userNaId`). A card with only add-on content is for a game owned on a cartridge and is left out. Which console the game is loaded on (`insertedNsDeviceId`) is ignored
+- **External ID:** the card's `applicationId`, one game per id
+- **Platforms:** an NX application → `nintendo-switch`, an OUNCE application → `nintendo-switch-2`, both → both
+- **Changed API key:** when Nintendo stops accepting the API key, the card list answers `No API key found` (error 5202). The sync fails with the failure code `nintendo_api_key_changed`; it works again once Nexorious ships the new key
+- **Playtime and achievements:** none. Play history, read with the same session token, could add playtime later
+- **Matching:** Title-based, on the card's English title
+- **Store link:** none
+
 ---
 
 ## User Interface
@@ -567,7 +585,7 @@ The storefront name and a connection status badge. The badge is one of: **Connec
 Collapsible. Collapsed by default when the connection is working; expanded by default when the status is Sign-in error, Not connected or Unavailable on this server.
 
 Contains:
-- Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games, a pasted itch.io code, a code to enter at Microsoft for the Microsoft Store)
+- Storefront-specific credential input (e.g. API key for Steam, NPSSO token for PSN, OAuth flow for GOG and Epic, an Amazon sign-in for Amazon Games, a pasted itch.io code, a code to enter at Microsoft for the Microsoft Store, a pasted link for the Nintendo eShop)
 - Sync frequency setting (Manual / Hourly / Daily / Weekly)
 - Disconnect action
 

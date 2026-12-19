@@ -33,6 +33,8 @@ type Connections struct {
 	itchIOLoginClock func() time.Time // nil: time.Now
 
 	microsoftStoreLoginClock func() time.Time // nil: time.Now
+
+	nintendoEShopLoginClock func() time.Time // nil: time.Now
 }
 
 // NewConnections returns the Connections backed by db, encrypting stored
