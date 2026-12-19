@@ -250,9 +250,9 @@ class FakeScripting {
    * page from `pages`. The function is rebuilt from its source, as the
    * browser serializes it, so it cannot reach the caller's variables.
    *
-   * @param {{ target: { tabId: number }, files?: string[], func?: () => unknown }} injection
+   * @param {{ target: { tabId: number }, files?: string[], func?: (...args: any[]) => unknown, args?: unknown[] }} injection
    */
-  async executeScript({ target, files, func }) {
+  async executeScript({ target, files, func, args = [] }) {
     if (!func) {
       this.injected.push({ tabId: target.tabId, files: [...(files ?? [])] });
       return [];
@@ -270,10 +270,11 @@ class FakeScripting {
       },
     };
     page.world ??= {};
-    const result = new Function("document", "window", "globalThis", `return (${func.toString()})();`)(
+    const result = new Function("document", "window", "globalThis", "args", `return (${func.toString()})(...args);`)(
       document,
       window,
       page.world,
+      structuredClone(args),
     );
     return [{ frameId: 0, result: structuredClone(result) }];
   }

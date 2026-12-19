@@ -397,7 +397,7 @@
       "linkLabel": "Link of “Select this person”",
       "linkRequired": "Paste the link of the “Select this person” button",
       "help": "Why copy a link?",
-      "helpBody": "The button's link is meant for Nintendo's phone app, so a browser cannot open it. It holds a one-time code that Nexorious exchanges for a sign-in to your Nintendo Account, which it uses only to read the game cards of your digital games. With the Browser helper, choose <strong>Get sign-in from this browser</strong> instead and click the button: the helper takes its link for you.",
+      "helpBody": "The button's link is meant for Nintendo's phone app, so a browser cannot open it. It holds a one-time code that Nexorious exchanges for a sign-in to your Nintendo Account, which it uses only to read the game cards of your digital games. With the Browser helper, choose <strong>$t(browserHelper.getSignIn)</strong> instead and click the button: the helper takes its link for you.",
       "expiry": "<strong>Note:</strong> The link works once. If it does not work, choose “Start a new sign-in”.",
       "startNew": "Start a new sign-in"
     }

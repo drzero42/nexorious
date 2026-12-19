@@ -183,14 +183,13 @@ drops very short sessions was not tested. Play history's `platform` for a Switch
 
 ## The Browser helper and the sign-in link (2026-12-19)
 
-A prototype on the unmerged branch `prototype/2044-nintendo-helper-link` (#2044) added a
-Nintendo eShop rule to the Browser helper and offered its Handoff on the Nintendo eShop card,
-in the way Amazon Games does. Tested in Firefox 162.0.1 and Chrome 159.0.8154.107 with the
+A prototype for #2044 added a Nintendo eShop rule to the Browser helper and offered its
+Handoff on the Nintendo eShop card, in the way Amazon Games does. Tested in Firefox 162.0.1 and Chrome 159.0.8154.107 with the
 account above; the card connected in both **[tested]**.
 
 - **The link is a real `<a href>`** **[tested]**. A script the helper injects into the
-  Nintendo tab finds the "Select this person" button's link in the page; it needs no iframe or
-  shadow DOM access.
+  Nintendo tab finds the "Select this person" button's link in the page. The rule still looks
+  in every frame and follows a click into open shadow roots, in case Nintendo's page changes.
 - **The helper takes the link the user clicks, not the first on the page.** The page's title
   suggests it can list several people, and with only one account that could not be tested
   **[unverified]**. Reading a link as soon as the page loads would then hand over the first
@@ -201,7 +200,7 @@ account above; the card connected in both **[tested]**.
 - **Signed in and signed out both work** **[tested]**. Firefox started signed in to Nintendo
   and went straight to "Select this person". Chrome started signed out: the tab went through
   Nintendo's sign-in and stayed open until "Select this person" was clicked.
-- **Within ADR 0015** **[tested]**. The Nexorious page passes the attempt's `loginUrl` as the
+- **Within ADR 0015** **[code]**. The Nexorious page passes the attempt's `loginUrl` as the
   Handoff's `signInUrl`; the rule opens it only when it is https on `accounts.nintendo.com`,
   and hands back the link, which the card sends as `link` with the attempt id, as the copy flow
   does. The helper sends nothing over the network and never logs the link.

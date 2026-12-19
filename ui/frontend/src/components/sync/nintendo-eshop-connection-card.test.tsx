@@ -145,6 +145,19 @@ describe('NintendoEShopConnectionCard with the Browser helper', () => {
     );
   });
 
+  it('names the Handoff button in the help on copying the link', async () => {
+    stubStart();
+    stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['nintendo-eshop'] });
+    render(<NintendoEShopConnectionCard {...cardProps()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in with Nintendo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Why copy a link?' }));
+
+    expect(
+      await screen.findByText(/With the Browser helper, choose/, { selector: 'p' }),
+    ).toHaveTextContent('choose Get sign-in from this browser instead');
+  });
+
   it('asks the helper for the link of an attempt started by hand', async () => {
     const start = stubStart();
     const connect = stubConnect();

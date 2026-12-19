@@ -273,14 +273,14 @@ async function nintendoClickedLink(tabId) {
   try {
     injections = await api.scripting.executeScript({
       target: { tabId, allFrames: true },
-      func: () => {
+      args: [NINTENDO_LINK_PREFIX],
+      func: (/** @type {string} */ prefix) => {
         // Kept in the helper's own script world, which the page cannot see
         // and which lasts as long as the page does.
         const world = /** @type {{ nexoriousNintendo?: { clicked: string | null } }} */ (
           /** @type {unknown} */ (globalThis)
         );
         if (!world.nexoriousNintendo) {
-          const prefix = "npf5c38e31cd085304b://auth";
           const state = { clicked: /** @type {string | null} */ (null) };
           world.nexoriousNintendo = state;
           window.addEventListener(

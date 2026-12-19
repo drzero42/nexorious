@@ -256,6 +256,7 @@ test("Nintendo eShop hands over the link of the Select this person button the us
   assert.equal(browser.scripting.click(100, NINTENDO_LINK), true, "the browser does not try to open the link");
   assert.deepEqual(await check(NINTENDO_SIGN_IN), { value: NINTENDO_LINK });
 });
+
 test("Nintendo eShop listens for the click once per page, however often it checks", async () => {
   const { browser, check } = setUp("nintendo-eshop");
   browser.scripting.pages.set(100, {});

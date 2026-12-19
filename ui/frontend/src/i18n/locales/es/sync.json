@@ -409,7 +409,7 @@
       "linkLabel": "Enlace de «Select this person»",
       "linkRequired": "Pega el enlace del botón «Select this person»",
       "help": "¿Por qué copiar un enlace?",
-      "helpBody": "El enlace del botón es para la aplicación móvil de Nintendo, así que un navegador no puede abrirlo. Contiene un código de un solo uso que Nexorious cambia por un inicio de sesión en tu cuenta Nintendo, que solo usa para leer las tarjetas de tus juegos digitales. Con el asistente de navegador, elige <strong>Obtener el inicio de sesión de este navegador</strong> y haz clic en el botón: el asistente toma el enlace por ti.",
+      "helpBody": "El enlace del botón es para la aplicación móvil de Nintendo, así que un navegador no puede abrirlo. Contiene un código de un solo uso que Nexorious cambia por un inicio de sesión en tu cuenta Nintendo, que solo usa para leer las tarjetas de tus juegos digitales. Con el asistente de navegador, elige <strong>$t(browserHelper.getSignIn)</strong> y haz clic en el botón: el asistente toma el enlace por ti.",
       "expiry": "<strong>Nota:</strong> El enlace solo funciona una vez. Si no funciona, elige «Iniciar un nuevo inicio de sesión».",
       "startNew": "Iniciar un nuevo inicio de sesión"
     }
