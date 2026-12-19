@@ -214,10 +214,11 @@ class FakeScripting {
   injected = [];
   /**
    * The pages a `func` injection runs against, by tab id: the text of the
-   * page's `<pre>`, if it has one. A tab missing here refuses the injection,
-   * as Firefox's JSON viewer does.
+   * page's `<pre>`, if it has one, the `href`s of its anchors, its iframe
+   * count and its HTML. A tab missing here refuses the injection, as
+   * Firefox's JSON viewer does.
    *
-   * @type {Map<number, { pre?: string }>}
+   * @type {Map<number, { pre?: string, anchors?: string[], iframes?: number, html?: string }>}
    */
   pages = new Map();
 
@@ -260,7 +261,15 @@ class FakeScripting {
     if (!page) throw new Error("Missing host permission for the tab");
     const document = {
       /** @param {string} selector */
-      querySelector: (selector) => (selector === "pre" && page.pre !== undefined ? { textContent: page.pre } : null),
+      querySelector: (selector) => {
+        if (selector === "pre") return page.pre !== undefined ? { textContent: page.pre } : null;
+        const prefix = /^a\[href\^="(.*)"\]$/.exec(selector)?.[1];
+        const href = prefix === undefined ? undefined : page.anchors?.find((anchor) => anchor.startsWith(prefix));
+        return href === undefined ? null : { getAttribute: (/** @type {string} */ name) => (name === "href" ? href : null) };
+      },
+      /** @param {string} selector */
+      querySelectorAll: (selector) => (selector === "iframe" ? Array.from({ length: page.iframes ?? 0 }, () => ({})) : []),
+      documentElement: { outerHTML: page.html ?? "" },
     };
     const result = new Function("document", `return (${func.toString()})();`)(document);
     return [{ frameId: 0, result: structuredClone(result) }];

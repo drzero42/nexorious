@@ -13,12 +13,15 @@ import { Trans, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useConnectNintendoEShop, useStartNintendoEShopLogin } from '@/hooks';
 import { SyncStorefront, type NintendoEShopLoginResponse } from '@/types';
+import { useHandoff } from '@/lib/browser-helper';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   ConnectedSummary,
   CredentialsErrorBanner,
   DisconnectDialog,
+  HandoffControls,
   UnofficialConnectionNote,
   helpMarkup,
   useStorefrontConnection,
@@ -38,7 +41,8 @@ type NintendoLinkForm = z.infer<typeof nintendoLinkSchema>;
 /**
  * The Nintendo eShop Connection: the user signs in at Nintendo, copies the
  * link of the "Select this person" button (which a browser cannot open), and
- * pastes it here. No Browser helper is needed.
+ * pastes it here. Prototype (#2044): the Browser helper may read the link
+ * instead and fill the same field.
  */
 export function NintendoEShopConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');
@@ -58,32 +62,56 @@ export function NintendoEShopConnectionCard({ state, connected, account }: Conne
     handleSubmit,
     formState: { errors },
     setError,
+    setValue,
     reset,
   } = useForm<NintendoLinkForm>({
     resolver: zodResolver(nintendoLinkSchema),
   });
 
   const isConnecting = connectMutation.isPending;
+  const handoff = useHandoff(SyncStorefront.NINTENDO_ESHOP);
 
-  const handleStart = async () => {
+  /** Starts a sign-in attempt; resolves to it, or null when it could not start. */
+  const startAttempt = async () => {
     try {
-      setLogin(await startMutation.mutateAsync());
+      const attempt = await startMutation.mutateAsync();
+      setLogin(attempt);
       reset();
+      return attempt;
     } catch (err) {
       toast.error(errorText(err, t('cards.nintendoEShop.startFailed')));
+      return null;
     }
   };
 
-  const onSubmit = async (data: NintendoLinkForm) => {
-    if (!login) return;
+  const handleStart = () => void startAttempt();
+
+  const connectAttempt = async (attempt: NintendoEShopLoginResponse, link: string) => {
     const ok = await connect(
-      () => connectMutation.mutateAsync({ attemptId: login.attemptId, link: data.link }),
+      () => connectMutation.mutateAsync({ attemptId: attempt.attemptId, link }),
       { setError, fieldFor: () => 'link' },
     );
     if (ok) {
       setLogin(null);
       reset();
     }
+  };
+
+  const onSubmit = async (data: NintendoLinkForm) => {
+    if (login) await connectAttempt(login, data.link);
+  };
+
+  // The Handoff asks the helper for the link of an attempt, the one the user
+  // started by hand or a new one, and connects with that attempt.
+  const handoffFor = (attempt: NintendoEShopLoginResponse) =>
+    handoff.start((value) => {
+      setValue('link', value);
+      void handleSubmit((data) => connectAttempt(attempt, data.link))();
+    }, attempt.loginUrl);
+
+  const startHandoff = async () => {
+    const attempt = login ?? (await startAttempt());
+    if (attempt) handoffFor(attempt);
   };
 
   const markup = helpMarkup();
@@ -137,19 +165,35 @@ export function NintendoEShopConnectionCard({ state, connected, account }: Conne
             {notes}
 
             {!login ? (
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() => void handleStart()}
-                disabled={startMutation.isPending}
-              >
-                {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {signInError
-                  ? t('cards.nintendoEShop.signInAgain')
-                  : t('cards.nintendoEShop.signIn')}
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={handleStart}
+                  disabled={startMutation.isPending}
+                >
+                  {startMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {signInError
+                    ? t('cards.nintendoEShop.signInAgain')
+                    : t('cards.nintendoEShop.signIn')}
+                </Button>
+                <HandoffControls
+                  handoff={handoff}
+                  onStart={() => void startHandoff()}
+                  disabled={startMutation.isPending}
+                />
+                <div className="text-sm text-muted-foreground">
+                  <BrowserHelperInstallLine handoff={handoff} />
+                </div>
+              </div>
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <HandoffControls
+                  handoff={handoff}
+                  onStart={() => void startHandoff()}
+                  disabled={isConnecting}
+                />
+
                 <ol className="list-outside list-decimal pl-5 space-y-1 text-sm">
                   <li>
                     <Trans
@@ -171,7 +215,7 @@ export function NintendoEShopConnectionCard({ state, connected, account }: Conne
                     type="text"
                     autoComplete="off"
                     {...linkField}
-                    disabled={isConnecting}
+                    disabled={isConnecting || handoff.running}
                     aria-invalid={errors.link ? true : undefined}
                     aria-describedby={errors.link ? 'nintendoEShopLinkError' : undefined}
                     className={errors.link ? 'border-destructive' : undefined}
@@ -197,6 +241,7 @@ export function NintendoEShopConnectionCard({ state, connected, account }: Conne
 
                 <ConnectSubmitButton
                   isPending={isConnecting}
+                  disabled={handoff.running}
                   idleLabel={
                     signInError ? t('connection.reconfigure') : t('connection.connect', { service })
                   }
@@ -208,8 +253,8 @@ export function NintendoEShopConnectionCard({ state, connected, account }: Conne
                   type="button"
                   variant="ghost"
                   className="w-full"
-                  onClick={() => void handleStart()}
-                  disabled={startMutation.isPending || isConnecting}
+                  onClick={handleStart}
+                  disabled={startMutation.isPending || isConnecting || handoff.running}
                 >
                   {t('cards.nintendoEShop.startNew')}
                 </Button>

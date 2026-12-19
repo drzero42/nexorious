@@ -254,8 +254,77 @@ const amazonGamesRule = /** @type {StorefrontRule} */ ({
     landingUrlWithParam(tab, (url) => url.origin === "https://www.amazon.com", "openid.oa2.authorization_code"),
 });
 
+/** The scheme of the Nintendo Switch Online app's sign-in link, which a browser cannot open. */
+const NINTENDO_LINK_PREFIX = "npf5c38e31cd085304b://auth";
+
+/**
+ * What the Nintendo page holds, read in its tab: the "Select this person"
+ * link, and (for the prototype, #2044) where it might hide when the link is
+ * not found: the page's iframes, its open shadow roots and whether its HTML
+ * names the scheme at all. Null when the page cannot be read.
+ *
+ * @param {number} tabId
+ * @returns {Promise<{ link: string | null, iframes: number, shadowRoots: number, schemeInHtml: boolean } | null>}
+ */
+async function nintendoPage(tabId) {
+  try {
+    const [injection] = await api.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const prefix = "npf5c38e31cd085304b://auth";
+        const anchor = document.querySelector(`a[href^="${prefix}"]`);
+        const all = Array.from(document.querySelectorAll("*"));
+        return {
+          link: anchor?.getAttribute("href") ?? null,
+          iframes: document.querySelectorAll("iframe").length,
+          shadowRoots: all.filter((element) => element.shadowRoot).length,
+          schemeInHtml: document.documentElement.outerHTML.includes(prefix.slice(0, prefix.indexOf(":"))),
+        };
+      },
+    });
+    const result = injection?.result;
+    return result && typeof result === "object" ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Nintendo eShop (prototype, #2044): the "Select this person" link on
+ * accounts.nintendo.com, read from the page before the user clicks it. The
+ * tab opens the attempt's sign-in URL, from the request, only when it is an
+ * https URL on accounts.nintendo.com.
+ */
+const nintendoEShopRule = /** @type {StorefrontRule} */ ({
+  storefront: "nintendo-eshop",
+  name: "Nintendo eShop",
+  hosts: ["https://accounts.nintendo.com/*"],
+  startUrl({ signInUrl }) {
+    const url = parseUrl(signInUrl);
+    return url && url.protocol === "https:" && url.hostname === "accounts.nintendo.com" ? signInUrl : null;
+  },
+  async check({ tab }) {
+    const url = tabUrl(tab);
+    if (!url || url.hostname !== "accounts.nintendo.com" || tab.status !== "complete" || tab.id === undefined) return null;
+    const page = await nintendoPage(tab.id);
+    if (page === null) {
+      console.info("nintendo-eshop prototype: the page could not be read", url.pathname);
+      return null;
+    }
+    if (typeof page.link === "string" && page.link.startsWith(NINTENDO_LINK_PREFIX)) return { value: page.link };
+    // Never the link itself: only where it might be.
+    console.info("nintendo-eshop prototype: no link yet", {
+      path: url.pathname,
+      iframes: page.iframes,
+      shadowRoots: page.shadowRoots,
+      schemeInHtml: page.schemeInHtml,
+    });
+    return null;
+  },
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule, nintendoEShopRule];
 
 /**
  * The rule for a Storefront, if the helper has one.
