@@ -130,8 +130,8 @@ With the access token it reads the play history from `app-api.znej.nintendo.com`
 a `titleId`, name, platform, first and last played, days played and minutes played **[code]**.
 
 This sign-in fits Nexorious well **[inferred]**: it is the two-step flow itch.io and Amazon
-Games already use, the PKCE verifier can travel in the attempt id, and the Browser helper could
-read the button's link instead of the user copying it.
+Games already use, the PKCE verifier can travel in the attempt id, and the Browser helper can
+take the button's link instead of the user copying it (tested below).
 
 Play history alone does not answer #2019 **[tested]**: it includes cartridge games, demos,
 free-to-start games and Nintendo Switch Online apps, and leaves out purchases the user never
@@ -180,6 +180,37 @@ with `titleId` equal to its `applicationId`, under the same name. Cards never st
 entry. One game the owner believes was started once has no entry either: whether play history
 drops very short sessions was not tested. Play history's `platform` for a Switch game is
 `HAC`, the console's product code.
+
+## The Browser helper and the sign-in link (2026-12-19)
+
+A prototype on the unmerged branch `prototype/2044-nintendo-helper-link` (#2044) added a
+Nintendo eShop rule to the Browser helper and offered its Handoff on the Nintendo eShop card,
+in the way Amazon Games does. Tested in Firefox 162.0.1 and Chrome 159.0.8154.107 with the
+account above; the card connected in both **[tested]**.
+
+- **The link is a real `<a href>`** **[tested]**. A script the helper injects into the
+  Nintendo tab finds the "Select this person" button's link in the page; it needs no iframe or
+  shadow DOM access.
+- **The helper takes the link the user clicks, not the first on the page.** The page's title
+  suggests it can list several people, and with only one account that could not be tested
+  **[unverified]**. Reading a link as soon as the page loads would then hand over the first
+  person, maybe the wrong one. So the rule listens for a click on a "Select this person"
+  button, keeps that button's link and stops the browser from following it. The next check
+  hands the link over and the Handoff closes the tab. Neither browser showed a prompt or an
+  error for the custom scheme **[tested]**. The user makes the same choice as in the copy flow.
+- **Signed in and signed out both work** **[tested]**. Firefox started signed in to Nintendo
+  and went straight to "Select this person". Chrome started signed out: the tab went through
+  Nintendo's sign-in and stayed open until "Select this person" was clicked.
+- **Within ADR 0015** **[tested]**. The Nexorious page passes the attempt's `loginUrl` as the
+  Handoff's `signInUrl`; the rule opens it only when it is https on `accounts.nintendo.com`,
+  and hands back the link, which the card sends as `link` with the attempt id, as the copy flow
+  does. The helper sends nothing over the network and never logs the link.
+- **No manifest change** **[tested]**. `scripting` is already declared in both browsers and
+  `https://*/*` is already an optional host permission; Firefox already declares the
+  `authenticationInfo` and `websiteContent` data collection. The first Nintendo Handoff asks
+  for access to `accounts.nintendo.com`, as the first Handoff for any Storefront asks for its
+  host. So what the store listings show about permissions does not change; whether their
+  description should name Nintendo is still open, below.
 
 ## Which code to build on
 
@@ -252,15 +283,19 @@ change on its own, and the API key could change with the portal **[inferred]**.
 
 Answered by the tests: whether the card list accepts route 2's ID token (it does), how long the
 portal's cookies and ID token last (no longer needed), whether the session token lasts two years
-and is replaced on use (two years by its `exp`, not replaced), and whether play history joins to
-the card list (by id).
+and is replaced on use (two years by its `exp`, not replaced), whether play history joins to
+the card list (by id), and whether the Browser helper can take the "Select this person" link in
+Firefox and in Chrome (it can, from the user's click).
 
 Left, none of which blocks a first version:
 
-1. Can the Browser helper read the "Select this person" link, in Firefox and in Chrome?
-2. What do a borrowed card, a hidden card, a Switch 2 card, a Switch 2 upgrade and a game with
+1. What do a borrowed card, a hidden card, a Switch 2 card, a Switch 2 upgrade and a game with
    both editions look like in the card list?
-3. Does the card list include a redeemed code and a delisted game?
-4. Does Nintendo revoke the session token before it expires, for example on a password change
+2. Does the card list include a redeemed code and a delisted game?
+3. Does Nintendo revoke the session token before it expires, for example on a password change
    or a sign-out of all devices?
-5. Is the API key the same for every account and region?
+4. Is the API key the same for every account and region?
+5. Can the "Select this person" page list several people, and does the helper then hand over
+   the one clicked?
+6. Should the Browser helper's store listings name Nintendo, given the store-complaint risk
+   above?
