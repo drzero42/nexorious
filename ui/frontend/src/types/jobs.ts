@@ -110,9 +110,10 @@ export interface JobItem {
   /** The failure's code in the `errors` catalog; null for a failure without one. */
   errorCode: string | null;
   errorParams: Record<string, unknown> | null;
-  resultGameTitle: string | null;
-  resultIgdbId: number | null;
-  resultUserGameId: string | null;
+  /** The library entry the item created or matched, read with the item. */
+  libraryEntryId: string | null;
+  /** That entry's current title, read with the item so a rename shows. */
+  libraryEntryTitle: string | null;
   createdAt: string;
   processedAt: string | null;
   externalGameId: string | null;
