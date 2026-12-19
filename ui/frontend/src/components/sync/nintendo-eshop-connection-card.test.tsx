@@ -113,7 +113,7 @@ describe('NintendoEShopConnectionCard', () => {
   });
 });
 
-describe('NintendoEShopConnectionCard with the Browser helper (prototype)', () => {
+describe('NintendoEShopConnectionCard with the Browser helper', () => {
   let helper: ReturnType<typeof fakeBrowserHelper>;
   const getSignIn = { name: 'Get sign-in from this browser' };
 

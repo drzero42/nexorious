@@ -7,7 +7,7 @@ sidebar:
 
 You install the Browser helper in Firefox or Chrome, and it connects a storefront for you: instead of copying a token, code or address from the store into Nexorious, you sign in at the store in a tab the helper opens, and it hands the sign-in to Nexorious. Each time it does this is a **Handoff**.
 
-It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG** and **Amazon Games**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
+It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG**, **Amazon Games** and the **Nintendo eShop**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
 
 ## Installing it
 
@@ -36,6 +36,8 @@ On a storefront's connection form, choose **Get sign-in from this browser**:
 While it waits, the form shows **Cancel**, which stops the Handoff and closes the store's tab, and **I have signed in**, which makes the helper look for the sign-in again straight away if it hasn't noticed you finished. Closing the store's tab or the helper's window also stops it. The helper runs one Handoff at a time.
 
 **Amazon Games** signs in through an attempt Nexorious starts. If you already chose **Sign in with Amazon**, the Handoff uses that attempt; otherwise it starts a new one.
+
+The **Nintendo eShop** works the same way with **Sign in with Nintendo**. After you sign in, Nintendo asks which person to use: click **Select this person** on yours, and the helper takes that choice instead of you copying the button's link.
 
 The helper doesn't run in private windows. To connect a second account on the same store, keep it apart from your usual one: in Firefox, start the Handoff from a tab in another container, and the store's tab opens in that container too; in Chrome, use another browser profile.
 

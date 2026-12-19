@@ -249,18 +249,16 @@ test("Nintendo eShop opens the request's sign-in URL only when it is https on ac
 
 test("Nintendo eShop hands over the link of the Select this person button the user clicks, and stops the browser opening it", async () => {
   const { browser, check } = setUp("nintendo-eshop");
-  const other = "npf5c38e31cd085304b://auth#session_token_code=0ther&state=x";
-  browser.scripting.pages.set(100, { anchors: ["https://www.nintendo.com/", other, NINTENDO_LINK] });
-  assert.equal(await check(NINTENDO_SIGN_IN), null, "nothing before a click, even with the links on the page");
+  browser.scripting.pages.set(100, {});
+  assert.equal(await check(NINTENDO_SIGN_IN), null, "nothing before a click");
   assert.equal(browser.scripting.click(100, "https://www.nintendo.com/"), false, "another link is left alone");
   assert.equal(await check(NINTENDO_SIGN_IN), null);
   assert.equal(browser.scripting.click(100, NINTENDO_LINK), true, "the browser does not try to open the link");
-  assert.deepEqual(await check(NINTENDO_SIGN_IN), { value: NINTENDO_LINK }, "the clicked person, not the first");
+  assert.deepEqual(await check(NINTENDO_SIGN_IN), { value: NINTENDO_LINK });
 });
-
 test("Nintendo eShop listens for the click once per page, however often it checks", async () => {
   const { browser, check } = setUp("nintendo-eshop");
-  browser.scripting.pages.set(100, { anchors: [NINTENDO_LINK] });
+  browser.scripting.pages.set(100, {});
   await check(NINTENDO_SIGN_IN);
   await check(NINTENDO_SIGN_IN);
   assert.equal(browser.scripting.pages.get(100)?.listeners?.length, 1);
@@ -268,7 +266,7 @@ test("Nintendo eShop listens for the click once per page, however often it check
 
 test("Nintendo eShop waits while the page loads, on another host, or when the page cannot be read", async () => {
   const { browser, check } = setUp("nintendo-eshop");
-  browser.scripting.pages.set(100, { anchors: [NINTENDO_LINK] });
+  browser.scripting.pages.set(100, {});
   assert.equal(await check(NINTENDO_SIGN_IN, { status: "loading" }), null, "loading");
   assert.equal(await check("https://accounts.nintendo.com.example.org/connect"), null, "another host");
   assert.equal(browser.scripting.pages.get(100)?.listeners, undefined, "no listener on a page it does not read");
@@ -290,9 +288,7 @@ test("no rule logs a sign-in value", async () => {
     await check(EPIC_REDIRECT, { body: epicBody("s3cret") });
     await check("https://embed.gog.com/on_login_success?origin=client&code=s3cret");
     await check("https://www.amazon.com/?openid.oa2.authorization_code=s3cret");
-    browser.scripting.pages.set(100, { anchors: ["https://www.nintendo.com/s3cret"] });
-    await check(NINTENDO_SIGN_IN);
-    browser.scripting.pages.set(100, { anchors: ["npf5c38e31cd085304b://auth#session_token_code=s3cret"] });
+    browser.scripting.pages.set(100, {});
     await check(NINTENDO_SIGN_IN);
     browser.scripting.click(100, "npf5c38e31cd085304b://auth#session_token_code=s3cret");
     await check(NINTENDO_SIGN_IN);

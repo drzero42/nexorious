@@ -214,12 +214,11 @@ class FakeScripting {
   injected = [];
   /**
    * The pages a `func` injection runs against, by tab id: the text of the
-   * page's `<pre>`, if it has one, the `href`s of its anchors, its iframe
-   * count and its HTML. A tab missing here refuses the injection, as
-   * Firefox's JSON viewer does. The fake keeps, per page, the globals of the
-   * extension's script world and the click listeners the injections add.
+   * page's `<pre>`, if it has one. A tab missing here refuses the injection,
+   * as Firefox's JSON viewer does. The fake keeps, per page, the globals of
+   * the extension's script world and the click listeners the injections add.
    *
-   * @type {Map<number, { pre?: string, anchors?: string[], iframes?: number, html?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
+   * @type {Map<number, { pre?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
    */
   pages = new Map();
 
@@ -260,30 +259,16 @@ class FakeScripting {
     }
     const page = this.pages.get(target.tabId);
     if (!page) throw new Error("Missing host permission for the tab");
-    /** The page's anchors whose `href` starts with a prefix, from an `a[href^="…"]` selector. */
-    const anchors = (/** @type {string} */ selector) => {
-      const prefix = /^a\[href\^="(.*)"\]$/.exec(selector)?.[1];
-      return prefix === undefined ? [] : (page.anchors ?? []).filter((href) => href.startsWith(prefix)).map(anchorElement);
-    };
     const document = {
       /** @param {string} selector */
-      querySelector: (selector) => {
-        if (selector === "pre") return page.pre !== undefined ? { textContent: page.pre } : null;
-        return anchors(selector)[0] ?? null;
-      },
-      /** @param {string} selector */
-      querySelectorAll: (selector) =>
-        selector === "iframe" ? Array.from({ length: page.iframes ?? 0 }, () => ({})) : anchors(selector),
-      documentElement: { outerHTML: page.html ?? "" },
+      querySelector: (selector) => (selector === "pre" && page.pre !== undefined ? { textContent: page.pre } : null),
     };
-    // The top frame's window, whose `top` is itself.
-    /** @type {{ top?: unknown, addEventListener: (type: string, listener: (event: unknown) => void) => void }} */
+    /** @type {{ addEventListener: (type: string, listener: (event: unknown) => void) => void }} */
     const window = {
       addEventListener: (type, listener) => {
         if (type === "click") (page.listeners ??= []).push(listener);
       },
     };
-    window.top = window;
     page.world ??= {};
     const result = new Function("document", "window", "globalThis", `return (${func.toString()})();`)(
       document,

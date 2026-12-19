@@ -41,8 +41,8 @@ type NintendoLinkForm = z.infer<typeof nintendoLinkSchema>;
 /**
  * The Nintendo eShop Connection: the user signs in at Nintendo, copies the
  * link of the "Select this person" button (which a browser cannot open), and
- * pastes it here. Prototype (#2044): the Browser helper may read the link
- * instead and fill the same field.
+ * pastes it here, or the Browser helper takes the link of the button the user
+ * clicks and fills the same field.
  */
 export function NintendoEShopConnectionCard({ state, connected, account }: ConnectionCardProps) {
   const { t } = useTranslation('sync');

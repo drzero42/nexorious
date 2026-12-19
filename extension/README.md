@@ -130,6 +130,7 @@ Storefront, each with a real account, and check that the Storefront connects in 
 | Epic Games Store | [ ] | [ ] |
 | GOG | [ ] | [ ] |
 | Amazon Games | [ ] | [ ] |
+| Nintendo eShop | [ ] | [ ] |
 
 One time only: the first time a PlayStation sign-in in Nexorious expires (about two months),
 reconnect it with a Handoff before signing in at Sony again. If Sony left the expired `npsso` in

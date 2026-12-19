@@ -19,8 +19,9 @@
  * @property {string[]} hosts The host permissions (match patterns) the rule
  *   needs; the first Handoff for the Storefront asks for them.
  * @property {(request: { signInUrl?: string }) => string | null} startUrl The
- *   URL the Storefront tab opens, from the page's request (Amazon Games passes
- *   the sign-in URL Nexorious started); null refuses the request.
+ *   URL the Storefront tab opens, from the page's request (Amazon Games and
+ *   Nintendo eShop pass the sign-in URL Nexorious started); null refuses the
+ *   request.
  * @property {string[]} [jsonPages] The JSON pages (match patterns) whose
  *   bodies the check needs. Firefox's JSON viewer refuses scripts, so in
  *   Firefox the Handoff reads these pages' bodies as they load in its tab.
@@ -254,46 +255,34 @@ const amazonGamesRule = /** @type {StorefrontRule} */ ({
     landingUrlWithParam(tab, (url) => url.origin === "https://www.amazon.com", "openid.oa2.authorization_code"),
 });
 
-/** The scheme of the Nintendo Switch Online app's sign-in link, which a browser cannot open. */
+/** The start of the Nintendo Switch Online app's sign-in link, which a browser cannot open. */
 const NINTENDO_LINK_PREFIX = "npf5c38e31cd085304b://auth";
 
 /**
- * What a Nintendo page frame reports: the link of the "Select this person"
- * button the user clicked, if any, and (for the prototype, #2044) how many
- * such links it holds, its open shadow roots, whether its HTML names the
- * scheme at all, and whether this check is the one that started listening
- * for the click.
- *
- * @typedef {{ clicked: string | null, links: number, shadowRoots: number, schemeInHtml: boolean, listenedNow: boolean }} NintendoFrame
- */
-
-/**
- * The Nintendo page, read in every frame of its tab: each frame listens for
- * a click on a "Select this person" button (from the first check on), keeps
- * the clicked button's link and stops the browser from opening it. With
- * several people on the page, the user's click says which one. Null when no
- * frame can be read.
+ * The link of the "Select this person" button the user clicked in the
+ * Nintendo tab, from any of its frames, or null before a click or when the
+ * tab cannot be read. Each check runs in every frame; the first one there
+ * starts listening for a click on the button, keeps the clicked button's
+ * link and stops the browser from following it, which it cannot. With
+ * several people on the page, the click says which one.
  *
  * @param {number} tabId
- * @returns {Promise<{ clicked: string | null, frames: number, links: number, shadowRoots: number, schemeInHtml: boolean, listenedNow: boolean } | null>}
  */
-async function nintendoPage(tabId) {
+async function nintendoClickedLink(tabId) {
   let injections;
   try {
     injections = await api.scripting.executeScript({
       target: { tabId, allFrames: true },
       func: () => {
-        const prefix = "npf5c38e31cd085304b://auth";
         // Kept in the helper's own script world, which the page cannot see
         // and which lasts as long as the page does.
         const world = /** @type {{ nexoriousNintendo?: { clicked: string | null } }} */ (
           /** @type {unknown} */ (globalThis)
         );
-        let listenedNow = false;
         if (!world.nexoriousNintendo) {
+          const prefix = "npf5c38e31cd085304b://auth";
           const state = { clicked: /** @type {string | null} */ (null) };
           world.nexoriousNintendo = state;
-          listenedNow = true;
           window.addEventListener(
             "click",
             (event) => {
@@ -302,7 +291,6 @@ async function nintendoPage(tabId) {
                 return typeof element.getAttribute === "function" && (element.getAttribute("href") ?? "").startsWith(prefix);
               });
               if (!button) return;
-              // The browser cannot open the link; keep it instead.
               event.preventDefault();
               event.stopImmediatePropagation();
               state.clicked = /** @type {Element} */ (button).getAttribute("href");
@@ -310,49 +298,21 @@ async function nintendoPage(tabId) {
             true,
           );
         }
-        /** @type {(Document | ShadowRoot)[]} */
-        const roots = [document];
-        let links = 0;
-        for (let i = 0; i < roots.length; i += 1) {
-          const root = roots[i];
-          links += root.querySelectorAll(`a[href^="${prefix}"]`).length;
-          for (const element of Array.from(root.querySelectorAll("*"))) {
-            if (element.shadowRoot) roots.push(element.shadowRoot);
-          }
-        }
-        const scheme = prefix.slice(0, prefix.indexOf(":"));
-        return {
-          clicked: world.nexoriousNintendo.clicked,
-          links,
-          shadowRoots: roots.length - 1,
-          schemeInHtml: document.documentElement.outerHTML.includes(scheme),
-          listenedNow,
-        };
+        return world.nexoriousNintendo.clicked;
       },
     });
   } catch {
     return null;
   }
-  const frames = /** @type {NintendoFrame[]} */ (
-    injections.map((injection) => injection.result).filter((result) => result && typeof result === "object")
-  );
-  if (frames.length === 0) return null;
-  const sum = (/** @type {(frame: NintendoFrame) => number} */ count) =>
-    frames.reduce((total, frame) => total + count(frame), 0);
-  return {
-    clicked: frames.find((frame) => typeof frame.clicked === "string")?.clicked ?? null,
-    frames: frames.length,
-    links: sum((frame) => frame.links),
-    shadowRoots: sum((frame) => frame.shadowRoots),
-    schemeInHtml: frames.some((frame) => frame.schemeInHtml === true),
-    listenedNow: frames.some((frame) => frame.listenedNow === true),
-  };
+  const clicked = injections.map((injection) => injection.result).find((result) => typeof result === "string");
+  return typeof clicked === "string" ? clicked : null;
 }
 
 /**
- * Nintendo eShop (prototype, #2044): the link of the "Select this person"
- * button the user clicks on accounts.nintendo.com. The tab opens the
- * attempt's sign-in URL, from the request, only when it is an https URL on
+ * Nintendo eShop: the link of the "Select this person" button the user
+ * clicks on accounts.nintendo.com, whose `session_token_code` Nexorious
+ * reads with the attempt it started. The tab opens that attempt's sign-in
+ * URL, from the request, only when it is an https URL on
  * accounts.nintendo.com.
  */
 const nintendoEShopRule = /** @type {StorefrontRule} */ ({
@@ -366,26 +326,8 @@ const nintendoEShopRule = /** @type {StorefrontRule} */ ({
   async check({ tab }) {
     const url = tabUrl(tab);
     if (!url || url.hostname !== "accounts.nintendo.com" || tab.status !== "complete" || tab.id === undefined) return null;
-    const page = await nintendoPage(tab.id);
-    if (page === null) {
-      console.info("nintendo-eshop prototype: the page could not be read", url.pathname);
-      return null;
-    }
-    // Never the link itself: only where and how many.
-    const seen = {
-      path: url.pathname,
-      frames: page.frames,
-      links: page.links,
-      shadowRoots: page.shadowRoots,
-      schemeInHtml: page.schemeInHtml,
-      listenedNow: page.listenedNow,
-    };
-    if (typeof page.clicked === "string" && page.clicked.startsWith(NINTENDO_LINK_PREFIX)) {
-      console.info("nintendo-eshop prototype: the user clicked a link", seen);
-      return { value: page.clicked };
-    }
-    console.info("nintendo-eshop prototype: no click yet", seen);
-    return null;
+    const link = await nintendoClickedLink(tab.id);
+    return link !== null && link.startsWith(NINTENDO_LINK_PREFIX) ? { value: link } : null;
   },
 });
 
