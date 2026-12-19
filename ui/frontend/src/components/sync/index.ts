@@ -6,6 +6,7 @@ export { PlaystationStoreConnectionCard } from './playstation-store-connection-c
 export { HumbleConnectionCard } from './humble-connection-card';
 export { AmazonGamesConnectionCard } from './amazon-games-connection-card';
 export { ItchIOConnectionCard } from './itch-io-connection-card';
+export { NintendoEShopConnectionCard } from './nintendo-eshop-connection-card';
 export { MicrosoftStoreConnectionCard } from './microsoft-store-connection-card';
 export { ExternalGamesSection } from './external-games-section';
 export { ConnectionBadge, connectionState, type ConnectionStatus } from './connection';

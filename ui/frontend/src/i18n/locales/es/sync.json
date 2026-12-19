@@ -395,6 +395,23 @@
       "ps3Note": "<strong>Nota:</strong> Los juegos de PS3 no se pueden sincronizar por limitaciones de la API de PlayStation Network. Solo se admiten juegos de PS4, PS5 y PS Vita.",
       "configure": "Configurar PSN",
       "configuring": "Configurando..."
+    },
+    "nintendoEShop": {
+      "connectDescription": "Conecta tu cuenta Nintendo para sincronizar los juegos digitales de Switch y Switch 2 que tienes",
+      "startFailed": "No se pudo iniciar el inicio de sesión de Nintendo",
+      "signInInvalid": "Nintendo ya no acepta esta conexión",
+      "signInAgainDescription": "Es posible que el inicio de sesión se haya eliminado en Nintendo. Vuelve a iniciar sesión en Nintendo para seguir sincronizando tu biblioteca.",
+      "signInAgain": "Volver a iniciar sesión en Nintendo",
+      "signIn": "Iniciar sesión con Nintendo",
+      "openSignIn": "<anchor>Abre Nintendo <icon /></anchor> e inicia sesión si te lo pide",
+      "copyLink": "Haz clic derecho en el botón <strong>Select this person</strong> y copia su enlace. Hacer clic en el botón no hace nada.",
+      "pasteBelow": "Pega el enlace abajo",
+      "linkLabel": "Enlace de «Select this person»",
+      "linkRequired": "Pega el enlace del botón «Select this person»",
+      "help": "¿Por qué copiar un enlace?",
+      "helpBody": "El enlace del botón es para la aplicación móvil de Nintendo, así que un navegador no puede abrirlo. Contiene un código de un solo uso que Nexorious cambia por un inicio de sesión en tu cuenta Nintendo, que solo usa para leer las tarjetas de tus juegos digitales. No se necesita el asistente de navegador.",
+      "expiry": "<strong>Nota:</strong> El enlace solo funciona una vez. Si no funciona, elige «Iniciar un nuevo inicio de sesión».",
+      "startNew": "Iniciar un nuevo inicio de sesión"
     }
   },
   "overview": {

@@ -26,6 +26,7 @@ export enum JobSource {
   AMAZON_GAMES = 'amazon-games',
   ITCH_IO = 'itch-io',
   MICROSOFT_STORE = 'microsoft-store',
+  NINTENDO_ESHOP = 'nintendo-eshop',
   MANUAL = 'manual',
   VGLIST = 'vglist',
   NEXORIOUS = 'nexorious',

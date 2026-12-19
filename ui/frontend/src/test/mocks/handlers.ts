@@ -53,6 +53,7 @@ const storefrontDisplayNames: Record<string, string> = {
   'amazon-games': 'Amazon Games',
   'itch-io': 'Itch.io',
   'microsoft-store': 'Microsoft Store',
+  'nintendo-eshop': 'Nintendo eShop',
 };
 
 const mockTags = [

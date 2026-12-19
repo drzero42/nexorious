@@ -383,6 +383,23 @@
       "ps3Note": "<strong>Note:</strong> PS3 games cannot be synced due to PlayStation Network API limitations. Only PS4, PS5, and PS Vita games are supported.",
       "configure": "Configure PSN",
       "configuring": "Configuring..."
+    },
+    "nintendoEShop": {
+      "connectDescription": "Connect your Nintendo Account to sync the digital Switch and Switch 2 games you own",
+      "startFailed": "Could not start a Nintendo sign-in",
+      "signInInvalid": "Nintendo no longer accepts this connection",
+      "signInAgainDescription": "The sign-in may have been removed at Nintendo. Sign in to Nintendo again to continue syncing your library.",
+      "signInAgain": "Sign in to Nintendo again",
+      "signIn": "Sign in with Nintendo",
+      "openSignIn": "<anchor>Open Nintendo <icon /></anchor> and sign in if asked",
+      "copyLink": "Right-click the <strong>Select this person</strong> button and copy its link. Clicking the button does nothing.",
+      "pasteBelow": "Paste the link below",
+      "linkLabel": "Link of “Select this person”",
+      "linkRequired": "Paste the link of the “Select this person” button",
+      "help": "Why copy a link?",
+      "helpBody": "The button's link is meant for Nintendo's phone app, so a browser cannot open it. It holds a one-time code that Nexorious exchanges for a sign-in to your Nintendo Account, which it uses only to read the game cards of your digital games. The Browser helper is not needed.",
+      "expiry": "<strong>Note:</strong> The link works once. If it does not work, choose “Start a new sign-in”.",
+      "startNew": "Start a new sign-in"
     }
   },
   "overview": {

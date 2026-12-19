@@ -41,6 +41,7 @@ import (
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	itchiosvc "github.com/drzero42/nexorious/internal/services/itchio"
 	microsoftstoresvc "github.com/drzero42/nexorious/internal/services/microsoftstore"
+	nintendoeshopsvc "github.com/drzero42/nexorious/internal/services/nintendoeshop"
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/updatecheck"
 	"github.com/drzero42/nexorious/internal/storefront"
@@ -269,6 +270,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		GOG:            gogsvc.NewClient(),
 		ItchIO:         itchiosvc.NewClient(),
 		MicrosoftStore: microsoftstoresvc.NewClient(),
+		NintendoEShop:  nintendoeshopsvc.NewClient(),
 	})
 	dispatchSyncWorker := &tasks.DispatchSyncWorker{
 		DB:      db,

@@ -8,8 +8,8 @@
 //
 // The stored shapes:
 //
-//   - Steam, PlayStation Store, GOG, Humble Bundle, itch.io and the Microsoft
-//     Store store a typed value
+//   - Steam, PlayStation Store, GOG, Humble Bundle, itch.io, the Microsoft
+//     Store and the Nintendo eShop store a typed value
 //     (SteamCredentials and friends). Connect stores it, and every reader
 //     decodes it, through that one type, so a field connect starts storing
 //     survives a sync's refresh. Unknown fields in older rows are ignored on
@@ -42,7 +42,8 @@
 // ConnectPlayStationStore, ConnectGOG, ConnectHumbleBundle,
 // ConnectEpicGamesStore, Amazon's StartAmazonGamesSignIn then
 // ConnectAmazonGames, itch.io's StartItchIOSignIn then ConnectItchIO, and the
-// Microsoft Store's StartMicrosoftStoreSignIn then ConnectMicrosoftStore).
+// Microsoft Store's StartMicrosoftStoreSignIn then ConnectMicrosoftStore, and
+// the Nintendo eShop's StartNintendoEShopSignIn then ConnectNintendoEShop).
 // What is the same for every storefront is shared:
 // Status reports a Connection with its account's display name, decoded from
 // the stored sign-in, and Disconnect removes it. CredentialsFlagged gives the
@@ -80,6 +81,13 @@
 // ErrMicrosoftStorePending until the code is entered. Microsoft replaces the
 // refresh token on every use, so a sync stores the new one before it reads
 // the library.
+//
+// The Nintendo eShop's sign-in takes two requests as itch.io's does: the
+// PKCE verifier travels in the attempt id, and starting calls nothing at
+// Nintendo. The user brings back the link of Nintendo's "Select this person"
+// button, which holds the code. The session token lasts two years and is
+// never replaced or revoked, and the Connection has no account name: the
+// sign-in gives none without another request.
 //
 // Below that, Connections stores and loads the stored sign-in. Store also
 // clears credentials_error, so a reconnect heals a sign-in a sync found

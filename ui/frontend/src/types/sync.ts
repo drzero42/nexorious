@@ -11,6 +11,7 @@ export enum SyncStorefront {
   AMAZON_GAMES = 'amazon-games',
   ITCH_IO = 'itch-io',
   MICROSOFT_STORE = 'microsoft-store',
+  NINTENDO_ESHOP = 'nintendo-eshop',
 }
 
 export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
@@ -22,6 +23,7 @@ export const SUPPORTED_SYNC_STOREFRONTS: SyncStorefront[] = [
   SyncStorefront.AMAZON_GAMES,
   SyncStorefront.ITCH_IO,
   SyncStorefront.MICROSOFT_STORE,
+  SyncStorefront.NINTENDO_ESHOP,
 ];
 
 export enum SyncFrequency {
@@ -137,6 +139,12 @@ export interface AmazonGamesLoginResponse {
 
 // itch.io Auth Types
 export interface ItchIOLoginResponse {
+  attemptId: string;
+  loginUrl: string;
+}
+
+// Nintendo eShop Auth Types
+export interface NintendoEShopLoginResponse {
   attemptId: string;
   loginUrl: string;
 }
