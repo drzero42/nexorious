@@ -1,7 +1,8 @@
 // The helper's background: Firefox's event page and Chrome's service worker
 // both run this file after browser-api.js, protocol.js, pairing.js,
 // storefronts.js and handoff.js. It answers the content script and the
-// approval window, finishes the Pairings the popup asks for, and tells open
+// approval window, finishes the Pairings the popup asks for, registers the
+// content script again for every Pairing after an update, and tells open
 // pages when their origin is unpaired.
 
 /**
@@ -138,6 +139,31 @@ async function startPendingPairing(origin) {
 async function denyPendingPairing(origin) {
   if ((await loadPendingPairing())?.origin === origin) await dropPendingPairing();
 }
+
+/**
+ * Registers the content script again for every stored Pairing, and runs it in
+ * their open tabs: both browsers clear registered content scripts when the
+ * helper is updated. A Pairing pairingAllowed refuses is skipped, and one that
+ * fails (the user may have removed its host permission in the browser's
+ * settings) leaves the others. The Pairings go one at a time, because
+ * Pairings on one host share a registration.
+ */
+async function startPairingContentScripts() {
+  for (const origin of (await loadPairings()).filter(pairingAllowed)) {
+    try {
+      await startContentScript(origin);
+    } catch {
+      // Not an error the user sees; the next Pairing still starts.
+    }
+  }
+}
+
+// On every reason, not only "update": startContentScript skips a
+// registration that still exists, and the content script may run again in a
+// page.
+api.runtime.onInstalled.addListener(() => {
+  startPairingContentScripts().catch(() => {});
+});
 
 api.permissions.onAdded.addListener(() => {
   queuePairingStep(checkPendingPairing).catch(() => {});
