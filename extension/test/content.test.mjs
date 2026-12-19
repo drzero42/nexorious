@@ -12,8 +12,9 @@ const CONTENT_SCRIPT = ["browser-api.js", "protocol.js", "content.js"];
 
 /**
  * A page for the content script to run in: `posted` collects what the script
- * posts to it, and `fromPage` posts a message as the page (or, with other
- * `origin` or `source`, as something else) would.
+ * posts to it, `listeners` holds its message listeners, and `fromPage` posts
+ * a message as the page (or, with other `origin` or `source`, as something
+ * else) would.
  */
 function createPage() {
   /** @type {((event: { data: unknown, origin: string, source: unknown }) => void)[]} */
@@ -29,6 +30,14 @@ function createPage() {
       if (type === "message") listeners.push(listener);
     },
     /**
+     * @param {string} type
+     * @param {(event: { data: unknown, origin: string, source: unknown }) => void} listener
+     */
+    removeEventListener(type, listener) {
+      const at = listeners.indexOf(listener);
+      if (type === "message" && at !== -1) listeners.splice(at, 1);
+    },
+    /**
      * @param {Record<string, unknown>} data
      * @param {string} targetOrigin
      */
@@ -39,6 +48,7 @@ function createPage() {
   return {
     window,
     posted,
+    listeners,
     /**
      * @param {Record<string, unknown>} data
      * @param {{ origin?: string, source?: unknown }} [from]
@@ -214,4 +224,18 @@ test("running the content script again in a page announces again but listens onc
   page.fromPage(pageMessage({ type: "hello" }));
   await settle();
   assert.equal(page.posted.length, 3, "one listener answers the page once");
+});
+
+test("once an update has taken the helper's context away, the old content script stops listening to the page instead of throwing", async () => {
+  const { page, browser } = await setUp();
+  page.posted.length = 0;
+  // Chrome leaves the old script running in the tab, with its runtime gone.
+  delete (/** @type {Partial<typeof browser>} */ (browser)).runtime;
+
+  page.fromPage(pageMessage({ type: "hello" }));
+  page.fromPage(pageMessage({ type: "handoff", id: "h1", storefront: "test-store" }));
+  await settle();
+
+  assert.deepEqual(page.posted, []);
+  assert.deepEqual(page.listeners, [], "it leaves the page to the script the update runs");
 });

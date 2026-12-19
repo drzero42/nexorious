@@ -302,3 +302,69 @@ test("the popup may close once the background holds its request, and the origin 
   await settle();
   await assertPaired(browser, background);
 });
+
+test("after an update clears the content script registrations, each Pairing's host is registered and its open tabs run the script again", async () => {
+  const browser = createFakeBrowser();
+  browser.tabs.list = [
+    { id: 1, url: "http://nas.home.arpa:8000/games" },
+    { id: 2, url: "https://games.example.com/" },
+  ];
+  const evaluate = loadBackground(browser);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  browser.scripting.registered.clear();
+  browser.scripting.injected.length = 0;
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.deepEqual([...browser.scripting.registered.keys()], ["pairing:http://nas.home.arpa/*"]);
+  assert.deepEqual(browser.scripting.injected, [{ tabId: 1, files: ["browser-api.js", "protocol.js", "content.js"] }]);
+});
+
+test("after an update, a stored Pairing that the rules now refuse is not registered again", async () => {
+  const browser = createFakeBrowser();
+  await browser.storage.local.set({ pairings: ["http://games.example.com"] });
+  loadBackground(browser);
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.equal(browser.scripting.registered.size, 0);
+});
+
+test("after an update, a Pairing whose host refuses the registration does not stop another Pairing's", async () => {
+  const browser = createFakeBrowser();
+  const evaluate = loadBackground(browser);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  await grantAndPair(evaluate, "https://games.example.com");
+  browser.scripting.registered.clear();
+  const register = browser.scripting.registerContentScripts.bind(browser.scripting);
+  browser.scripting.registerContentScripts = async (scripts) => {
+    if (scripts.some(({ id }) => id === "pairing:http://nas.home.arpa/*")) throw new Error("Missing host permission");
+    return register(scripts);
+  };
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.deepEqual([...browser.scripting.registered.keys()], ["pairing:https://games.example.com/*"]);
+});
+
+test("after an update, two Pairings on one host share one registration, and the open tabs of both run the script again", async () => {
+  const browser = createFakeBrowser();
+  browser.tabs.list = [
+    { id: 1, url: "http://nas.home.arpa:8000/games" },
+    { id: 2, url: "http://nas.home.arpa:9000/" },
+  ];
+  const evaluate = loadBackground(browser);
+  await grantAndPair(evaluate, "http://nas.home.arpa:8000");
+  await grantAndPair(evaluate, "http://nas.home.arpa:9000");
+  browser.scripting.registered.clear();
+  browser.scripting.injected.length = 0;
+
+  browser.runtime.onInstalled.dispatch({ reason: "update" });
+  await settle();
+
+  assert.deepEqual([...browser.scripting.registered.keys()], ["pairing:http://nas.home.arpa/*"]);
+  assert.deepEqual(browser.scripting.injected.map(({ tabId }) => tabId).sort(), [1, 2]);
+});
