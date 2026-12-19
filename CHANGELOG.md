@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.116.0 (2026-12-19)
+
+### Summary
+
+* 🎮 Nexorious can now sync your Nintendo eShop library! The digital Nintendo Switch and Switch 2 games your Nintendo Account owns come in from its virtual game cards, including ones you've hidden; borrowed games and add-ons are left out. To connect, you sign in at Nintendo and copy the "Select this person" link back into Nexorious, or let the Browser helper (0.2.0 or later) hand it over for you.
+* The Browser helper now also works in Firefox for Android, and the help explains how to pair it there.
+* Plus documentation updates.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: sync owned games from the Nintendo eShop by @drzero42 in https://github.com/drzero42/nexorious/pull/2045
+* feat: hand over the Nintendo eShop sign-in link with the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2047
+* feat: support Firefox for Android in the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2049
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.115.0...v0.116.0
+
 ## 0.115.0 (2026-12-18)
 
 ### Summary
