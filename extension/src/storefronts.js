@@ -19,8 +19,9 @@
  * @property {string[]} hosts The host permissions (match patterns) the rule
  *   needs; the first Handoff for the Storefront asks for them.
  * @property {(request: { signInUrl?: string }) => string | null} startUrl The
- *   URL the Storefront tab opens, from the page's request (Amazon Games passes
- *   the sign-in URL Nexorious started); null refuses the request.
+ *   URL the Storefront tab opens, from the page's request (Amazon Games and
+ *   Nintendo eShop pass the sign-in URL Nexorious started); null refuses the
+ *   request.
  * @property {string[]} [jsonPages] The JSON pages (match patterns) whose
  *   bodies the check needs. Firefox's JSON viewer refuses scripts, so in
  *   Firefox the Handoff reads these pages' bodies as they load in its tab.
@@ -254,8 +255,84 @@ const amazonGamesRule = /** @type {StorefrontRule} */ ({
     landingUrlWithParam(tab, (url) => url.origin === "https://www.amazon.com", "openid.oa2.authorization_code"),
 });
 
+/** The start of the Nintendo Switch Online app's sign-in link, which a browser cannot open. */
+const NINTENDO_LINK_PREFIX = "npf5c38e31cd085304b://auth";
+
+/**
+ * The link of the "Select this person" button the user clicked in the
+ * Nintendo tab, from any of its frames, or null before a click or when the
+ * tab cannot be read. Each check runs in every frame; the first one there
+ * starts listening for a click on the button, keeps the clicked button's
+ * link and stops the browser from following it, which it cannot. With
+ * several people on the page, the click says which one.
+ *
+ * @param {number} tabId
+ */
+async function nintendoClickedLink(tabId) {
+  let injections;
+  try {
+    injections = await api.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      args: [NINTENDO_LINK_PREFIX],
+      func: (/** @type {string} */ prefix) => {
+        // Kept in the helper's own script world, which the page cannot see
+        // and which lasts as long as the page does.
+        const world = /** @type {{ nexoriousNintendo?: { clicked: string | null } }} */ (
+          /** @type {unknown} */ (globalThis)
+        );
+        if (!world.nexoriousNintendo) {
+          const state = { clicked: /** @type {string | null} */ (null) };
+          world.nexoriousNintendo = state;
+          window.addEventListener(
+            "click",
+            (event) => {
+              const button = event.composedPath().find((target) => {
+                const element = /** @type {Partial<Element>} */ (target);
+                return typeof element.getAttribute === "function" && (element.getAttribute("href") ?? "").startsWith(prefix);
+              });
+              if (!button) return;
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              state.clicked = /** @type {Element} */ (button).getAttribute("href");
+            },
+            true,
+          );
+        }
+        return world.nexoriousNintendo.clicked;
+      },
+    });
+  } catch {
+    return null;
+  }
+  const clicked = injections.map((injection) => injection.result).find((result) => typeof result === "string");
+  return typeof clicked === "string" ? clicked : null;
+}
+
+/**
+ * Nintendo eShop: the link of the "Select this person" button the user
+ * clicks on accounts.nintendo.com, whose `session_token_code` Nexorious
+ * reads with the attempt it started. The tab opens that attempt's sign-in
+ * URL, from the request, only when it is an https URL on
+ * accounts.nintendo.com.
+ */
+const nintendoEShopRule = /** @type {StorefrontRule} */ ({
+  storefront: "nintendo-eshop",
+  name: "Nintendo eShop",
+  hosts: ["https://accounts.nintendo.com/*"],
+  startUrl({ signInUrl }) {
+    const url = parseUrl(signInUrl);
+    return url && url.protocol === "https:" && url.hostname === "accounts.nintendo.com" ? signInUrl : null;
+  },
+  async check({ tab }) {
+    const url = tabUrl(tab);
+    if (!url || url.hostname !== "accounts.nintendo.com" || tab.status !== "complete" || tab.id === undefined) return null;
+    const link = await nintendoClickedLink(tab.id);
+    return link !== null && link.startsWith(NINTENDO_LINK_PREFIX) ? { value: link } : null;
+  },
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule, nintendoEShopRule];
 
 /**
  * The rule for a Storefront, if the helper has one.

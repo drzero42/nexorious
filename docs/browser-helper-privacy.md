@@ -33,6 +33,7 @@ sign in there. It then reads, from that tab and its cookies only:
 | Epic Games Store | The `authorizationCode` in the body of Epic's sign-in redirect page. |
 | GOG | The address of the page GOG's sign-in lands on (embed.gog.com), which carries a sign-in code. |
 | Amazon Games | The address of the amazon.com page Amazon's sign-in lands on, which carries a sign-in code. |
+| Nintendo eShop | The link of the **Select this person** button you click on accounts.nintendo.com, which carries a sign-in code. The helper keeps the browser from trying to open the link, which it cannot. |
 
 Once it has the sign-in, it closes the tab and the Handoff ends. Closing the tab or the helper's
 window, or choosing **Cancel** in Nexorious, ends it without a sign-in.
@@ -88,11 +89,11 @@ the internet unencrypted. `https://` is recommended everywhere.
 | Permission | Browser | Why |
 |---|---|---|
 | `activeTab` | both | When you click the toolbar button, to check whether the open tab is a Nexorious. |
-| `scripting` | both | To check the open tab for the Nexorious marker; to run the helper's script on a paired Nexorious, which passes messages between the page and the helper; and, in Chrome, to read Epic's sign-in page in the Handoff's tab. |
+| `scripting` | both | To check the open tab for the Nexorious marker; to run the helper's script on a paired Nexorious, which passes messages between the page and the helper; in Chrome, to read Epic's sign-in page in the Handoff's tab; and to take the Nintendo sign-in link you click in the Handoff's tab. |
 | `cookies` | both | To read the Humble Bundle and PlayStation sign-in cookies, and to notice when you have signed in. |
 | `storage` | both | To keep your Pairings. |
 | `webRequest`, `webRequestBlocking`, `webRequestFilterResponse` | Firefox | To read Epic's sign-in page as it loads, only in the Handoff's own tab, passing it through unchanged. Firefox shows that page in a viewer the helper cannot read otherwise. |
-| Optional access to `http://*/*` and `https://*/*` | both | Your Nexorious can live at any address, so the store listing shows the widest range. The helper never asks for it all: it asks for the host of each Nexorious you pair, and for each storefront's site the first time you do a Handoff for it (`*.humblebundle.com`, `ca.account.sony.com`, `www.epicgames.com`, `embed.gog.com`, `www.amazon.com`). |
+| Optional access to `http://*/*` and `https://*/*` | both | Your Nexorious can live at any address, so the store listing shows the widest range. The helper never asks for it all: it asks for the host of each Nexorious you pair, and for each storefront's site the first time you do a Handoff for it (`*.humblebundle.com`, `ca.account.sony.com`, `www.epicgames.com`, `embed.gog.com`, `www.amazon.com`, `accounts.nintendo.com`). |
 
 The helper does not run in private windows.
 

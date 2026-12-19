@@ -215,9 +215,10 @@ class FakeScripting {
   /**
    * The pages a `func` injection runs against, by tab id: the text of the
    * page's `<pre>`, if it has one. A tab missing here refuses the injection,
-   * as Firefox's JSON viewer does.
+   * as Firefox's JSON viewer does. The fake keeps, per page, the globals of
+   * the extension's script world and the click listeners the injections add.
    *
-   * @type {Map<number, { pre?: string }>}
+   * @type {Map<number, { pre?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
    */
   pages = new Map();
 
@@ -249,9 +250,9 @@ class FakeScripting {
    * page from `pages`. The function is rebuilt from its source, as the
    * browser serializes it, so it cannot reach the caller's variables.
    *
-   * @param {{ target: { tabId: number }, files?: string[], func?: () => unknown }} injection
+   * @param {{ target: { tabId: number }, files?: string[], func?: (...args: any[]) => unknown, args?: unknown[] }} injection
    */
-  async executeScript({ target, files, func }) {
+  async executeScript({ target, files, func, args = [] }) {
     if (!func) {
       this.injected.push({ tabId: target.tabId, files: [...(files ?? [])] });
       return [];
@@ -262,9 +263,57 @@ class FakeScripting {
       /** @param {string} selector */
       querySelector: (selector) => (selector === "pre" && page.pre !== undefined ? { textContent: page.pre } : null),
     };
-    const result = new Function("document", `return (${func.toString()})();`)(document);
+    /** @type {{ addEventListener: (type: string, listener: (event: unknown) => void) => void }} */
+    const window = {
+      addEventListener: (type, listener) => {
+        if (type === "click") (page.listeners ??= []).push(listener);
+      },
+    };
+    page.world ??= {};
+    const result = new Function("document", "window", "globalThis", "args", `return (${func.toString()})(...args);`)(
+      document,
+      window,
+      page.world,
+      structuredClone(args),
+    );
     return [{ frameId: 0, result: structuredClone(result) }];
   }
+
+  /**
+   * Clicks an anchor on a tab's page: each click listener an injection added
+   * gets the event. Returns whether one prevented the default (the browser
+   * following the link).
+   *
+   * @param {number} tabId
+   * @param {string} href
+   */
+  click(tabId, href) {
+    let prevented = false;
+    let stopped = false;
+    const event = {
+      composedPath: () => [{ tagName: "SPAN", getAttribute: () => null }, anchorElement(href), { tagName: "BODY" }],
+      preventDefault: () => {
+        prevented = true;
+      },
+      stopImmediatePropagation: () => {
+        stopped = true;
+      },
+    };
+    for (const listener of this.pages.get(tabId)?.listeners ?? []) {
+      if (stopped) break;
+      listener(event);
+    }
+    return prevented;
+  }
+}
+
+/**
+ * An anchor element as a page script sees it.
+ *
+ * @param {string} href
+ */
+function anchorElement(href) {
+  return { tagName: "A", getAttribute: (/** @type {string} */ name) => (name === "href" ? href : null) };
 }
 
 /** @typedef {{ id: number, url: string, windowId?: number, cookieStoreId?: string, active?: boolean }} FakeTab */

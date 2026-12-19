@@ -130,9 +130,14 @@ Storefront, each with a real account, and check that the Storefront connects in 
 | Epic Games Store | [ ] | [ ] |
 | GOG | [ ] | [ ] |
 | Amazon Games | [ ] | [ ] |
+| Nintendo eShop | [ ] | [ ] |
 
 One time only: the first time a PlayStation sign-in in Nexorious expires (about two months),
 reconnect it with a Handoff before signing in at Sony again. If Sony left the expired `npsso` in
 the browser, the helper hands it over and Nexorious refuses it (the known risk in #1913). Record in
 a comment on #1913 which happened, then remove this item; if the helper handed over the expired
 sign-in, also open an issue for it.
+
+One time only: once the first release with the Nintendo eShop rule is published, add the Nintendo
+eShop to the Storefronts the description names on addons.mozilla.org and in the Chrome Web Store,
+then remove this item.

@@ -234,8 +234,49 @@ test("Amazon Games hands over the whole landing URL once it carries an authoriza
   assert.deepEqual(browser.cookies.queried, []);
 });
 
+const NINTENDO_SIGN_IN = "https://accounts.nintendo.com/connect/1.0.0/authorize?state=x&session_token_code_challenge=y";
+const NINTENDO_LINK = "npf5c38e31cd085304b://auth#session_token_code=c0de&state=x&session_state=z";
+
+test("Nintendo eShop opens the request's sign-in URL only when it is https on accounts.nintendo.com", () => {
+  const { rule } = setUp("nintendo-eshop");
+  assert.deepEqual([...rule.hosts], ["https://accounts.nintendo.com/*"]);
+  assert.equal(rule.startUrl({ signInUrl: NINTENDO_SIGN_IN }), NINTENDO_SIGN_IN);
+  assert.equal(rule.startUrl({}), null, "no sign-in URL");
+  assert.equal(rule.startUrl({ signInUrl: "http://accounts.nintendo.com/connect" }), null, "http");
+  assert.equal(rule.startUrl({ signInUrl: "https://nintendo.com/connect" }), null, "another host on nintendo.com");
+  assert.equal(rule.startUrl({ signInUrl: "https://accounts.nintendo.com.example.org/connect" }), null, "a lookalike host");
+});
+
+test("Nintendo eShop hands over the link of the Select this person button the user clicks, and stops the browser opening it", async () => {
+  const { browser, check } = setUp("nintendo-eshop");
+  browser.scripting.pages.set(100, {});
+  assert.equal(await check(NINTENDO_SIGN_IN), null, "nothing before a click");
+  assert.equal(browser.scripting.click(100, "https://www.nintendo.com/"), false, "another link is left alone");
+  assert.equal(await check(NINTENDO_SIGN_IN), null);
+  assert.equal(browser.scripting.click(100, NINTENDO_LINK), true, "the browser does not try to open the link");
+  assert.deepEqual(await check(NINTENDO_SIGN_IN), { value: NINTENDO_LINK });
+});
+
+test("Nintendo eShop listens for the click once per page, however often it checks", async () => {
+  const { browser, check } = setUp("nintendo-eshop");
+  browser.scripting.pages.set(100, {});
+  await check(NINTENDO_SIGN_IN);
+  await check(NINTENDO_SIGN_IN);
+  assert.equal(browser.scripting.pages.get(100)?.listeners?.length, 1);
+});
+
+test("Nintendo eShop waits while the page loads, on another host, or when the page cannot be read", async () => {
+  const { browser, check } = setUp("nintendo-eshop");
+  browser.scripting.pages.set(100, {});
+  assert.equal(await check(NINTENDO_SIGN_IN, { status: "loading" }), null, "loading");
+  assert.equal(await check("https://accounts.nintendo.com.example.org/connect"), null, "another host");
+  assert.equal(browser.scripting.pages.get(100)?.listeners, undefined, "no listener on a page it does not read");
+  browser.scripting.pages.delete(100);
+  assert.equal(await check(NINTENDO_SIGN_IN), null, "unreadable");
+});
+
 test("no rule logs a sign-in value", async () => {
-  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games"]) {
+  for (const storefront of ["humble-bundle", "playstation-store", "epic-games-store", "gog", "amazon-games", "nintendo-eshop"]) {
     const { browser, check, logged } = setUp(storefront);
     browser.cookies.jar.push(
       { name: "ory_session_abc", value: "s3cret", domain: ".humblebundle.com" },
@@ -248,6 +289,10 @@ test("no rule logs a sign-in value", async () => {
     await check(EPIC_REDIRECT, { body: epicBody("s3cret") });
     await check("https://embed.gog.com/on_login_success?origin=client&code=s3cret");
     await check("https://www.amazon.com/?openid.oa2.authorization_code=s3cret");
+    browser.scripting.pages.set(100, {});
+    await check(NINTENDO_SIGN_IN);
+    browser.scripting.click(100, "npf5c38e31cd085304b://auth#session_token_code=s3cret");
+    await check(NINTENDO_SIGN_IN);
     assert.ok(!JSON.stringify(logged).includes("s3cret"), storefront);
   }
 });

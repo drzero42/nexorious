@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fakeBrowserHelper } from '@/test/fake-browser-helper';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/test-utils';
 import { NintendoEShopConnectionCard } from './nintendo-eshop-connection-card';
@@ -109,5 +110,71 @@ describe('NintendoEShopConnectionCard', () => {
     expect(screen.getByText('Nintendo no longer accepts this connection')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in to Nintendo again' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Disconnect/ })).toBeInTheDocument();
+  });
+});
+
+describe('NintendoEShopConnectionCard with the Browser helper', () => {
+  let helper: ReturnType<typeof fakeBrowserHelper>;
+  const getSignIn = { name: 'Get sign-in from this browser' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => helper.restore());
+
+  it('starts a sign-in, asks the helper for its link, and connects with it', async () => {
+    const start = stubStart();
+    const connect = stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['nintendo-eshop'] });
+    render(<NintendoEShopConnectionCard {...cardProps()} />);
+
+    await userEvent.click(await screen.findByRole('button', getSignIn));
+
+    expect(start).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(helper.lastSent('handoff')).toMatchObject({
+        storefront: 'nintendo-eshop',
+        signInUrl: loginUrl,
+      }),
+    );
+
+    helper.value(signInLink);
+
+    await waitFor(() =>
+      expect(connect).toHaveBeenCalledWith({ attemptId: 'att-1', link: signInLink }),
+    );
+  });
+
+  it('names the Handoff button in the help on copying the link', async () => {
+    stubStart();
+    stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['nintendo-eshop'] });
+    render(<NintendoEShopConnectionCard {...cardProps()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in with Nintendo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Why copy a link?' }));
+
+    expect(
+      await screen.findByText(/With the Browser helper, choose/, { selector: 'p' }),
+    ).toHaveTextContent('choose Get sign-in from this browser instead');
+  });
+
+  it('asks the helper for the link of an attempt started by hand', async () => {
+    const start = stubStart();
+    const connect = stubConnect();
+    helper = fakeBrowserHelper({ storefronts: ['nintendo-eshop'] });
+    render(<NintendoEShopConnectionCard {...cardProps()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in with Nintendo' }));
+    await screen.findByLabelText('Link of “Select this person”');
+
+    await userEvent.click(screen.getByRole('button', getSignIn));
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(helper.lastSent('handoff')).toMatchObject({ signInUrl: loginUrl });
+
+    helper.value(signInLink);
+
+    await waitFor(() =>
+      expect(connect).toHaveBeenCalledWith({ attemptId: 'att-1', link: signInLink }),
+    );
   });
 });
