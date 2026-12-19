@@ -214,11 +214,13 @@ class FakeScripting {
   injected = [];
   /**
    * The pages a `func` injection runs against, by tab id: the text of the
-   * page's `<pre>`, if it has one. A tab missing here refuses the injection,
-   * as Firefox's JSON viewer does. The fake keeps, per page, the globals of
-   * the extension's script world and the click listeners the injections add.
+   * page's `<pre>`, if it has one, and the content of its
+   * `<meta name="application-name">` (Nexorious's marker), if it has one.
+   * A tab missing here refuses the injection, as Firefox's JSON viewer does.
+   * The fake keeps, per page, the globals of the extension's script world and
+   * the click listeners the injections add.
    *
-   * @type {Map<number, { pre?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
+   * @type {Map<number, { pre?: string, applicationName?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
    */
   pages = new Map();
 
@@ -261,7 +263,14 @@ class FakeScripting {
     if (!page) throw new Error("Missing host permission for the tab");
     const document = {
       /** @param {string} selector */
-      querySelector: (selector) => (selector === "pre" && page.pre !== undefined ? { textContent: page.pre } : null),
+      querySelector: (selector) => {
+        if (selector === "pre" && page.pre !== undefined) return { textContent: page.pre };
+        if (selector === 'meta[name="application-name"]' && page.applicationName !== undefined) {
+          const content = page.applicationName;
+          return { getAttribute: (/** @type {string} */ name) => (name === "content" ? content : null) };
+        }
+        return null;
+      },
     };
     /** @type {{ addEventListener: (type: string, listener: (event: unknown) => void) => void }} */
     const window = {
@@ -316,7 +325,7 @@ function anchorElement(href) {
   return { tagName: "A", getAttribute: (/** @type {string} */ name) => (name === "href" ? href : null) };
 }
 
-/** @typedef {{ id: number, url: string, windowId?: number, cookieStoreId?: string, active?: boolean }} FakeTab */
+/** @typedef {{ id: number, url: string, windowId?: number, cookieStoreId?: string, active?: boolean, openerTabId?: number, lastAccessed?: number }} FakeTab */
 
 /**
  * `tabs`: `list` holds the open tabs, `created` each `create` call's
@@ -338,9 +347,16 @@ class FakeTabs {
   onRemoved = new FakeEvent();
   #nextId = 100;
 
-  /** @param {{ url?: string }} query */
-  async query({ url }) {
-    return this.list.filter((tab) => !url || matches(url, tab.url)).map((tab) => ({ ...tab }));
+  /**
+   * Honours `url` and `active`; the fake has one window, so `currentWindow`
+   * matches every tab.
+   *
+   * @param {{ url?: string, active?: boolean, currentWindow?: boolean }} query
+   */
+  async query({ url, active }) {
+    return this.list
+      .filter((tab) => (!url || matches(url, tab.url)) && (active === undefined || Boolean(tab.active) === active))
+      .map((tab) => ({ ...tab }));
   }
 
   /** @param {number} tabId */

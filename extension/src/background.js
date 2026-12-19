@@ -39,12 +39,14 @@ async function pairingStatus(sender) {
 }
 
 /**
- * Whether a sender is the helper's toolbar popup.
+ * Whether a sender is the helper's toolbar popup. Firefox for Android opens
+ * the popup as a tab, so the sender may name a tab; its URL is still the
+ * popup's, which no content script's is.
  *
  * @param {chrome.runtime.MessageSender} sender
  */
 function senderIsPopup(sender) {
-  if (sender.id !== api.runtime.id || sender.tab || !sender.url) return false;
+  if (sender.id !== api.runtime.id || !sender.url) return false;
   return sender.url.split(/[?#]/)[0] === api.runtime.getURL("popup.html");
 }
 

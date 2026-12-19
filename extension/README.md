@@ -1,7 +1,7 @@
 # Nexorious Browser helper
 
-The Nexorious add-on for Firefox and Chrome that hands a storefront sign-in from the browser to
-Nexorious. The terms **Browser helper**, **Handoff** and **Pairing** are in
+The Nexorious add-on for Firefox (desktop and Android) and Chrome that hands a storefront sign-in
+from the browser to Nexorious. The terms **Browser helper**, **Handoff** and **Pairing** are in
 [`GLOSSARY.md`](../GLOSSARY.md); why the helper talks only to the page is in
 [ADR 0015](../docs/adr/0015-the-browser-helper-talks-only-to-the-page.md).
 
@@ -15,7 +15,7 @@ runs are the files in `src/`.
 | `src/protocol.js` | The Handoff protocol between the Nexorious page and the helper, defined once; the content script and the background both load it. |
 | `src/storefronts.js` | The Storefront rules: what a Handoff opens for each Storefront and how it finds the sign-in. The helper announces the Storefronts that have one. |
 | `src/handoff.js` | The Handoff: the approval window, the Storefront tab and the waiting, one Handoff at a time. |
-| `src/approval.html` | The approval window, where the user allows or cancels one Handoff. |
+| `src/approval.html` | The approval window, where the user allows or cancels one Handoff. Firefox for Android has no windows, so there it opens as a tab. |
 | `src/tokens.css` | The SPA's theme tokens the pages use, light and dark, copied from `ui/frontend/src/styles/globals.css`; `test/tokens.test.mjs` fails when a value differs. |
 | `src/page.css` | The look the popup, the options page and the approval window share, on those tokens. |
 | `src/icons/` | The Nexorious icon: the SVG Firefox uses and the PNGs Chrome uses. |
@@ -42,13 +42,19 @@ with the version from `package.json`. `dist/` is not committed.
   140 or later is required.
 - **Chrome:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and
   pick the `dist/chrome/` directory. Chrome 120 or later is required.
+- **Firefox for Android:** turn on USB debugging on the phone and **Remote debugging via USB** in
+  Firefox's settings, connect it, find its id with `adb devices`, then from `extension/` run
+  `npx web-ext run --target=firefox-android --android-device=<id> --firefox-apk=org.mozilla.firefox --source-dir=dist/firefox`.
+  Firefox for Android 142 or later is required.
 
 After a rebuild, reload the add-on from the same page.
 
 ## Pair a Nexorious
 
 Open your Nexorious, click the helper's toolbar button and choose **Use this Nexorious**, then
-allow the browser's permission prompt. The helper recognises Nexorious by
+allow the browser's permission prompt. Firefox for Android opens the popup as a tab of its own, so
+the popup reads the tab it was opened from (its opener, or else the tab used last before it); when
+it finds no Nexorious there, pair by address on the options page. The helper recognises Nexorious by
 `<meta name="application-name" content="Nexorious">` in the page. The options page lists the
 Pairings, removes them, and pairs a typed `http://` or `https://` address.
 
@@ -71,7 +77,8 @@ helper asks the user in its approval window, and the first Handoff for a Storefr
 browser for that Storefront's host permission. It then opens the Storefront in a new tab (in
 Firefox, in the requesting tab's container), waits until the Storefront's rule finds the sign-in,
 closes the tab and hands the value to the page. Closing the approval window declines, and closing
-the Storefront tab cancels.
+the Storefront tab cancels. Firefox for Android has no windows: the approval opens as a tab,
+closing that tab declines, and tabs there have no container.
 
 Some sign-ins are only in the body of a JSON page (Epic Games Store's `authorizationCode`). Chrome
 shows the page as text, which the rule reads with `scripting.executeScript`. Firefox's JSON viewer
@@ -119,24 +126,29 @@ the credentials it needs. To retry a failed submission, run the workflow by hand
 
 ### Before merging the release pull request
 
-Build the release pull request's branch (`npm run build`) and load it in Firefox and in Chrome
-([Load a build](#load-a-build)). In each browser, pair a Nexorious and run one Handoff per
-Storefront, each with a real account, and check that the Storefront connects in Nexorious:
+Build the release pull request's branch (`npm run build`) and load it in Firefox, in Chrome and in
+Firefox for Android on a phone ([Load a build](#load-a-build)). In each browser, pair a Nexorious
+and run one Handoff per Storefront, each with a real account, and check that the Storefront
+connects in Nexorious:
 
-| Storefront | Firefox | Chrome |
-|---|---|---|
-| Humble Bundle | [ ] | [ ] |
-| PlayStation | [ ] | [ ] |
-| Epic Games Store | [ ] | [ ] |
-| GOG | [ ] | [ ] |
-| Amazon Games | [ ] | [ ] |
-| Nintendo eShop | [ ] | [ ] |
+| Storefront | Firefox | Chrome | Firefox for Android |
+|---|---|---|---|
+| Humble Bundle | [ ] | [ ] | [ ] |
+| PlayStation | [ ] | [ ] | [ ] |
+| Epic Games Store | [ ] | [ ] | [ ] |
+| GOG | [ ] | [ ] | [ ] |
+| Amazon Games | [ ] | [ ] | [ ] |
+| Nintendo eShop | [ ] | [ ] | [ ] |
 
 One time only: the first time a PlayStation sign-in in Nexorious expires (about two months),
 reconnect it with a Handoff before signing in at Sony again. If Sony left the expired `npsso` in
 the browser, the helper hands it over and Nexorious refuses it (the known risk in #1913). Record in
 a comment on #1913 which happened, then remove this item; if the helper handed over the expired
 sign-in, also open an issue for it.
+
+One time only: once the first release with Android support is published, check that its
+addons.mozilla.org listing names Firefox for Android. If it does not, mark the version compatible
+with Firefox for Android in the Developer Hub, then remove this item.
 
 One time only: once the first release with the Nintendo eShop rule is published, add the Nintendo
 eShop to the Storefronts the description names on addons.mozilla.org and in the Chrome Web Store,

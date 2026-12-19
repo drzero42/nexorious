@@ -1,4 +1,5 @@
-// A Handoff: the user approves it in the helper's own window, the helper opens
+// A Handoff: the user approves it in the helper's own window (a tab in Firefox
+// for Android, which has no windows), the helper opens
 // the Storefront in a tab, waits until the Storefront's rule finds the sign-in
 // and hands it back to the page that asked. The background loads this file
 // after protocol.js and storefronts.js; background.js passes it the requests
@@ -13,6 +14,44 @@ const HANDOFF_CHECK_INTERVAL_MS = 3000;
 
 /** The approval window's page. */
 const APPROVAL_PAGE = "approval.html";
+
+/**
+ * Where the user approves a Handoff: the helper's own window, or a tab in a
+ * browser without windows (Firefox for Android).
+ *
+ * @typedef {{ windowId: number } | { tabId: number }} ApprovalSurface
+ */
+
+/**
+ * Opens the approval page: in a window of its own, or as a tab where the
+ * browser has no windows. Resolves to undefined when the browser gave no id.
+ *
+ * @param {string} url
+ * @returns {Promise<ApprovalSurface | undefined>}
+ */
+async function openApproval(url) {
+  if (!api.windows) {
+    const tab = await api.tabs.create({ url, active: true });
+    return tab.id !== undefined ? { tabId: tab.id } : undefined;
+  }
+  const approvalWindow = await api.windows.create({ url, type: "popup", width: 440, height: 360 });
+  return approvalWindow?.id !== undefined ? { windowId: approvalWindow.id } : undefined;
+}
+
+/**
+ * Whether two approval surfaces are the same window or the same tab.
+ *
+ * @param {ApprovalSurface} a
+ * @param {ApprovalSurface} b
+ */
+function sameApproval(a, b) {
+  return "windowId" in a ? "windowId" in b && a.windowId === b.windowId : "tabId" in b && a.tabId === b.tabId;
+}
+
+/** @param {ApprovalSurface} surface */
+function closeApproval(surface) {
+  return "windowId" in surface ? api.windows?.remove(surface.windowId) : api.tabs.remove(surface.tabId);
+}
 
 /**
  * The Handoff that is running, if any.
@@ -89,8 +128,13 @@ function withoutFragment(url) {
 class Handoff {
   /** @type {"approval" | "opening" | "waiting" | "over"} */
   stage = "approval";
-  /** @type {number | undefined} */
-  approvalWindowId;
+  /**
+   * The open approval window or tab; forgotten before the helper closes it,
+   * so only the user's closing it declines.
+   *
+   * @type {ApprovalSurface | undefined}
+   */
+  approval;
   /** @type {number | undefined} */
   storefrontTabId;
   /** @type {ReturnType<typeof setInterval> | undefined} */
@@ -153,23 +197,16 @@ class Handoff {
     return api.tabs.get(tab.id).catch(() => tab);
   }
 
-  /** Opens the approval window. */
+  /** Opens the approval window, or tab. */
   async askApproval() {
     try {
-      // Firefox for Android has no windows, so no approval window.
-      if (!api.windows) throw new Error("no windows API");
-      const approvalWindow = await api.windows.create({
-        url: api.runtime.getURL(`${APPROVAL_PAGE}?handoff=${this.id}`),
-        type: "popup",
-        width: 440,
-        height: 360,
-      });
+      const approval = await openApproval(api.runtime.getURL(`${APPROVAL_PAGE}?handoff=${this.id}`));
       // The Handoff may have ended, or been approved, while the window opened.
       if (this.stage !== "approval") {
-        if (approvalWindow?.id !== undefined) await api.windows.remove(approvalWindow.id);
+        if (approval) await closeApproval(approval);
         return;
       }
-      this.approvalWindowId = approvalWindow?.id;
+      this.approval = approval;
     } catch (error) {
       this.log(`the approval window did not open (${errorName(error)})`);
       await this.end({ error: "failed" });
@@ -199,10 +236,10 @@ class Handoff {
     }
     this.log("approved");
     this.stage = "opening";
-    const windowId = this.approvalWindowId;
+    const approval = this.approval;
     // Forget the window first: its closing would otherwise decline.
-    this.approvalWindowId = undefined;
-    if (windowId !== undefined) api.windows.remove(windowId).catch(() => {});
+    this.approval = undefined;
+    if (approval) closeApproval(approval)?.catch(() => {});
 
     // The tab opens blank and becomes the Handoff's before the start URL
     // loads, or Firefox could read no body from the first response.
@@ -212,7 +249,8 @@ class Handoff {
       const requestTab = await this.requestTab();
       tab = await api.tabs.create({
         url: "about:blank",
-        windowId: requestTab.windowId,
+        // Firefox for Android has no windows to choose from.
+        ...(api.windows ? { windowId: requestTab.windowId } : {}),
         active: true,
         // Firefox: a Handoff from a container tab signs in within that container.
         ...(cookieStoreId !== undefined ? { cookieStoreId } : {}),
@@ -350,6 +388,16 @@ class Handoff {
   }
 
   /**
+   * A window or tab closed: when it is the approval's, the user closed it,
+   * which declines.
+   *
+   * @param {ApprovalSurface} closed
+   */
+  noticeClosed(closed) {
+    if (this.approval && sameApproval(this.approval, closed)) this.end({ error: "declined" });
+  }
+
+  /**
    * Ends the Handoff, once: closes what it opened and answers the page. With
    * no result the page has gone away, and nothing is answered.
    *
@@ -361,8 +409,8 @@ class Handoff {
     this.stage = "over";
     if (runningHandoff === this) runningHandoff = null;
     if (this.timer !== undefined) clearInterval(this.timer);
-    const { approvalWindowId, storefrontTabId } = this;
-    this.approvalWindowId = undefined;
+    const { approval, storefrontTabId } = this;
+    this.approval = undefined;
     this.storefrontTabId = undefined;
     this.heldBody = undefined;
     if (this.jsonPageListener) responseFilters()?.onBeforeRequest.removeListener(this.jsonPageListener);
@@ -373,7 +421,7 @@ class Handoff {
     else this.log(`ended: ${result.error}`);
 
     await Promise.allSettled([
-      approvalWindowId !== undefined ? api.windows?.remove(approvalWindowId) : undefined,
+      approval ? closeApproval(approval) : undefined,
       storefrontTabId !== undefined ? api.tabs.remove(storefrontTabId) : undefined,
     ]);
     if (focus) {
@@ -439,6 +487,7 @@ api.tabs.onUpdated.addListener((tabId) => {
 api.tabs.onRemoved.addListener((tabId) => {
   const handoff = runningHandoff;
   if (handoff && handoff.storefrontTabId === tabId) handoff.end({ error: "cancelled" });
+  else handoff?.noticeClosed({ tabId });
 });
 
 api.cookies.onChanged.addListener(({ cookie }) => {
@@ -449,6 +498,5 @@ api.cookies.onChanged.addListener(({ cookie }) => {
 });
 
 api.windows?.onRemoved.addListener((windowId) => {
-  const handoff = runningHandoff;
-  if (handoff && handoff.approvalWindowId === windowId) handoff.end({ error: "declined" });
+  runningHandoff?.noticeClosed({ windowId });
 });
