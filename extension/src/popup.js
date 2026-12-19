@@ -46,7 +46,7 @@ async function openedFromTab() {
 }
 
 /** @returns {Promise<Page | null>} */
-async function readActivePage() {
+async function readOpenedFromPage() {
   const tab = await openedFromTab();
   const origin = tab?.url ? pairingOrigin(tab.url) : null;
   if (tab?.id === undefined || !origin) return null;
@@ -109,7 +109,7 @@ function listen(page) {
 }
 
 localizePage();
-readActivePage().then(async (page) => {
+readOpenedFromPage().then(async (page) => {
   listen(page);
   await render(page);
 });

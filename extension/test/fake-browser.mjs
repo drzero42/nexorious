@@ -215,9 +215,10 @@ class FakeScripting {
   /**
    * The pages a `func` injection runs against, by tab id: the text of the
    * page's `<pre>`, if it has one, and the content of its
-   * `<meta name="application-name">` (Nexorious's marker), if it has one. A tab missing here refuses the injection,
-   * as Firefox's JSON viewer does. The fake keeps, per page, the globals of
-   * the extension's script world and the click listeners the injections add.
+   * `<meta name="application-name">` (Nexorious's marker), if it has one.
+   * A tab missing here refuses the injection, as Firefox's JSON viewer does.
+   * The fake keeps, per page, the globals of the extension's script world and
+   * the click listeners the injections add.
    *
    * @type {Map<number, { pre?: string, applicationName?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
    */

@@ -1,7 +1,7 @@
 # Nexorious Browser helper
 
-The Nexorious add-on for Firefox (desktop and Android) and Chrome that hands a storefront sign-in from the browser to
-Nexorious. The terms **Browser helper**, **Handoff** and **Pairing** are in
+The Nexorious add-on for Firefox (desktop and Android) and Chrome that hands a storefront sign-in
+from the browser to Nexorious. The terms **Browser helper**, **Handoff** and **Pairing** are in
 [`GLOSSARY.md`](../GLOSSARY.md); why the helper talks only to the page is in
 [ADR 0015](../docs/adr/0015-the-browser-helper-talks-only-to-the-page.md).
 

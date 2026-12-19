@@ -38,6 +38,16 @@ async function openApproval(url) {
   return approvalWindow?.id !== undefined ? { windowId: approvalWindow.id } : undefined;
 }
 
+/**
+ * Whether two approval surfaces are the same window or the same tab.
+ *
+ * @param {ApprovalSurface} a
+ * @param {ApprovalSurface} b
+ */
+function sameApproval(a, b) {
+  return "windowId" in a ? "windowId" in b && a.windowId === b.windowId : "tabId" in b && a.tabId === b.tabId;
+}
+
 /** @param {ApprovalSurface} surface */
 function closeApproval(surface) {
   return "windowId" in surface ? api.windows?.remove(surface.windowId) : api.tabs.remove(surface.tabId);
@@ -381,14 +391,10 @@ class Handoff {
    * A window or tab closed: when it is the approval's, the user closed it,
    * which declines.
    *
-   * @param {{ windowId: number } | { tabId: number }} closed
+   * @param {ApprovalSurface} closed
    */
   noticeClosed(closed) {
-    const { approval } = this;
-    if (!approval) return;
-    const isApproval =
-      "windowId" in closed ? "windowId" in approval && approval.windowId === closed.windowId : "tabId" in approval && approval.tabId === closed.tabId;
-    if (isApproval) this.end({ error: "declined" });
+    if (this.approval && sameApproval(this.approval, closed)) this.end({ error: "declined" });
   }
 
   /**

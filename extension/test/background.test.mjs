@@ -92,14 +92,20 @@ const NEXORIOUS = "http://nas.home.arpa:8000";
 
 /**
  * Loads the popup's pairing code and routes its messages to the background,
- * from the popup page, as the browser does.
+ * from the popup page, as the browser does. Firefox for Android opens the
+ * popup as a tab, and its messages then name that tab (`asTab`).
  *
  * @param {ReturnType<typeof createFakeBrowser>} browser
+ * @param {{ asTab?: boolean }} [options]
  */
-function loadPopup(browser) {
+function loadPopup(browser, { asTab = false } = {}) {
   browser.runtime.answerMessage = (message) =>
     new Promise((resolve) => {
-      const sender = { id: browser.runtime.id, url: browser.runtime.getURL("popup.html") };
+      const sender = {
+        id: browser.runtime.id,
+        url: browser.runtime.getURL("popup.html"),
+        ...(asTab ? { tab: /** @type {chrome.tabs.Tab} */ ({ id: 2 }) } : {}),
+      };
       const handled = browser.runtime.onMessage.dispatch(message, sender, resolve);
       if (!handled.includes(true)) resolve(undefined);
     });
@@ -228,6 +234,16 @@ test("the popup pairs at once when the host permission is already held", async (
   const background = loadBackground(browser);
 
   assert.equal(await loadPopup(browser)(`requestPairing(${JSON.stringify(NEXORIOUS)})`), true);
+  await assertPaired(browser, background);
+});
+
+test("the popup opened as a tab (Firefox for Android) pairs like the toolbar's popup", async () => {
+  const browser = createFakeBrowser();
+  browser.permissions.granted.add("http://nas.home.arpa/*");
+  browser.tabs.list = [{ id: 1, url: `${NEXORIOUS}/games` }];
+  const background = loadBackground(browser);
+
+  assert.equal(await loadPopup(browser, { asTab: true })(`requestPairing(${JSON.stringify(NEXORIOUS)})`), true);
   await assertPaired(browser, background);
 });
 
