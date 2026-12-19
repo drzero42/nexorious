@@ -129,8 +129,8 @@ function results(/** @type {Record<string, unknown>[]} */ received) {
  * @param {string} [url] the sender's URL, the approval window's by default
  */
 function fromApprovalWindow(browser, message, url) {
-  const window = browser.windows.list.at(-1);
-  const senderUrl = url ?? window?.url ?? "";
+  const surface = browser.windows?.list.at(-1) ?? approvalTab(browser);
+  const senderUrl = url ?? surface?.url ?? "";
   const handoff = Number(new URL(senderUrl).searchParams.get("handoff"));
   return new Promise((resolve) => {
     // The answer is copied out of the scripts' realm, so it compares with plain objects.
@@ -148,7 +148,7 @@ async function approve(browser) {
 
 /** The Storefront tab the Handoff opened. */
 function storefrontTab(/** @type {ReturnType<typeof createFakeBrowser>} */ browser) {
-  return browser.tabs.list.find((tab) => tab.id >= 100);
+  return browser.tabs.list.find((tab) => tab.id >= 100 && !tab.url.startsWith("moz-extension:"));
 }
 
 test("a full Handoff: approval, the Storefront tab, a value after a cookie change, the tab closed and the value handed back", async () => {
@@ -484,14 +484,61 @@ test("no sign-in value reaches a log call", async () => {
   assert.ok(JSON.stringify(logged).includes("29 characters"));
 });
 
-test("in a browser without windows (Firefox for Android) the background still loads, and a Handoff fails without opening anything", async () => {
-  const { browser } = await setUp({ windows: false });
+/** The approval tab a Handoff opened in a browser without windows. */
+function approvalTab(/** @type {ReturnType<typeof createFakeBrowser>} */ browser) {
+  return browser.tabs.list.find((tab) => tab.url.startsWith("moz-extension://helper/approval.html"));
+}
+
+test("in a browser without windows (Firefox for Android) the approval page opens as a tab, and Allow completes the Handoff", async () => {
+  const { browser, rule } = await setUp({ windows: false });
   const { received } = await requestHandoff(browser);
 
-  assert.deepEqual(results(received), [{ type: "result", error: "failed" }]);
-  assert.deepEqual(browser.tabs.created, []);
-  const next = await requestHandoff(browser);
-  assert.deepEqual(results(next.received), [{ type: "result", error: "failed" }], "the helper is not left busy");
+  assert.deepEqual(browser.tabs.created, [{ url: "moz-extension://helper/approval.html?handoff=1", active: true }]);
+  assert.deepEqual(
+    await fromApprovalWindow(browser, { type: "approval-details" }),
+    { storefront: "Test Store", origin: NEXORIOUS, hosts: STORE_HOSTS, needsPermission: false },
+  );
+
+  await approve(browser);
+  assert.equal(approvalTab(browser), undefined, "the approval tab closes");
+  assert.deepEqual(browser.tabs.created.at(-1), { url: "about:blank", active: true }, "no window to open the Storefront tab in");
+  assert.deepEqual(received, [{ type: "progress", state: "waiting" }], "closing the approval tab does not decline");
+
+  rule.answer = { value: "session=s3cret" };
+  browser.cookies.onChanged.dispatch({ cookie: { name: "session", domain: "store.example", storeId: "0" }, removed: false });
+  await settle();
+
+  assert.equal(storefrontTab(browser), undefined, "the Storefront tab is closed");
+  assert.deepEqual(browser.tabs.updated.at(-1), { tabId: 1, properties: { active: true } });
+  assert.deepEqual(results(received), [{ type: "result", value: "session=s3cret" }]);
+});
+
+test("without windows, the user declines with Deny or by closing the approval tab, and nothing else opens", async () => {
+  for (const decline of ["button", "close"]) {
+    const { browser } = await setUp({ windows: false });
+    const { received } = await requestHandoff(browser);
+
+    if (decline === "button") await fromApprovalWindow(browser, { type: "approval-answer", allowed: false });
+    else await browser.tabs.remove(/** @type {number} */ (approvalTab(browser)?.id));
+    await settle();
+
+    assert.deepEqual(results(received), [{ type: "result", error: "declined" }], decline);
+    assert.equal(approvalTab(browser), undefined, decline);
+    assert.equal(browser.tabs.created.length, 1, `${decline}: only the approval tab opened`);
+    const next = await requestHandoff(browser);
+    assert.equal(results(next.received).length, 0, `${decline}: the helper is not left busy`);
+  }
+});
+
+test("without windows, the page cancelling while the user decides closes the approval tab and answers cancelled once", async () => {
+  const { browser } = await setUp({ windows: false });
+  const { port, received } = await requestHandoff(browser);
+
+  port.postMessage({ type: "cancel" });
+  await settle();
+
+  assert.deepEqual(results(received), [{ type: "result", error: "cancelled" }]);
+  assert.equal(approvalTab(browser), undefined);
 });
 
 test("a requesting tab moved to another window during approval gets the Storefront tab and the focus there", async () => {
