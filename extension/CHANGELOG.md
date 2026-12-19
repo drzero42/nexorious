@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.1.0...browser-helper-v0.2.0) (2026-12-19)
+
+### Summary
+
+* The helper now works in Firefox for Android. Pair from the helper's popup; when a Handoff asks for your approval, it opens as a tab instead of a window.
+* The helper can now hand over the Nintendo eShop sign-in, so you no longer copy the "Select this person" link by hand. The first Nintendo Handoff asks for access to accounts.nintendo.com.
+* Pages you have paired keep working after the helper updates. Before, an update left them silent until you paired again. This update already restores your Pairings, so you don't need to pair again.
+
+
+### Features
+
+* hand over the Nintendo eShop sign-in link with the Browser helper ([#2047](https://github.com/drzero42/nexorious/issues/2047)) ([820fa0a](https://github.com/drzero42/nexorious/commit/820fa0a48bc9c65ed9d10e96fd333f3dac5ff225))
+* support Firefox for Android in the Browser helper ([#2049](https://github.com/drzero42/nexorious/issues/2049)) ([bdab861](https://github.com/drzero42/nexorious/commit/bdab861ca2bdf85fa29c4658719f1a1db69e8a08))
+
+
+### Bug Fixes
+
+* **extension:** keep paired pages working after a Browser helper update ([#2050](https://github.com/drzero42/nexorious/issues/2050)) ([361766d](https://github.com/drzero42/nexorious/commit/361766de61c396292d0115a81d9138938b314aa5))
+
 ## 0.1.0 (2026-12-16)
 
 
