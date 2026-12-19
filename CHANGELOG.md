@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.116.1 (2026-12-19)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.116.0...v0.116.1
+
 ## 0.116.0 (2026-12-19)
 
 ### Summary
