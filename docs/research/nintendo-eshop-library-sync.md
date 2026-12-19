@@ -2,12 +2,14 @@
 
 Can Nexorious sync the digital Nintendo Switch and Switch 2 games a user owns, as asked in
 [#2019](https://github.com/drzero42/nexorious/issues/2019)? Gathered 2026-12-18 from the source
-of the projects named below, their READMEs and Nexorious's own code. **Nothing here was tried
-with a signed-in Nintendo Account.** The gaps that leaves are in [Still open](#still-open), and
-a spike with a real account has to close them before the feature is designed.
+of the projects named below, their READMEs and Nexorious's own code. On 2026-12-19 the open
+questions were tried with a real Nintendo Account that has digital Switch purchases; those
+results are in [Tests with a real account](#tests-with-a-real-account-2026-12-19), and they
+override the desk research where the two differ.
 
 Markers used below:
 
+- **[tested]**: observed with the real account (see the tests section).
 - **[code]**: verified by reading the source at the linked commit.
 - **[reported]**: stated by another project's README, issue or write-up, not checked here.
 - **[inferred]**: my conclusion, not stated in any source.
@@ -15,23 +17,23 @@ Markers used below:
 
 ## Summary and recommendation
 
-**Feasible, on one condition: a sign-in that lasts.** Nintendo has no public library API. Two
-undocumented routes exist, and they return different things:
+**Feasible, and an ordinary storefront sync.** Nintendo has no public library API. Two
+undocumented routes exist. The desk research found that each had half of what a sync needs;
+the tests showed that route 2's sign-in reads route 1's data:
 
 | | Virtual Game Cards portal | Nintendo Account session token |
 |---|---|---|
 | Returns | The digital games the account has, Switch and Switch 2, with add-on and lending flags | Play history: title, system, minutes, first and last played |
 | Answers #2019 | Yes | No. It lists what was played, not what is owned |
-| Sign-in | Browser cookies on `accounts.nintendo.com` | OAuth with PKCE; a session token said to last about two years |
-| Fit with a server-side sync | Poor, unless the cookies last and work from the server | Good |
+| Sign-in | Browser cookies on `accounts.nintendo.com` | OAuth with PKCE; a session token that lasts two years **[tested]** |
+| Reads the card list | Yes | Yes: its ID token works with the card list's GraphQL **[tested]** |
 | Prior art | Playnite's Nintendo plugin, Galactic Library | nintendo-go |
 
 The recommendation:
 
-- **Spike first, with a real account.** The portal route gives the right data with the wrong
-  kind of sign-in; the token route gives the right kind of sign-in with the wrong data. The
-  spike finds out whether the token can read the card list, and if not, whether the portal
-  cookies last long enough for a scheduled sync.
+- **Sign in with route 2, read the card list with its ID token.** No browser cookies, no
+  page scraping. The session token is stored once at sign-in: it lasts two years and is not
+  replaced when used **[tested]**.
 - **Write our own Go client** in `internal/services/`, as for most storefronts. No existing
   project can be a dependency ([Which code to build on](#which-code-to-build-on)).
 - **Keep the sync on the server.** A game list supplied by the Browser helper would go against
@@ -39,6 +41,9 @@ The recommendation:
   sign-in and nothing else.
 - **Treat it like the other unofficial storefronts** (decided 2026-12-18): the same warning on
   the Connection card and the same sync schedules, nothing stricter.
+- **Owned games first, hours played later** (decided 2026-12-19). The same session token reads
+  play history, which joins to the card list by id **[tested]**, so play time can be added
+  without a second sign-in.
 
 ## What Nexorious already has
 
@@ -46,8 +51,7 @@ The recommendation:
   are seeded, each Platform linked to the Storefront (`20260620000001_baseline.tx.up.sql`)
   **[code]**.
 - A new storefront's library client implements `storefrontadapter.Adapter`, and its Connection
-  is owned by `internal/storefront` **[code]**. Neither needs changing for either route
-  **[inferred]**.
+  is owned by `internal/storefront` **[code]**. Neither needs changing **[inferred]**.
 - The Browser helper's rules can read a cookie, a landing URL or a JSON page
   (`extension/src/storefronts.js`) **[code]**.
 
@@ -70,7 +74,20 @@ Galactic Library names the GraphQL host as `https://wb.lp1.savanna.srv.nintendo.
 the block that holds the state as the element `state` with a `data-json` attribute
 ([nintendo-capture.js](https://github.com/GalacticHamster/Galactic-Library/blob/2f8edd0ae8bbba0896b1f11f3a8f9c33b83ecd88/src/providers/nintendo-capture.js))
 **[code]**. It does not call Nintendo itself: it watches the requests the portal page makes
-while the user has it open, so it shows nothing about using the route from a server.
+while the user has it open.
+
+The GraphQL request itself carries no cookies **[tested]**. Its credentials are two:
+
+- The ID token, passed as the query variable `idToken`, not as a header. The portal's lasts
+  15 minutes **[tested]**.
+- The header `X-Nintendo-Savanna-Client-Id`. Without it the GraphQL answers `No API key found`
+  (error 5202, `UNAUTHORIZED`) **[tested]**. The value is in the portal page; it names the
+  portal, not the account, so it is the same for every user **[inferred]**. A server that
+  never fetches the portal page has to ship it as a constant.
+
+The portal page also sets Akamai bot-manager cookies (`_abck`, `bm_sz`, `ak_bmsc`)
+**[tested]**. A server fetching the page could be challenged **[inferred]**; with route 2's
+sign-in it never needs to.
 
 What a card carries **[code]**:
 
@@ -78,9 +95,10 @@ What a card carries **[code]**:
 |---|---|
 | `applicationId`, `applicationName`, `publisher` | The game. Nintendo's id and a title in the account's language |
 | `apparentPlatform`, `hasReleasedNxApplication`, `hasReleasedOunceApplication` | Switch (`NX`) or Switch 2 (`OUNCE`). One card can be both |
-| `hasReleasedApplication`, `hasReleasedAddOnContents`, `hasReleasedUpgrade` | Whether the card is a game, add-on content only, or an upgrade |
+| `hasReleasedApplication`, `hasReleasedAddOnContents`, `hasReleasedUpgrade` | Whether the card holds the game, add-on content, or an upgrade |
 | `ownerNaId`, `userNaId`, `isLending`, `isPartialLending`, `lendingExpireDatetime` | Whether the card is the account's own or borrowed from a family member |
 | `isHidden` | A hidden card. Playnite's query asks for `isHidden: false` only |
+| `insertedNsDeviceId` | The console the card is loaded on right now. Absent when the game is not on any console, which says nothing about ownership **[tested]** |
 
 What the plugin had to work around **[code]**:
 
@@ -90,13 +108,6 @@ What the plugin had to work around **[code]**:
 - It strips trademark signs and the words "full game" from titles before matching.
 - It drops cards that are add-on content only, as a setting, and keeps one card per
   `applicationId`.
-
-Not known:
-
-- How long the cookies last, and whether Nintendo accepts them from another IP address or user
-  agent than the browser's **[unverified]**.
-- How long the ID token in the page lasts. The plugin fetches the page anew on every sync, so
-  it never had to find out **[inferred]**.
 
 ## Route 2: the Nintendo Account session token
 
@@ -108,35 +119,67 @@ signs in the way Nintendo's phone apps do **[code]**:
    challenge and `response_type=session_token_code`.
 2. The sign-in ends on a page whose "Select this person" button links to
    `npf5c38e31cd085304b://auth#session_token_code=…`. A browser cannot open that link, so the
-   user copies its address.
-3. Exchange the code and the PKCE verifier for a session token, said to last about two years
-   **[reported]**.
+   user copies its address. A user already signed in to Nintendo in the browser goes straight
+   to this page **[tested]**.
+3. Exchange the code and the PKCE verifier for a session token. It is a JWT whose `exp` is two
+   years after it was issued **[tested]**.
 4. Exchange the session token for an access token and an ID token, valid for 15 minutes, as
-   often as needed.
+   often as needed. The response never carries a new session token **[tested]**.
 
 With the access token it reads the play history from `app-api.znej.nintendo.com`: for each title
-a `titleId`, name, platform, device type, first and last played, days played and minutes played
-**[code]**. A game played on two systems is one entry per system **[reported]**.
+a `titleId`, name, platform, first and last played, days played and minutes played **[code]**.
 
 This sign-in fits Nexorious well **[inferred]**: it is the two-step flow itch.io and Amazon
 Games already use, the PKCE verifier can travel in the attempt id, and the Browser helper could
 read the button's link instead of the user copying it.
 
-The data does not answer #2019 **[inferred]**. Play history includes cartridges, borrowed games,
-demos and Nintendo Switch Online titles, and leaves out every purchase the user has not started.
-It could fill in hours played for games the card list finds.
+Play history alone does not answer #2019 **[tested]**: it includes cartridge games, demos,
+free-to-start games and Nintendo Switch Online apps, and leaves out purchases the user never
+started. Joined to the card list it gives hours played.
 
 The project is three commits old, created in August 2026, and calls itself experimental.
 
-## The question that decides the design
+## Tests with a real account (2026-12-19)
 
-Both routes sign in at `accounts.nintendo.com`, and both end up with an ID token. If the card
-list's GraphQL accepts the ID token that route 2's session token yields, Nintendo sync is an
-ordinary storefront sync: a two-year token, no cookies and no page scraping. Nothing I read
-shows whether it does **[unverified]**: the portal's token is issued to the portal, and the
-GraphQL may check which client a token was issued to.
+One Nintendo Account with digital Switch purchases, one Switch console, no Switch 2, no family
+group. A throwaway Go probe outside the repository did the route 2 sign-in and the requests;
+the portal was recorded as a HAR in Firefox.
 
-If it does not, route 1 stands or falls on how long the cookies last.
+**The card list with route 2's tokens.** The `getVgcs` query, sent with route 2's ID token as
+`idToken`:
+
+| Token | `X-Nintendo-Savanna-Client-Id` | Result |
+|---|---|---|
+| ID token | the portal's | Every card, identical to the portal's own response |
+| ID token | none | `No API key found` (5202, `UNAUTHORIZED`) |
+| Access token | the portal's | `JWT_VERIFY_FAILED` (9711) |
+| Access token | none | `JWT_VERIFY_FAILED` (9711) |
+
+The ID token's audience is route 2's client `5c38e31cd085304b`, not the portal's; the GraphQL
+does not check which client a token was issued to. The ID token also carries a `country`
+claim, which the query's `country` variable needs.
+
+**The session token.** Issued with an `exp` two years ahead. Exchanging it for tokens twice
+returned only access and ID tokens, so it is not replaced on use. Whether Nintendo revokes it
+earlier, on a password change for example, was not tested.
+
+**The cards.**
+
+- A game bought and never started has a card.
+- Free games the account "bought" in the eShop have cards.
+- A game with only add-on content bought digitally, the game itself on a cartridge, has a card
+  with `hasReleasedApplication: false` and `hasReleasedAddOnContents: true`. The portal labels
+  it "Downloadable content" and shows no game card for it. A game bought digitally together
+  with its add-on has one card with both flags true.
+- A game deleted from the console keeps its card, without `insertedNsDeviceId`.
+- The page's own count query reports lent, borrowed and hidden cards separately; the account
+  had none of them.
+
+**Play history joined to the cards.** Every card whose game was played has a play history entry
+with `titleId` equal to its `applicationId`, under the same name. Cards never started have no
+entry. One game the owner believes was started once has no entry either: whether play history
+drops very short sessions was not tested. Play history's `platform` for a Switch game is
+`HAC`, the console's product code.
 
 ## Which code to build on
 
@@ -147,10 +190,10 @@ If it does not, route 1 stands or falls on how long the cookies last.
 | [nintendo-go](https://github.com/robtme/nintendo-go/tree/699a12f924185b6ec81916398a0eed458d6ef391) | Go, Apache-2.0, three commits | No. Too young to depend on, and it has no card list |
 
 So Nexorious writes its own client, as it does for Steam, GOG, Humble Bundle and the Microsoft
-Store. The client is small on either route: a page fetch and one paginated query, or a PKCE
-exchange and a token refresh. What the projects give is the protocol: the query, the header, the
-page size and the language mapping from Playnite's plugin, the sign-in flow from nintendo-go,
-and the ownership rules Galactic Library proposes in its
+Store. The client is small: a PKCE exchange, a token refresh and one paginated query. What the
+projects give is the protocol: the query, the page size and the language mapping from
+Playnite's plugin, the sign-in flow from nintendo-go, and the ownership rules Galactic Library
+proposes in its
 [audit](https://github.com/GalacticHamster/Galactic-Library/blob/2f8edd0ae8bbba0896b1f11f3a8f9c33b83ecd88/docs/audits/console-integration-2026-10-15/NINTENDO_INTEGRATION_AUDIT.md).
 
 The many long-lived Nintendo projects (nxapi, s3s, splatnet2statink) talk to the Nintendo Switch
@@ -160,19 +203,20 @@ owns, and their sign-in needs a third-party service to compute a value Nintendo'
 
 ## What a sync has to decide
 
-None of these was checked against a real account; Galactic Library's audit lists the same
-points as unverified.
-
-- **Borrowed cards.** A card lent by a family member is not owned. `ownerNaId` against
-  `userNaId` looks like the test.
-- **Add-on-only cards.** A card with add-on content and no application is not a Copy of the
-  game.
-- **Hidden cards.** A sync that asks for visible cards only must not treat a hidden game as
-  removed.
-- **Switch and Switch 2.** A card with both an `NX` and an `OUNCE` application may be one Copy
-  or two, and an upgrade pack is neither.
+- **Add-on-only cards** **[tested]**. A card with `hasReleasedApplication: false` holds add-on
+  content for a game the account does not own digitally, typically one owned on a cartridge.
+  It is not a Copy of the game.
+- **Where the game is installed** **[tested]**. `insertedNsDeviceId` changes when a game is
+  deleted from or loaded on a console. It must not decide ownership.
+- **Borrowed cards** **[unverified]**. A card lent by a family member is not owned.
+  `ownerNaId` against `userNaId`, or `isLending`, looks like the test.
+- **Hidden cards** **[unverified]**. A sync that asks for visible cards only must not treat a
+  hidden game as removed.
+- **Switch and Switch 2** **[unverified]**. A card with both an `NX` and an `OUNCE` application
+  may be one Copy or two, and an upgrade pack is neither.
 - **Matching.** A card has no id IGDB knows, only a title in the account's language, so matching
-  is by name.
+  is by name. Play history carries the same id, so hours played need no second match
+  **[tested]**.
 - **Coverage.** Wii U and 3DS eShop purchases are in neither route.
 
 ## Risks
@@ -185,8 +229,8 @@ from their accounts
 ([nxapi README](https://github.com/samuelthomas2774/nxapi/blob/47c9d35d9d51d33e62dd6d3733b616e0ad31b02b/README.md),
 [s3s #146](https://github.com/frozenpandaman/s3s/issues/146)) **[reported]**. What a ban would
 cost is higher than on other storefronts: a banned Nintendo Account loses its digital purchases.
-Neither route here has that track record of its own: route 1 has Playnite's plugin, route 2 has
-nintendo-go.
+The route chosen here has no track record of its own: nintendo-go uses its sign-in, and
+Playnite's plugin reads the card list with a different sign-in.
 
 **A takedown of the project is unlikely.** Nintendo's known takedowns are of emulators, key
 dumpers and its own leaked material. I found none against a client of its account or shop APIs;
@@ -196,29 +240,27 @@ complaint: one that asks for the Nintendo sync to be removed.
 
 Two things are specific to Nexorious **[inferred]**:
 
-- Route 2 ships the client id of a Nintendo app in the source.
+- The source ships the client id of a Nintendo app and the portal's API key.
 - A Nintendo rule in the Browser helper puts `nintendo.com` in an add-on on addons.mozilla.org
   and the Chrome Web Store. A complaint to a store could take the helper down for every
   Storefront.
 
-**Breakage.** Route 1 reads Nintendo's page markup and already needs a language workaround.
-Expect it to break more often than a token API.
+**Breakage.** The sync combines a phone app's sign-in with a website's API. Either side can
+change on its own, and the API key could change with the portal **[inferred]**.
 
 ## Still open
 
-For the spike, with a real Nintendo Account that has digital purchases, in this order:
+Answered by the tests: whether the card list accepts route 2's ID token (it does), how long the
+portal's cookies and ID token last (no longer needed), whether the session token lasts two years
+and is replaced on use (two years by its `exp`, not replaced), and whether play history joins to
+the card list (by id).
 
-1. Does the card list's GraphQL accept an ID token from route 2's session token? Try the
-   portal's client id header with it, and the query without the header.
-2. If not: how long do the portal's cookies last, and does a request from a server with those
-   cookies get the page or a sign-in redirect? Leave a captured session unused overnight and
-   for a week.
-3. How long does the ID token in the portal page last?
-4. Does the session token really last about two years, and does using it replace it?
-5. Can the Browser helper read the "Select this person" link, in Firefox and in Chrome?
-6. What do a borrowed card, an add-on-only card, a hidden card, a Switch 2 upgrade and a game
-   with both editions look like in the card list?
-7. Does the card list include a never-played purchase, a redeemed code, a free game and a
-   delisted game?
-8. Does play history's `titleId` equal the card list's `applicationId`, so hours played can be
-   joined to a card?
+Left, none of which blocks a first version:
+
+1. Can the Browser helper read the "Select this person" link, in Firefox and in Chrome?
+2. What do a borrowed card, a hidden card, a Switch 2 card, a Switch 2 upgrade and a game with
+   both editions look like in the card list?
+3. Does the card list include a redeemed code and a delisted game?
+4. Does Nintendo revoke the session token before it expires, for example on a password change
+   or a sign-out of all devices?
+5. Is the API key the same for every account and region?
