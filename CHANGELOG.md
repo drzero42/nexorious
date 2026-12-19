@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.116.0 (2026-12-19)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: sync owned games from the Nintendo eShop by @drzero42 in https://github.com/drzero42/nexorious/pull/2045
+* feat: hand over the Nintendo eShop sign-in link with the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2047
+* feat: support Firefox for Android in the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2049
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.115.0...v0.116.0
+
 ## 0.115.0 (2026-12-18)
 
 ### Summary
