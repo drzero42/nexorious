@@ -208,8 +208,10 @@ account above; the card connected in both **[tested]**.
   `https://*/*` is already an optional host permission; Firefox already declares the
   `authenticationInfo` and `websiteContent` data collection. The first Nintendo Handoff asks
   for access to `accounts.nintendo.com`, as the first Handoff for any Storefront asks for its
-  host. So what the store listings show about permissions does not change; whether their
-  description should name Nintendo is still open, below.
+  host. So what the store listings show about permissions does not change.
+- **The store listings name Nintendo** (decided). Their description names the Storefronts the
+  helper works with, so the Nintendo eShop is added once the helper release with its rule is
+  published. That accepts the store-complaint risk under Risks.
 
 ## Which code to build on
 
@@ -296,5 +298,3 @@ Left, none of which blocks a first version:
 4. Is the API key the same for every account and region?
 5. Can the "Select this person" page list several people, and does the helper then hand over
    the one clicked?
-6. Should the Browser helper's store listings name Nintendo, given the store-complaint risk
-   above?
