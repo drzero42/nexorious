@@ -258,35 +258,62 @@ const amazonGamesRule = /** @type {StorefrontRule} */ ({
 const NINTENDO_LINK_PREFIX = "npf5c38e31cd085304b://auth";
 
 /**
- * What the Nintendo page holds, read in its tab: the "Select this person"
- * link, and (for the prototype, #2044) where it might hide when the link is
- * not found: the page's iframes, its open shadow roots and whether its HTML
- * names the scheme at all. Null when the page cannot be read.
+ * What the Nintendo page holds, read in every frame of its tab and in open
+ * shadow roots: the "Select this person" link and where it was found, and
+ * (for the prototype, #2044) where it might hide when it is not found: the
+ * frames read, the open shadow roots and whether any frame's HTML names the
+ * scheme at all. Null when no frame can be read.
  *
  * @param {number} tabId
- * @returns {Promise<{ link: string | null, iframes: number, shadowRoots: number, schemeInHtml: boolean } | null>}
+ * @returns {Promise<{ link: string | null, foundIn: string | null, frames: number, shadowRoots: number, schemeInHtml: boolean } | null>}
  */
 async function nintendoPage(tabId) {
+  let injections;
   try {
-    const [injection] = await api.scripting.executeScript({
-      target: { tabId },
+    injections = await api.scripting.executeScript({
+      target: { tabId, allFrames: true },
       func: () => {
         const prefix = "npf5c38e31cd085304b://auth";
-        const anchor = document.querySelector(`a[href^="${prefix}"]`);
-        const all = Array.from(document.querySelectorAll("*"));
-        return {
-          link: anchor?.getAttribute("href") ?? null,
-          iframes: document.querySelectorAll("iframe").length,
-          shadowRoots: all.filter((element) => element.shadowRoot).length,
-          schemeInHtml: document.documentElement.outerHTML.includes(prefix.slice(0, prefix.indexOf(":"))),
-        };
+        const selector = `a[href^="${prefix}"]`;
+        /** @type {(Document | ShadowRoot)[]} */
+        const roots = [document];
+        let link = null;
+        let foundIn = null;
+        let shadowRoots = 0;
+        for (let i = 0; i < roots.length; i += 1) {
+          const root = roots[i];
+          const anchor = root.querySelector(selector);
+          if (anchor && link === null) {
+            link = anchor.getAttribute("href");
+            foundIn = i === 0 ? (window === window.top ? "top" : "frame") : "shadow";
+          }
+          for (const element of Array.from(root.querySelectorAll("*"))) {
+            if (element.shadowRoot) {
+              shadowRoots += 1;
+              roots.push(element.shadowRoot);
+            }
+          }
+        }
+        const scheme = prefix.slice(0, prefix.indexOf(":"));
+        return { link, foundIn, shadowRoots, schemeInHtml: document.documentElement.outerHTML.includes(scheme) };
       },
     });
-    const result = injection?.result;
-    return result && typeof result === "object" ? result : null;
   } catch {
     return null;
   }
+  /** @typedef {{ link: string | null, foundIn: string | null, shadowRoots: number, schemeInHtml: boolean }} FrameResult */
+  const results = /** @type {FrameResult[]} */ (
+    injections.map((injection) => injection.result).filter((result) => result && typeof result === "object")
+  );
+  if (results.length === 0) return null;
+  const withLink = results.find((result) => typeof result.link === "string");
+  return {
+    link: withLink?.link ?? null,
+    foundIn: withLink?.foundIn ?? null,
+    frames: results.length,
+    shadowRoots: results.reduce((sum, result) => sum + (result.shadowRoots ?? 0), 0),
+    schemeInHtml: results.some((result) => result.schemeInHtml === true),
+  };
 }
 
 /**
@@ -311,11 +338,14 @@ const nintendoEShopRule = /** @type {StorefrontRule} */ ({
       console.info("nintendo-eshop prototype: the page could not be read", url.pathname);
       return null;
     }
-    if (typeof page.link === "string" && page.link.startsWith(NINTENDO_LINK_PREFIX)) return { value: page.link };
+    if (typeof page.link === "string" && page.link.startsWith(NINTENDO_LINK_PREFIX)) {
+      console.info("nintendo-eshop prototype: link found", { path: url.pathname, foundIn: page.foundIn, frames: page.frames });
+      return { value: page.link };
+    }
     // Never the link itself: only where it might be.
     console.info("nintendo-eshop prototype: no link yet", {
       path: url.pathname,
-      iframes: page.iframes,
+      frames: page.frames,
       shadowRoots: page.shadowRoots,
       schemeInHtml: page.schemeInHtml,
     });

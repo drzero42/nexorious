@@ -271,7 +271,11 @@ class FakeScripting {
       querySelectorAll: (selector) => (selector === "iframe" ? Array.from({ length: page.iframes ?? 0 }, () => ({})) : []),
       documentElement: { outerHTML: page.html ?? "" },
     };
-    const result = new Function("document", `return (${func.toString()})();`)(document);
+    // The top frame's window, whose `top` is itself.
+    /** @type {{ top?: unknown }} */
+    const window = {};
+    window.top = window;
+    const result = new Function("document", "window", `return (${func.toString()})();`)(document, window);
     return [{ frameId: 0, result: structuredClone(result) }];
   }
 }
