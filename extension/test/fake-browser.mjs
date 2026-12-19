@@ -216,9 +216,10 @@ class FakeScripting {
    * The pages a `func` injection runs against, by tab id: the text of the
    * page's `<pre>`, if it has one, the `href`s of its anchors, its iframe
    * count and its HTML. A tab missing here refuses the injection, as
-   * Firefox's JSON viewer does.
+   * Firefox's JSON viewer does. The fake keeps, per page, the globals of the
+   * extension's script world and the click listeners the injections add.
    *
-   * @type {Map<number, { pre?: string, anchors?: string[], iframes?: number, html?: string }>}
+   * @type {Map<number, { pre?: string, anchors?: string[], iframes?: number, html?: string, world?: Record<string, unknown>, listeners?: ((event: unknown) => void)[] }>}
    */
   pages = new Map();
 
@@ -259,25 +260,74 @@ class FakeScripting {
     }
     const page = this.pages.get(target.tabId);
     if (!page) throw new Error("Missing host permission for the tab");
+    /** The page's anchors whose `href` starts with a prefix, from an `a[href^="…"]` selector. */
+    const anchors = (/** @type {string} */ selector) => {
+      const prefix = /^a\[href\^="(.*)"\]$/.exec(selector)?.[1];
+      return prefix === undefined ? [] : (page.anchors ?? []).filter((href) => href.startsWith(prefix)).map(anchorElement);
+    };
     const document = {
       /** @param {string} selector */
       querySelector: (selector) => {
         if (selector === "pre") return page.pre !== undefined ? { textContent: page.pre } : null;
-        const prefix = /^a\[href\^="(.*)"\]$/.exec(selector)?.[1];
-        const href = prefix === undefined ? undefined : page.anchors?.find((anchor) => anchor.startsWith(prefix));
-        return href === undefined ? null : { getAttribute: (/** @type {string} */ name) => (name === "href" ? href : null) };
+        return anchors(selector)[0] ?? null;
       },
       /** @param {string} selector */
-      querySelectorAll: (selector) => (selector === "iframe" ? Array.from({ length: page.iframes ?? 0 }, () => ({})) : []),
+      querySelectorAll: (selector) =>
+        selector === "iframe" ? Array.from({ length: page.iframes ?? 0 }, () => ({})) : anchors(selector),
       documentElement: { outerHTML: page.html ?? "" },
     };
     // The top frame's window, whose `top` is itself.
-    /** @type {{ top?: unknown }} */
-    const window = {};
+    /** @type {{ top?: unknown, addEventListener: (type: string, listener: (event: unknown) => void) => void }} */
+    const window = {
+      addEventListener: (type, listener) => {
+        if (type === "click") (page.listeners ??= []).push(listener);
+      },
+    };
     window.top = window;
-    const result = new Function("document", "window", `return (${func.toString()})();`)(document, window);
+    page.world ??= {};
+    const result = new Function("document", "window", "globalThis", `return (${func.toString()})();`)(
+      document,
+      window,
+      page.world,
+    );
     return [{ frameId: 0, result: structuredClone(result) }];
   }
+
+  /**
+   * Clicks an anchor on a tab's page: each click listener an injection added
+   * gets the event. Returns whether one prevented the default (the browser
+   * following the link).
+   *
+   * @param {number} tabId
+   * @param {string} href
+   */
+  click(tabId, href) {
+    let prevented = false;
+    let stopped = false;
+    const event = {
+      composedPath: () => [{ tagName: "SPAN", getAttribute: () => null }, anchorElement(href), { tagName: "BODY" }],
+      preventDefault: () => {
+        prevented = true;
+      },
+      stopImmediatePropagation: () => {
+        stopped = true;
+      },
+    };
+    for (const listener of this.pages.get(tabId)?.listeners ?? []) {
+      if (stopped) break;
+      listener(event);
+    }
+    return prevented;
+  }
+}
+
+/**
+ * An anchor element as a page script sees it.
+ *
+ * @param {string} href
+ */
+function anchorElement(href) {
+  return { tagName: "A", getAttribute: (/** @type {string} */ name) => (name === "href" ? href : null) };
 }
 
 /** @typedef {{ id: number, url: string, windowId?: number, cookieStoreId?: string, active?: boolean }} FakeTab */
