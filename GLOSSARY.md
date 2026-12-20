@@ -253,12 +253,16 @@ _Avoid_: label, category
 ## Play status
 
 **Play status**:
-Where the user is with a Game: Not Started, In Progress, Completed, Mastered, Dominated, Shelved, Dropped, Not Interested, or Replay. A Game has one play status, whatever its Copies.
+Where the user is with a Game: Not Started, In Progress, Completed, Mastered, Dominated, Shelved, Dropped, Not Interested, or Replaying. A Game has one play status, whatever its Copies.
 _Avoid_: progress, state
 
 **Not Interested**:
 The play status of a Game the user owns but never means to play. Unlike Dropped, the user never started it; unlike Not Started, it is not waiting to be played.
 _Avoid_: junked, won't play, ignored (an Ignore in Library health), skipped (a Skip in a sync), dismissed
+
+**Replaying**:
+The play status of a Game the user is playing through again, after finishing it before. It means a replay in progress, not a plan to replay: a Game the user means to replay goes in a Pool. When the replay ends, the Game goes back to the finished status it had.
+_Avoid_: replay (as a status name), want to replay
 
 **Finished**:
 A game whose play status means the user has no further plans to play it: Completed, Mastered, Dominated, Dropped, or Not Interested. A game leaves every pool when it becomes Finished; the user can still add a Finished game to a pool to plan playing it again.

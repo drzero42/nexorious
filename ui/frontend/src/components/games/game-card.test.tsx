@@ -298,7 +298,7 @@ describe('GameCard', () => {
       { status: PlayStatus.DOMINATED, label: 'Dominated' },
       { status: PlayStatus.SHELVED, label: 'Shelved' },
       { status: PlayStatus.DROPPED, label: 'Dropped' },
-      { status: PlayStatus.REPLAY, label: 'Replay' },
+      { status: PlayStatus.REPLAY, label: 'Replaying' },
     ];
 
     it.each(statusTestCases)('renders "$label" badge for $status status', ({ status, label }) => {

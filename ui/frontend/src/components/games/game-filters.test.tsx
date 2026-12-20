@@ -355,7 +355,7 @@ describe('GameFilters', () => {
       expect(screen.getByText('Dominated')).toBeInTheDocument();
       expect(screen.getByText('Shelved')).toBeInTheDocument();
       expect(screen.getByText('Dropped')).toBeInTheDocument();
-      expect(screen.getByText('Replay')).toBeInTheDocument();
+      expect(screen.getByText('Replaying')).toBeInTheDocument();
     });
 
     it('preserves other filters when status changes', async () => {

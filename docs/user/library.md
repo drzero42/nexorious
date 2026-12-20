@@ -48,14 +48,14 @@ Nexorious is as much about working through your backlog as cataloguing it. The m
 
 - **Play status** — where you are with a game. Use whichever values make sense to you; the nine options mean:
   - *Not Started* — owned but not yet started.
-  - *In Progress* — currently playing (also where a replay goes once you actually start it).
+  - *In Progress* — currently playing, for the first time.
   - *Completed* — finished the main story.
   - *Mastered* — finished the main story **and all side quests**.
   - *Dominated* — Mastered **and** earned every trophy/achievement (100%).
   - *Shelved* — on hold, but you intend to return to it later.
   - *Dropped* — stopped playing, whether you gave up or the game has no end (a multiplayer or live-service game you've left).
   - *Not Interested* — a game you own but never mean to play, such as a free claim or part of a bundle. It's hidden from the library unless you pick it in the play status filter, and it doesn't count towards your Pile of Shame or completion rate. If its playtime goes up later, it moves to *In Progress*.
-  - *Replay* — a game you *want* to replay; move it to *In Progress* when you actually start the replay.
+  - *Replaying* — playing a game through again. When you finish, set it back to *Completed*, *Mastered* or *Dominated*. If you stop partway, set it back to the status it had before rather than *Dropped*, so the record that you beat it stays. A game you'd like to replay some day goes in a [pool](planning.md) instead.
 - **Rating** — your own one-to-five-star score, separate from the IGDB community rating shown alongside it.
 - **Hours played** — tracked per platform, and summed for you.
 - **Loved** — a simple favourite flag you can filter on.
@@ -93,7 +93,7 @@ The checks come in two tiers:
 | Played but "not started" | Smell | A game marked **Not Started** that has playtime | Sets it to **In Progress** |
 | In progress but never touched | Smell | A game marked **In Progress** with no playtime | Sets it to **Not Started** |
 | Unrated after beating | Smell | A game you beat (**Completed**, **Mastered** or **Dominated**) that has no rating | — |
-| Unfinished DLC | Smell | A game you beat with DLC in your library that you haven't finished (**Not Started**, **In Progress**, **Shelved** or **Replay**). DLC you **Dropped** or are **Not Interested** in, DLC on your wishlist and DLC you haven't added never count | — |
+| Unfinished DLC | Smell | A game you beat with DLC in your library that you haven't finished (**Not Started**, **In Progress**, **Shelved** or **Replaying**). DLC you **Dropped** or are **Not Interested** in, DLC on your wishlist and DLC you haven't added never count | — |
 
 Open a check to see the games it flags. For a check with an auto-fix, **Apply** fixes one game, and **Apply to all** fixes every game the check flags. A check without one leaves the fix to you: open the game and edit it.
 
