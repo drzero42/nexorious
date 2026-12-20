@@ -68,6 +68,7 @@ export function SortablePoolCard({
       )}
       <GameCard
         game={game}
+        hidePools
         gameReturn={gameReturn}
         actionsSlot={actions}
         handleSlot={

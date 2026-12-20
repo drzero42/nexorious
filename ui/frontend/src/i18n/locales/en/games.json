@@ -21,7 +21,15 @@
     "wishlisted": "Wishlisted",
     "select": "Select {{title}}",
     "favouriteName": "{{title}}, favourite",
-    "notRated": "Not rated"
+    "notRated": "Not rated",
+    "pools": {
+      "label_one": "In {{count}} pool",
+      "label_other": "In {{count}} pools",
+      "heading": "Pools",
+      "playNext": "Play Next",
+      "queuePlace": "Queue #{{place}}",
+      "candidate": "Candidate"
+    }
   },
   "grid": {
     "empty": "No games found",
@@ -92,6 +100,8 @@
     "themes": "Themes",
     "perspectives": "Perspectives",
     "tags": "Tags",
+    "pools": "Pools",
+    "notInAnyPool": "Not in any pool",
     "gridView": "Grid view",
     "listView": "List view",
     "button": "Filters",

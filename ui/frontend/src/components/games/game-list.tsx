@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
+import { PoolIndicator } from '@/components/games/pool-indicator';
 
 // Below this width the data-dense table overflows the viewport, so we render a
 // stacked card layout instead. `lg` (not `md`) because the sidebar reappears at
@@ -224,6 +225,7 @@ function GameCard({
         <div className="flex flex-wrap items-center gap-2">
           <StatusLabel status={game.play_status} variant="chip" />
           <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
+          <PoolIndicator pools={game.pools} />
         </div>
         <GameStatRow game={game} />
       </div>
@@ -292,6 +294,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                   <div className="flex items-center gap-2">
                     <GameTitleLink game={game} gameReturn={gameReturn} className="max-w-xs" />
                     {game.is_loved && <LovedMark />}
+                    <PoolIndicator pools={game.pools} />
                   </div>
                 </TableCell>
                 <TableCell>

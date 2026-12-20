@@ -3,6 +3,7 @@ import * as poolsApi from '@/api/pools';
 import { getPoolSuggestions, type PoolSuggestionsParams } from '@/api/games';
 import type { PoolListItem, PoolDetail, PoolMembership } from '@/types';
 import type { UserGamesListResponse } from '@/api/games';
+import { gameKeys } from './use-games';
 
 export const poolKeys = {
   all: ['pools'] as const,
@@ -60,6 +61,12 @@ export function useCreatePool() {
   });
 }
 
+// The library's cards show each game's pools (name, colour, place, in pool
+// order), so any change to them leaves the library lists stale.
+function invalidateLibrary(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: gameKeys.lists() });
+}
+
 export function useUpdatePool() {
   const qc = useQueryClient();
   return useMutation({
@@ -69,6 +76,7 @@ export function useUpdatePool() {
       qc.invalidateQueries({ queryKey: poolKeys.lists() });
       qc.invalidateQueries({ queryKey: poolKeys.detail(id) });
       qc.invalidateQueries({ queryKey: poolKeys.suggestions(id) });
+      invalidateLibrary(qc);
     },
   });
 }
@@ -77,7 +85,10 @@ export function useDeletePool() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => poolsApi.deletePool(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: poolKeys.lists() }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: poolKeys.lists() });
+      invalidateLibrary(qc);
+    },
   });
 }
 
@@ -85,7 +96,10 @@ export function useReorderPools() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => poolsApi.reorderPools(ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: poolKeys.lists() }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: poolKeys.lists() });
+      invalidateLibrary(qc);
+    },
   });
 }
 
@@ -102,6 +116,7 @@ export function useAddPoolGame() {
       qc.invalidateQueries({ queryKey: poolKeys.suggestions(poolId) });
       qc.invalidateQueries({ queryKey: poolKeys.memberships(userGameId) });
       qc.invalidateQueries({ queryKey: poolKeys.lists() });
+      invalidateLibrary(qc);
     },
   });
 }
@@ -119,6 +134,7 @@ export function useBulkAddPoolGames() {
       qc.invalidateQueries({ queryKey: poolKeys.suggestions(poolId) });
       qc.invalidateQueries({ queryKey: [...poolKeys.all, 'memberships'] });
       qc.invalidateQueries({ queryKey: poolKeys.lists() });
+      invalidateLibrary(qc);
     },
   });
 }
@@ -133,6 +149,7 @@ export function useRemovePoolGame() {
       qc.invalidateQueries({ queryKey: poolKeys.suggestions(poolId) });
       qc.invalidateQueries({ queryKey: poolKeys.memberships(userGameId) });
       qc.invalidateQueries({ queryKey: poolKeys.lists() });
+      invalidateLibrary(qc);
     },
   });
 }
@@ -145,6 +162,7 @@ export function useSetQueue() {
     onSuccess: (_r, { poolId }) => {
       qc.invalidateQueries({ queryKey: poolKeys.detail(poolId) });
       qc.invalidateQueries({ queryKey: poolKeys.lists() });
+      invalidateLibrary(qc);
     },
   });
 }

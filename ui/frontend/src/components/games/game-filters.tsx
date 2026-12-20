@@ -10,7 +10,13 @@ import {
 } from '@/components/ui/select';
 import { MultiSelectFilter, type MultiSelectOption } from '@/components/ui/multi-select-filter';
 import { PlatformIcon, StorefrontIcon } from '@/components/ui/platform-icon';
-import { useAllPlatforms, useAllStorefronts, useAllTags, useFilterOptions } from '@/hooks';
+import {
+  useAllPlatforms,
+  useAllStorefronts,
+  useAllTags,
+  useFilterOptions,
+  usePools,
+} from '@/hooks';
 import { OwnershipStatus } from '@/types';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { OwnershipStatusSelectItems } from '@/components/status-select-items';
@@ -42,6 +48,7 @@ export interface GameFiltersProps {
     themes?: string[]; // New: themes from IGDB
     playerPerspectives?: string[]; // New: player perspectives from IGDB
     tags?: string[]; // New
+    pools?: string[]; // Pool ids, and NOT_IN_ANY_POOL for games in none
   };
   onFiltersChange: (filters: GameFiltersProps['filters']) => void;
   viewMode: 'grid' | 'list';
@@ -53,6 +60,9 @@ export interface GameFiltersProps {
 }
 
 export type GameFiltersValue = GameFiltersProps['filters'];
+
+/** The Pools facet's value for "Not in any pool". */
+export const NOT_IN_ANY_POOL = 'none';
 
 export function GameFilters({
   filters,
@@ -74,6 +84,7 @@ export function GameFilters({
   const { data: storefronts } = useAllStorefronts();
   const { data: filterOptions } = useFilterOptions();
   const { data: tags } = useAllTags();
+  const { data: pools } = usePools();
 
   // Convert data to MultiSelectFilter options
   // Add "Unknown" option and sort alphabetically
@@ -100,6 +111,18 @@ export function GameFilters({
   const playerPerspectiveOptions =
     filterOptions?.playerPerspectives?.map((pp) => ({ value: pp, label: pp })) ?? [];
   const tagOptions = tags?.map((tag) => ({ value: tag.name, label: tag.name })) ?? [];
+  // Pools in the user's pool order, then "Not in any pool"; none while the
+  // user has no pools, which hides the facet.
+  const notInAnyPool = { value: NOT_IN_ANY_POOL, label: t('filters.notInAnyPool') };
+  const poolOptions: MultiSelectOption[] =
+    pools && pools.length > 0
+      ? [
+          ...[...pools]
+            .sort((a, b) => a.position - b.position)
+            .map((p) => ({ value: p.id, label: p.name })),
+          notInAnyPool,
+        ]
+      : [];
   const playStatusOptions = PLAY_STATUSES.map((s) => ({ value: s, label: playStatusLabel(s) }));
 
   const clearFilters = () => {
@@ -115,6 +138,7 @@ export function GameFilters({
       themes: [],
       playerPerspectives: [],
       tags: [],
+      pools: [],
     });
   };
 
@@ -132,7 +156,8 @@ export function GameFilters({
       | 'gameModes'
       | 'themes'
       | 'playerPerspectives'
-      | 'tags',
+      | 'tags'
+      | 'pools',
     options: MultiSelectOption[],
   ) => {
     for (const value of filters[field] ?? []) {
@@ -169,6 +194,7 @@ export function GameFilters({
   multiFacet('themes', themeOptions);
   multiFacet('playerPerspectives', playerPerspectiveOptions);
   multiFacet('tags', tagOptions);
+  multiFacet('pools', poolOptions.length > 0 ? poolOptions : [notInAnyPool]);
 
   // After a chip is removed, focus the chip that took its place, or the
   // previous one, or "Filters" when none remain.
@@ -297,6 +323,14 @@ export function GameFilters({
                 selected={filters.tags ?? []}
                 onChange={(selected) => onFiltersChange({ ...filters, tags: selected })}
               />
+              {poolOptions.length > 0 && (
+                <MultiSelectFilter
+                  label={t('filters.pools')}
+                  options={poolOptions}
+                  selected={filters.pools ?? []}
+                  onChange={(selected) => onFiltersChange({ ...filters, pools: selected })}
+                />
+              )}
             </div>
           </SheetContent>
         </Sheet>

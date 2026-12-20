@@ -426,6 +426,34 @@ func TestMCPGameList(t *testing.T) {
 	}
 }
 
+func TestMCPGameListPoolFacet(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/pools", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]map[string]any{{"id": "pool-42", "name": "Backlog"}})
+	})
+	mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("in_pool") != "pool-42" || q.Get("no_pool") != "true" {
+			t.Errorf("query = %s, want in_pool=pool-42 and no_pool=true", r.URL.RawQuery)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"user_games": []map[string]any{}, "total": 0})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	cs := mcpSession(t, srv.URL)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "game_list",
+		Arguments: map[string]any{"in_pool": []string{"Backlog"}, "no_pool": true},
+	})
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool error: %+v", res.Content)
+	}
+}
+
 func TestMCPGameShowAmbiguous(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/user-games", func(w http.ResponseWriter, _ *http.Request) {

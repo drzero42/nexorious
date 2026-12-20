@@ -16,7 +16,8 @@ func newGameListCmd() *cobra.Command {
 	var (
 		status, ownership, tag, platform, storefront, genre string
 		pool, sortBy, order                                 string
-		wishlist, loved, hasNotes                           bool
+		inPools                                             []string
+		wishlist, loved, hasNotes, noPool                   bool
 		ratingMin, ratingMax, hoursMin, hoursMax            float64
 		limit, page                                         int
 	)
@@ -72,6 +73,9 @@ func newGameListCmd() *cobra.Command {
 				}
 				params.Set("tag", t.ID)
 			}
+			if err := clientops.SetPoolFacet(cmd.Context(), c, p.Key, inPools, noPool, params); err != nil {
+				return err
+			}
 			if pool != "" {
 				ref, err := resolvePoolRef(cmd, c, p.Key, pool)
 				if err != nil {
@@ -120,7 +124,9 @@ func newGameListCmd() *cobra.Command {
 	f.StringVar(&platform, "platform", "", "Filter by platform slug")
 	f.StringVar(&storefront, "storefront", "", "Filter by storefront slug")
 	f.StringVar(&genre, "genre", "", "Filter by genre")
-	f.StringVar(&pool, "pool", "", "Filter by pool name or id")
+	f.StringVar(&pool, "pool", "", "List the Suggestions of a pool (name or id): the games matching its filter")
+	f.StringArrayVar(&inPools, "in-pool", nil, "Filter by pool membership: a pool name or id (repeatable; matches any)")
+	f.BoolVar(&noPool, "no-pool", false, "Filter: games in none of your pools (combines with --in-pool as either)")
 	f.StringVar(&sortBy, "sort", "", "Sort field (title, created_at, personal_rating, hours_played, …)")
 	f.StringVar(&order, "order", "", "Sort order (asc|desc)")
 	f.BoolVar(&wishlist, "wishlist", false, "Show only wishlisted games")

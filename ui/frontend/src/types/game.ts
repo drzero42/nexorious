@@ -101,6 +101,15 @@ export interface Tag {
   game_count?: number;
 }
 
+/** One pool a listed game is in. */
+export interface UserGamePool {
+  id: string;
+  name: string;
+  color: string | null;
+  /** The game's place in the pool's Queue from 1 (Play Next); null for a Candidate. */
+  queue_position: number | null;
+}
+
 export interface UserGame {
   id: UserGameId;
   game: Game;
@@ -114,6 +123,8 @@ export interface UserGame {
   tags?: Tag[];
   /** Present only on GET /api/user-games?pool=:id responses. */
   pool_membership?: 'queued' | 'candidate';
+  /** The game's pools in pool order; present only on GET /api/user-games. */
+  pools?: UserGamePool[];
   created_at: string;
   updated_at: string;
 }

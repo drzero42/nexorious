@@ -23,6 +23,12 @@ Open a pool and you get three stacked sections:
 
 You can add a game to a pool from three places: the **Add** button in a pool's Suggestions list, the **Add to pool** action on a game's own page, and the bulk **Add to pool** control on the [Library](library.md#finding-games-in-your-library) page once you've selected several games at once. The first is for working through what a pool's filter turns up; the other two are for dropping in a specific game wherever you happen to be looking.
 
+## Seeing pools from the library
+
+In the [Library](library.md#finding-games-in-your-library) and on the [wishlist](library.md#wishlist), a game that's in a pool shows a small pool icon at the end of its platform icons (next to its title in the list view). Click or tap the icon to see which pools the game is in, in your pool order, and its place in each: **Play Next**, its spot in the queue (**Queue #2**, …), or **Candidate**. Each pool name opens that pool. A game in no pool shows no icon.
+
+The library's **Pools** filter narrows the list to games in the pools you pick, or to games that are **Not in any pool**, the ones you haven't planned yet. Like the other filters, picking several shows games in *any* of them. "Not in any pool" includes finished games, which leave every pool; add a play-status filter to leave them out. The filter only appears once you have a pool. In [nexctl](nexctl.md), `nexctl game list --in-pool <name>` (repeatable) and `--no-pool` filter the same way.
+
 ## The pool filter
 
 Each pool can have one saved filter — **Add filter** (or **Edit filter**) at the top of the pool. It drives the Suggestions list: owned and wishlisted games matching it, minus whatever's already in the pool. The filter speaks the same facets as library search — play status, genre, theme, platform, storefront, tags, rating, game mode, perspective, and time-to-beat — and you can stack several filter cards, where a game counts if it matches *any* of them.

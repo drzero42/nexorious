@@ -604,4 +604,59 @@ describe('GameCard', () => {
       expect(screen.queryByText(/h \//)).not.toBeInTheDocument();
     });
   });
+
+  describe('pools', () => {
+    const inPools = createMockGame({
+      pools: [
+        { id: 'pool-1', name: 'Backlog', color: null, queue_position: 1 },
+        { id: 'pool-2', name: 'Co-op', color: '#ff0000', queue_position: 3 },
+        { id: 'pool-3', name: 'RPGs', color: null, queue_position: null },
+      ],
+    });
+
+    it('shows no pool icon for a game in no pool', () => {
+      render(<GameCard game={createMockGame({ pools: [] })} />);
+      expect(screen.queryByRole('button', { name: /pools?/i })).not.toBeInTheDocument();
+    });
+
+    it("opens the game's pools, in order, with its place in each, without opening the game", async () => {
+      const user = userEvent.setup();
+      clearGameReturn();
+      render(
+        <GameCard
+          game={inPools}
+          gameReturn={{ to: '/games', search: { q: 'opened' }, label: 'games' }}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'In 3 pools' }));
+
+      const items = screen.getAllByRole('listitem');
+      expect(items.map((li) => li.textContent)).toEqual([
+        'BacklogPlay Next',
+        'Co-opQueue #3',
+        'RPGsCandidate',
+      ]);
+      expect(screen.getByRole('link', { name: 'Co-op' })).toHaveAttribute('href', '/pools/pool-2');
+      // The click opened the popover, not the game.
+      expect(getGameReturn().search).not.toEqual({ q: 'opened' });
+    });
+
+    it('shows the same list when the pointer hovers the icon', async () => {
+      const user = userEvent.setup();
+      render(<GameCard game={inPools} />);
+
+      await user.hover(screen.getByRole('button', { name: 'In 3 pools' }));
+
+      expect(await screen.findByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'href',
+        '/pools/pool-1',
+      );
+    });
+
+    it('hides the pool icon when asked (the pool page and the dashboard)', () => {
+      render(<GameCard game={inPools} hidePools />);
+      expect(screen.queryByRole('button', { name: 'In 3 pools' })).not.toBeInTheDocument();
+    });
+  });
 });

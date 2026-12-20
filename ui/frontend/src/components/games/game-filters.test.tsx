@@ -12,6 +12,7 @@ vi.mock('@/hooks', () => ({
   useAllStorefronts: vi.fn(),
   useFilterOptions: vi.fn(),
   useAllTags: vi.fn(),
+  usePools: vi.fn(),
 }));
 
 // Mock lucide-react icons
@@ -129,6 +130,11 @@ const defaultProps: GameFiltersProps = {
   onSortOrderToggle: vi.fn(),
 };
 
+const mockPools = [
+  { id: 'pool-1', name: 'Up next', color: null, position: 0 },
+  { id: 'pool-2', name: 'Co-op night', color: null, position: 1 },
+];
+
 // Mock filter options data
 const mockFilterOptions = {
   genres: ['Action', 'RPG', 'Adventure'],
@@ -146,9 +152,13 @@ describe('GameFilters', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     // Default mock implementation
-    const { useAllPlatforms, useAllStorefronts, useFilterOptions, useAllTags } = vi.mocked(
-      await import('@/hooks'),
-    );
+    const { useAllPlatforms, useAllStorefronts, useFilterOptions, useAllTags, usePools } =
+      vi.mocked(await import('@/hooks'));
+    usePools.mockReturnValue({
+      data: mockPools,
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof usePools>);
     useAllPlatforms.mockReturnValue({
       data: mockPlatforms,
       isLoading: false,
@@ -655,6 +665,46 @@ describe('GameFilters', () => {
     });
   });
 
+  describe('pools filter (multi-select)', () => {
+    it('offers each pool and "Not in any pool", and selecting adds to the facet', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+      await openFilters(user);
+
+      await user.click(screen.getByText('Pools').closest('button')!);
+      expect(screen.getByText('Up next')).toBeInTheDocument();
+      await user.click(screen.getByText('Not in any pool'));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({
+        search: '',
+        pools: ['none'],
+      });
+    });
+
+    it("names an active pool's chip by the pool's name", () => {
+      render(<GameFilters {...defaultProps} filters={{ search: '', pools: ['pool-2', 'none'] }} />);
+
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Co-op night' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Remove filter: Not in any pool' }),
+      ).toBeInTheDocument();
+    });
+
+    it('is hidden while the user has no pools', async () => {
+      const { usePools } = vi.mocked(await import('@/hooks'));
+      usePools.mockReturnValue({ data: [] } as unknown as ReturnType<typeof usePools>);
+      const user = userEvent.setup();
+      render(<GameFilters {...defaultProps} />);
+      await openFilters(user);
+
+      expect(screen.getByText('Tags')).toBeInTheDocument();
+      expect(screen.queryByText('Pools')).not.toBeInTheDocument();
+    });
+  });
+
   describe('filters button', () => {
     it('reads "Filters" with no active filter', () => {
       render(<GameFilters {...defaultProps} />);
@@ -763,6 +813,7 @@ describe('GameFilters', () => {
         themes: [],
         playerPerspectives: [],
         tags: [],
+        pools: [],
       });
     });
   });

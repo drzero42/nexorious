@@ -76,17 +76,19 @@ func detailOf(u *cliclient.UserGame) gameDetail {
 }
 
 type gameListInput struct {
-	Q               string `json:"q,omitempty" jsonschema:"free-text title search"`
-	PlayStatus      string `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, replay"`
-	OwnershipStatus string `json:"ownership_status,omitempty" jsonschema:"filter by ownership status"`
-	Wishlist        *bool  `json:"wishlist,omitempty" jsonschema:"true = only wishlisted, false = only library"`
-	Genre           string `json:"genre,omitempty"`
-	Platform        string `json:"platform,omitempty"`
-	Storefront      string `json:"storefront,omitempty"`
-	SortBy          string `json:"sort_by,omitempty"`
-	SortOrder       string `json:"sort_order,omitempty"`
-	Page            int    `json:"page,omitempty"`
-	PerPage         int    `json:"per_page,omitempty" jsonschema:"page size, max 500"`
+	Q               string   `json:"q,omitempty" jsonschema:"free-text title search"`
+	PlayStatus      string   `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, replay"`
+	OwnershipStatus string   `json:"ownership_status,omitempty" jsonschema:"filter by ownership status"`
+	Wishlist        *bool    `json:"wishlist,omitempty" jsonschema:"true = only wishlisted, false = only library"`
+	Genre           string   `json:"genre,omitempty"`
+	Platform        string   `json:"platform,omitempty"`
+	Storefront      string   `json:"storefront,omitempty"`
+	InPool          []string `json:"in_pool,omitempty" jsonschema:"pool names or ids: only games in any of these pools"`
+	NoPool          bool     `json:"no_pool,omitempty" jsonschema:"only games in none of your pools; with in_pool, games matching either"`
+	SortBy          string   `json:"sort_by,omitempty"`
+	SortOrder       string   `json:"sort_order,omitempty"`
+	Page            int      `json:"page,omitempty"`
+	PerPage         int      `json:"per_page,omitempty" jsonschema:"page size, max 500"`
 }
 
 type gameListOutput struct {
@@ -295,6 +297,9 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			clientops.SetIf(params, "sort_order", in.SortOrder)
 			if in.Wishlist != nil {
 				params.Set("wishlist", strconv.FormatBool(*in.Wishlist))
+			}
+			if err := clientops.SetPoolFacet(ctx, c, key, in.InPool, in.NoPool, params); err != nil {
+				return nil, gameListOutput{}, toolError("game_list", err)
 			}
 			if in.Page > 0 {
 				params.Set("page", strconv.Itoa(in.Page))

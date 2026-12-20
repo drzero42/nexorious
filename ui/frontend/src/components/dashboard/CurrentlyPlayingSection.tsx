@@ -21,7 +21,7 @@ export function CurrentlyPlayingSection() {
       <ul className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-3">
         {data.items.map((game) => (
           <li key={game.id} className="w-40 shrink-0 snap-start">
-            <GameCard game={game} />
+            <GameCard game={game} hidePools />
           </li>
         ))}
       </ul>

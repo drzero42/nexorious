@@ -845,6 +845,31 @@ describe('GameList', () => {
     });
   });
 
+  describe('pool icon', () => {
+    it('shows next to the title for a game in a pool, and not for one in none', async () => {
+      const user = userEvent.setup();
+      render(
+        <GameList
+          games={[
+            createMockGame({
+              id: 'in' as UserGameId,
+              pools: [{ id: 'pool-1', name: 'Backlog', color: null, queue_position: null }],
+            }),
+            createMockGame({ id: 'out' as UserGameId, pools: [] }),
+          ]}
+        />,
+      );
+
+      const buttons = screen.getAllByRole('button', { name: 'In 1 pool' });
+      expect(buttons).toHaveLength(1);
+      await user.click(buttons[0]);
+      expect(screen.getByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'href',
+        '/pools/pool-1',
+      );
+    });
+  });
+
   describe('mobile card layout', () => {
     const originalMatchMedia = window.matchMedia;
 
@@ -939,6 +964,20 @@ describe('GameList', () => {
         .getAllByRole('generic')
         .filter((el) => el.className.includes('animate-pulse'));
       expect(skeletons.length).toBeGreaterThanOrEqual(10);
+    });
+
+    it('shows the pool icon for a game in a pool', () => {
+      render(
+        <GameList
+          games={[
+            createMockGame({
+              pools: [{ id: 'pool-1', name: 'Backlog', color: null, queue_position: null }],
+            }),
+          ]}
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: 'In 1 pool' })).toBeInTheDocument();
     });
   });
 });
