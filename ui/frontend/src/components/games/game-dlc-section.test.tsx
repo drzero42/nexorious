@@ -57,6 +57,7 @@ const info: GameDlcInfo = {
         play_status: PlayStatus.IN_PROGRESS,
         is_wishlisted: false,
       },
+      platforms: ['pc-windows', 'playstation-5'],
     },
     {
       igdb_id: 240678,
@@ -69,11 +70,37 @@ const info: GameDlcInfo = {
         play_status: PlayStatus.NOT_STARTED,
         is_wishlisted: true,
       },
+      platforms: [],
     },
   ],
 };
 
 describe('GameDlcSection', () => {
+  it('shows the platforms the user has each DLC on, as library cards do', async () => {
+    server.use(
+      http.get('/api/platforms', () =>
+        HttpResponse.json({
+          platforms: [
+            { name: 'pc-windows', display_name: 'PC (Windows)', icon_url: '/logos/pc.svg' },
+            { name: 'playstation-5', display_name: 'PlayStation 5', icon_url: '/logos/ps5.svg' },
+          ],
+          total: 2,
+          page: 1,
+          per_page: 100,
+          pages: 1,
+        }),
+      ),
+    );
+    render(<GameDlcSection info={info} from={nfb} />);
+
+    const spooky = screen.getByRole('listitem', { name: 'Live & Spooky' });
+    expect(await within(spooky).findByRole('img', { name: 'PC (Windows)' })).toBeInTheDocument();
+    expect(within(spooky).getByRole('img', { name: 'PlayStation 5' })).toBeInTheDocument();
+    const bits = screen.getByRole('listitem', { name: 'Bits of Your Life' });
+    expect(within(bits).queryByRole('img', { name: /PC|PlayStation/ })).not.toBeInTheDocument();
+    expect(within(bits).queryByText('-')).not.toBeInTheDocument();
+  });
+
   it('links a DLC in the library to its page and shows its play status', () => {
     render(<GameDlcSection info={info} from={nfb} />);
     const card = screen.getByRole('listitem', { name: /Live & Spooky/ });

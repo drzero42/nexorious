@@ -12,11 +12,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { StatusLabel } from '@/components/games/status-label';
+import { PlatformIconList } from '@/components/ui/platform-icon';
 import { ApiErrorException } from '@/api/client';
 import { useIGDBDlc } from '@/hooks';
+import { useAllPlatforms } from '@/hooks/use-platforms';
 import { resolveImageUrl } from '@/lib/game-utils';
 import { setReturnToGame } from '@/lib/game-return';
 import type { GameDlc, GameDlcInfo, IGDBGameCandidate } from '@/types';
+import type { Platform } from '@/types/platform';
 
 /** The game whose page links to another game's: the user's entry and its title. */
 interface FromGame {
@@ -39,9 +42,22 @@ function DlcCover({ url: raw }: { url: string | null }) {
   );
 }
 
-function DlcCard({ dlc, from }: { dlc: GameDlc; from: FromGame }) {
+function DlcCard({
+  dlc,
+  from,
+  platforms,
+}: {
+  dlc: GameDlc;
+  from: FromGame;
+  platforms: Platform[] | undefined;
+}) {
   const { t } = useTranslation('games');
   const entry = dlc.library;
+  // The platform icons the library's cards show, for the DLC's copies.
+  const copies = dlc.platforms.flatMap((name) => {
+    const details = platforms?.find((p) => p.name === name);
+    return details ? [{ platform: name, platform_details: details }] : [];
+  });
   return (
     <li aria-label={dlc.title} className="flex min-w-0 flex-col gap-2">
       <Link
@@ -53,6 +69,7 @@ function DlcCard({ dlc, from }: { dlc: GameDlc; from: FromGame }) {
         <DlcCover url={dlc.cover_art_url} />
         <span className="line-clamp-2 text-sm font-medium break-words">{dlc.title}</span>
       </Link>
+      {copies.length > 0 && <PlatformIconList platforms={copies} size="sm" showTooltips />}
       {entry.is_wishlisted ? (
         <span className="text-caption text-muted-foreground">{t('card.wishlisted')}</span>
       ) : (
@@ -68,6 +85,7 @@ function DlcCard({ dlc, from }: { dlc: GameDlc; from: FromGame }) {
  */
 export function GameDlcSection({ info, from }: { info: GameDlcInfo; from: FromGame }) {
   const { t } = useTranslation('games');
+  const { data: platforms } = useAllPlatforms();
   if (info.dlc.length === 0) return null;
   return (
     <Card>
@@ -77,7 +95,7 @@ export function GameDlcSection({ info, from }: { info: GameDlcInfo; from: FromGa
       <CardContent>
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
           {info.dlc.map((dlc) => (
-            <DlcCard key={dlc.igdb_id} dlc={dlc} from={from} />
+            <DlcCard key={dlc.igdb_id} dlc={dlc} from={from} platforms={platforms} />
           ))}
         </ul>
       </CardContent>

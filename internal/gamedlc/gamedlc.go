@@ -34,6 +34,9 @@ type DLC struct {
 	ReleaseDate *string `json:"release_date"`
 	GameType    *int16  `json:"game_type"`
 	Library     Entry   `json:"library"`
+	// Platforms names the platforms of the user's copies of the DLC, each
+	// once and in name order; it is empty for a DLC on the wishlist.
+	Platforms []string `json:"platforms"`
 }
 
 // Parent is the game a DLC belongs to, with the user's entry for it when
@@ -72,6 +75,7 @@ type dlcRow struct {
 	CoverArtURL  *string    `bun:"cover_art_url"`
 	ReleaseDate  *time.Time `bun:"release_date"`
 	GameType     *int16     `bun:"igdb_game_type"`
+	Platforms    []string   `bun:"platforms,array"`
 }
 
 // parentRow is the parent game's own games row and the user's entry for it;
@@ -99,7 +103,9 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 	var rows []dlcRow
 	if err := db.NewRaw(
 		`SELECT ug.id AS user_game_id, ug.play_status, ug.is_wishlisted, g.id AS game_id, g.title,
-		        g.cover_art_url, g.release_date, g.igdb_game_type
+		        g.cover_art_url, g.release_date, g.igdb_game_type,
+		        ARRAY(SELECT DISTINCT ugp.platform FROM user_game_platforms ugp
+		              WHERE ugp.user_game_id = ug.id ORDER BY ugp.platform) AS platforms
 		 FROM user_games ug JOIN games g ON g.id = ug.game_id
 		 WHERE ug.user_id = ? AND g.igdb_parent_game_id = ? AND g.igdb_game_type IN (?)
 		 ORDER BY g.release_date NULLS LAST, g.title, g.id`,
@@ -112,7 +118,8 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 		out.DLC = append(out.DLC, DLC{
 			IgdbID: r.GameID, Title: r.Title, CoverArtURL: r.CoverArtURL,
 			ReleaseDate: isoDate(r.ReleaseDate), GameType: r.GameType,
-			Library: Entry{UserGameID: r.UserGameID, PlayStatus: enum.PlayStatus(r.PlayStatus), IsWishlisted: r.IsWishlisted},
+			Library:   Entry{UserGameID: r.UserGameID, PlayStatus: enum.PlayStatus(r.PlayStatus), IsWishlisted: r.IsWishlisted},
+			Platforms: append([]string{}, r.Platforms...),
 		})
 	}
 

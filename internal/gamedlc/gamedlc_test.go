@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -149,5 +151,35 @@ func TestForUserGame_HasDLCOnlyWhenIGDBListsSome(t *testing.T) {
 				t.Errorf("HasDLC = %v, want %v", got.HasDLC, tc.want)
 			}
 		})
+	}
+}
+
+// Each DLC card shows the platforms the user has the DLC on, each once, as
+// the library's cards do; a wishlisted DLC has none (#2017).
+func TestForUserGame_DLCPlatforms(t *testing.T) {
+	seedNFB(t)
+	insertGame(t, timeloop, "The Timeloop", ptr(int16(1)), ptr(int32(notForBroadcast)))
+	insertUserGame(t, "ug-timeloop", "u1", timeloop, "not_started", true)
+	for i, c := range []struct{ platform, storefront string }{
+		{"playstation-5", "playstation-store"},
+		{"pc-windows", "steam"},
+		{"pc-windows", "gog"},
+	} {
+		exec(t, `INSERT INTO user_game_platforms (id, user_game_id, platform, storefront) VALUES (?, ?, ?, ?)`,
+			fmt.Sprintf("ugp-%d", i), "ug-spooky", c.platform, c.storefront)
+	}
+
+	got, err := ForUserGame(context.Background(), testDB, "u1", "ug-nfb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.DLC) != 2 {
+		t.Fatalf("DLC = %+v, want Live & Spooky and The Timeloop", got.DLC)
+	}
+	if p := got.DLC[0].Platforms; !slices.Equal(p, []string{"pc-windows", "playstation-5"}) {
+		t.Errorf("Live & Spooky platforms = %v, want pc-windows, playstation-5", p)
+	}
+	if p := got.DLC[1].Platforms; p == nil || len(p) != 0 {
+		t.Errorf("The Timeloop platforms = %#v, want an empty list", p)
 	}
 }

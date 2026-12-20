@@ -102,6 +102,8 @@ export interface GameDlc {
   release_date: string | null;
   game_type: number | null;
   library: DlcLibraryEntry;
+  /** The platforms of the user's copies, each once; empty on the wishlist. */
+  platforms: string[];
 }
 
 /**
