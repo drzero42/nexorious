@@ -14,8 +14,11 @@
 //
 // Each operation is a free function that runs in a transaction (RunInTx on the
 // database or transaction it is given), so the invariant tail (clear the
-// wishlist flag, promote a played game, take a game that becomes Finished out
-// of its pools through internal/pool, reconcile tags) commits with the change.
+// wishlist flag, promote a Not Started game whose playtime the write raised,
+// take a game that becomes Finished out of its pools through internal/pool,
+// reconcile tags) commits with the change. Only a raise in playtime promotes:
+// setting a status never does, so a Not Started the user chose on a played
+// game sticks until new playtime arrives.
 // The helpers for that tail are unexported: callers ask for the operation,
 // never chain platform inserts and invariants themselves.
 //

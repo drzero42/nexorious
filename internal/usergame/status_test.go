@@ -79,18 +79,27 @@ func TestUpdateFields_NotFound(t *testing.T) {
 	}
 }
 
-func TestRecordProgress_PromotesNotStartedToInProgress(t *testing.T) {
+// Setting Not Started on a played game through the progress endpoint (nexctl,
+// MCP) stores Not Started: the status the user sets is the one stored, and
+// nothing about the playtime changed (#2051).
+func TestRecordProgress_NotStartedOnPlayedGameSticks(t *testing.T) {
 	truncateAllTables(t)
+	ctx := context.Background()
 	u := seedUser(t)
-	ugID := seedUserGame(t, u, 800) // play_status defaults to not_started
-	// add a platform with hours so PromoteToInProgressIfPlayed has something to find
-	_, _ = AddPlatform(context.Background(), testDB, AddPlatformParams{UserID: u, UserGameID: ugID, Platform: PlatformInput{Platform: strptr("pc-windows"), Storefront: strptr("steam"), HoursPlayed: fptr(2)}})
-
-	if err := RecordProgress(context.Background(), testDB, ProgressParams{UserID: u, UserGameID: ugID, PlayStatus: "in_progress"}); err != nil {
+	ugID := seedUserGame(t, u, 800)
+	if _, err := testDB.NewRaw(`UPDATE user_games SET play_status = 'in_progress' WHERE id = ?`, ugID).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if ug := fetchUG(t, ugID); ug.PlayStatus == nil || *ug.PlayStatus != "in_progress" {
-		t.Errorf("expected in_progress after RecordProgress, got %v", ug.PlayStatus)
+	if _, err := testDB.NewRaw(`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, hours_played)
+		VALUES (gen_random_uuid(), ?, 'pc-windows', 'steam', 2)`, ugID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RecordProgress(ctx, testDB, ProgressParams{UserID: u, UserGameID: ugID, PlayStatus: enum.PlayStatusNotStarted}); err != nil {
+		t.Fatal(err)
+	}
+	if ug := fetchUG(t, ugID); ug.PlayStatus == nil || *ug.PlayStatus != enum.PlayStatusNotStarted {
+		t.Errorf("play_status = %v, want not_started", ug.PlayStatus)
 	}
 }
 

@@ -91,6 +91,10 @@ type PlatformChange struct {
 	Storefront        string
 	Created           bool
 	OwnershipUpgraded bool
-	OldOwnership      *enum.OwnershipStatus
-	NewOwnership      *enum.OwnershipStatus
+	// HoursIncreased is true when the merge raised the Copy's playtime: a new
+	// Copy with hours above 0, or stored hours that went up. Only a raise
+	// promotes a Not Started game (#2051).
+	HoursIncreased bool
+	OldOwnership   *enum.OwnershipStatus
+	NewOwnership   *enum.OwnershipStatus
 }

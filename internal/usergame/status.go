@@ -112,10 +112,10 @@ type ProgressParams struct {
 	PlayStatus enum.PlayStatus
 }
 
-// RecordProgress verifies ownership, sets play_status on the user_games row
-// (taking the game out of every pool when it becomes Finished), then calls
-// promoteToInProgressIfPlayed so any accrued platform hours are
-// reflected in the status when transitioning from not_started.
+// RecordProgress verifies ownership and sets play_status on the user_games
+// row, taking the game out of every pool when it becomes Finished. It never
+// promotes: the status the user sets is the status stored, even Not Started on
+// a game with playtime (#2051).
 // RowsAffected==0 → ErrNotFound. Returns ErrValidation for an invalid status.
 func RecordProgress(ctx context.Context, db *bun.DB, p ProgressParams) error {
 	if !p.PlayStatus.Valid() {
@@ -142,8 +142,7 @@ func RecordProgress(ctx context.Context, db *bun.DB, p ProgressParams) error {
 		if err := leavePoolsIfFinished(ctx, tx, p.UserGameID, oldStatus, p.PlayStatus); err != nil {
 			return fmt.Errorf("leave pools: %w", err)
 		}
-
-		return promoteToInProgressIfPlayed(ctx, tx, p.UserGameID)
+		return nil
 	})
 }
 

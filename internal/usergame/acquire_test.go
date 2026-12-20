@@ -28,13 +28,16 @@ func fetchUG(t *testing.T, id string) models.UserGame {
 	return ug
 }
 
-// Acquiring a platform promotes the game: playtime moves a not-started game to
-// in progress, a status the user set is never overwritten, and a wishlisted
-// game becomes owned. Sync and import both acquire through here.
+// Acquiring a platform promotes the game: new playtime moves a not-started
+// game to in progress, a status the user set is never overwritten, and a
+// wishlisted game becomes owned. Sync and import both acquire through here.
+// Only playtime that went up promotes: a re-sync with unchanged hours keeps a
+// Not Started the user chose (#2051).
 func TestAcquire_PromotionRules(t *testing.T) {
 	type existing struct {
 		playStatus string
 		wishlisted bool
+		steamHours *float64 // non-nil: the game already has a steam Copy with these hours
 	}
 	cases := []struct {
 		name         string
@@ -47,6 +50,9 @@ func TestAcquire_PromotionRules(t *testing.T) {
 		{name: "new game without hours", wantStatus: "not_started"},
 		{name: "existing not started, promoted by hours", existing: &existing{playStatus: "not_started"}, hours: fptr(5), wantStatus: "in_progress"},
 		{name: "user-set status never overwritten", existing: &existing{playStatus: "completed"}, hours: fptr(50), wantStatus: "completed"},
+		{name: "re-sync with unchanged hours keeps not started", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(5), wantStatus: "not_started"},
+		{name: "re-sync with lower hours keeps not started", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(3), wantStatus: "not_started"},
+		{name: "re-sync with more hours promotes", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(6), wantStatus: "in_progress"},
 		{name: "wishlisted game promoted to owned", existing: &existing{playStatus: "not_started", wishlisted: true}, wantStatus: "not_started"},
 	}
 	for _, tc := range cases {
@@ -56,9 +62,16 @@ func TestAcquire_PromotionRules(t *testing.T) {
 			u := seedUser(t)
 			seedGame(t, 100, "Celeste")
 			if tc.existing != nil {
-				if _, err := testDB.NewRaw(`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, play_status, created_at, updated_at)
-					VALUES (gen_random_uuid(), ?, 100, ?, ?, now(), now())`, u, tc.existing.wishlisted, tc.existing.playStatus).Exec(ctx); err != nil {
+				var ugID string
+				if err := testDB.NewRaw(`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, play_status, created_at, updated_at)
+					VALUES (gen_random_uuid(), ?, 100, ?, ?, now(), now()) RETURNING id`, u, tc.existing.wishlisted, tc.existing.playStatus).Scan(ctx, &ugID); err != nil {
 					t.Fatal(err)
+				}
+				if tc.existing.steamHours != nil {
+					if _, err := testDB.NewRaw(`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, hours_played)
+						VALUES (gen_random_uuid(), ?, 'pc-windows', 'steam', ?)`, ugID, *tc.existing.steamHours).Exec(ctx); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 
@@ -436,5 +449,24 @@ func TestAcquire_ModeImportPersistsMetaAndPreservesOnConflict(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("expected platform merged, got %d platforms", n)
+	}
+}
+
+// A CSV import always names a play status (Not Started when the file has no
+// status column), so a new game it imports with playtime must still be
+// promoted like any first write with hours (#2051).
+func TestAcquire_ImportWithHoursPromotesNewGame(t *testing.T) {
+	truncateAllTables(t)
+	u := seedUser(t)
+	seedGame(t, 100, "Celeste")
+	res, err := Acquire(context.Background(), testDB, AcquireParams{
+		UserID: u, GameID: 100, Mode: ModeImport, PlayStatus: psptr(enum.PlayStatusNotStarted),
+		Platforms: []PlatformInput{{Platform: strptr("pc-windows"), Storefront: strptr("steam"), HoursPlayed: fptr(10)}},
+	})
+	if err != nil {
+		t.Fatalf("acquire: %v", err)
+	}
+	if ug := fetchUG(t, res.UserGameID); ug.PlayStatus == nil || *ug.PlayStatus != enum.PlayStatusInProgress {
+		t.Errorf("play_status = %v, want in_progress", ug.PlayStatus)
 	}
 }
