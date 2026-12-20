@@ -429,7 +429,7 @@ function PoolDetailPage() {
         <DragOverlay dropAnimation={null}>
           {activeGame ? (
             <div className="w-40">
-              <GameCard game={activeGame} preview />
+              <GameCard game={activeGame} preview hidePools />
             </div>
           ) : null}
         </DragOverlay>

@@ -16,6 +16,7 @@ import {
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
+import { PoolIndicator } from '@/components/games/pool-indicator';
 
 // Decorative glyphs, not text: kept out of the catalog.
 const FILLED_STAR = '\u2605';
@@ -41,6 +42,11 @@ export interface GameCardProps {
    * wishlisted-unowned members among owned games.
    */
   hideWishlistBadge?: boolean;
+  /**
+   * Suppress the pool icon. Set on a pool's own page, which already shows each
+   * game's place, and on the dashboard.
+   */
+  hidePools?: boolean;
 }
 
 export function GameCard({
@@ -53,6 +59,7 @@ export function GameCard({
   preview,
   className,
   hideWishlistBadge,
+  hidePools,
 }: GameCardProps) {
   const { t } = useTranslation('games');
   const coverUrl = getCoverUrl(game);
@@ -60,6 +67,8 @@ export function GameCard({
   const ttb = ttbTimes(game.game);
   const title = game.game?.title ?? t('unknownGame');
   const showWishlisted = game.is_wishlisted && !hideWishlistBadge;
+  const pools = hidePools ? undefined : game.pools;
+  const hasPlatforms = game.platforms && game.platforms.length > 0;
 
   // The title is the tile's link to the game; its ::after stretches over the
   // whole tile so a click anywhere opens the game. The checkbox, the handle and
@@ -145,9 +154,10 @@ export function GameCard({
             </Link>
           )}
         </h3>
-        {game.platforms && game.platforms.length > 0 && (
-          <div className="relative z-10 w-fit">
-            <PlatformIconList platforms={game.platforms} size="sm" showTooltips />
+        {(hasPlatforms || (pools && pools.length > 0)) && (
+          <div className="relative z-10 flex w-fit items-center gap-1">
+            {hasPlatforms && <PlatformIconList platforms={game.platforms} size="sm" showTooltips />}
+            <PoolIndicator pools={pools} />
           </div>
         )}
 

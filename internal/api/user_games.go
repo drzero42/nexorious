@@ -113,6 +113,20 @@ type userGameWithPlatformsResponse struct {
 	Platforms      []userGamePlatformResponse `json:"platforms"`
 	Tags           []tagResponse              `json:"tags"`
 	PoolMembership *string                    `json:"pool_membership,omitempty"`
+	// Pools are the game's pool memberships in the owner's pool order. Only
+	// the list sets them, an empty list for a game in no pool.
+	Pools *[]gamePoolResponse `json:"pools,omitempty"`
+}
+
+// gamePoolResponse is one pool a listed game is in. QueuePosition is the
+// game's place in the pool's Queue, counting from 1 (Play Next) in the order
+// the pool shows it, whatever gaps the stored positions have; nil for a
+// Candidate.
+type gamePoolResponse struct {
+	ID            string  `json:"id" bun:"id"`
+	Name          string  `json:"name" bun:"name"`
+	Color         *string `json:"color" bun:"color"`
+	QueuePosition *int    `json:"queue_position" bun:"queue_position"`
 }
 
 func toUserGameWithPlatformsResponse(ug models.UserGame) userGameWithPlatformsResponse {
@@ -267,6 +281,10 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		dtos[i] = toUserGameWithPlatformsResponse(ug)
 	}
 
+	if err := h.attachPools(ctx, dtos); err != nil {
+		return dbError(ctx, "list user games: query pool memberships", err)
+	}
+
 	if poolID != "" && len(dtos) > 0 {
 		pageIDs := make([]string, len(dtos))
 		for i := range dtos {
@@ -302,6 +320,56 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 		PerPage:   perPage,
 		Pages:     pages,
 	})
+}
+
+// attachPools sets each listed game's pool memberships with one query for the
+// page, in the owner's pool order. A pool joins only when it is the game
+// owner's.
+func (h *UserGamesHandler) attachPools(ctx context.Context, dtos []userGameWithPlatformsResponse) error {
+	if len(dtos) == 0 {
+		return nil
+	}
+	ids := make([]string, len(dtos))
+	for i := range dtos {
+		ids[i] = dtos[i].ID
+	}
+	var rows []struct {
+		UserGameID string `bun:"user_game_id"`
+		gamePoolResponse
+	}
+	if err := h.db.NewRaw(
+		`WITH page AS (
+			SELECT pg.id, pg.pool_id, pg.user_game_id
+			FROM pool_games AS pg
+			JOIN pools AS p ON p.id = pg.pool_id
+			JOIN user_games AS ug ON ug.id = pg.user_game_id AND ug.user_id = p.user_id
+			WHERE pg.user_game_id IN (?)
+		), queue AS (
+			SELECT q.id, ROW_NUMBER() OVER (PARTITION BY q.pool_id ORDER BY q.position, q.created_at) AS place
+			FROM pool_games AS q
+			WHERE q.position IS NOT NULL AND q.pool_id IN (SELECT pool_id FROM page)
+		)
+		SELECT page.user_game_id, p.id, p.name, p.color, queue.place AS queue_position
+		FROM page
+		JOIN pools AS p ON p.id = page.pool_id
+		LEFT JOIN queue ON queue.id = page.id
+		ORDER BY p.position, p.name, p.id`,
+		bun.List(ids),
+	).Scan(ctx, &rows); err != nil {
+		return err
+	}
+	byGame := make(map[string][]gamePoolResponse, len(dtos))
+	for _, r := range rows {
+		byGame[r.UserGameID] = append(byGame[r.UserGameID], r.gamePoolResponse)
+	}
+	for i := range dtos {
+		pools := byGame[dtos[i].ID]
+		if pools == nil {
+			pools = []gamePoolResponse{}
+		}
+		dtos[i].Pools = &pools
+	}
+	return nil
 }
 
 // httpError maps a usergame operation error to an HTTP error, preserving
@@ -1137,6 +1205,7 @@ func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) {
 	filter.ApplyTheme(fb, c.QueryParams()["theme"])
 	filter.ApplyPlayerPerspective(fb, c.QueryParams()["player_perspective"])
 	filter.ApplyTag(fb, c.QueryParams()["tag"])
+	filter.ApplyPool(fb, c.QueryParams()["in_pool"], c.QueryParam("no_pool") == "true")
 }
 
 // applyPoolFilter loads pool poolID's saved filter (owned by userID) and applies

@@ -47,6 +47,10 @@ export interface GetUserGamesParams {
   theme?: string[];
   playerPerspective?: string[];
   tags?: string[];
+  /** Games in any of these pools (ids). */
+  inPool?: string[];
+  /** Games in none of the user's pools; ORs with inPool. */
+  noPool?: boolean;
   search?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -161,6 +165,8 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'theme', params.theme);
   appendParam(searchParams, 'player_perspective', params.playerPerspective);
   appendParam(searchParams, 'tag', params.tags);
+  appendParam(searchParams, 'in_pool', params.inPool);
+  if (params.noPool) appendParam(searchParams, 'no_pool', true);
   appendParam(searchParams, 'q', params.search);
   appendParam(searchParams, 'sort_by', params.sortBy);
   appendParam(searchParams, 'sort_order', params.sortOrder);

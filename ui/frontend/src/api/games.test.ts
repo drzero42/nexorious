@@ -212,6 +212,19 @@ describe('games.ts', () => {
       expect(result.items).toEqual([]);
     });
 
+    it('sends the pool facet as in_pool ids and no_pool', async () => {
+      server.use(
+        http.get(`${API_URL}/user-games`, ({ request }) => {
+          const url = new URL(request.url);
+          expect(url.searchParams.getAll('in_pool')).toEqual(['pool-1', 'pool-2']);
+          expect(url.searchParams.get('no_pool')).toBe('true');
+          return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 20, pages: 0 });
+        }),
+      );
+
+      await getUserGames({ inPool: ['pool-1', 'pool-2'], noPool: true });
+    });
+
     it('handles single platform as string', async () => {
       server.use(
         http.get(`${API_URL}/user-games`, ({ request }) => {

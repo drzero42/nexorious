@@ -22,10 +22,20 @@ import {
   GameList,
   BulkActions,
   GamesPagination,
+  NOT_IN_ANY_POOL,
   type GameFiltersValue,
 } from '@/components/games';
 import { toast } from 'sonner';
 import type { OwnershipStatus, SelectionMode } from '@/types';
+
+/** The Pools facet's values as the API's in_pool ids and no_pool flag. */
+function poolFacet(pools: string[]): { inPool?: string[]; noPool?: boolean } {
+  const inPool = pools.filter((p) => p !== NOT_IN_ANY_POOL);
+  return {
+    inPool: inPool.length > 0 ? inPool : undefined,
+    noPool: pools.includes(NOT_IN_ANY_POOL) || undefined,
+  };
+}
 
 export const Route = createFileRoute('/_authenticated/games/')({
   head: () => ({ meta: [{ title: i18n.t('library.pageTitle', { ns: 'games' }) }] }),
@@ -74,6 +84,7 @@ function GamesPageContent() {
       themes: getAll('theme'),
       playerPerspectives: getAll('playerPerspective'),
       tags: getAll('tag'),
+      pools: getAll('pool'),
     };
   }, [search]);
 
@@ -148,6 +159,7 @@ function GamesPageContent() {
       playerPerspective:
         filters.playerPerspectives.length > 0 ? filters.playerPerspectives : undefined,
       tags: filters.tags.length > 0 ? filters.tags : undefined,
+      ...poolFacet(filters.pools),
     }),
     [filters],
   );
@@ -203,6 +215,7 @@ function GamesPageContent() {
         theme: newFilters.themes,
         playerPerspective: newFilters.playerPerspectives,
         tag: newFilters.tags,
+        pool: newFilters.pools,
         page: undefined,
       });
       setSelectedIds(new Set());

@@ -231,6 +231,30 @@ func ApplyTag(fb *FilterBuilder, tagIDs []string) {
 	})
 }
 
+// ApplyPool keeps the games in any of the pools poolIDs, or with
+// notInAnyPool also the games in none of the owner's pools; the values OR
+// together. Only the game owner's pools count, so another user's pool id
+// matches nothing. It is a library facet only: a pool's saved filter
+// (PoolFilter) never filters by pool.
+func ApplyPool(fb *FilterBuilder, poolIDs []string, notInAnyPool bool) {
+	if len(poolIDs) == 0 && !notInAnyPool {
+		return
+	}
+	const member = `EXISTS (SELECT 1 FROM pool_games AS pg JOIN pools AS p ON p.id = pg.pool_id
+		WHERE pg.user_game_id = ug.id AND p.user_id = ug.user_id`
+	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+			if len(poolIDs) > 0 {
+				q = q.WhereOr(member+` AND pg.pool_id IN (?))`, bun.List(poolIDs))
+			}
+			if notInAnyPool {
+				q = q.WhereOr(`NOT ` + member + `)`)
+			}
+			return q
+		})
+	})
+}
+
 // ApplyWishlist filters user_games by wishlist state. With onlyWishlisted=true
 // it returns only wishlisted entries; otherwise it excludes them (the default
 // for the main library and bulk-selection ID lists).

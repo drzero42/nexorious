@@ -23,7 +23,16 @@
     "wishlisted": "En la lista de deseos",
     "select": "Seleccionar {{title}}",
     "favouriteName": "{{title}}, favorito",
-    "notRated": "Sin valorar"
+    "notRated": "Sin valorar",
+    "pools": {
+      "label_one": "En {{count}} grupo",
+      "label_many": "En {{count}} grupos",
+      "label_other": "En {{count}} grupos",
+      "heading": "Grupos",
+      "playNext": "Jugar a continuación",
+      "queuePlace": "Cola n.º {{place}}",
+      "candidate": "Candidato"
+    }
   },
   "grid": {
     "empty": "No se encontraron juegos",
@@ -100,6 +109,8 @@
     "themes": "Temáticas",
     "perspectives": "Perspectivas",
     "tags": "Etiquetas",
+    "pools": "Grupos",
+    "notInAnyPool": "En ningún grupo",
     "gridView": "Vista de cuadrícula",
     "listView": "Vista de lista",
     "button": "Filtros",
