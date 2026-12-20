@@ -261,7 +261,7 @@ The play status of a Game the user owns but never means to play. Unlike Dropped,
 _Avoid_: junked, won't play, ignored (an Ignore in Library health), skipped (a Skip in a sync), dismissed
 
 **Replaying**:
-The play status of a Game the user is playing through again, after finishing it before. It means a replay in progress, not a plan to replay: a Game the user means to replay goes in a Pool. When the replay ends, the Game goes back to the finished status it had.
+The play status of a Game the user is playing through again, after beating it before. It means a replay in progress, not a plan to replay: a game the user means to replay goes in a pool. When the replay ends, the game goes back to the Beaten status it had.
 _Avoid_: replay (as a status name), want to replay
 
 **Finished**:
