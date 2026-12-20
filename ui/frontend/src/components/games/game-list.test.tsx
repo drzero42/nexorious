@@ -315,6 +315,22 @@ describe('GameList', () => {
     });
   });
 
+  describe('versions marker (#2018)', () => {
+    it('marks a game owned in several versions in the table', () => {
+      const base = createMockGame();
+      render(
+        <GameList
+          games={[
+            { ...base, id: 'ug-two' as UserGameId, versions_owned: 2 },
+            { ...base, id: 'ug-one' as UserGameId, versions_owned: 1 },
+          ]}
+        />,
+      );
+      expect(screen.getAllByLabelText(/versions of this game/)).toHaveLength(1);
+      expect(screen.getByLabelText('You own 2 versions of this game')).toBeInTheDocument();
+    });
+  });
+
   describe('loved indicator', () => {
     it('renders loved indicator (heart) when is_loved is true', () => {
       const games = [createMockGame({ is_loved: true })];

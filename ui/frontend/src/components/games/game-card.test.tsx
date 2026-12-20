@@ -289,6 +289,18 @@ describe('GameCard', () => {
     });
   });
 
+  describe('versions marker (#2018)', () => {
+    it('says how many versions of the game the user owns', () => {
+      render(<GameCard game={{ ...createMockGame(), versions_owned: 3 }} />);
+      expect(screen.getByLabelText('You own 3 versions of this game')).toHaveTextContent('3');
+    });
+
+    it.each([1, undefined])('is not shown for %s version', (count) => {
+      render(<GameCard game={{ ...createMockGame(), versions_owned: count }} />);
+      expect(screen.queryByLabelText(/versions of this game/)).not.toBeInTheDocument();
+    });
+  });
+
   describe('play status badge', () => {
     const statusTestCases: Array<{ status: PlayStatus; label: string }> = [
       { status: PlayStatus.NOT_STARTED, label: 'Not Started' },

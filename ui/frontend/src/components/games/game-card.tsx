@@ -18,6 +18,7 @@ import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { PoolIndicator } from '@/components/games/pool-indicator';
 import { DlcBadge } from '@/components/games/dlc-badge';
+import { VersionsBadge } from '@/components/games/versions-badge';
 
 // Decorative glyphs, not text: kept out of the catalog.
 const FILLED_STAR = '\u2605';
@@ -166,6 +167,7 @@ export function GameCard({
         <div className="flex items-center justify-between gap-2 text-body-sm text-muted-foreground tabular-nums">
           <span className="flex min-w-0 items-center gap-1.5">
             <DlcBadge gameType={game.game?.igdb_game_type} />
+            <VersionsBadge count={game.versions_owned} />
             {game.is_wishlisted ? (
               showWishlisted && (
                 <span className="font-medium text-foreground">{t('card.wishlisted')}</span>

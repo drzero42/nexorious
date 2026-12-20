@@ -3,6 +3,7 @@ package igdb
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,6 +17,8 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/drzero42/nexorious/internal/config"
+	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/observability"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/services/matching"
@@ -120,7 +123,7 @@ const (
 	// intersect each candidate's platforms against the requested platformIDs
 	// (issue #615) — relying on IGDB's "id always returned for reference
 	// fields" default would be brittle.
-	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,parent_game.name,dlcs,expansions`
+	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,version_parent,parent_game.name,parent_game.slug,dlcs,expansions`
 )
 
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
@@ -337,7 +340,106 @@ func (c *Client) FetchFullMetadata(ctx context.Context, igdbID int) (*GameMetada
 		md.HowlongtobeatExtra = ttb.normally
 		md.HowlongtobeatCompletionist = ttb.completely
 	}
+	c.resolveVersions(ctx, md)
 	return md, nil
+}
+
+// maxVersionSteps caps how many steps resolveOriginal follows. The longest
+// chains on IGDB are about 5 steps.
+const maxVersionSteps = 20
+
+// versionStep is what deciding a game's next step towards its original needs.
+type versionStep struct {
+	GameType      *int16          `json:"game_type"`
+	VersionParent *int            `json:"version_parent"`
+	ParentGame    *igdbParentGame `json:"parent_game"`
+}
+
+func (s versionStep) next() (int, bool) {
+	var parent *int
+	if s.ParentGame != nil {
+		parent = &s.ParentGame.ID
+	}
+	return enum.NextVersionStep(s.GameType, s.VersionParent, parent)
+}
+
+// resolveVersions fills in md's original and, for a remake or remaster, the
+// original of the game it remakes (#2018). A failed request is not an error:
+// what it was for stays unknown until the game is next fetched.
+func (c *Client) resolveVersions(ctx context.Context, md *GameMetadata) {
+	start := versionStep{GameType: md.GameType, VersionParent: md.VersionParentID}
+	if md.ParentGameID != nil {
+		start.ParentGame = &igdbParentGame{ID: *md.ParentGameID}
+	}
+	original, steps, err := c.resolveOriginal(ctx, md.IgdbID, start)
+	if err != nil {
+		slog.WarnContext(ctx, "igdb: following a game's versions failed", "game_id", md.IgdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+	} else {
+		md.OriginalGameID, md.VersionSteps = &original, &steps
+	}
+
+	if md.GameType == nil || !enum.IsRemakeGameType(*md.GameType) || md.ParentGameID == nil {
+		return
+	}
+	parent, err := c.versionStepOf(ctx, *md.ParentGameID)
+	if errors.Is(err, ErrGameNotFound) {
+		md.RemakeOfGameID = md.ParentGameID
+		return
+	}
+	if err == nil {
+		var remakeOf int
+		remakeOf, _, err = c.resolveOriginal(ctx, *md.ParentGameID, parent)
+		if err == nil {
+			md.RemakeOfGameID = &remakeOf
+			return
+		}
+	}
+	slog.WarnContext(ctx, "igdb: following a remake's original failed", "game_id", md.IgdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+}
+
+// resolveOriginal follows the steps from game id, whose own step is start,
+// and returns the game they end at and how many steps that took. A step to a
+// game IGDB does not have ends there; so does a cycle, or maxVersionSteps.
+func (c *Client) resolveOriginal(ctx context.Context, id int, start versionStep) (original, steps int, err error) {
+	seen := map[int]bool{id: true}
+	step := start
+	for steps < maxVersionSteps {
+		next, ok := step.next()
+		if !ok || seen[next] {
+			break
+		}
+		step, err = c.versionStepOf(ctx, next)
+		if errors.Is(err, ErrGameNotFound) {
+			return next, steps + 1, nil
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		seen[next] = true
+		id = next
+		steps++
+	}
+	return id, steps, nil
+}
+
+// versionStepOf fetches what game id's next step needs.
+func (c *Client) versionStepOf(ctx context.Context, id int) (versionStep, error) {
+	resp, err := c.doPost(ctx, c.apiURL+"/games", fmt.Sprintf(`fields game_type,version_parent,parent_game.id; where id = %d;`, id))
+	if err != nil {
+		return versionStep{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return versionStep{}, fmt.Errorf("IGDB API returned status %d", resp.StatusCode)
+	}
+	var rows []versionStep
+	if err := json.NewDecoder(resp.Body).Decode(&rows); err != nil {
+		return versionStep{}, fmt.Errorf("decode IGDB response: %w", err)
+	}
+	if len(rows) == 0 {
+		return versionStep{}, ErrGameNotFound
+	}
+	return rows[0], nil
 }
 
 // CoverArtPath is the URL path a downloaded cover with imageID is served at,
@@ -587,7 +689,11 @@ func convertToGameMetadata(g igdbGameResponse) GameMetadata {
 		if g.ParentGame.Name != "" {
 			md.ParentGameTitle = &g.ParentGame.Name
 		}
+		if g.ParentGame.Slug != "" {
+			md.ParentGameSlug = &g.ParentGame.Slug
+		}
 	}
+	md.VersionParentID = g.VersionParent
 
 	if g.Summary != nil {
 		md.Description = g.Summary

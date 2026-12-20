@@ -36,6 +36,11 @@ type Game struct {
 	IgdbParentGameID           *int32     `bun:"igdb_parent_game_id"            json:"igdb_parent_game_id"`
 	IgdbParentGameTitle        *string    `bun:"igdb_parent_game_title"         json:"igdb_parent_game_title"`
 	IgdbHasDlc                 *bool      `bun:"igdb_has_dlc"                   json:"igdb_has_dlc"`
+	IgdbParentGameSlug         *string    `bun:"igdb_parent_game_slug"          json:"igdb_parent_game_slug"`
+	IgdbVersionParentID        *int32     `bun:"igdb_version_parent_id"         json:"igdb_version_parent_id"`
+	IgdbOriginalGameID         *int32     `bun:"igdb_original_game_id"          json:"igdb_original_game_id"`
+	IgdbVersionSteps           *int16     `bun:"igdb_version_steps"             json:"igdb_version_steps"`
+	IgdbRemakeOfGameID         *int32     `bun:"igdb_remake_of_game_id"         json:"igdb_remake_of_game_id"`
 	LastUpdated                time.Time  `bun:"last_updated,nullzero,notnull"           json:"last_updated"`
 	CreatedAt                  time.Time  `bun:"created_at,nullzero,notnull"             json:"created_at"`
 }

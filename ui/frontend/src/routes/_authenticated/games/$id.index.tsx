@@ -3,7 +3,13 @@ import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useUserGame, useUserGameDlc, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
+import {
+  useUserGame,
+  useUserGameDlc,
+  useUserGameVersions,
+  useDeleteUserGame,
+  useMoveToLibrary,
+} from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
@@ -43,6 +49,7 @@ import {
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
 import { AddDlcButton, GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
+import { GameVersionsSection, RemakeOfLink } from '@/components/games/game-versions-section';
 import { StarRating } from '@/components/ui/star-rating';
 import { StorefrontLabel } from '@/components/storefront-link';
 import { PlatformIcon } from '@/components/ui/platform-icon';
@@ -206,6 +213,7 @@ export function GameDetailPage() {
   // The DLC section, the parent link and Add DLC come with this query, apart
   // from the page: if it fails, the page still renders without them.
   const { data: dlcInfo } = useUserGameDlc(gameId);
+  const { data: versionsInfo } = useUserGameVersions(gameId);
   const deleteGame = useDeleteUserGame();
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
@@ -636,6 +644,12 @@ export function GameDetailPage() {
                     from={{ userGameId: game.id, title: game.game.title }}
                   />
                 )}
+                {versionsInfo?.remake_of && (
+                  <RemakeOfLink
+                    remakeOf={versionsInfo.remake_of}
+                    from={{ userGameId: game.id, title: game.game.title }}
+                  />
+                )}
               </div>
 
               {/* Quick stats */}
@@ -742,6 +756,12 @@ export function GameDetailPage() {
           {aboutPanel}
         </div>
       </div>
+      {versionsInfo && (
+        <GameVersionsSection
+          info={versionsInfo}
+          from={{ userGameId: game.id, title: game.game.title }}
+        />
+      )}
       {dlcInfo && (
         <GameDlcSection info={dlcInfo} from={{ userGameId: game.id, title: game.game.title }} />
       )}

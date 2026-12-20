@@ -22,6 +22,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 vi.mock('@/hooks', () => ({
   useUserGame: vi.fn(),
   useUserGameDlc: vi.fn(() => ({ data: undefined })),
+  useUserGameVersions: vi.fn(() => ({ data: undefined })),
   useIGDBDlc: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useDeleteUserGame: vi.fn(),
   useSettings: vi.fn(),
@@ -436,5 +437,37 @@ describe('GameDetailPage — Add DLC', () => {
       igdb_configured: true,
     });
     expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
+  it("shows a remaster's original and the user's other versions (#2018)", async () => {
+    const { useUserGameVersions } = vi.mocked(await import('@/hooks'));
+    const entry = (id: string, title: string) => ({
+      user_game_id: id,
+      igdb_id: 1,
+      title,
+      cover_art_url: null,
+      release_date: null,
+      game_type: 0,
+      play_status: 'not_started',
+      platforms: [],
+    });
+    useUserGameVersions.mockReturnValue({
+      data: {
+        other_versions: [entry('ug-deluxe', 'Return to Arkham Deluxe')],
+        remakes: [],
+        remake_of: {
+          game_type: 9,
+          versions: [entry('ug-batman', 'Batman: Arkham Asylum')],
+          title: null,
+          igdb_slug: null,
+        },
+      },
+    } as unknown as ReturnType<typeof useUserGameVersions>);
+    const { GameDetailPage } = await import('./$id.index');
+    render(<GameDetailPage />);
+
+    expect(screen.getByText(/Remaster of/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Batman: Arkham Asylum' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Other versions you own' })).toBeInTheDocument();
   });
 });

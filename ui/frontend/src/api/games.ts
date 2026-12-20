@@ -9,6 +9,7 @@ import type {
   IGDBGameCandidate,
   GameKind,
   GameDlcInfo,
+  GameVersionsInfo,
 } from '@/types';
 
 // ============================================================================
@@ -55,6 +56,8 @@ export interface GetUserGamesParams {
   noPool?: boolean;
   /** Only games or only DLC; absent shows both. */
   kind?: GameKind;
+  /** One entry per game, by one of its versions (#2018). */
+  onePerGame?: boolean;
   search?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -172,6 +175,7 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'in_pool', params.inPool);
   if (params.noPool) appendParam(searchParams, 'no_pool', true);
   appendParam(searchParams, 'kind', params.kind);
+  if (params.onePerGame) appendParam(searchParams, 'one_per_game', true);
   appendParam(searchParams, 'q', params.search);
   appendParam(searchParams, 'sort_by', params.sortBy);
   appendParam(searchParams, 'sort_order', params.sortOrder);
@@ -222,6 +226,14 @@ export async function getUserGame(id: string): Promise<UserGame> {
  */
 export async function getUserGameDlc(id: string): Promise<GameDlcInfo> {
   return api.get<GameDlcInfo>(`/user-games/${id}/dlc`);
+}
+
+/**
+ * Get what a user game's page shows about its versions: the user's other
+ * versions of its game, their remakes and remasters, and what a remake remakes.
+ */
+export async function getUserGameVersions(id: string): Promise<GameVersionsInfo> {
+  return api.get<GameVersionsInfo>(`/user-games/${id}/versions`);
 }
 
 /**

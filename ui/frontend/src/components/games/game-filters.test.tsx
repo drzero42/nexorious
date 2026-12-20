@@ -741,6 +741,44 @@ describe('GameFilters', () => {
     });
   });
 
+  describe('each game once (#2018)', () => {
+    it('turns on showing each game once', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '' }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+      await openFilters(user);
+
+      const toggle = screen.getByRole('switch', { name: 'Show each game once' });
+      expect(toggle).not.toBeChecked();
+      await user.click(toggle);
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: true });
+    });
+
+    it('turns it off again', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', onePerGame: true }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+      await openFilters(user);
+
+      await user.click(screen.getByRole('switch', { name: 'Show each game once' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: undefined });
+    });
+  });
+
   describe('active filter chips', () => {
     it('shows no chips and no "Clear all" when no filter is active', () => {
       render(<GameFilters {...defaultProps} filters={{ search: 'Test' }} />);
@@ -779,6 +817,22 @@ describe('GameFilters', () => {
       await user.click(screen.getByRole('button', { name: 'Remove filter: Games and DLC' }));
 
       expect(onFiltersChange).toHaveBeenCalledWith({ search: '', kind: undefined });
+    });
+
+    it('turns showing each game once off when its chip is removed (#2018)', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', onePerGame: true }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Remove filter: Each game once' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: undefined });
     });
 
     it('shows "Clear all" only with more than one chip', () => {

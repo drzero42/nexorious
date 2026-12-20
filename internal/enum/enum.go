@@ -242,3 +242,36 @@ var DLCGameTypes = []int16{1, 2}
 func IsDLCGameType(t int16) bool {
 	return slices.Contains(DLCGameTypes, t)
 }
+
+// RemakeGameTypes are the IGDB game types of a remake (8) or remaster (9)
+// (#2018). IGDB links each to the game it remakes with parent_game, but it is
+// a game of its own, never a version of that game.
+var RemakeGameTypes = []int16{8, 9}
+
+// IsRemakeGameType reports whether the IGDB game type t is a remake or
+// remaster.
+func IsRemakeGameType(t int16) bool {
+	return slices.Contains(RemakeGameTypes, t)
+}
+
+// versionParentGameTypes are the IGDB game types whose parent_game is a game
+// they are a version of: Expanded Game (10), Port (11) and Update (14).
+var versionParentGameTypes = []int16{10, 11, 14}
+
+// NextVersionStep returns the game one step nearer the original of a game of
+// IGDB type gameType with the given version_parent and parent_game (#2018):
+// its version_parent, or else its parent_game when its type makes it a
+// version of that game. A remake, a remaster and DLC are never a version of
+// another game, so the steps stop at them; ok is false when there is no step.
+func NextVersionStep(gameType *int16, versionParent, parentGame *int) (next int, ok bool) {
+	if gameType != nil && (IsRemakeGameType(*gameType) || IsDLCGameType(*gameType)) {
+		return 0, false
+	}
+	if versionParent != nil {
+		return *versionParent, true
+	}
+	if parentGame != nil && gameType != nil && slices.Contains(versionParentGameTypes, *gameType) {
+		return *parentGame, true
+	}
+	return 0, false
+}
