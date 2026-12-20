@@ -556,11 +556,24 @@ function GameConfirmPage() {
         ? copiesFromParent(
             parentGame.platforms,
             getIGDBPlatforms(platforms, resolvedGame.platforms, resolvedGame.platform_ids),
+            platforms,
           )
-        : [],
+        : { owned: [], selected: [] },
     [parentGame, resolvedGame, platforms],
   );
-  const selectedPlatforms = chosenPlatforms ?? parentCopies;
+  const selectedPlatforms = chosenPlatforms ?? parentCopies.selected;
+  // The platforms of the game's copies, named in the hint when there are
+  // several and none is selected.
+  const ownedPlatformNames = React.useMemo(() => {
+    const names = [
+      ...new Set(
+        parentCopies.owned.map(
+          (c) => platforms?.find((p) => p.name === c.platform)?.display_name ?? c.platform,
+        ),
+      ),
+    ];
+    return new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names);
+  }, [parentCopies.owned, platforms]);
 
   // Show loading while platforms, game data or the DLC's game are still being fetched
   const isLoading = isPlatformsLoading || isIGDBLoading || isParentLoading;
@@ -682,9 +695,17 @@ function GameConfirmPage() {
 
       {destination === 'library' ? (
         <>
-          {parentGame && parentCopies.length > 0 && chosenPlatforms === null && (
+          {parentGame && chosenPlatforms === null && parentCopies.selected.length > 0 && (
             <p className="text-sm text-muted-foreground">
               {t('confirm.copiesFromParent', { title: parentGame.game.title })}
+            </p>
+          )}
+          {parentGame && chosenPlatforms === null && parentCopies.owned.length > 1 && (
+            <p className="text-sm text-muted-foreground">
+              {t('confirm.severalParentCopies', {
+                title: parentGame.game.title,
+                platforms: ownedPlatformNames,
+              })}
             </p>
           )}
 

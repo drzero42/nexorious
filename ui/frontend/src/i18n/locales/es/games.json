@@ -307,6 +307,7 @@
     "wishlist": "Lista de deseos",
     "wishlistHint": "Los juegos de la lista de deseos aún no tienen plataformas: las elegirás cuando muevas el juego a tu biblioteca.",
     "copiesFromParent": "Se han seleccionado tus copias de {{title}}. Cámbialas si el DLC está en otro sitio.",
+    "severalParentCopies": "Tienes {{title}} en {{platforms}}. Marca dónde tienes el DLC.",
     "addingToWishlist": "Añadiendo a la lista de deseos...",
     "addingToLibrary": "Añadiendo a la biblioteca...",
     "addToWishlist": "Añadir a la lista de deseos",

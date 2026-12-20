@@ -293,6 +293,7 @@
     "wishlist": "Wishlist",
     "wishlistHint": "Wishlisted games have no platforms yet — you'll choose them when you move the game to your library.",
     "copiesFromParent": "Your copies of {{title}} are selected. Change them if the DLC is somewhere else.",
+    "severalParentCopies": "You own {{title}} on {{platforms}}. Tick where you have the DLC.",
     "addingToWishlist": "Adding to Wishlist...",
     "addingToLibrary": "Adding to Library...",
     "addToWishlist": "Add to Wishlist",
