@@ -23,6 +23,8 @@
   "card": {
     "coverAlt": "Portada del juego",
     "wishlisted": "En la lista de deseos",
+    "dlc": "DLC",
+    "expansion": "Expansión",
     "select": "Seleccionar {{title}}",
     "favouriteName": "{{title}}, favorito",
     "notRated": "Sin valorar",

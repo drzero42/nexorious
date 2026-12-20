@@ -21,6 +21,8 @@
   "card": {
     "coverAlt": "Game cover",
     "wishlisted": "Wishlisted",
+    "dlc": "DLC",
+    "expansion": "Expansion",
     "select": "Select {{title}}",
     "favouriteName": "{{title}}, favourite",
     "notRated": "Not rated",
