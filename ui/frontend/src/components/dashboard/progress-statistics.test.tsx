@@ -101,7 +101,7 @@ describe('ProgressStatistics', () => {
       expect(name).toContain('Dominated 5');
       expect(name).toContain('Shelved 8');
       expect(name).toContain('Dropped 5');
-      expect(name).toContain('Replay 2');
+      expect(name).toContain('Replaying 2');
     });
 
     it('draws one segment per status with games', () => {

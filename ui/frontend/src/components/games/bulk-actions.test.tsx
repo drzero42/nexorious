@@ -161,7 +161,7 @@ describe('BulkActions', () => {
         expect(screen.getByRole('option', { name: 'Dominated' })).toBeInTheDocument();
         expect(screen.getByRole('option', { name: 'Shelved' })).toBeInTheDocument();
         expect(screen.getByRole('option', { name: 'Dropped' })).toBeInTheDocument();
-        expect(screen.getByRole('option', { name: 'Replay' })).toBeInTheDocument();
+        expect(screen.getByRole('option', { name: 'Replaying' })).toBeInTheDocument();
       });
     });
 

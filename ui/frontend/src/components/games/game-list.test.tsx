@@ -283,7 +283,7 @@ describe('GameList', () => {
       { status: PlayStatus.DOMINATED, label: 'Dominated', token: 'status-dominated' },
       { status: PlayStatus.SHELVED, label: 'Shelved', token: 'status-shelved' },
       { status: PlayStatus.DROPPED, label: 'Dropped', token: 'status-dropped' },
-      { status: PlayStatus.REPLAY, label: 'Replay', token: 'status-replay' },
+      { status: PlayStatus.REPLAY, label: 'Replaying', token: 'status-replay' },
     ];
 
     it.each(statusTestCases)(
