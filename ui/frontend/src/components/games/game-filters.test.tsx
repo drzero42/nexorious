@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@/test/test-utils';
+import { render, screen, waitFor } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { GameFilters, type GameFiltersProps } from './game-filters';
 import { PlayStatus } from '@/types';
@@ -848,6 +848,25 @@ describe('GameFilters', () => {
         />,
       );
       expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+    });
+
+    it('counts search text towards "Clear all" without making it a chip', () => {
+      const { rerender } = render(<GameFilters {...defaultProps} filters={{ search: 'Zelda' }} />);
+      expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+
+      rerender(<GameFilters {...defaultProps} filters={{ search: 'Zelda', genres: ['RPG'] }} />);
+      expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Remove filter/ })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+    });
+
+    it('moves focus to "Filters" after "Clear all"', async () => {
+      const user = userEvent.setup();
+      render(<GameFilters {...defaultProps} filters={{ search: 'Zelda', genres: ['RPG'] }} />);
+
+      await user.click(screen.getByRole('button', { name: 'Clear all' }));
+
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Filters/ })).toHaveFocus());
     });
 
     it('calls onFiltersChange with cleared filters when clicked', async () => {

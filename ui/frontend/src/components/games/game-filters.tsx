@@ -146,6 +146,7 @@ export function GameFilters({
       tags: [],
       pools: [],
     });
+    setTimeout(() => filtersButtonRef.current?.focus(), 0);
   };
 
   // One chip per active filter value (search is visible in its own input).
@@ -216,6 +217,10 @@ export function GameFilters({
   multiFacet('tags', tagOptions);
   multiFacet('pools', poolOptions.length > 0 ? poolOptions : [notInAnyPool]);
 
+  // Search text is no chip (it shows in its own box) but counts as a filter
+  // towards "Clear all".
+  const activeFilterCount = chips.length + (filters.search !== '' ? 1 : 0);
+
   // After a chip is removed, focus the chip that took its place, or the
   // previous one, or "Filters" when none remain.
   const removeChip = (index: number) => {
@@ -231,14 +236,16 @@ export function GameFilters({
     <div className="flex flex-col gap-3">
       {/* Toolbar: one row from sm; below sm the search takes its own row */}
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          placeholder={t('filters.searchPlaceholder')}
-          value={filters.search}
-          onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-          aria-label={t('filters.searchPlaceholder')}
-          className="basis-full sm:min-w-48 sm:flex-1 sm:basis-auto"
-        />
+        <div className="basis-full sm:min-w-48 sm:flex-1 sm:basis-auto">
+          <Input
+            type="search"
+            clearable
+            placeholder={t('filters.searchPlaceholder')}
+            value={filters.search}
+            onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
+            aria-label={t('filters.searchPlaceholder')}
+          />
+        </div>
 
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
@@ -482,7 +489,7 @@ export function GameFilters({
               </li>
             ))}
           </ul>
-          {chips.length > 1 && (
+          {activeFilterCount > 1 && (
             <Button variant="link" size="sm" className="h-7 px-1" onClick={clearFilters}>
               {t('filters.clearAll')}
             </Button>
