@@ -642,6 +642,18 @@ describe('GameCard', () => {
       expect(getGameReturn().search).not.toEqual({ q: 'opened' });
     });
 
+    it('shows the same list when the pointer hovers the icon', async () => {
+      const user = userEvent.setup();
+      render(<GameCard game={inPools} />);
+
+      await user.hover(screen.getByRole('button', { name: 'In 3 pools' }));
+
+      expect(await screen.findByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'href',
+        '/pools/pool-1',
+      );
+    });
+
     it('hides the pool icon when asked (the pool page and the dashboard)', () => {
       render(<GameCard game={inPools} hidePools />);
       expect(screen.queryByRole('button', { name: 'In 3 pools' })).not.toBeInTheDocument();

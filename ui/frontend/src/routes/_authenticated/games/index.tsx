@@ -84,7 +84,7 @@ function GamesPageContent() {
       themes: getAll('theme'),
       playerPerspectives: getAll('playerPerspective'),
       tags: getAll('tag'),
-      pools: getAll('pool'),
+      pools: getAll('inPool'),
     };
   }, [search]);
 
@@ -215,7 +215,7 @@ function GamesPageContent() {
         theme: newFilters.themes,
         playerPerspective: newFilters.playerPerspectives,
         tag: newFilters.tags,
-        pool: newFilters.pools,
+        inPool: newFilters.pools,
         page: undefined,
       });
       setSelectedIds(new Set());
