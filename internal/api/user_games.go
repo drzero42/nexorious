@@ -22,6 +22,7 @@ import (
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/filter"
+	"github.com/drzero42/nexorious/internal/gameversion"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/storefront"
@@ -116,6 +117,9 @@ type userGameWithPlatformsResponse struct {
 	// Pools are the game's pool memberships in the owner's pool order. Only
 	// the list sets them, an empty list for a game in no pool.
 	Pools *[]gamePoolResponse `json:"pools,omitempty"`
+	// VersionsOwned is how many versions of the game the user has
+	// (internal/gameversion). Only the list sets it, with one_per_game.
+	VersionsOwned *int `json:"versions_owned,omitempty"`
 }
 
 // gamePoolResponse is one pool a listed game is in. QueuePosition is the
@@ -200,6 +204,10 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 	} else {
 		applyUserGameFacetFilters(fb, c)
 	}
+	onePerGame := poolID == "" && c.QueryParam("one_per_game") == "true"
+	if onePerGame {
+		gameversion.ApplyOnePerGame(h.db, fb, userID)
+	}
 
 	order.AddJoins(fb)
 
@@ -283,6 +291,17 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 
 	if err := h.attachPools(ctx, dtos); err != nil {
 		return dbError(ctx, "list user games: query pool memberships", err)
+	}
+
+	if onePerGame {
+		counts, err := gameversion.CountVersions(ctx, h.db, ids)
+		if err != nil {
+			return dbError(ctx, "list user games: count versions", err)
+		}
+		for i := range dtos {
+			n := counts[dtos[i].ID]
+			dtos[i].VersionsOwned = &n
+		}
 	}
 
 	if poolID != "" && len(dtos) > 0 {
@@ -1268,6 +1287,10 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 		}
 	} else {
 		applyUserGameFacetFilters(fb, c)
+		// Select-all reaches only the entries the list shows (#2018).
+		if c.QueryParam("one_per_game") == "true" {
+			gameversion.ApplyOnePerGame(h.db, fb, userID)
+		}
 	}
 
 	q := h.db.NewSelect().

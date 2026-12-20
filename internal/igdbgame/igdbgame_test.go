@@ -245,3 +245,43 @@ func TestInsert_StoresGameTypeWithoutParent(t *testing.T) {
 		t.Errorf("parent = %v, want NULL", *g.IgdbParentGameID)
 	}
 }
+
+// A refresh (Write) records where a game sits among IGDB's versions of one
+// game, so the library can group them from the database alone (#2018).
+func TestWrite_StoresVersions(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	if err := EnsureStub(ctx, testDB, 900, "Return to Arkham"); err != nil {
+		t.Fatal(err)
+	}
+	md := &igdb.GameMetadata{
+		IgdbID: 900, Title: "Return to Arkham - Arkham Asylum", GameType: ptr(int16(9)),
+		ParentGameID: ptr(500), ParentGameTitle: ptr("Batman: Arkham Asylum"), ParentGameSlug: ptr("batman-arkham-asylum"),
+		VersionParentID: ptr(27862), OriginalGameID: ptr(900), VersionSteps: ptr(0), RemakeOfGameID: ptr(500),
+	}
+	if _, err := Write(ctx, testDB, 900, Fetched{Metadata: md}); err != nil {
+		t.Fatal(err)
+	}
+	g := loadGame(t, 900)
+	if g.IgdbVersionParentID == nil || *g.IgdbVersionParentID != 27862 {
+		t.Errorf("version parent = %v, want 27862", g.IgdbVersionParentID)
+	}
+	if g.IgdbOriginalGameID == nil || *g.IgdbOriginalGameID != 900 || g.IgdbVersionSteps == nil || *g.IgdbVersionSteps != 0 {
+		t.Errorf("original = %v in %v steps, want 900 in 0", g.IgdbOriginalGameID, g.IgdbVersionSteps)
+	}
+	if g.IgdbRemakeOfGameID == nil || *g.IgdbRemakeOfGameID != 500 {
+		t.Errorf("remake of = %v, want 500", g.IgdbRemakeOfGameID)
+	}
+	if g.IgdbParentGameSlug == nil || *g.IgdbParentGameSlug != "batman-arkham-asylum" {
+		t.Errorf("parent slug = %v, want batman-arkham-asylum", g.IgdbParentGameSlug)
+	}
+
+	// A refresh that could not follow the steps leaves them unknown.
+	md.OriginalGameID, md.VersionSteps, md.RemakeOfGameID = nil, nil, nil
+	if _, err := Write(ctx, testDB, 900, Fetched{Metadata: md}); err != nil {
+		t.Fatal(err)
+	}
+	if g := loadGame(t, 900); g.IgdbOriginalGameID != nil || g.IgdbRemakeOfGameID != nil {
+		t.Errorf("original = %v, remake of = %v, want unknown", g.IgdbOriginalGameID, g.IgdbRemakeOfGameID)
+	}
+}
