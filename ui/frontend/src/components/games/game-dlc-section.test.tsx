@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mocks/server';
 import { render, screen, within } from '@/test/test-utils';
-import { GameDlcSection, ParentGameLink } from './game-dlc-section';
+import { AddDlcButton, GameDlcSection, ParentGameLink } from './game-dlc-section';
 import { PlayStatus } from '@/types';
 import type { GameDlcInfo, UserGameId } from '@/types';
 
@@ -37,7 +40,7 @@ const ugId = (id: string) => id as UserGameId;
 
 const info: GameDlcInfo = {
   parent: null,
-  igdb_listed: true,
+  igdb_configured: true,
   dlc: [
     {
       igdb_id: 235574,
@@ -50,14 +53,6 @@ const info: GameDlcInfo = {
         play_status: PlayStatus.IN_PROGRESS,
         is_wishlisted: false,
       },
-    },
-    {
-      igdb_id: 240693,
-      title: 'The Timeloop',
-      cover_art_url: null,
-      release_date: null,
-      game_type: 1,
-      library: null,
     },
     {
       igdb_id: 240678,
@@ -85,15 +80,6 @@ describe('GameDlcSection', () => {
     expect(within(card).getByText('In Progress')).toBeInTheDocument();
   });
 
-  it('offers to add a DLC that is not in the library', () => {
-    render(<GameDlcSection info={info} />);
-    const card = screen.getByRole('listitem', { name: /The Timeloop/ });
-    expect(within(card).getByRole('link', { name: /add/i })).toHaveAttribute(
-      'href',
-      '/games/add/confirm?igdb_id=240693',
-    );
-  });
-
   it('shows a wishlisted DLC as wishlisted, not by its play status', () => {
     render(<GameDlcSection info={info} />);
     const card = screen.getByRole('listitem', { name: /Bits of Your Life/ });
@@ -101,16 +87,73 @@ describe('GameDlcSection', () => {
     expect(within(card).queryByText('Not Started')).not.toBeInTheDocument();
   });
 
-  it('renders nothing when the game has no DLC', () => {
+  it('renders nothing when the user added no DLC', () => {
     const { container } = render(
-      <GameDlcSection info={{ parent: null, dlc: [], igdb_listed: true }} />,
+      <GameDlcSection info={{ parent: null, dlc: [], igdb_configured: true }} />,
     );
     expect(container).toBeEmptyDOMElement();
   });
+});
 
-  it('says the list is only the library when IGDB did not list it', () => {
-    render(<GameDlcSection info={{ ...info, igdb_listed: false }} />);
-    expect(screen.getByText(/only the DLC in your library/i)).toBeInTheDocument();
+describe('AddDlcButton', () => {
+  function serveIGDBDlc() {
+    let calls = 0;
+    server.use(
+      http.get('/api/games/igdb/122133/dlc', () => {
+        calls++;
+        return HttpResponse.json({
+          games: [
+            {
+              igdb_id: 235574,
+              title: 'Live & Spooky',
+              release_date: '2023-10-26',
+              platforms: [],
+              user_game_id: 'ug-spooky',
+              user_game_is_wishlisted: false,
+            },
+            { igdb_id: 240693, title: 'The Timeloop', platforms: [] },
+          ],
+          total: 2,
+        });
+      }),
+    );
+    return () => calls;
+  }
+
+  it('asks IGDB only once the dialog is opened', async () => {
+    const calls = serveIGDBDlc();
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" />);
+    expect(calls()).toBe(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
+    await screen.findByRole('listitem', { name: /The Timeloop/ });
+    expect(calls()).toBe(1);
+  });
+
+  it('links an added DLC to its page and offers to add the rest', async () => {
+    serveIGDBDlc();
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
+
+    const added = await screen.findByRole('listitem', { name: /Live & Spooky/ });
+    expect(within(added).getByRole('link', { name: 'In library' })).toHaveAttribute(
+      'href',
+      '/games/ug-spooky',
+    );
+    const notAdded = screen.getByRole('listitem', { name: /The Timeloop/ });
+    expect(within(notAdded).getByRole('link', { name: 'Add The Timeloop' })).toHaveAttribute(
+      'href',
+      '/games/add/confirm?igdb_id=240693',
+    );
+  });
+
+  it('says so when IGDB lists no DLC', async () => {
+    server.use(
+      http.get('/api/games/igdb/122133/dlc', () => HttpResponse.json({ games: [], total: 0 })),
+    );
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
+    expect(await screen.findByText(/no DLC or expansions/i)).toBeInTheDocument();
   });
 });
 
@@ -127,6 +170,7 @@ describe('ParentGameLink', () => {
             is_wishlisted: false,
           },
         }}
+        canAdd={false}
       />,
     );
     expect(screen.getByRole('link', { name: /Not for Broadcast/ })).toHaveAttribute(
@@ -136,7 +180,20 @@ describe('ParentGameLink', () => {
   });
 
   it('links a parent not in the library to adding it', () => {
-    render(<ParentGameLink parent={{ igdb_id: 122133, title: null, library: null }} />);
+    render(
+      <ParentGameLink parent={{ igdb_id: 122133, title: null, library: null }} canAdd={true} />,
+    );
     expect(screen.getByRole('link')).toHaveAttribute('href', '/games/add/confirm?igdb_id=122133');
+  });
+
+  it('names a parent not in the library without a link when it cannot be added', () => {
+    render(
+      <ParentGameLink
+        parent={{ igdb_id: 122133, title: 'Not for Broadcast', library: null }}
+        canAdd={false}
+      />,
+    );
+    expect(screen.getByText('Not for Broadcast')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

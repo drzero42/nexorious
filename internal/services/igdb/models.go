@@ -28,6 +28,8 @@ type GameMetadata struct {
 	// ParentGameID is the IGDB id of the game a DLC, expansion, port or mod
 	// belongs to, nil when it has none.
 	ParentGameID *int
+	// ParentGameTitle is that game's title, nil when it has none.
+	ParentGameTitle *string
 }
 
 // twitchTokenResponse matches the JSON response from Twitch OAuth.
@@ -54,7 +56,13 @@ type igdbGameResponse struct {
 	Themes             []igdbNamedItem `json:"themes"`
 	PlayerPerspectives []igdbNamedItem `json:"player_perspectives"`
 	GameType           *int16          `json:"game_type"`
-	ParentGame         *int            `json:"parent_game"`
+	ParentGame         *igdbParentGame `json:"parent_game"`
+}
+
+// igdbParentGame is a game's parent_game, expanded to its id and name.
+type igdbParentGame struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 type igdbCover struct {

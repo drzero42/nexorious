@@ -98,7 +98,7 @@ func TestIsDLCGameType(t *testing.T) {
 		{3, "bundle", false},
 		{4, "standalone expansion", false},
 		{5, "mod", false},
-		{6, "episode", true},
+		{6, "episode", false},
 		{7, "season", false},
 		{11, "port", false},
 		{13, "pack / addon", false},

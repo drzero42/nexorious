@@ -42,7 +42,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
-import { GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
+import { AddDlcButton, GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
 import { StarRating } from '@/components/ui/star-rating';
 import { StorefrontLabel } from '@/components/storefront-link';
 import { PlatformIcon } from '@/components/ui/platform-icon';
@@ -203,8 +203,8 @@ export function GameDetailPage() {
   const [showPoolDialog, setShowPoolDialog] = React.useState(false);
 
   const { data: game, isLoading, error } = useUserGame(gameId);
-  // The DLC section and the parent link come with this query, apart from the
-  // page: without it (no IGDB, or it fails) the page still renders.
+  // The DLC section, the parent link and Add DLC come with this query, apart
+  // from the page: if it fails, the page still renders without them.
   const { data: dlcInfo } = useUserGameDlc(gameId);
   const deleteGame = useDeleteUserGame();
   const { data: settings } = useSettings();
@@ -629,7 +629,9 @@ export function GameDetailPage() {
                 {game.game.developer && (
                   <p className="mt-1 text-sm text-foreground/85">{game.game.developer}</p>
                 )}
-                {dlcInfo?.parent && <ParentGameLink parent={dlcInfo.parent} />}
+                {dlcInfo?.parent && (
+                  <ParentGameLink parent={dlcInfo.parent} canAdd={dlcInfo.igdb_configured} />
+                )}
               </div>
 
               {/* Quick stats */}
@@ -667,6 +669,9 @@ export function GameDetailPage() {
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:self-start">
+            {dlcInfo?.igdb_configured && !dlcInfo.parent && (
+              <AddDlcButton igdbId={game.game.id} title={game.game.title} />
+            )}
             <Button variant="outline" onClick={() => setShowPoolDialog(true)}>
               <ListPlus className="h-4 w-4" />
               {t('detail.addToPool')}

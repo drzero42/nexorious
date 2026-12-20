@@ -34,6 +34,7 @@ export const gameKeys = {
   active: () => [...gameKeys.all, 'active'] as const,
   igdbSearch: (query: string) => ['igdbSearch', query] as const,
   igdbById: (id: number) => ['igdbById', id] as const,
+  igdbDlc: (id: number) => ['igdbDlc', id] as const,
 };
 
 // Query Hooks
@@ -53,12 +54,25 @@ export function useUserGame(id: string | undefined) {
   });
 }
 
-/** The DLC of a user game's game and, for a DLC, its parent game. */
+/** The DLC of a user game's game that the user added and, for a DLC, its parent game. */
 export function useUserGameDlc(id: string | undefined) {
   return useQuery<GameDlcInfo, Error>({
     queryKey: gameKeys.dlc(id ?? ''),
     queryFn: () => gamesApi.getUserGameDlc(id!),
     enabled: !!id,
+  });
+}
+
+/**
+ * A game's DLC as IGDB lists it, for the Add DLC dialog. It asks IGDB only
+ * while enabled, i.e. while the dialog is open.
+ */
+export function useIGDBDlc(igdbId: number, enabled: boolean) {
+  return useQuery<IGDBGameCandidate[], Error>({
+    queryKey: gameKeys.igdbDlc(igdbId),
+    queryFn: () => gamesApi.getIGDBDlc(igdbId),
+    enabled,
+    retry: false,
   });
 }
 

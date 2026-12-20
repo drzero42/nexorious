@@ -18,6 +18,7 @@ export {
   useRemovePlatformFromUserGame,
   useMoveToLibrary,
   useUserGameDlc,
+  useIGDBDlc,
 } from './use-games';
 
 // Platform hooks

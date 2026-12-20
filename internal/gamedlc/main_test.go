@@ -6,7 +6,6 @@ import (
 
 	"github.com/uptrace/bun"
 
-	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/testdb"
 )
 
@@ -40,46 +39,20 @@ func insertUser(t *testing.T, id string) {
 	exec(t, `INSERT INTO users (id, username, password_hash) VALUES (?, ?, 'x')`, id, id)
 }
 
-// insertGame inserts a games row; gameType and parent may be nil.
+// insertGame inserts a games row; gameType and parent may be nil. A row with
+// a parent stores the parent's title as IGDB names it: parentTitle.
 func insertGame(t *testing.T, id int32, title string, gameType *int16, parent *int32) {
 	t.Helper()
-	exec(t, `INSERT INTO games (id, title, igdb_game_type, igdb_parent_game_id, cover_art_url)
-		VALUES (?, ?, ?, ?, ?)`, id, title, gameType, parent, "/static/cover_art/"+title+".jpg")
+	var parentTitle *string
+	if parent != nil {
+		parentTitle = ptr("IGDB's name for " + title + "'s parent")
+	}
+	exec(t, `INSERT INTO games (id, title, igdb_game_type, igdb_parent_game_id, igdb_parent_game_title, cover_art_url)
+		VALUES (?, ?, ?, ?, ?, ?)`, id, title, gameType, parent, parentTitle, "/static/cover_art/"+title+".jpg")
 }
 
 func insertUserGame(t *testing.T, id, userID string, gameID int32, status string, wishlisted bool) {
 	t.Helper()
 	exec(t, `INSERT INTO user_games (id, user_id, game_id, play_status, is_wishlisted) VALUES (?, ?, ?, ?, ?)`,
 		id, userID, gameID, status, wishlisted)
-}
-
-// fakeIGDB is an in-memory IGDB: dlc maps a parent id to its DLC, games maps
-// an id to the game GetGameByID returns.
-type fakeIGDB struct {
-	configured bool
-	dlc        map[int][]igdb.GameMetadata
-	games      map[int]igdb.GameMetadata
-	err        error
-	listCalls  int
-}
-
-func (f *fakeIGDB) Configured() bool { return f.configured }
-
-func (f *fakeIGDB) ListDLC(_ context.Context, parentID int, _ []int16) ([]igdb.GameMetadata, error) {
-	f.listCalls++
-	if f.err != nil {
-		return nil, f.err
-	}
-	return f.dlc[parentID], nil
-}
-
-func (f *fakeIGDB) GetGameByID(_ context.Context, id int) (*igdb.GameMetadata, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	g, ok := f.games[id]
-	if !ok {
-		return nil, igdb.ErrGameNotFound
-	}
-	return &g, nil
 }

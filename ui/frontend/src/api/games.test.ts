@@ -6,6 +6,7 @@ import {
   getUserGames,
   getUserGame,
   getUserGameDlc,
+  getIGDBDlc,
   getUserGameIds,
   createUserGame,
   updateUserGame,
@@ -321,15 +322,32 @@ describe('games.ts', () => {
     it("fetches a user game's DLC and parent", async () => {
       server.use(
         http.get(`${API_URL}/user-games/ug-1/dlc`, () =>
-          HttpResponse.json({ parent: null, dlc: [], igdb_listed: true }),
+          HttpResponse.json({ parent: null, dlc: [], igdb_configured: true }),
         ),
       );
 
       await expect(getUserGameDlc('ug-1')).resolves.toEqual({
         parent: null,
         dlc: [],
-        igdb_listed: true,
+        igdb_configured: true,
       });
+    });
+  });
+
+  describe('getIGDBDlc', () => {
+    it("lists a game's DLC on IGDB", async () => {
+      server.use(
+        http.get(`${API_URL}/games/igdb/122133/dlc`, () =>
+          HttpResponse.json({
+            games: [{ igdb_id: 235574, title: 'Live & Spooky', user_game_id: null }],
+            total: 1,
+          }),
+        ),
+      );
+
+      await expect(getIGDBDlc(122133)).resolves.toEqual([
+        { igdb_id: 235574, title: 'Live & Spooky', user_game_id: null },
+      ]);
     });
   });
 

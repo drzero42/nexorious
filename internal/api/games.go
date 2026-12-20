@@ -16,6 +16,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/gamedlc"
 	"github.com/drzero42/nexorious/internal/igdbgame"
@@ -248,6 +249,34 @@ func (h *GamesHandler) HandleGetIGDBGame(c *echo.Context) error {
 	})
 }
 
+// HandleListIGDBDLC handles GET /api/games/igdb/:igdb_id/dlc: the game's DLC
+// as IGDB lists it now (enum.DLCGameTypes), each marked when the user has
+// added it. It backs the Add DLC dialog, which the user opens; a game's page
+// never calls it (#2017).
+func (h *GamesHandler) HandleListIGDBDLC(c *echo.Context) error {
+	igdbID, err := strconv.Atoi(c.Param("igdb_id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid IGDB ID"})
+	}
+	if !h.igdb.Configured() {
+		return h.mapIGDBError(c, igdb.ErrIGDBNotConfigured)
+	}
+
+	ctx := c.Request().Context()
+	results, err := h.igdb.ListDLC(ctx, igdbID, enum.DLCGameTypes)
+	if err != nil {
+		return h.mapIGDBError(c, err)
+	}
+	candidates := make([]IGDBGameCandidate, len(results))
+	for i, md := range results {
+		candidates[i] = metadataToCandidate(md)
+	}
+	if err := h.annotateLibraryMembership(ctx, auth.UserIDFromContext(c), candidates); err != nil {
+		slog.ErrorContext(ctx, "HandleListIGDBDLC: library membership annotation failed", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	}
+	return c.JSON(http.StatusOK, IGDBSearchResponse{Games: candidates, Total: len(candidates)})
+}
+
 // HandleImportFromIGDB handles POST /api/games/igdb-import.
 func (h *GamesHandler) HandleImportFromIGDB(c *echo.Context) error {
 	var req IGDBImportRequest
@@ -460,17 +489,25 @@ func metadataToCandidate(md igdb.GameMetadata) IGDBGameCandidate {
 	}
 }
 
+// userGameDLCResponse is a game's DLC and parent, and whether IGDB is
+// configured, which decides whether the SPA offers Add DLC.
+type userGameDLCResponse struct {
+	gamedlc.Related
+	IGDBConfigured bool `json:"igdb_configured"`
+}
+
 // HandleGetUserGameDLC handles GET /api/user-games/:id/dlc: the DLC of the
-// user game's game and, for a DLC, its parent game (internal/gamedlc).
-// Without IGDB the DLC is the user's library entries linked to the game.
+// user game's game that the user has added and, for a DLC, its parent game
+// (internal/gamedlc). It reads only the database; Configured checks the
+// credentials, not IGDB.
 func (h *GamesHandler) HandleGetUserGameDLC(c *echo.Context) error {
 	ctx := c.Request().Context()
-	related, err := gamedlc.ForUserGame(ctx, h.db, h.igdb, auth.UserIDFromContext(c), c.Param("id"))
+	related, err := gamedlc.ForUserGame(ctx, h.db, auth.UserIDFromContext(c), c.Param("id"))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return apierror.New(apierror.UserGameNotFound)
 		}
 		return dbError(ctx, "get user game DLC", err)
 	}
-	return c.JSON(http.StatusOK, related)
+	return c.JSON(http.StatusOK, userGameDLCResponse{Related: related, IGDBConfigured: h.igdb.Configured()})
 }

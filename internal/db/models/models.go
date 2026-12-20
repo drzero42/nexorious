@@ -34,6 +34,7 @@ type Game struct {
 	GameMetadata               *string    `bun:"game_metadata"                  json:"game_metadata"`
 	IgdbGameType               *int16     `bun:"igdb_game_type"                 json:"igdb_game_type"`
 	IgdbParentGameID           *int32     `bun:"igdb_parent_game_id"            json:"igdb_parent_game_id"`
+	IgdbParentGameTitle        *string    `bun:"igdb_parent_game_title"         json:"igdb_parent_game_title"`
 	LastUpdated                time.Time  `bun:"last_updated,nullzero,notnull"           json:"last_updated"`
 	CreatedAt                  time.Time  `bun:"created_at,nullzero,notnull"             json:"created_at"`
 }

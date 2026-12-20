@@ -37,7 +37,8 @@ func newRawTestClient(t *testing.T, body string) (*Client, *[]string) {
 
 func TestClient_GetGameByID_GameTypeAndParent(t *testing.T) {
 	client, queries := newRawTestClient(t,
-		`[{"id":235574,"name":"Not For Broadcast: Live & Spooky","game_type":1,"parent_game":122133}]`)
+		`[{"id":235574,"name":"Not For Broadcast: Live & Spooky","game_type":1,
+		  "parent_game":{"id":122133,"name":"Not for Broadcast"}}]`)
 
 	md, err := client.GetGameByID(context.Background(), 235574)
 	if err != nil {
@@ -49,8 +50,11 @@ func TestClient_GetGameByID_GameTypeAndParent(t *testing.T) {
 	if md.ParentGameID == nil || *md.ParentGameID != 122133 {
 		t.Errorf("ParentGameID = %v, want 122133", md.ParentGameID)
 	}
-	if q := (*queries)[0]; !strings.Contains(q, "game_type") || !strings.Contains(q, "parent_game") {
-		t.Errorf("query %q does not ask for game_type and parent_game", q)
+	if md.ParentGameTitle == nil || *md.ParentGameTitle != "Not for Broadcast" {
+		t.Errorf("ParentGameTitle = %v, want Not for Broadcast", md.ParentGameTitle)
+	}
+	if q := (*queries)[0]; !strings.Contains(q, "game_type") || !strings.Contains(q, "parent_game.name") {
+		t.Errorf("query %q does not ask for game_type and the parent's name", q)
 	}
 }
 
@@ -64,24 +68,24 @@ func TestClient_GetGameByID_MainGameHasNoParent(t *testing.T) {
 	if md.GameType == nil || *md.GameType != 0 {
 		t.Errorf("GameType = %v, want 0", md.GameType)
 	}
-	if md.ParentGameID != nil {
-		t.Errorf("ParentGameID = %v, want nil", *md.ParentGameID)
+	if md.ParentGameID != nil || md.ParentGameTitle != nil {
+		t.Errorf("parent = %v %v, want none", md.ParentGameID, md.ParentGameTitle)
 	}
 }
 
 func TestClient_ListDLC(t *testing.T) {
 	client, queries := newRawTestClient(t, `[
-		{"id":240678,"name":"Not For Broadcast: Bits of Your Life","game_type":1,"parent_game":122133},
-		{"id":235574,"name":"Not For Broadcast: Live & Spooky","game_type":1,"parent_game":122133}]`)
+		{"id":240678,"name":"Not For Broadcast: Bits of Your Life","game_type":1,"parent_game":{"id":122133,"name":"Not for Broadcast"}},
+		{"id":235574,"name":"Not For Broadcast: Live & Spooky","game_type":1,"parent_game":{"id":122133,"name":"Not for Broadcast"}}]`)
 
-	got, err := client.ListDLC(context.Background(), 122133, []int16{1, 2, 6})
+	got, err := client.ListDLC(context.Background(), 122133, []int16{1, 2})
 	if err != nil {
 		t.Fatalf("ListDLC: %v", err)
 	}
 	if len(got) != 2 || got[0].IgdbID != 240678 || got[1].Title != "Not For Broadcast: Live & Spooky" {
 		t.Fatalf("ListDLC = %+v, want the two DLC", got)
 	}
-	if q := (*queries)[0]; !strings.Contains(q, "where parent_game = 122133 & game_type = (1,2,6);") {
+	if q := (*queries)[0]; !strings.Contains(q, "where parent_game = 122133 & game_type = (1,2);") {
 		t.Errorf("query %q does not filter on the parent and the DLC types", q)
 	}
 }

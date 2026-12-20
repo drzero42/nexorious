@@ -120,7 +120,7 @@ const (
 	// intersect each candidate's platforms against the requested platformIDs
 	// (issue #615) — relying on IGDB's "id always returned for reference
 	// fields" default would be brittle.
-	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,parent_game`
+	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,parent_game.name`
 )
 
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
@@ -576,11 +576,16 @@ func drainAndClose(body io.ReadCloser) {
 // convertToGameMetadata converts an IGDB API response to our internal DTO.
 func convertToGameMetadata(g igdbGameResponse) GameMetadata {
 	md := GameMetadata{
-		IgdbID:       g.ID,
-		IgdbSlug:     g.Slug,
-		Title:        g.Name,
-		GameType:     g.GameType,
-		ParentGameID: g.ParentGame,
+		IgdbID:   g.ID,
+		IgdbSlug: g.Slug,
+		Title:    g.Name,
+		GameType: g.GameType,
+	}
+	if g.ParentGame != nil {
+		md.ParentGameID = &g.ParentGame.ID
+		if g.ParentGame.Name != "" {
+			md.ParentGameTitle = &g.ParentGame.Name
+		}
 	}
 
 	if g.Summary != nil {

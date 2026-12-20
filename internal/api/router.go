@@ -496,6 +496,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.POST("/store-links/refresh-job", gh.HandleStartStoreLinkRefreshJob)
 		gamesGroup.POST("/search/igdb", gh.HandleSearchIGDB)
 		gamesGroup.GET("/igdb/:igdb_id", gh.HandleGetIGDBGame)
+		gamesGroup.GET("/igdb/:igdb_id/dlc", gh.HandleListIGDBDLC)
 		gamesGroup.POST("/igdb-import", gh.HandleImportFromIGDB)
 
 		// User Games routes (all auth-protected)

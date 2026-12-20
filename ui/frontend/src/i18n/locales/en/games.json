@@ -305,9 +305,13 @@
   "platformParenStorefront": "{{platform}} ({{storefront}})",
   "dlc": {
     "heading": "DLC & expansions",
+    "addDlc": "Add DLC",
+    "dialogDescription": "DLC and expansions of {{title}} on IGDB.",
+    "lookingUp": "Looking up DLC…",
+    "lookupFailed": "Couldn't look up DLC. Try again later.",
+    "noneOnIGDB": "IGDB lists no DLC or expansions for this game.",
     "add": "Add",
     "addName": "Add {{title}}",
-    "libraryOnly": "Game data is unavailable, so only the DLC in your library is shown.",
     "dlcOf": "DLC of",
     "baseGame": "its base game"
   }

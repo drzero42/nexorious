@@ -88,24 +88,25 @@ interface DlcLibraryEntry {
   is_wishlisted: boolean;
 }
 
-/** One DLC of a game, with the user's library entry when there is one. */
+/** One DLC of a game that the user has added, with their entry for it. */
 export interface GameDlc {
   igdb_id: number;
   title: string;
   cover_art_url: string | null;
   release_date: string | null;
   game_type: number | null;
-  library: DlcLibraryEntry | null;
+  library: DlcLibraryEntry;
 }
 
 /**
- * A game's DLC and, for a DLC, its parent game. When igdb_listed is false,
- * dlc holds only the DLC in the user's library (no IGDB).
+ * A game's DLC that the user has added and, for a DLC, its parent game, all
+ * read from the database. igdb_configured says whether Add DLC can look the
+ * game's DLC up on IGDB.
  */
 export interface GameDlcInfo {
   parent: { igdb_id: number; title: string | null; library: DlcLibraryEntry | null } | null;
   dlc: GameDlc[];
-  igdb_listed: boolean;
+  igdb_configured: boolean;
 }
 
 export interface UserGamePlatform {

@@ -37,7 +37,8 @@ func TestDetectUnfinishedDLC_StatusRules(t *testing.T) {
 	}{
 		{"completed game, in-progress DLC", "completed", 1, "in_progress", false, true},
 		{"mastered game, not-started expansion", "mastered", 2, "not_started", false, true},
-		{"dominated game, shelved episode", "dominated", 6, "shelved", false, true},
+		{"dominated game, shelved DLC", "dominated", 1, "shelved", false, true},
+		{"completed game, unfinished episode", "completed", 6, "not_started", false, false},
 		{"completed game, DLC to replay", "completed", 1, "replay", false, true},
 		{"completed game, completed DLC", "completed", 1, "completed", false, false},
 		{"completed game, dropped DLC", "completed", 1, "dropped", false, false},

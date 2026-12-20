@@ -318,6 +318,15 @@ export async function getGameByIGDBId(igdbId: number): Promise<IGDBGameCandidate
 }
 
 /**
+ * List a game's DLC on IGDB, each marked when the user has added it. A live
+ * IGDB lookup: only the Add DLC dialog calls it.
+ */
+export async function getIGDBDlc(igdbId: number): Promise<IGDBGameCandidate[]> {
+  const response = await api.get<IGDBSearchApiResponse>(`/games/igdb/${igdbId}/dlc`);
+  return response.games;
+}
+
+/**
  * Import a game from IGDB to the database.
  */
 export async function importFromIGDB(igdbId: GameId): Promise<Game> {

@@ -192,7 +192,7 @@ func TestWrite_StoresGameTypeAndParent(t *testing.T) {
 	if err := EnsureStub(ctx, testDB, 235574, "Live & Spooky"); err != nil {
 		t.Fatal(err)
 	}
-	md := &igdb.GameMetadata{IgdbID: 235574, Title: "Not For Broadcast: Live & Spooky", GameType: ptr(int16(1)), ParentGameID: ptr(122133)}
+	md := &igdb.GameMetadata{IgdbID: 235574, Title: "Not For Broadcast: Live & Spooky", GameType: ptr(int16(1)), ParentGameID: ptr(122133), ParentGameTitle: ptr("Not for Broadcast")}
 	if _, err := Write(ctx, testDB, 235574, Fetched{Metadata: md}); err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +202,9 @@ func TestWrite_StoresGameTypeAndParent(t *testing.T) {
 	}
 	if g.IgdbParentGameID == nil || *g.IgdbParentGameID != 122133 {
 		t.Errorf("parent = %v, want 122133", g.IgdbParentGameID)
+	}
+	if g.IgdbParentGameTitle == nil || *g.IgdbParentGameTitle != "Not for Broadcast" {
+		t.Errorf("parent title = %v, want Not for Broadcast", g.IgdbParentGameTitle)
 	}
 }
 
