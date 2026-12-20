@@ -256,6 +256,10 @@
       "unrated-after-finishing": {
         "title": "Unrated after beating",
         "description": "You beat this game but never gave it a rating."
+      },
+      "unfinished-dlc": {
+        "title": "Unfinished DLC",
+        "description": "You beat this game, but DLC of it in your library isn't finished yet."
       }
     },
     "detail": {

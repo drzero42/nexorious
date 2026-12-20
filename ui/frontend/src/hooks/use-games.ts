@@ -10,7 +10,14 @@ import type {
   BulkDeleteResult,
   FilterOptions,
 } from '@/api/games';
-import type { UserGame, IGDBGameCandidate, Game, GameId, UserGamePlatform } from '@/types';
+import type {
+  UserGame,
+  IGDBGameCandidate,
+  Game,
+  GameId,
+  UserGamePlatform,
+  GameDlcInfo,
+} from '@/types';
 import { markLibraryChanged } from './stale-views';
 
 // Query Keys
@@ -21,11 +28,13 @@ export const gameKeys = {
   list: (params?: GetUserGamesParams) => [...gameKeys.lists(), params] as const,
   details: () => [...gameKeys.all, 'detail'] as const,
   detail: (id: string) => [...gameKeys.details(), id] as const,
+  dlc: (id: string) => [...gameKeys.all, 'dlc', id] as const,
   stats: () => [...gameKeys.all, 'stats'] as const,
   filterOptions: () => [...gameKeys.all, 'filterOptions'] as const,
   active: () => [...gameKeys.all, 'active'] as const,
   igdbSearch: (query: string) => ['igdbSearch', query] as const,
   igdbById: (id: number) => ['igdbById', id] as const,
+  igdbDlc: (id: number) => ['igdbDlc', id] as const,
 };
 
 // Query Hooks
@@ -42,6 +51,28 @@ export function useUserGame(id: string | undefined) {
     queryKey: gameKeys.detail(id ?? ''),
     queryFn: () => gamesApi.getUserGame(id!),
     enabled: !!id,
+  });
+}
+
+/** The DLC of a user game's game that the user added and, for a DLC, its parent game. */
+export function useUserGameDlc(id: string | undefined) {
+  return useQuery<GameDlcInfo, Error>({
+    queryKey: gameKeys.dlc(id ?? ''),
+    queryFn: () => gamesApi.getUserGameDlc(id!),
+    enabled: !!id,
+  });
+}
+
+/**
+ * A game's DLC as IGDB lists it, for the Add DLC dialog. It asks IGDB only
+ * while enabled, i.e. while the dialog is open.
+ */
+export function useIGDBDlc(igdbId: number, enabled: boolean) {
+  return useQuery<IGDBGameCandidate[], Error>({
+    queryKey: gameKeys.igdbDlc(igdbId),
+    queryFn: () => gamesApi.getIGDBDlc(igdbId),
+    enabled,
+    retry: false,
   });
 }
 

@@ -15,11 +15,14 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     ...actual,
     useNavigate: () => mockNavigate,
     useSearch: () => ({}),
+    Link: ({ children }: { children: React.ReactNode }) => <a href="#">{children}</a>,
   };
 });
 
 vi.mock('@/hooks', () => ({
   useUserGame: vi.fn(),
+  useUserGameDlc: vi.fn(() => ({ data: undefined })),
+  useIGDBDlc: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useDeleteUserGame: vi.fn(),
   useSettings: vi.fn(),
   useMoveToLibrary: vi.fn(),
@@ -373,5 +376,65 @@ describe('GameDetailPage — personal notes', () => {
     expect(container.querySelector('img[onerror]')).toBeNull();
     expect(container.querySelector('a[href^="javascript"]')).toBeNull();
     expect(screen.getByText('click')).toBeInTheDocument();
+  });
+});
+
+describe('GameDetailPage — Add DLC', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.spyOn(Route, 'useParams').mockReturnValue({ id: 'game-123' });
+    const { useUserGame, useDeleteUserGame, useSettings, useMoveToLibrary, useAllPlatforms } =
+      vi.mocked(await import('@/hooks'));
+    useUserGame.mockReturnValue({
+      data: mockGame,
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useUserGame>);
+    useDeleteUserGame.mockReturnValue({
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof useDeleteUserGame>);
+    useSettings.mockReturnValue({
+      data: { dealRegion: 'us', dateFormat: 'auto' },
+    } as unknown as ReturnType<typeof useSettings>);
+    useMoveToLibrary.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null,
+    } as unknown as ReturnType<typeof useMoveToLibrary>);
+    useAllPlatforms.mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof useAllPlatforms>);
+  });
+
+  async function renderWithDlcInfo(info: unknown) {
+    const { useUserGameDlc } = vi.mocked(await import('@/hooks'));
+    useUserGameDlc.mockReturnValue({ data: info } as unknown as ReturnType<typeof useUserGameDlc>);
+    const { GameDetailPage } = await import('./$id.index');
+    render(<GameDetailPage />);
+  }
+
+  it('offers Add DLC on a game IGDB lists DLC for', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: true, igdb_configured: true });
+    expect(screen.getByRole('button', { name: 'Add DLC' })).toBeInTheDocument();
+  });
+
+  it('hides Add DLC on a game IGDB lists no DLC for, or not fetched since', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: false, igdb_configured: true });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
+  it('hides Add DLC without IGDB', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: true, igdb_configured: false });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
+  it('hides Add DLC on a DLC', async () => {
+    await renderWithDlcInfo({
+      parent: { igdb_id: 122133, title: 'Not for Broadcast', library: null },
+      dlc: [],
+      has_dlc: true,
+      igdb_configured: true,
+    });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
   });
 });

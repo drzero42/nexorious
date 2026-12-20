@@ -85,3 +85,28 @@ func TestEverySyncFrequencyButManualHasInterval(t *testing.T) {
 		t.Error(`SyncFrequency("dayly").Valid() = true, want false`)
 	}
 }
+
+func TestIsDLCGameType(t *testing.T) {
+	cases := []struct {
+		gameType int16
+		name     string
+		want     bool
+	}{
+		{0, "main game", false},
+		{1, "DLC", true},
+		{2, "expansion", true},
+		{3, "bundle", false},
+		{4, "standalone expansion", false},
+		{5, "mod", false},
+		{6, "episode", false},
+		{7, "season", false},
+		{11, "port", false},
+		{13, "pack / addon", false},
+		{14, "update", false},
+	}
+	for _, c := range cases {
+		if got := IsDLCGameType(c.gameType); got != c.want {
+			t.Errorf("IsDLCGameType(%d, %s) = %v, want %v", c.gameType, c.name, got, c.want)
+		}
+	}
+}

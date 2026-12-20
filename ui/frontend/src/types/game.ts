@@ -70,8 +70,53 @@ export interface Game {
   game_modes?: string;
   themes?: string;
   player_perspectives?: string;
+  /** IGDB's game type (0 Main Game, 1 DLC, 2 Expansion, 6 Episode, ...). */
+  igdb_game_type?: number | null;
+  /** The IGDB id of the game a DLC belongs to. */
+  igdb_parent_game_id?: number | null;
   created_at: string;
   updated_at: string;
+}
+
+/** The REST API's games vs. DLC facet; absent lists both. */
+export type GameKind = 'game' | 'dlc';
+
+/**
+ * The library page's games vs. DLC choice. Absent lists only games, the
+ * default; 'all' lists games and DLC.
+ */
+export type LibraryKind = 'dlc' | 'all';
+
+/** The user's library entry for a related game (a DLC or its parent). */
+interface DlcLibraryEntry {
+  user_game_id: UserGameId;
+  play_status: PlayStatus;
+  is_wishlisted: boolean;
+}
+
+/** One DLC of a game that the user has added, with their entry for it. */
+export interface GameDlc {
+  igdb_id: number;
+  title: string;
+  cover_art_url: string | null;
+  release_date: string | null;
+  game_type: number | null;
+  library: DlcLibraryEntry;
+  /** The platforms of the user's copies, each once; empty on the wishlist. */
+  platforms: string[];
+}
+
+/**
+ * A game's DLC that the user has added and, for a DLC, its parent game, all
+ * read from the database. has_dlc says whether IGDB listed any DLC of the game
+ * when it was last fetched, and igdb_configured whether Add DLC can look the
+ * game's DLC up on IGDB.
+ */
+export interface GameDlcInfo {
+  parent: { igdb_id: number; title: string | null; library: DlcLibraryEntry | null } | null;
+  dlc: GameDlc[];
+  has_dlc: boolean;
+  igdb_configured: boolean;
 }
 
 export interface UserGamePlatform {

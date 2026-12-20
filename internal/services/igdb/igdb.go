@@ -120,7 +120,7 @@ const (
 	// intersect each candidate's platforms against the requested platformIDs
 	// (issue #615) — relying on IGDB's "id always returned for reference
 	// fields" default would be brittle.
-	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name`
+	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,parent_game.name,dlcs,expansions`
 )
 
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
@@ -296,6 +296,32 @@ func (c *Client) GetGameByID(ctx context.Context, igdbID int) (*GameMetadata, er
 
 	md := convertToGameMetadata(results[0])
 	return &md, nil
+}
+
+// maxDLC caps how many DLC ListDLC returns; IGDB's own maximum page size.
+const maxDLC = 500
+
+// ListDLC returns the games IGDB links to parentID with parent_game whose
+// game type is one of types, oldest release first. It has no time-to-beat.
+func (c *Client) ListDLC(ctx context.Context, parentID int, types []int16) ([]GameMetadata, error) {
+	if !c.Configured() {
+		return nil, ErrIGDBNotConfigured
+	}
+	parts := make([]string, len(types))
+	for i, t := range types {
+		parts[i] = strconv.Itoa(int(t))
+	}
+	query := fmt.Sprintf(`fields %s; where parent_game = %d & game_type = (%s); sort first_release_date asc; limit %d;`,
+		igdbGameFields, parentID, strings.Join(parts, ","), maxDLC)
+	results, err := c.searchIGDB(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GameMetadata, len(results))
+	for i, g := range results {
+		out[i] = convertToGameMetadata(g)
+	}
+	return out, nil
 }
 
 // FetchFullMetadata fetches a game like GetGameByID and adds its time-to-beat.
@@ -553,6 +579,14 @@ func convertToGameMetadata(g igdbGameResponse) GameMetadata {
 		IgdbID:   g.ID,
 		IgdbSlug: g.Slug,
 		Title:    g.Name,
+		GameType: g.GameType,
+		HasDLC:   len(g.DLCs) > 0 || len(g.Expansions) > 0,
+	}
+	if g.ParentGame != nil {
+		md.ParentGameID = &g.ParentGame.ID
+		if g.ParentGame.Name != "" {
+			md.ParentGameTitle = &g.ParentGame.Name
+		}
 	}
 
 	if g.Summary != nil {

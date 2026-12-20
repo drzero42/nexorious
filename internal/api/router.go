@@ -496,6 +496,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		gamesGroup.POST("/store-links/refresh-job", gh.HandleStartStoreLinkRefreshJob)
 		gamesGroup.POST("/search/igdb", gh.HandleSearchIGDB)
 		gamesGroup.GET("/igdb/:igdb_id", gh.HandleGetIGDBGame)
+		gamesGroup.GET("/igdb/:igdb_id/dlc", gh.HandleListIGDBDLC)
 		gamesGroup.POST("/igdb-import", gh.HandleImportFromIGDB)
 
 		// User Games routes (all auth-protected)
@@ -514,6 +515,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		userGamesGroup.DELETE("/:id", ugh.HandleDeleteUserGame)
 		userGamesGroup.PUT("/:id/progress", ugh.HandleUpdateProgress)
 		userGamesGroup.PUT("/:id/tags", ugh.HandleReplaceTags)
+		userGamesGroup.GET("/:id/dlc", gh.HandleGetUserGameDLC)
 		userGamesGroup.GET("/:id/platforms", ugh.HandleListPlatforms)
 		userGamesGroup.POST("/:id/platforms", ugh.HandleCreatePlatform)
 		userGamesGroup.POST("/:id/move-to-library", ugh.HandleMoveToLibrary)

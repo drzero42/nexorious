@@ -1206,6 +1206,7 @@ func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) {
 	filter.ApplyPlayerPerspective(fb, c.QueryParams()["player_perspective"])
 	filter.ApplyTag(fb, c.QueryParams()["tag"])
 	filter.ApplyPool(fb, c.QueryParams()["in_pool"], c.QueryParam("no_pool") == "true")
+	filter.ApplyKind(fb, c.QueryParam("kind"))
 }
 
 // applyPoolFilter loads pool poolID's saved filter (owned by userID) and applies

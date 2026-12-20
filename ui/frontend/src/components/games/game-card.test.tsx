@@ -260,6 +260,35 @@ describe('GameCard', () => {
     });
   });
 
+  describe('DLC badge (#2017)', () => {
+    it.each([
+      [1, 'DLC'],
+      [2, 'Expansion'],
+    ])('marks IGDB type %i as %s', (type, label) => {
+      const base = createMockGame();
+      render(<GameCard game={{ ...base, game: { ...base.game, igdb_game_type: type } }} />);
+      expect(screen.getByText(label)).toBeInTheDocument();
+    });
+
+    it('marks a wishlisted DLC on the wishlist, where the wishlist badge is hidden', () => {
+      const base = createMockGame({ is_wishlisted: true });
+      render(
+        <GameCard
+          game={{ ...base, game: { ...base.game, igdb_game_type: 1 } }}
+          hideWishlistBadge
+        />,
+      );
+      expect(screen.getByText('DLC')).toBeInTheDocument();
+    });
+
+    it.each([0, 6, null])('does not mark IGDB type %s', (type) => {
+      const base = createMockGame();
+      render(<GameCard game={{ ...base, game: { ...base.game, igdb_game_type: type } }} />);
+      expect(screen.queryByText('DLC')).not.toBeInTheDocument();
+      expect(screen.queryByText('Expansion')).not.toBeInTheDocument();
+    });
+  });
+
   describe('play status badge', () => {
     const statusTestCases: Array<{ status: PlayStatus; label: string }> = [
       { status: PlayStatus.NOT_STARTED, label: 'Not Started' },

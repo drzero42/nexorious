@@ -6,6 +6,8 @@
       "withLead": "{{lead}} — Biblioteca | Nexorious",
       "loved": "Favoritos",
       "notLoved": "No favoritos",
+      "gamesAndDlc": "Juegos y DLC",
+      "dlcOnly": "Solo DLC",
       "more_one": "{{list}}, +{{count}} más",
       "more_many": "{{list}}, +{{count}} más",
       "more_other": "{{list}}, +{{count}} más",
@@ -21,6 +23,8 @@
   "card": {
     "coverAlt": "Portada del juego",
     "wishlisted": "En la lista de deseos",
+    "dlc": "DLC",
+    "expansion": "Expansión",
     "select": "Seleccionar {{title}}",
     "favouriteName": "{{title}}, favorito",
     "notRated": "Sin valorar",
@@ -102,6 +106,10 @@
     "allGames": "Todos los juegos",
     "lovedOnly": "Solo favoritos",
     "notLoved": "No favoritos",
+    "kindPlaceholder": "Juegos y DLC",
+    "gamesAndDlc": "Juegos y DLC",
+    "gamesOnly": "Solo juegos",
+    "dlcOnly": "Solo DLC",
     "platforms": "Plataformas",
     "storefronts": "Tiendas",
     "genres": "Géneros",
@@ -298,6 +306,8 @@
     "library": "Biblioteca",
     "wishlist": "Lista de deseos",
     "wishlistHint": "Los juegos de la lista de deseos aún no tienen plataformas: las elegirás cuando muevas el juego a tu biblioteca.",
+    "copiesFromParent": "Se han seleccionado tus copias de {{title}}. Cámbialas si el DLC está en otro sitio.",
+    "severalParentCopies": "Tienes {{title}} en {{platforms}}. Marca dónde tienes el DLC.",
     "addingToWishlist": "Añadiendo a la lista de deseos...",
     "addingToLibrary": "Añadiendo a la biblioteca...",
     "addToWishlist": "Añadir a la lista de deseos",
@@ -313,5 +323,17 @@
     "otherPlatforms_other": "Otras plataformas ({{count}})"
   },
   "platformSlashStorefront": "{{platform}} / {{storefront}}",
-  "platformParenStorefront": "{{platform}} ({{storefront}})"
+  "platformParenStorefront": "{{platform}} ({{storefront}})",
+  "dlc": {
+    "heading": "DLC y expansiones",
+    "addDlc": "Añadir DLC",
+    "dialogDescription": "DLC y expansiones de {{title}} en IGDB.",
+    "lookingUp": "Buscando DLC…",
+    "lookupFailed": "No se pudieron buscar los DLC. Inténtalo más tarde.",
+    "noneOnIGDB": "IGDB no tiene DLC ni expansiones para este juego.",
+    "add": "Añadir",
+    "addName": "Añadir {{title}}",
+    "dlcOf": "DLC de",
+    "baseGame": "su juego base"
+  }
 }

@@ -96,6 +96,14 @@ func TestIGDB_NotConfigured(t *testing.T) {
 			},
 		},
 		{
+			name:   "list DLC",
+			userID: "u-igdb-2b",
+			user:   "igdbuser2b",
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodGet, "/api/games/igdb/12345/dlc", token)
+			},
+		},
+		{
 			name:   "import",
 			userID: "u-igdb-3",
 			user:   "igdbuser3",
@@ -148,6 +156,14 @@ func TestIGDB_NilClient(t *testing.T) {
 			},
 		},
 		{
+			name:   "list DLC",
+			userID: "u-igdbnil-2b",
+			user:   "igdbniluser2b",
+			do: func(t *testing.T, e http.Handler, token string) *httptest.ResponseRecorder {
+				return sessionRequest(t, e, http.MethodGet, "/api/games/igdb/12345/dlc", token)
+			},
+		},
+		{
 			name:   "import",
 			userID: "u-igdbnil-3",
 			user:   "igdbniluser3",
@@ -195,9 +211,11 @@ func TestGetIGDBGame_InvalidID(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-igdb-5", "igdbuser5", "pass123", true, false)
 	token := loginAndGetToken(t, e, "igdbuser5", "pass123")
 
-	rec := sessionRequest(t, e, http.MethodGet, "/api/games/igdb/not-a-number", token)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for invalid IGDB ID, got %d: %s", rec.Code, rec.Body.String())
+	for _, path := range []string{"/api/games/igdb/not-a-number", "/api/games/igdb/not-a-number/dlc"} {
+		rec := sessionRequest(t, e, http.MethodGet, path, token)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: expected 400 for invalid IGDB ID, got %d: %s", path, rec.Code, rec.Body.String())
+		}
 	}
 }
 

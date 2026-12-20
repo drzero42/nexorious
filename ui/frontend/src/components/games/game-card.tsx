@@ -17,6 +17,7 @@ import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { PoolIndicator } from '@/components/games/pool-indicator';
+import { DlcBadge } from '@/components/games/dlc-badge';
 
 // Decorative glyphs, not text: kept out of the catalog.
 const FILLED_STAR = '\u2605';
@@ -163,15 +164,16 @@ export function GameCard({
 
         {/* Meta row 1: status (or the wishlist marker) and hours */}
         <div className="flex items-center justify-between gap-2 text-body-sm text-muted-foreground tabular-nums">
-          {game.is_wishlisted ? (
-            showWishlisted ? (
-              <span className="font-medium text-foreground">{t('card.wishlisted')}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <DlcBadge gameType={game.game?.igdb_game_type} />
+            {game.is_wishlisted ? (
+              showWishlisted && (
+                <span className="font-medium text-foreground">{t('card.wishlisted')}</span>
+              )
             ) : (
-              <span />
-            )
-          ) : (
-            <StatusLabel status={game.play_status} className="min-w-0 truncate" />
-          )}
+              <StatusLabel status={game.play_status} className="min-w-0 truncate" />
+            )}
+          </span>
           <span className="shrink-0">{formatHoursPlayed(game.hours_played)}</span>
         </div>
 

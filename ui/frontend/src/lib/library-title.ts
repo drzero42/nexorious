@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import type { LibraryKind } from '@/types';
 
 /** Translates the title's text: `games` keys, plus status and sort labels from `common`. */
 export type LibraryTitleT = TFunction<['games', 'common']>;
@@ -29,6 +30,7 @@ export interface LibraryTitleFilters {
   status?: string[];
   ownershipStatus?: string;
   isLoved?: boolean;
+  kind?: LibraryKind;
   platforms?: string[];
   storefronts?: string[];
   genres?: string[];
@@ -86,6 +88,8 @@ export function buildLibraryTitle(
   }
   if (filters.isLoved === true) labels.push(t('library.title.loved'));
   else if (filters.isLoved === false) labels.push(t('library.title.notLoved'));
+  if (filters.kind === 'dlc') labels.push(t('library.title.dlcOnly'));
+  else if (filters.kind === 'all') labels.push(t('library.title.gamesAndDlc'));
   for (const p of filters.platforms ?? []) labels.push(lookups.platformLabels?.[p] ?? humanize(p));
   for (const sf of filters.storefronts ?? [])
     labels.push(lookups.storefrontLabels?.[sf] ?? humanize(sf));

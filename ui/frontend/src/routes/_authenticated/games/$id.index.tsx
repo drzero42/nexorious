@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
+import { useUserGame, useUserGameDlc, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
@@ -42,6 +42,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
+import { AddDlcButton, GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
 import { StarRating } from '@/components/ui/star-rating';
 import { StorefrontLabel } from '@/components/storefront-link';
 import { PlatformIcon } from '@/components/ui/platform-icon';
@@ -202,15 +203,18 @@ export function GameDetailPage() {
   const [showPoolDialog, setShowPoolDialog] = React.useState(false);
 
   const { data: game, isLoading, error } = useUserGame(gameId);
+  // The DLC section, the parent link and Add DLC come with this query, apart
+  // from the page: if it fails, the page still renders without them.
+  const { data: dlcInfo } = useUserGameDlc(gameId);
   const deleteGame = useDeleteUserGame();
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
 
-  const backLabel = useGameReturnBackText();
+  const backLabel = useGameReturnBackText(gameId);
 
   const handleDelete = async () => {
     await deleteGame.mutateAsync(gameId);
-    navigateToGameReturn(navigate);
+    navigateToGameReturn(navigate, gameId);
   };
 
   if (isLoading) {
@@ -224,7 +228,7 @@ export function GameDetailPage() {
           <h1 className="mt-4 text-heading-lg">{t('notFound.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
-            <Button onClick={() => navigateToGameReturn(navigate)}>
+            <Button onClick={() => navigateToGameReturn(navigate, gameId)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               {backLabel}
             </Button>
@@ -560,7 +564,7 @@ export function GameDetailPage() {
           variant="ghost"
           size="sm"
           aria-label={backLabel}
-          onClick={() => navigateToGameReturn(navigate)}
+          onClick={() => navigateToGameReturn(navigate, gameId)}
         >
           <ArrowLeft className="h-4 w-4" />
           {backLabel}
@@ -625,6 +629,13 @@ export function GameDetailPage() {
                 {game.game.developer && (
                   <p className="mt-1 text-sm text-foreground/85">{game.game.developer}</p>
                 )}
+                {dlcInfo?.parent && (
+                  <ParentGameLink
+                    parent={dlcInfo.parent}
+                    canAdd={dlcInfo.igdb_configured}
+                    from={{ userGameId: game.id, title: game.game.title }}
+                  />
+                )}
               </div>
 
               {/* Quick stats */}
@@ -662,6 +673,13 @@ export function GameDetailPage() {
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:self-start">
+            {dlcInfo?.igdb_configured && dlcInfo.has_dlc && !dlcInfo.parent && (
+              <AddDlcButton
+                igdbId={game.game.id}
+                title={game.game.title}
+                parentUserGameId={game.id}
+              />
+            )}
             <Button variant="outline" onClick={() => setShowPoolDialog(true)}>
               <ListPlus className="h-4 w-4" />
               {t('detail.addToPool')}
@@ -724,6 +742,9 @@ export function GameDetailPage() {
           {aboutPanel}
         </div>
       </div>
+      {dlcInfo && (
+        <GameDlcSection info={dlcInfo} from={{ userGameId: game.id, title: game.game.title }} />
+      )}
     </div>
   );
 }

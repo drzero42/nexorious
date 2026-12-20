@@ -19,6 +19,7 @@ import { useMediaQuery } from '@/hooks';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
 import { PoolIndicator } from '@/components/games/pool-indicator';
+import { DlcBadge } from '@/components/games/dlc-badge';
 
 // Below this width the data-dense table overflows the viewport, so we render a
 // stacked card layout instead. `lg` (not `md`) because the sidebar reappears at
@@ -223,6 +224,7 @@ function GameCard({
           {game.is_loved && <LovedMark />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <DlcBadge gameType={game.game?.igdb_game_type} />
           <StatusLabel status={game.play_status} variant="chip" />
           <PlatformIconList platforms={game.platforms ?? []} size="sm" showLabels />
           <PoolIndicator pools={game.pools} />
@@ -293,6 +295,7 @@ function GameTable({ games, isLoading, selectedIds, onSelectGame, gameReturn }: 
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <GameTitleLink game={game} gameReturn={gameReturn} className="max-w-xs" />
+                    <DlcBadge gameType={game.game?.igdb_game_type} />
                     {game.is_loved && <LovedMark />}
                     <PoolIndicator pools={game.pools} />
                   </div>

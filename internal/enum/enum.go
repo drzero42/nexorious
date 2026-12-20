@@ -230,3 +230,15 @@ const (
 	ChangeSkipped          ChangeType = "skipped"
 	ChangeAlreadyInLibrary ChangeType = "already_in_library"
 )
+
+// DLCGameTypes are the IGDB game types that count as DLC (#2017): DLC (1)
+// and Expansion (2). IGDB links each of them to its game with parent_game.
+// Other types with a parent are not DLC: Episodes (6) are how the game itself
+// was released and count as games, Packs / Addons (13) are cosmetic, and
+// Ports (11), Mods (5) and Seasons (7) are not add-ons.
+var DLCGameTypes = []int16{1, 2}
+
+// IsDLCGameType reports whether the IGDB game type t counts as DLC.
+func IsDLCGameType(t int16) bool {
+	return slices.Contains(DLCGameTypes, t)
+}

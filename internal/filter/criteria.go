@@ -4,6 +4,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/dbutil"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/notehtml"
 )
 
@@ -20,6 +21,28 @@ func ApplyPlayStatus(fb *FilterBuilder, statuses []string) {
 	}
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.Where("ug.play_status IN (?)", bun.List(statuses))
+	})
+}
+
+// The kinds ApplyKind takes: games that are not DLC, or only DLC.
+const (
+	KindGame = "game"
+	KindDLC  = "dlc"
+)
+
+// ApplyKind keeps the games (KindGame) or the DLC (KindDLC), by the game's
+// IGDB game type (enum.DLCGameTypes). A game with no type yet counts as a
+// game. Any other kind, the empty one included, keeps both.
+func ApplyKind(fb *FilterBuilder, kind string) {
+	if kind != KindGame && kind != KindDLC {
+		return
+	}
+	fb.AddGamesJoin()
+	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
+		if kind == KindDLC {
+			return q.Where("g.igdb_game_type IN (?)", bun.List(enum.DLCGameTypes))
+		}
+		return q.Where("(g.igdb_game_type IS NULL OR g.igdb_game_type NOT IN (?))", bun.List(enum.DLCGameTypes))
 	})
 }
 

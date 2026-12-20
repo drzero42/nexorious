@@ -298,6 +298,23 @@ describe('GameList', () => {
     );
   });
 
+  describe('DLC badge (#2017)', () => {
+    it('marks DLC and expansions in the table', () => {
+      const base = createMockGame();
+      render(
+        <GameList
+          games={[
+            { ...base, id: 'ug-dlc' as UserGameId, game: { ...base.game, igdb_game_type: 1 } },
+            { ...base, id: 'ug-exp' as UserGameId, game: { ...base.game, igdb_game_type: 2 } },
+            { ...base, id: 'ug-game' as UserGameId, game: { ...base.game, igdb_game_type: 0 } },
+          ]}
+        />,
+      );
+      expect(screen.getAllByText('DLC')).toHaveLength(1);
+      expect(screen.getAllByText('Expansion')).toHaveLength(1);
+    });
+  });
+
   describe('loved indicator', () => {
     it('renders loved indicator (heart) when is_loved is true', () => {
       const games = [createMockGame({ is_loved: true })];
@@ -889,6 +906,13 @@ describe('GameList', () => {
 
     afterEach(() => {
       window.matchMedia = originalMatchMedia;
+    });
+
+    it('marks a DLC on its card', () => {
+      const base = createMockGame();
+      render(<GameList games={[{ ...base, game: { ...base.game, igdb_game_type: 1 } }]} />);
+
+      expect(screen.getByText('DLC')).toBeInTheDocument();
     });
 
     it('renders cards instead of a table on narrow viewports', () => {

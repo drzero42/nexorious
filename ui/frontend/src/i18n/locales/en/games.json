@@ -6,6 +6,8 @@
       "withLead": "{{lead}} — Library | Nexorious",
       "loved": "Loved",
       "notLoved": "Not loved",
+      "gamesAndDlc": "Games and DLC",
+      "dlcOnly": "DLC only",
       "more_one": "{{list}}, +{{count}} more",
       "more_other": "{{list}}, +{{count}} more",
       "sortedBy": "by {{field}}"
@@ -19,6 +21,8 @@
   "card": {
     "coverAlt": "Game cover",
     "wishlisted": "Wishlisted",
+    "dlc": "DLC",
+    "expansion": "Expansion",
     "select": "Select {{title}}",
     "favouriteName": "{{title}}, favourite",
     "notRated": "Not rated",
@@ -93,6 +97,10 @@
     "allGames": "All games",
     "lovedOnly": "Loved only",
     "notLoved": "Not loved",
+    "kindPlaceholder": "Games and DLC",
+    "gamesAndDlc": "Games and DLC",
+    "gamesOnly": "Games only",
+    "dlcOnly": "DLC only",
     "platforms": "Platforms",
     "storefronts": "Storefronts",
     "genres": "Genres",
@@ -284,6 +292,8 @@
     "library": "Library",
     "wishlist": "Wishlist",
     "wishlistHint": "Wishlisted games have no platforms yet — you'll choose them when you move the game to your library.",
+    "copiesFromParent": "Your copies of {{title}} are selected. Change them if the DLC is somewhere else.",
+    "severalParentCopies": "You own {{title}} on {{platforms}}. Tick where you have the DLC.",
     "addingToWishlist": "Adding to Wishlist...",
     "addingToLibrary": "Adding to Library...",
     "addToWishlist": "Add to Wishlist",
@@ -296,5 +306,17 @@
     "otherPlatforms_other": "Other platforms ({{count}})"
   },
   "platformSlashStorefront": "{{platform}} / {{storefront}}",
-  "platformParenStorefront": "{{platform}} ({{storefront}})"
+  "platformParenStorefront": "{{platform}} ({{storefront}})",
+  "dlc": {
+    "heading": "DLC & expansions",
+    "addDlc": "Add DLC",
+    "dialogDescription": "DLC and expansions of {{title}} on IGDB.",
+    "lookingUp": "Looking up DLC…",
+    "lookupFailed": "Couldn't look up DLC. Try again later.",
+    "noneOnIGDB": "IGDB lists no DLC or expansions for this game.",
+    "add": "Add",
+    "addName": "Add {{title}}",
+    "dlcOf": "DLC of",
+    "baseGame": "its base game"
+  }
 }

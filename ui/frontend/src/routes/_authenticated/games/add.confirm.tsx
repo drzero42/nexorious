@@ -24,13 +24,19 @@ import {
   PlatformDetailFields,
   type PlatformDetail,
 } from '@/components/games/platform-detail-fields';
-import { useImportFromIGDB, useCreateUserGame, useIGDBGameByID } from '@/hooks/use-games';
+import {
+  useImportFromIGDB,
+  useCreateUserGame,
+  useIGDBGameByID,
+  useUserGame,
+} from '@/hooks/use-games';
 import { useDateFormat } from '@/hooks';
 import { useAllPlatforms } from '@/hooks/use-platforms';
 import type { IGDBGameCandidate } from '@/types';
 import type { Platform } from '@/types/platform';
 import { OwnershipStatus, toGameId } from '@/types';
-import { setGameReturn } from '@/lib/game-return';
+import { setGameReturn, setReturnToGame } from '@/lib/game-return';
+import { copiesFromParent } from '@/lib/parent-copies';
 import { SELECTED_GAME_STORAGE_KEY } from './add';
 import { errorText } from '@/api/error-text';
 
@@ -487,11 +493,19 @@ function GameConfirmPage() {
     }
   }, [igdbIdParam]);
 
-  // Destination toggle: add to Library (default) or Wishlist
-  const [destination, setDestination] = React.useState<'library' | 'wishlist'>('library');
+  // A DLC added from its game's Add DLC dialog: dlc_of is the user's entry for
+  // the game, whose copies and wishlist state the DLC starts with.
+  const dlcOf = search['dlc_of'] || undefined;
+  const { data: parentGame, isLoading: isParentLoading } = useUserGame(dlcOf);
 
-  // State for platform selection and game data
-  const [selectedPlatforms, setSelectedPlatforms] = React.useState<PlatformSelection[]>([]);
+  // Destination toggle: add to Library (default) or Wishlist. Null until the
+  // user picks one: a DLC follows its game until then.
+  const [chosenDestination, setDestination] = React.useState<'library' | 'wishlist' | null>(null);
+  const destination = chosenDestination ?? (parentGame?.is_wishlisted ? 'wishlist' : 'library');
+
+  // State for platform selection and game data. Null until the user changes
+  // it: a DLC starts with its game's copies until then.
+  const [chosenPlatforms, setSelectedPlatforms] = React.useState<PlatformSelection[] | null>(null);
   // Optional per-platform ownership/acquired/hours, keyed by the selection row key.
   const [platformDetails, setPlatformDetails] = React.useState<Record<string, PlatformDetail>>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -536,8 +550,33 @@ function GameConfirmPage() {
   const importFromIGDB = useImportFromIGDB();
   const createUserGame = useCreateUserGame();
 
-  // Show loading while platforms or game data are still being fetched
-  const isLoading = isPlatformsLoading || isIGDBLoading;
+  const parentCopies = React.useMemo(
+    () =>
+      parentGame && resolvedGame && platforms
+        ? copiesFromParent(
+            parentGame.platforms,
+            getIGDBPlatforms(platforms, resolvedGame.platforms, resolvedGame.platform_ids),
+            platforms,
+          )
+        : { owned: [], selected: [] },
+    [parentGame, resolvedGame, platforms],
+  );
+  const selectedPlatforms = chosenPlatforms ?? parentCopies.selected;
+  // The platforms of the game's copies, named in the hint when there are
+  // several and none is selected.
+  const ownedPlatformNames = React.useMemo(() => {
+    const names = [
+      ...new Set(
+        parentCopies.owned.map(
+          (c) => platforms?.find((p) => p.name === c.platform)?.display_name ?? c.platform,
+        ),
+      ),
+    ];
+    return new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names);
+  }, [parentCopies.owned, platforms]);
+
+  // Show loading while platforms, game data or the DLC's game are still being fetched
+  const isLoading = isPlatformsLoading || isIGDBLoading || isParentLoading;
 
   const handleBack = () => {
     navigate({ to: '/games/add' });
@@ -583,9 +622,10 @@ function GameConfirmPage() {
         toast.success(t('confirm.addedToLibrary', { title: resolvedGame.title }));
 
         // Navigate to the newly created user game. Reset the back-referrer to
-        // the games list so a stale prior referrer doesn't leak into the new
-        // game's detail page.
-        setGameReturn({ to: '/games', label: 'games' });
+        // the games list, or for a DLC to its game, so a stale prior referrer
+        // doesn't leak into the new game's detail page.
+        if (parentGame) setReturnToGame(parentGame.id, parentGame.game.title);
+        else setGameReturn({ to: '/games', label: 'games' });
         navigate({ to: '/games/$id', params: { id: userGame.id } });
       }
     } catch (error) {
@@ -655,6 +695,20 @@ function GameConfirmPage() {
 
       {destination === 'library' ? (
         <>
+          {parentGame && chosenPlatforms === null && parentCopies.selected.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t('confirm.copiesFromParent', { title: parentGame.game.title })}
+            </p>
+          )}
+          {parentGame && chosenPlatforms === null && parentCopies.owned.length > 1 && (
+            <p className="text-sm text-muted-foreground">
+              {t('confirm.severalParentCopies', {
+                title: parentGame.game.title,
+                platforms: ownedPlatformNames,
+              })}
+            </p>
+          )}
+
           {/* Platform Selection */}
           <PlatformSelectionSection
             platforms={platforms ?? []}
