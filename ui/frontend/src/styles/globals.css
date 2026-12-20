@@ -209,6 +209,7 @@ html.dark {
   }
   /* A clearable Input draws its own ✕; never show the browser's as well. */
   input[type='search']::-webkit-search-cancel-button {
+    -webkit-appearance: none;
     appearance: none;
   }
 }
