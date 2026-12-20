@@ -318,3 +318,22 @@ func TestGetUserGameVersions_RemakeOfAGameNotOwned(t *testing.T) {
 		t.Errorf("missing user game: status = %d, want 404", rec.Code)
 	}
 }
+
+// A remake whose original could not be followed yet still finds the user's
+// copy of the game IGDB says it remakes, even when that game is a version.
+func TestGetUserGameVersions_RemakeOfAVersionNotFollowed(t *testing.T) {
+	e, token, ids := versionsFixture(t)
+	if _, err := testDB.ExecContext(context.Background(),
+		`UPDATE games SET igdb_remake_of_game_id = NULL, igdb_parent_game_id = ? WHERE id = ?`,
+		ids["ug-batman-goty"], ids["ug-return"]); err != nil {
+		t.Fatal(err)
+	}
+
+	got := getVersions(t, e, token, "ug-return")
+	if got.RemakeOf == nil {
+		t.Fatal("remake of = nil, want the GOTY Edition")
+	}
+	if ids := entryIDs(got.RemakeOf.Versions); !slices.Contains(ids, "ug-batman-goty") {
+		t.Errorf("remake of = %v, want it to include the GOTY Edition", ids)
+	}
+}

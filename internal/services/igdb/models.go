@@ -34,7 +34,7 @@ type GameMetadata struct {
 	HasDLC bool
 	// ParentGameSlug is the parent game's IGDB slug, nil when it has none.
 	ParentGameSlug *string
-	// VersionParentID is the IGDB id of the game this one is an edition of
+	// VersionParentID is the IGDB id of the game this one is a version of
 	// (IGDB's version_parent), nil when it has none.
 	VersionParentID *int
 	// OriginalGameID is the game this one is a version of, found by following

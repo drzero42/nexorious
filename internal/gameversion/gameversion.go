@@ -177,7 +177,8 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 		remade = g.ParentID
 	}
 	if remade != nil {
-		if ro.Versions, err = entries(ctx, db, userID, originalOf("g")+` = ?`, *remade); err != nil {
+		// The parent itself may be a version, so it matches by its own id too.
+		if ro.Versions, err = entries(ctx, db, userID, `(`+originalOf("g")+` = ? OR g.id = ?)`, *remade, *remade); err != nil {
 			return Related{}, fmt.Errorf("load what game %d remakes: %w", g.ID, err)
 		}
 	}
