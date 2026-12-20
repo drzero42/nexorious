@@ -78,8 +78,14 @@ export interface Game {
   updated_at: string;
 }
 
-/** The library's games vs. DLC facet; absent shows both. */
+/** The REST API's games vs. DLC facet; absent lists both. */
 export type GameKind = 'game' | 'dlc';
+
+/**
+ * The library page's games vs. DLC choice. Absent lists only games, the
+ * default; 'all' lists games and DLC.
+ */
+export type LibraryKind = 'dlc' | 'all';
 
 /** The user's library entry for a related game (a DLC or its parent). */
 interface DlcLibraryEntry {

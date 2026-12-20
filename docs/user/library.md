@@ -67,7 +67,7 @@ The **Library** page is built for digging through a large collection. At the top
 
 You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, tags, and [pools](planning.md#seeing-pools-from-the-library). Combine as many as you like; a clear-filters control resets them. Large collections are paged, and you can choose how many games to show at once.
 
-DLC shows in the library next to the games. The games and DLC filter shows only games or only DLC.
+The library shows only games until you change the games and DLC filter: pick **DLC only** to see your DLC, or **Games and DLC** to see both. The DLC you've added still shows on its game's page.
 
 Games marked *Not Interested* are hidden until you pick that status in the play status filter; pick it alone to see only those games, or alongside other statuses to see them together.
 

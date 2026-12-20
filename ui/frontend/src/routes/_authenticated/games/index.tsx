@@ -27,7 +27,7 @@ import {
   type GameFiltersValue,
 } from '@/components/games';
 import { toast } from 'sonner';
-import type { GameKind, OwnershipStatus, SelectionMode } from '@/types';
+import type { GameKind, LibraryKind, OwnershipStatus, SelectionMode } from '@/types';
 
 /** The Pools facet's values as the API's in_pool ids and no_pool flag. */
 function poolFacet(pools: string[]): { inPool?: string[]; noPool?: boolean } {
@@ -36,6 +36,13 @@ function poolFacet(pools: string[]): { inPool?: string[]; noPool?: boolean } {
     inPool: inPool.length > 0 ? inPool : undefined,
     noPool: pools.includes(NOT_IN_ANY_POOL) || undefined,
   };
+}
+
+// The API's games vs. DLC facet for the library's choice: only games unless
+// DLC or both are picked.
+function apiKind(kind: LibraryKind | undefined): GameKind | undefined {
+  if (kind === 'all') return undefined;
+  return kind ?? 'game';
 }
 
 export const Route = createFileRoute('/_authenticated/games/')({
@@ -74,8 +81,10 @@ function GamesPageContent() {
     const lovedParam = getOne('loved');
     const isLoved = lovedParam === 'true' ? true : lovedParam === 'false' ? false : undefined;
     const kindParam = getOne('kind');
-    const kind: GameKind | undefined =
-      kindParam === 'game' || kindParam === 'dlc' ? kindParam : undefined;
+    // Only games unless DLC or both are picked (?kind=game, from before games
+    // became the default, is the default).
+    const kind: LibraryKind | undefined =
+      kindParam === 'dlc' || kindParam === 'all' ? kindParam : undefined;
     return {
       search: (s['q'] as string) ?? '',
       status,
@@ -156,7 +165,7 @@ function GamesPageContent() {
       status: filters.status.length > 0 ? filters.status : LIBRARY_DEFAULT_STATUSES,
       ownershipStatus: filters.ownershipStatus,
       isLoved: filters.isLoved,
-      kind: filters.kind,
+      kind: apiKind(filters.kind),
       platform: filters.platforms.length > 0 ? filters.platforms : undefined,
       storefront: filters.storefronts.length > 0 ? filters.storefronts : undefined,
       genre: filters.genres.length > 0 ? filters.genres : undefined,

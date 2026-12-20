@@ -176,3 +176,29 @@ describe('library play status filter', () => {
     }
   });
 });
+
+describe('GamesPage — games or DLC (#2017)', () => {
+  function recordKindRequests() {
+    const requests: (string | null)[] = [];
+    server.use(
+      http.get(`${API_URL}/user-games`, ({ request }) => {
+        requests.push(new URL(request.url).searchParams.get('kind'));
+        return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 25, pages: 0 });
+      }),
+    );
+    return requests;
+  }
+
+  it.each([
+    ['lists only games by default', {}, 'game'],
+    ['lists only DLC when DLC is picked', { kind: 'dlc' }, 'dlc'],
+    ['lists games and DLC when both are picked', { kind: 'all' }, null],
+    ['still lists only games from an old games-only link', { kind: 'game' }, 'game'],
+  ])('%s', async (_name, search: Record<string, string>, want) => {
+    const requests = recordKindRequests();
+    renderLibrary(search);
+
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0));
+    for (const kind of requests) expect(kind).toBe(want);
+  });
+});

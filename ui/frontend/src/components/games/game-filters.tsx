@@ -17,7 +17,7 @@ import {
   useFilterOptions,
   usePools,
 } from '@/hooks';
-import { OwnershipStatus, type GameKind } from '@/types';
+import { OwnershipStatus, type LibraryKind } from '@/types';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
@@ -41,7 +41,7 @@ export interface GameFiltersProps {
     status?: string[]; // Multi-select play statuses (OR-within-facet)
     ownershipStatus?: OwnershipStatus; // Filter by ownership status (matches if ANY platform has this status)
     isLoved?: boolean; // Filter by whether the game is marked as loved
-    kind?: GameKind; // Only games or only DLC; absent shows both
+    kind?: LibraryKind; // Only DLC, or games and DLC; absent shows only games
     platforms?: string[]; // New: multi-select
     storefronts?: string[]; // New
     genres?: string[]; // New
@@ -192,7 +192,7 @@ export function GameFilters({
   if (filters.kind) {
     chips.push({
       key: 'kind',
-      label: filters.kind === 'dlc' ? t('filters.dlcOnly') : t('filters.gamesOnly'),
+      label: filters.kind === 'dlc' ? t('filters.dlcOnly') : t('filters.gamesAndDlc'),
       remove: () => onFiltersChange({ ...filters, kind: undefined }),
     });
   }
@@ -289,11 +289,11 @@ export function GameFilters({
                 </SelectContent>
               </Select>
               <Select
-                value={filters.kind ?? 'all'}
+                value={filters.kind ?? 'game'}
                 onValueChange={(value) =>
                   onFiltersChange({
                     ...filters,
-                    kind: value === 'all' ? undefined : (value as GameKind),
+                    kind: value === 'game' ? undefined : (value as LibraryKind),
                   })
                 }
               >
@@ -301,9 +301,9 @@ export function GameFilters({
                   <SelectValue placeholder={t('filters.kindPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t('filters.gamesAndDlc')}</SelectItem>
                   <SelectItem value="game">{t('filters.gamesOnly')}</SelectItem>
                   <SelectItem value="dlc">{t('filters.dlcOnly')}</SelectItem>
+                  <SelectItem value="all">{t('filters.gamesAndDlc')}</SelectItem>
                 </SelectContent>
               </Select>
               <MultiSelectFilter

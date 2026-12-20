@@ -765,6 +765,22 @@ describe('GameFilters', () => {
       expect(onFiltersChange).toHaveBeenCalledWith({ search: '', genres: ['Action'] });
     });
 
+    it('goes back to only games when the games and DLC chip is removed', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ search: '', kind: 'all' }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Remove filter: Games and DLC' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', kind: undefined });
+    });
+
     it('shows "Clear all" only with more than one chip', () => {
       const { rerender } = render(
         <GameFilters {...defaultProps} filters={{ search: '', genres: ['RPG'] }} />,
