@@ -19,6 +19,7 @@
     "dominated": "Completado al 100 %",
     "shelved": "Aparcado",
     "dropped": "Abandonado",
+    "not_interested": "Sin interés",
     "replay": "Rejugando"
   },
   "ownershipStatus": {

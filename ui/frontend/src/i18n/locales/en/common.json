@@ -19,6 +19,7 @@
     "dominated": "Dominated",
     "shelved": "Shelved",
     "dropped": "Dropped",
+    "not_interested": "Not Interested",
     "replay": "Replay"
   },
   "ownershipStatus": {

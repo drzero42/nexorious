@@ -16,18 +16,21 @@ const (
 	PlayStatusDominated  PlayStatus = "dominated"
 	PlayStatusShelved    PlayStatus = "shelved"
 	PlayStatusDropped    PlayStatus = "dropped"
-	PlayStatusReplay     PlayStatus = "replay"
+	// PlayStatusNotInterested is a game the user owns but never means to play.
+	PlayStatusNotInterested PlayStatus = "not_interested"
+	PlayStatusReplay        PlayStatus = "replay"
 )
 
 var validPlayStatuses = map[PlayStatus]bool{
-	PlayStatusNotStarted: true,
-	PlayStatusInProgress: true,
-	PlayStatusCompleted:  true,
-	PlayStatusMastered:   true,
-	PlayStatusDominated:  true,
-	PlayStatusShelved:    true,
-	PlayStatusDropped:    true,
-	PlayStatusReplay:     true,
+	PlayStatusNotStarted:    true,
+	PlayStatusInProgress:    true,
+	PlayStatusCompleted:     true,
+	PlayStatusMastered:      true,
+	PlayStatusDominated:     true,
+	PlayStatusShelved:       true,
+	PlayStatusDropped:       true,
+	PlayStatusNotInterested: true,
+	PlayStatusReplay:        true,
 }
 
 // Valid reports whether s is a recognised play status.
@@ -45,6 +48,7 @@ var allPlayStatuses = []PlayStatus{
 	PlayStatusDominated,
 	PlayStatusShelved,
 	PlayStatusDropped,
+	PlayStatusNotInterested,
 	PlayStatusReplay,
 }
 
@@ -58,11 +62,14 @@ func AllPlayStatuses() []string {
 // one from another status leaves every pool, and a game with one is excluded
 // from pool suggestions (#955). dropped is included deliberately:
 // it is the strongest "not next" signal, so it leaves the plan like a completion.
+// not_interested is included for the same reason: the user never means to
+// play the game (#2020).
 var FinishedPlayStatuses = []PlayStatus{
 	PlayStatusCompleted,
 	PlayStatusMastered,
 	PlayStatusDominated,
 	PlayStatusDropped,
+	PlayStatusNotInterested,
 }
 
 // Finished reports whether s is in FinishedPlayStatuses.
@@ -86,7 +93,8 @@ func playStatusStrings(statuses []PlayStatus) []string {
 }
 
 // BeatenPlayStatuses are the Finished play statuses the user played through:
-// every Finished status except dropped (see GLOSSARY "Beaten").
+// every Finished status except dropped and not_interested (see GLOSSARY
+// "Beaten").
 var BeatenPlayStatuses = []PlayStatus{
 	PlayStatusCompleted,
 	PlayStatusMastered,

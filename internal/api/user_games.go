@@ -1445,13 +1445,14 @@ func (h *UserGamesHandler) HandleCollectionStats(c *echo.Context) error {
 	// pile_of_shame
 	resp.PileOfShame = resp.CompletionStats[string(enum.PlayStatusNotStarted)]
 
-	// completion_rate
-	if total > 0 {
+	// completion_rate: Not Interested games are left out of what it divides
+	// by, so games the user never means to play don't drag it down (#2020).
+	if counted := resp.TotalGames - resp.CompletionStats[string(enum.PlayStatusNotInterested)]; counted > 0 {
 		beaten := 0
 		for _, s := range enum.BeatenPlayStatuses {
 			beaten += resp.CompletionStats[string(s)]
 		}
-		resp.CompletionRate = math.Round(float64(beaten)/float64(total)*10000) / 100
+		resp.CompletionRate = math.Round(float64(beaten)/float64(counted)*10000) / 100
 	}
 
 	// average_rating

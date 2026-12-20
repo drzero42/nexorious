@@ -44,6 +44,7 @@
   --color-status-dominated: var(--status-dominated);
   --color-status-shelved: var(--status-shelved);
   --color-status-dropped: var(--status-dropped);
+  --color-status-not-interested: var(--status-not-interested);
   --color-status-replay: var(--status-replay);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -113,6 +114,7 @@
   --status-dominated: #8a6100;
   --status-shelved: #b04a0c;
   --status-dropped: #c0283f;
+  --status-not-interested: #73604c;
   --status-replay: #0e7480;
   --shadow-float: 0 12px 32px -8px rgb(26 16 64 / 18%);
 
@@ -188,6 +190,7 @@ html.dark {
   --status-dominated: #ffd66b;
   --status-shelved: #ffa66b;
   --status-dropped: #ff8a98;
+  --status-not-interested: #c9b49a;
   --status-replay: #5ee0e6;
   --shadow-float: 0 12px 32px -8px rgb(5 3 15 / 55%);
 }

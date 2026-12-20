@@ -133,3 +133,46 @@ describe('library pagination', () => {
     });
   });
 });
+
+describe('library play status filter', () => {
+  // The play_status values of every user-games list request the page makes.
+  function recordStatusRequests() {
+    const requests: string[][] = [];
+    server.use(
+      http.get(`${API_URL}/user-games`, ({ request }) => {
+        requests.push(new URL(request.url).searchParams.getAll('play_status'));
+        return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 25, pages: 0 });
+      }),
+    );
+    return requests;
+  }
+
+  it('hides Not Interested games when no play status is selected', async () => {
+    const requests = recordStatusRequests();
+    renderLibrary();
+
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0));
+    for (const statuses of requests) {
+      expect(statuses).toEqual([
+        'not_started',
+        'in_progress',
+        'completed',
+        'mastered',
+        'dominated',
+        'shelved',
+        'dropped',
+        'replay',
+      ]);
+    }
+  });
+
+  it('shows only Not Interested games when that status is selected', async () => {
+    const requests = recordStatusRequests();
+    renderLibrary({ status: 'not_interested' });
+
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0));
+    for (const statuses of requests) {
+      expect(statuses).toEqual(['not_interested']);
+    }
+  });
+});
