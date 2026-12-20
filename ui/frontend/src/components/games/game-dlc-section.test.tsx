@@ -122,7 +122,7 @@ describe('AddDlcButton', () => {
 
   it('asks IGDB only once the dialog is opened', async () => {
     const calls = serveIGDBDlc();
-    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" />);
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" parentUserGameId="ug-nfb" />);
     expect(calls()).toBe(0);
 
     await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
@@ -132,7 +132,7 @@ describe('AddDlcButton', () => {
 
   it('links an added DLC to its page and offers to add the rest', async () => {
     serveIGDBDlc();
-    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" />);
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" parentUserGameId="ug-nfb" />);
     await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
 
     const added = await screen.findByRole('listitem', { name: /Live & Spooky/ });
@@ -143,7 +143,7 @@ describe('AddDlcButton', () => {
     const notAdded = screen.getByRole('listitem', { name: /The Timeloop/ });
     expect(within(notAdded).getByRole('link', { name: 'Add The Timeloop' })).toHaveAttribute(
       'href',
-      '/games/add/confirm?igdb_id=240693',
+      '/games/add/confirm?igdb_id=240693&dlc_of=ug-nfb',
     );
   });
 
@@ -151,7 +151,7 @@ describe('AddDlcButton', () => {
     server.use(
       http.get('/api/games/igdb/122133/dlc', () => HttpResponse.json({ games: [], total: 0 })),
     );
-    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" />);
+    render(<AddDlcButton igdbId={122133} title="Not for Broadcast" parentUserGameId="ug-nfb" />);
     await userEvent.click(screen.getByRole('button', { name: 'Add DLC' }));
     expect(await screen.findByText(/no DLC or expansions/i)).toBeInTheDocument();
   });

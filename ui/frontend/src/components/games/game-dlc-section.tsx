@@ -83,7 +83,13 @@ function releaseYear(date: string | undefined | null): string | null {
   return isNaN(d.getTime()) ? null : String(d.getFullYear());
 }
 
-function IGDBDlcItem({ dlc }: { dlc: IGDBGameCandidate }) {
+function IGDBDlcItem({
+  dlc,
+  parentUserGameId,
+}: {
+  dlc: IGDBGameCandidate;
+  parentUserGameId: string;
+}) {
   const { t } = useTranslation('games');
   const year = releaseYear(dlc.release_date);
   return (
@@ -105,7 +111,7 @@ function IGDBDlcItem({ dlc }: { dlc: IGDBGameCandidate }) {
         <Button asChild variant="outline" size="sm" className="shrink-0">
           <Link
             to="/games/add/confirm"
-            search={{ igdb_id: String(dlc.igdb_id) }}
+            search={{ igdb_id: String(dlc.igdb_id), dlc_of: parentUserGameId }}
             aria-label={t('dlc.addName', { title: dlc.title })}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -117,7 +123,15 @@ function IGDBDlcItem({ dlc }: { dlc: IGDBGameCandidate }) {
   );
 }
 
-function IGDBDlcList({ igdbId, open }: { igdbId: number; open: boolean }) {
+function IGDBDlcList({
+  igdbId,
+  open,
+  parentUserGameId,
+}: {
+  igdbId: number;
+  open: boolean;
+  parentUserGameId: string;
+}) {
   const { t } = useTranslation('games');
   const { data, isLoading, error } = useIGDBDlc(igdbId, open);
   if (isLoading) {
@@ -143,7 +157,7 @@ function IGDBDlcList({ igdbId, open }: { igdbId: number; open: boolean }) {
   return (
     <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto">
       {data.map((dlc) => (
-        <IGDBDlcItem key={dlc.igdb_id} dlc={dlc} />
+        <IGDBDlcItem key={dlc.igdb_id} dlc={dlc} parentUserGameId={parentUserGameId} />
       ))}
     </ul>
   );
@@ -152,9 +166,18 @@ function IGDBDlcList({ igdbId, open }: { igdbId: number; open: boolean }) {
 /**
  * The Add DLC button and its dialog, which looks the game's DLC up on IGDB
  * when opened (never before), marks the ones the user added and offers the
- * rest through the add-game flow.
+ * rest through the add-game flow, which starts from the parent game's copies
+ * (parentUserGameId, the user's entry for the game).
  */
-export function AddDlcButton({ igdbId, title }: { igdbId: number; title: string }) {
+export function AddDlcButton({
+  igdbId,
+  title,
+  parentUserGameId,
+}: {
+  igdbId: number;
+  title: string;
+  parentUserGameId: string;
+}) {
   const { t } = useTranslation('games');
   const [open, setOpen] = React.useState(false);
   return (
@@ -169,7 +192,7 @@ export function AddDlcButton({ igdbId, title }: { igdbId: number; title: string 
             <DialogTitle>{t('dlc.addDlc')}</DialogTitle>
             <DialogDescription>{t('dlc.dialogDescription', { title })}</DialogDescription>
           </DialogHeader>
-          <IGDBDlcList igdbId={igdbId} open={open} />
+          <IGDBDlcList igdbId={igdbId} open={open} parentUserGameId={parentUserGameId} />
         </DialogContent>
       </Dialog>
     </>

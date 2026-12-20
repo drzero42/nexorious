@@ -670,7 +670,11 @@ export function GameDetailPage() {
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:self-start">
             {dlcInfo?.igdb_configured && !dlcInfo.parent && (
-              <AddDlcButton igdbId={game.game.id} title={game.game.title} />
+              <AddDlcButton
+                igdbId={game.game.id}
+                title={game.game.title}
+                parentUserGameId={game.id}
+              />
             )}
             <Button variant="outline" onClick={() => setShowPoolDialog(true)}>
               <ListPlus className="h-4 w-4" />
