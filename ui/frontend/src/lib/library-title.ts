@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import type { GameKind } from '@/types';
 
 /** Translates the title's text: `games` keys, plus status and sort labels from `common`. */
 export type LibraryTitleT = TFunction<['games', 'common']>;
@@ -29,7 +30,7 @@ export interface LibraryTitleFilters {
   status?: string[];
   ownershipStatus?: string;
   isLoved?: boolean;
-  kind?: 'game' | 'dlc';
+  kind?: GameKind;
   platforms?: string[];
   storefronts?: string[];
   genres?: string[];

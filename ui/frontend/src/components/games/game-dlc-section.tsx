@@ -10,7 +10,7 @@ import type { GameDlc, GameDlcInfo } from '@/types';
 function DlcCover({ dlc }: { dlc: GameDlc }) {
   const url = resolveImageUrl(dlc.cover_art_url);
   return (
-    <div className="aspect-[3/4] w-full overflow-hidden rounded-md bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)]">
+    <div className="aspect-[3/4] w-full overflow-hidden rounded-lg bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)]">
       {url ? (
         <img src={url} alt="" loading="lazy" className="h-full w-full object-cover object-center" />
       ) : (
@@ -31,7 +31,7 @@ function DlcCard({ dlc }: { dlc: GameDlc }) {
         <Link
           to="/games/$id"
           params={{ id: entry.user_game_id }}
-          className="flex min-w-0 flex-col gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-w-0 flex-col gap-2 rounded-lg"
         >
           <DlcCover dlc={dlc} />
           <span className="line-clamp-2 text-sm font-medium break-words">{dlc.title}</span>
@@ -98,8 +98,7 @@ export function GameDlcSection({ info }: { info: GameDlcInfo }) {
 export function ParentGameLink({ parent }: { parent: NonNullable<GameDlcInfo['parent']> }) {
   const { t } = useTranslation('games');
   const title = parent.title ?? t('dlc.baseGame');
-  const className =
-    'font-medium underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+  const className = 'font-medium underline underline-offset-2 hover:text-foreground';
   return (
     <p className="text-sm text-foreground/85">
       {t('dlc.dlcOf')}{' '}

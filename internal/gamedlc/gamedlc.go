@@ -12,7 +12,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -67,9 +66,9 @@ type Related struct {
 
 // gameRow is the game of the user game asked about.
 type gameRow struct {
-	ID     int32  `bun:"id"`
-	Type   *int16 `bun:"igdb_game_type"`
-	Parent *int32 `bun:"igdb_parent_game_id"`
+	ID       int32  `bun:"id"`
+	Type     *int16 `bun:"igdb_game_type"`
+	ParentID *int32 `bun:"igdb_parent_game_id"`
 }
 
 // libraryRow is one of the user's entries for a game related to the one
@@ -118,8 +117,8 @@ func ForUserGame(ctx context.Context, db bun.IDB, client IGDB, userID, userGameI
 	}
 
 	parentID := int32(0)
-	if g.Parent != nil && g.Type != nil && enum.IsDLCGameType(*g.Type) {
-		parentID = *g.Parent
+	if g.ParentID != nil && g.Type != nil && enum.IsDLCGameType(*g.Type) {
+		parentID = *g.ParentID
 	}
 	ids := make([]int32, 0, len(listed)+1)
 	for _, md := range listed {
@@ -197,7 +196,7 @@ func loadLibrary(ctx context.Context, db bun.IDB, userID string, gameID int32, i
 
 // isDLCOf reports whether r is a DLC linked to gameID.
 func isDLCOf(r libraryRow, gameID int32) bool {
-	return r.ParentID != nil && *r.ParentID == gameID && r.GameType != nil && slices.Contains(enum.DLCGameTypes, *r.GameType)
+	return r.ParentID != nil && *r.ParentID == gameID && r.GameType != nil && enum.IsDLCGameType(*r.GameType)
 }
 
 // parent names the parent game id from the games table, or else from IGDB.
