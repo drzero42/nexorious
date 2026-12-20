@@ -15,7 +15,14 @@ import { StatusLabel } from '@/components/games/status-label';
 import { ApiErrorException } from '@/api/client';
 import { useIGDBDlc } from '@/hooks';
 import { resolveImageUrl } from '@/lib/game-utils';
+import { setReturnToGame } from '@/lib/game-return';
 import type { GameDlc, GameDlcInfo, IGDBGameCandidate } from '@/types';
+
+/** The game whose page links to another game's: the user's entry and its title. */
+interface FromGame {
+  userGameId: string;
+  title: string;
+}
 
 function DlcCover({ url: raw }: { url: string | null }) {
   const url = resolveImageUrl(raw);
@@ -32,7 +39,7 @@ function DlcCover({ url: raw }: { url: string | null }) {
   );
 }
 
-function DlcCard({ dlc }: { dlc: GameDlc }) {
+function DlcCard({ dlc, from }: { dlc: GameDlc; from: FromGame }) {
   const { t } = useTranslation('games');
   const entry = dlc.library;
   return (
@@ -40,6 +47,7 @@ function DlcCard({ dlc }: { dlc: GameDlc }) {
       <Link
         to="/games/$id"
         params={{ id: entry.user_game_id }}
+        onClick={() => setReturnToGame(from.userGameId, from.title)}
         className="flex min-w-0 flex-col gap-2 rounded-lg"
       >
         <DlcCover url={dlc.cover_art_url} />
@@ -58,7 +66,7 @@ function DlcCard({ dlc }: { dlc: GameDlc }) {
  * The DLC of a game that the user has added, as cards linking to each DLC's
  * page with its play status. Renders nothing when the user added none.
  */
-export function GameDlcSection({ info }: { info: GameDlcInfo }) {
+export function GameDlcSection({ info, from }: { info: GameDlcInfo; from: FromGame }) {
   const { t } = useTranslation('games');
   if (info.dlc.length === 0) return null;
   return (
@@ -69,7 +77,7 @@ export function GameDlcSection({ info }: { info: GameDlcInfo }) {
       <CardContent>
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
           {info.dlc.map((dlc) => (
-            <DlcCard key={dlc.igdb_id} dlc={dlc} />
+            <DlcCard key={dlc.igdb_id} dlc={dlc} from={from} />
           ))}
         </ul>
       </CardContent>
@@ -83,13 +91,7 @@ function releaseYear(date: string | undefined | null): string | null {
   return isNaN(d.getTime()) ? null : String(d.getFullYear());
 }
 
-function IGDBDlcItem({
-  dlc,
-  parentUserGameId,
-}: {
-  dlc: IGDBGameCandidate;
-  parentUserGameId: string;
-}) {
+function IGDBDlcItem({ dlc, from }: { dlc: IGDBGameCandidate; from: FromGame }) {
   const { t } = useTranslation('games');
   const year = releaseYear(dlc.release_date);
   return (
@@ -103,7 +105,11 @@ function IGDBDlcItem({
       </div>
       {dlc.user_game_id ? (
         <Button asChild variant="ghost" size="sm" className="shrink-0">
-          <Link to="/games/$id" params={{ id: dlc.user_game_id }}>
+          <Link
+            to="/games/$id"
+            params={{ id: dlc.user_game_id }}
+            onClick={() => setReturnToGame(from.userGameId, from.title)}
+          >
             {dlc.user_game_is_wishlisted ? t('igdbSearch.inWishlist') : t('igdbSearch.inLibrary')}
           </Link>
         </Button>
@@ -111,7 +117,7 @@ function IGDBDlcItem({
         <Button asChild variant="outline" size="sm" className="shrink-0">
           <Link
             to="/games/add/confirm"
-            search={{ igdb_id: String(dlc.igdb_id), dlc_of: parentUserGameId }}
+            search={{ igdb_id: String(dlc.igdb_id), dlc_of: from.userGameId }}
             aria-label={t('dlc.addName', { title: dlc.title })}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -123,15 +129,7 @@ function IGDBDlcItem({
   );
 }
 
-function IGDBDlcList({
-  igdbId,
-  open,
-  parentUserGameId,
-}: {
-  igdbId: number;
-  open: boolean;
-  parentUserGameId: string;
-}) {
+function IGDBDlcList({ igdbId, open, from }: { igdbId: number; open: boolean; from: FromGame }) {
   const { t } = useTranslation('games');
   const { data, isLoading, error } = useIGDBDlc(igdbId, open);
   if (isLoading) {
@@ -157,7 +155,7 @@ function IGDBDlcList({
   return (
     <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto">
       {data.map((dlc) => (
-        <IGDBDlcItem key={dlc.igdb_id} dlc={dlc} parentUserGameId={parentUserGameId} />
+        <IGDBDlcItem key={dlc.igdb_id} dlc={dlc} from={from} />
       ))}
     </ul>
   );
@@ -192,7 +190,7 @@ export function AddDlcButton({
             <DialogTitle>{t('dlc.addDlc')}</DialogTitle>
             <DialogDescription>{t('dlc.dialogDescription', { title })}</DialogDescription>
           </DialogHeader>
-          <IGDBDlcList igdbId={igdbId} open={open} parentUserGameId={parentUserGameId} />
+          <IGDBDlcList igdbId={igdbId} open={open} from={{ userGameId: parentUserGameId, title }} />
         </DialogContent>
       </Dialog>
     </>
@@ -202,14 +200,17 @@ export function AddDlcButton({
 /**
  * "DLC of <game>": the link from a DLC's page to its parent game, its page
  * when the parent is in the library, else adding it. Without canAdd (no IGDB)
- * a parent not in the library is named without a link.
+ * a parent not in the library is named without a link. from is the DLC whose
+ * page this is, which the parent's back button returns to.
  */
 export function ParentGameLink({
   parent,
   canAdd,
+  from,
 }: {
   parent: NonNullable<GameDlcInfo['parent']>;
   canAdd: boolean;
+  from: FromGame;
 }) {
   const { t } = useTranslation('games');
   const title = parent.title ?? t('dlc.baseGame');
@@ -217,7 +218,12 @@ export function ParentGameLink({
   let name: React.ReactNode = <span className="font-medium">{title}</span>;
   if (parent.library) {
     name = (
-      <Link to="/games/$id" params={{ id: parent.library.user_game_id }} className={className}>
+      <Link
+        to="/games/$id"
+        params={{ id: parent.library.user_game_id }}
+        onClick={() => setReturnToGame(from.userGameId, from.title)}
+        className={className}
+      >
         {title}
       </Link>
     );

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import { render, screen, within } from '@/test/test-utils';
 import { AddDlcButton, GameDlcSection, ParentGameLink } from './game-dlc-section';
+import { getGameReturn } from '@/lib/game-return';
 import { PlayStatus } from '@/types';
 import type { GameDlcInfo, UserGameId } from '@/types';
 
@@ -37,6 +38,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 const ugId = (id: string) => id as UserGameId;
+const nfb = { userGameId: 'ug-nfb', title: 'Not for Broadcast' };
+const spooky = { userGameId: 'ug-spooky', title: 'Live & Spooky' };
 
 const info: GameDlcInfo = {
   parent: null,
@@ -71,7 +74,7 @@ const info: GameDlcInfo = {
 
 describe('GameDlcSection', () => {
   it('links a DLC in the library to its page and shows its play status', () => {
-    render(<GameDlcSection info={info} />);
+    render(<GameDlcSection info={info} from={nfb} />);
     const card = screen.getByRole('listitem', { name: /Live & Spooky/ });
     expect(within(card).getByRole('link', { name: /Live & Spooky/ })).toHaveAttribute(
       'href',
@@ -80,8 +83,19 @@ describe('GameDlcSection', () => {
     expect(within(card).getByText('In Progress')).toBeInTheDocument();
   });
 
+  it('leaves a way back to the game when a DLC is opened', async () => {
+    sessionStorage.clear();
+    render(<GameDlcSection info={info} from={nfb} />);
+    await userEvent.click(screen.getByRole('link', { name: /Live & Spooky/ }));
+    expect(getGameReturn('ug-spooky')).toMatchObject({
+      to: '/games/$id',
+      params: { id: 'ug-nfb' },
+      title: 'Not for Broadcast',
+    });
+  });
+
   it('shows a wishlisted DLC as wishlisted, not by its play status', () => {
-    render(<GameDlcSection info={info} />);
+    render(<GameDlcSection info={info} from={nfb} />);
     const card = screen.getByRole('listitem', { name: /Bits of Your Life/ });
     expect(within(card).getByText(/wishlist/i)).toBeInTheDocument();
     expect(within(card).queryByText('Not Started')).not.toBeInTheDocument();
@@ -89,7 +103,7 @@ describe('GameDlcSection', () => {
 
   it('renders nothing when the user added no DLC', () => {
     const { container } = render(
-      <GameDlcSection info={{ parent: null, dlc: [], igdb_configured: true }} />,
+      <GameDlcSection info={{ parent: null, dlc: [], igdb_configured: true }} from={nfb} />,
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -171,6 +185,7 @@ describe('ParentGameLink', () => {
           },
         }}
         canAdd={false}
+        from={spooky}
       />,
     );
     expect(screen.getByRole('link', { name: /Not for Broadcast/ })).toHaveAttribute(
@@ -179,9 +194,37 @@ describe('ParentGameLink', () => {
     );
   });
 
+  it('leaves a way back to the DLC when its game is opened', async () => {
+    sessionStorage.clear();
+    render(
+      <ParentGameLink
+        parent={{
+          igdb_id: 122133,
+          title: 'Not for Broadcast',
+          library: {
+            user_game_id: ugId('ug-nfb'),
+            play_status: PlayStatus.COMPLETED,
+            is_wishlisted: false,
+          },
+        }}
+        canAdd={false}
+        from={spooky}
+      />,
+    );
+    await userEvent.click(screen.getByRole('link', { name: /Not for Broadcast/ }));
+    expect(getGameReturn('ug-nfb')).toMatchObject({
+      params: { id: 'ug-spooky' },
+      title: 'Live & Spooky',
+    });
+  });
+
   it('links a parent not in the library to adding it', () => {
     render(
-      <ParentGameLink parent={{ igdb_id: 122133, title: null, library: null }} canAdd={true} />,
+      <ParentGameLink
+        parent={{ igdb_id: 122133, title: null, library: null }}
+        canAdd={true}
+        from={spooky}
+      />,
     );
     expect(screen.getByRole('link')).toHaveAttribute('href', '/games/add/confirm?igdb_id=122133');
   });
@@ -191,6 +234,7 @@ describe('ParentGameLink', () => {
       <ParentGameLink
         parent={{ igdb_id: 122133, title: 'Not for Broadcast', library: null }}
         canAdd={false}
+        from={spooky}
       />,
     );
     expect(screen.getByText('Not for Broadcast')).toBeInTheDocument();

@@ -210,11 +210,11 @@ export function GameDetailPage() {
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
 
-  const backLabel = useGameReturnBackText();
+  const backLabel = useGameReturnBackText(gameId);
 
   const handleDelete = async () => {
     await deleteGame.mutateAsync(gameId);
-    navigateToGameReturn(navigate);
+    navigateToGameReturn(navigate, gameId);
   };
 
   if (isLoading) {
@@ -228,7 +228,7 @@ export function GameDetailPage() {
           <h1 className="mt-4 text-heading-lg">{t('notFound.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('notFound.body')}</p>
           <div className="mt-6">
-            <Button onClick={() => navigateToGameReturn(navigate)}>
+            <Button onClick={() => navigateToGameReturn(navigate, gameId)}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               {backLabel}
             </Button>
@@ -564,7 +564,7 @@ export function GameDetailPage() {
           variant="ghost"
           size="sm"
           aria-label={backLabel}
-          onClick={() => navigateToGameReturn(navigate)}
+          onClick={() => navigateToGameReturn(navigate, gameId)}
         >
           <ArrowLeft className="h-4 w-4" />
           {backLabel}
@@ -630,7 +630,11 @@ export function GameDetailPage() {
                   <p className="mt-1 text-sm text-foreground/85">{game.game.developer}</p>
                 )}
                 {dlcInfo?.parent && (
-                  <ParentGameLink parent={dlcInfo.parent} canAdd={dlcInfo.igdb_configured} />
+                  <ParentGameLink
+                    parent={dlcInfo.parent}
+                    canAdd={dlcInfo.igdb_configured}
+                    from={{ userGameId: game.id, title: game.game.title }}
+                  />
                 )}
               </div>
 
@@ -738,7 +742,9 @@ export function GameDetailPage() {
           {aboutPanel}
         </div>
       </div>
-      {dlcInfo && <GameDlcSection info={dlcInfo} />}
+      {dlcInfo && (
+        <GameDlcSection info={dlcInfo} from={{ userGameId: game.id, title: game.game.title }} />
+      )}
     </div>
   );
 }

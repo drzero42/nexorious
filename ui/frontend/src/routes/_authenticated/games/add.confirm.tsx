@@ -35,7 +35,7 @@ import { useAllPlatforms } from '@/hooks/use-platforms';
 import type { IGDBGameCandidate } from '@/types';
 import type { Platform } from '@/types/platform';
 import { OwnershipStatus, toGameId } from '@/types';
-import { setGameReturn } from '@/lib/game-return';
+import { setGameReturn, setReturnToGame } from '@/lib/game-return';
 import { copiesFromParent } from '@/lib/parent-copies';
 import { SELECTED_GAME_STORAGE_KEY } from './add';
 import { errorText } from '@/api/error-text';
@@ -609,9 +609,10 @@ function GameConfirmPage() {
         toast.success(t('confirm.addedToLibrary', { title: resolvedGame.title }));
 
         // Navigate to the newly created user game. Reset the back-referrer to
-        // the games list so a stale prior referrer doesn't leak into the new
-        // game's detail page.
-        setGameReturn({ to: '/games', label: 'games' });
+        // the games list, or for a DLC to its game, so a stale prior referrer
+        // doesn't leak into the new game's detail page.
+        if (parentGame) setReturnToGame(parentGame.id, parentGame.game.title);
+        else setGameReturn({ to: '/games', label: 'games' });
         navigate({ to: '/games/$id', params: { id: userGame.id } });
       }
     } catch (error) {
