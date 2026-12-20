@@ -20,6 +20,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 vi.mock('@/hooks', () => ({
   useUserGame: vi.fn(),
+  useUserGameDlc: vi.fn(() => ({ data: undefined })),
   useDeleteUserGame: vi.fn(),
   useSettings: vi.fn(),
   useMoveToLibrary: vi.fn(),

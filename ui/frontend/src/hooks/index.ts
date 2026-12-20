@@ -17,6 +17,7 @@ export {
   useUpdatePlatformAssociation,
   useRemovePlatformFromUserGame,
   useMoveToLibrary,
+  useUserGameDlc,
 } from './use-games';
 
 // Platform hooks

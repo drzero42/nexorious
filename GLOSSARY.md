@@ -8,6 +8,10 @@ A self-hosted tracker for a personal video-game collection: the games a user own
 One video game, whatever platforms, storefronts and editions the user has it on. It is counted and listed once.
 _Avoid_: game for a platform release, an edition, or a storefront's copy of a game (an External game)
 
+**DLC**:
+A Game that adds to another Game, its parent game: one IGDB types as DLC, Expansion or Episode, linked to the parent game. A DLC is its own entry in the library, with its own play status. Cosmetic packs, ports, mods and seasons are not DLC, even when IGDB links them to a game.
+_Avoid_: add-on for a cosmetic pack; DLC for a port or a mod
+
 ## Background work
 
 **Job**:

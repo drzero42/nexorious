@@ -184,3 +184,39 @@ func deref(s *string) string {
 	}
 	return *s
 }
+
+// A refresh (Write) links a DLC already in a library to its parent game (#2017).
+func TestWrite_StoresGameTypeAndParent(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	if err := EnsureStub(ctx, testDB, 235574, "Live & Spooky"); err != nil {
+		t.Fatal(err)
+	}
+	md := &igdb.GameMetadata{IgdbID: 235574, Title: "Not For Broadcast: Live & Spooky", GameType: ptr(int16(1)), ParentGameID: ptr(122133)}
+	if _, err := Write(ctx, testDB, 235574, Fetched{Metadata: md}); err != nil {
+		t.Fatal(err)
+	}
+	g := loadGame(t, 235574)
+	if g.IgdbGameType == nil || *g.IgdbGameType != 1 {
+		t.Errorf("game type = %v, want 1", g.IgdbGameType)
+	}
+	if g.IgdbParentGameID == nil || *g.IgdbParentGameID != 122133 {
+		t.Errorf("parent = %v, want 122133", g.IgdbParentGameID)
+	}
+}
+
+func TestInsert_StoresGameTypeWithoutParent(t *testing.T) {
+	truncateAllTables(t)
+	md := witcher()
+	md.GameType = ptr(int16(0))
+	if _, err := Insert(context.Background(), testDB, Fetched{Metadata: md}); err != nil {
+		t.Fatal(err)
+	}
+	g := loadGame(t, int32(md.IgdbID))
+	if g.IgdbGameType == nil || *g.IgdbGameType != 0 {
+		t.Errorf("game type = %v, want 0", g.IgdbGameType)
+	}
+	if g.IgdbParentGameID != nil {
+		t.Errorf("parent = %v, want NULL", *g.IgdbParentGameID)
+	}
+}

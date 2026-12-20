@@ -262,6 +262,10 @@
       "unrated-after-finishing": {
         "title": "Sin valorar tras completarlo",
         "description": "Completaste este juego, pero nunca le diste una valoración."
+      },
+      "unfinished-dlc": {
+        "title": "DLC sin terminar",
+        "description": "Completaste este juego, pero un DLC suyo de tu biblioteca aún no está terminado."
       }
     },
     "detail": {

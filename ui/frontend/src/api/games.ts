@@ -7,6 +7,8 @@ import type {
   OwnershipStatus,
   UserGamePlatform,
   IGDBGameCandidate,
+  GameKind,
+  GameDlcInfo,
 } from '@/types';
 
 // ============================================================================
@@ -51,6 +53,8 @@ export interface GetUserGamesParams {
   inPool?: string[];
   /** Games in none of the user's pools; ORs with inPool. */
   noPool?: boolean;
+  /** Only games or only DLC; absent shows both. */
+  kind?: GameKind;
   search?: string;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
@@ -167,6 +171,7 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'tag', params.tags);
   appendParam(searchParams, 'in_pool', params.inPool);
   if (params.noPool) appendParam(searchParams, 'no_pool', true);
+  appendParam(searchParams, 'kind', params.kind);
   appendParam(searchParams, 'q', params.search);
   appendParam(searchParams, 'sort_by', params.sortBy);
   appendParam(searchParams, 'sort_order', params.sortOrder);
@@ -210,6 +215,13 @@ export async function getUserGames(params?: GetUserGamesParams): Promise<UserGam
  */
 export async function getUserGame(id: string): Promise<UserGame> {
   return api.get<UserGame>(`/user-games/${id}`);
+}
+
+/**
+ * Get the DLC of a user game's game and, for a DLC, its parent game.
+ */
+export async function getUserGameDlc(id: string): Promise<GameDlcInfo> {
+  return api.get<GameDlcInfo>(`/user-games/${id}/dlc`);
 }
 
 /**

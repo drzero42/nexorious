@@ -29,6 +29,7 @@ export interface LibraryTitleFilters {
   status?: string[];
   ownershipStatus?: string;
   isLoved?: boolean;
+  kind?: 'game' | 'dlc';
   platforms?: string[];
   storefronts?: string[];
   genres?: string[];
@@ -86,6 +87,8 @@ export function buildLibraryTitle(
   }
   if (filters.isLoved === true) labels.push(t('library.title.loved'));
   else if (filters.isLoved === false) labels.push(t('library.title.notLoved'));
+  if (filters.kind === 'game') labels.push(t('library.title.gamesOnly'));
+  else if (filters.kind === 'dlc') labels.push(t('library.title.dlcOnly'));
   for (const p of filters.platforms ?? []) labels.push(lookups.platformLabels?.[p] ?? humanize(p));
   for (const sf of filters.storefronts ?? [])
     labels.push(lookups.storefrontLabels?.[sf] ?? humanize(sf));

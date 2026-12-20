@@ -17,7 +17,7 @@ import {
   useFilterOptions,
   usePools,
 } from '@/hooks';
-import { OwnershipStatus } from '@/types';
+import { OwnershipStatus, type GameKind } from '@/types';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
@@ -41,6 +41,7 @@ export interface GameFiltersProps {
     status?: string[]; // Multi-select play statuses (OR-within-facet)
     ownershipStatus?: OwnershipStatus; // Filter by ownership status (matches if ANY platform has this status)
     isLoved?: boolean; // Filter by whether the game is marked as loved
+    kind?: GameKind; // Only games or only DLC; absent shows both
     platforms?: string[]; // New: multi-select
     storefronts?: string[]; // New
     genres?: string[]; // New
@@ -131,6 +132,7 @@ export function GameFilters({
       status: [],
       ownershipStatus: undefined,
       isLoved: undefined,
+      kind: undefined,
       platforms: [],
       storefronts: [],
       genres: [],
@@ -185,6 +187,13 @@ export function GameFilters({
       key: 'isLoved',
       label: filters.isLoved ? t('filters.lovedOnly') : t('filters.notLoved'),
       remove: () => onFiltersChange({ ...filters, isLoved: undefined }),
+    });
+  }
+  if (filters.kind) {
+    chips.push({
+      key: 'kind',
+      label: filters.kind === 'dlc' ? t('filters.dlcOnly') : t('filters.gamesOnly'),
+      remove: () => onFiltersChange({ ...filters, kind: undefined }),
     });
   }
   multiFacet('platforms', platformOptions);
@@ -277,6 +286,24 @@ export function GameFilters({
                   <SelectItem value="all">{t('filters.allGames')}</SelectItem>
                   <SelectItem value="true">{t('filters.lovedOnly')}</SelectItem>
                   <SelectItem value="false">{t('filters.notLoved')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select
+                value={filters.kind ?? 'all'}
+                onValueChange={(value) =>
+                  onFiltersChange({
+                    ...filters,
+                    kind: value === 'all' ? undefined : (value as GameKind),
+                  })
+                }
+              >
+                <SelectTrigger aria-label={t('filters.kindPlaceholder')}>
+                  <SelectValue placeholder={t('filters.kindPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('filters.gamesAndDlc')}</SelectItem>
+                  <SelectItem value="game">{t('filters.gamesOnly')}</SelectItem>
+                  <SelectItem value="dlc">{t('filters.dlcOnly')}</SelectItem>
                 </SelectContent>
               </Select>
               <MultiSelectFilter

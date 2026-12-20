@@ -3,7 +3,7 @@ import * as React from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useUserGame, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
+import { useUserGame, useUserGameDlc, useDeleteUserGame, useMoveToLibrary } from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
@@ -42,6 +42,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
+import { GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
 import { StarRating } from '@/components/ui/star-rating';
 import { StorefrontLabel } from '@/components/storefront-link';
 import { PlatformIcon } from '@/components/ui/platform-icon';
@@ -202,6 +203,9 @@ export function GameDetailPage() {
   const [showPoolDialog, setShowPoolDialog] = React.useState(false);
 
   const { data: game, isLoading, error } = useUserGame(gameId);
+  // The DLC section and the parent link come with this query, apart from the
+  // page: without it (no IGDB, or it fails) the page still renders.
+  const { data: dlcInfo } = useUserGameDlc(gameId);
   const deleteGame = useDeleteUserGame();
   const { data: settings } = useSettings();
   const { formatDate } = useDateFormat();
@@ -625,6 +629,7 @@ export function GameDetailPage() {
                 {game.game.developer && (
                   <p className="mt-1 text-sm text-foreground/85">{game.game.developer}</p>
                 )}
+                {dlcInfo?.parent && <ParentGameLink parent={dlcInfo.parent} />}
               </div>
 
               {/* Quick stats */}
@@ -724,6 +729,7 @@ export function GameDetailPage() {
           {aboutPanel}
         </div>
       </div>
+      {dlcInfo && <GameDlcSection info={dlcInfo} />}
     </div>
   );
 }

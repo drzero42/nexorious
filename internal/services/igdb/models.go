@@ -22,6 +22,12 @@ type GameMetadata struct {
 	GameModes                  *string
 	Themes                     *string
 	PlayerPerspectives         *string
+	// GameType is IGDB's game type (0 Main Game, 1 DLC, 2 Expansion, ...),
+	// nil when IGDB gives none.
+	GameType *int16
+	// ParentGameID is the IGDB id of the game a DLC, expansion, port or mod
+	// belongs to, nil when it has none.
+	ParentGameID *int
 }
 
 // twitchTokenResponse matches the JSON response from Twitch OAuth.
@@ -47,6 +53,8 @@ type igdbGameResponse struct {
 	GameModes          []igdbNamedItem `json:"game_modes"`
 	Themes             []igdbNamedItem `json:"themes"`
 	PlayerPerspectives []igdbNamedItem `json:"player_perspectives"`
+	GameType           *int16          `json:"game_type"`
+	ParentGame         *int            `json:"parent_game"`
 }
 
 type igdbCover struct {

@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/externalgame"
+	"github.com/drzero42/nexorious/internal/gamedlc"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -457,4 +458,19 @@ func metadataToCandidate(md igdb.GameMetadata) IGDBGameCandidate {
 		HowlongtobeatExtra:         md.HowlongtobeatExtra,
 		HowlongtobeatCompletionist: md.HowlongtobeatCompletionist,
 	}
+}
+
+// HandleGetUserGameDLC handles GET /api/user-games/:id/dlc: the DLC of the
+// user game's game and, for a DLC, its parent game (internal/gamedlc).
+// Without IGDB the DLC is the user's library entries linked to the game.
+func (h *GamesHandler) HandleGetUserGameDLC(c *echo.Context) error {
+	ctx := c.Request().Context()
+	related, err := gamedlc.ForUserGame(ctx, h.db, h.igdb, auth.UserIDFromContext(c), c.Param("id"))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apierror.New(apierror.UserGameNotFound)
+		}
+		return dbError(ctx, "get user game DLC", err)
+	}
+	return c.JSON(http.StatusOK, related)
 }

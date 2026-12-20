@@ -359,8 +359,8 @@ func TestDetectUnratedAfterFinishing(t *testing.T) {
 }
 
 func TestRegistryComplete(t *testing.T) {
-	if len(Registry()) != 9 {
-		t.Fatalf("expected 9 checks, got %d", len(Registry()))
+	if len(Registry()) != 10 {
+		t.Fatalf("expected 10 checks, got %d", len(Registry()))
 	}
 	seen := map[string]bool{}
 	for _, c := range Registry() {

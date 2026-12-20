@@ -27,7 +27,7 @@ import {
   type GameFiltersValue,
 } from '@/components/games';
 import { toast } from 'sonner';
-import type { OwnershipStatus, SelectionMode } from '@/types';
+import type { GameKind, OwnershipStatus, SelectionMode } from '@/types';
 
 /** The Pools facet's values as the API's in_pool ids and no_pool flag. */
 function poolFacet(pools: string[]): { inPool?: string[]; noPool?: boolean } {
@@ -73,11 +73,15 @@ function GamesPageContent() {
       ownershipParam && ownershipParam !== 'null' ? (ownershipParam as OwnershipStatus) : undefined;
     const lovedParam = getOne('loved');
     const isLoved = lovedParam === 'true' ? true : lovedParam === 'false' ? false : undefined;
+    const kindParam = getOne('kind');
+    const kind: GameKind | undefined =
+      kindParam === 'game' || kindParam === 'dlc' ? kindParam : undefined;
     return {
       search: (s['q'] as string) ?? '',
       status,
       ownershipStatus,
       isLoved,
+      kind,
       platforms: getAll('platform'),
       storefronts: getAll('storefront'),
       genres: getAll('genre'),
@@ -152,6 +156,7 @@ function GamesPageContent() {
       status: filters.status.length > 0 ? filters.status : LIBRARY_DEFAULT_STATUSES,
       ownershipStatus: filters.ownershipStatus,
       isLoved: filters.isLoved,
+      kind: filters.kind,
       platform: filters.platforms.length > 0 ? filters.platforms : undefined,
       storefront: filters.storefronts.length > 0 ? filters.storefronts : undefined,
       genre: filters.genres.length > 0 ? filters.genres : undefined,
@@ -209,6 +214,7 @@ function GamesPageContent() {
         status: newFilters.status,
         ownership: newFilters.ownershipStatus,
         loved: newFilters.isLoved === undefined ? undefined : String(newFilters.isLoved),
+        kind: newFilters.kind,
         platform: newFilters.platforms,
         storefront: newFilters.storefronts,
         genre: newFilters.genres,

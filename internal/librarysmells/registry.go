@@ -80,6 +80,7 @@ func Registry() []Check {
 		playedButNotStartedCheck,
 		inProgressUntouchedCheck,
 		unratedAfterBeatingCheck,
+		unfinishedDLCCheck,
 	}
 }
 

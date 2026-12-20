@@ -5,6 +5,7 @@ import { PlayStatus, OwnershipStatus, type GameId } from '@/types';
 import {
   getUserGames,
   getUserGame,
+  getUserGameDlc,
   getUserGameIds,
   createUserGame,
   updateUserGame,
@@ -225,6 +226,18 @@ describe('games.ts', () => {
       await getUserGames({ inPool: ['pool-1', 'pool-2'], noPool: true });
     });
 
+    it('sends the games vs. DLC facet as kind', async () => {
+      server.use(
+        http.get(`${API_URL}/user-games`, ({ request }) => {
+          const url = new URL(request.url);
+          expect(url.searchParams.get('kind')).toBe('dlc');
+          return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 20, pages: 0 });
+        }),
+      );
+
+      await getUserGames({ kind: 'dlc' });
+    });
+
     it('handles single platform as string', async () => {
       server.use(
         http.get(`${API_URL}/user-games`, ({ request }) => {
@@ -301,6 +314,22 @@ describe('games.ts', () => {
         search: 'zelda',
       });
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('getUserGameDlc', () => {
+    it("fetches a user game's DLC and parent", async () => {
+      server.use(
+        http.get(`${API_URL}/user-games/ug-1/dlc`, () =>
+          HttpResponse.json({ parent: null, dlc: [], igdb_listed: true }),
+        ),
+      );
+
+      await expect(getUserGameDlc('ug-1')).resolves.toEqual({
+        parent: null,
+        dlc: [],
+        igdb_listed: true,
+      });
     });
   });
 

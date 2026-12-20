@@ -70,8 +70,42 @@ export interface Game {
   game_modes?: string;
   themes?: string;
   player_perspectives?: string;
+  /** IGDB's game type (0 Main Game, 1 DLC, 2 Expansion, 6 Episode, ...). */
+  igdb_game_type?: number | null;
+  /** The IGDB id of the game a DLC belongs to. */
+  igdb_parent_game_id?: number | null;
   created_at: string;
   updated_at: string;
+}
+
+/** The library's games vs. DLC facet; absent shows both. */
+export type GameKind = 'game' | 'dlc';
+
+/** The user's library entry for a related game (a DLC or its parent). */
+interface DlcLibraryEntry {
+  user_game_id: UserGameId;
+  play_status: PlayStatus;
+  is_wishlisted: boolean;
+}
+
+/** One DLC of a game, with the user's library entry when there is one. */
+export interface GameDlc {
+  igdb_id: number;
+  title: string;
+  cover_art_url: string | null;
+  release_date: string | null;
+  game_type: number | null;
+  library: DlcLibraryEntry | null;
+}
+
+/**
+ * A game's DLC and, for a DLC, its parent game. When igdb_listed is false,
+ * dlc holds only the DLC in the user's library (no IGDB).
+ */
+export interface GameDlcInfo {
+  parent: { igdb_id: number; title: string | null; library: DlcLibraryEntry | null } | null;
+  dlc: GameDlc[];
+  igdb_listed: boolean;
 }
 
 export interface UserGamePlatform {

@@ -259,3 +259,48 @@ func detectUnratedAfterBeating(ctx context.Context, db *bun.DB, userID string) (
 	).Scan(ctx, &items)
 	return items, err
 }
+
+// unfinishedDLCStatuses are the play statuses of a DLC the user has not
+// finished and has not decided against: Dropped and Not Interested are
+// decisions, never flagged.
+var unfinishedDLCStatuses = []string{
+	string(enum.PlayStatusNotStarted),
+	string(enum.PlayStatusInProgress),
+	string(enum.PlayStatusShelved),
+	string(enum.PlayStatusReplay),
+}
+
+var unfinishedDLCCheck = Check{
+	ID:          "unfinished-dlc",
+	Title:       "Unfinished DLC",
+	Description: "You beat this game, but DLC of it in your library isn't finished yet.",
+	Tier:        TierSmell,
+	Detect:      detectUnfinishedDLC,
+}
+
+// detectUnfinishedDLC flags a Beaten game (Completed, Mastered, Dominated)
+// with DLC (enum.DLCGameTypes) in the user's library, not the wishlist, whose
+// play status is unfinished (#2017). DLC not in the library is never flagged.
+// The detail names each unfinished DLC by title.
+func detectUnfinishedDLC(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
+	var items []FlaggedItem
+	err := db.NewRaw(
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		        string_agg(d.title, ', ' ORDER BY d.title) AS detail
+		 FROM user_games ug
+		 JOIN games g ON g.id = ug.game_id
+		 JOIN games d ON d.igdb_parent_game_id = g.id AND d.igdb_game_type IN (?)
+		 JOIN user_games dug ON dug.game_id = d.id AND dug.user_id = ug.user_id
+		 WHERE ug.user_id = ?
+		   AND ug.play_status IN (?)
+		   AND dug.is_wishlisted = false
+		   AND dug.play_status IN (?)
+		   AND NOT EXISTS (SELECT 1 FROM smell_ignores si
+		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
+		 GROUP BY ug.id, ug.game_id, g.title, g.cover_art_url
+		 ORDER BY g.title`,
+		bun.List(enum.DLCGameTypes), userID, bun.List(enum.BeatenPlayStatusStrings()),
+		bun.List(unfinishedDLCStatuses), "unfinished-dlc",
+	).Scan(ctx, &items)
+	return items, err
+}

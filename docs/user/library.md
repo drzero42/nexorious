@@ -34,6 +34,12 @@ Press **Edit** to change your own details:
 
 Total hours played is shown as the sum across all your copies, so you don't add it up yourself.
 
+### DLC and expansions
+
+A game's DLC, expansions and episodes are games of their own on IGDB, so you add one like any game, and it gets its own play status, copies, tags and notes. A game's page lists its DLC as cards under **DLC & expansions**: one you have shows its play status and opens its page, and one you don't have yet has an **Add** button. Cosmetic packs, ports and mods aren't listed. A DLC's page links back to the game it belongs to.
+
+Without IGDB, the section lists only the DLC you've already added.
+
 To remove a game entirely, use the **Remove** button on its page.
 
 ## Tracking your progress
@@ -61,6 +67,8 @@ The **Library** page is built for digging through a large collection. At the top
 
 You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, tags, and [pools](planning.md#seeing-pools-from-the-library). Combine as many as you like; a clear-filters control resets them. Large collections are paged, and you can choose how many games to show at once.
 
+DLC shows in the library next to the games. The games and DLC filter shows only games or only DLC.
+
 Games marked *Not Interested* are hidden until you pick that status in the play status filter; pick it alone to see only those games, or alongside other statuses to see them together.
 
 Selecting several games at once lets you act on them together — change their play status or remove them in bulk — which saves a lot of clicking when tidying up.
@@ -85,6 +93,7 @@ The checks come in two tiers:
 | Played but "not started" | Smell | A game marked **Not Started** that has playtime | Sets it to **In Progress** |
 | In progress but never touched | Smell | A game marked **In Progress** with no playtime | Sets it to **Not Started** |
 | Unrated after beating | Smell | A game you beat (**Completed**, **Mastered** or **Dominated**) that has no rating | — |
+| Unfinished DLC | Smell | A game you beat with DLC in your library that you haven't finished (**Not Started**, **In Progress**, **Shelved** or **Replay**). DLC you **Dropped** or are **Not Interested** in, DLC on your wishlist and DLC you haven't added never count | — |
 
 Open a check to see the games it flags. For a check with an auto-fix, **Apply** fixes one game, and **Apply to all** fixes every game the check flags. A check without one leaves the fix to you: open the game and edit it.
 

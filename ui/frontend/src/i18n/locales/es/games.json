@@ -6,6 +6,8 @@
       "withLead": "{{lead}} — Biblioteca | Nexorious",
       "loved": "Favoritos",
       "notLoved": "No favoritos",
+      "gamesOnly": "Solo juegos",
+      "dlcOnly": "Solo DLC",
       "more_one": "{{list}}, +{{count}} más",
       "more_many": "{{list}}, +{{count}} más",
       "more_other": "{{list}}, +{{count}} más",
@@ -102,6 +104,10 @@
     "allGames": "Todos los juegos",
     "lovedOnly": "Solo favoritos",
     "notLoved": "No favoritos",
+    "kindPlaceholder": "Juegos y DLC",
+    "gamesAndDlc": "Juegos y DLC",
+    "gamesOnly": "Solo juegos",
+    "dlcOnly": "Solo DLC",
     "platforms": "Plataformas",
     "storefronts": "Tiendas",
     "genres": "Géneros",
@@ -313,5 +319,13 @@
     "otherPlatforms_other": "Otras plataformas ({{count}})"
   },
   "platformSlashStorefront": "{{platform}} / {{storefront}}",
-  "platformParenStorefront": "{{platform}} ({{storefront}})"
+  "platformParenStorefront": "{{platform}} ({{storefront}})",
+  "dlc": {
+    "heading": "DLC y expansiones",
+    "add": "Añadir",
+    "addName": "Añadir {{title}}",
+    "libraryOnly": "Los datos de juegos no están disponibles, así que solo se muestran los DLC de tu biblioteca.",
+    "dlcOf": "DLC de",
+    "baseGame": "su juego base"
+  }
 }

@@ -6,6 +6,8 @@
       "withLead": "{{lead}} — Library | Nexorious",
       "loved": "Loved",
       "notLoved": "Not loved",
+      "gamesOnly": "Games only",
+      "dlcOnly": "DLC only",
       "more_one": "{{list}}, +{{count}} more",
       "more_other": "{{list}}, +{{count}} more",
       "sortedBy": "by {{field}}"
@@ -93,6 +95,10 @@
     "allGames": "All games",
     "lovedOnly": "Loved only",
     "notLoved": "Not loved",
+    "kindPlaceholder": "Games and DLC",
+    "gamesAndDlc": "Games and DLC",
+    "gamesOnly": "Games only",
+    "dlcOnly": "DLC only",
     "platforms": "Platforms",
     "storefronts": "Storefronts",
     "genres": "Genres",
@@ -296,5 +302,13 @@
     "otherPlatforms_other": "Other platforms ({{count}})"
   },
   "platformSlashStorefront": "{{platform}} / {{storefront}}",
-  "platformParenStorefront": "{{platform}} ({{storefront}})"
+  "platformParenStorefront": "{{platform}} ({{storefront}})",
+  "dlc": {
+    "heading": "DLC & expansions",
+    "add": "Add",
+    "addName": "Add {{title}}",
+    "libraryOnly": "Game data is unavailable, so only the DLC in your library is shown.",
+    "dlcOf": "DLC of",
+    "baseGame": "its base game"
+  }
 }
