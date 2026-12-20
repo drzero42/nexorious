@@ -8,6 +8,7 @@
       "notLoved": "Not loved",
       "gamesAndDlc": "Games and DLC",
       "dlcOnly": "DLC only",
+      "onePerGame": "Each game once",
       "more_one": "{{list}}, +{{count}} more",
       "more_other": "{{list}}, +{{count}} more",
       "sortedBy": "by {{field}}"
@@ -23,6 +24,8 @@
     "wishlisted": "Wishlisted",
     "dlc": "DLC",
     "expansion": "Expansion",
+    "versionsOwned_one": "You own {{count}} version of this game",
+    "versionsOwned_other": "You own {{count}} versions of this game",
     "select": "Select {{title}}",
     "favouriteName": "{{title}}, favourite",
     "notRated": "Not rated",
@@ -101,6 +104,9 @@
     "gamesAndDlc": "Games and DLC",
     "gamesOnly": "Games only",
     "dlcOnly": "DLC only",
+    "onePerGame": "Show each game once",
+    "onePerGameChip": "Each game once",
+    "onePerGameHint": "A game you own in several versions, such as an original and its Game of the Year edition, shows as one entry.",
     "platforms": "Platforms",
     "storefronts": "Storefronts",
     "genres": "Genres",
@@ -307,6 +313,12 @@
   },
   "platformSlashStorefront": "{{platform}} / {{storefront}}",
   "platformParenStorefront": "{{platform}} ({{storefront}})",
+  "versions": {
+    "otherVersions": "Other versions you own",
+    "remakes": "Remakes & remasters",
+    "remakeOf": "Remake of",
+    "remasterOf": "Remaster of"
+  },
   "dlc": {
     "heading": "DLC & expansions",
     "addDlc": "Add DLC",

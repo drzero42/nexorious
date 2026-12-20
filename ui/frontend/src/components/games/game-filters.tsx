@@ -1,6 +1,8 @@
 import { useStatusLabels } from '@/hooks/use-status-labels';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -42,6 +44,7 @@ export interface GameFiltersProps {
     ownershipStatus?: OwnershipStatus; // Filter by ownership status (matches if ANY platform has this status)
     isLoved?: boolean; // Filter by whether the game is marked as loved
     kind?: LibraryKind; // Only DLC, or games and DLC; absent shows only games
+    onePerGame?: boolean; // One entry per game, by one of its versions (#2018)
     platforms?: string[]; // New: multi-select
     storefronts?: string[]; // New
     genres?: string[]; // New
@@ -133,6 +136,7 @@ export function GameFilters({
       ownershipStatus: undefined,
       isLoved: undefined,
       kind: undefined,
+      onePerGame: undefined,
       platforms: [],
       storefronts: [],
       genres: [],
@@ -194,6 +198,13 @@ export function GameFilters({
       key: 'kind',
       label: filters.kind === 'dlc' ? t('filters.dlcOnly') : t('filters.gamesAndDlc'),
       remove: () => onFiltersChange({ ...filters, kind: undefined }),
+    });
+  }
+  if (filters.onePerGame) {
+    chips.push({
+      key: 'onePerGame',
+      label: t('filters.onePerGameChip'),
+      remove: () => onFiltersChange({ ...filters, onePerGame: undefined }),
     });
   }
   multiFacet('platforms', platformOptions);
@@ -306,6 +317,22 @@ export function GameFilters({
                   <SelectItem value="all">{t('filters.gamesAndDlc')}</SelectItem>
                 </SelectContent>
               </Select>
+              <div className="flex items-start gap-3">
+                <Switch
+                  id="filter-one-per-game"
+                  checked={filters.onePerGame ?? false}
+                  onCheckedChange={(checked) =>
+                    onFiltersChange({ ...filters, onePerGame: checked || undefined })
+                  }
+                  aria-describedby="filter-one-per-game-hint"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="filter-one-per-game">{t('filters.onePerGame')}</Label>
+                  <p id="filter-one-per-game-hint" className="text-body-sm text-muted-foreground">
+                    {t('filters.onePerGameHint')}
+                  </p>
+                </div>
+              </div>
               <MultiSelectFilter
                 label={t('filters.platforms')}
                 options={platformOptions}

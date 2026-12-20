@@ -202,3 +202,22 @@ describe('GamesPage — games or DLC (#2017)', () => {
     for (const kind of requests) expect(kind).toBe(want);
   });
 });
+
+describe('GamesPage — each game once (#2018)', () => {
+  it.each([
+    ['lists every version by default', {}, null],
+    ['lists each game once when the option is on', { onePerGame: 'true' }, 'true'],
+  ])('%s', async (_name, search: Record<string, string>, want) => {
+    const requests: (string | null)[] = [];
+    server.use(
+      http.get(`${API_URL}/user-games`, ({ request }) => {
+        requests.push(new URL(request.url).searchParams.get('one_per_game'));
+        return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 25, pages: 0 });
+      }),
+    );
+    renderLibrary(search);
+
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0));
+    for (const got of requests) expect(got).toBe(want);
+  });
+});

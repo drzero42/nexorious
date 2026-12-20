@@ -119,6 +119,36 @@ export interface GameDlcInfo {
   igdb_configured: boolean;
 }
 
+/** One of the user's games in the library, as a game's page lists it (#2018). */
+export interface GameVersionEntry {
+  user_game_id: UserGameId;
+  igdb_id: number;
+  title: string;
+  cover_art_url: string | null;
+  release_date: string | null;
+  game_type: number | null;
+  play_status: PlayStatus;
+  /** The user's copies: each platform and its storefront. */
+  platforms: { platform: string; storefront: string | null }[];
+}
+
+/**
+ * What a game's page shows about its versions, read from the database: the
+ * user's other versions of the game, their remakes and remasters of it, and
+ * for a remake or remaster (game_type 8 or 9) the game it remakes: the user's
+ * versions of it, or when they have none, its title and IGDB slug.
+ */
+export interface GameVersionsInfo {
+  other_versions: GameVersionEntry[];
+  remakes: GameVersionEntry[];
+  remake_of: {
+    game_type: number;
+    versions: GameVersionEntry[];
+    title: string | null;
+    igdb_slug: string | null;
+  } | null;
+}
+
 export interface UserGamePlatform {
   id: string;
   platform?: string;
@@ -171,6 +201,11 @@ export interface UserGame {
   pool_membership?: 'queued' | 'candidate';
   /** The game's pools in pool order; present only on GET /api/user-games. */
   pools?: UserGamePool[];
+  /**
+   * How many versions of the game the user owns, set by the library list
+   * when it shows each game once (#2018).
+   */
+  versions_owned?: number;
   created_at: string;
   updated_at: string;
 }

@@ -69,6 +69,8 @@ You can filter by play status, ownership status, platform, and whether a game is
 
 The library shows only games until you change the games and DLC filter: pick **DLC only** to see your DLC, or **Games and DLC** to see both. The DLC you've added still shows on its game's page.
 
+IGDB often has a game more than once: the original and its Game of the Year edition, ports to other platforms, re-releases. Each of these versions you have is its own game in your library, with its own play status, copies and notes. Turn on **Show each game once** in the filters to list a game you own in several versions once, marked with how many versions you own. Your other filters apply first, so filtering on *Not Started* shows a game by a version you haven't started. Selecting all selects only the games listed, and your stats still count every version. A game's page lists your other versions of it. Remakes and remasters are games of their own: a game's page lists the ones you own, and a remake's page links to the game it remakes, or to that game's IGDB page when you don't own it. Games added before this was recorded are grouped after their next metadata refresh.
+
 Games marked *Not Interested* are hidden until you pick that status in the play status filter; pick it alone to see only those games, or alongside other statuses to see them together.
 
 Selecting several games at once lets you act on them together — change their play status or remove them in bulk — which saves a lot of clicking when tidying up.

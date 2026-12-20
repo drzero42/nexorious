@@ -27,7 +27,8 @@ interface FromGame {
   title: string;
 }
 
-function DlcCover({ url: raw }: { url: string | null }) {
+/** A related game's cover on a game's page, or a placeholder without one. */
+export function RelatedGameCover({ url: raw }: { url: string | null }) {
   const url = resolveImageUrl(raw);
   return (
     <div className="aspect-[3/4] w-full overflow-hidden rounded-lg bg-tile text-tile-foreground shadow-[inset_0_0_0_1px_var(--edge)]">
@@ -66,7 +67,7 @@ function DlcCard({
         onClick={() => setReturnToGame(from.userGameId, from.title)}
         className="flex min-w-0 flex-col gap-2 rounded-lg"
       >
-        <DlcCover url={dlc.cover_art_url} />
+        <RelatedGameCover url={dlc.cover_art_url} />
         <span className="line-clamp-2 text-sm font-medium break-words">{dlc.title}</span>
       </Link>
       {copies.length > 0 && <PlatformIconList platforms={copies} size="sm" showTooltips />}
@@ -115,7 +116,7 @@ function IGDBDlcItem({ dlc, from }: { dlc: IGDBGameCandidate; from: FromGame }) 
   return (
     <li aria-label={dlc.title} className="flex items-center gap-3 py-2">
       <div className="w-12 shrink-0">
-        <DlcCover url={dlc.cover_art_url ?? null} />
+        <RelatedGameCover url={dlc.cover_art_url ?? null} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium break-words">{dlc.title}</p>

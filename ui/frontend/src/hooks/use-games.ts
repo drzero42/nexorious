@@ -17,6 +17,7 @@ import type {
   GameId,
   UserGamePlatform,
   GameDlcInfo,
+  GameVersionsInfo,
 } from '@/types';
 import { markLibraryChanged } from './stale-views';
 
@@ -29,6 +30,7 @@ export const gameKeys = {
   details: () => [...gameKeys.all, 'detail'] as const,
   detail: (id: string) => [...gameKeys.details(), id] as const,
   dlc: (id: string) => [...gameKeys.all, 'dlc', id] as const,
+  versions: (id: string) => [...gameKeys.all, 'versions', id] as const,
   stats: () => [...gameKeys.all, 'stats'] as const,
   filterOptions: () => [...gameKeys.all, 'filterOptions'] as const,
   active: () => [...gameKeys.all, 'active'] as const,
@@ -59,6 +61,15 @@ export function useUserGameDlc(id: string | undefined) {
   return useQuery<GameDlcInfo, Error>({
     queryKey: gameKeys.dlc(id ?? ''),
     queryFn: () => gamesApi.getUserGameDlc(id!),
+    enabled: !!id,
+  });
+}
+
+/** What a user game's page shows about its versions, remakes and remasters. */
+export function useUserGameVersions(id: string | undefined) {
+  return useQuery<GameVersionsInfo, Error>({
+    queryKey: gameKeys.versions(id ?? ''),
+    queryFn: () => gamesApi.getUserGameVersions(id!),
     enabled: !!id,
   });
 }

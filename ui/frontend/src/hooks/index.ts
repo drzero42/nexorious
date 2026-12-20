@@ -18,6 +18,7 @@ export {
   useRemovePlatformFromUserGame,
   useMoveToLibrary,
   useUserGameDlc,
+  useUserGameVersions,
   useIGDBDlc,
 } from './use-games';
 
