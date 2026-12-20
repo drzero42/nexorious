@@ -1,6 +1,12 @@
 {
   "close": "Cerrar",
   "loading": "Cargando...",
+  "visibility": {
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "showKey": "Mostrar clave",
+    "hideKey": "Ocultar clave"
+  },
   "theme": {
     "system": "Sistema",
     "light": "Claro",

@@ -4,8 +4,6 @@
   "createUser": "Crear usuario",
   "userManagement": "Gestión de usuarios",
   "backToUsersLabel": "Volver a los usuarios",
-  "showPassword": "Mostrar contraseña",
-  "hidePassword": "Ocultar contraseña",
   "cannotDeactivateSelf": "No puedes desactivar tu propia cuenta",
   "usernameRequired": "El nombre de usuario es obligatorio",
   "createdAt": "Creado el {{date}}",

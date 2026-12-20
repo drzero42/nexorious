@@ -4,12 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
-import { ArrowLeft, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { useCreateAdminUser } from '@/hooks';
 import { errorText } from '@/api/error-text';
 import { MIN_PASSWORD_LENGTH } from '@/lib/password';
@@ -63,8 +64,6 @@ function CreateUserPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const createUser = useCreateAdminUser();
   const isLoading = createUser.isPending;
   const [error, setError] = useState<FormError | null>(null);
@@ -182,29 +181,15 @@ function CreateUserPage() {
                     <Label htmlFor="password">
                       {t('newUser.password')} <span className="text-destructive">*</span>
                     </Label>
-                    <div className="relative mt-1">
-                      <Input
+                    <div className="mt-1">
+                      <PasswordInput
                         id="password"
-                        type={showPassword ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={t('newUser.passwordPlaceholder')}
-                        className="pr-10"
                         disabled={isLoading}
                         autoComplete="new-password"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3"
-                        aria-label={showPassword ? t('hidePassword') : t('showPassword')}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4 text-muted-foreground" />
-                        ) : (
-                          <Eye className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </button>
                     </div>
 
                     {/* Password Strength Meter */}
@@ -227,35 +212,22 @@ function CreateUserPage() {
                     <Label htmlFor="confirmPassword">
                       {t('newUser.confirmPassword')} <span className="text-destructive">*</span>
                     </Label>
-                    <div className="relative mt-1">
-                      <Input
+                    <div className="mt-1">
+                      <PasswordInput
                         id="confirmPassword"
-                        type={showConfirmPassword ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder={t('newUser.confirmPasswordPlaceholder')}
-                        className={`pr-10 ${
+                        className={
                           confirmPassword
                             ? passwordsMatch
                               ? 'border-success'
                               : 'border-destructive'
-                            : ''
-                        }`}
+                            : undefined
+                        }
                         disabled={isLoading}
                         autoComplete="new-password"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3"
-                        aria-label={showConfirmPassword ? t('hidePassword') : t('showPassword')}
-                      >
-                        {showConfirmPassword ? (
-                          <EyeOff className="h-4 w-4 text-muted-foreground" />
-                        ) : (
-                          <Eye className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </button>
                     </div>
                     {confirmPassword && !passwordsMatch && (
                       <p className="mt-1 text-xs text-destructive">
