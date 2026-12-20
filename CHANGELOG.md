@@ -2,6 +2,20 @@
 
 ## 0.117.0 (2026-12-20)
 
+### Summary
+
+* **DLC is linked to its game.** A game's page lists the DLC and expansions you have, and **Add DLC** finds the rest on IGDB. The library shows only games by default; use the games and DLC filter to see DLC. A new *Unfinished DLC* health check flags a game you beat that has DLC you haven't finished.
+* **Show each game once.** A new library option puts editions, ports and re-releases of a game under one entry. A game's page lists the other versions you own and its remakes and remasters. Off by default.
+* **New Not Interested play status** for games you own but never mean to play. It counts as Finished: the game leaves every pool, isn't counted in your completion rate, and is hidden from the library unless you filter for it. Rolling back to an older release turns these games into Dropped.
+* **Replay is now Replaying** and means a replay in progress. If you used it for games you *want* to replay, move those games to a pool.
+* **Pools in the library:** game cards show which pools a game is in, and the library can filter by pool, including "Not in any pool" (also `nexctl game list --in-pool` / `--no-pool` and MCP `game_list`).
+* **Syncs no longer override Not Started:** a game moves from Not Started to In Progress only when its playtime goes up, so a status you set yourself survives the next sync.
+* Every password and secret field has a show/hide toggle, search boxes have a ✕ to clear them, and the library's **Clear all** now counts search text.
+
+### Upgrading
+
+* DLC links and version grouping show up for games already in your library after their next metadata refresh. It runs every 24 hours, or an admin can start it now with **Refresh All Game Metadata** under **Administration → Maintenance**.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
