@@ -24,6 +24,10 @@ in
     ENABLE_LSP_TOOL = 0; # Disable LSP for Claude Code
     CGO_ENABLED = 0;
     DB_ENCRYPTION_KEY = "dev-only-insecure-db-key-do-not-use-in-production";
+    # The dev instance serves plain http, and a browser keeps a Secure cookie
+    # over http only on localhost; without this a login from another device on
+    # the LAN (a phone) silently fails.
+    SESSION_COOKIE_SECURE = "false";
     # Bun's pgdriver doesn't read PGHOST/PGUSER like libpq, so the DSN names the
     # socket. The instance connects as the unprivileged app role, as production
     # does; the dev:db-role task makes it the owner of the database.
