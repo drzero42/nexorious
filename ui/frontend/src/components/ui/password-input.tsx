@@ -10,10 +10,15 @@ type PasswordInputProps = Omit<React.ComponentProps<'input'>, 'type'> & {
   variant?: 'password' | 'secret';
 };
 
+const LABEL_KEYS = {
+  password: { show: 'visibility.showPassword', hide: 'visibility.hidePassword' },
+  secret: { show: 'visibility.showKey', hide: 'visibility.hideKey' },
+} as const;
+
 // A hidden input with a toggle that shows what was typed. The value is hidden
 // again when its form is submitted or reset, and when the field unmounts.
 const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
-  ({ className, variant = 'password', ...props }, ref) => {
+  ({ className, variant = 'password', disabled, ...props }, ref) => {
     const { t } = useTranslation('common');
     const [visible, setVisible] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement>(null);
@@ -31,14 +36,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
       };
     }, []);
     const Icon = visible ? EyeOff : Eye;
-    const label =
-      variant === 'secret'
-        ? visible
-          ? t('visibility.hideKey')
-          : t('visibility.showKey')
-        : visible
-          ? t('visibility.hidePassword')
-          : t('visibility.showPassword');
+    const label = t(LABEL_KEYS[variant][visible ? 'hide' : 'show']);
 
     return (
       <div className="relative">
@@ -46,14 +44,17 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           ref={inputRef}
           type={visible ? 'text' : 'password'}
           className={cn('pr-10', className)}
+          disabled={disabled}
           {...props}
         />
+        {/* A plain button: the ghost icon Button is as tall as the input and would not fit inside it. */}
         <button
           type="button"
+          disabled={disabled}
           aria-pressed={visible}
           aria-label={label}
           onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-muted-foreground hover:text-foreground"
+          className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
         >
           <Icon className="h-4 w-4" aria-hidden="true" />
         </button>

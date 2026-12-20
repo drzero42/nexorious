@@ -83,4 +83,10 @@ describe('PasswordInput', () => {
 
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
   });
+
+  it('disables the toggle while the field is disabled', () => {
+    render(<PasswordInput aria-label="Password" disabled />);
+
+    expect(screen.getByRole('button', { name: 'Show password' })).toBeDisabled();
+  });
 });
