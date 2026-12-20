@@ -34,6 +34,7 @@ func TestStatusWrites_LeavePoolsOnBecomingFinished(t *testing.T) {
 	}{
 		{enum.PlayStatusInProgress, enum.PlayStatusCompleted, false},
 		{enum.PlayStatusNotStarted, enum.PlayStatusDropped, false},
+		{enum.PlayStatusNotStarted, enum.PlayStatusNotInterested, false},
 		{enum.PlayStatusCompleted, enum.PlayStatusMastered, true},
 		{enum.PlayStatusCompleted, enum.PlayStatusCompleted, true},
 		{enum.PlayStatusInProgress, enum.PlayStatusShelved, true},

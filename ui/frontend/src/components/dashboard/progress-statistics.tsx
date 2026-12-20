@@ -33,6 +33,7 @@ const statusOrder: PlayStatus[] = [
   PlayStatus.DOMINATED,
   PlayStatus.SHELVED,
   PlayStatus.DROPPED,
+  PlayStatus.NOT_INTERESTED,
   PlayStatus.REPLAY,
 ];
 

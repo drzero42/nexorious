@@ -38,6 +38,7 @@ export enum PlayStatus {
   DOMINATED = 'dominated',
   SHELVED = 'shelved',
   DROPPED = 'dropped',
+  NOT_INTERESTED = 'not_interested',
   REPLAY = 'replay',
 }
 

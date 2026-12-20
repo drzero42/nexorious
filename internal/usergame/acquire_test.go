@@ -32,7 +32,8 @@ func fetchUG(t *testing.T, id string) models.UserGame {
 // game to in progress, a status the user set is never overwritten, and a
 // wishlisted game becomes owned. Sync and import both acquire through here.
 // Only playtime that went up promotes: a re-sync with unchanged hours keeps a
-// Not Started the user chose (#2051).
+// Not Started the user chose (#2051). Not Interested is promoted the same way:
+// playtime that rises means the user started playing it after all (#2020).
 func TestAcquire_PromotionRules(t *testing.T) {
 	type existing struct {
 		playStatus string
@@ -53,6 +54,8 @@ func TestAcquire_PromotionRules(t *testing.T) {
 		{name: "re-sync with unchanged hours keeps not started", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(5), wantStatus: "not_started"},
 		{name: "re-sync with lower hours keeps not started", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(3), wantStatus: "not_started"},
 		{name: "re-sync with more hours promotes", existing: &existing{playStatus: "not_started", steamHours: fptr(5)}, hours: fptr(6), wantStatus: "in_progress"},
+		{name: "re-sync with more hours promotes not interested", existing: &existing{playStatus: "not_interested", steamHours: fptr(5)}, hours: fptr(6), wantStatus: "in_progress"},
+		{name: "re-sync with unchanged hours keeps not interested", existing: &existing{playStatus: "not_interested", steamHours: fptr(5)}, hours: fptr(5), wantStatus: "not_interested"},
 		{name: "wishlisted game promoted to owned", existing: &existing{playStatus: "not_started", wishlisted: true}, wantStatus: "not_started"},
 	}
 	for _, tc := range cases {

@@ -3,6 +3,7 @@ import {
   Check,
   CircleDashed,
   Crown,
+  EyeOff,
   Play,
   RotateCcw,
   Trophy,
@@ -22,6 +23,7 @@ const statusIcons: Record<PlayStatus, LucideIcon> = {
   [PlayStatus.DOMINATED]: Crown,
   [PlayStatus.SHELVED]: Archive,
   [PlayStatus.DROPPED]: X,
+  [PlayStatus.NOT_INTERESTED]: EyeOff,
   [PlayStatus.REPLAY]: RotateCcw,
 };
 

@@ -77,7 +77,7 @@ func detailOf(u *cliclient.UserGame) gameDetail {
 
 type gameListInput struct {
 	Q               string   `json:"q,omitempty" jsonschema:"free-text title search"`
-	PlayStatus      string   `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, replay"`
+	PlayStatus      string   `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, not_interested, replay"`
 	OwnershipStatus string   `json:"ownership_status,omitempty" jsonschema:"filter by ownership status"`
 	Wishlist        *bool    `json:"wishlist,omitempty" jsonschema:"true = only wishlisted, false = only library"`
 	Genre           string   `json:"genre,omitempty"`

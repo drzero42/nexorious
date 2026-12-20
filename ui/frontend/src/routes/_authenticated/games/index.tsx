@@ -10,6 +10,7 @@ import { buildLibraryTitle } from '@/lib/library-title';
 import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
 import type { GameReturn } from '@/lib/game-return';
 import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
+import { LIBRARY_DEFAULT_STATUSES } from '@/lib/play-status';
 import {
   saveLibraryPrefs,
   loadLibraryPrefs,
@@ -148,7 +149,7 @@ function GamesPageContent() {
   const filterFields = useMemo(
     () => ({
       search: filters.search || undefined,
-      status: filters.status.length > 0 ? filters.status : undefined,
+      status: filters.status.length > 0 ? filters.status : LIBRARY_DEFAULT_STATUSES,
       ownershipStatus: filters.ownershipStatus,
       isLoved: filters.isLoved,
       platform: filters.platforms.length > 0 ? filters.platforms : undefined,

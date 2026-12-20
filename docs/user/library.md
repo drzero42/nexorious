@@ -40,14 +40,15 @@ To remove a game entirely, use the **Remove** button on its page.
 
 Nexorious is as much about working through your backlog as cataloguing it. The main tracking tools are:
 
-- **Play status** — where you are with a game. Use whichever values make sense to you; the eight options mean:
+- **Play status** — where you are with a game. Use whichever values make sense to you; the nine options mean:
   - *Not Started* — owned but not yet started.
   - *In Progress* — currently playing (also where a replay goes once you actually start it).
   - *Completed* — finished the main story.
   - *Mastered* — finished the main story **and all side quests**.
   - *Dominated* — Mastered **and** earned every trophy/achievement (100%).
   - *Shelved* — on hold, but you intend to return to it later.
-  - *Dropped* — abandoned, no longer playing.
+  - *Dropped* — stopped playing, whether you gave up or the game has no end (a multiplayer or live-service game you've left).
+  - *Not Interested* — a game you own but never mean to play, such as a free claim or part of a bundle. It's hidden from the library unless you pick it in the play status filter, and it doesn't count towards your Pile of Shame or completion rate. If its playtime goes up later, it moves to *In Progress*.
   - *Replay* — a game you *want* to replay; move it to *In Progress* when you actually start the replay.
 - **Rating** — your own one-to-five-star score, separate from the IGDB community rating shown alongside it.
 - **Hours played** — tracked per platform, and summed for you.
@@ -59,6 +60,8 @@ Nexorious is as much about working through your backlog as cataloguing it. The m
 The **Library** page is built for digging through a large collection. At the top you have a search box (by title), a sort control with a direction toggle, and a switch between grid and list views.
 
 You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, tags, and [pools](planning.md#seeing-pools-from-the-library). Combine as many as you like; a clear-filters control resets them. Large collections are paged, and you can choose how many games to show at once.
+
+Games marked *Not Interested* are hidden until you pick that status in the play status filter; pick it alone to see only those games, or alongside other statuses to see them together.
 
 Selecting several games at once lets you act on them together — change their play status or remove them in bulk — which saves a lot of clicking when tidying up.
 

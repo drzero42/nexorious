@@ -41,4 +41,4 @@ A pool can include games you don't own yet, not just ones you do. A game you've 
 
 ## When you finish a game
 
-When you set a game's [play status](library.md#tracking-your-progress) to **Completed**, **Mastered**, **Dominated**, or **Dropped**, it's automatically removed from every pool and queue it belongs to, and the queue moves on to the next game. This keeps your pools focused on what's still ahead of you, rather than games you're already done with. If you want to play one again later, just add it back.
+When you set a game's [play status](library.md#tracking-your-progress) to **Completed**, **Mastered**, **Dominated**, **Dropped**, or **Not Interested**, it's automatically removed from every pool and queue it belongs to, and the queue moves on to the next game. This keeps your pools focused on what's still ahead of you, rather than games you're already done with. If you want to play one again later, just add it back.

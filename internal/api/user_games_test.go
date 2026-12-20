@@ -1724,6 +1724,39 @@ func TestCollectionStats(t *testing.T) {
 		}
 	})
 
+	// Not Interested games count in the total but are left out of the Pile of
+	// Shame and of the completion rate's numerator and denominator (#2020).
+	t.Run("not interested", func(t *testing.T) {
+		userID, token := loginNewUser(t, e, "stats-not-interested", false)
+		for i, status := range []string{"completed", "completed", "not_started", "not_interested"} {
+			id := fmt.Sprintf("ug-stats-ni-%d", i)
+			g := insertTestGame(t, testDB, "Not Interested Stats "+id)
+			insertTestUserGame(t, testDB, id, userID, int(g))
+			if _, err := testDB.ExecContext(context.Background(),
+				`UPDATE user_games SET play_status = ? WHERE id = ?`, status, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/stats", token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			TotalGames      int            `json:"total_games"`
+			PileOfShame     int            `json:"pile_of_shame"`
+			CompletionRate  float64        `json:"completion_rate"`
+			CompletionStats map[string]int `json:"completion_stats"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.TotalGames != 4 || resp.PileOfShame != 1 || resp.CompletionRate != 66.67 || resp.CompletionStats["not_interested"] != 1 {
+			t.Fatalf("total=%d pile=%d rate=%v not_interested=%d, want 4, 1, 66.67, 1",
+				resp.TotalGames, resp.PileOfShame, resp.CompletionRate, resp.CompletionStats["not_interested"])
+		}
+	})
+
 	t.Run("hours from platforms", func(t *testing.T) {
 		userID, token := loginNewUser(t, e, "stats-hours", false)
 

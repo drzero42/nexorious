@@ -14,6 +14,7 @@ const createMockStats = (overrides = {}) => ({
     [PlayStatus.DOMINATED]: 5,
     [PlayStatus.SHELVED]: 8,
     [PlayStatus.DROPPED]: 5,
+    [PlayStatus.NOT_INTERESTED]: 0,
     [PlayStatus.REPLAY]: 2,
   },
   ownershipStats: {
@@ -148,13 +149,14 @@ describe('ProgressStatistics', () => {
           [PlayStatus.DOMINATED]: 0,
           [PlayStatus.SHELVED]: 0,
           [PlayStatus.DROPPED]: 0,
+          [PlayStatus.NOT_INTERESTED]: 0,
           [PlayStatus.REPLAY]: 0,
         },
         totalHoursPlayed: 0,
       });
       const { unmount } = render(<ProgressStatistics stats={emptyStats} />);
       expect(screen.getByText('Total Games')).toBeInTheDocument();
-      expect(screen.getAllByText('0 games, 0.0%')).toHaveLength(8);
+      expect(screen.getAllByText('0 games, 0.0%')).toHaveLength(Object.values(PlayStatus).length);
       unmount();
 
       // Sparse completionStats with most status keys missing.

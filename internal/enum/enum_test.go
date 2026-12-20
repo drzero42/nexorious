@@ -9,7 +9,7 @@ func TestAllPlayStatuses(t *testing.T) {
 	got := AllPlayStatuses()
 	want := []string{
 		"not_started", "in_progress", "completed", "mastered",
-		"dominated", "shelved", "dropped", "replay",
+		"dominated", "shelved", "dropped", "not_interested", "replay",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("AllPlayStatuses() = %v, want %v", got, want)

@@ -214,7 +214,7 @@ against them; exporters only ever emit them.
 ### Play status values
 
 `not_started`, `in_progress`, `completed`, `mastered`, `dominated`, `shelved`,
-`dropped`, `replay`
+`dropped`, `not_interested`, `replay`
 
 ### Ownership status values
 
