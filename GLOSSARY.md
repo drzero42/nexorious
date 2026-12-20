@@ -326,6 +326,12 @@ _Avoid_: pre-upgrade backup
 The Backup Nexorious takes before a restore replaces the database; the way back when the restored database turns out wrong.
 _Avoid_: rollback backup
 
+## Navigation
+
+**Command menu**:
+The search box a user opens from anywhere in the app to go to a page, find a Game or Pool by name, or act on what they are looking at.
+_Avoid_: command palette, quick switcher, omnibar, search (the filter on the Library)
+
 ## Documentation
 
 **Guide**:
