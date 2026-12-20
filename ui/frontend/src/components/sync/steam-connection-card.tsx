@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Trans, useTranslation } from 'react-i18next';
 import { useConnectSteam } from '@/hooks';
@@ -160,9 +161,9 @@ export function SteamConnectionCard({ state, connected, account }: ConnectionCar
 
               <div className="space-y-2">
                 <Label htmlFor="webApiKey">{t('cards.steam.apiKey')}</Label>
-                <Input
+                <PasswordInput
                   id="webApiKey"
-                  type="password"
+                  variant="secret"
                   placeholder={API_KEY_MASK}
                   {...webApiKeyField}
                   disabled={isConnecting}

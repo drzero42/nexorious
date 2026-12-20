@@ -5,6 +5,7 @@ import { useAuth } from '@/providers';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { i18n } from '@/i18n';
@@ -92,9 +93,8 @@ function LoginPage() {
 
           <div className="space-y-2">
             <Label htmlFor="password">{t('login.password')}</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               placeholder={t('login.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -23,7 +24,7 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Check, X, Loader2, AlertCircle, User, Trash2 } from 'lucide-react';
+import { Check, X, Loader2, AlertCircle, User, Trash2 } from 'lucide-react';
 import * as authApi from '@/api/auth';
 import * as gamesApi from '@/api/games';
 import { NotificationsSection } from '@/components/notifications/notifications-section';
@@ -117,9 +118,6 @@ function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [revokeApiKeys, setRevokeApiKeys] = useState(false);
   const [passwordFailure, setPasswordFailure] = useState<PasswordFailure | null>(null);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
@@ -215,7 +213,8 @@ function ProfilePage() {
     }
   };
 
-  const handlePasswordSubmit = async () => {
+  const handlePasswordSubmit = async (e: { preventDefault: () => void }) => {
+    e.preventDefault();
     setPasswordFailure(null);
 
     // Validation
@@ -373,168 +372,130 @@ function ProfilePage() {
               <CardTitle>{t('password.title')}</CardTitle>
               <CardDescription>{t('password.description')}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Current Password */}
-              <div>
-                <Label htmlFor="currentPassword">{t('password.current')}</Label>
-                <div className="relative mt-1">
-                  <Input
-                    id="currentPassword"
-                    type={showCurrentPassword ? 'text' : 'password'}
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder={t('password.currentPlaceholder')}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3"
-                    aria-label={
-                      showCurrentPassword ? t('password.hideCurrent') : t('password.showCurrent')
-                    }
-                  >
-                    {showCurrentPassword ? (
-                      <EyeOff className="h-5 w-5 text-muted-foreground" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* New Password */}
-              <div>
-                <Label htmlFor="newPassword">{t('password.new')}</Label>
-                <div className="relative mt-1">
-                  <Input
-                    id="newPassword"
-                    type={showNewPassword ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={t('password.newPlaceholder')}
-                    aria-describedby={cn(
-                      'newPassword-rules',
-                      newPassword && 'newPassword-strength',
-                    )}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3"
-                    aria-label={showNewPassword ? t('password.hideNew') : t('password.showNew')}
-                  >
-                    {showNewPassword ? (
-                      <EyeOff className="h-5 w-5 text-muted-foreground" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </button>
-                </div>
-
-                {/* Password Strength Meter */}
-                {newPassword && (
-                  <div className="mt-2 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Progress value={(passwordStrength.score / 6) * 100} className="h-2 flex-1" />
-                      <span id="newPassword-strength" className="text-sm text-muted-foreground">
-                        {t(`password.strength.${passwordStrength.level}`)}
-                      </span>
-                    </div>
+            <CardContent>
+              <form
+                onSubmit={handlePasswordSubmit}
+                onReset={resetPasswordForm}
+                className="space-y-4"
+              >
+                {/* Current Password */}
+                <div>
+                  <Label htmlFor="currentPassword">{t('password.current')}</Label>
+                  <div className="mt-1">
+                    <PasswordInput
+                      id="currentPassword"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder={t('password.currentPlaceholder')}
+                    />
                   </div>
-                )}
-                <ul
-                  id="newPassword-rules"
-                  className="mt-2 space-y-0.5 text-caption text-muted-foreground"
-                >
-                  <li>{t('requirements.passwordLength', { min: MIN_PASSWORD_LENGTH })}</li>
-                  <li>{t('requirements.passwordUppercase')}</li>
-                  <li>{t('requirements.passwordNumber')}</li>
-                  <li>{t('requirements.passwordSpecial')}</li>
-                </ul>
-              </div>
+                </div>
 
-              {/* Confirm New Password */}
-              <div>
-                <Label htmlFor="confirmPassword">{t('password.confirm')}</Label>
-                <div className="relative mt-1">
-                  <Input
-                    id="confirmPassword"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t('password.confirmPlaceholder')}
-                    aria-describedby={
-                      confirmPassword && !passwordsMatch ? 'confirmPassword-error' : undefined
-                    }
-                    className={
-                      confirmPassword
-                        ? passwordsMatch
-                          ? 'border-success pr-10'
-                          : 'border-destructive pr-10'
-                        : 'pr-10'
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3"
-                    aria-label={
-                      showConfirmPassword ? t('password.hideConfirm') : t('password.showConfirm')
-                    }
+                {/* New Password */}
+                <div>
+                  <Label htmlFor="newPassword">{t('password.new')}</Label>
+                  <div className="mt-1">
+                    <PasswordInput
+                      id="newPassword"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={t('password.newPlaceholder')}
+                      aria-describedby={cn(
+                        'newPassword-rules',
+                        newPassword && 'newPassword-strength',
+                      )}
+                    />
+                  </div>
+
+                  {/* Password Strength Meter */}
+                  {newPassword && (
+                    <div className="mt-2 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Progress
+                          value={(passwordStrength.score / 6) * 100}
+                          className="h-2 flex-1"
+                        />
+                        <span id="newPassword-strength" className="text-sm text-muted-foreground">
+                          {t(`password.strength.${passwordStrength.level}`)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <ul
+                    id="newPassword-rules"
+                    className="mt-2 space-y-0.5 text-caption text-muted-foreground"
                   >
-                    {showConfirmPassword ? (
-                      <EyeOff className="h-5 w-5 text-muted-foreground" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </button>
+                    <li>{t('requirements.passwordLength', { min: MIN_PASSWORD_LENGTH })}</li>
+                    <li>{t('requirements.passwordUppercase')}</li>
+                    <li>{t('requirements.passwordNumber')}</li>
+                    <li>{t('requirements.passwordSpecial')}</li>
+                  </ul>
                 </div>
-                {confirmPassword && !passwordsMatch && (
-                  <p id="confirmPassword-error" className="mt-2 text-sm text-destructive">
-                    {t('password.mismatch')}
-                  </p>
+
+                {/* Confirm New Password */}
+                <div>
+                  <Label htmlFor="confirmPassword">{t('password.confirm')}</Label>
+                  <div className="mt-1">
+                    <PasswordInput
+                      id="confirmPassword"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder={t('password.confirmPlaceholder')}
+                      aria-describedby={
+                        confirmPassword && !passwordsMatch ? 'confirmPassword-error' : undefined
+                      }
+                      className={
+                        confirmPassword
+                          ? passwordsMatch
+                            ? 'border-success'
+                            : 'border-destructive'
+                          : undefined
+                      }
+                    />
+                  </div>
+                  {confirmPassword && !passwordsMatch && (
+                    <p id="confirmPassword-error" className="mt-2 text-sm text-destructive">
+                      {t('password.mismatch')}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-start space-x-3">
+                  <Checkbox
+                    id="revokeApiKeys"
+                    checked={revokeApiKeys}
+                    onCheckedChange={(checked) => setRevokeApiKeys(checked === true)}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-1">
+                    <label htmlFor="revokeApiKeys" className="text-sm">
+                      {t('password.revokeApiKeys')}
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {t('password.revokeApiKeysHint')}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Error Message */}
+                {passwordError && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{passwordError}</AlertDescription>
+                  </Alert>
                 )}
-              </div>
 
-              <div className="flex items-start space-x-3">
-                <Checkbox
-                  id="revokeApiKeys"
-                  checked={revokeApiKeys}
-                  onCheckedChange={(checked) => setRevokeApiKeys(checked === true)}
-                  className="mt-0.5"
-                />
-                <div className="space-y-1">
-                  <label htmlFor="revokeApiKeys" className="text-sm">
-                    {t('password.revokeApiKeys')}
-                  </label>
-                  <p className="text-xs text-muted-foreground">{t('password.revokeApiKeysHint')}</p>
+                {/* Buttons */}
+                <div className="flex gap-3">
+                  <Button type="submit" disabled={!canSubmitPassword} variant="destructive">
+                    {isSubmittingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {t('password.change')}
+                  </Button>
+                  <Button variant="outline" type="reset">
+                    {t('cancel', { ns: 'common' })}
+                  </Button>
                 </div>
-              </div>
-
-              {/* Error Message */}
-              {passwordError && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>{passwordError}</AlertDescription>
-                </Alert>
-              )}
-
-              {/* Buttons */}
-              <div className="flex gap-3">
-                <Button
-                  onClick={handlePasswordSubmit}
-                  disabled={!canSubmitPassword}
-                  variant="destructive"
-                >
-                  {isSubmittingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {t('password.change')}
-                </Button>
-                <Button onClick={resetPasswordForm} variant="outline" type="button">
-                  {t('cancel', { ns: 'common' })}
-                </Button>
-              </div>
+              </form>
             </CardContent>
           </Card>
 

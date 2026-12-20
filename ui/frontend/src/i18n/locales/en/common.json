@@ -1,6 +1,12 @@
 {
   "close": "Close",
   "loading": "Loading...",
+  "visibility": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "showKey": "Show key",
+    "hideKey": "Hide key"
+  },
   "theme": {
     "system": "System",
     "light": "Light",

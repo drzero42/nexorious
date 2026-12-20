@@ -250,7 +250,7 @@ describe('SteamConnectionCard', () => {
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
       if (field) {
-        expect(screen.getByLabelText(field).parentElement).toHaveTextContent(text);
+        expect(screen.getByLabelText(field).closest('.space-y-2')).toHaveTextContent(text);
       } else {
         expect(screen.queryByText(text)).not.toBeInTheDocument();
       }

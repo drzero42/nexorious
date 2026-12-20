@@ -126,6 +126,49 @@ body {
   cursor: not-allowed;
 }
 
+/* Password field with a show/hide toggle (setup.js adds the button) */
+.password-field {
+  position: relative;
+}
+
+.password-field .input {
+  padding-right: 2.5rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  color: var(--foreground);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.password-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.password-toggle[aria-pressed="true"] .icon-show,
+.password-toggle[aria-pressed="false"] .icon-hide {
+  display: none;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

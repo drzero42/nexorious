@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Send } from 'lucide-react';
 import {
@@ -155,9 +156,9 @@ function ChannelDialogForm({ open, onOpenChange, channel, isEdit }: ChannelDialo
             ? t('notifications.channelDialog.urlOptional')
             : t('notifications.channelDialog.url')}
         </Label>
-        <Input
+        <PasswordInput
           id="channel-url"
-          type="password"
+          variant="secret"
           placeholder={
             isEdit
               ? t('notifications.channelDialog.urlPlaceholderEdit')

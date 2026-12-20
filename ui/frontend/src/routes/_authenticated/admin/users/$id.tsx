@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,16 +22,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import {
-  ArrowLeft,
-  AlertCircle,
-  Loader2,
-  Check,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-  Trash2,
-} from 'lucide-react';
+import { ArrowLeft, AlertCircle, Loader2, Check, AlertTriangle, Trash2 } from 'lucide-react';
 import type { AdminUser, UserDeletionImpact } from '@/types';
 import {
   useAdminUser,
@@ -173,7 +165,6 @@ function EditUserForm({
   // Password reset state
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [newPassword, setNewPassword] = useState('');
-  const [showNewPassword, setShowNewPassword] = useState(false);
   const [revokeApiKeys, setRevokeApiKeys] = useState(false);
 
   // Delete state
@@ -468,27 +459,13 @@ function EditUserForm({
                   <div className="space-y-3">
                     <div>
                       <Label htmlFor="newPassword">{t('editUser.newPassword')}</Label>
-                      <div className="relative mt-1">
-                        <Input
+                      <div className="mt-1">
+                        <PasswordInput
                           id="newPassword"
-                          type={showNewPassword ? 'text' : 'password'}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder={t('editUser.newPasswordPlaceholder')}
-                          className="pr-10"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                          className="absolute inset-y-0 right-0 flex items-center pr-3"
-                          aria-label={showNewPassword ? t('hidePassword') : t('showPassword')}
-                        >
-                          {showNewPassword ? (
-                            <EyeOff className="h-4 w-4 text-muted-foreground" />
-                          ) : (
-                            <Eye className="h-4 w-4 text-muted-foreground" />
-                          )}
-                        </button>
                       </div>
                     </div>
                     <div className="flex items-start space-x-3">
