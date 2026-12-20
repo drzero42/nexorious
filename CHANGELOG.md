@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.117.0 (2026-12-20)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: show pool membership on library game cards and filter by pool by @drzero42 in https://github.com/drzero42/nexorious/pull/2058
+* feat: add a Not Interested play status, hidden from the library by default by @drzero42 in https://github.com/drzero42/nexorious/pull/2062
+* feat: link DLC to its game, add DLC from the game's page and flag unfinished DLC by @drzero42 in https://github.com/drzero42/nexorious/pull/2065
+* feat: rename the Replay play status to Replaying by @drzero42 in https://github.com/drzero42/nexorious/pull/2067
+* feat: show each game once in the library by grouping its IGDB versions by @drzero42 in https://github.com/drzero42/nexorious/pull/2066
+* feat: add a show/hide toggle to every password and secret field by @drzero42 in https://github.com/drzero42/nexorious/pull/2072
+### Bug fixes
+* fix: promote a game to In Progress only when its playtime goes up by @drzero42 in https://github.com/drzero42/nexorious/pull/2056
+* fix: clear search boxes with a ✕ and count search text towards Clear all by @drzero42 in https://github.com/drzero42/nexorious/pull/2070
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.116.0...v0.117.0
+
 ## 0.116.0 (2026-12-19)
 
 ### Summary
