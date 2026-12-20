@@ -30,6 +30,8 @@ type GameMetadata struct {
 	ParentGameID *int
 	// ParentGameTitle is that game's title, nil when it has none.
 	ParentGameTitle *string
+	// HasDLC is whether IGDB lists any DLC or expansion of the game.
+	HasDLC bool
 }
 
 // twitchTokenResponse matches the JSON response from Twitch OAuth.
@@ -57,6 +59,8 @@ type igdbGameResponse struct {
 	PlayerPerspectives []igdbNamedItem `json:"player_perspectives"`
 	GameType           *int16          `json:"game_type"`
 	ParentGame         *igdbParentGame `json:"parent_game"`
+	DLCs               []int           `json:"dlcs"`
+	Expansions         []int           `json:"expansions"`
 }
 
 // igdbParentGame is a game's parent_game, expanded to its id and name.

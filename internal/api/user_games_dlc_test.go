@@ -60,6 +60,10 @@ func TestGetUserGameDLC_WithoutIGDB(t *testing.T) {
 		`UPDATE games SET igdb_game_type = 1, igdb_parent_game_id = ? WHERE id = ?`, parentID, dlcID); err != nil {
 		t.Fatalf("link DLC: %v", err)
 	}
+	if _, err := testDB.ExecContext(context.Background(),
+		`UPDATE games SET igdb_has_dlc = true WHERE id = ?`, parentID); err != nil {
+		t.Fatalf("mark DLC: %v", err)
+	}
 	insertTestUserGame(t, testDB, "ug-parent", userID, int(parentID))
 	insertTestUserGame(t, testDB, "ug-dlc", userID, int(dlcID))
 
@@ -75,6 +79,7 @@ func TestGetUserGameDLC_WithoutIGDB(t *testing.T) {
 			} `json:"library"`
 		} `json:"dlc"`
 		IGDBConfigured *bool `json:"igdb_configured"`
+		HasDLC         *bool `json:"has_dlc"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -84,6 +89,9 @@ func TestGetUserGameDLC_WithoutIGDB(t *testing.T) {
 	}
 	if got.IGDBConfigured == nil || *got.IGDBConfigured {
 		t.Errorf("igdb_configured = %v, want false", got.IGDBConfigured)
+	}
+	if got.HasDLC == nil || !*got.HasDLC {
+		t.Errorf("has_dlc = %v, want true", got.HasDLC)
 	}
 
 	if rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/missing/dlc", token); rec.Code != http.StatusNotFound {

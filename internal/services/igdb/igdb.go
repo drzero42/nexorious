@@ -120,7 +120,7 @@ const (
 	// intersect each candidate's platforms against the requested platformIDs
 	// (issue #615) — relying on IGDB's "id always returned for reference
 	// fields" default would be brittle.
-	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,parent_game.name`
+	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,parent_game.name,dlcs,expansions`
 )
 
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
@@ -580,6 +580,7 @@ func convertToGameMetadata(g igdbGameResponse) GameMetadata {
 		IgdbSlug: g.Slug,
 		Title:    g.Name,
 		GameType: g.GameType,
+		HasDLC:   len(g.DLCs) > 0 || len(g.Expansions) > 0,
 	}
 	if g.ParentGame != nil {
 		md.ParentGameID = &g.ParentGame.ID

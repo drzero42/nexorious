@@ -100,12 +100,14 @@ export interface GameDlc {
 
 /**
  * A game's DLC that the user has added and, for a DLC, its parent game, all
- * read from the database. igdb_configured says whether Add DLC can look the
+ * read from the database. has_dlc says whether IGDB listed any DLC of the game
+ * when it was last fetched, and igdb_configured whether Add DLC can look the
  * game's DLC up on IGDB.
  */
 export interface GameDlcInfo {
   parent: { igdb_id: number; title: string | null; library: DlcLibraryEntry | null } | null;
   dlc: GameDlc[];
+  has_dlc: boolean;
   igdb_configured: boolean;
 }
 

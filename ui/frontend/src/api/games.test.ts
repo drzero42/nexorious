@@ -322,13 +322,14 @@ describe('games.ts', () => {
     it("fetches a user game's DLC and parent", async () => {
       server.use(
         http.get(`${API_URL}/user-games/ug-1/dlc`, () =>
-          HttpResponse.json({ parent: null, dlc: [], igdb_configured: true }),
+          HttpResponse.json({ parent: null, dlc: [], has_dlc: false, igdb_configured: true }),
         ),
       );
 
       await expect(getUserGameDlc('ug-1')).resolves.toEqual({
         parent: null,
         dlc: [],
+        has_dlc: false,
         igdb_configured: true,
       });
     });

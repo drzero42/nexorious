@@ -673,7 +673,7 @@ export function GameDetailPage() {
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:self-start">
-            {dlcInfo?.igdb_configured && !dlcInfo.parent && (
+            {dlcInfo?.igdb_configured && dlcInfo.has_dlc && !dlcInfo.parent && (
               <AddDlcButton
                 igdbId={game.game.id}
                 title={game.game.title}

@@ -35,6 +35,7 @@ type Game struct {
 	IgdbGameType               *int16     `bun:"igdb_game_type"                 json:"igdb_game_type"`
 	IgdbParentGameID           *int32     `bun:"igdb_parent_game_id"            json:"igdb_parent_game_id"`
 	IgdbParentGameTitle        *string    `bun:"igdb_parent_game_title"         json:"igdb_parent_game_title"`
+	IgdbHasDlc                 *bool      `bun:"igdb_has_dlc"                   json:"igdb_has_dlc"`
 	LastUpdated                time.Time  `bun:"last_updated,nullzero,notnull"           json:"last_updated"`
 	CreatedAt                  time.Time  `bun:"created_at,nullzero,notnull"             json:"created_at"`
 }

@@ -27,6 +27,9 @@
 //     IGDB's game type and the IGDB id and title of its parent game; a stub
 //     has none of them. The parent is not a foreign key, as the parent game
 //     is often not in the table.
+//   - igdb_has_dlc is whether IGDB lists any DLC or expansion of the game.
+//     It is NULL on a stub and on a game not fetched since the column was
+//     added, until the next metadata refresh.
 //   - An existing row is never overwritten by an insert: EnsureStub and
 //     Insert leave it alone, and only Write updates it.
 package igdbgame
@@ -144,6 +147,7 @@ func toRow(f Fetched) *models.Game {
 		Themes:                     md.Themes,
 		PlayerPerspectives:         md.PlayerPerspectives,
 		IgdbGameType:               md.GameType,
+		IgdbHasDlc:                 &md.HasDLC,
 		LastUpdated:                now,
 		CreatedAt:                  now,
 	}

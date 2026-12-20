@@ -96,3 +96,32 @@ func TestClient_ListDLC_NotConfigured(t *testing.T) {
 		t.Fatalf("err = %v, want ErrIGDBNotConfigured", err)
 	}
 }
+
+// A game record lists its DLC and expansions by id; a game with either has
+// DLC, which decides whether the SPA offers Add DLC on its page (#2017).
+func TestClient_GetGameByID_HasDLC(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"dlcs", `[{"id":122133,"name":"Not for Broadcast","game_type":0,"dlcs":[235574,240678]}]`, true},
+		{"expansions only", `[{"id":119270,"name":"Tales of Arise","game_type":0,"expansions":[217590]}]`, true},
+		{"neither", `[{"id":1942,"name":"The Witcher 3","game_type":0}]`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, queries := newRawTestClient(t, tc.body)
+			md, err := client.GetGameByID(context.Background(), 1)
+			if err != nil {
+				t.Fatalf("GetGameByID: %v", err)
+			}
+			if md.HasDLC != tc.want {
+				t.Errorf("HasDLC = %v, want %v", md.HasDLC, tc.want)
+			}
+			if q := (*queries)[0]; !strings.Contains(q, ",dlcs,expansions") {
+				t.Errorf("query %q does not ask for dlcs and expansions", q)
+			}
+		})
+	}
+}

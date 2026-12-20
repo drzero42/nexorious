@@ -38,7 +38,7 @@ Total hours played is shown as the sum across all your copies, so you don't add 
 
 A game's DLC and expansions are games of their own on IGDB, so you add one like any game, and it gets its own play status, copies, tags and notes. A game's page lists the DLC you've added, or wishlisted, as cards under **DLC & expansions**; each shows its play status and opens its page. A DLC's page links back to the game it belongs to.
 
-To find a game's DLC, use **Add DLC** on its page. It looks the game's DLC and expansions up on IGDB, marks the ones you already have, and adds the others like any game. Cosmetic packs, ports and mods aren't listed, and episodes count as games of their own. Without IGDB the button isn't shown.
+To find a game's DLC, use **Add DLC** on its page. It looks the game's DLC and expansions up on IGDB, marks the ones you already have, and adds the others like any game. Cosmetic packs, ports and mods aren't listed, and episodes count as games of their own. The button is shown only on a game IGDB lists DLC for, and only with IGDB. A game's metadata refresh notices DLC released after you added it, so the button appears within a day of IGDB listing the game's first DLC.
 
 To remove a game entirely, use the **Remove** button on its page.
 

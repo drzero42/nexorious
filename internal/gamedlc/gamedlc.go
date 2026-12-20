@@ -45,9 +45,12 @@ type Parent struct {
 }
 
 // Related is a game's DLC that the user has added and, for a DLC, its parent.
+// HasDLC is whether IGDB listed any DLC of the game when it was last fetched;
+// it is false for a game not fetched since that was first recorded.
 type Related struct {
 	Parent *Parent `json:"parent"`
 	DLC    []DLC   `json:"dlc"`
+	HasDLC bool    `json:"has_dlc"`
 }
 
 // gameRow is the game of the user game asked about.
@@ -56,6 +59,7 @@ type gameRow struct {
 	Type        *int16  `bun:"igdb_game_type"`
 	ParentID    *int32  `bun:"igdb_parent_game_id"`
 	ParentTitle *string `bun:"igdb_parent_game_title"`
+	HasDLC      bool    `bun:"has_dlc"`
 }
 
 // dlcRow is one of the user's entries for a DLC of the game asked about.
@@ -84,7 +88,8 @@ type parentRow struct {
 func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Related, error) {
 	var g gameRow
 	if err := db.NewRaw(
-		`SELECT g.id, g.igdb_game_type, g.igdb_parent_game_id, g.igdb_parent_game_title
+		`SELECT g.id, g.igdb_game_type, g.igdb_parent_game_id, g.igdb_parent_game_title,
+		        COALESCE(g.igdb_has_dlc, false) AS has_dlc
 		 FROM user_games ug JOIN games g ON g.id = ug.game_id
 		 WHERE ug.id = ? AND ug.user_id = ?`, userGameID, userID,
 	).Scan(ctx, &g); err != nil {
@@ -102,7 +107,7 @@ func ForUserGame(ctx context.Context, db bun.IDB, userID, userGameID string) (Re
 	).Scan(ctx, &rows); err != nil {
 		return Related{}, fmt.Errorf("load DLC of game %d: %w", g.ID, err)
 	}
-	out := Related{DLC: make([]DLC, 0, len(rows))}
+	out := Related{DLC: make([]DLC, 0, len(rows)), HasDLC: g.HasDLC}
 	for _, r := range rows {
 		out.DLC = append(out.DLC, DLC{
 			IgdbID: r.GameID, Title: r.Title, CoverArtURL: r.CoverArtURL,

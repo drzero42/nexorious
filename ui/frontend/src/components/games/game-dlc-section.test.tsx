@@ -43,6 +43,7 @@ const spooky = { userGameId: 'ug-spooky', title: 'Live & Spooky' };
 
 const info: GameDlcInfo = {
   parent: null,
+  has_dlc: true,
   igdb_configured: true,
   dlc: [
     {
@@ -103,7 +104,10 @@ describe('GameDlcSection', () => {
 
   it('renders nothing when the user added no DLC', () => {
     const { container } = render(
-      <GameDlcSection info={{ parent: null, dlc: [], igdb_configured: true }} from={nfb} />,
+      <GameDlcSection
+        info={{ parent: null, dlc: [], has_dlc: false, igdb_configured: true }}
+        from={nfb}
+      />,
     );
     expect(container).toBeEmptyDOMElement();
   });

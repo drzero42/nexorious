@@ -413,13 +413,18 @@ describe('GameDetailPage — Add DLC', () => {
     render(<GameDetailPage />);
   }
 
-  it('offers Add DLC on a game when IGDB is configured', async () => {
-    await renderWithDlcInfo({ parent: null, dlc: [], igdb_configured: true });
+  it('offers Add DLC on a game IGDB lists DLC for', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: true, igdb_configured: true });
     expect(screen.getByRole('button', { name: 'Add DLC' })).toBeInTheDocument();
   });
 
+  it('hides Add DLC on a game IGDB lists no DLC for, or not fetched since', async () => {
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: false, igdb_configured: true });
+    expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
+  });
+
   it('hides Add DLC without IGDB', async () => {
-    await renderWithDlcInfo({ parent: null, dlc: [], igdb_configured: false });
+    await renderWithDlcInfo({ parent: null, dlc: [], has_dlc: true, igdb_configured: false });
     expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();
   });
 
@@ -427,6 +432,7 @@ describe('GameDetailPage — Add DLC', () => {
     await renderWithDlcInfo({
       parent: { igdb_id: 122133, title: 'Not for Broadcast', library: null },
       dlc: [],
+      has_dlc: true,
       igdb_configured: true,
     });
     expect(screen.queryByRole('button', { name: 'Add DLC' })).not.toBeInTheDocument();

@@ -125,3 +125,29 @@ func TestForUserGame_AnotherUsersGameIsNotFound(t *testing.T) {
 		t.Fatalf("err = %v, want sql.ErrNoRows", err)
 	}
 }
+
+// HasDLC is true only once a fetch found DLC on IGDB; a game not fetched
+// since the upgrade (NULL) counts as having none (#2017).
+func TestForUserGame_HasDLCOnlyWhenIGDBListsSome(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		stored *bool
+		want   bool
+	}{
+		{"listed", ptr(true), true},
+		{"none listed", ptr(false), false},
+		{"not fetched yet", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			seedNFB(t)
+			exec(t, `UPDATE games SET igdb_has_dlc = ? WHERE id = ?`, tc.stored, notForBroadcast)
+			got, err := ForUserGame(context.Background(), testDB, "u1", "ug-nfb")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.HasDLC != tc.want {
+				t.Errorf("HasDLC = %v, want %v", got.HasDLC, tc.want)
+			}
+		})
+	}
+}

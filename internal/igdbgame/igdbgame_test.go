@@ -208,6 +208,28 @@ func TestWrite_StoresGameTypeAndParent(t *testing.T) {
 	}
 }
 
+// Fetching a game records whether IGDB lists DLC for it, and a refresh
+// updates it once its first DLC is out (#2017).
+func TestWrite_StoresWhetherTheGameHasDLC(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	if err := EnsureStub(ctx, testDB, 122133, "Not for Broadcast"); err != nil {
+		t.Fatal(err)
+	}
+	if g := loadGame(t, 122133); g.IgdbHasDlc != nil {
+		t.Fatalf("stub has DLC = %v, want unknown", *g.IgdbHasDlc)
+	}
+	for _, has := range []bool{false, true} {
+		md := &igdb.GameMetadata{IgdbID: 122133, Title: "Not for Broadcast", HasDLC: has}
+		if _, err := Write(ctx, testDB, 122133, Fetched{Metadata: md}); err != nil {
+			t.Fatal(err)
+		}
+		if g := loadGame(t, 122133); g.IgdbHasDlc == nil || *g.IgdbHasDlc != has {
+			t.Errorf("has DLC = %v, want %v", g.IgdbHasDlc, has)
+		}
+	}
+}
+
 func TestInsert_StoresGameTypeWithoutParent(t *testing.T) {
 	truncateAllTables(t)
 	md := witcher()

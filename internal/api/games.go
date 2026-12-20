@@ -490,7 +490,7 @@ func metadataToCandidate(md igdb.GameMetadata) IGDBGameCandidate {
 }
 
 // userGameDLCResponse is a game's DLC and parent, and whether IGDB is
-// configured, which decides whether the SPA offers Add DLC.
+// configured, which with Related.HasDLC decides whether the SPA offers Add DLC.
 type userGameDLCResponse struct {
 	gamedlc.Related
 	IGDBConfigured bool `json:"igdb_configured"`
