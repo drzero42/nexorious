@@ -2,6 +2,8 @@ package usergame
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -27,8 +29,9 @@ type RemovePlatformParams struct {
 }
 
 // UpdatePlatform verifies ownership, applies a PATCH-style partial update to
-// the named Copy, then runs promoteToInProgressIfPlayed (hours may
-// have changed). A Copy that is not on the user game is apierror.CopyNotFound
+// the named Copy, then promotes the game when the update raised the Copy's
+// hours; lowering them or saving the same value keeps a Not Started the user
+// chose (#2051). A Copy that is not on the user game is apierror.CopyNotFound
 // wrapping ErrNotFound.
 //
 // Nil and empty platform, storefront and ownership status are all "not
@@ -44,6 +47,15 @@ func UpdatePlatform(ctx context.Context, db *bun.DB, p UpdatePlatformParams) err
 		}
 		if err := validatePlatformRef(ctx, tx, p.Fields.Platform, p.Fields.Storefront); err != nil {
 			return err
+		}
+
+		rose := false
+		if p.Fields.HoursPlayed != nil {
+			stored, err := lockCopyHours(ctx, tx, p.UserGameID, p.PlatformID)
+			if err != nil {
+				return err
+			}
+			rose = hoursRose(stored, p.Fields.HoursPlayed)
 		}
 
 		// Build a dynamic SET clause from the non-nil fields.
@@ -91,8 +103,26 @@ func UpdatePlatform(ctx context.Context, db *bun.DB, p UpdatePlatformParams) err
 			return apierror.New(apierror.CopyNotFound).Wrap(ErrNotFound)
 		}
 
-		return promoteToInProgressIfPlayed(ctx, tx, p.UserGameID)
+		return promoteIfHoursRose(ctx, tx, p.UserGameID, rose)
 	})
+}
+
+// lockCopyHours returns the Copy's hours played (nil when NULL), locking its
+// row for the rest of the transaction. A Copy that is not on the user game is
+// apierror.CopyNotFound wrapping ErrNotFound.
+func lockCopyHours(ctx context.Context, tx bun.IDB, ugID, platformID string) (*float64, error) {
+	var hours *float64
+	err := tx.NewRaw(
+		`SELECT hours_played FROM user_game_platforms WHERE id = ? AND user_game_id = ? FOR UPDATE`,
+		platformID, ugID,
+	).Scan(ctx, &hours)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apierror.New(apierror.CopyNotFound).Wrap(ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("select platform hours: %w", err)
+	}
+	return hours, nil
 }
 
 // emptyToNil treats a pointer to an empty string as "not provided".

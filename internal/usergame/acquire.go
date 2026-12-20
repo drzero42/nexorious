@@ -20,6 +20,9 @@ import (
 // reconcile) atomically (#1056). Given a bun.Tx it runs in a savepoint of the
 // caller's transaction. Returns ErrValidation if PlayStatus is set but not a
 // valid play status.
+//
+// The game is promoted only when the merge raised some platform's playtime, so
+// a re-sync with unchanged hours keeps a Not Started the user chose (#2051).
 func Acquire(ctx context.Context, db bun.IDB, p AcquireParams) (Result, error) {
 	if p.PlayStatus != nil && !p.PlayStatus.Valid() {
 		return Result{}, fmt.Errorf("invalid play_status %q: %w", *p.PlayStatus, ErrValidation)
@@ -47,7 +50,7 @@ func Acquire(ctx context.Context, db bun.IDB, p AcquireParams) (Result, error) {
 		if err := clearWishlistOnAcquire(ctx, tx, ugID); err != nil {
 			return fmt.Errorf("clear wishlist: %w", err)
 		}
-		if err := promoteToInProgressIfPlayed(ctx, tx, ugID); err != nil {
+		if err := promoteIfHoursRose(ctx, tx, ugID, anyHoursIncreased(changes)); err != nil {
 			return fmt.Errorf("promote if played: %w", err)
 		}
 		if len(p.Tags) > 0 {
@@ -135,6 +138,16 @@ func upsertUserGame(ctx context.Context, tx bun.IDB, p AcquireParams) (string, b
 	return id, true, nil
 }
 
+// anyHoursIncreased reports whether the merge raised any platform's playtime.
+func anyHoursIncreased(changes []PlatformChange) bool {
+	for _, ch := range changes {
+		if ch.HoursIncreased {
+			return true
+		}
+	}
+	return false
+}
+
 func mergePlatforms(ctx context.Context, tx bun.IDB, ugID string, ins []PlatformInput) ([]PlatformChange, error) {
 	var changes []PlatformChange
 	for _, in := range ins {
@@ -152,10 +165,6 @@ func mergeOnePlatform(ctx context.Context, tx bun.IDB, ugID string, in PlatformI
 	available := true
 	if in.IsAvailable != nil {
 		available = *in.IsAvailable
-	}
-	var hours float64
-	if in.HoursPlayed != nil {
-		hours = *in.HoursPlayed
 	}
 	ch := PlatformChange{Platform: deref(in.Platform), Storefront: deref(in.Storefront)}
 
@@ -184,6 +193,7 @@ func mergeOnePlatform(ctx context.Context, tx bun.IDB, ugID string, in PlatformI
 		if err != nil {
 			return ch, fmt.Errorf("insert platform: %w", err)
 		}
+		ch.HoursIncreased = hoursRose(nil, in.HoursPlayed)
 	case err != nil:
 		return ch, fmt.Errorf("select existing platform: %w", err)
 	default:
@@ -200,12 +210,10 @@ func mergeOnePlatform(ctx context.Context, tx bun.IDB, ugID string, in PlatformI
 			ch.NewOwnership = &o
 			finalOwnership = ownership
 		}
-		// UPDATE branch: use coerced `hours` (0 if nil) for max comparison.
-		// This is correct — the UPDATE always writes a concrete value.
-		finalHours := hours
-		if existingHours != nil && *existingHours > finalHours {
-			finalHours = *existingHours
-		}
+		// UPDATE branch: a nil input or stored value counts as 0, and the
+		// higher one is kept — the UPDATE always writes a concrete value.
+		finalHours := max(hoursOrZero(in.HoursPlayed), hoursOrZero(existingHours))
+		ch.HoursIncreased = hoursRose(existingHours, in.HoursPlayed)
 		_, err := tx.NewRaw(
 			`UPDATE user_game_platforms SET ownership_status = ?, hours_played = ?, external_game_id = COALESCE(?, external_game_id), achievements_unlocked = COALESCE(?, achievements_unlocked), achievements_total = COALESCE(?, achievements_total), updated_at = now() WHERE id = ?`,
 			finalOwnership, finalHours, in.ExternalGameID, in.AchievementsUnlocked, in.AchievementsTotal, existingID,
@@ -232,8 +240,8 @@ type MoveParams struct {
 }
 
 // AddPlatform verifies ownership, inserts the platform strictly (duplicate →
-// ErrConflict), clears the wishlist flag, and promotes play status, all
-// atomically.
+// ErrConflict), clears the wishlist flag, and promotes play status when the
+// new Copy has hours above 0, all atomically.
 func AddPlatform(ctx context.Context, db *bun.DB, p AddPlatformParams) (Result, error) {
 	var res Result
 	res.UserGameID = p.UserGameID
@@ -253,7 +261,7 @@ func AddPlatform(ctx context.Context, db *bun.DB, p AddPlatformParams) (Result, 
 		if err := clearWishlistOnAcquire(ctx, tx, p.UserGameID); err != nil {
 			return fmt.Errorf("clear wishlist: %w", err)
 		}
-		return promoteToInProgressIfPlayed(ctx, tx, p.UserGameID)
+		return promoteIfHoursRose(ctx, tx, p.UserGameID, hoursRose(nil, plat.HoursPlayed))
 	})
 	if err != nil {
 		return Result{}, err
@@ -263,7 +271,7 @@ func AddPlatform(ctx context.Context, db *bun.DB, p AddPlatformParams) (Result, 
 
 // MoveToLibrary asserts the row exists and is_wishlisted, inserts each
 // platform strictly (duplicate → ErrConflict), clears the wishlist flag, and
-// promotes play status, all atomically.
+// promotes play status when a new Copy has hours above 0, all atomically.
 func MoveToLibrary(ctx context.Context, db *bun.DB, p MoveParams) (Result, error) {
 	var res Result
 	res.UserGameID = p.UserGameID
@@ -275,15 +283,17 @@ func MoveToLibrary(ctx context.Context, db *bun.DB, p MoveParams) (Result, error
 		if err != nil {
 			return err
 		}
+		played := false
 		for _, plat := range plats {
 			if _, err := insertPlatformStrict(ctx, tx, p.UserGameID, plat); err != nil {
 				return err
 			}
+			played = played || hoursRose(nil, plat.HoursPlayed)
 		}
 		if err := clearWishlistOnAcquire(ctx, tx, p.UserGameID); err != nil {
 			return fmt.Errorf("clear wishlist: %w", err)
 		}
-		return promoteToInProgressIfPlayed(ctx, tx, p.UserGameID)
+		return promoteIfHoursRose(ctx, tx, p.UserGameID, played)
 	})
 	if err != nil {
 		return Result{}, err
