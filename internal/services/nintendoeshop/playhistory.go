@@ -17,25 +17,17 @@ import (
 // sync never reads.
 const gentryLocale = "en-GB"
 
-// console is the console a play history entry was played on.
-type console int
-
-const (
-	consoleUnknown console = iota
-	consoleSwitch
-	consoleSwitch2
-)
-
-// consoleOf reads a play history entry's platform, which comes as a product
-// code (HAC, BEE) or a display name ("Nintendo Switch 2").
-func consoleOf(platform string) console {
-	switch strings.ToLower(strings.TrimSpace(platform)) {
+// platformOf gives the Platform of the console a play history entry was
+// played on, from its product code (HAC, BEE) or display name ("Nintendo
+// Switch 2"), or "" for a console it does not know.
+func platformOf(console string) string {
+	switch strings.ToLower(strings.TrimSpace(console)) {
 	case "hac", "nintendo switch":
-		return consoleSwitch
+		return PlatformSwitch
 	case "bee", "nintendo switch 2":
-		return consoleSwitch2
+		return PlatformSwitch2
 	}
-	return consoleUnknown
+	return ""
 }
 
 // playEntry is one play history entry, with the fields the sync reads.
@@ -87,8 +79,19 @@ func (c *Client) playHistory(ctx context.Context, accessToken string) (map[strin
 		}
 	}
 	// No Switch 2 play history has been seen with a real account: the values
-	// a sync sees confirm or refute how hours are split.
+	// a sync sees, and the titles played on both consoles, owned or not,
+	// confirm or refute how hours are split.
 	slog.DebugContext(ctx, "nintendo: play history read", "entries", len(*out.PlayHistories), "platforms", platforms)
+	for id, entries := range byTitle {
+		var onSwitch, onSwitch2 bool
+		for _, e := range entries {
+			onSwitch = onSwitch || platformOf(e.platform()) == PlatformSwitch
+			onSwitch2 = onSwitch2 || platformOf(e.platform()) == PlatformSwitch2
+		}
+		if onSwitch && onSwitch2 {
+			slog.DebugContext(ctx, "nintendo: play history has entries for both consoles", logging.KeyExternalID, id)
+		}
+	}
 	return byTitle, nil
 }
 
@@ -98,33 +101,24 @@ func (c *Client) playHistory(ctx context.Context, accessToken string) (map[strin
 // both gets its Switch minutes on its Switch Copy and its Switch 2 minutes on
 // its Switch 2 Copy. An entry for an unknown console on a game owned for
 // both cannot be placed and wraps storefrontadapter.ErrSiteChanged.
-func addPlaytime(ctx context.Context, e *storefrontadapter.ExternalGameEntry, entries []playEntry) error {
+func addPlaytime(e *storefrontadapter.ExternalGameEntry, entries []playEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
 	hours := map[string]float64{}
 	ownedForBoth := slices.Contains(e.Platforms, PlatformSwitch) && slices.Contains(e.Platforms, PlatformSwitch2)
-	var sawSwitch, sawSwitch2 bool
 	for _, entry := range entries {
 		h := float64(entry.Minutes) / 60
-		c := consoleOf(entry.platform())
-		sawSwitch = sawSwitch || c == consoleSwitch
-		sawSwitch2 = sawSwitch2 || c == consoleSwitch2
-		switch {
-		case !ownedForBoth:
+		if !ownedForBoth {
 			hours[e.Platforms[0]] += h
-		case c == consoleSwitch:
-			hours[PlatformSwitch] += h
-		case c == consoleSwitch2:
-			hours[PlatformSwitch2] += h
-		default:
+			continue
+		}
+		p := platformOf(entry.platform())
+		if p == "" {
 			return fmt.Errorf("nintendo: play history: %w: %s was played on an unknown console %q",
 				storefrontadapter.ErrSiteChanged, e.ExternalID, entry.platform())
 		}
-	}
-	if sawSwitch && sawSwitch2 {
-		slog.DebugContext(ctx, "nintendo: play history has entries for both consoles",
-			logging.KeyExternalID, e.ExternalID, "owned_for_both", ownedForBoth)
+		hours[p] += h
 	}
 	e.PlatformPlaytimeHours = hours
 	return nil

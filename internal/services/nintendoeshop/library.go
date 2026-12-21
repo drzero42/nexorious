@@ -122,15 +122,14 @@ func (c *Client) GetLibrary(ctx context.Context, sessionToken string, batchSize 
 	if err != nil {
 		return err
 	}
-	idToken := tok.IDToken
-	country, err := countryOf(idToken)
+	country, err := countryOf(tok.IDToken)
 	if err != nil {
 		return err
 	}
 	games := map[string]*storefrontadapter.ExternalGameEntry{}
 	var order []string
 	for _, hidden := range []bool{false, true} {
-		cards, err := c.cards(ctx, idToken, country, hidden)
+		cards, err := c.cards(ctx, tok.IDToken, country, hidden)
 		if err != nil {
 			return err
 		}
@@ -160,7 +159,7 @@ func (c *Client) GetLibrary(ctx context.Context, sessionToken string, batchSize 
 		return err
 	}
 	for _, id := range order {
-		if err := addPlaytime(ctx, games[id], played[id]); err != nil {
+		if err := addPlaytime(games[id], played[id]); err != nil {
 			return err
 		}
 	}
@@ -208,42 +207,42 @@ func platformsOf(card vgc) []string {
 	return out
 }
 
-// tokens are the 15-minute tokens a session token is exchanged for: the ID
+// tokenPair is the 15-minute tokens a session token is exchanged for: the ID
 // token the card list takes and the access token the play history takes.
-type tokens struct {
+type tokenPair struct {
 	IDToken     string `json:"id_token"`
 	AccessToken string `json:"access_token"`
 }
 
 // tokens exchanges the session token for an ID token and an access token.
 // The answer never carries a new session token.
-func (c *Client) tokens(ctx context.Context, sessionToken string) (tokens, error) {
+func (c *Client) tokens(ctx context.Context, sessionToken string) (tokenPair, error) {
 	body, err := json.Marshal(map[string]string{
 		"client_id":     ClientID,
 		"session_token": sessionToken,
 		"grant_type":    "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token",
 	})
 	if err != nil {
-		return tokens{}, err
+		return tokenPair{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.accountsBase+"/connect/1.0.0/api/token", bytes.NewReader(body))
 	if err != nil {
-		return tokens{}, err
+		return tokenPair{}, err
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	var out tokens
+	var out tokenPair
 	status, err := c.doJSON(req, appUserAgent, &out)
 	if err != nil {
 		if status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden {
-			return tokens{}, fmt.Errorf("%w: nintendo refused the session token: %w", storefrontadapter.ErrCredentials, err)
+			return tokenPair{}, fmt.Errorf("%w: nintendo refused the session token: %w", storefrontadapter.ErrCredentials, err)
 		}
-		return tokens{}, fmt.Errorf("nintendo: get tokens: %w", err)
+		return tokenPair{}, fmt.Errorf("nintendo: get tokens: %w", err)
 	}
 	if out.IDToken == "" {
-		return tokens{}, errors.New("nintendo: get tokens: no ID token in the answer")
+		return tokenPair{}, errors.New("nintendo: get tokens: no ID token in the answer")
 	}
 	if out.AccessToken == "" {
-		return tokens{}, errors.New("nintendo: get tokens: no access token in the answer")
+		return tokenPair{}, errors.New("nintendo: get tokens: no access token in the answer")
 	}
 	return out, nil
 }

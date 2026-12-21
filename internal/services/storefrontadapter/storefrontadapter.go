@@ -12,11 +12,11 @@ type ExternalGameEntry struct {
 	ExternalID    string
 	Title         string
 	PlaytimeHours float64  // 0 when the storefront does not provide playtime; fractional when available (Steam, PSN)
-	Platforms     []string // storefront-specific names; canonicalised to slugs by the worker
+	Platforms     []string // canonical platforms.name slugs; the worker writes them as given
 	// PlatformPlaytimeHours, when not nil, gives each of Platforms its own
 	// hours in place of PlaytimeHours (which then goes nowhere): a storefront
 	// that knows the hours per Copy (Nintendo eShop) sets it, keyed by the
-	// same names as Platforms.
+	// slugs in Platforms.
 	PlatformPlaytimeHours map[string]float64
 	OwnershipStatus       enum.OwnershipStatus
 	// AchievementsUnlocked / AchievementsTotal hold per-game achievement counts

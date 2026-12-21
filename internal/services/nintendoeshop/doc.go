@@ -14,8 +14,8 @@
 //
 // Each sync exchanges the session token for a 15-minute ID token and access
 // token (a refused session token is storefrontadapter.ErrCredentials) and
-// reads the cards with the getVgcs GraphQL query, the ID token as its idToken variable and
-// the country from the ID token's country claim. The query needs the
+// reads the cards with the getVgcs GraphQL query, the ID token as its
+// idToken variable and the country from the ID token's country claim. The query needs the
 // portal's API key in X-Nintendo-Savanna-Client-Id, shipped as a constant
 // because the portal page is behind a bot manager. The card list answers
 // error 5202 when Nintendo changes the key: ErrAPIKeyChanged, which wraps
