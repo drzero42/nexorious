@@ -169,6 +169,30 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 	return n > 0, nil
 }
 
+// MatchDLC is the write of the IGDB DLC an Owned extra was found to be
+// (internal/dlcimport, #2076): the External game id is matched to igdbID unless
+// the user decided it. Unlike AutoMatch it takes no same-title game's decision:
+// two games' extras often share a title ("Season Pass", a character pack), and
+// the DLC was already chosen from its own parent's list. It reports whether
+// it wrote igdbID.
+func MatchDLC(ctx context.Context, db bun.IDB, id string, igdbID int32, igdbTitle string) (bool, error) {
+	if err := igdbgame.EnsureStub(ctx, db, igdbID, igdbTitle); err != nil {
+		return false, err
+	}
+	res, err := db.NewRaw(
+		`UPDATE external_games eg SET resolved_igdb_id = ?, updated_at = now() WHERE eg.id = ? AND `+Undecided("eg"),
+		igdbID, id,
+	).Exec(ctx)
+	if err != nil {
+		return false, fmt.Errorf("match external_game to its DLC: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("match external_game to its DLC: rows affected: %w", err)
+	}
+	return n > 0, nil
+}
+
 // MatchUnderLock reads the match of the External game id and share-locks its
 // row, so a Match in progress is waited for (#1338). A missing row is not an
 // error: it has no match (nil).

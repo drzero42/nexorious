@@ -1,0 +1,25 @@
+// Package dlcimport imports the DLC a storefront says the user owns (#2076).
+//
+// A storefront lists Owned extras: the items bought for a game, expansions,
+// costumes and unlock keys alike (GLOSSARY: Owned extra). The sync stores them
+// with Store, replacing the storefront's list each time; they are never shown.
+// IGDB decides which of them are DLC: the check (CheckWorker, one River job
+// per parent game, queued with QueueForParent, QueueForMatch or Parents) asks
+// IGDB for the parent's DLC and imports each Owned extra that DecideDLC
+// matches to one of them, as its own External game matched to that DLC and
+// written to the library. An extra that matches no DLC is left as it is: it is
+// a cosmetic or an unlock key, or DLC IGDB does not list, and nothing of it
+// reaches the library or review. From the library write on, an imported DLC
+// is what internal/gamedlc reads, like one the user added.
+//
+// The parent's IGDB game is the one its External game at the storefront is
+// matched to. When the user does not own the game there (a disc copy, a free
+// game, another release), it is the IGDB game a confident search finds by the
+// parent's name. A parent game waiting in review, or skipped, has its extras
+// checked only once the user matches it.
+//
+// It is the only writer of owned_extras (guard_test.go), and writes External
+// games through internal/externalgame. It imports neither
+// internal/joblifecycle, internal/worker/tasks nor internal/api: the check is
+// not Job work, as the metadata fetch is not.
+package dlcimport

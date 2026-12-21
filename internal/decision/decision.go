@@ -10,6 +10,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobdiff"
@@ -119,7 +120,9 @@ func (m *Module) Match(ctx context.Context, userID, id string, req externalgame.
 	if err != nil {
 		return err
 	}
-	igdbgame.QueueFetch(ctx, m.db, m.rc, int32(req.IGDBID)) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+	igdbID := int32(req.IGDBID) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+	igdbgame.QueueFetch(ctx, m.db, m.rc, igdbID)
+	dlcimport.QueueForMatch(ctx, m.db, m.rc, userID, igdbID)
 	return nil
 }
 
@@ -248,6 +251,7 @@ func (m *Module) Unskip(ctx context.Context, userID, id string, onlyThis bool) e
 	}
 	if wrote != nil {
 		igdbgame.QueueFetch(ctx, m.db, m.rc, *wrote)
+		dlcimport.QueueForMatch(ctx, m.db, m.rc, userID, *wrote)
 	}
 	return nil
 }

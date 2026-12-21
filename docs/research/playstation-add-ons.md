@@ -1,0 +1,112 @@
+# PlayStation Store add-ons: research
+
+Can a PlayStation Store sync import the add-ons (DLC and expansions) an account owns, as asked
+in [#2076](https://github.com/drzero42/nexorious/issues/2076)? Gathered 2026-12-21 from the
+projects named below and tried against a real PSN account with PS4 and PS5 purchases, PS Plus
+games and add-ons bought for games owned on disc.
+
+Markers used below:
+
+- **[tested]**: observed with the real account.
+- **[code]**: verified by reading the source at the linked commit or file.
+- **[reported]**: stated by another project, not checked here.
+- **[inferred]**: my conclusion, not stated in any source.
+
+## Summary and recommendation
+
+**Feasible.** Sony's entitlements API lists everything the account holds, add-ons included, and
+answers with the access token the sync already gets from the stored NPSSO sign-in **[tested]**.
+It cannot tell an expansion from a costume or an unlock key, and most of what it lists for a
+game is the latter. So:
+
+- **Sony says what the account owns; IGDB says which of it is DLC.** An add-on is imported
+  only when it matches a DLC or expansion IGDB links to its parent game. Everything else is
+  left out without going to review.
+- **No second store query.** The PS Store's own product classification was tried and rejected
+  ([The store classification](#the-store-classification-rejected)).
+- **A parent the account does not own digitally is found by name.** Add-ons bought for a disc
+  copy, a free-to-play game or another release of a game have no parent game in the sync, so
+  the parent is searched for on IGDB by the name the entitlement gives.
+
+## The entitlements API
+
+`GET https://m.np.playstation.com/api/entitlement/v2/users/me/internal/entitlements`, with
+`Authorization: Bearer <access token>`, as
+[andshrew/PlayStation-Entitlements](https://github.com/andshrew/PlayStation-Entitlements/blob/HEAD/scripts/psn-entitlements.sh)
+uses it **[code]**. That script signs in with the same OAuth client and scope
+(`psn:mobile.v2.core psn:clientapp`) as the `go-psn-api` library our sync uses **[code]**, and
+the token our `Client.Authenticate` returns is accepted **[tested]**.
+
+- **Paging:** `limit` (at most 500) and `offset`; each page carries `totalResults` **[tested]**.
+- **Fields:** the `fields` parameter adds blocks to each entitlement. `titleMeta,gameMeta,rewardMeta`
+  is all the sync needs; `drmdef` alone makes a page of 500 about 850 KB **[tested]**.
+- **Size:** the test account had 1,762 entitlements, from PS3 to PS5 **[tested]**.
+
+### What an entitlement says
+
+| Field | Meaning |
+|---|---|
+| `id` | The entitlement's own id, e.g. `EP1001-PPSA01463_00-BL3DLC1…`. It contains the parent's title ID, so keying an add-on by title ID would merge it into its game **[tested]** |
+| `entitlementType` | 5 for PS4 and PS5; 1–3 for PS3, PSP and Vita, which have no package type **[tested]** |
+| `gameMeta.packageType` | What it is (below) **[tested]** |
+| `gameMeta.packageSubType` | `MISC_THEME` or `MISC_AVATAR` on a `PS4MISC` **[tested]** |
+| `titleMeta.titleId`, `titleMeta.name` | The parent game's title ID and name **[tested]** |
+| `activeFlag` | False once it expired, e.g. PS Plus content after the membership lapsed **[tested]** |
+| `rewardMeta.rewardServiceType` | 2 on what came with PS Plus: on the test account every such item's `inactiveDate` was 20 minutes after the membership's end; bought items had 0 and no `inactiveDate` **[tested]** **[inferred]** |
+| `entitlementAttributes[].platformId` | `ps4` or `ps5`; always matched the package type's platform **[tested]** |
+
+The package types seen **[tested]**:
+
+| Package type | What it is | Imported |
+|---|---|---|
+| `PS4GD`, `PSGD` | A PS4 or PS5 game | No: games come from the purchased-games query |
+| `PS4AC`, `PSAC` | Add-on content with data: expansions, episodes, item packs | Candidate |
+| `PS4AL`, `PSAL` | An add-on licence: an unlock key, often a costume or a pack, sometimes an expansion (Destiny 2: Beyond Light) | Candidate |
+| `PS4MISC`, `PS3MISC` | A theme or avatar | No |
+| `PSCONS` | A consumable; a season pass was one. Its content arrives as add-ons of its own | No |
+| `PSTRACK` | A tracking record (a pre-order, a cross-gen title, the PS Plus membership) | No |
+| `PSSUBS`, `PSMEDIA` | The subscription and media apps | No |
+
+A PS4 and a PS5 copy of an add-on are two entitlements with different ids and parents (the
+PS4 and the PS5 title ID) **[tested]**.
+
+### What the candidates are
+
+The test account had 205 active candidates next to 499 games. A minority were expansions or
+DLC IGDB lists (Horizon Forbidden West: Burning Shores, Final Fantasy XVI's two expansions,
+Borderlands 3's campaign DLC). Most were costumes, recolours, weapon and item packs, unlock
+keys ("… Content 3 License", "Multiplayer Base Install", "FULLGAMEUNLOCK") and the episodes of
+episodic games **[tested]**. Nothing in an entitlement separates the two **[tested]**.
+
+About 10 of them belonged to a game the account did not own digitally: a game owned on disc
+(Tiny Tina's Wonderlands), a free-to-play game (Destiny 2) and a game owned under another
+release's title ID (Until Dawn) **[tested]**.
+
+## The store classification (rejected)
+
+The PS Store's public GraphQL answers `metGetProductById` (a persisted query, hash
+`a128042177bd93dd…`, published by
+[go-playstation-store](https://pkg.go.dev/github.com/whagency/go-playstation-store/v1/constants))
+without a sign-in, with `topCategory`, `subType` and `storeDisplayClassification` for a product
+**[tested]**. For the test account's 247 add-on, theme and consumable entitlements:
+
+- 149 had no store product ("There is no required storefront for this product"): the themes,
+  the PS4 data packages of products sold as one licence, the Hitman locations, the unlock keys
+  **[tested]**.
+- `LEVEL` (44) held most real DLC and the episodes; `EPISODE` held Final Fantasy XVI's
+  expansions; but Destiny 2: Beyond Light was `OTHER` and DREDGE's Blackstone Key `ITEM`, the
+  classes of the cosmetics **[tested]**.
+
+It was rejected: half the add-ons have no class, publishers classify inconsistently, and it is
+a second persisted-query hash, which breaks whenever Sony redeploys the store with a changed
+query **[reported]**. IGDB's list of a game's DLC does the same job from data the sync already
+relies on.
+
+## Other sources
+
+- [psn-client-ruby](https://github.com/SirNicholas/psn-client-ruby) describes the entitlements as
+  "the complete ownership ledger down to DLC and free claims", unlike the games-only purchased
+  list **[reported]**.
+- [completed-games-tracker-fastapi#191](https://github.com/barryjj/completed-games-tracker-fastapi/issues/191)
+  rejected entitlements and detects add-ons from trophy groups, which cannot tell paid DLC from
+  free updates **[reported]**.

@@ -42,6 +42,32 @@ type Adapter interface {
 	GetLibrary(ctx context.Context, batchSize int, onBatch func([]ExternalGameEntry) error) error
 }
 
+// OwnedExtra is an item the storefront lists as bought for a game, its parent
+// game: an expansion, a costume, an unlock key (GLOSSARY: Owned extra). The
+// sync imports it only when IGDB has it as DLC of that parent game.
+type OwnedExtra struct {
+	// ExternalID is the extra's own id at the storefront, never its parent's.
+	ExternalID string
+	Title      string
+	// Platforms are canonical platforms.name slugs, as for a game.
+	Platforms []string
+	// OwnershipStatus is owned when empty, as for a game.
+	OwnershipStatus enum.OwnershipStatus
+	// ParentExternalID is the parent game's ExternalID at this storefront,
+	// whether or not the user owns that game there (a disc copy has none).
+	ParentExternalID string
+	// ParentTitle is the parent game's title as the storefront names it: what
+	// finds the parent in IGDB when its game is not in the library.
+	ParentTitle string
+}
+
+// ExtraLister is the optional interface of an Adapter whose storefront lists
+// the user's Owned extras. GetOwnedExtras returns all of them or an error,
+// never part of the list: the sync removes an imported extra that is missing.
+type ExtraLister interface {
+	GetOwnedExtras(ctx context.Context) ([]OwnedExtra, error)
+}
+
 // ErrCredentials is returned by an adapter when credentials are invalid,
 // expired, or cannot be decrypted. DispatchSyncWorker marks the job failed on this error.
 var ErrCredentials = errors.New("credentials error")

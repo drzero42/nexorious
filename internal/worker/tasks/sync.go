@@ -14,6 +14,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobdiff"
@@ -290,7 +291,15 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		}
 	}
 
-	if sweeps(p.Storefront) {
+	// The Owned extras come after the games: the stored list is what the DLC
+	// checks read, and an imported DLC still owned is no game of the fetch, so
+	// it counts as fetched for the sweep.
+	extraChecks, extrasKnown := w.ownedExtras(ctx, p, adapter, fetchedIDs)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	if sweeps(p.Storefront) && extrasKnown {
 		w.sweep(ctx, p, fetchedIDs, seenPlatforms)
 	}
 
@@ -307,7 +316,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 	// Pending Review while the rest are still matched. The module then
 	// evaluates completion (an empty library completes here).
 	return exitOrRetry(ctx, w.LC.MarkDispatched(ctx, p.JobID, rj.ID, joblifecycle.Dispatched{
-		Insert: []river.JobArgs{StoreLinkRefreshDispatchArgs{UserID: p.UserID, Storefront: p.Storefront}},
+		Insert: append([]river.JobArgs{StoreLinkRefreshDispatchArgs{UserID: p.UserID, Storefront: p.Storefront}}, extraChecks...),
 		Own: func(ctx context.Context, tx bun.Tx) error {
 			endedOutage, err := storefront.RecordFetch(ctx, tx, p.UserID, p.Storefront, p.JobID, time.Now().UTC())
 			if err != nil || !endedOutage {
@@ -316,6 +325,55 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 			return emitSyncRecovered(ctx, tx, p)
 		},
 	}))
+}
+
+// ownedExtras reads the storefront's Owned extras, when its adapter lists
+// them, and replaces the stored ones with them (internal/dlcimport). A failed
+// read keeps the stored ones and is logged only: the games are synced as
+// usual. It adds the ids of the Owned extras to fetchedIDs, so the sweep keeps
+// an imported DLC that is still owned, and returns a DLC check of each parent
+// game to queue with the dispatch. known is false when it could not tell which
+// extras are owned; the sweep must not run then.
+func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs, adapter StorefrontAdapter, fetchedIDs map[string]struct{}) (checks []river.JobArgs, known bool) {
+	lister, ok := adapter.(storefrontadapter.ExtraLister)
+	if !ok {
+		return nil, true
+	}
+	extras, err := lister.GetOwnedExtras(ctx)
+	if err == nil {
+		err = dlcimport.Store(ctx, w.DB, p.UserID, p.Storefront, extras)
+	}
+	var ids []string
+	if err == nil {
+		for _, e := range extras {
+			ids = append(ids, e.ExternalID)
+		}
+	} else {
+		if ctx.Err() != nil {
+			return nil, false
+		}
+		slog.WarnContext(ctx, "dispatch_sync: owned extras not read; keeping the stored ones",
+			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+		if ids, err = dlcimport.StoredIDs(ctx, w.DB, p.UserID, p.Storefront); err != nil {
+			slog.WarnContext(ctx, "dispatch_sync: stored owned extras not read; skipping the sweep",
+				logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			return nil, false
+		}
+	}
+	for _, id := range ids {
+		fetchedIDs[id] = struct{}{}
+	}
+	parents, err := dlcimport.Parents(ctx, w.DB, p.UserID, p.Storefront)
+	if err != nil {
+		slog.WarnContext(ctx, "dispatch_sync: owned extra parents not read; no DLC checks queued",
+			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		return nil, true
+	}
+	checks = make([]river.JobArgs, len(parents))
+	for i, c := range parents {
+		checks[i] = c
+	}
+	return checks, true
 }
 
 // sweep runs after a full, uninterrupted fetch: it removes platform rows no
@@ -438,6 +496,9 @@ type IGDBMatchWorker struct {
 	DB         *bun.DB
 	LC         *joblifecycle.Module
 	IGDBClient *igdbsvc.Client
+	// RiverClient inserts the DLC check of a game it matched, which is not
+	// Job work; nil inserts none.
+	RiverClient *river.Client[pgx.Tx]
 }
 
 // errNoPrecedent rolls back a transition whose precedent was gone by the time
@@ -499,12 +560,22 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 				return nil
 			},
 		})
+		if err == nil {
+			w.queueDLCCheck(ctx, item, &eg)
+		}
 		if !errors.Is(err, errNoPrecedent) {
 			return exitOrRetry(ctx, err)
 		}
 		slog.DebugContext(ctx, "igdb_match: precedent gone before it was taken, searching", logging.KeyJobItemID, item.ID)
 	}
 	return w.search(ctx, rj, item, &eg)
+}
+
+// queueDLCCheck queues the DLC check of eg, just matched, when the user has
+// Owned extras of it. A game matched at an earlier sync needs none: the
+// dispatch queues a check of every parent game.
+func (w *IGDBMatchWorker) queueDLCCheck(ctx context.Context, item *models.JobItem, eg *models.ExternalGame) {
+	dlcimport.QueueForParent(ctx, w.DB, w.RiverClient, item.UserID, eg.Storefront, eg.ExternalID)
 }
 
 // toWrite hands the item to the write stage, with own as the transition's
@@ -570,6 +641,7 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 		if err != nil {
 			return err
 		}
+		w.queueDLCCheck(ctx, item, eg)
 		// wroteMatch is true only when the write committed: the module refuses
 		// before the own write runs, and any error after it is returned above.
 		if wroteMatch {

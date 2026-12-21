@@ -5,6 +5,8 @@
 // trademark signs, apostrophes, colons, standalone dashes and a "(YYYY)" or
 // "(Classic)" suffix removed). A Decision is Confident only when the best
 // score reaches AutoResolveThreshold and beats the runner-up by more than
-// TieEpsilon. The sync and import match workers share this one gate. It does
+// TieEpsilon. The sync and import match workers share this one gate. DecideDLC
+// applies it to an Owned extra against its parent game's IGDB DLC only,
+// comparing titles also with the parent's name taken off their front. It does
 // no I/O.
 package matching
