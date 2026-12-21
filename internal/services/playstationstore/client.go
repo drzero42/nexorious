@@ -433,6 +433,20 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	all := applyPlaytimeToOwned(purchased, played)
 	slog.DebugContext(ctx, "psn: library fetch complete", "total_titles", len(all))
 
+	// ── Trophy progress; a title without it is sent with nil counts ──────
+	titleIDs := make([]string, len(all))
+	for i, e := range all {
+		titleIDs[i] = e.ExternalID
+	}
+	trophies := c.fetchTrophyCounts(ctx, accessToken, titleIDs)
+	for i := range all {
+		if t, ok := trophies[all[i].ExternalID]; ok {
+			all[i].AchievementsUnlocked = &t.earned
+			all[i].AchievementsTotal = &t.defined
+		}
+	}
+	slog.DebugContext(ctx, "psn: trophy progress fetched", "titles_with_trophies", len(trophies))
+
 	// ── Dispatch in batches ───────────────────────────────────────────────
 	for i := 0; i < len(all); i += batchSize {
 		end := min(i+batchSize, len(all))
