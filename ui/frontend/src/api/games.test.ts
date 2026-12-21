@@ -188,6 +188,33 @@ describe('games.ts', () => {
       });
     });
 
+    it('passes the achievement facets under their API names, zero included', async () => {
+      let query = '';
+      server.use(
+        http.get(`${API_URL}/user-games`, ({ request }) => {
+          query = new URL(request.url).search;
+          return HttpResponse.json({ user_games: [], total: 0, page: 1, per_page: 25, pages: 0 });
+        }),
+      );
+
+      await getUserGames({
+        achievements: {
+          has_achievements: true,
+          achievements_missing_min: 0,
+          achievements_missing_max: 5,
+          achievement_pct_min: 0.5,
+          achievement_pct_max: 100,
+        },
+      });
+
+      const params = new URLSearchParams(query);
+      expect(params.get('has_achievements')).toBe('true');
+      expect(params.get('achievements_missing_min')).toBe('0');
+      expect(params.get('achievements_missing_max')).toBe('5');
+      expect(params.get('achievement_pct_min')).toBe('0.5');
+      expect(params.get('achievement_pct_max')).toBe('100');
+    });
+
     it.each([
       ['platform', 'platform', ['windows', 'playstation_5']],
       ['storefront', 'storefront', ['steam', 'epic-games-store']],

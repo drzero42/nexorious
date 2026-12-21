@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { OWNERSHIP_STATUSES, PLAY_STATUSES } from '@/lib/play-status';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import { achievementFilterLabel, type AchievementFacets } from '@/lib/achievements';
 import type { LibraryKind } from '@/types';
 
 /** Translates the title's text: `games` keys, plus status and sort labels from `common`. */
@@ -27,6 +28,7 @@ const MAX_LABELS = 4;
 
 /** Fields read from the library route's filter state. */
 export interface LibraryTitleFilters {
+  achievements?: AchievementFacets;
   status?: string[];
   ownershipStatus?: string;
   isLoved?: boolean;
@@ -100,6 +102,8 @@ export function buildLibraryTitle(
   for (const theme of filters.themes ?? []) labels.push(theme);
   for (const pp of filters.playerPerspectives ?? []) labels.push(pp);
   for (const tag of filters.tags ?? []) labels.push(tag);
+  const achievements = achievementFilterLabel(t, filters.achievements ?? {});
+  if (achievements) labels.push(achievements);
 
   let filterSummary = '';
   if (labels.length > 0) {

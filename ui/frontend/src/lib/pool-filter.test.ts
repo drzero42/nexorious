@@ -44,3 +44,22 @@ describe('pool-filter', () => {
     expect(sanitizeFilter({ filters: [clean] })).toEqual({ filters: [clean] });
   });
 });
+
+describe('achievement facets in a card', () => {
+  it('count as facets, zero included', () => {
+    expect(cardHasFacets({ achievements_missing_max: 0 })).toBe(true);
+    expect(cardHasFacets({ has_achievements: true })).toBe(true);
+    expect(cardHasFacets({ achievement_pct_min: 0 })).toBe(true);
+  });
+
+  it('survive sanitizing', () => {
+    const card: FilterCard = {
+      has_achievements: true,
+      achievements_missing_min: 1,
+      achievements_missing_max: 5,
+      achievement_pct_min: 0.5,
+      achievement_pct_max: 99.5,
+    };
+    expect(sanitizeFilter({ filters: [card] })).toEqual({ filters: [card] });
+  });
+});

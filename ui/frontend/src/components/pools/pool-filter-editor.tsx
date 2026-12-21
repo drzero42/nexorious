@@ -24,6 +24,8 @@ import {
   useAllTags,
 } from '@/hooks';
 import { sanitizeFilter, isValidFilter } from '@/lib/pool-filter';
+import { invalidAchievementFacet, withoutAchievementFacets } from '@/lib/achievements';
+import { AchievementFilterSection } from '@/components/achievement-filter-section';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { errorText } from '@/api/error-text';
 import type { FilterCard, PoolFilter } from '@/types';
@@ -48,7 +50,7 @@ interface PoolFilterBodyProps {
 /** Inner form — mounted fresh on each open via `key`, so useState initializers
  *  act as the reset mechanism without needing a setState-in-effect. */
 function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyProps) {
-  const { t } = useTranslation(['collections', 'common']);
+  const { t } = useTranslation(['collections', 'common', 'games']);
   const updatePool = useUpdatePool();
   const { data: platforms } = useAllPlatforms();
   const { data: storefronts } = useAllStorefronts();
@@ -81,6 +83,10 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
   const tagOpts = (tags ?? []).map((tag) => ({ value: tag.id, label: tag.name }));
 
   const handleSave = async () => {
+    if (cards.some((c) => invalidAchievementFacet(c) != null)) {
+      toast.error(t('filters.achievements.invalid', { ns: 'games' }));
+      return;
+    }
     const filter = sanitizeFilter({ filters: cards });
     if (!isValidFilter(filter)) {
       toast.error(t('poolFilter.needsFacet'));
@@ -231,6 +237,18 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
                 />
               </div>
             </div>
+
+            <AchievementFilterSection
+              idPrefix={`card-${idx}`}
+              value={card}
+              onChange={(achievements) =>
+                setCards((prev) =>
+                  prev.map((c, i) =>
+                    i === idx ? { ...withoutAchievementFacets(c), ...achievements } : c,
+                  ),
+                )
+              }
+            />
 
             <div className="flex items-center gap-2">
               <Checkbox
