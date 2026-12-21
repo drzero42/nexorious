@@ -535,7 +535,7 @@ Microsoft documents none of this for consumers. What it rests on, and what was m
 - **External ID:** the Store product id
 - **Platforms:** a Windows package or the Play Anywhere mark → `pc-windows`; `XboxConsoleGenCompatible` `ConsoleGen8` → `xbox-one`, `ConsoleGen9` → `xbox-series`; a console package with no generation named → `xbox-one`. A bundle with no packages of its own gets the platforms of the products in it. An Xbox 360 game (package family name starting `Xbox360BackwardCompatibil.`) gets `xbox-360` alone
 - **Playtime:** none
-- **Achievements:** from the same play history request. A played title's `achievement.currentAchievements` of `totalAchievements` goes to every owned game whose product id (upper-cased) is among the title's `detail.availabilities`, for every device, not only the Xbox 360. A total of 0 or none, an unlocked count outside 0 to the total, a game not in play history, or an `achievement` block that cannot be read gives no counts, and the stored ones stay. The block is decoded per title, so it never fails the read
+- **Achievements:** from the same play history request. A played title's `achievement.currentAchievements` of `totalAchievements` goes to every owned game whose product id (upper-cased) is among the title's `detail.availabilities`, for every device, not only the Xbox 360; a product id two titles list gets the counts of the first. A total of 0 or none, an unlocked count outside 0 to the total, a game not in play history, or an `achievement` block that cannot be read gives no counts, and the stored ones stay. The block is decoded per title, so it never fails the read
 - **Matching:** Title-based
 - **Store link:** the product id, stored by the sync, as for itch.io; there is no resolver
 

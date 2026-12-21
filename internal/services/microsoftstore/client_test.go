@@ -197,19 +197,31 @@ func xbox360Product(id, title string) string {
 
 // playedTitle is one play history title.
 func playedTitle(devices []string, productIDs ...string) string {
-	var av []map[string]string
-	for _, id := range productIDs {
-		av = append(av, map[string]string{"ProductId": id})
-	}
-	raw, _ := json.Marshal(map[string]any{"devices": devices, "detail": map[string]any{"availabilities": av}})
-	return string(raw)
+	return playedTitleJSON(devices, "", productIDs)
 }
 
 // playedTitleWithAchievements is a played title whose achievement block is
 // the raw JSON achievement.
 func playedTitleWithAchievements(devices []string, achievement string, productIDs ...string) string {
-	title := playedTitle(devices, productIDs...)
-	return strings.TrimSuffix(title, "}") + `,"achievement":` + achievement + `}`
+	return playedTitleJSON(devices, achievement, productIDs)
+}
+
+// playedTitleJSON is a played title; an empty achievement leaves the
+// achievement block out.
+func playedTitleJSON(devices []string, achievement string, productIDs []string) string {
+	var av []map[string]string
+	for _, id := range productIDs {
+		av = append(av, map[string]string{"ProductId": id})
+	}
+	title := map[string]any{"devices": devices, "detail": map[string]any{"availabilities": av}}
+	if achievement != "" {
+		title["achievement"] = json.RawMessage(achievement)
+	}
+	raw, err := json.Marshal(title)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
 }
 
 // offers is xbox.com's answer for a product: what it offers for the product
@@ -636,6 +648,20 @@ func TestGetLibraryAddsAchievementCountsFromPlayHistory(t *testing.T) {
 		want := map[string]string{"9AAAAAAAAAA1": "3/10", "9AAAAAAAAAA2": "3/10", "9AAAAAAAAAA3": "none"}
 		if c := counts(got); !reflect.DeepEqual(c, want) {
 			t.Errorf("counts = %v, want %v", c, want)
+		}
+	})
+
+	t.Run("a product id two titles list gets the counts of the first", func(t *testing.T) {
+		f := newFake(t,
+			playedTitleWithAchievements(modern, `{"currentAchievements":5,"totalAchievements":20}`, "9AAAAAAAAAA1"),
+			playedTitleWithAchievements(modern, `{"currentAchievements":1,"totalAchievements":40}`, "9AAAAAAAAAA1"),
+		)
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := counts(got)["9AAAAAAAAAA1"]; c != "5/20" {
+			t.Errorf("counts = %s, want 5/20", c)
 		}
 	})
 
