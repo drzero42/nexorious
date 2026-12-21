@@ -10,6 +10,8 @@ import type { UserGamePool } from '@/types';
 export interface PoolIndicatorProps {
   pools?: UserGamePool[];
   className?: string;
+  /** Which edge of the icon the popover lines up with. */
+  align?: 'start' | 'end';
 }
 
 /**
@@ -20,7 +22,7 @@ export interface PoolIndicatorProps {
  * the game. A mouse hovering the icon opens it too, and it stays open while the
  * pointer moves into it; touch opens it by tapping only.
  */
-export function PoolIndicator({ pools, className }: PoolIndicatorProps) {
+export function PoolIndicator({ pools, className, align = 'start' }: PoolIndicatorProps) {
   const { t } = useTranslation('games');
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -76,7 +78,7 @@ export function PoolIndicator({ pools, className }: PoolIndicatorProps) {
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        align={align}
         className="w-64 p-3"
         onPointerEnter={hoverOpen}
         onPointerLeave={hoverClose}

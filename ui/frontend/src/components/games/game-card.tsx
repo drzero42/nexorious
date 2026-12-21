@@ -157,9 +157,18 @@ export function GameCard({
           )}
         </h3>
         {(hasPlatforms || (pools && pools.length > 0)) && (
-          <div className="relative z-10 flex w-fit items-center gap-1">
-            {hasPlatforms && <PlatformIconList platforms={game.platforms} size="sm" showTooltips />}
-            <PoolIndicator pools={pools} />
+          // The row spans the card, so it lets clicks through to the title link
+          // except on its icons; the pool icon sits apart from the platforms.
+          <div className="pointer-events-none relative z-10 flex items-center gap-1">
+            {hasPlatforms && (
+              <PlatformIconList
+                platforms={game.platforms}
+                size="sm"
+                showTooltips
+                className="pointer-events-auto"
+              />
+            )}
+            <PoolIndicator pools={pools} align="end" className="pointer-events-auto ml-auto" />
           </div>
         )}
 
