@@ -145,7 +145,8 @@
       "rangeMissingMax": "≤ {{max}} missing",
       "rangePct": "{{min}}–{{max}}%",
       "rangePctMin": "≥ {{min}}%",
-      "rangePctMax": "≤ {{max}}%"
+      "rangePctMax": "≤ {{max}}%",
+      "notApplied": "{{label}} (not applied)"
     }
   },
   "igdbSearch": {

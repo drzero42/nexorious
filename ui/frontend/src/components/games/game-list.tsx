@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { ArrowDown, ArrowUp, Timer, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SortField, SortOrder } from '@/lib/sort-options';
+import { formatAchievementProgress } from '@/lib/achievements';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
@@ -199,7 +200,7 @@ function GameStatRow({ game }: { game: UserGame }) {
       {game.achievement_progress && (
         <span className="flex items-center gap-1">
           <Trophy className="h-3 w-3" aria-hidden="true" />
-          {game.achievement_progress.unlocked}/{game.achievement_progress.total}
+          {formatAchievementProgress(game.achievement_progress)}
         </span>
       )}
       {game.personal_rating ? (
@@ -375,7 +376,7 @@ function GameTable({
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {game.achievement_progress ? (
-                    `${game.achievement_progress.unlocked}/${game.achievement_progress.total}`
+                    formatAchievementProgress(game.achievement_progress)
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}

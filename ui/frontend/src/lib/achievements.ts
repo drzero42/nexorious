@@ -85,6 +85,11 @@ export function invalidAchievementFacet(f: AchievementFacets): AchievementFacetK
   return null;
 }
 
+/** Achievement progress as the card and the list show it: unlocked/total. */
+export function formatAchievementProgress(p: AchievementProgress): string {
+  return `${p.unlocked}/${p.total}`;
+}
+
 export type AchievementSortField = 'achievement_pct' | 'achievements_missing';
 
 function sortValue(p: AchievementProgress, field: AchievementSortField): number {

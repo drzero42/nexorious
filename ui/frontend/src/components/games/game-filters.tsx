@@ -39,6 +39,7 @@ import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options'
 import {
   achievementFacetsActive,
   achievementFilterLabel,
+  invalidAchievementFacet,
   type AchievementFacets,
 } from '@/lib/achievements';
 import { AchievementFilterSection } from '@/components/achievement-filter-section';
@@ -226,9 +227,13 @@ export function GameFilters({
   multiFacet('pools', poolOptions.length > 0 ? poolOptions : [notInAnyPool]);
   const achievementsLabel = achievementFilterLabel(t, filters.achievements ?? {});
   if (achievementsLabel) {
+    // The library leaves out a range the server would refuse; the chip says so.
+    const applied = invalidAchievementFacet(filters.achievements ?? {}) == null;
     chips.push({
       key: 'achievements',
-      label: achievementsLabel,
+      label: applied
+        ? achievementsLabel
+        : t('filters.achievements.notApplied', { label: achievementsLabel }),
       remove: () => onFiltersChange({ ...filters, achievements: undefined }),
     });
   }

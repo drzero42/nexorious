@@ -856,6 +856,23 @@ describe('GameFilters', () => {
       expect(onFiltersChange).toHaveBeenCalledWith({ search: '', achievements: undefined });
     });
 
+    it('marks an achievement range the server would refuse as not applied', () => {
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{
+            search: '',
+            achievements: { achievements_missing_min: 5, achievements_missing_max: 1 },
+          }}
+        />,
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Remove filter: Achievements: 5–1 missing (not applied)',
+        }),
+      ).toBeInTheDocument();
+    });
+
     it('sets the achievement filter from the Achievements section', async () => {
       const user = userEvent.setup();
       const onFiltersChange = vi.fn();
