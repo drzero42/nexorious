@@ -236,7 +236,7 @@ Where a Copy came from, such as Steam, GOG, the PlayStation Store, or Physical f
 _Avoid_: platform (what a Copy runs on), store, shop, launcher
 
 **Play history**:
-A Storefront's record of the Games an account has played, with how long and when. It lists what was played, not what is owned, so a sync can add hours to a Copy from it but never takes it as showing that a Copy exists.
+A Storefront's record of the Games an account has played, with how long and when, or with their achievement counts. It lists what was played, not what is owned, so a sync can add hours or achievement counts to a Copy from it but never takes it as showing that a Copy exists.
 _Avoid_: activity, playtime (the hours themselves)
 
 **Achievement progress**:

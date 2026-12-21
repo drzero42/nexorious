@@ -340,7 +340,11 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 	if err != nil {
 		return err
 	}
-	if games, err = c.addXbox360Purchases(ctx, s, games); err != nil {
+	history, err := c.playHistory(ctx, s)
+	if err != nil {
+		return err
+	}
+	if games, err = c.addXbox360Purchases(ctx, s, games, history.xbox360); err != nil {
 		return err
 	}
 	unknown := 0
@@ -382,13 +386,18 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 					platforms = platforms.union(partProducts[id].platforms())
 				}
 			}
-			entries = append(entries, storefrontadapter.ExternalGameEntry{
+			entry := storefrontadapter.ExternalGameEntry{
 				ExternalID:      g.productID,
 				Title:           p.title(),
 				Platforms:       platforms.slugs(),
 				OwnershipStatus: g.ownership,
 				StoreLink:       g.productID,
-			})
+			}
+			if count, ok := history.achievements[strings.ToUpper(g.productID)]; ok {
+				entry.AchievementsUnlocked = &count.unlocked
+				entry.AchievementsTotal = &count.total
+			}
+			entries = append(entries, entry)
 		}
 		if len(entries) > 0 {
 			if err := onBatch(entries); err != nil {

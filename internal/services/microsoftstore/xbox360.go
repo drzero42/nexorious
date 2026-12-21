@@ -34,15 +34,11 @@ var storeProductID = regexp.MustCompile(`^[0-9A-Z]{12}$`)
 
 // addXbox360Purchases adds the Xbox 360 games the account bought digitally
 // to games. Collections does not list them. Play history names the Xbox 360
-// games the account has played, bought or not, and xbox.com says of each
-// whether the account owns it. A purchase never played on the account is not
-// found. A step that cannot be read is an error: a list without these games
-// would be taken for games the account no longer has.
-func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []owned) ([]owned, error) {
-	played, err := c.playedXbox360Products(ctx, s)
-	if err != nil {
-		return nil, err
-	}
+// games the account has played, bought or not (played), and xbox.com says of
+// each whether the account owns it. A purchase never played on the account is
+// not found. A step that cannot be read is an error: a list without these
+// games would be taken for games the account no longer has.
+func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []owned, played []string) ([]owned, error) {
 	known := make(map[string]struct{}, len(games))
 	for _, g := range games {
 		known[strings.ToUpper(g.productID)] = struct{}{}
@@ -71,11 +67,28 @@ func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []own
 	return games, nil
 }
 
-// playedXbox360Products returns the Store product ids of the Xbox 360 games
-// in the account's play history. An Xbox 360 game the Store does not carry
-// has no product id and is left out.
-func (c *Client) playedXbox360Products(ctx context.Context, s session) ([]string, error) {
-	target := fmt.Sprintf("%s/users/xuid(%s)/titles/titlehistory/decoration/detail?maxItems=%d", c.endpoints.TitleHub, s.account.XUID, maxPlayedTitles)
+// achievementCount is how many of a title's achievements the account has
+// unlocked, out of how many there are.
+type achievementCount struct{ unlocked, total int }
+
+// playHistory is what one read of the account's play history gives a sync.
+type playHistory struct {
+	// xbox360 holds the Store product ids of the Xbox 360 games played. An
+	// Xbox 360 game the Store does not carry has no product id and is left
+	// out.
+	xbox360 []string
+	// achievements holds each played title's achievement counts under every
+	// Store product id of the title. A title without a total above 0, or
+	// whose counts cannot be read, has none.
+	achievements map[string]achievementCount
+}
+
+// playHistory reads the account's play history, with each title's Store
+// product ids and achievement counts. The request failing is an error; a
+// title's achievement block that cannot be read only costs that title its
+// counts.
+func (c *Client) playHistory(ctx context.Context, s session) (playHistory, error) {
+	target := fmt.Sprintf("%s/users/xuid(%s)/titles/titlehistory/decoration/detail,achievement?maxItems=%d", c.endpoints.TitleHub, s.account.XUID, maxPlayedTitles)
 	var answer struct {
 		Titles *[]struct {
 			Devices []string `json:"devices"`
@@ -84,6 +97,9 @@ func (c *Client) playedXbox360Products(ctx context.Context, s session) ([]string
 					ProductID string `json:"ProductId"`
 				} `json:"availabilities"`
 			} `json:"detail"`
+			// Achievement is decoded per title, so an unexpected shape
+			// never fails the read.
+			Achievement json.RawMessage `json:"achievement"`
 		} `json:"titles"`
 	}
 	status, err := c.getJSON(ctx, target, http.Header{
@@ -92,33 +108,63 @@ func (c *Client) playedXbox360Products(ctx context.Context, s session) ([]string
 		"Accept-Language":        {language},
 	}, &answer)
 	if err != nil {
-		return nil, fmt.Errorf("microsoft store: play history: %w", err)
+		return playHistory{}, fmt.Errorf("microsoft store: play history: %w", err)
 	}
 	if status == http.StatusTooManyRequests {
-		return nil, fmt.Errorf("%w: microsoft store: play history", storefrontadapter.ErrRateLimited)
+		return playHistory{}, fmt.Errorf("%w: microsoft store: play history", storefrontadapter.ErrRateLimited)
 	}
 	if status != http.StatusOK {
-		return nil, fmt.Errorf("microsoft store: play history: status %d", status)
+		return playHistory{}, fmt.Errorf("microsoft store: play history: status %d", status)
 	}
 	if answer.Titles == nil {
-		return nil, &storefrontadapter.IncompleteLibraryError{Message: "Xbox sent no play history, so Xbox 360 purchases could not be found; sync again later"}
+		return playHistory{}, &storefrontadapter.IncompleteLibraryError{Message: "Xbox sent no play history, so Xbox 360 purchases could not be found; sync again later"}
 	}
-	var ids []string
+	h := playHistory{achievements: map[string]achievementCount{}}
 	for _, title := range *answer.Titles {
-		if !slices.Contains(title.Devices, deviceXbox360) {
-			continue
-		}
+		var ids []string
 		for _, a := range title.Detail.Availabilities {
 			id := strings.ToUpper(a.ProductID)
 			if storeProductID.MatchString(id) && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
+		if count, ok := titleAchievements(title.Achievement); ok {
+			for _, id := range ids {
+				if _, seen := h.achievements[id]; !seen {
+					h.achievements[id] = count
+				}
+			}
+		}
+		if !slices.Contains(title.Devices, deviceXbox360) {
+			continue
+		}
+		for _, id := range ids {
+			if !slices.Contains(h.xbox360, id) {
+				h.xbox360 = append(h.xbox360, id)
+			}
+		}
 	}
-	if len(ids) > maxXbox360Checks {
-		return nil, &storefrontadapter.IncompleteLibraryError{Message: fmt.Sprintf("Xbox listed more than %d Xbox 360 games in the play history; sync again later", maxXbox360Checks)}
+	if len(h.xbox360) > maxXbox360Checks {
+		return playHistory{}, &storefrontadapter.IncompleteLibraryError{Message: fmt.Sprintf("Xbox listed more than %d Xbox 360 games in the play history; sync again later", maxXbox360Checks)}
 	}
-	return ids, nil
+	return h, nil
+}
+
+// titleAchievements reads a played title's achievement block. It has counts
+// only when it reads as a total above 0 and an unlocked count from 0 to that
+// total.
+func titleAchievements(raw json.RawMessage) (achievementCount, bool) {
+	var block struct {
+		Current *int `json:"currentAchievements"`
+		Total   *int `json:"totalAchievements"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &block) != nil {
+		return achievementCount{}, false
+	}
+	if block.Current == nil || block.Total == nil || *block.Total <= 0 || *block.Current < 0 || *block.Current > *block.Total {
+		return achievementCount{}, false
+	}
+	return achievementCount{unlocked: *block.Current, total: *block.Total}, true
 }
 
 // productActions is what xbox.com offers the signed-in account for a

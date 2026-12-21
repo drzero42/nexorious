@@ -28,6 +28,12 @@
 // and the add-ons Collections labels as games. A product the catalog does not
 // know is left out. Xbox reports no playtime to this path.
 //
+// The account's play history is read once a fetch (playHistory). It serves
+// the Xbox 360 purchases below and gives each owned game the achievement
+// counts of the played title whose Store product ids include the game's. A
+// title without a total above 0 gives none, and a title whose achievement
+// block cannot be read loses only its own counts.
+//
 // Collections does not list Xbox 360 games bought digitally, so they are
 // added from two more answers: the account's play history names the Xbox 360
 // games it has played that the Store carries, and xbox.com's own service says
