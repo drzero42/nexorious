@@ -8,6 +8,11 @@ import { useUserGames, useUserGameIds, useAllPlatforms, useAllStorefronts } from
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { buildLibraryTitle } from '@/lib/library-title';
 import { DEFAULT_SORT_ORDER, type SortField, type SortOrder } from '@/lib/sort-options';
+import {
+  achievementFacetsFromSearch,
+  achievementFacetsToSearch,
+  invalidAchievementFacet,
+} from '@/lib/achievements';
 import type { GameReturn } from '@/lib/game-return';
 import { parsePage, parsePerPage, useGamesListPageParams } from '@/lib/page-params';
 import { LIBRARY_DEFAULT_STATUSES } from '@/lib/play-status';
@@ -100,6 +105,7 @@ function GamesPageContent() {
       playerPerspectives: getAll('playerPerspective'),
       tags: getAll('tag'),
       pools: getAll('inPool'),
+      achievements: achievementFacetsFromSearch(getOne),
     };
   }, [search]);
 
@@ -178,6 +184,11 @@ function GamesPageContent() {
         filters.playerPerspectives.length > 0 ? filters.playerPerspectives : undefined,
       tags: filters.tags.length > 0 ? filters.tags : undefined,
       ...poolFacet(filters.pools),
+      // A range the server would refuse is not sent; the filter sheet says why.
+      achievements:
+        filters.achievements && invalidAchievementFacet(filters.achievements) == null
+          ? filters.achievements
+          : undefined,
     }),
     [filters],
   );
@@ -236,6 +247,7 @@ function GamesPageContent() {
         playerPerspective: newFilters.playerPerspectives,
         tag: newFilters.tags,
         inPool: newFilters.pools,
+        ...achievementFacetsToSearch(newFilters.achievements),
         page: undefined,
       });
       setSelectedIds(new Set());
@@ -410,6 +422,12 @@ function GamesPageContent() {
           selectedIds={selectedIds}
           onSelectGame={handleSelectGame}
           gameReturn={gameReturn}
+          sort={{
+            sortBy,
+            sortOrder,
+            onSortByChange: handleSortByChange,
+            onSortOrderToggle: handleSortOrderToggle,
+          }}
         />
       )}
 

@@ -36,6 +36,12 @@ import { useRef, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useTranslation } from 'react-i18next';
 import { SORT_FIELDS, type SortField, type SortOrder } from '@/lib/sort-options';
+import {
+  achievementFacetsActive,
+  achievementFilterLabel,
+  type AchievementFacets,
+} from '@/lib/achievements';
+import { AchievementFilterSection } from '@/components/achievement-filter-section';
 
 export interface GameFiltersProps {
   filters: {
@@ -53,6 +59,7 @@ export interface GameFiltersProps {
     playerPerspectives?: string[]; // New: player perspectives from IGDB
     tags?: string[]; // New
     pools?: string[]; // Pool ids, and NOT_IN_ANY_POOL for games in none
+    achievements?: AchievementFacets; // Absent when no achievement facet is set
   };
   onFiltersChange: (filters: GameFiltersProps['filters']) => void;
   viewMode: 'grid' | 'list';
@@ -145,6 +152,7 @@ export function GameFilters({
       playerPerspectives: [],
       tags: [],
       pools: [],
+      achievements: undefined,
     });
     setTimeout(() => filtersButtonRef.current?.focus(), 0);
   };
@@ -216,6 +224,14 @@ export function GameFilters({
   multiFacet('playerPerspectives', playerPerspectiveOptions);
   multiFacet('tags', tagOptions);
   multiFacet('pools', poolOptions.length > 0 ? poolOptions : [notInAnyPool]);
+  const achievementsLabel = achievementFilterLabel(t, filters.achievements ?? {});
+  if (achievementsLabel) {
+    chips.push({
+      key: 'achievements',
+      label: achievementsLabel,
+      remove: () => onFiltersChange({ ...filters, achievements: undefined }),
+    });
+  }
 
   // Search text is no chip (it shows in its own box) but counts as a filter
   // towards "Clear all".
@@ -376,6 +392,16 @@ export function GameFilters({
                   onChange={(selected) => onFiltersChange({ ...filters, pools: selected })}
                 />
               )}
+              <AchievementFilterSection
+                idPrefix="filter"
+                value={filters.achievements ?? {}}
+                onChange={(achievements) =>
+                  onFiltersChange({
+                    ...filters,
+                    achievements: achievementFacetsActive(achievements) ? achievements : undefined,
+                  })
+                }
+              />
               <div className="flex items-start gap-3">
                 <Switch
                   id="filter-one-per-game"

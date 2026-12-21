@@ -6,13 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Timer, Gamepad2, Trophy, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  ttbTimes,
-  formatIgdbRating,
-  formatHoursPlayed,
-  getCoverUrl,
-  bestAchievementProgress,
-} from '@/lib/game-utils';
+import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
 import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
@@ -65,7 +59,7 @@ export function GameCard({
 }: GameCardProps) {
   const { t } = useTranslation('games');
   const coverUrl = getCoverUrl(game);
-  const achievements = bestAchievementProgress(game.platforms);
+  const achievements = game.achievement_progress;
   const ttb = ttbTimes(game.game);
   const title = game.game?.title ?? t('unknownGame');
   const showWishlisted = game.is_wishlisted && !hideWishlistBadge;

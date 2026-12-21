@@ -835,6 +835,41 @@ describe('GameFilters', () => {
       expect(onFiltersChange).toHaveBeenCalledWith({ search: '', onePerGame: undefined });
     });
 
+    it('shows the achievement filter as one chip, which clears it', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{
+            search: '',
+            achievements: { achievements_missing_min: 1, achievements_missing_max: 5 },
+          }}
+          onFiltersChange={onFiltersChange}
+        />,
+      );
+
+      await user.click(
+        screen.getByRole('button', { name: 'Remove filter: Achievements: Almost there' }),
+      );
+
+      expect(onFiltersChange).toHaveBeenCalledWith({ search: '', achievements: undefined });
+    });
+
+    it('sets the achievement filter from the Achievements section', async () => {
+      const user = userEvent.setup();
+      const onFiltersChange = vi.fn();
+      render(<GameFilters {...defaultProps} onFiltersChange={onFiltersChange} />);
+
+      await user.click(screen.getByRole('button', { name: 'Filters' }));
+      await user.click(screen.getByRole('button', { name: '100%' }));
+
+      expect(onFiltersChange).toHaveBeenCalledWith({
+        search: '',
+        achievements: { achievements_missing_max: 0 },
+      });
+    });
+
     it('shows "Clear all" only with more than one chip', () => {
       const { rerender } = render(
         <GameFilters {...defaultProps} filters={{ search: '', genres: ['RPG'] }} />,
@@ -1073,6 +1108,8 @@ describe('GameFilters', () => {
       // Get all option labels (query the text-sm span to exclude icon fallback characters)
       const options = screen
         .getAllByRole('checkbox')
+        // Only the open list's options, which sit in labels.
+        .filter((checkbox) => checkbox.closest('label'))
         .map(
           (checkbox) => checkbox.closest('label')?.querySelector('span.text-sm')?.textContent || '',
         );
@@ -1093,6 +1130,8 @@ describe('GameFilters', () => {
       // Get all option labels (query the text-sm span to exclude icon fallback characters)
       const options = screen
         .getAllByRole('checkbox')
+        // Only the open list's options, which sit in labels.
+        .filter((checkbox) => checkbox.closest('label'))
         .map(
           (checkbox) => checkbox.closest('label')?.querySelector('span.text-sm')?.textContent || '',
         );
