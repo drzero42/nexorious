@@ -63,7 +63,7 @@ A Nintendo eShop sync brings in the digital Nintendo Switch and Nintendo Switch 
 - **Games on a cartridge are not brought in.** A cartridge is not tied to your account. Add those games yourself, with **Physical** as the storefront. Add-on content you bought digitally for a cartridge game is not brought in either.
 - **Games borrowed from your family group are not brought in.** They belong to the family member who lends them.
 - **Whether a game is on your console does not matter.** A game you deleted from your console is still yours.
-- **No playtime.** Nexorious does not read your hours played from Nintendo yet.
+- **Hours played come from your play history.** Each sync adds the hours your Nintendo Account's play history shows to the games it brings in. A game you own for one console gets all its hours, whichever console you played it on. A game you own for both consoles gets the hours you played on a Nintendo Switch on its Switch platform and the hours you played on a Nintendo Switch 2 on its Switch 2 platform. A game in your play history that you don't own digitally, such as a cartridge or a borrowed game, gets no hours and is not brought in.
 - **Wii U and 3DS purchases are not brought in.** Nintendo does not list them with your Switch games.
 
 ## Sync schedule and running it manually

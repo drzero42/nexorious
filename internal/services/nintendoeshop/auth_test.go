@@ -102,7 +102,7 @@ func TestExchangeCode(t *testing.T) {
 		_, _ = w.Write([]byte(`{"session_token":"the-session-token","code":"x"}`))
 	}))
 	t.Cleanup(srv.Close)
-	c := nintendoeshop.NewClientWithURLs(srv.URL, srv.URL+"/graphql")
+	c := nintendoeshop.NewClientWithURLs(srv.URL, srv.URL+"/graphql", srv.URL)
 	ctx := context.Background()
 
 	tok, err := c.ExchangeCode(ctx, "good", "the-verifier")

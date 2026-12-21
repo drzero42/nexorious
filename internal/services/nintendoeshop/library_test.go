@@ -52,6 +52,23 @@ type fakeNintendo struct {
 	requests     []map[string]any
 	gotSession   string
 	gotAPIKey    []string
+
+	// history is the play history's entries; historyStatus, when set, is
+	// its answer's status and historyBody, when set, its raw body.
+	history        []historyEntry
+	historyStatus  int
+	historyBody    string
+	noAccessToken  bool
+	historyHeaders http.Header
+}
+
+// historyEntry is one play history entry as play_histories returns it.
+type historyEntry struct {
+	TitleID    string `json:"titleId"`
+	TitleName  string `json:"titleName"`
+	Platform   string `json:"platform,omitempty"`
+	DeviceType string `json:"deviceType,omitempty"`
+	Minutes    int    `json:"totalPlayedMinutes"`
 }
 
 func (f *fakeNintendo) serve(t *testing.T) *nintendoeshop.Client {
@@ -71,7 +88,28 @@ func (f *fakeNintendo) serve(t *testing.T) *nintendoeshop.Client {
 			if tok == "" {
 				tok = idToken(`{"country":"DK"}`)
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "at", "id_token": tok, "expires_in": 900})
+			answer := map[string]any{"access_token": "at", "id_token": tok, "expires_in": 900}
+			if f.noAccessToken {
+				delete(answer, "access_token")
+			}
+			_ = json.NewEncoder(w).Encode(answer)
+		case "/api/v2.0/users/me/play_histories":
+			f.historyHeaders = r.Header.Clone()
+			if f.historyStatus != 0 {
+				w.WriteHeader(f.historyStatus)
+			}
+			if f.historyBody != "" {
+				_, _ = w.Write([]byte(f.historyBody))
+				return
+			}
+			entries := f.history
+			if entries == nil {
+				entries = []historyEntry{}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"playHistories": entries, "recentPlayHistories": []any{}, "hiddenTitleList": []any{},
+				"lastUpdatedAt": "2026-12-20T10:00:00+00:00",
+			})
 		case "/graphql":
 			f.gotAPIKey = append(f.gotAPIKey, r.Header.Get("X-Nintendo-Savanna-Client-Id"))
 			var body struct {
@@ -105,7 +143,7 @@ func (f *fakeNintendo) serve(t *testing.T) *nintendoeshop.Client {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	return nintendoeshop.NewClientWithURLs(srv.URL, srv.URL+"/graphql")
+	return nintendoeshop.NewClientWithURLs(srv.URL, srv.URL+"/graphql", srv.URL)
 }
 
 func library(t *testing.T, c *nintendoeshop.Client) ([]storefrontadapter.ExternalGameEntry, error) {
@@ -197,6 +235,129 @@ func TestGetLibrary(t *testing.T) {
 	if !sawHidden || !sawVisible {
 		t.Errorf("read visible %v, hidden %v; want both", sawVisible, sawHidden)
 	}
+}
+
+// hoursOn is the hours a game's entry gives its Copy on platform.
+func hoursOn(e storefrontadapter.ExternalGameEntry, platform string) float64 {
+	if e.PlatformPlaytimeHours == nil {
+		if len(e.Platforms) > 0 && e.Platforms[0] == platform {
+			return e.PlaytimeHours
+		}
+		return 0
+	}
+	return e.PlatformPlaytimeHours[platform]
+}
+
+func TestGetLibraryPlayHistory(t *testing.T) {
+	switchOnly := owned("0100000000000001", "Switch Only")
+	ounce := owned("0400000000000002", "Switch 2 Only")
+	ounce.HasNxApplication, ounce.HasOunceApplicatn = false, true
+	both := owned("0100000000000003", "Both Editions")
+	both.HasOunceApplicatn = true
+	bothByName := owned("0100000000000004", "Both Editions By Name")
+	bothByName.HasOunceApplicatn = true
+	unplayed := owned("0100000000000005", "Never Played")
+
+	f := &fakeNintendo{
+		cards: []card{switchOnly, ounce, both, bothByName, unplayed},
+		history: []historyEntry{
+			// A Switch game played on both consoles is still the Switch Copy.
+			{TitleID: "0100000000000001", Platform: "HAC", Minutes: 90},
+			{TitleID: "0100000000000001", Platform: "BEE", Minutes: 30},
+			{TitleID: "0400000000000002", Platform: "BEE", Minutes: 45},
+			// Owned for both: split by console, entries for one console added up.
+			{TitleID: "0100000000000003", Platform: "HAC", Minutes: 30},
+			{TitleID: "0100000000000003", Platform: "HAC", Minutes: 30},
+			{TitleID: "0100000000000003", Platform: "BEE", Minutes: 150},
+			// Display names, and the older deviceType field.
+			{TitleID: "0100000000000004", Platform: "Nintendo Switch", Minutes: 6},
+			{TitleID: "0100000000000004", DeviceType: "Nintendo Switch 2", Minutes: 12},
+			// Played, not owned: a cartridge or a borrowed game.
+			{TitleID: "0100000000000099", TitleName: "Cartridge", Platform: "HAC", Minutes: 600},
+		},
+	}
+	got, err := library(t, f.serve(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]map[string]float64{
+		"0100000000000001": {"nintendo-switch": 2},
+		"0400000000000002": {"nintendo-switch-2": 0.75},
+		"0100000000000003": {"nintendo-switch": 1, "nintendo-switch-2": 2.5},
+		"0100000000000004": {"nintendo-switch": 0.1, "nintendo-switch-2": 0.2},
+		"0100000000000005": {"nintendo-switch": 0},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d games %v, want %d: a played game with no owned card adds no game", len(got), got, len(want))
+	}
+	for _, e := range got {
+		w, ok := want[e.ExternalID]
+		if !ok {
+			t.Errorf("unexpected game %s %q", e.ExternalID, e.Title)
+			continue
+		}
+		for _, p := range e.Platforms {
+			if h := hoursOn(e, p); h != w[p] {
+				t.Errorf("%s hours on %s = %v, want %v", e.ExternalID, p, h, w[p])
+			}
+		}
+	}
+
+	if got := f.historyHeaders.Get("Authorization"); got != "Bearer at" {
+		t.Errorf("play history Authorization = %q, want the access token", got)
+	}
+	if f.historyHeaders.Get("Gentry-Locale") == "" || f.historyHeaders.Get("User-Agent") == "" {
+		t.Errorf("play history went without gentry-locale or User-Agent: %v", f.historyHeaders)
+	}
+}
+
+func TestGetLibraryPlayHistoryFailures(t *testing.T) {
+	bothCard := owned("0100000000000001", "Both Editions")
+	bothCard.HasOunceApplicatn = true
+	for _, tc := range []struct {
+		name        string
+		f           fakeNintendo
+		siteChanged bool
+	}{
+		{name: "play history down", f: fakeNintendo{historyStatus: http.StatusInternalServerError, historyBody: `{}`}},
+		{name: "play history refuses the token", f: fakeNintendo{historyStatus: http.StatusUnauthorized, historyBody: `{}`}},
+		{name: "no access token", f: fakeNintendo{noAccessToken: true}},
+		{name: "no play history list", f: fakeNintendo{historyBody: `{"items":[]}`}, siteChanged: true},
+		{name: "not JSON", f: fakeNintendo{historyBody: `<html>maintenance</html>`}, siteChanged: true},
+		{name: "unknown console on a game owned for both", f: fakeNintendo{history: []historyEntry{
+			{TitleID: "0100000000000001", Platform: "Nintendo Switch 3", Minutes: 10},
+		}}, siteChanged: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := tc.f
+			f.cards = []card{bothCard}
+			_, err := library(t, f.serve(t))
+			if err == nil {
+				t.Fatal("the sync did not fail")
+			}
+			if errors.Is(err, storefrontadapter.ErrCredentials) {
+				t.Errorf("err = %v, want no credentials error: the session token just worked", err)
+			}
+			if got := errors.Is(err, storefrontadapter.ErrSiteChanged); got != tc.siteChanged {
+				t.Errorf("err = %v, site changed %v, want %v", err, got, tc.siteChanged)
+			}
+		})
+	}
+
+	t.Run("unknown console on a game owned for one console is fine", func(t *testing.T) {
+		f := &fakeNintendo{
+			cards:   []card{owned("0100000000000001", "Switch Only")},
+			history: []historyEntry{{TitleID: "0100000000000001", Platform: "Nintendo Switch 3", Minutes: 60}},
+		}
+		got, err := library(t, f.serve(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h := hoursOn(got[0], "nintendo-switch"); h != 1 {
+			t.Errorf("hours = %v, want 1", h)
+		}
+	})
 }
 
 func TestGetLibraryPages(t *testing.T) {

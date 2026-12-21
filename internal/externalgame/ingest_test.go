@@ -43,6 +43,54 @@ func TestSeen_WritesAchievementsOnTheFirstPlatformOnly(t *testing.T) {
 	}
 }
 
+// A sighting with hours per platform gives each platform its own hours, and
+// stored hours still only rise.
+func TestSeen_PlatformPlaytimeHours(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+
+	see := func(hours map[string]float64) string {
+		t.Helper()
+		id, _, err := Seen(ctx, testDB, Sighting{
+			UserID: userID, Storefront: "nintendo-eshop", ExternalID: "0100000000000001", Title: "Both Editions",
+			Platforms:             []string{"nintendo-switch", "nintendo-switch-2"},
+			PlatformPlaytimeHours: hours,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	hoursOn := func(id, platform string) float64 {
+		t.Helper()
+		var h float64
+		if err := testDB.NewRaw(
+			`SELECT hours_played FROM external_game_platforms WHERE external_game_id = ? AND platform = ?`, id, platform,
+		).Scan(ctx, &h); err != nil {
+			t.Fatalf("scan %s: %v", platform, err)
+		}
+		return h
+	}
+
+	id := see(map[string]float64{"nintendo-switch": 2.5, "nintendo-switch-2": 10})
+	if got := hoursOn(id, "nintendo-switch"); got != 2.5 {
+		t.Errorf("switch hours = %v, want 2.5", got)
+	}
+	if got := hoursOn(id, "nintendo-switch-2"); got != 10 {
+		t.Errorf("switch 2 hours = %v, want 10", got)
+	}
+
+	// Fewer hours on one platform keep the stored ones; more replace them.
+	see(map[string]float64{"nintendo-switch": 1, "nintendo-switch-2": 12})
+	if got := hoursOn(id, "nintendo-switch"); got != 2.5 {
+		t.Errorf("switch hours after a lower sighting = %v, want 2.5", got)
+	}
+	if got := hoursOn(id, "nintendo-switch-2"); got != 12 {
+		t.Errorf("switch 2 hours after a higher sighting = %v, want 12", got)
+	}
+}
+
 func sameIntPtr(a, b *int) bool {
 	if a == nil || b == nil {
 		return a == b

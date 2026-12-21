@@ -112,22 +112,24 @@ type vgc struct {
 }
 
 // GetLibrary reads every card of the account sessionToken belongs to, the
-// visible and the hidden ones, and hands the owned games to onBatch,
-// batchSize at a time, once all are read. A session token Nintendo refuses
-// is storefrontadapter.ErrCredentials; error 5202 is ErrAPIKeyChanged.
+// visible and the hidden ones, and its play history, and hands the owned
+// games with their hours to onBatch, batchSize at a time, once all are read.
+// A session token Nintendo refuses is storefrontadapter.ErrCredentials;
+// error 5202 is ErrAPIKeyChanged; a play history Nintendo answers in a shape
+// it no longer understands wraps storefrontadapter.ErrSiteChanged.
 func (c *Client) GetLibrary(ctx context.Context, sessionToken string, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
-	idToken, err := c.idToken(ctx, sessionToken)
+	tok, err := c.tokens(ctx, sessionToken)
 	if err != nil {
 		return err
 	}
-	country, err := countryOf(idToken)
+	country, err := countryOf(tok.IDToken)
 	if err != nil {
 		return err
 	}
 	games := map[string]*storefrontadapter.ExternalGameEntry{}
 	var order []string
 	for _, hidden := range []bool{false, true} {
-		cards, err := c.cards(ctx, idToken, country, hidden)
+		cards, err := c.cards(ctx, tok.IDToken, country, hidden)
 		if err != nil {
 			return err
 		}
@@ -150,6 +152,15 @@ func (c *Client) GetLibrary(ctx context.Context, sessionToken string, batchSize 
 					e.Platforms = append(e.Platforms, p)
 				}
 			}
+		}
+	}
+	played, err := c.playHistory(ctx, tok.AccessToken)
+	if err != nil {
+		return err
+	}
+	for _, id := range order {
+		if err := addPlaytime(games[id], played[id]); err != nil {
+			return err
 		}
 	}
 	if batchSize <= 0 {
@@ -196,36 +207,44 @@ func platformsOf(card vgc) []string {
 	return out
 }
 
-// idToken exchanges the session token for a 15-minute ID token. The answer
-// never carries a new session token.
-func (c *Client) idToken(ctx context.Context, sessionToken string) (string, error) {
+// tokenPair is the 15-minute tokens a session token is exchanged for: the ID
+// token the card list takes and the access token the play history takes.
+type tokenPair struct {
+	IDToken     string `json:"id_token"`
+	AccessToken string `json:"access_token"`
+}
+
+// tokens exchanges the session token for an ID token and an access token.
+// The answer never carries a new session token.
+func (c *Client) tokens(ctx context.Context, sessionToken string) (tokenPair, error) {
 	body, err := json.Marshal(map[string]string{
 		"client_id":     ClientID,
 		"session_token": sessionToken,
 		"grant_type":    "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token",
 	})
 	if err != nil {
-		return "", err
+		return tokenPair{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.accountsBase+"/connect/1.0.0/api/token", bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return tokenPair{}, err
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	var out struct {
-		IDToken string `json:"id_token"`
-	}
+	var out tokenPair
 	status, err := c.doJSON(req, appUserAgent, &out)
 	if err != nil {
 		if status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden {
-			return "", fmt.Errorf("%w: nintendo refused the session token: %w", storefrontadapter.ErrCredentials, err)
+			return tokenPair{}, fmt.Errorf("%w: nintendo refused the session token: %w", storefrontadapter.ErrCredentials, err)
 		}
-		return "", fmt.Errorf("nintendo: get ID token: %w", err)
+		return tokenPair{}, fmt.Errorf("nintendo: get tokens: %w", err)
 	}
 	if out.IDToken == "" {
-		return "", errors.New("nintendo: get ID token: no ID token in the answer")
+		return tokenPair{}, errors.New("nintendo: get tokens: no ID token in the answer")
 	}
-	return out.IDToken, nil
+	if out.AccessToken == "" {
+		return tokenPair{}, errors.New("nintendo: get tokens: no access token in the answer")
+	}
+	return out, nil
 }
 
 // countryOf reads the country claim of an ID token. The token is Nintendo's

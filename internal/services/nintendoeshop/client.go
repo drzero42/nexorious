@@ -11,26 +11,35 @@ import (
 // Slug is the storefront's name, as the sync and the Connection know it.
 const Slug = "nintendo-eshop"
 
-const defaultGraphQLURL = "https://wb.lp1.savanna.srv.nintendo.net/graphql"
+const (
+	defaultGraphQLURL = "https://wb.lp1.savanna.srv.nintendo.net/graphql"
+	// defaultAppAPIBase is the Nintendo Store app's API, which has the play
+	// history.
+	defaultAppAPIBase = "https://app-api.znej.nintendo.com"
+)
 
-// Client reaches Nintendo's account and card-list endpoints on the traced
-// HTTP client.
+// Client reaches Nintendo's account, card-list and play history endpoints
+// on the traced HTTP client.
 type Client struct {
 	httpClient   *http.Client
 	accountsBase string
 	graphQLURL   string
+	appAPIBase   string
 }
 
 // NewClient returns a Client for Nintendo's own endpoints.
-func NewClient() *Client { return NewClientWithURLs(defaultAccountsBase, defaultGraphQLURL) }
+func NewClient() *Client {
+	return NewClientWithURLs(defaultAccountsBase, defaultGraphQLURL, defaultAppAPIBase)
+}
 
-// NewClientWithURLs returns a Client for another accounts base URL and
-// GraphQL URL (tests).
-func NewClientWithURLs(accountsBase, graphQLURL string) *Client {
+// NewClientWithURLs returns a Client for another accounts base URL,
+// GraphQL URL and Store app API base URL (tests).
+func NewClientWithURLs(accountsBase, graphQLURL, appAPIBase string) *Client {
 	return &Client{
 		httpClient:   &http.Client{Transport: observability.HTTPTransport()},
 		accountsBase: accountsBase,
 		graphQLURL:   graphQLURL,
+		appAPIBase:   appAPIBase,
 	}
 }
 
