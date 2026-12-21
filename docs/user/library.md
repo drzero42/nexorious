@@ -58,7 +58,7 @@ Nexorious is as much about working through your backlog as cataloguing it. The m
   - *Replaying* — playing a game through again. When you finish, set it back to *Completed*, *Mastered* or *Dominated*. If you stop partway, set it back to the status it had before rather than *Dropped*, so the record that you beat it stays. A game you'd like to replay some day goes in a [pool](planning.md) instead.
 - **Rating** — your own one-to-five-star score, separate from the IGDB community rating shown alongside it.
 - **Hours played** — tracked per platform, and summed for you.
-- **Achievements** — how many of a game's achievements you've unlocked, out of how many there are, filled in by a [sync](sync.md) from a storefront that reports them (Steam, Epic Games Store and PlayStation Store, where they are your trophies). When you have a game from several storefronts, the copy with the highest share unlocked counts; the counts are never added together, since each storefront has its own list. A game no sync has counts for shows none, which isn't the same as 0%.
+- **Achievements** — how many of a game's achievements you've unlocked, out of how many there are, filled in by a [sync](sync.md) from a storefront that reports them (Steam, Epic Games Store, PlayStation Store, where they are your trophies, and Microsoft Store). When you have a game from several storefronts, the copy with the highest share unlocked counts; the counts are never added together, since each storefront has its own list. A game no sync has counts for shows none, which isn't the same as 0%.
 - **Loved** — a simple favourite flag you can filter on.
 - **Notes** — anything you want to remember about a game.
 

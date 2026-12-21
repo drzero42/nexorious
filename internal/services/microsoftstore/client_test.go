@@ -83,7 +83,7 @@ func (f *fakeMicrosoft) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
-	case "/users/xuid(2533274800000000)/titles/titlehistory/decoration/detail":
+	case "/users/xuid(2533274800000000)/titles/titlehistory/decoration/detail,achievement":
 		f.historyAuth = append(f.historyAuth, r.Header.Get("Authorization"))
 		if f.historyStatus != 0 {
 			w.WriteHeader(f.historyStatus)
@@ -197,11 +197,30 @@ func xbox360Product(id, title string) string {
 
 // playedTitle is one play history title.
 func playedTitle(devices []string, productIDs ...string) string {
+	return playedTitleJSON(devices, "", productIDs)
+}
+
+// playedTitleWithAchievements is a played title whose achievement block is
+// the raw JSON achievement.
+func playedTitleWithAchievements(devices []string, achievement string, productIDs ...string) string {
+	return playedTitleJSON(devices, achievement, productIDs)
+}
+
+// playedTitleJSON is a played title; an empty achievement leaves the
+// achievement block out.
+func playedTitleJSON(devices []string, achievement string, productIDs []string) string {
 	var av []map[string]string
 	for _, id := range productIDs {
 		av = append(av, map[string]string{"ProductId": id})
 	}
-	raw, _ := json.Marshal(map[string]any{"devices": devices, "detail": map[string]any{"availabilities": av}})
+	title := map[string]any{"devices": devices, "detail": map[string]any{"availabilities": av}}
+	if achievement != "" {
+		title["achievement"] = json.RawMessage(achievement)
+	}
+	raw, err := json.Marshal(title)
+	if err != nil {
+		panic(err)
+	}
 	return string(raw)
 }
 
@@ -518,6 +537,21 @@ func TestGetLibraryAddsXbox360Purchases(t *testing.T) {
 		}
 	})
 
+	t.Run("an unreadable achievement block still lists the Xbox 360 purchase, without counts", func(t *testing.T) {
+		f := newFake(t)
+		f.history = `{"titles":[` + playedTitleWithAchievements(console, `{"totalAchievements":"many"}`, "BAAAAAAAAAA1") + `]}`
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 2 || got[1].ExternalID != "BAAAAAAAAAA1" {
+			t.Fatalf("library = %+v, want the modern game and the Xbox 360 purchase", got)
+		}
+		if got[1].AchievementsUnlocked != nil || got[1].AchievementsTotal != nil {
+			t.Errorf("the Xbox 360 purchase got counts %v/%v, want none", got[1].AchievementsUnlocked, got[1].AchievementsTotal)
+		}
+	})
+
 	t.Run("a product xbox.com no longer knows is not owned", func(t *testing.T) {
 		f := newFake(t)
 		f.actionStatus = map[string]int{"BAAAAAAAAAA1": http.StatusNotFound}
@@ -547,4 +581,103 @@ func TestGetLibraryAddsXbox360Purchases(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetLibraryAddsAchievementCountsFromPlayHistory(t *testing.T) {
+	modern := []string{"XboxSeries"}
+	newFake := func(t *testing.T, history ...string) *fakeMicrosoft {
+		return &fakeMicrosoft{
+			t: t,
+			pages: []string{`{"items":[` + strings.Join([]string{
+				`{"productId":"9AAAAAAAAAA1","productKind":"Game","status":"Active"}`,
+				`{"productId":"9AAAAAAAAAA2","productKind":"Game","status":"Active"}`,
+				`{"productId":"9AAAAAAAAAA3","productKind":"Game","status":"Active"}`,
+			}, ",") + `]}`},
+			catalog: map[string]string{
+				"9AAAAAAAAAA1": catalogProduct("9AAAAAAAAAA1", "First Game", []string{"ConsoleGen9"}, "Windows.Xbox"),
+				"9AAAAAAAAAA2": catalogProduct("9AAAAAAAAAA2", "Second Game", []string{"ConsoleGen9"}, "Windows.Xbox"),
+				"9AAAAAAAAAA3": catalogProduct("9AAAAAAAAAA3", "Third Game", []string{"ConsoleGen9"}, "Windows.Xbox"),
+			},
+			history: `{"titles":[` + strings.Join(history, ",") + `]}`,
+		}
+	}
+	counts := func(got []storefrontadapter.ExternalGameEntry) map[string]string {
+		out := map[string]string{}
+		for _, g := range got {
+			c := "none"
+			if g.AchievementsUnlocked != nil || g.AchievementsTotal != nil {
+				u, tot := "nil", "nil"
+				if g.AchievementsUnlocked != nil {
+					u = fmt.Sprint(*g.AchievementsUnlocked)
+				}
+				if g.AchievementsTotal != nil {
+					tot = fmt.Sprint(*g.AchievementsTotal)
+				}
+				c = u + "/" + tot
+			}
+			out[g.ExternalID] = c
+		}
+		return out
+	}
+
+	t.Run("an owned game in a played title gets the title's counts", func(t *testing.T) {
+		f := newFake(t,
+			playedTitleWithAchievements(modern, `{"currentAchievements":12,"totalAchievements":50}`, "9aaaaaaaaaa1"),
+		)
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"9AAAAAAAAAA1": "12/50", "9AAAAAAAAAA2": "none", "9AAAAAAAAAA3": "none"}
+		if c := counts(got); !reflect.DeepEqual(c, want) {
+			t.Errorf("counts = %v, want %v", c, want)
+		}
+		if len(f.historyAuth) != 1 {
+			t.Errorf("play history was asked %d times, want once", len(f.historyAuth))
+		}
+	})
+
+	t.Run("a title with two owned product ids gives its counts to both", func(t *testing.T) {
+		f := newFake(t,
+			playedTitleWithAchievements(modern, `{"currentAchievements":3,"totalAchievements":10}`, "9AAAAAAAAAA1", "9AAAAAAAAAA2"),
+		)
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"9AAAAAAAAAA1": "3/10", "9AAAAAAAAAA2": "3/10", "9AAAAAAAAAA3": "none"}
+		if c := counts(got); !reflect.DeepEqual(c, want) {
+			t.Errorf("counts = %v, want %v", c, want)
+		}
+	})
+
+	t.Run("a product id two titles list gets the counts of the first", func(t *testing.T) {
+		f := newFake(t,
+			playedTitleWithAchievements(modern, `{"currentAchievements":5,"totalAchievements":20}`, "9AAAAAAAAAA1"),
+			playedTitleWithAchievements(modern, `{"currentAchievements":1,"totalAchievements":40}`, "9AAAAAAAAAA1"),
+		)
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := counts(got)["9AAAAAAAAAA1"]; c != "5/20" {
+			t.Errorf("counts = %s, want 5/20", c)
+		}
+	})
+
+	t.Run("a title without a total above 0, or without a readable block, gives no counts", func(t *testing.T) {
+		f := newFake(t,
+			playedTitleWithAchievements(modern, `{"currentAchievements":0,"totalAchievements":0}`, "9AAAAAAAAAA1"),
+			playedTitleWithAchievements(modern, `{"currentAchievements":4}`, "9AAAAAAAAAA2"),
+			playedTitleWithAchievements(modern, `"unexpected"`, "9AAAAAAAAAA3"),
+		)
+		got, err := collect(t, f.client())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"9AAAAAAAAAA1": "none", "9AAAAAAAAAA2": "none", "9AAAAAAAAAA3": "none"}
+		if c := counts(got); !reflect.DeepEqual(c, want) {
+			t.Errorf("counts = %v, want %v", c, want)
+		}
+	})
 }

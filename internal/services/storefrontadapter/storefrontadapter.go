@@ -20,9 +20,9 @@ type ExternalGameEntry struct {
 	PlatformPlaytimeHours map[string]float64
 	OwnershipStatus       enum.OwnershipStatus
 	// AchievementsUnlocked / AchievementsTotal hold per-game achievement counts
-	// when the source provides them (Steam, Epic Games Store and PlayStation
-	// Store). Nil = not fetched / not available; a nil count leaves the stored
-	// one as it was.
+	// when the source provides them (Steam, Epic Games Store, PlayStation
+	// Store and Microsoft Store). Nil = not fetched / not available; a nil
+	// count leaves the stored one as it was.
 	// Carried onto the first platform row, like PlaytimeHours.
 	AchievementsUnlocked *int
 	AchievementsTotal    *int

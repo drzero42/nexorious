@@ -51,6 +51,7 @@ A Microsoft Store sync brings in the games your Microsoft account owns digitally
 - **Game Pass games are not brought in.** You do not own them, and Microsoft's list of owned games does not hold them. A Games with Gold game you claimed is brought in, marked as a subscription game: you can play it only while subscribed.
 - **Xbox 360 games appear once played.** Microsoft's list of owned games leaves out games bought on the Xbox 360. Nexorious finds the ones you bought digitally through your play history, so one appears only after you have played it on this account, and only if newer Xbox consoles can run it. It is brought in as an Xbox 360 game.
 - **Games on disc are not brought in.** A disc is not tied to your account. Add those games yourself, with **Physical** as the storefront.
+- **Achievements come from your play history.** A game you have played on this account gets your achievement counts (unlocked and total). A game you have not played, or one Xbox reports no achievements for, gets none.
 - **No playtime.** Xbox does not give Nexorious your hours played.
 - **Some titles are shortened.** The Store names a few older games in short form, so they may land in **Pending Review** for you to match.
 

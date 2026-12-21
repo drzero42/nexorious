@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,34 +14,22 @@ import (
 )
 
 const (
-	// maxPlayedTitles is how many played titles one play history request
-	// asks for.
-	maxPlayedTitles = 5000
 	// maxXbox360Checks bounds the products one fetch asks xbox.com about.
 	// It is above the number of Xbox 360 games the Store carries, so it
 	// only stops an answer that is not a play history.
 	maxXbox360Checks = 1000
-	// deviceXbox360 is play history's name for the Xbox 360.
-	deviceXbox360 = "Xbox360"
 )
 
 // xbox360CheckPause is the wait between two questions to xbox.com.
 var xbox360CheckPause = 250 * time.Millisecond
 
-// storeProductID is the shape of a Store product id.
-var storeProductID = regexp.MustCompile(`^[0-9A-Z]{12}$`)
-
 // addXbox360Purchases adds the Xbox 360 games the account bought digitally
 // to games. Collections does not list them. Play history names the Xbox 360
-// games the account has played, bought or not, and xbox.com says of each
-// whether the account owns it. A purchase never played on the account is not
-// found. A step that cannot be read is an error: a list without these games
-// would be taken for games the account no longer has.
-func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []owned) ([]owned, error) {
-	played, err := c.playedXbox360Products(ctx, s)
-	if err != nil {
-		return nil, err
-	}
+// games the account has played, bought or not (played), and xbox.com says of
+// each whether the account owns it. A purchase never played on the account is
+// not found. A step that cannot be read is an error: a list without these
+// games would be taken for games the account no longer has.
+func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []owned, played []string) ([]owned, error) {
 	known := make(map[string]struct{}, len(games))
 	for _, g := range games {
 		known[strings.ToUpper(g.productID)] = struct{}{}
@@ -69,56 +56,6 @@ func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []own
 		}
 	}
 	return games, nil
-}
-
-// playedXbox360Products returns the Store product ids of the Xbox 360 games
-// in the account's play history. An Xbox 360 game the Store does not carry
-// has no product id and is left out.
-func (c *Client) playedXbox360Products(ctx context.Context, s session) ([]string, error) {
-	target := fmt.Sprintf("%s/users/xuid(%s)/titles/titlehistory/decoration/detail?maxItems=%d", c.endpoints.TitleHub, s.account.XUID, maxPlayedTitles)
-	var answer struct {
-		Titles *[]struct {
-			Devices []string `json:"devices"`
-			Detail  struct {
-				Availabilities []struct {
-					ProductID string `json:"ProductId"`
-				} `json:"availabilities"`
-			} `json:"detail"`
-		} `json:"titles"`
-	}
-	status, err := c.getJSON(ctx, target, http.Header{
-		"Authorization":          {s.xboxAuthorization},
-		"X-Xbl-Contract-Version": {"2"},
-		"Accept-Language":        {language},
-	}, &answer)
-	if err != nil {
-		return nil, fmt.Errorf("microsoft store: play history: %w", err)
-	}
-	if status == http.StatusTooManyRequests {
-		return nil, fmt.Errorf("%w: microsoft store: play history", storefrontadapter.ErrRateLimited)
-	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("microsoft store: play history: status %d", status)
-	}
-	if answer.Titles == nil {
-		return nil, &storefrontadapter.IncompleteLibraryError{Message: "Xbox sent no play history, so Xbox 360 purchases could not be found; sync again later"}
-	}
-	var ids []string
-	for _, title := range *answer.Titles {
-		if !slices.Contains(title.Devices, deviceXbox360) {
-			continue
-		}
-		for _, a := range title.Detail.Availabilities {
-			id := strings.ToUpper(a.ProductID)
-			if storeProductID.MatchString(id) && !slices.Contains(ids, id) {
-				ids = append(ids, id)
-			}
-		}
-	}
-	if len(ids) > maxXbox360Checks {
-		return nil, &storefrontadapter.IncompleteLibraryError{Message: fmt.Sprintf("Xbox listed more than %d Xbox 360 games in the play history; sync again later", maxXbox360Checks)}
-	}
-	return ids, nil
 }
 
 // productActions is what xbox.com offers the signed-in account for a
