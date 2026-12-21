@@ -66,16 +66,16 @@ func TestParseAchievementFilterRefusesInvalidInput(t *testing.T) {
 
 // TestAchievementFilterValidate covers what a pool card's JSON can hold: the
 // types already parsed, the values still to check.
-func TestAchievementFilterValidate(t *testing.T) {
-	if err := (AchievementFilter{AchievementsMissingMin: new(0), AchievementsMissingMax: new(0)}).Validate(); err != nil {
+func TestAchievementFilterValidateAchievements(t *testing.T) {
+	if err := (AchievementFilter{AchievementsMissingMin: new(0), AchievementsMissingMax: new(0)}).ValidateAchievements(); err != nil {
 		t.Errorf("equal bounds: %v", err)
 	}
-	if err := (AchievementFilter{AchievementPctMin: new(0.0), AchievementPctMax: new(100.0)}).Validate(); err != nil {
+	if err := (AchievementFilter{AchievementPctMin: new(0.0), AchievementPctMax: new(100.0)}).ValidateAchievements(); err != nil {
 		t.Errorf("0 to 100: %v", err)
 	}
-	assertInvalidAchievementFilter(t, AchievementFilter{HasAchievements: new(false)}.Validate(), "has_achievements")
-	assertInvalidAchievementFilter(t, AchievementFilter{AchievementsMissingMax: new(-2)}.Validate(), "achievements_missing_max")
-	assertInvalidAchievementFilter(t, AchievementFilter{AchievementPctMin: new(101.0)}.Validate(), "achievement_pct_min")
+	assertInvalidAchievementFilter(t, AchievementFilter{HasAchievements: new(false)}.ValidateAchievements(), "has_achievements")
+	assertInvalidAchievementFilter(t, AchievementFilter{AchievementsMissingMax: new(-2)}.ValidateAchievements(), "achievements_missing_max")
+	assertInvalidAchievementFilter(t, AchievementFilter{AchievementPctMin: new(101.0)}.ValidateAchievements(), "achievement_pct_min")
 }
 
 func assertInvalidAchievementFilter(t *testing.T, err error, param string) {

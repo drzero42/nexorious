@@ -58,6 +58,9 @@ func TestNormalizeFilterRefusesAnInvalidAchievementRange(t *testing.T) {
 		`{"filters":[{"achievement_pct_max":100.5}]}`,
 		`{"filters":[{"achievement_pct_min":60,"achievement_pct_max":50}]}`,
 		`{"filters":[{"has_achievements":false}]}`,
+		`{"filters":[{"has_achievements":"yes"}]}`,
+		`{"filters":[{"achievements_missing_min":1.5}]}`,
+		`{"filters":[{"achievement_pct_max":"most"}]}`,
 	} {
 		t.Run(raw, func(t *testing.T) {
 			got, err := NormalizeFilter(json.RawMessage(raw))

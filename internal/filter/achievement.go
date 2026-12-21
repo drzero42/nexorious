@@ -130,6 +130,11 @@ const (
 	paramAchievementPctMax      = "achievement_pct_max"
 )
 
+var achievementParams = []string{
+	paramHasAchievements, paramAchievementsMissingMin, paramAchievementsMissingMax,
+	paramAchievementPctMin, paramAchievementPctMax,
+}
+
 // ParseAchievementFilter reads the achievement facets from a list's query
 // params, get returning "" for an absent one, and validates them. An invalid
 // one is an apierror.InvalidAchievementFilter naming it.
@@ -172,17 +177,17 @@ func ParseAchievementFilter(get func(string) string) (AchievementFilter, error) 
 			*p.dst = &f
 		}
 	}
-	if err := a.Validate(); err != nil {
+	if err := a.ValidateAchievements(); err != nil {
 		return AchievementFilter{}, err
 	}
 	return a, nil
 }
 
-// Validate checks the values a pool card or ParseAchievementFilter holds:
+// ValidateAchievements checks the values a pool card or ParseAchievementFilter holds:
 // HasAchievements only true, missing counts from 0, percentages from 0 to
 // 100, and each min no higher than its max. An invalid one is an
 // apierror.InvalidAchievementFilter naming it.
-func (a AchievementFilter) Validate() error {
+func (a AchievementFilter) ValidateAchievements() error {
 	if a.HasAchievements != nil && !*a.HasAchievements {
 		return invalidAchievementFilter(paramHasAchievements)
 	}

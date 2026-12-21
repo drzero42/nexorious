@@ -8,7 +8,7 @@ import (
 )
 
 // FilterError is an invalid pool filter. Its message is shown to the API
-// client as it is, unless it wraps a coded error (an achievement range
+// client as it is, unless it wraps a coded error (an achievement facet
 // internal/filter refused), which the API answers with instead.
 type FilterError struct {
 	msg   string
@@ -25,15 +25,15 @@ func (e *FilterError) Unwrap() error { return e.cause }
 //   - absent, JSON null or an empty filters array → nil (a manual pool)
 //   - an unknown key → *FilterError
 //   - a card with no facets → *FilterError
-//   - a card with an invalid achievement range → *FilterError wrapping
-//     the apierror the card's Validate returned
+//   - an invalid achievement facet → *FilterError wrapping the
+//     apierror internal/filter refused it with
 func NormalizeFilter(raw json.RawMessage) (json.RawMessage, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil, nil
 	}
 	pf, err := filter.ParsePoolFilter(raw)
 	if err != nil {
-		return nil, &FilterError{msg: fmt.Sprintf("invalid filter: %v", err)}
+		return nil, &FilterError{msg: fmt.Sprintf("invalid filter: %v", err), cause: err}
 	}
 	if len(pf.Filters) == 0 {
 		return nil, nil
@@ -42,7 +42,7 @@ func NormalizeFilter(raw json.RawMessage) (json.RawMessage, error) {
 		if !card.HasFacets() {
 			return nil, &FilterError{msg: "filter card has no facets"}
 		}
-		if err := card.Validate(); err != nil {
+		if err := card.ValidateAchievements(); err != nil {
 			return nil, &FilterError{msg: err.Error(), cause: err}
 		}
 	}

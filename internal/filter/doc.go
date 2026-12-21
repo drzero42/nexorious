@@ -14,7 +14,7 @@
 // Storefront. The filters and the sort read it as a subquery joined as ap;
 // BestAchievementProgress is the same rule for a game already loaded, which
 // the API's responses use. AchievementFilter is its facets, shared by the list
-// params (ParseAchievementFilter) and a pool card; Validate refuses an
+// params (ParseAchievementFilter) and a pool card; ValidateAchievements refuses an
 // invalid one with an apierror code, the only facet that refuses bad input.
 //
 // A Sort is the list's order and owns every sort rule: the sort_by values the

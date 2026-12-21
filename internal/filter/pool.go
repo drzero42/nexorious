@@ -3,6 +3,9 @@ package filter
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
 
 	"github.com/uptrace/bun"
 
@@ -62,12 +65,21 @@ func (p *PlayStatusFilter) UnmarshalJSON(data []byte) error {
 
 // ParsePoolFilter unmarshals a saved filter with unknown keys rejected
 // ("typed in Go, JSONB at rest"). DisallowUnknownFields applies recursively to
-// the nested cards too.
+// the nested cards too. An achievement facet of the wrong type (a percentage
+// that is not a number, a missing count that is not a whole number) is the
+// apierror.InvalidAchievementFilter ParseAchievementFilter gives the list.
 func ParsePoolFilter(raw []byte) (PoolFilter, error) {
 	var pf PoolFilter
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&pf); err != nil {
+		var typeErr *json.UnmarshalTypeError
+		if errors.As(err, &typeErr) {
+			key := typeErr.Field[strings.LastIndexByte(typeErr.Field, '.')+1:]
+			if slices.Contains(achievementParams, key) {
+				return PoolFilter{}, invalidAchievementFilter(key)
+			}
+		}
 		return PoolFilter{}, err
 	}
 	return pf, nil
