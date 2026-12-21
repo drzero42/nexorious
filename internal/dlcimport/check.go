@@ -80,10 +80,9 @@ func (w *CheckWorker) Work(ctx context.Context, job *river.Job[CheckArgs]) error
 	if len(list) == 0 {
 		return nil
 	}
-	cands := make([]matching.Candidate, len(list))
-	titles := make(map[int32]string, len(list))
+	cands := candidates(list)
+	titles := make(map[int32]string, len(cands))
 	for i, d := range list {
-		cands[i] = matching.Candidate{ID: int32(d.IgdbID), Title: d.Title} //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 		titles[cands[i].ID] = d.Title
 		if d.ParentGameTitle != nil {
 			parentTitles = append(parentTitles, *d.ParentGameTitle)
@@ -125,11 +124,7 @@ func (w *CheckWorker) parent(ctx context.Context, a CheckArgs, title string) (id
 	if err != nil {
 		return 0, nil, false, fmt.Errorf("dlc_import_check: search IGDB for parent %q: %w", title, err)
 	}
-	cands := make([]matching.Candidate, len(found))
-	for i, g := range found {
-		cands[i] = matching.Candidate{ID: int32(g.IgdbID), Title: g.Title} //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
-	}
-	d := matching.Decide(title, cands)
+	d := matching.Decide(title, candidates(found))
 	if !d.Confident {
 		slog.DebugContext(ctx, "dlc_import_check: no confident IGDB game for a parent not in the library",
 			"parent_title", title, "best_score", d.BestScore)
@@ -167,4 +162,13 @@ func (w *CheckWorker) importDLC(ctx context.Context, e models.OwnedExtra, igdbID
 		igdbgame.QueueFetch(ctx, w.DB, w.RiverClient, lw.IGDBID)
 	}
 	return nil
+}
+
+// candidates are IGDB games as match candidates.
+func candidates(games []igdb.GameMetadata) []matching.Candidate {
+	cands := make([]matching.Candidate, len(games))
+	for i, g := range games {
+		cands[i] = matching.Candidate{ID: int32(g.IgdbID), Title: g.Title} //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+	}
+	return cands
 }

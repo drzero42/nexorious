@@ -42,6 +42,7 @@ func TestDecideDLC(t *testing.T) {
 		{"a cosmetic matches no DLC", "Recolor: Gold Chocobo", []string{"FINAL FANTASY XV", "Final Fantasy XV"}, ffxv, 0},
 		{"a costume matches no DLC", "Golden Hero Armor", []string{"Tiny Tina's Wonderlands"}, wonderlands, 0},
 		{"a DLC of a disc game", "Coiled Captors", []string{"Tiny Tina's Wonderlands"}, wonderlands, 41},
+		{"a season pass never matches its base game", "Borderlands 3 Season Pass", []string{"Borderlands 3"}, borderlands, 0},
 		{"no DLC in IGDB", "Bounty of Blood", []string{"Borderlands 3"}, nil, 0},
 	}
 	for _, tt := range tests {

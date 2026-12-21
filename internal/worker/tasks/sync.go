@@ -561,7 +561,7 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 			},
 		})
 		if err == nil {
-			w.queueDLCCheck(ctx, item, &eg)
+			dlcimport.QueueForParent(ctx, w.DB, w.RiverClient, item.UserID, eg.Storefront, eg.ExternalID)
 		}
 		if !errors.Is(err, errNoPrecedent) {
 			return exitOrRetry(ctx, err)
@@ -569,13 +569,6 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 		slog.DebugContext(ctx, "igdb_match: precedent gone before it was taken, searching", logging.KeyJobItemID, item.ID)
 	}
 	return w.search(ctx, rj, item, &eg)
-}
-
-// queueDLCCheck queues the DLC check of eg, just matched, when the user has
-// Owned extras of it. A game matched at an earlier sync needs none: the
-// dispatch queues a check of every parent game.
-func (w *IGDBMatchWorker) queueDLCCheck(ctx context.Context, item *models.JobItem, eg *models.ExternalGame) {
-	dlcimport.QueueForParent(ctx, w.DB, w.RiverClient, item.UserID, eg.Storefront, eg.ExternalID)
 }
 
 // toWrite hands the item to the write stage, with own as the transition's
@@ -641,12 +634,17 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 		if err != nil {
 			return err
 		}
-		w.queueDLCCheck(ctx, item, eg)
 		// wroteMatch is true only when the write committed: the module refuses
 		// before the own write runs, and any error after it is returned above.
 		if wroteMatch {
 			w.completeSameTitleReviews(ctx, item, eg)
+			// The DLC check of every game matched to it: the same-title
+			// games just completed are matched to it too.
+			dlcimport.QueueForMatch(ctx, w.DB, w.RiverClient, item.UserID, best.ID)
+			return nil
 		}
+		// The game took a same-title game's decision during the search.
+		dlcimport.QueueForParent(ctx, w.DB, w.RiverClient, item.UserID, eg.Storefront, eg.ExternalID)
 		return nil
 	}
 

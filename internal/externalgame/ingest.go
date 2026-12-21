@@ -152,7 +152,14 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 	if err != nil || took {
 		return false, err
 	}
-	if err := igdbgame.EnsureStub(ctx, db, igdbID, cmp.Or(igdbTitle, storefrontTitle)); err != nil {
+	return matchUndecided(ctx, db, id, igdbID, cmp.Or(igdbTitle, storefrontTitle))
+}
+
+// matchUndecided matches the External game id to igdbID, creating its games
+// row titled igdbTitle, unless the game has a decision. It reports whether it
+// wrote igdbID.
+func matchUndecided(ctx context.Context, db bun.IDB, id string, igdbID int32, igdbTitle string) (bool, error) {
+	if err := igdbgame.EnsureStub(ctx, db, igdbID, igdbTitle); err != nil {
 		return false, err
 	}
 	res, err := db.NewRaw(
@@ -160,11 +167,11 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 		igdbID, id,
 	).Exec(ctx)
 	if err != nil {
-		return false, fmt.Errorf("auto-match external_game: %w", err)
+		return false, fmt.Errorf("match external_game: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return false, fmt.Errorf("auto-match external_game: rows affected: %w", err)
+		return false, fmt.Errorf("match external_game: rows affected: %w", err)
 	}
 	return n > 0, nil
 }
@@ -176,21 +183,7 @@ func AutoMatch(ctx context.Context, db bun.IDB, id, storefrontTitle string, igdb
 // the DLC was already chosen from its own parent's list. It reports whether
 // it wrote igdbID.
 func MatchDLC(ctx context.Context, db bun.IDB, id string, igdbID int32, igdbTitle string) (bool, error) {
-	if err := igdbgame.EnsureStub(ctx, db, igdbID, igdbTitle); err != nil {
-		return false, err
-	}
-	res, err := db.NewRaw(
-		`UPDATE external_games eg SET resolved_igdb_id = ?, updated_at = now() WHERE eg.id = ? AND `+Undecided("eg"),
-		igdbID, id,
-	).Exec(ctx)
-	if err != nil {
-		return false, fmt.Errorf("match external_game to its DLC: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("match external_game to its DLC: rows affected: %w", err)
-	}
-	return n > 0, nil
+	return matchUndecided(ctx, db, id, igdbID, igdbTitle)
 }
 
 // MatchUnderLock reads the match of the External game id and share-locks its
