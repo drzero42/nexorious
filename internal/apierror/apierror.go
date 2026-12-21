@@ -121,6 +121,9 @@ var (
 	TagNameTooLong           = define("name_too_long", http.StatusBadRequest, "tag name must be {{max}} characters or less")
 	PoolNameTaken            = define("name_taken", http.StatusConflict, "pool name already exists")
 	TagNameTaken             = define("name_taken", http.StatusConflict, "tag name already exists")
+	// InvalidAchievementFilter is an achievement filter internal/filter
+	// refused, from the games list or a pool card; param names it.
+	InvalidAchievementFilter = define("invalid_achievement_filter", http.StatusBadRequest, "invalid {{param}}: achievement filters take has_achievements=true, whole numbers of missing achievements from 0, percentages from 0 to 100, and a min no higher than its max")
 	TooManyGames             = define("too_many_games", http.StatusBadRequest, "too many user_game_ids (max {{max}})")
 	TooManyExternalGameIDs   = define("too_many_games", http.StatusBadRequest, "too many ids (max {{max}})")
 	IGDBGameNotFound         = define("igdb_game_not_found", http.StatusNotFound, "Game not found in IGDB")

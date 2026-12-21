@@ -31,7 +31,7 @@ Most commands accept a few shared flags: `--json` for machine-readable output (g
 
 The groups you'll reach for mirror the web UI:
 
-- **`nexctl game`** — your library: `list` (with filters), `show`, `add`, `edit`, `acquire` (move a wishlist game into your library), `rm`, plus `stats` and `filters` to see what you can filter on.
+- **`nexctl game`** — your library: `list` (with filters, such as `--achievements-missing-max 0` for games at 100%, and `--sort achievement_pct`), `show`, `add`, `edit`, `acquire` (move a wishlist game into your library), `rm`, plus `stats` and `filters` to see what you can filter on.
 - **`nexctl pool`** — [play-planning pools](planning.md): `list`, `show`, `create`, `edit`, `add`/`remove` games, `queue` and `reorder` to manage the order.
 - **`nexctl tag`** — your [tags](library.md#tags): `list`, `create`, `rename`, `rm`.
 - **`nexctl sync`** — [storefront sync](sync.md): `status`, `connect`/`disconnect` a storefront, `run` it, set its `config`, and `review`/`resolve`/`skip` the matches that need your attention.

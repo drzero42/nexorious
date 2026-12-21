@@ -33,6 +33,7 @@ func newGameShowCmd() *cobra.Command {
 			fmt.Fprintf(out, "  rating:  %s\n", ratingOf(u))
 			fmt.Fprintf(out, "  loved:   %t\n", u.IsLoved)
 			fmt.Fprintf(out, "  hours:   %s\n", strconv.FormatFloat(u.HoursPlayed, 'f', -1, 64))
+			fmt.Fprintf(out, "  achievements: %s\n", achievementsOf(u.AchievementProgress))
 			fmt.Fprintf(out, "  tags:    %s\n", tagsOf(u))
 			if u.PersonalNotes != nil && *u.PersonalNotes != "" {
 				fmt.Fprintf(out, "  notes:   %s\n", *u.PersonalNotes)
@@ -45,7 +46,11 @@ func newGameShowCmd() *cobra.Command {
 					if pl.HoursPlayed != nil {
 						hours = strconv.FormatFloat(*pl.HoursPlayed, 'f', -1, 64)
 					}
-					fmt.Fprintf(out, "    - %s [%s] (%s h, id %s)\n", deref(pl.Platform), deref(pl.Storefront), hours, pl.ID)
+					achievements := ""
+					if pl.AchievementsUnlocked != nil && pl.AchievementsTotal != nil {
+						achievements = fmt.Sprintf(", %d/%d achievements", *pl.AchievementsUnlocked, *pl.AchievementsTotal)
+					}
+					fmt.Fprintf(out, "    - %s [%s] (%s h%s, id %s)\n", deref(pl.Platform), deref(pl.Storefront), hours, achievements, pl.ID)
 				}
 			}
 			return nil
