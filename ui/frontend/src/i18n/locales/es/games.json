@@ -135,8 +135,7 @@
     "clearAll": "Borrar todo",
     "achievements": {
       "title": "Logros",
-      "hasData": "Con datos de logros",
-      "hasDataHint": "Solo los juegos de los que una sincronización tiene recuentos de logros. Cualquier rango de abajo lo implica.",
+      "hasData": "Juegos con logros",
       "presets": "Atajos",
       "preset": {
         "complete": "100%",
@@ -149,7 +148,7 @@
       "pctMax": "% desbloqueado, como mucho",
       "invalid": "Los logros pendientes son números enteros desde 0, los porcentajes van de 0 a 100, y cada \"al menos\" no puede superar su \"como mucho\".",
       "chip": "Logros: {{range}}",
-      "chipHasData": "Con datos de logros",
+      "chipHasData": "Juegos con logros",
       "rangeMissing": "{{min}}–{{max}} pendientes",
       "rangeMissingMin": "{{min}}+ pendientes",
       "rangeMissingMax": "≤ {{max}} pendientes",

@@ -126,7 +126,7 @@ describe('achievementFilterLabel', () => {
       achievementFilterLabel(t, { achievements_missing_min: 2, achievements_missing_max: 3 }),
     ).toBe('Achievements: 2–3 missing');
     expect(achievementFilterLabel(t, { achievement_pct_max: 20 })).toBe('Achievements: ≤ 20%');
-    expect(achievementFilterLabel(t, { has_achievements: true })).toBe('Has achievement data');
+    expect(achievementFilterLabel(t, { has_achievements: true })).toBe('Games with achievements');
   });
 });
 

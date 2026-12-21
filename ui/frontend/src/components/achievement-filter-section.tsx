@@ -36,7 +36,7 @@ export interface AchievementFilterSectionProps {
 
 /**
  * The Achievements filter of the library and of a pool card: shortcuts that
- * fill it in, the two ranges and "Has achievement data". The value holds only
+ * fill it in, the two ranges and "Games with achievements". The value holds only
  * the achievement facets, under the API's names.
  */
 export function AchievementFilterSection({
@@ -107,7 +107,7 @@ export function AchievementFilterSection({
         </p>
       )}
 
-      <div className="flex items-start gap-2">
+      <div className="flex items-center gap-2">
         <Checkbox
           id={`${idPrefix}-has-achievements`}
           checked={hasData === true || rangeSet}
@@ -115,19 +115,8 @@ export function AchievementFilterSection({
           onCheckedChange={(checked) =>
             onChange(checked === true ? { ...current, has_achievements: true } : ranges)
           }
-          aria-describedby={`${idPrefix}-has-achievements-hint`}
         />
-        <div className="space-y-1">
-          <Label htmlFor={`${idPrefix}-has-achievements`}>
-            {t('filters.achievements.hasData')}
-          </Label>
-          <p
-            id={`${idPrefix}-has-achievements-hint`}
-            className="text-body-sm text-muted-foreground"
-          >
-            {t('filters.achievements.hasDataHint')}
-          </p>
-        </div>
+        <Label htmlFor={`${idPrefix}-has-achievements`}>{t('filters.achievements.hasData')}</Label>
       </div>
     </fieldset>
   );

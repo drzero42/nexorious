@@ -116,7 +116,7 @@ export function sortByAchievements(
 
 /**
  * The achievement filter in a few words, for its chip and the tab title: the
- * preset it is, else its ranges, else "Has achievement data"; null when it
+ * preset it is, else its ranges, else "Games with achievements"; null when it
  * sets nothing.
  */
 export function achievementFilterLabel(

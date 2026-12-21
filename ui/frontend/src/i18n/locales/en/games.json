@@ -125,8 +125,7 @@
     "clearAll": "Clear all",
     "achievements": {
       "title": "Achievements",
-      "hasData": "Has achievement data",
-      "hasDataHint": "Only games a sync has achievement counts for. Any range below implies it.",
+      "hasData": "Games with achievements",
       "presets": "Shortcuts",
       "preset": {
         "complete": "100%",
@@ -139,7 +138,7 @@
       "pctMax": "Unlocked %, at most",
       "invalid": "Missing counts are whole numbers from 0, percentages run from 0 to 100, and each \"at least\" must be no higher than its \"at most\".",
       "chip": "Achievements: {{range}}",
-      "chipHasData": "Has achievement data",
+      "chipHasData": "Games with achievements",
       "rangeMissing": "{{min}}–{{max}} missing",
       "rangeMissingMin": "{{min}}+ missing",
       "rangeMissingMax": "≤ {{max}} missing",

@@ -56,10 +56,10 @@ describe('AchievementFilterSection', () => {
     expect(value()).toEqual({});
   });
 
-  it('"Has achievement data" sets has_achievements, and is implied by a range', async () => {
+  it('"Games with achievements" sets has_achievements, and is implied by a range', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<Harness />);
-    const has = screen.getByRole('checkbox', { name: 'Has achievement data' });
+    const has = screen.getByRole('checkbox', { name: 'Games with achievements' });
     await user.click(has);
     expect(value()).toEqual({ has_achievements: true });
     await user.click(has);
@@ -67,7 +67,7 @@ describe('AchievementFilterSection', () => {
     unmount();
 
     render(<Harness initial={{ achievements_missing_max: 0 }} />);
-    const implied = screen.getByRole('checkbox', { name: 'Has achievement data' });
+    const implied = screen.getByRole('checkbox', { name: 'Games with achievements' });
     expect(implied).toBeChecked();
     expect(implied).toBeDisabled();
   });
