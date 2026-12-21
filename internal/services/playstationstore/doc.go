@@ -3,7 +3,10 @@
 //
 // The purchased-titles GraphQL query is the library: ownership and
 // subscription status come only from it, and play history only adds playtime
-// to titles already owned. ErrPSNGraphQLSchemaChanged means Sony's persisted
+// to titles already owned. Trophy progress (earned of defined, every grade
+// together) is asked per owned title and never fails a sync: a title it
+// could not be read for is sent without counts, keeping the stored ones.
+// ErrPSNGraphQLSchemaChanged means Sony's persisted
 // query no longer answers and the code needs updating. ResolveConceptID maps
 // a title to its store concept for store links.
 package playstationstore

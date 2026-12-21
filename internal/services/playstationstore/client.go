@@ -20,6 +20,9 @@ import (
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
+// psnSource is the storefront slug this package logs as its source.
+const psnSource = "playstation-store"
+
 // ErrInvalidNPSSOToken is returned when authentication with the NPSSO token fails.
 var ErrInvalidNPSSOToken = errors.New("invalid npsso token")
 
@@ -70,7 +73,7 @@ func (c *Client) GetAccountInfo(ctx context.Context, npssoToken string) (string,
 		// Sign-in itself succeeded, so the connect goes ahead without an
 		// online ID. The error never carries either token.
 		slog.WarnContext(ctx, "psn: profile read failed, connecting without an online ID",
-			logging.KeySource, "playstation-store",
+			logging.KeySource, psnSource,
 			logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
 		return "", nil
 	}
@@ -330,7 +333,7 @@ func (c *Client) Authenticate(ctx context.Context, npssoToken string) (string, e
 	}
 	if err := psnClient.AuthWithNPSSO(ctx, npssoToken); err != nil {
 		slog.WarnContext(ctx, "psn: sign-in refused",
-			logging.KeySource, "playstation-store",
+			logging.KeySource, psnSource,
 			logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
 		return "", ErrInvalidNPSSOToken
 	}
@@ -432,6 +435,20 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	// ── Owned set is authoritative; play history only enriches playtime ───
 	all := applyPlaytimeToOwned(purchased, played)
 	slog.DebugContext(ctx, "psn: library fetch complete", "total_titles", len(all))
+
+	// ── Trophy progress; a title without it is sent with nil counts ──────
+	titleIDs := make([]string, len(all))
+	for i, e := range all {
+		titleIDs[i] = e.ExternalID
+	}
+	trophies := c.fetchTrophyCounts(ctx, accessToken, titleIDs)
+	for i := range all {
+		if t, ok := trophies[all[i].ExternalID]; ok {
+			all[i].AchievementsUnlocked = &t.earned
+			all[i].AchievementsTotal = &t.defined
+		}
+	}
+	slog.DebugContext(ctx, "psn: trophy progress fetched", "titles_with_trophies", len(trophies))
 
 	// ── Dispatch in batches ───────────────────────────────────────────────
 	for i := 0; i < len(all); i += batchSize {
