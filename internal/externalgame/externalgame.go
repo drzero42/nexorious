@@ -9,7 +9,7 @@
 // internal/usergame, which owns the library.
 //
 // It also holds the library write (WriteToLibrary, WriteMatched), the ingest
-// side of a sync (Seen, AutoMatch, MatchUnderLock, PrunePlatforms,
+// side of a sync (Seen, AutoMatch, MatchDLC, MatchUnderLock, PrunePlatforms,
 // MarkUnavailable), the store-link and reset writes (SetStoreLink,
 // DeleteForStorefront, DeleteForAllUsers), and the read of a game's IGDB
 // platform IDs that scopes its IGDB search (IGDBPlatformIDs).

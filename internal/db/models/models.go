@@ -218,6 +218,22 @@ type UserSyncConfig struct {
 	UpdatedAt             time.Time          `bun:"updated_at,nullzero,notnull"      json:"updated_at"`
 }
 
+// OwnedExtra mirrors the owned_extras table: one Owned extra a storefront
+// last listed for a user (#2076). Only internal/dlcimport writes it.
+type OwnedExtra struct {
+	bun.BaseModel `bun:"table:owned_extras"`
+
+	UserID           string               `bun:"user_id,pk"`
+	Storefront       string               `bun:"storefront,pk"`
+	ExternalID       string               `bun:"external_id,pk"`
+	Title            string               `bun:"title,notnull"`
+	Platforms        []string             `bun:"platforms,array,notnull"`
+	OwnershipStatus  enum.OwnershipStatus `bun:"ownership_status,notnull"`
+	ParentExternalID string               `bun:"parent_external_id,notnull"`
+	ParentTitle      string               `bun:"parent_title,notnull"`
+	UpdatedAt        time.Time            `bun:"updated_at,nullzero,notnull,default:current_timestamp"`
+}
+
 // EpicMetadataCacheFile mirrors the epic_metadata_cache table: one file of
 // legendary's per-game metadata cache for a user's Epic Connection (#1722).
 // Only internal/storefront writes it.

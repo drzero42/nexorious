@@ -40,7 +40,10 @@ type Client struct {
 	// signed-in user.
 	profileURL      string
 	graphqlPageSize int
-	limiter         *rate.Limiter
+	// entitlementPageSize is the page size of the entitlements API (its
+	// maximum is 500).
+	entitlementPageSize int
+	limiter             *rate.Limiter
 	// authFn overrides psnsdk authentication; used in tests only.
 	authFn func(ctx context.Context, npssoToken string) (string, error)
 }
@@ -48,11 +51,12 @@ type Client struct {
 // NewClient creates a new PSN client with production defaults.
 func NewClient() *Client {
 	return &Client{
-		httpClient:      &http.Client{Transport: observability.HTTPTransport()},
-		gamelistURL:     "https://m.np.playstation.com",
-		graphqlURL:      "https://web.np.playstation.com",
-		profileURL:      "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId",
-		graphqlPageSize: 200,
+		httpClient:          &http.Client{Transport: observability.HTTPTransport()},
+		gamelistURL:         "https://m.np.playstation.com",
+		graphqlURL:          "https://web.np.playstation.com",
+		profileURL:          "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId",
+		graphqlPageSize:     200,
+		entitlementPageSize: 500,
 		// 5 req/sec, matching internal/services/steam/client.go.
 		// docs/sync.md § PSN requires a conservative request delay
 		// between pages; PSN has no published rate ceiling.

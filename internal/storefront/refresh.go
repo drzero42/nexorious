@@ -50,7 +50,11 @@ func newStoredCredentialsWriter(conns *Connections, userID, storefront, loaded s
 // none, so it saves nothing then.) A reconnect during the sync has a
 // different ciphertext, so the worker leaves that Connection alone.
 func (w *storedCredentialsWriter) bind(inner storefrontadapter.Adapter) storefrontadapter.Adapter {
-	return credentialsBoundAdapter{inner: inner, w: w}
+	bound := credentialsBoundAdapter{inner: inner, w: w}
+	if lister, ok := inner.(storefrontadapter.ExtraLister); ok {
+		return credentialsBoundExtraLister{credentialsBoundAdapter: bound, lister: lister}
+	}
+	return bound
 }
 
 func (w *storedCredentialsWriter) ciphertext() string {
@@ -101,4 +105,15 @@ func (a credentialsBoundAdapter) GetLibrary(ctx context.Context, batchSize int, 
 		return &storefrontadapter.CredentialsErrorFor{Credentials: &ciphertext, Err: err}
 	}
 	return err
+}
+
+// credentialsBoundExtraLister is the bound adapter of a storefront that lists
+// Owned extras: it keeps GetOwnedExtras, which the sync looks for.
+type credentialsBoundExtraLister struct {
+	credentialsBoundAdapter
+	lister storefrontadapter.ExtraLister
+}
+
+func (a credentialsBoundExtraLister) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.OwnedExtra, error) {
+	return a.lister.GetOwnedExtras(ctx)
 }

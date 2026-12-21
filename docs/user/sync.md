@@ -44,6 +44,16 @@ An itch.io sync brings in the games in your itch.io library: games you bought or
 
 Only games are brought in: tools, comics, books, soundtracks and asset packs are left out. A game played in the browser gets the **Web browser** platform.
 
+### What a PlayStation Store sync brings in
+
+A PlayStation Store sync brings in the PS4 and PS5 games your PSN account owns digitally, including PS Plus games, which are marked as subscription games, with your hours played and trophy counts. It also brings in the DLC and expansions you bought:
+
+- **Only what IGDB lists as DLC of its game.** PlayStation lists everything you bought for a game together: expansions, costumes, weapon skins, item packs and unlock keys. Nexorious looks up the game's DLC and expansions on IGDB and brings in the ones you own. The rest is left out, never shown and never sent to **Pending Review**. DLC IGDB does not list is left out too; add it yourself.
+- **DLC for a game you own on disc is brought in.** Nexorious finds the game on IGDB by its name. If the disc game is in your library, the DLC shows on its page.
+- **DLC of a game in Pending Review waits for it.** Once you match the game, its DLC is brought in.
+- **PS Plus DLC is a subscription copy**, as PS Plus games are.
+- Themes, avatars and season passes are left out. A season pass's content arrives as its own DLC.
+
 ### What a Microsoft Store sync brings in
 
 A Microsoft Store sync brings in the games your Microsoft account owns digitally, on Xbox consoles and on Windows: games you bought, free games you claimed, and games Microsoft gave the account. A game you can play on both gets both platforms. What to expect:

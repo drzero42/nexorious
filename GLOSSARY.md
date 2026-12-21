@@ -12,6 +12,10 @@ _Avoid_: game for a platform release, an edition, or a storefront's copy of a ga
 A Game that adds to another Game, its parent game: one IGDB types as DLC or Expansion, linked to the parent game. A DLC is its own entry in the library, with its own play status. Episodes, cosmetic packs, ports, mods and seasons are not DLC, even when IGDB links them to a game: an episode is part of how its game was released, so it counts as a game.
 _Avoid_: add-on for a cosmetic pack; DLC for a port or a mod
 
+**Owned extra**:
+An item a Storefront lists as bought for a Game, its parent game: an expansion, a costume, an unlock key. It is DLC only when IGDB has it as DLC of that parent game; only then is it imported, as a DLC in the library. The others are never shown.
+_Avoid_: DLC or add-on for an Owned extra not known to be DLC
+
 **Version**:
 One of several IGDB games that are the same Game: an edition such as a Game of the Year edition, a port, an expanded game or an update, each linked step by step to one original. Each version the user has is its own entry in the library, with its own play status; the library can show each game once, by one of its versions. A remake or remaster is a Game of its own, not a version of the game it remakes, and DLC is never a version.
 _Avoid_: edition for an IGDB version (an Edition is a storefront's same-title External games); version for a remake or remaster

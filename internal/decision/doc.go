@@ -36,8 +36,9 @@
 // module only so the three Decisions share one entry point.
 //
 // A Decision starts no River job (ADR 0002). After commit, Match and Unskip
-// queue the metadata fetch (igdbgame.QueueFetch) of the game they wrote,
-// which is not Job work. The IGDB title for a new games row is an input
+// queue the metadata fetch (igdbgame.QueueFetch) of the game they wrote, and
+// the DLC check of the user's games matched to it that have Owned extras
+// (dlcimport.QueueForMatch), neither of which is Job work. The IGDB title for a new games row is an input
 // (externalgame.MatchRequest.IGDBTitle) the caller looks up first: the module
 // never calls IGDB, so no lock is held while IGDB answers.
 //

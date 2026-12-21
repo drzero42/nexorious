@@ -9,6 +9,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/apierror"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -30,7 +31,7 @@ func NewAdminResetHandler(db *bun.DB, lc *joblifecycle.Module) *AdminResetHandle
 
 // HandleReset handles POST /api/auth/admin/reset.
 // In one transaction it deletes every user's games, tags, pools, Jobs, sync
-// configs, external games and Epic metadata cache through the modules that
+// configs, external games, Owned extras and Epic metadata cache through the modules that
 // own them, then every non-admin user. It keeps the admin accounts with
 // their sessions, API keys, settings and notifications, the catalog tables and
 // the backup config.
@@ -56,6 +57,9 @@ func (h *AdminResetHandler) HandleReset(c *echo.Context) error {
 			return err
 		}
 		if err := externalgame.DeleteForAllUsers(ctx, tx); err != nil {
+			return err
+		}
+		if err := dlcimport.DeleteForAllUsers(ctx, tx); err != nil {
 			return err
 		}
 		if err := storefront.DeleteAllEpicMetadataCaches(ctx, tx); err != nil {

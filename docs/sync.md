@@ -175,6 +175,8 @@ The interface requires a `GetLibrary` method that accepts a context, a batch siz
 | `OwnershipStatus` | string | `owned`, `subscription`, etc.; `subscription` when the game is accessed via a subscription service |
 | `SourceMetadata` | map[string]string | Optional per-source resolution inputs captured for later store-link enrichment (currently only Epic sets `{"namespace": …}`); persisted to `external_games.source_metadata`. Never used to build the link directly |
 
+An adapter whose storefront lists the user's Owned extras (the items bought for a game) also implements `storefrontadapter.ExtraLister`: `GetOwnedExtras` returns all of them, each with its own `ExternalID`, title, platforms, ownership and its parent game's `ParentExternalID` and `ParentTitle`, or an error. See [DLC import](#dlc-import).
+
 ---
 
 ## Stage 1 — Fetch
@@ -276,6 +278,17 @@ A user may add a game to their library by hand and associate it with a platform 
 Additionally, a manually added row has no `external_game_id` because it was not produced by a sync. Stage 3 fills this in: `external_game_id` is always set (or updated) to the `external_games` row that produced the platform entry, so the association is linked to the storefront record from that point forward.
 
 ---
+
+## DLC import
+
+The DLC a storefront says the user owns is imported outside the three stages (`internal/dlcimport`, #2076). A storefront lists Owned extras, expansions and cosmetics alike; IGDB decides which are DLC.
+
+1. **Fetch.** After the library fetch, the dispatch reads the adapter's Owned extras, if it lists them (`ExtraLister`), and replaces the stored list (`owned_extras`) with them. Their ids count as fetched, so the sweep marks an imported DLC no longer owned unavailable, as a game. A failed read is logged only: the stored list stays, and so do the imported DLC. With the dispatch done, one `dlc_import_check` River job is queued per parent game.
+2. **Parent.** The check takes the parent's IGDB game from its External game when the user owns the game at the storefront: none while that game waits for a match or is skipped. Otherwise (a disc copy, a free game, another release's title ID) it searches IGDB by the parent's title and takes a confident match (`matching.Decide`).
+3. **Match.** It lists the parent's DLC on IGDB (`ListDLC` with `enum.DLCGameTypes`) and matches each Owned extra against that list only (`matching.DecideDLC`, which also compares the titles with the parent's name taken off their front). An extra that matches none is left alone: never an External game, never in review.
+4. **Import.** A matched extra becomes its own External game keyed by its own id (`externalgame.Seen`), matched to the DLC unless the user decided it (`externalgame.MatchDLC`, which takes no same-title precedent), and is written to the library (`externalgame.WriteMatched`), then the DLC's metadata fetch is queued. A skipped one stays skipped. The imported DLC is not listed in the sync's Diff.
+
+Besides the dispatch, the match worker queues the check of a game it has just matched (by search or precedent), and Match and Unskip queue the check of the user's games matched to the chosen IGDB game, so a parent matched after the dispatch still gets its DLC.
 
 ## Job Lifecycle
 
@@ -462,6 +475,7 @@ All adapters implement the same interface. The differences below are the only pl
 - **Platforms:** Derived from the `category` field in the API response — `ps4_game` maps to `playstation-4`, `ps5_native_game` maps to `playstation-5`. PSN creates one ExternalGame row per title ID, so the PS4 and PS5 versions of the same game appear as two separate ExternalGame rows, each with their own platform and playtime
 - **Playtime:** Provided per title ID as an ISO 8601 duration string, parsed to hours
 - **Achievements:** trophy progress, read per owned title ID from the trophy API's title → trophy-list mapping (`GET /api/trophy/v1/users/me/titles/trophyTitles?npTitleIds=…`, at most 5 title IDs a request, Sony's limit). The unlocked count is the earned trophies of every grade added together, platinum included, and the total the defined ones; Sony's summary of a trophy list already counts its DLC groups. A title with several trophy lists (a collection) adds them up, and a list two title IDs share counts for each. A title with no trophy list, or none earned, gets no counts. A request naming a title ID Sony does not know fails as a whole with a 404 carrying Sony's error code 2240525, and is asked again one title at a time; any other 404 is a failed request. A failed request's titles keep their stored counts. The remaining titles are not asked after a 429, a 401 or 403, or 3 failed requests in a row, and a warning is logged. Trophies never fail the sync
+- **Owned extras:** the account's active add-on entitlements, read from the entitlements API (`GET /api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta`, 500 a page by `offset`). An extra is an add-on content or licence package (`gameMeta.packageType` `PS4AC`/`PS4AL` for PS4, `PSAC`/`PSAL` for PS5); themes and avatars (`PS4MISC`), consumables such as a season pass (`PSCONS`), tracking records and games are not. Its parent is `titleMeta`; `rewardMeta.rewardServiceType` 2 marks one that came with PS Plus, a subscription. Research: [docs/research/playstation-add-ons.md](research/playstation-add-ons.md)
 - **Store link:** `store_link` is a store concept ID; enrichment resolves it from the title ID via the catalog API (`GET /api/catalog/v2/titles/{titleId}/concepts`) using the user's NPSSO. Titles with no resolvable concept stay null
 
 ### GOG

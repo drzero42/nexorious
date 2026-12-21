@@ -44,7 +44,7 @@ func TestConnectionContract(t *testing.T) {
 			if err != nil {
 				t.Fatalf("factory: %v", err)
 			}
-			if got := adapter.(credentialsBoundAdapter).w.ciphertext(); got != *cfg.StorefrontCredentials {
+			if got := boundAdapter(t, adapter).w.ciphertext(); got != *cfg.StorefrontCredentials {
 				t.Error("adapter is not bound to the stored sign-in")
 			}
 

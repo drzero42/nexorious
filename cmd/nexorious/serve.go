@@ -26,6 +26,7 @@ import (
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/crypto"
 	nexdb "github.com/drzero42/nexorious/internal/db"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
@@ -308,6 +309,8 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, storeLinkDispatchWorker)
 	river.AddWorker(workers, storeLinkItemWorker)
 	river.AddWorker(workers, &tasks.MetadataRefreshItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
+	dlcCheckWorker := &dlcimport.CheckWorker{DB: db, IGDB: igdbClient}
+	river.AddWorker(workers, dlcCheckWorker)
 	river.AddWorker(workers, &igdbgame.FetchWorker{DB: db, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
 	river.AddWorker(workers, &scheduler.CleanupOldJobsWorker{LC: lifecycle})
 	river.AddWorker(workers, &scheduler.CleanupExportsWorker{DB: db, StoragePath: cfg.StoragePath})
@@ -343,6 +346,8 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// The write stage and the Import finalize worker insert the immediate
 	// metadata fetch, which is not Job work, through the working client.
 	userGameWorker.RiverClient = riverClient
+	igdbMatchWorker.RiverClient = riverClient
+	dlcCheckWorker.RiverClient = riverClient
 	importFinalizeWorker.RiverClient = riverClient
 
 	// -------------------------------------------------------------------------

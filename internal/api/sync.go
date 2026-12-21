@@ -21,6 +21,7 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/decision"
+	"github.com/drzero42/nexorious/internal/dlcimport"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -1037,6 +1038,9 @@ func (h *SyncHandler) HandleResetSyncData(c *echo.Context) error {
 			return err
 		}
 		if err := externalgame.DeleteForStorefront(ctx, tx, userID, sf); err != nil {
+			return err
+		}
+		if err := dlcimport.DeleteForStorefront(ctx, tx, userID, sf); err != nil {
 			return err
 		}
 		_, err := tx.NewRaw(
