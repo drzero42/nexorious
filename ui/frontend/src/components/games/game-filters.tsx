@@ -324,22 +324,6 @@ export function GameFilters({
                   <SelectItem value="all">{t('filters.gamesAndDlc')}</SelectItem>
                 </SelectContent>
               </Select>
-              <div className="flex items-start gap-3">
-                <Switch
-                  id="filter-one-per-game"
-                  checked={filters.onePerGame ?? false}
-                  onCheckedChange={(checked) =>
-                    onFiltersChange({ ...filters, onePerGame: checked || undefined })
-                  }
-                  aria-describedby="filter-one-per-game-hint"
-                />
-                <div className="space-y-1">
-                  <Label htmlFor="filter-one-per-game">{t('filters.onePerGame')}</Label>
-                  <p id="filter-one-per-game-hint" className="text-body-sm text-muted-foreground">
-                    {t('filters.onePerGameHint')}
-                  </p>
-                </div>
-              </div>
               <MultiSelectFilter
                 label={t('filters.platforms')}
                 options={platformOptions}
@@ -392,6 +376,22 @@ export function GameFilters({
                   onChange={(selected) => onFiltersChange({ ...filters, pools: selected })}
                 />
               )}
+              <div className="flex items-start gap-3">
+                <Switch
+                  id="filter-one-per-game"
+                  checked={filters.onePerGame ?? false}
+                  onCheckedChange={(checked) =>
+                    onFiltersChange({ ...filters, onePerGame: checked || undefined })
+                  }
+                  aria-describedby="filter-one-per-game-hint"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="filter-one-per-game">{t('filters.onePerGame')}</Label>
+                  <p id="filter-one-per-game-hint" className="text-body-sm text-muted-foreground">
+                    {t('filters.onePerGameHint')}
+                  </p>
+                </div>
+              </div>
             </div>
           </SheetContent>
         </Sheet>
