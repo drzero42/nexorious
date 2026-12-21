@@ -1,5 +1,6 @@
 import { api } from './client';
 import type {
+  AchievementFacets,
   UserGame,
   Game,
   GameId,
@@ -67,6 +68,8 @@ export interface GetUserGamesParams {
   isLoved?: boolean;
   ratingMin?: number;
   ratingMax?: number;
+  /** The achievement facets, sent under their own names. */
+  achievements?: AchievementFacets;
   hasNotes?: boolean;
   fuzzyThreshold?: number;
   wishlist?: boolean;
@@ -185,6 +188,9 @@ function buildUserGamesQueryParams(params?: GetUserGamesParams): string | undefi
   appendParam(searchParams, 'is_loved', params.isLoved);
   appendParam(searchParams, 'rating_min', params.ratingMin);
   appendParam(searchParams, 'rating_max', params.ratingMax);
+  for (const [key, value] of Object.entries(params.achievements ?? {})) {
+    appendParam(searchParams, key, value);
+  }
   appendParam(searchParams, 'has_notes', params.hasNotes);
   appendParam(searchParams, 'fuzzy_threshold', params.fuzzyThreshold);
   appendParam(searchParams, 'wishlist', params.wishlist);

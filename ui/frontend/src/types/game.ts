@@ -206,8 +206,32 @@ export interface UserGame {
    * when it shows each game once (#2018).
    */
   versions_owned?: number;
+  /**
+   * The game's Achievement progress: the counts of its Copy with the highest
+   * share unlocked (the server's rule), or null when no Copy has counts.
+   */
+  achievement_progress?: AchievementProgress | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * The achievement facets of the library list and a pool card, under the API's
+ * names. Each bound is inclusive, and any of them keeps only games with
+ * Achievement progress. There is no has_achievements false.
+ */
+export interface AchievementFacets {
+  has_achievements?: true;
+  achievements_missing_min?: number;
+  achievements_missing_max?: number;
+  achievement_pct_min?: number;
+  achievement_pct_max?: number;
+}
+
+/** A game's achievements unlocked out of its total. */
+export interface AchievementProgress {
+  unlocked: number;
+  total: number;
 }
 
 export interface IGDBGameCandidate {

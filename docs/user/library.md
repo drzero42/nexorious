@@ -58,6 +58,7 @@ Nexorious is as much about working through your backlog as cataloguing it. The m
   - *Replaying* — playing a game through again. When you finish, set it back to *Completed*, *Mastered* or *Dominated*. If you stop partway, set it back to the status it had before rather than *Dropped*, so the record that you beat it stays. A game you'd like to replay some day goes in a [pool](planning.md) instead.
 - **Rating** — your own one-to-five-star score, separate from the IGDB community rating shown alongside it.
 - **Hours played** — tracked per platform, and summed for you.
+- **Achievements** — how many of a game's achievements you've unlocked, out of how many there are, filled in by a [sync](sync.md) from a storefront that reports them. When you have a game from several storefronts, the copy with the highest share unlocked counts; the counts are never added together, since each storefront has its own list. A game no sync has counts for shows none, which isn't the same as 0%.
 - **Loved** — a simple favourite flag you can filter on.
 - **Notes** — anything you want to remember about a game.
 
@@ -70,6 +71,8 @@ You can filter by play status, ownership status, platform, and whether a game is
 The library shows only games until you change the games and DLC filter: pick **DLC only** to see your DLC, or **Games and DLC** to see both. The DLC you've added still shows on its game's page.
 
 IGDB often has a game more than once: the original and its Game of the Year edition, ports to other platforms, re-releases. Each of these versions you have is its own game in your library, with its own play status, copies and notes. Turn on **Show each game once** in the filters to list a game you own in several versions once, marked with how many versions you own. Your other filters apply first, so filtering on *Not Started* shows a game by a version you haven't started. Selecting all selects only the games listed, and your stats still count every version. A game's page lists your other versions of it. Remakes and remasters are games of their own: a game's page lists the ones you own, and a remake's page links to the game it remakes, or to that game's IGDB page when you don't own it. Games added before this was recorded are grouped after their next metadata refresh.
+
+The **Achievements** filters find games by their achievement counts: **Games with achievements**, a range of achievements missing, and a range of the percentage unlocked, each end included. The shortcuts fill them in: **100%** (no achievements missing), **Almost there** (1 to 5 missing) and **Barely started** (10% or less). Any of them leaves out games without achievement counts. Sort by **Achievements (%)** or **Achievements Missing** to bring the games nearest 100% to the top or bottom; games without achievement counts come last either way. In the list view, the **Achievements** column shows how many you've unlocked out of the total, and its header sorts by the percentage. With **Show each game once** on, a game is listed by the version that matches, so **100%** shows the version you finished.
 
 Games marked *Not Interested* are hidden until you pick that status in the play status filter; pick it alone to see only those games, or alongside other statuses to see them together.
 

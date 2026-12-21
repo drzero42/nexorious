@@ -60,3 +60,30 @@ func GamesByFilter(ctx context.Context, c *cliclient.Client, key string, f GameF
 	}
 	return res.UserGames, res.Total, nil
 }
+
+// AchievementFacets are the games list's achievement filters; a nil one is
+// not set. The server validates them.
+type AchievementFacets struct {
+	HasAchievements                                bool
+	AchievementsMissingMin, AchievementsMissingMax *int
+	AchievementPctMin, AchievementPctMax           *float64
+}
+
+// SetAchievementFacets sets f's filters on a games list's params.
+func SetAchievementFacets(params url.Values, f AchievementFacets) {
+	if f.HasAchievements {
+		params.Set("has_achievements", "true")
+	}
+	if f.AchievementsMissingMin != nil {
+		params.Set("achievements_missing_min", strconv.Itoa(*f.AchievementsMissingMin))
+	}
+	if f.AchievementsMissingMax != nil {
+		params.Set("achievements_missing_max", strconv.Itoa(*f.AchievementsMissingMax))
+	}
+	if f.AchievementPctMin != nil {
+		params.Set("achievement_pct_min", strconv.FormatFloat(*f.AchievementPctMin, 'f', -1, 64))
+	}
+	if f.AchievementPctMax != nil {
+		params.Set("achievement_pct_max", strconv.FormatFloat(*f.AchievementPctMax, 'f', -1, 64))
+	}
+}

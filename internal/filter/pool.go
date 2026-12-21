@@ -3,6 +3,9 @@ package filter
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
 
 	"github.com/uptrace/bun"
 
@@ -32,6 +35,9 @@ type FilterCard struct {
 	Q                 *string          `json:"q,omitempty"`
 	TimeToBeatMin     *float64         `json:"time_to_beat_min,omitempty"`
 	TimeToBeatMax     *float64         `json:"time_to_beat_max,omitempty"`
+	// AchievementFilter's facets sit in the card itself, under the list
+	// params' names.
+	AchievementFilter
 }
 
 // PlayStatusFilter holds the play_status facet's selected values. Play status
@@ -59,12 +65,21 @@ func (p *PlayStatusFilter) UnmarshalJSON(data []byte) error {
 
 // ParsePoolFilter unmarshals a saved filter with unknown keys rejected
 // ("typed in Go, JSONB at rest"). DisallowUnknownFields applies recursively to
-// the nested cards too.
+// the nested cards too. An achievement facet of the wrong type (a percentage
+// that is not a number, a missing count that is not a whole number) is the
+// apierror.InvalidAchievementFilter ParseAchievementFilter gives the list.
 func ParsePoolFilter(raw []byte) (PoolFilter, error) {
 	var pf PoolFilter
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&pf); err != nil {
+		var typeErr *json.UnmarshalTypeError
+		if errors.As(err, &typeErr) {
+			key := typeErr.Field[strings.LastIndexByte(typeErr.Field, '.')+1:]
+			if slices.Contains(achievementParams, key) {
+				return PoolFilter{}, invalidAchievementFilter(key)
+			}
+		}
 		return PoolFilter{}, err
 	}
 	return pf, nil
@@ -86,7 +101,8 @@ func (c FilterCard) HasFacets() bool {
 		len(c.PlayerPerspective) > 0 ||
 		(c.Q != nil && *c.Q != "") ||
 		c.TimeToBeatMin != nil ||
-		c.TimeToBeatMax != nil
+		c.TimeToBeatMax != nil ||
+		c.active()
 }
 
 func (c FilterCard) needsGamesJoin() bool {
@@ -113,6 +129,9 @@ func ApplyPoolFilter(fb *FilterBuilder, pf PoolFilter) {
 		}
 		if c.needsPlatformsJoin() {
 			fb.AddJoin("ugp", joinUserGamePlatforms)
+		}
+		if c.active() {
+			fb.AddJoin(achievementAlias, joinAchievementProgress)
 		}
 	}
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
@@ -158,6 +177,9 @@ func applyCardPredicates(q *bun.SelectQuery, c FilterCard) *bun.SelectQuery {
 	q = orIn(q, "ugp.storefront", c.Storefront)
 	if len(c.Tag) > 0 {
 		q = q.Where("ug.id IN (SELECT user_game_id FROM user_game_tags WHERE tag_id IN (?))", bun.List(c.Tag))
+	}
+	if c.active() {
+		q = achievementPredicates(q, c.AchievementFilter)
 	}
 	return q
 }

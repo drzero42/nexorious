@@ -555,8 +555,11 @@ describe('GameCard', () => {
   });
 
   describe('achievement badge', () => {
-    it('shows the achievement badge from the highest-progress platform', () => {
+    it("shows the game's Achievement progress from the server", () => {
+      // The server picks the best Copy; the card shows what it says, not
+      // what the Copies alone would give.
       const game = createMockGame({
+        achievement_progress: { unlocked: 5, total: 10 },
         platforms: [
           {
             id: 'ugp-1',
@@ -565,40 +568,20 @@ describe('GameCard', () => {
             hours_played: 0,
             ownership_status: OwnershipStatus.OWNED,
             created_at: '2024-01-01T00:00:00Z',
-            achievements_unlocked: 9,
-            achievements_total: 10,
-          },
-          {
-            id: 'ugp-2',
-            platform: 'ps5',
-            is_available: true,
-            hours_played: 0,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-            achievements_unlocked: 1,
-            achievements_total: 10,
+            achievements_unlocked: 25,
+            achievements_total: 50,
           },
         ],
       });
       render(<GameCard game={game} />);
-      expect(screen.getByText('9/10')).toBeInTheDocument();
+      expect(screen.getByText('5/10')).toBeInTheDocument();
+      expect(screen.queryByText('25/50')).not.toBeInTheDocument();
     });
 
-    it('hides the achievement badge when no platform has achievements', () => {
-      const game = createMockGame({
-        platforms: [
-          {
-            id: 'ugp-1',
-            platform: 'pc',
-            is_available: true,
-            hours_played: 0,
-            ownership_status: OwnershipStatus.OWNED,
-            created_at: '2024-01-01T00:00:00Z',
-          },
-        ],
-      });
+    it('hides the achievement badge when the game has no Achievement progress', () => {
+      const game = createMockGame({ achievement_progress: null });
       render(<GameCard game={game} />);
-      expect(screen.queryByText('9/10')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument();
     });
   });
 

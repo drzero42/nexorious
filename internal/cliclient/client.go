@@ -539,21 +539,34 @@ type UserGamePlatform struct {
 	Storefront      *string  `json:"storefront"`
 	HoursPlayed     *float64 `json:"hours_played"`
 	OwnershipStatus *string  `json:"ownership_status"`
+	// AchievementsUnlocked / AchievementsTotal are the Copy's achievement
+	// counts, nil when its Storefront gave none.
+	AchievementsUnlocked *int `json:"achievements_unlocked"`
+	AchievementsTotal    *int `json:"achievements_total"`
+}
+
+// AchievementProgress is a game's Achievement progress: the counts of its
+// best Copy.
+type AchievementProgress struct {
+	Unlocked int `json:"unlocked"`
+	Total    int `json:"total"`
 }
 
 // UserGame is one collection entry (subset of the API response).
 type UserGame struct {
-	ID             string             `json:"id"`
-	GameID         int                `json:"game_id"`
-	PlayStatus     *string            `json:"play_status"`
-	PersonalRating *int               `json:"personal_rating"`
-	IsLoved        bool               `json:"is_loved"`
-	IsWishlisted   bool               `json:"is_wishlisted"`
-	PersonalNotes  *string            `json:"personal_notes"`
-	Game           *GameRef           `json:"game"`
-	HoursPlayed    float64            `json:"hours_played"`
-	Platforms      []UserGamePlatform `json:"platforms"`
-	Tags           []Tag              `json:"tags"`
+	ID             string   `json:"id"`
+	GameID         int      `json:"game_id"`
+	PlayStatus     *string  `json:"play_status"`
+	PersonalRating *int     `json:"personal_rating"`
+	IsLoved        bool     `json:"is_loved"`
+	IsWishlisted   bool     `json:"is_wishlisted"`
+	PersonalNotes  *string  `json:"personal_notes"`
+	Game           *GameRef `json:"game"`
+	HoursPlayed    float64  `json:"hours_played"`
+	// AchievementProgress is nil when the game has none.
+	AchievementProgress *AchievementProgress `json:"achievement_progress"`
+	Platforms           []UserGamePlatform   `json:"platforms"`
+	Tags                []Tag                `json:"tags"`
 }
 
 // Title returns the game's title, or "" if the relation is absent.

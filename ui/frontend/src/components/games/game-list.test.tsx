@@ -163,18 +163,72 @@ describe('GameList', () => {
       const onSelectGame = vi.fn();
       render(<GameList games={games} onSelectGame={onSelectGame} />);
 
-      // Should have 9 headers: checkbox + Cover + Title + Status + Platform(s) + Hours + Time to Beat + Rating + IGDB
+      // Should have 10 headers: checkbox + Cover + Title + Status + Platform(s) + Hours + Achievements + Time to Beat + Rating + IGDB
       const headers = screen.getAllByRole('columnheader');
-      expect(headers.length).toBe(9);
+      expect(headers.length).toBe(10);
     });
 
     it('does not render selection column header when onSelectGame is not provided', () => {
       const games = [createMockGame()];
       render(<GameList games={games} />);
 
-      // Should have 8 headers: Cover + Title + Status + Platform(s) + Hours + Time to Beat + Rating + IGDB
+      // Should have 9 headers: Cover + Title + Status + Platform(s) + Hours + Achievements + Time to Beat + Rating + IGDB
       const headers = screen.getAllByRole('columnheader');
-      expect(headers.length).toBe(8);
+      expect(headers.length).toBe(9);
+    });
+  });
+
+  describe('achievements column', () => {
+    it("shows each game's Achievement progress, or a dash without one", () => {
+      render(
+        <GameList
+          games={[
+            createMockGame({ achievement_progress: { unlocked: 12, total: 40 } }),
+            createMockGame({ id: 'other' as UserGameId, achievement_progress: null }),
+          ]}
+        />,
+      );
+      const rows = screen.getAllByRole('row').slice(1);
+      expect(rows[0]).toHaveTextContent('12/40');
+      expect(rows[1]).not.toHaveTextContent(/\d+\/\d+/);
+    });
+
+    it('sorts by percentage unlocked from its header, nearest 100% first', async () => {
+      const user = userEvent.setup();
+      const onSortByChange = vi.fn();
+      const onSortOrderToggle = vi.fn();
+      const sort = {
+        sortBy: 'title' as const,
+        sortOrder: 'asc' as const,
+        onSortByChange,
+        onSortOrderToggle,
+      };
+      const { rerender } = render(<GameList games={[createMockGame()]} sort={sort} />);
+
+      await user.click(screen.getByRole('button', { name: 'Achievements' }));
+      expect(onSortByChange).toHaveBeenCalledWith('achievement_pct');
+      expect(screen.getByRole('columnheader', { name: 'Achievements' })).not.toHaveAttribute(
+        'aria-sort',
+      );
+
+      rerender(
+        <GameList
+          games={[createMockGame()]}
+          sort={{ ...sort, sortBy: 'achievement_pct', sortOrder: 'desc' }}
+        />,
+      );
+      expect(screen.getByRole('columnheader', { name: 'Achievements' })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      );
+      await user.click(screen.getByRole('button', { name: 'Achievements' }));
+      expect(onSortOrderToggle).toHaveBeenCalled();
+    });
+
+    it('is a plain header without sort handlers', () => {
+      render(<GameList games={[createMockGame()]} />);
+      expect(screen.getByRole('columnheader', { name: 'Achievements' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Achievements' })).not.toBeInTheDocument();
     });
   });
 

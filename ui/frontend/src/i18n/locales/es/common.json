@@ -42,6 +42,8 @@
     "personal_rating": "Mi valoración",
     "release_date": "Fecha de lanzamiento",
     "hours_played": "Horas jugadas",
+    "achievement_pct": "Logros (%)",
+    "achievements_missing": "Logros pendientes",
     "rating_average": "Valoración de IGDB",
     "ascending": "Ascendente",
     "descending": "Descendente",

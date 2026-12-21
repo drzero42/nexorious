@@ -10,7 +10,8 @@
 //     the user, and answers ErrNotFound when it does not.
 //   - Filter: a saved filter is validated and stored in canonical form
 //     (NormalizeFilter). An absent, null or empty filter is stored as NULL; an
-//     unknown key or a card with no facets is a *FilterError.
+//     unknown key, a card with no facets or an invalid achievement range
+//     is a *FilterError.
 //   - Members: a game joins a pool as a Candidate (no position). Only
 //     SetQueue gives positions: the listed ids, which must all be members,
 //     become the Queue in order and every other member is demoted to

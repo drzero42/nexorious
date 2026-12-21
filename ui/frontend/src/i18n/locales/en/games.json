@@ -52,6 +52,7 @@
       "status": "Status",
       "platforms": "Platform(s)",
       "hours": "Hours",
+      "achievements": "Achievements",
       "timeToBeat": "Time to Beat",
       "rating": "Rating",
       "igdb": "IGDB"
@@ -121,7 +122,31 @@
     "button": "Filters",
     "buttonCount": "Filters ({{count}})",
     "removeChip": "Remove filter: {{name}}",
-    "clearAll": "Clear all"
+    "clearAll": "Clear all",
+    "achievements": {
+      "title": "Achievements",
+      "hasData": "Games with achievements",
+      "presets": "Shortcuts",
+      "preset": {
+        "complete": "100%",
+        "almostThere": "Almost there",
+        "barelyStarted": "Barely started"
+      },
+      "missingMin": "Missing, at least",
+      "missingMax": "Missing, at most",
+      "pctMin": "Unlocked %, at least",
+      "pctMax": "Unlocked %, at most",
+      "invalid": "Missing counts are whole numbers from 0, percentages run from 0 to 100, and each \"at least\" must be no higher than its \"at most\".",
+      "chip": "Achievements: {{range}}",
+      "chipHasData": "Games with achievements",
+      "rangeMissing": "{{min}}–{{max}} missing",
+      "rangeMissingMin": "{{min}}+ missing",
+      "rangeMissingMax": "≤ {{max}} missing",
+      "rangePct": "{{min}}–{{max}}%",
+      "rangePctMin": "≥ {{min}}%",
+      "rangePctMax": "≤ {{max}}%",
+      "notApplied": "{{label}} (not applied)"
+    }
   },
   "igdbSearch": {
     "coverAlt": "{{title}} cover",

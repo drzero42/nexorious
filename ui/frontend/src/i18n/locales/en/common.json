@@ -42,6 +42,8 @@
     "personal_rating": "My Rating",
     "release_date": "Release Date",
     "hours_played": "Hours Played",
+    "achievement_pct": "Achievements (%)",
+    "achievements_missing": "Achievements Missing",
     "rating_average": "IGDB Rating",
     "ascending": "Ascending",
     "descending": "Descending",

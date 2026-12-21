@@ -40,6 +40,15 @@
 // GET /api/user-games/stats (CollectionStats): a sectioned table by default,
 // --json for the raw record, -q for just total_games.
 //
+// `game list` filters on Achievement progress with --has-achievements,
+// --achievements-missing-min/max (whole numbers from 0) and
+// --achievement-pct-min/max (0-100); each bound is inclusive, any of them
+// leaves out games without achievement counts, and the server refuses an
+// invalid one. --sort achievement_pct and --sort achievements_missing order
+// by it, games without it last either way. `game list` and `game show` print
+// each game's Achievement progress as unlocked/total ("-" for none), and
+// `game show` each Copy's counts; --json carries achievement_progress.
+//
 // `game filters` is read-only filter discovery (sectioned table, --json, or -q
 // flat values). Play and ownership statuses come from internal/enum
 // (AllPlayStatuses/AllOwnershipStatuses, stable enums imported directly);
