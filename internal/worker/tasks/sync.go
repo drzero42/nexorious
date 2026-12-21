@@ -126,7 +126,7 @@ func upsertGame(ctx context.Context, db *bun.DB, e ExternalGameEntry, p Dispatch
 		if egID, isSkipped, err = externalgame.Seen(ctx, tx, externalgame.Sighting{
 			UserID: p.UserID, Storefront: p.Storefront, ExternalID: e.ExternalID, Title: e.Title,
 			OwnershipStatus: e.OwnershipStatus, SourceMetadata: e.SourceMetadata, StoreLink: e.StoreLink,
-			Platforms: platforms, PlaytimeHours: e.PlaytimeHours,
+			Platforms: platforms, PlaytimeHours: e.PlaytimeHours, PlatformPlaytimeHours: e.PlatformPlaytimeHours,
 			AchievementsUnlocked: e.AchievementsUnlocked, AchievementsTotal: e.AchievementsTotal,
 		}); err != nil {
 			return err

@@ -235,6 +235,10 @@ _Avoid_: storefront (where a Copy came from), system, console
 Where a Copy came from, such as Steam, GOG, the PlayStation Store, or Physical for a disc or cartridge. A Copy may have none recorded.
 _Avoid_: platform (what a Copy runs on), store, shop, launcher
 
+**Play history**:
+A Storefront's record of the Games an account has played, with how long and when. It lists what was played, not what is owned, so a sync can add hours to a Copy from it but never takes it as showing that a Copy exists.
+_Avoid_: activity, playtime (the hours themselves)
+
 **Ownership status**:
 How the user has a Copy: owned, borrowed, rented, through a subscription, or no longer owned.
 

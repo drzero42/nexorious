@@ -9,11 +9,16 @@ import (
 
 // ExternalGameEntry is the normalised game representation yielded by any storefront adapter.
 type ExternalGameEntry struct {
-	ExternalID      string
-	Title           string
-	PlaytimeHours   float64  // 0 when the storefront does not provide playtime; fractional when available (Steam, PSN)
-	Platforms       []string // storefront-specific names; canonicalised to slugs by the worker
-	OwnershipStatus enum.OwnershipStatus
+	ExternalID    string
+	Title         string
+	PlaytimeHours float64  // 0 when the storefront does not provide playtime; fractional when available (Steam, PSN)
+	Platforms     []string // storefront-specific names; canonicalised to slugs by the worker
+	// PlatformPlaytimeHours, when not nil, gives each of Platforms its own
+	// hours in place of PlaytimeHours (which then goes nowhere): a storefront
+	// that knows the hours per Copy (Nintendo eShop) sets it, keyed by the
+	// same names as Platforms.
+	PlatformPlaytimeHours map[string]float64
+	OwnershipStatus       enum.OwnershipStatus
 	// AchievementsUnlocked / AchievementsTotal hold per-game achievement counts
 	// when the source provides them (Steam and Epic Games Store). Nil = not
 	// fetched / not available; a nil count leaves the stored one as it was.

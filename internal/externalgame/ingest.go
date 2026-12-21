@@ -30,11 +30,14 @@ type Sighting struct {
 	// page URL); the stored one is kept when it is empty.
 	StoreLink string
 	// Platforms are canonical platform slugs, already resolved by the caller.
-	// The playtime and achievements go on the first one.
-	Platforms            []string
-	PlaytimeHours        float64
-	AchievementsUnlocked *int
-	AchievementsTotal    *int
+	// PlaytimeHours and the achievements go on the first one.
+	Platforms     []string
+	PlaytimeHours float64
+	// PlatformPlaytimeHours, when not nil, gives each platform its own hours
+	// in place of PlaytimeHours; a platform missing from it gets 0.
+	PlatformPlaytimeHours map[string]float64
+	AchievementsUnlocked  *int
+	AchievementsTotal     *int
 }
 
 // Seen writes a game a sync fetched, and its platform rows, and returns its
@@ -88,8 +91,12 @@ func upsertPlatforms(ctx context.Context, db bun.IDB, id string, s Sighting) err
 	for i, platform := range s.Platforms {
 		hours := 0.0
 		var unlocked, total *int
-		if i == 0 {
+		if s.PlatformPlaytimeHours != nil {
+			hours = s.PlatformPlaytimeHours[platform]
+		} else if i == 0 {
 			hours = s.PlaytimeHours
+		}
+		if i == 0 {
 			unlocked = s.AchievementsUnlocked
 			total = s.AchievementsTotal
 		}

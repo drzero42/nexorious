@@ -181,6 +181,38 @@ entry. One game the owner believes was started once has no entry either: whether
 drops very short sessions was not tested. Play history's `platform` for a Switch game is
 `HAC`, the console's product code.
 
+## Play history in the sync (2026-12-21)
+
+Client `5c38e31cd085304b` is the Nintendo Store app (`com.nintendo.znej`), whose API has the play
+history. The sync reads it with the access token from the same session token exchange that gives
+the ID token **[code]**:
+
+```
+GET https://app-api.znej.nintendo.com/api/v2.0/users/me/play_histories
+Authorization: Bearer <access token>
+gentry-locale: en-GB
+User-Agent: com.nintendo.znej/3.0.3 (iOS/26.0.1)
+```
+
+Without `gentry-locale` the API answers 400, and it refuses a request without a User-Agent
+**[code]**. The answer's `playHistories` holds one entry per title and console: `titleId`,
+`titleName`, `platform` (`deviceType` in an older revision of the API), `firstPlayedAt`,
+`lastPlayedAt`, `totalPlayedDays` and `totalPlayedMinutes` **[code]**. The request has only been
+checked against nintendo-go's code, not sent by Nexorious with a real account.
+
+Switch 2 play history has not been seen with a real account. What is known of it:
+
+- `BEE` is the Switch 2 console's code, not the application's: it says where a game was played
+  **[unverified]**.
+- A Switch 2 Edition keeps the Switch 1 game's `0100…` id **[unverified]**.
+- Switch 2 exclusives have `0400…` ids **[unverified]**.
+- Whether one id can have both a `HAC` and a `BEE` entry, or a game's entry moves to the console
+  it was last played on, is untested **[unverified]**.
+
+The sync gives a game owned for one console all its minutes, and splits a game owned for both by
+`HAC` and `BEE`. It logs at debug level the `platform` values it sees and each `titleId` with
+entries for both consoles, so a Switch 2 owner's sync can confirm or refute the split.
+
 ## The Browser helper and the sign-in link (2026-12-19)
 
 A prototype for #2044 added a Nintendo eShop rule to the Browser helper and offered its
