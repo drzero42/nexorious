@@ -32,6 +32,9 @@ type FilterCard struct {
 	Q                 *string          `json:"q,omitempty"`
 	TimeToBeatMin     *float64         `json:"time_to_beat_min,omitempty"`
 	TimeToBeatMax     *float64         `json:"time_to_beat_max,omitempty"`
+	// AchievementFilter's facets sit in the card itself, under the list
+	// params' names.
+	AchievementFilter
 }
 
 // PlayStatusFilter holds the play_status facet's selected values. Play status
@@ -86,7 +89,8 @@ func (c FilterCard) HasFacets() bool {
 		len(c.PlayerPerspective) > 0 ||
 		(c.Q != nil && *c.Q != "") ||
 		c.TimeToBeatMin != nil ||
-		c.TimeToBeatMax != nil
+		c.TimeToBeatMax != nil ||
+		c.active()
 }
 
 func (c FilterCard) needsGamesJoin() bool {
@@ -113,6 +117,9 @@ func ApplyPoolFilter(fb *FilterBuilder, pf PoolFilter) {
 		}
 		if c.needsPlatformsJoin() {
 			fb.AddJoin("ugp", joinUserGamePlatforms)
+		}
+		if c.active() {
+			fb.AddJoin(achievementAlias, joinAchievementProgress)
 		}
 	}
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
@@ -158,6 +165,9 @@ func applyCardPredicates(q *bun.SelectQuery, c FilterCard) *bun.SelectQuery {
 	q = orIn(q, "ugp.storefront", c.Storefront)
 	if len(c.Tag) > 0 {
 		q = q.Where("ug.id IN (SELECT user_game_id FROM user_game_tags WHERE tag_id IN (?))", bun.List(c.Tag))
+	}
+	if c.active() {
+		q = achievementPredicates(q, c.AchievementFilter)
 	}
 	return q
 }

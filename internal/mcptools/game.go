@@ -24,11 +24,13 @@ type gameBrief struct {
 	Wishlist   bool     `json:"wishlist"`
 	Platforms  []string `json:"platforms,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
+	// AchievementProgress is null for a game without achievement counts.
+	AchievementProgress *cliclient.AchievementProgress `json:"achievement_progress" jsonschema:"achievements unlocked out of the total, from the game's Copy with the highest share unlocked; null when no Copy has achievement counts"`
 }
 
 func briefOf(u *cliclient.UserGame) gameBrief {
 	b := gameBrief{ID: u.ID, Title: u.Title(), Rating: u.PersonalRating,
-		Hours: u.HoursPlayed, Wishlist: u.IsWishlisted}
+		Hours: u.HoursPlayed, Wishlist: u.IsWishlisted, AchievementProgress: u.AchievementProgress}
 	if u.PlayStatus != nil {
 		b.PlayStatus = *u.PlayStatus
 	}
@@ -50,6 +52,9 @@ type gamePlatformDetail struct {
 	Storefront      *string  `json:"storefront,omitempty"`
 	HoursPlayed     *float64 `json:"hours_played,omitempty"`
 	OwnershipStatus *string  `json:"ownership_status,omitempty"`
+	// The Copy's achievement counts, absent when its Storefront gave none.
+	AchievementsUnlocked *int `json:"achievements_unlocked,omitempty"`
+	AchievementsTotal    *int `json:"achievements_total,omitempty"`
 }
 
 // gameDetail is the full projection for game_show.
@@ -64,11 +69,13 @@ func detailOf(u *cliclient.UserGame) gameDetail {
 	d := gameDetail{gameBrief: briefOf(u), Notes: u.PersonalNotes, IsLoved: u.IsLoved}
 	for _, p := range u.Platforms {
 		row := gamePlatformDetail{
-			ID:              p.ID,
-			Platform:        p.Platform,
-			Storefront:      p.Storefront,
-			HoursPlayed:     p.HoursPlayed,
-			OwnershipStatus: p.OwnershipStatus,
+			ID:                   p.ID,
+			Platform:             p.Platform,
+			Storefront:           p.Storefront,
+			HoursPlayed:          p.HoursPlayed,
+			OwnershipStatus:      p.OwnershipStatus,
+			AchievementsUnlocked: p.AchievementsUnlocked,
+			AchievementsTotal:    p.AchievementsTotal,
 		}
 		d.PlatRows = append(d.PlatRows, row)
 	}
@@ -76,19 +83,24 @@ func detailOf(u *cliclient.UserGame) gameDetail {
 }
 
 type gameListInput struct {
-	Q               string   `json:"q,omitempty" jsonschema:"free-text title search"`
-	PlayStatus      string   `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, not_interested, replay"`
-	OwnershipStatus string   `json:"ownership_status,omitempty" jsonschema:"filter by ownership status"`
-	Wishlist        *bool    `json:"wishlist,omitempty" jsonschema:"true = only wishlisted, false = only library"`
-	Genre           string   `json:"genre,omitempty"`
-	Platform        string   `json:"platform,omitempty"`
-	Storefront      string   `json:"storefront,omitempty"`
-	InPool          []string `json:"in_pool,omitempty" jsonschema:"pool names or ids: only games in any of these pools"`
-	NoPool          bool     `json:"no_pool,omitempty" jsonschema:"only games in none of your pools; with in_pool, games matching either"`
-	SortBy          string   `json:"sort_by,omitempty"`
-	SortOrder       string   `json:"sort_order,omitempty"`
-	Page            int      `json:"page,omitempty"`
-	PerPage         int      `json:"per_page,omitempty" jsonschema:"page size, max 500"`
+	Q                      string   `json:"q,omitempty" jsonschema:"free-text title search"`
+	PlayStatus             string   `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, not_interested, replay"`
+	OwnershipStatus        string   `json:"ownership_status,omitempty" jsonschema:"filter by ownership status"`
+	Wishlist               *bool    `json:"wishlist,omitempty" jsonschema:"true = only wishlisted, false = only library"`
+	Genre                  string   `json:"genre,omitempty"`
+	Platform               string   `json:"platform,omitempty"`
+	Storefront             string   `json:"storefront,omitempty"`
+	InPool                 []string `json:"in_pool,omitempty" jsonschema:"pool names or ids: only games in any of these pools"`
+	NoPool                 bool     `json:"no_pool,omitempty" jsonschema:"only games in none of your pools; with in_pool, games matching either"`
+	HasAchievements        bool     `json:"has_achievements,omitempty" jsonschema:"true = only games with achievement counts (Achievement progress); there is no false, as a game without counts may still have achievements"`
+	AchievementsMissingMin *int     `json:"achievements_missing_min,omitempty" jsonschema:"minimum achievements missing, a whole number from 0, inclusive; 1 = not at 100%"`
+	AchievementsMissingMax *int     `json:"achievements_missing_max,omitempty" jsonschema:"maximum achievements missing, a whole number from 0, inclusive; 0 = at 100%"`
+	AchievementPctMin      *float64 `json:"achievement_pct_min,omitempty" jsonschema:"minimum percentage of achievements unlocked, 0-100, inclusive"`
+	AchievementPctMax      *float64 `json:"achievement_pct_max,omitempty" jsonschema:"maximum percentage of achievements unlocked, 0-100, inclusive; 10 = barely started"`
+	SortBy                 string   `json:"sort_by,omitempty" jsonschema:"sort field: title, created_at, updated_at, play_status, personal_rating, is_loved, release_date, hours_played, howlongtobeat_main, rating_average, achievement_pct or achievements_missing (games without achievement counts sort last)"`
+	SortOrder              string   `json:"sort_order,omitempty"`
+	Page                   int      `json:"page,omitempty"`
+	PerPage                int      `json:"per_page,omitempty" jsonschema:"page size, max 500"`
 }
 
 type gameListOutput struct {
@@ -298,6 +310,13 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if in.Wishlist != nil {
 				params.Set("wishlist", strconv.FormatBool(*in.Wishlist))
 			}
+			clientops.SetAchievementFacets(params, clientops.AchievementFacets{
+				HasAchievements:        in.HasAchievements,
+				AchievementsMissingMin: in.AchievementsMissingMin,
+				AchievementsMissingMax: in.AchievementsMissingMax,
+				AchievementPctMin:      in.AchievementPctMin,
+				AchievementPctMax:      in.AchievementPctMax,
+			})
 			if err := clientops.SetPoolFacet(ctx, c, key, in.InPool, in.NoPool, params); err != nil {
 				return nil, gameListOutput{}, toolError("game_list", err)
 			}

@@ -235,6 +235,10 @@ _Avoid_: storefront (where a Copy came from), system, console
 Where a Copy came from, such as Steam, GOG, the PlayStation Store, or Physical for a disc or cartridge. A Copy may have none recorded.
 _Avoid_: platform (what a Copy runs on), store, shop, launcher
 
+**Achievement progress**:
+How many of a Game's achievements the user has unlocked, out of how many there are, taken from its Copy with the highest share unlocked. A Game whose Copies have no achievement counts has none.
+_Avoid_: completion (Completed is a play status), progress (a play status synonym)
+
 **Ownership status**:
 How the user has a Copy: owned, borrowed, rented, through a subscription, or no longer owned.
 

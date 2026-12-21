@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/enum"
 )
 
@@ -23,6 +24,9 @@ func TestNormalizeFilter(t *testing.T) {
 		{"unknown key", `{"filters":[{"nope":"x"}]}`, "", true},
 		{"unknown top-level key", `{"other":1}`, "", true},
 		{"empty card", `{"filters":[{}]}`, "", true},
+		{"achievement facets", `{"filters":[{"achievements_missing_min":1,"achievements_missing_max":5}]}`,
+			`{"filters":[{"achievements_missing_min":1,"achievements_missing_max":5}]}`, false},
+		{"missing not a number", `{"filters":[{"achievements_missing_min":"few"}]}`, "", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -39,6 +43,34 @@ func TestNormalizeFilter(t *testing.T) {
 			}
 			if string(got) != tc.want {
 				t.Errorf("filter = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestNormalizeFilterRefusesAnInvalidAchievementRange checks a card the
+// achievement validation refuses is not saved, and carries the code the API
+// answers with.
+func TestNormalizeFilterRefusesAnInvalidAchievementRange(t *testing.T) {
+	for _, raw := range []string{
+		`{"filters":[{"is_loved":true},{"achievements_missing_min":6,"achievements_missing_max":5}]}`,
+		`{"filters":[{"achievements_missing_max":-1}]}`,
+		`{"filters":[{"achievement_pct_max":100.5}]}`,
+		`{"filters":[{"achievement_pct_min":60,"achievement_pct_max":50}]}`,
+		`{"filters":[{"has_achievements":false}]}`,
+	} {
+		t.Run(raw, func(t *testing.T) {
+			got, err := NormalizeFilter(json.RawMessage(raw))
+			if got != nil {
+				t.Errorf("filter = %s, want none", got)
+			}
+			var fe *FilterError
+			if !errors.As(err, &fe) {
+				t.Fatalf("err = %v, want *FilterError", err)
+			}
+			var coded *apierror.Error
+			if !errors.As(err, &coded) || coded.Code() != apierror.InvalidAchievementFilter {
+				t.Errorf("err = %v, want code %s", err, apierror.InvalidAchievementFilter.ID())
 			}
 		})
 	}

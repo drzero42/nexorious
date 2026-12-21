@@ -110,10 +110,13 @@ func toUserGamePlatformResponse(ugp models.UserGamePlatform) userGamePlatformRes
 // nested details and exposes a calculated game-level HoursPlayed (sum of platform hours).
 type userGameWithPlatformsResponse struct {
 	models.UserGame
-	HoursPlayed    float64                    `json:"hours_played"`
-	Platforms      []userGamePlatformResponse `json:"platforms"`
-	Tags           []tagResponse              `json:"tags"`
-	PoolMembership *string                    `json:"pool_membership,omitempty"`
+	HoursPlayed float64 `json:"hours_played"`
+	// AchievementProgress is the game's Achievement progress, null when it
+	// has none (filter.BestAchievementProgress).
+	AchievementProgress *filter.AchievementProgress `json:"achievement_progress"`
+	Platforms           []userGamePlatformResponse  `json:"platforms"`
+	Tags                []tagResponse               `json:"tags"`
+	PoolMembership      *string                     `json:"pool_membership,omitempty"`
 	// Pools are the game's pool memberships in the owner's pool order. Only
 	// the list sets them, an empty list for a game in no pool.
 	Pools *[]gamePoolResponse `json:"pools,omitempty"`
@@ -136,13 +139,16 @@ type gamePoolResponse struct {
 func toUserGameWithPlatformsResponse(ug models.UserGame) userGameWithPlatformsResponse {
 	resp := userGameWithPlatformsResponse{UserGame: ug}
 	var totalHours float64
+	counts := make([]filter.AchievementCounts, 0, len(ug.Platforms))
 	for _, p := range ug.Platforms {
 		if p.HoursPlayed != nil {
 			totalHours += *p.HoursPlayed
 		}
+		counts = append(counts, filter.AchievementCounts{Unlocked: p.AchievementsUnlocked, Total: p.AchievementsTotal})
 		resp.Platforms = append(resp.Platforms, toUserGamePlatformResponse(p))
 	}
 	resp.HoursPlayed = totalHours
+	resp.AchievementProgress = filter.BestAchievementProgress(counts)
 	if resp.Platforms == nil {
 		resp.Platforms = []userGamePlatformResponse{}
 	}
@@ -201,8 +207,8 @@ func (h *UserGamesHandler) HandleListUserGames(c *echo.Context) error {
 				Total:     0, Page: page, PerPage: perPage, Pages: 1,
 			})
 		}
-	} else {
-		applyUserGameFacetFilters(fb, c)
+	} else if err := applyUserGameFacetFilters(fb, c); err != nil {
+		return err
 	}
 	onePerGame := poolID == "" && c.QueryParam("one_per_game") == "true"
 	if onePerGame {
@@ -1180,8 +1186,14 @@ func validPlayStatusParams(c *echo.Context) []string {
 // request onto fb. It is the single source of truth for the user-game list
 // facets, shared by HandleListUserGames (non-pool branch) and
 // HandleListUserGameIDs so the list view and "select all matching filter"
-// can never drift on a facet again (issue #969).
-func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) {
+// can never drift on a facet again (issue #969). It returns the coded error
+// of an invalid achievement filter, the only facet that refuses bad input.
+func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) error {
+	achievements, err := filter.ParseAchievementFilter(c.QueryParam)
+	if err != nil {
+		return err
+	}
+	filter.ApplyAchievements(fb, achievements)
 	filter.ApplyPlayStatus(fb, validPlayStatusParams(c))
 	filter.ApplyOwnershipStatus(fb, c.QueryParam("ownership_status"))
 	filter.ApplySearch(fb, c.QueryParam("q"))
@@ -1226,6 +1238,7 @@ func applyUserGameFacetFilters(fb *filter.FilterBuilder, c *echo.Context) {
 	filter.ApplyTag(fb, c.QueryParams()["tag"])
 	filter.ApplyPool(fb, c.QueryParams()["in_pool"], c.QueryParam("no_pool") == "true")
 	filter.ApplyKind(fb, c.QueryParam("kind"))
+	return nil
 }
 
 // applyPoolFilter loads pool poolID's saved filter (owned by userID) and applies
@@ -1286,7 +1299,9 @@ func (h *UserGamesHandler) HandleListUserGameIDs(c *echo.Context) error {
 			return c.JSON(http.StatusOK, UserGameIDsResponse{IDs: []string{}})
 		}
 	} else {
-		applyUserGameFacetFilters(fb, c)
+		if err := applyUserGameFacetFilters(fb, c); err != nil {
+			return err
+		}
 		// Select-all reaches only the entries the list shows (#2018).
 		if c.QueryParam("one_per_game") == "true" {
 			gameversion.ApplyOnePerGame(h.db, fb, userID)

@@ -428,6 +428,9 @@ func poolError(c *echo.Context, err error, op, public, logMsg string) error {
 	ctx := c.Request().Context()
 	var fe *pool.FilterError
 	var ce *pool.CheckError
+	if coded := codedError(err); coded != nil {
+		return coded
+	}
 	switch {
 	case errors.As(err, &fe):
 		return echo.NewHTTPError(http.StatusBadRequest, fe.Error())

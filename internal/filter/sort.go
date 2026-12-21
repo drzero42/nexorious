@@ -10,10 +10,11 @@ const tieBreaker = "ug.created_at DESC, ug.id DESC"
 
 // sortField is how the list orders by one sort_by value.
 type sortField struct {
-	column    string // the expression ORDER BY sorts on
-	gamesJoin bool   // column reads the games row (alias g)
-	hoursJoin bool   // column reads the hours-played total (alias hp)
-	nullsLast bool   // games without the value sink to the bottom either way
+	column          string // the expression ORDER BY sorts on
+	gamesJoin       bool   // column reads the games row (alias g)
+	hoursJoin       bool   // column reads the hours-played total (alias hp)
+	achievementJoin bool   // column reads the Achievement progress (alias ap)
+	nullsLast       bool   // games without the value sink to the bottom either way
 }
 
 // sortFields are the sort_by values the user-game list accepts.
@@ -31,6 +32,9 @@ var sortFields = map[string]sortField{
 	"hours_played":       {column: "COALESCE(hp.total, 0)", hoursJoin: true},
 	"howlongtobeat_main": {column: "g.howlongtobeat_main", gamesJoin: true, nullsLast: true},
 	"rating_average":     {column: "g.rating_average", gamesJoin: true, nullsLast: true},
+	// A game without Achievement progress has no value, not 0%.
+	"achievement_pct":      {column: achievementPct, achievementJoin: true, nullsLast: true},
+	"achievements_missing": {column: achievementsMissing, achievementJoin: true, nullsLast: true},
 }
 
 // Sort is the order of a user-game list: an optional sort field and its
@@ -61,6 +65,9 @@ func (s Sort) AddJoins(fb *FilterBuilder) {
 	}
 	if s.field.hoursJoin {
 		fb.AddJoin("hp", joinHoursPlayed)
+	}
+	if s.field.achievementJoin {
+		fb.AddJoin(achievementAlias, joinAchievementProgress)
 	}
 }
 

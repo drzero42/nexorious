@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/drzero42/nexorious/internal/cliclient"
 	"github.com/drzero42/nexorious/internal/clientops"
 	"github.com/drzero42/nexorious/internal/cliui"
 )
@@ -20,6 +21,9 @@ func newGameListCmd() *cobra.Command {
 		wishlist, loved, hasNotes, noPool                   bool
 		ratingMin, ratingMax, hoursMin, hoursMax            float64
 		limit, page                                         int
+		hasAchievements                                     bool
+		missingMin, missingMax                              int
+		pctMin, pctMax                                      float64
 	)
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -60,6 +64,20 @@ func newGameListCmd() *cobra.Command {
 			if cmd.Flags().Changed("hours-max") {
 				params.Set("time_to_beat_max", strconv.FormatFloat(hoursMax, 'f', -1, 64))
 			}
+			achievements := clientops.AchievementFacets{HasAchievements: hasAchievements}
+			if cmd.Flags().Changed("achievements-missing-min") {
+				achievements.AchievementsMissingMin = &missingMin
+			}
+			if cmd.Flags().Changed("achievements-missing-max") {
+				achievements.AchievementsMissingMax = &missingMax
+			}
+			if cmd.Flags().Changed("achievement-pct-min") {
+				achievements.AchievementPctMin = &pctMin
+			}
+			if cmd.Flags().Changed("achievement-pct-max") {
+				achievements.AchievementPctMax = &pctMax
+			}
+			clientops.SetAchievementFacets(params, achievements)
 			if limit > 0 {
 				params.Set("per_page", strconv.Itoa(limit))
 			}
@@ -103,12 +121,12 @@ func newGameListCmd() *cobra.Command {
 				return nil
 			}
 			tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
-			fmt.Fprintln(tw, "ID\tTITLE\tSTATUS\tRATING\tHOURS\tPLATFORMS\tTAGS")
+			fmt.Fprintln(tw, "ID\tTITLE\tSTATUS\tRATING\tHOURS\tACHIEVEMENTS\tPLATFORMS\tTAGS")
 			for i := range res.UserGames {
 				u := &res.UserGames[i]
-				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					u.ID, u.Title(), statusOf(u), ratingOf(u),
-					strconv.FormatFloat(u.HoursPlayed, 'f', -1, 64), platformsOf(u), tagsOf(u))
+					strconv.FormatFloat(u.HoursPlayed, 'f', -1, 64), achievementsOf(u.AchievementProgress), platformsOf(u), tagsOf(u))
 			}
 			if err := tw.Flush(); err != nil {
 				return err
@@ -127,7 +145,7 @@ func newGameListCmd() *cobra.Command {
 	f.StringVar(&pool, "pool", "", "List the Suggestions of a pool (name or id): the games matching its filter")
 	f.StringArrayVar(&inPools, "in-pool", nil, "Filter by pool membership: a pool name or id (repeatable; matches any)")
 	f.BoolVar(&noPool, "no-pool", false, "Filter: games in none of your pools (combines with --in-pool as either)")
-	f.StringVar(&sortBy, "sort", "", "Sort field (title, created_at, personal_rating, hours_played, …)")
+	f.StringVar(&sortBy, "sort", "", "Sort field (title, created_at, personal_rating, hours_played, achievement_pct, achievements_missing, …)")
 	f.StringVar(&order, "order", "", "Sort order (asc|desc)")
 	f.BoolVar(&wishlist, "wishlist", false, "Show only wishlisted games")
 	f.BoolVar(&loved, "loved", false, "Filter by loved")
@@ -136,6 +154,11 @@ func newGameListCmd() *cobra.Command {
 	f.Float64Var(&ratingMax, "rating-max", 0, "Maximum personal rating")
 	f.Float64Var(&hoursMin, "hours-min", 0, "Minimum time-to-beat hours")
 	f.Float64Var(&hoursMax, "hours-max", 0, "Maximum time-to-beat hours")
+	f.BoolVar(&hasAchievements, "has-achievements", false, "Only games with Achievement progress (achievement counts from a Storefront)")
+	f.IntVar(&missingMin, "achievements-missing-min", 0, "Minimum achievements missing (inclusive)")
+	f.IntVar(&missingMax, "achievements-missing-max", 0, "Maximum achievements missing (inclusive; 0 = at 100%)")
+	f.Float64Var(&pctMin, "achievement-pct-min", 0, "Minimum percentage of achievements unlocked, 0-100 (inclusive)")
+	f.Float64Var(&pctMax, "achievement-pct-max", 0, "Maximum percentage of achievements unlocked, 0-100 (inclusive)")
 	f.IntVar(&limit, "limit", 0, "Max results per page")
 	f.IntVar(&page, "page", 0, "Page number")
 	return cmd
@@ -146,4 +169,13 @@ func max1(n int) int {
 		return 1
 	}
 	return n
+}
+
+// achievementsOf is a game's Achievement progress as unlocked/total, or "-"
+// when it has none.
+func achievementsOf(p *cliclient.AchievementProgress) string {
+	if p == nil {
+		return "-"
+	}
+	return fmt.Sprintf("%d/%d", p.Unlocked, p.Total)
 }
