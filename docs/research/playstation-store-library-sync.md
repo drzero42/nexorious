@@ -28,6 +28,31 @@ every platform, 100 a page.
   469 titles and `NONE` on 83 **[tested]**. The sync imports a `PS_PLUS` title as a
   subscription and any other as owned.
 
+A second probe of the same account later that day read the purchased titles with no platform
+filter and joined them to the entitlements API ([Add-ons](#add-ons)) by `entitlementId`, for
+[#2103](https://github.com/drzero42/nexorious/issues/2103):
+
+- **Only PS4 and PS5:** with no platform filter the query returned the same 552 titles, all
+  PS4 and PS5. PS3, PSP and Vita games are only in the entitlements API **[tested]**.
+- **Agrees with the entitlements:** every title's `entitlementId` names a game package
+  (`PS4GD` or `PSGD`). `membership` matched `rewardMeta.rewardServiceType` (`PS_PLUS` and 2,
+  `NONE` and 0) and `isActive` matched `activeFlag` on all 552 **[tested]**.
+- **A lapsed subscription:** a title the account no longer has through PS Plus stays in the
+  list, with `membership: "PS_PLUS"` and `isActive: false` **[tested]**. The account's PS Plus
+  Extra lapsed on 2026-01-16 and it kept PS Plus Essential. 51 of its 469 PS Plus titles were
+  inactive: 33 whose entitlement's `inactiveDate` was 2026-01-16 and 18 that ended earlier
+  (2025-03-03, 2025-05-24, 2025-09-25) **[tested]**, presumably when they left the catalogue
+  **[inferred]**. All 418 active PS Plus titles end on 2027-01-16, when the running Essential
+  membership ends **[tested]**. The query itself carries no date.
+- **Bought and inactive:** the 2 inactive titles with `NONE` were both pre-orders
+  (`isPreOrder: true`) **[tested]**.
+- **One game, several titles:** Ghost of Tsushima came as a PS Plus PS4 and PS5 title,
+  inactive since 2026-01-16, and as a bought PS5 title (`PPSA03208_00`, `NONE`, active, no
+  end date) **[tested]**. Both PS5 titles write the same Copy.
+- **PS3 and Vita in the entitlements:** `rewardServiceType` still marks what came with PS Plus,
+  but `activeFlag` is false on bought PS3 games too, so it does not say whether a game can
+  still be played **[tested]**.
+
 ## Add-ons
 
 Can a PlayStation Store sync import the add-ons (DLC and expansions) an account owns, as asked
