@@ -101,16 +101,23 @@ All **[tested]**. Each field, and why it was kept or rejected:
   models it (`isGame: NotRequired[bool]`) **[code]**. PS4 entitlements carry none **[tested]**. On `PSGD`, 151 said `true`, DIGITAL
   CONTENT VIEWER said `false`, and 3 had none: FINAL FANTASY VII REBIRTH Digital Deluxe Edition,
   Operation Tango and Borderlands 4 **[tested]**. The entitlements API takes
-  `gameMetaPackageType=PSGD` to list only PS5 games, as psnawp's client asks for it **[code]**.
+  `gameMetaPackageType=PSGD` to list only PS5 games, as psnawp's client asks for it **[code]**,
+  and the test account's answer to it held DIGITAL CONTENT VIEWER as the one `false` **[tested]**.
 - **`productId` in the purchased list:** rejected. An extra's `productId` names the game it came
   with, but so does a PS4 copy that came with a PS5 purchase. 112 of the 552 titles have a
   `productId` naming another title ID: the art books, the soundtrack and DIGITAL CONTENT VIEWER,
   and also many real games, mostly PS4 copies of a PS5 purchase **[tested]**.
 
-The sync joins an entitlement's `titleMeta.titleId` to a purchased title's `titleId`. That the
-join holds for DIGITAL CONTENT VIEWER, rather than naming FINAL FANTASY VII REBIRTH, was not
-checked **[inferred]**, so a title is only left out when every PS5 game entitlement with its
-title ID says `false`.
+The sync joins an entitlement's `titleMeta.titleId` to a purchased title's `titleId`. It holds
+for DIGITAL CONTENT VIEWER: it has a title ID of its own (`PPSA13290_00`), and the sync of the
+test account left out it alone **[tested]**. A title is still only left out when every PS5 game
+entitlement with its title ID says `false`, so two entitlements sharing a title ID cannot drop a
+game.
+
+The purchased list held 552 entries but 550 title IDs: two PS5 titles are listed twice under one
+title ID with two names, Borderlands 4 (`Borderlands®4` and `Borderlands 4`) and FINAL FANTASY
+VII REBIRTH (with and without "Digital Deluxe Edition") **[tested]**. The sync stores one game per
+title ID, so the account's sync stored 549 games.
 
 ### Names
 
