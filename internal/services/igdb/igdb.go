@@ -797,8 +797,8 @@ func buildFilterClause(platformIDs []int, show enum.IGDBSearchShow) (whereSuffix
 	if len(conds) == 0 {
 		return "", ""
 	}
-	all := strings.Join(conds, " & ")
-	return " & " + all, " where " + all + ";"
+	filter := strings.Join(conds, " & ")
+	return " & " + filter, " where " + filter + ";"
 }
 
 // gameTypeList is types as an Apicalypse list's contents, e.g. "1,2".

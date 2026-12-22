@@ -2,7 +2,7 @@
 // mirrored to localStorage so Add Game starts on the choice last made there.
 // The match dialog never reads or writes it.
 
-import type { IGDBSearchShow } from '@/types';
+import { IGDB_SEARCH_SHOWS, type IGDBSearchShow } from '@/types';
 
 const KEY = 'nexorious:add-game-show:v1';
 
@@ -19,7 +19,8 @@ export function saveAddGameShow(show: IGDBSearchShow): void {
 export function loadAddGameShow(): IGDBSearchShow {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw === 'games' || raw === 'dlc' || raw === 'all') return raw;
+    const show = IGDB_SEARCH_SHOWS.find((choice) => choice === raw);
+    if (show) return show;
   } catch {
     // Storage unavailable: fall back to the default.
   }

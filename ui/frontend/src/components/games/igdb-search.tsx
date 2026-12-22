@@ -18,7 +18,7 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { ApiErrorException } from '@/api/client';
-import type { IGDBGameCandidate, IGDBSearchShow } from '@/types';
+import { IGDB_SEARCH_SHOWS, type IGDBGameCandidate, type IGDBSearchShow } from '@/types';
 
 // ============================================================================
 // Types
@@ -57,8 +57,6 @@ export interface IGDBSearchProps {
   /** Called when the user changes the Games · DLC · All choice. */
   onShowChange?: (show: IGDBSearchShow) => void;
 }
-
-const SHOW_CHOICES: IGDBSearchShow[] = ['games', 'dlc', 'all'];
 
 // ============================================================================
 // Helper Functions
@@ -231,7 +229,7 @@ export function IGDBSearch({
           className="flex gap-3"
           disabled={disabled}
         >
-          {SHOW_CHOICES.map((choice) => (
+          {IGDB_SEARCH_SHOWS.map((choice) => (
             <div key={choice} className="flex items-center gap-1.5">
               <RadioGroupItem id={`${showId}-${choice}`} value={choice} />
               <Label htmlFor={`${showId}-${choice}`} className="text-xs font-normal">
