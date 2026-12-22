@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -542,5 +543,112 @@ func TestFetchPurchasedGames_RateLimiterWaitsBetweenPages(t *testing.T) {
 	// two each wait ~50ms => >= 100ms total.
 	if elapsed < 100*time.Millisecond {
 		t.Errorf("expected elapsed >= 100ms, got %v (limiter not consulted between pages?)", elapsed)
+	}
+}
+
+// TestGetLibrary_NotAGame: a PS5 title every one of whose game entitlements
+// says isGame false is left out; a title whose entitlement lacks isGame, or
+// has another one saying true, is kept. A title whose name says it is not a
+// game is kept but marked NotAGame (#2100).
+func TestGetLibrary_NotAGame(t *testing.T) {
+	var entitlementQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/gamelist"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"titles": []any{}, "totalItemCount": 0})
+		case strings.HasPrefix(r.URL.Path, "/api/graphql"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"purchasedTitlesRetrieve": map[string]any{"games": []map[string]any{
+					{"titleId": "PPSA00001_00", "name": "DIGITAL CONTENT VIEWER", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "PPSA00002_00", "name": "Baldur's Gate 3", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "PPSA00003_00", "name": "Borderlands 4", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "PPSA00004_00", "name": "Two Entitlements", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "CUSA00005_00", "name": "The Art of Horizon Zero Dawn™", "platform": "PS4", "membership": "NONE"},
+					{"titleId": "CUSA00006_00", "name": "YouTube", "platform": "PS4", "membership": "NONE"},
+				}}},
+			})
+		case strings.HasPrefix(r.URL.Path, "/api/entitlement"):
+			entitlementQuery = r.URL.RawQuery
+			_, _ = w.Write([]byte(`{"totalResults":5,"entitlements":[
+				{"id":"E1","activeFlag":true,"isGame":false,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00001_00"}},
+				{"id":"E2","activeFlag":true,"isGame":true,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00002_00"}},
+				{"id":"E3","activeFlag":true,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00003_00"}},
+				{"id":"E4a","activeFlag":true,"isGame":false,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00004_00"}},
+				{"id":"E4b","activeFlag":true,"isGame":true,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00004_00"}}
+			]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetHTTPClient(srv.Client())
+	c.SetGamelistURL(srv.URL)
+	c.SetGraphQLURL(srv.URL)
+	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "test-token", nil })
+	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
+
+	got := map[string]bool{} // ExternalID → NotAGame
+	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []storefrontadapter.ExternalGameEntry) error {
+		for _, e := range batch {
+			got[e.ExternalID] = e.NotAGame
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	want := map[string]bool{
+		"PPSA00002_00": false,
+		"PPSA00003_00": false,
+		"PPSA00004_00": false,
+		"CUSA00005_00": true,
+		"CUSA00006_00": true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("library (ExternalID → NotAGame) = %v, want %v", got, want)
+	}
+	if !strings.Contains(entitlementQuery, "gameMetaPackageType=PSGD") {
+		t.Errorf("entitlements query %q does not ask for PS5 games only", entitlementQuery)
+	}
+}
+
+// TestGetLibrary_EntitlementsFailureKeepsEveryTitle: the isGame lookup is
+// best effort; when it fails, no title is left out.
+func TestGetLibrary_EntitlementsFailureKeepsEveryTitle(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/gamelist"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"titles": []any{}, "totalItemCount": 0})
+		case strings.HasPrefix(r.URL.Path, "/api/graphql"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"purchasedTitlesRetrieve": map[string]any{"games": []map[string]any{
+					{"titleId": "PPSA00001_00", "name": "DIGITAL CONTENT VIEWER", "platform": "PS5", "membership": "NONE"},
+				}}},
+			})
+		default:
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetHTTPClient(srv.Client())
+	c.SetGamelistURL(srv.URL)
+	c.SetGraphQLURL(srv.URL)
+	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "test-token", nil })
+	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
+
+	n := 0
+	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []storefrontadapter.ExternalGameEntry) error {
+		n += len(batch)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	if n != 1 {
+		t.Errorf("got %d titles, want 1", n)
 	}
 }

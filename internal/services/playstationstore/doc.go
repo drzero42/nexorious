@@ -3,7 +3,12 @@
 //
 // The purchased-titles GraphQL query is the library: ownership and
 // subscription status come only from it, and play history only adds playtime
-// to titles already owned. Trophy progress (earned of defined, every grade
+// to titles already owned. The list has no type field, so two rules tell
+// games from the extras and media apps in it (#2100): a PS5 title whose game
+// entitlements all say isGame false is left out (best effort: when the
+// entitlements cannot be read, none is), and a title whose name says it is
+// not a game is handed on marked NotAGame, for the sync to skip when IGDB has
+// no match. Trophy progress (earned of defined, every grade
 // together) is asked per owned title and never fails a sync: a title it
 // could not be read for is sent without counts, keeping the stored ones.
 // GetOwnedExtras reads the account's Owned extras, its active add-on

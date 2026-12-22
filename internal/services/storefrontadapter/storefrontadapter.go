@@ -35,6 +35,11 @@ type ExternalGameEntry struct {
 	// stores whose links the store-link refresh resolves; an empty one leaves
 	// the stored link as it was.
 	StoreLink string
+	// NotAGame is set by an adapter whose storefront lists extras and apps as
+	// games when the title's name says it is not one (NotAGameByName). It is
+	// a guess: the sync skips such a game only when it finds no IGDB match
+	// for it and the game has no Decision.
+	NotAGame bool
 }
 
 // Adapter is the interface every storefront adapter must satisfy.

@@ -142,6 +142,34 @@ func upsertGame(ctx context.Context, db *bun.DB, e ExternalGameEntry, p Dispatch
 	return egID, isSkipped, err
 }
 
+// syncItem is a sync item's source_metadata: what the match worker needs
+// from the adapter's entry beyond the External game.
+type syncItem struct {
+	// NotAGame is the adapter's mark that the title's name says it is not a
+	// game (storefrontadapter.ExternalGameEntry.NotAGame).
+	NotAGame bool `json:"not_a_game,omitempty"`
+}
+
+// syncItemMetadata is the source_metadata of the item of entry e; nil when
+// there is nothing to carry.
+func syncItemMetadata(e ExternalGameEntry) json.RawMessage {
+	if !e.NotAGame {
+		return nil
+	}
+	b, _ := json.Marshal(syncItem{NotAGame: true}) //nolint:errcheck // marshaling a struct of a bool cannot fail
+	return b
+}
+
+// readSyncItem reads a sync item's source_metadata; an item without it, or
+// one it cannot read, carries nothing.
+func readSyncItem(raw json.RawMessage) syncItem {
+	var si syncItem
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &si) //nolint:errcheck // unreadable metadata carries nothing
+	}
+	return si
+}
+
 func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyncArgs]) error {
 	p := rj.Args
 	// Refused when the Job has ended, when this River job is not its
@@ -222,6 +250,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 			id := egID
 			newItems = append(newItems, joblifecycle.NewItem{
 				UserID: p.UserID, ItemKey: e.ExternalID, SourceTitle: e.Title, ExternalGameID: &id,
+				SourceMetadata: syncItemMetadata(e),
 			})
 		}
 		added, err := w.LC.AddNewItems(ctx, p.JobID, rj.ID, newItems)
@@ -649,9 +678,48 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 		return nil
 	}
 
+	if readSyncItem(item.SourceMetadata).NotAGame {
+		skipped, err := w.skipNotAGame(ctx, rj, item, eg)
+		if skipped || err != nil {
+			return err
+		}
+	}
 	candidatesJSON, _ := json.Marshal(candidates) //nolint:errcheck // marshaling the candidates slice cannot fail
 	bs := decision.BestScore
 	return w.toReview(ctx, rj, item.ID, eg.ID, candidatesJSON, &bs)
+}
+
+// errNotSkipped rolls back the sync's own Skip of a game it may not skip:
+// it has a decision or a precedent by now, or the user unskipped it.
+var errNotSkipped = errors.New("igdb_match: the game is not skipped by its name")
+
+// skipNotAGame is the sync's own Skip (#2100) of a game whose name its
+// adapter marked as not a game and that IGDB has no match for: the game is
+// skipped (externalgame.AutoSkip) and its item ends skipped with its
+// 'skipped' Diff row, as a user's Skip of the game alone would. It reports
+// false, with nothing written, when the game may not be skipped; the caller
+// then sends it to Pending review.
+func (w *IGDBMatchWorker) skipNotAGame(ctx context.Context, rj *river.Job[IGDBMatchArgs], item *models.JobItem, eg *models.ExternalGame) (bool, error) {
+	err := w.LC.EndItem(ctx, item.ID, rj.ID, joblifecycle.ItemResult{
+		Status: models.JobItemStatusSkipped,
+		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
+			skipped, err := externalgame.AutoSkip(ctx, tx, eg.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !skipped {
+				return nil, joblifecycle.Abort(errNotSkipped)
+			}
+			return nil, jobdiff.RecordSkipped(ctx, tx, item.JobID, item.UserID, eg.ID, eg.Title)
+		},
+	})
+	if errors.Is(err, errNotSkipped) {
+		return false, nil
+	}
+	if err == nil {
+		slog.DebugContext(ctx, "igdb_match: skipped a title whose name says it is not a game", logging.KeyJobItemID, item.ID, "title", eg.Title)
+	}
+	return true, exitOrRetry(ctx, err)
 }
 
 // completeSameTitleReviews completes the Pending review items of this game's same-title games

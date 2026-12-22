@@ -24,9 +24,10 @@
 // of product, so the list is filtered here (classify): a subscription, a
 // product that is not a game, a revoked item and a trial are left out; a
 // Games with Gold grant is a subscription Copy; anything else is owned. The
-// catalog then gives each product its title and platforms, and drops demos
-// and the add-ons Collections labels as games. A product the catalog does not
-// know is left out. Xbox reports no playtime to this path.
+// catalog then gives each product its title and platforms, and drops demos.
+// The add-ons Collections labels as games are handed on marked NotAGame by
+// their name, for the sync to skip when IGDB has no match. A product the
+// catalog does not know is left out. Xbox reports no playtime to this path.
 //
 // The account's play history is read once a fetch (playHistory). It serves
 // the Xbox 360 purchases below and gives each owned game the achievement

@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -262,9 +261,6 @@ func (p product) platforms() platformSet {
 	return s
 }
 
-// addOnTitle matches the titles of the add-ons Collections labels as games.
-var addOnTitle = regexp.MustCompile(`(?i)\b(add-?on|dlc|soundtrack|art ?book|season pass|expansion pass|friend'?s pass|demo)\b`)
-
 // catalog looks products up in the Store's public catalog, catalogBatch at a
 // time. A product the catalog leaves out of a batch is asked for once more
 // alone: one bad id can shorten a whole batch.
@@ -377,7 +373,7 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 				unknown++
 				continue
 			}
-			if p.Properties.IsDemo || addOnTitle.MatchString(p.title()) {
+			if p.Properties.IsDemo {
 				continue
 			}
 			platforms := p.platforms()
@@ -392,6 +388,9 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 				Platforms:       platforms.slugs(),
 				OwnershipStatus: g.ownership,
 				StoreLink:       g.productID,
+				// Collections labels some add-ons as games: the name
+				// marks them, and the sync skips one IGDB has no match for.
+				NotAGame: storefrontadapter.NotAGameByName(p.title()),
 			}
 			if count, ok := history.achievements[strings.ToUpper(g.productID)]; ok {
 				entry.AchievementsUnlocked = &count.unlocked

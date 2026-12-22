@@ -54,6 +54,8 @@ A PlayStation Store sync brings in the PS4 and PS5 games your PSN account owns d
 - **PS Plus DLC is a subscription copy**, as PS Plus games are.
 - Themes, avatars and season passes are left out. A season pass's content arrives as its own DLC.
 
+PlayStation also lists the extras that came with a game, such as art books and soundtracks, and media apps such as YouTube, as if they were games. A PS5 title PlayStation itself says is not a game, such as a digital content viewer, is left out. A title whose name says it is an extra or a media app is skipped when IGDB has no match for it, so it does not wait in **Pending Review**. You find it with your other skipped games, and you can unskip it; a later sync then leaves it alone. A title like that which does match on IGDB is brought in as usual.
+
 ### What a Microsoft Store sync brings in
 
 A Microsoft Store sync brings in the games your Microsoft account owns digitally, on Xbox consoles and on Windows: games you bought, free games you claimed, and games Microsoft gave the account. A game you can play on both gets both platforms. What to expect:
@@ -65,7 +67,7 @@ A Microsoft Store sync brings in the games your Microsoft account owns digitally
 - **No playtime.** Xbox does not give Nexorious your hours played.
 - **Some titles are shortened.** The Store names a few older games in short form, so they may land in **Pending Review** for you to match.
 
-Add-ons, demos, trials and apps are left out.
+Demos, trials and apps are left out. The Store lists some add-ons as games: one whose name says it is an add-on, a season pass, a soundtrack or the like is skipped when IGDB has no match for it, as on PlayStation, and you can unskip it.
 
 ### What a Nintendo eShop sync brings in
 

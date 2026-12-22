@@ -2,7 +2,8 @@
 
 What the Sony APIs the PlayStation Store sync uses return, one section per API:
 [Purchased titles](#purchased-titles) for the library and [Add-ons](#add-ons) for its
-Owned extras.
+Owned extras. [Games, extras and apps](#games-extras-and-apps) covers telling the games in
+the library from the extras and media apps listed with them.
 
 Markers used below:
 
@@ -52,6 +53,97 @@ filter and joined them to the entitlements API ([Add-ons](#add-ons)) by `entitle
 - **PS3 and Vita in the entitlements:** `rewardServiceType` still marks what came with PS Plus,
   but `activeFlag` is false on bought PS3 games too, so it does not say whether a game can
   still be played **[tested]**.
+
+## Games, extras and apps
+
+The purchased titles include the digital extras that came with a game, and media apps, next to
+the games. None of them match on IGDB, so before
+[#2100](https://github.com/drzero42/nexorious/issues/2100) they all waited in Pending review. On
+the test account these included *The Art of Horizon Zero Dawn™*, *WipEout™ digital art book*,
+*The Art of Detroit: Become Human™*, *Detroit: Become Human™ Digital Deluxe Soundtrack*,
+*DIGITAL CONTENT VIEWER* (PS5) and *YouTube*. Checked 2026-12-22 against that account: 1,762
+entitlements read with
+`fields=titleMeta,gameMeta,conceptMeta,rewardMeta,drmdef,drmdef.contentType,skuMeta,productMeta,entitlementAttributes`,
+and the 552 purchased titles.
+
+### What the entitlements say
+
+| Title | Platform | `packageType` | `featureType` | `isGame` | `productMeta.name` |
+|---|---|---|---|---|---|
+| The Art of Horizon Zero Dawn™ | PS4 | `PS4GD` | 3 | absent | (not checked) |
+| WipEout™ digital art book | PS4 | `PS4GD` | 3 | absent | WipEout™ Omega Collection |
+| The Art of Detroit: Become Human™ | PS4 | `PS4GD` | 3 | absent | (not checked) |
+| Detroit: Become Human™ Digital Deluxe Soundtrack | PS4 | `PS4GD` | 3 | absent | (not checked) |
+| YouTube | PS4 | `PS4GD` | 1 | absent | YouTube |
+| Outlast 2 (a game) | PS4 | `PS4GD` | 3 | absent | Outlast 2 |
+| DIGITAL CONTENT VIEWER | PS5 | `PSGD` | 3 | `false` | FINAL FANTASY VII REBIRTH Digital Deluxe Edition |
+| Baldur's Gate 3 (a game) | PS5 | `PSGD` | 3 | `true` | (not checked) |
+
+All **[tested]**. Each field, and why it was kept or rejected:
+
+- **`packageType`:** rejected. An art book, a soundtrack app and YouTube are `PS4GD`, the
+  package type of a PS4 game **[tested]**. Every package type on the account: 870 without one
+  (PS3, PSP and Vita), `PS4GD` 397, `PSGD` 155, `PS4AC` 85, `PSTRACK` 81, `PS4AL` 57, `PS4MISC`
+  42, `PSAC` 40, `PSAL` 26, `PS3MISC` 6, and one each of `PSCONS`, `PSMEDIA` and `PSSUBS`
+  **[tested]**.
+- **`featureType`:** rejected. 1 marks YouTube, but also free-to-play games and trials **[tested]**.
+  On `PS4GD`, 389 were 3 and 8 were 1; on `PSGD`, 150 were 3, 2 were 1, 2 were 0 and 1 was 5
+  **[tested]**. At 1: YouTube, DRIVECLUB™, Ghost of Tsushima, Jackal Assault, Little Nightmares,
+  The Dark Pictures Anthology: Man of Medan, THE PLAYROOM VR, Warframe and War Thunder. At 0:
+  Borderlands 4 and FINAL FANTASY VII REBIRTH Digital Deluxe Edition. At 5: Borderlands® 3.
+- **`productMeta.contentType`:** rejected. `game` on every row checked **[tested]**.
+  `gameMeta.packageSubType`, `drmDef` and `license` were empty on all four entitlements whose
+  full record was read (WipEout™ digital art book, YouTube, Outlast 2, DIGITAL CONTENT VIEWER)
+  **[tested]**.
+- **`isGame`:** kept, for PS5 only. A top-level field of the entitlement, returned with
+  `fields=titleMeta,gameMeta,rewardMeta` as
+  [psnawp](https://github.com/isFakeAccount/psnawp/blob/fcd7e8334495585b5a8d7502b3b527f34f9d7777/src/psnawp_api/models/game_entitlements.py)
+  models it (`isGame: NotRequired[bool]`) **[code]**. PS4 entitlements carry none **[tested]**. On `PSGD`, 151 said `true`, DIGITAL
+  CONTENT VIEWER said `false`, and 3 had none: FINAL FANTASY VII REBIRTH Digital Deluxe Edition,
+  Operation Tango and Borderlands 4 **[tested]**. The entitlements API takes
+  `gameMetaPackageType=PSGD` to list only PS5 games, as psnawp's client asks for it **[code]**,
+  and the test account's answer to it held DIGITAL CONTENT VIEWER as the one `false` **[tested]**.
+- **`productId` in the purchased list:** rejected. An extra's `productId` names the game it came
+  with, but so does a PS4 copy that came with a PS5 purchase. 112 of the 552 titles have a
+  `productId` naming another title ID: the art books, the soundtrack and DIGITAL CONTENT VIEWER,
+  and also many real games, mostly PS4 copies of a PS5 purchase **[tested]**.
+
+The sync joins an entitlement's `titleMeta.titleId` to a purchased title's `titleId`. It holds
+for DIGITAL CONTENT VIEWER: it has a title ID of its own (`PPSA13290_00`), and the sync of the
+test account left out it alone **[tested]**. A title is still only left out when every PS5 game
+entitlement with its title ID says `false`, so two entitlements sharing a title ID cannot drop a
+game.
+
+The purchased list held 552 entries but 550 title IDs: two PS5 titles are listed twice under one
+title ID with two names, Borderlands 4 (`Borderlands®4` and `Borderlands 4`) and FINAL FANTASY
+VII REBIRTH (with and without "Digital Deluxe Edition") **[tested]**. The sync stores one game per
+title ID, so the account's sync stored 549 games.
+
+### Names
+
+[chiaki-ng](https://github.com/chiaki-ng/chiaki-ng-core/blob/4aa05cc0f7e51ffd00f549a428f452a43a15d2d9/src/core/catalog/model/list/title_name.cpp)
+(an open-source PlayStation Remote Play client) reached the same conclusion: it recognises a
+digital extra by its name, an art book, a title starting "the art of ", a soundtrack, a content
+viewer or bonus content **[code]**.
+
+### The two rules
+
+Applied by the PlayStation Store and Microsoft Store syncs:
+
+- **The storefront says a title is not a game: it is left out.** The sync never stores it. On
+  PlayStation, a PS5 title whose game entitlements all say `isGame: false`; a title with no
+  `isGame` is not left out for that reason, and when the entitlements cannot be read no title
+  is. On Microsoft Store, the product kind and demo checks. A title stored by an earlier sync
+  and now left out is listed once under "Removed from storefront", like any title that leaves
+  the library.
+- **The name says a title is not a game: it is skipped, but only when the sync finds no IGDB
+  match for it.** A title that matches is imported as usual, so a game such as *art of rally* is
+  never caught. The words: add-on or addon, dlc, soundtrack, art book or artbook, season pass,
+  expansion pass, friend's pass, demo and content viewer, anywhere in the title; "The Art of"
+  only at its start; and media apps (YouTube, Netflix, Spotify, Disney+, Prime Video, Amazon
+  Prime Video, Twitch, Crunchyroll, Plex, Apple TV, Media Player) only as the whole title. Case
+  and ™/® are ignored. The Skip is the one a user makes; a title that already has a Decision is
+  never touched, and one the user unskipped is not skipped again.
 
 ## Add-ons
 
