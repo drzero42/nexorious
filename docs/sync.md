@@ -271,7 +271,7 @@ Ownership statuses have a fixed rank. A stored status is never replaced by one o
 owned  >  borrowed / rented  >  subscription  >  no_longer_owned
 ```
 
-With one exception: a sync replaces a stored `owned` with `subscription` when its storefront reports the game as a subscription, for every storefront. A storefront cannot add a subscription copy of a game the account paid for, so a stored `owned` it reports as a subscription was imported wrongly, and the next sync corrects it. No other status is lowered: a stored `borrowed` or `rented` stays, and a hand-set `no_longer_owned` is raised by rank as before. An import or a game added by hand never lowers ownership. Why: [ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md).
+With one exception: a sync replaces a stored `owned` with `subscription` when its storefront reports the game as a subscription, for every storefront. A storefront cannot add a subscription copy of a game the account paid for, so a stored `owned` it reports as a subscription was imported wrongly, and the next sync corrects it. When several of the storefront's titles of one game write the same Copy (a bought and a PS Plus title of one game on PS5), the Copy gets the highest-ranked ownership among the titles the storefront still lists, so the result does not depend on the order they are written in. No other status is lowered: a stored `borrowed` or `rented` stays, and a hand-set `no_longer_owned` is raised by rank as before. An import or a game added by hand never lowers ownership. Why: [ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md).
 
 ### Manually added games
 
