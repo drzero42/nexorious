@@ -606,7 +606,7 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 
 	cands := make([]matching.Candidate, len(candidates))
 	for i, c := range candidates {
-		cands[i] = matching.Candidate{ID: int32(c.IgdbID), Title: c.Title} //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+		cands[i] = matching.Candidate{ID: int32(c.IgdbID), Title: c.Title, Bundle: enum.IsBundleGameType(c.GameType)} //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 	}
 	decision := matching.Decide(eg.Title, cands)
 	slog.DebugContext(ctx, "igdb_match: search results",

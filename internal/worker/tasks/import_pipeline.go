@@ -102,7 +102,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 
 	cands := make([]matching.Candidate, len(candidates))
 	for i, c := range candidates {
-		cands[i] = matching.Candidate{ID: int32(c.IgdbID), Title: c.Title} //nolint:gosec // IGDB ids are positive, fit int32
+		cands[i] = matching.Candidate{ID: int32(c.IgdbID), Title: c.Title, Bundle: enum.IsBundleGameType(c.GameType)} //nolint:gosec // IGDB ids are positive, fit int32
 	}
 	decision := matching.Decide(item.SourceTitle, cands)
 	if decision.Confident {

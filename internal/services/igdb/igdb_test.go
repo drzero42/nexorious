@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -637,5 +638,41 @@ func TestClient_SearchGames_PlatformFallbackKeepsShowFilter(t *testing.T) {
 	}
 	if !sawUnfiltered {
 		t.Fatalf("expected a retry without the platform filter; bodies=%v", bodies)
+	}
+}
+
+// Store titles that IGDB's search finds nothing for as written: a word whose
+// digits run straight on from its letters, and a trailing "SE". Each gets a
+// variant IGDB does find, and titles the rules must leave alone get none.
+func TestExpandQueries_StoreAbbreviations(t *testing.T) {
+	tests := []struct {
+		query string
+		want  string // a variant expandQueries must return; "" = none beyond the original
+	}{
+		{"DIRT5", "DIRT 5"},
+		{"PES2021", "PES 2021"},
+		{"Monkey Island: SE", "Monkey Island: Special Edition"},
+		{"The Elder Scrolls V: Skyrim SE", "The Elder Scrolls V: Skyrim Special Edition"},
+		// One letter before the digits is a name of its own (F1, X2).
+		{"F1", ""},
+		// Digits inside a word (Left4Dead, NBA2K24) are not a split.
+		{"NBA2K24", ""},
+		// SE only at the end of a title, and only as a word of its own.
+		{"SE Racer", ""},
+		{"Showcase", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			got := expandQueries(tt.query)
+			if tt.want == "" {
+				if len(got) != 1 {
+					t.Errorf("expandQueries(%q) = %q, want only the original", tt.query, got)
+				}
+				return
+			}
+			if !slices.Contains(got, tt.want) {
+				t.Errorf("expandQueries(%q) = %q, want it to contain %q", tt.query, got, tt.want)
+			}
+		})
 	}
 }

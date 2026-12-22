@@ -19,6 +19,10 @@ var (
 	reYearInParens    = regexp.MustCompile(`\(\d{4}\)`)
 	reClassic         = regexp.MustCompile(`(?i)\(classic(?:,\s*\d{4})?\)`)
 	reMultiWhitespace = regexp.MustCompile(`\s+`)
+	// ReSpecialEditionAbbrev matches a title's trailing "SE", as in the
+	// Microsoft Store's "Monkey Island: SE", which IGDB names "Special
+	// Edition". It is case-sensitive and expects a trimmed title.
+	ReSpecialEditionAbbrev = regexp.MustCompile(`\bSE$`)
 )
 
 // NormalizeTitle applies transformations for comparison purposes only.
@@ -35,7 +39,9 @@ func NormalizeTitle(s string) string {
 	s = reYearInParens.ReplaceAllString(s, "")
 	s = reClassic.ReplaceAllString(s, "")
 	s = reMultiWhitespace.ReplaceAllString(s, " ")
-	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimSpace(s)
+	s = ReSpecialEditionAbbrev.ReplaceAllString(s, "Special Edition")
+	s = strings.ToLower(s)
 	// Strip leading "the " so "The X" and "X" compare equally.
 	s = strings.TrimPrefix(s, "the ")
 	// Fold diacritics to ASCII so "ABZÛ"→"abzu" and "Ōkami"→"okami" match.

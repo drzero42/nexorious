@@ -271,6 +271,17 @@ func (s IGDBSearchShow) Valid() bool {
 	return false
 }
 
+// BundleGameType is IGDB's game type of a bundle of games (3). Matching keeps
+// bundles as candidates, since a store item can be one, but prefers a game
+// that ties with a bundle (matching.Decide).
+const BundleGameType int16 = 3
+
+// IsBundleGameType reports whether the IGDB game type t, if known, is a
+// bundle.
+func IsBundleGameType(t *int16) bool {
+	return t != nil && *t == BundleGameType
+}
+
 // RemakeGameTypes are the IGDB game types of a remake (8) or remaster (9)
 // (#2018). IGDB links each to the game it remakes with parent_game, but it is
 // a game of its own, never a version of that game.

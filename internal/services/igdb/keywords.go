@@ -16,6 +16,11 @@ var (
 	kwYearInParens  = regexp.MustCompile(`\(\d{4}\)`)
 	kwStandaloneOne = regexp.MustCompile(`(?:^|\s)1(?:\s|$)`)
 	kwOneExclusions = regexp.MustCompile(`(?i)(episode|chapter|part|vol|volume)\s+1`)
+	// kwLettersThenDigits matches a word of two or more letters ending in
+	// digits ("DIRT5", "PES2021"): IGDB's search reads it as one word and finds
+	// nothing, while "DIRT 5" finds the game. One letter before the digits
+	// ("F1") and digits inside a word ("NBA2K24") are left alone.
+	kwLettersThenDigits = regexp.MustCompile(`\b(\pL{2,})(\d+)\b`)
 )
 
 type keywordRule struct {
@@ -30,6 +35,8 @@ var keywordRules = []keywordRule{
 	{kwClassic, "", nil},
 	{kwColon, " ", nil},
 	{kwYearInParens, "", nil},
+	{kwLettersThenDigits, "${1} ${2}", nil},
+	{matching.ReSpecialEditionAbbrev, "Special Edition", nil},
 	{kwStandaloneOne, " ", func(query string) bool {
 		return !kwOneExclusions.MatchString(query)
 	}},
