@@ -515,6 +515,8 @@ type igdbInferenceStub struct {
 	mu          sync.Mutex
 	idQueried   bool
 	nameQueried bool
+	idBodies    []string
+	nameBodies  []string
 }
 
 func newIGDBInferenceServer(t *testing.T, idGame map[string]any, nameGames []map[string]any) (*httptest.Server, *igdbInferenceStub) {
@@ -529,6 +531,7 @@ func newIGDBInferenceServer(t *testing.T, idGame map[string]any, nameGames []map
 		stub.mu.Lock()
 		if strings.Contains(string(body), "where id =") {
 			stub.idQueried = true
+			stub.idBodies = append(stub.idBodies, string(body))
 			stub.mu.Unlock()
 			if idGame == nil {
 				_ = json.NewEncoder(w).Encode([]map[string]any{})
@@ -538,6 +541,7 @@ func newIGDBInferenceServer(t *testing.T, idGame map[string]any, nameGames []map
 			return
 		}
 		stub.nameQueried = true
+		stub.nameBodies = append(stub.nameBodies, string(body))
 		stub.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(nameGames)
 	}))
@@ -687,6 +691,153 @@ func TestSearchIGDB_BareNumber_IDNotFound_NameOnly(t *testing.T) {
 	}
 	if len(resp.Games) != 1 || resp.Games[0].IgdbID != 50001 {
 		t.Fatalf("expected the name-only '2048' result, got %+v", resp.Games)
+	}
+}
+
+// The game-type clauses the IGDB client adds for show=games and show=dlc.
+const (
+	gamesTypeClause = "(game_type = null | game_type != (1,2,5,13,14))"
+	dlcTypeClause   = "game_type = (1,2)"
+)
+
+// TestSearchIGDB_Show verifies the show choice reaches every IGDB name query:
+// absent and "all" add no game-type filter, "games" and "dlc" add theirs (#2097).
+func TestSearchIGDB_Show(t *testing.T) {
+	tests := []struct {
+		name   string
+		body   string
+		clause string
+	}{
+		{"absent", `{"query": "Halo", "limit": 10}`, ""},
+		{"all", `{"query": "Halo", "limit": 10, "show": "all"}`, ""},
+		{"games", `{"query": "Halo", "limit": 10, "show": "games"}`, gamesTypeClause},
+		{"dlc", `{"query": "Halo", "limit": 10, "show": "dlc"}`, dlcTypeClause},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			truncateAllTables(t)
+			srv, stub := newIGDBInferenceServer(t, nil, []map[string]any{{"id": 740, "name": "Halo", "slug": "halo"}})
+			e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+			insertAuthTestUser(t, testDB, "u-show-1", "showuser1", "pass123", true, false)
+			token := loginAndGetToken(t, e, "showuser1", "pass123")
+
+			rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(tt.body))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+			stub.mu.Lock()
+			defer stub.mu.Unlock()
+			if len(stub.nameBodies) == 0 {
+				t.Fatal("expected a name search")
+			}
+			for _, b := range stub.nameBodies {
+				if tt.clause == "" {
+					if strings.Contains(b, "game_type =") || strings.Contains(b, "game_type !=") {
+						t.Errorf("expected no game-type filter, got %q", b)
+					}
+				} else if !strings.Contains(b, tt.clause) {
+					t.Errorf("expected %q in %q", tt.clause, b)
+				}
+			}
+		})
+	}
+}
+
+// TestSearchIGDB_Show_Unknown verifies an unknown show value is rejected with
+// its error code and never reaches IGDB.
+func TestSearchIGDB_Show_Unknown(t *testing.T) {
+	truncateAllTables(t)
+	srv, stub := newIGDBInferenceServer(t, nil, nil)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+	insertAuthTestUser(t, testDB, "u-show-2", "showuser2", "pass123", true, false)
+	token := loginAndGetToken(t, e, "showuser2", "pass123")
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "Halo", "show": "mods"}`))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if resp["code"] != "invalid_search_show" {
+		t.Errorf("expected code invalid_search_show, got %+v", resp)
+	}
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if stub.nameQueried || stub.idQueried {
+		t.Error("a rejected request must not query IGDB")
+	}
+}
+
+// TestSearchIGDB_Show_ExplicitIDIgnoresShow verifies "igdb:NNNN" returns the
+// entry whatever show is: it asks for that exact entry.
+func TestSearchIGDB_Show_ExplicitIDIgnoresShow(t *testing.T) {
+	truncateAllTables(t)
+	srv, stub := newIGDBInferenceServer(t,
+		map[string]any{"id": 1020, "name": "Grand Theft Auto V", "slug": "gta-v", "game_type": 0}, nil)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+	insertAuthTestUser(t, testDB, "u-show-3", "showuser3", "pass123", true, false)
+	token := loginAndGetToken(t, e, "showuser3", "pass123")
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "igdb:1020", "show": "dlc"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp api.IGDBSearchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(resp.Games) != 1 || resp.Games[0].IgdbID != 1020 {
+		t.Fatalf("expected igdb 1020 whatever show is, got %+v", resp.Games)
+	}
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	for _, b := range stub.idBodies {
+		if strings.Contains(b, "game_type =") || strings.Contains(b, "game_type !=") {
+			t.Errorf("the ID lookup must not filter by game type, got %q", b)
+		}
+	}
+}
+
+// TestSearchIGDB_Show_BareNumberFiltersNameResultsOnly verifies a bare number
+// applies show to its name search only: the ID match is still looked up
+// unfiltered and pinned first.
+func TestSearchIGDB_Show_BareNumberFiltersNameResultsOnly(t *testing.T) {
+	truncateAllTables(t)
+	srv, stub := newIGDBInferenceServer(t,
+		map[string]any{"id": 2048, "name": "Some Game At ID 2048", "slug": "id-2048"},
+		[]map[string]any{{"id": 50001, "name": "2048", "slug": "the-2048-puzzle"}},
+	)
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+	insertAuthTestUser(t, testDB, "u-show-4", "showuser4", "pass123", true, false)
+	token := loginAndGetToken(t, e, "showuser4", "pass123")
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "2048", "show": "games"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp api.IGDBSearchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(resp.Games) != 2 || resp.Games[0].IgdbID != 2048 {
+		t.Fatalf("expected the ID match pinned first, then the name result, got %+v", resp.Games)
+	}
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if len(stub.idBodies) == 0 || len(stub.nameBodies) == 0 {
+		t.Fatalf("expected both an ID lookup and a name search")
+	}
+	for _, b := range stub.idBodies {
+		if strings.Contains(b, "game_type =") || strings.Contains(b, "game_type !=") {
+			t.Errorf("the ID lookup must not filter by game type, got %q", b)
+		}
+	}
+	for _, b := range stub.nameBodies {
+		if !strings.Contains(b, gamesTypeClause) {
+			t.Errorf("the name search must filter by game type, got %q", b)
+		}
 	}
 }
 

@@ -10,12 +10,15 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useSearchIGDB } from '@/hooks/use-games';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { ApiErrorException } from '@/api/client';
-import type { IGDBGameCandidate } from '@/types';
+import type { IGDBGameCandidate, IGDBSearchShow } from '@/types';
 
 // ============================================================================
 // Types
@@ -49,7 +52,13 @@ export interface IGDBSearchProps {
    * unfiltered behaviour.
    */
   externalGameId?: string;
+  /** The Games · DLC · All choice the search starts on (#2097). */
+  initialShow?: IGDBSearchShow;
+  /** Called when the user changes the Games · DLC · All choice. */
+  onShowChange?: (show: IGDBSearchShow) => void;
 }
+
+const SHOW_CHOICES: IGDBSearchShow[] = ['games', 'dlc', 'all'];
 
 // ============================================================================
 // Helper Functions
@@ -172,17 +181,26 @@ export function IGDBSearch({
   initialQuery = '',
   externalGameId,
   showLibraryStatus = false,
+  initialShow = 'games',
+  onShowChange,
 }: IGDBSearchProps) {
   const { t } = useTranslation('games');
+  const showId = React.useId();
   const [query, setQuery] = React.useState(initialQuery);
+  const [show, setShow] = React.useState<IGDBSearchShow>(initialShow);
   const debouncedQuery = useDebounce(query, 300);
+
+  const changeShow = (next: IGDBSearchShow) => {
+    setShow(next);
+    onShowChange?.(next);
+  };
 
   const {
     data: results,
     isLoading,
     isFetching,
     error,
-  } = useSearchIGDB(debouncedQuery, { externalGameId });
+  } = useSearchIGDB(debouncedQuery, { externalGameId, show });
 
   React.useEffect(() => {
     if (error instanceof ApiErrorException && error.status === 503) {
@@ -204,7 +222,25 @@ export function IGDBSearch({
 
   return (
     <div className={cn('w-full', className)}>
-      <p className="mb-1.5 text-xs text-muted-foreground">{t('igdbSearch.hint')}</p>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <p className="text-xs text-muted-foreground">{t('igdbSearch.hint')}</p>
+        <RadioGroup
+          aria-label={t('igdbSearch.showLabel')}
+          value={show}
+          onValueChange={(v) => changeShow(v as IGDBSearchShow)}
+          className="flex gap-3"
+          disabled={disabled}
+        >
+          {SHOW_CHOICES.map((choice) => (
+            <div key={choice} className="flex items-center gap-1.5">
+              <RadioGroupItem id={`${showId}-${choice}`} value={choice} />
+              <Label htmlFor={`${showId}-${choice}`} className="text-xs font-normal">
+                {t(`igdbSearch.show.${choice}`)}
+              </Label>
+            </div>
+          ))}
+        </RadioGroup>
+      </div>
       <Command shouldFilter={false} className="rounded-lg border shadow-md">
         <CommandInput
           placeholder={placeholder ?? t('igdbSearch.placeholder')}
@@ -240,7 +276,20 @@ export function IGDBSearch({
                 <p className="text-sm text-muted-foreground">
                   {t('igdbSearch.noResults', { query: debouncedQuery })}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">{t('igdbSearch.tryDifferent')}</p>
+                {show === 'all' ? (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t('igdbSearch.tryDifferent')}
+                  </p>
+                ) : (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="mt-1 h-auto p-0 text-xs"
+                    onClick={() => changeShow('all')}
+                  >
+                    {t('igdbSearch.showAllResults')}
+                  </Button>
+                )}
               </div>
             </CommandEmpty>
           )}

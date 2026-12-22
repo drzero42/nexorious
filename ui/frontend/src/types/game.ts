@@ -234,6 +234,12 @@ export interface AchievementProgress {
   total: number;
 }
 
+/**
+ * Which entries an IGDB search shows (#2097): games leaves out DLC,
+ * expansions, packs, mods and updates; dlc shows only DLC and expansions.
+ */
+export type IGDBSearchShow = 'games' | 'dlc' | 'all';
+
 export interface IGDBGameCandidate {
   igdb_id: GameId;
   igdb_slug?: string;

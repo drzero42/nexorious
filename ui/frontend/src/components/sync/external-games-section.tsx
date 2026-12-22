@@ -642,6 +642,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
           onEditionChange={(editionId) => setMatching({ ...matching, editionId })}
           onClose={() => setMatching(null)}
           onSelect={(candidate) => handleSelect(matching, candidate)}
+          initialShow="games"
         />
       )}
 

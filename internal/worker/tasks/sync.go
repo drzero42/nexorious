@@ -15,6 +15,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/dlcimport"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/jobdiff"
@@ -590,7 +591,7 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 			logging.KeyJobItemID, item.ID, logging.KeyExternalGameID, eg.ID, logging.KeyErr, perErr)
 		platformIDs = nil
 	}
-	candidates, err := w.IGDBClient.SearchGames(ctx, eg.Title, 10, platformIDs)
+	candidates, err := w.IGDBClient.SearchGames(ctx, eg.Title, 10, platformIDs, enum.IGDBSearchShowAll)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

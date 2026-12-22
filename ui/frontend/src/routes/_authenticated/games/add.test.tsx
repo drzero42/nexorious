@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { IGDBGameCandidate } from '@/types';
+import { localStorageMock } from '@/test/setup';
 import { AddGamePage } from './add.index';
 
 const mockUseHealthStatus = vi.fn();
@@ -20,6 +21,7 @@ vi.mock('@tanstack/react-router', () => ({
 // Mock IGDBSearch to expose its onSelect callback and the showLibraryStatus prop
 // so the page's selection branching can be exercised directly.
 let lastShowLibraryStatus: boolean | undefined;
+let lastInitialShow: string | undefined;
 const ownedGame: IGDBGameCandidate = {
   igdb_id: 90101 as IGDBGameCandidate['igdb_id'],
   title: 'Owned Game',
@@ -36,17 +38,23 @@ vi.mock('@/components/games/igdb-search', () => ({
   IGDBSearch: ({
     disabled,
     showLibraryStatus,
+    initialShow,
+    onShowChange,
     onSelect,
   }: {
     disabled?: boolean;
     showLibraryStatus?: boolean;
+    initialShow?: string;
+    onShowChange?: (show: 'games' | 'dlc' | 'all') => void;
     onSelect: (game: IGDBGameCandidate) => void;
   }) => {
     lastShowLibraryStatus = showLibraryStatus;
+    lastInitialShow = initialShow;
     return (
       <div data-testid="igdb-search" data-disabled={String(disabled ?? false)}>
         <button onClick={() => onSelect(ownedGame)}>select-owned</button>
         <button onClick={() => onSelect(newGame)}>select-new</button>
+        <button onClick={() => onShowChange?.('dlc')}>show-dlc</button>
       </div>
     );
   },
@@ -108,5 +116,47 @@ describe('AddGamePage selection routing (#856)', () => {
       search: { igdb_id: '90202' },
     });
     expect(sessionStorage.getItem('nexorious_selected_game')).toContain('90202');
+  });
+});
+
+describe('AddGamePage Games · DLC · All choice (#2097)', () => {
+  // The shared localStorage mock stores nothing; back it with a Map here so
+  // the choice round-trips as it does in a browser.
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    store.clear();
+    localStorageMock.getItem.mockImplementation((key: string) => store.get(key) ?? null);
+    localStorageMock.setItem.mockImplementation((key: string, value: string) => {
+      store.set(key, value);
+    });
+    lastInitialShow = undefined;
+    mockUseHealthStatus.mockReturnValue({ data: { igdb_status: 'ok' } });
+  });
+
+  afterEach(() => {
+    localStorageMock.getItem.mockReset();
+    localStorageMock.setItem.mockReset();
+  });
+
+  it('starts on Games the first time', () => {
+    render(<AddGamePage />);
+    expect(lastInitialShow).toBe('games');
+  });
+
+  it('starts on the choice last made on Add Game', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<AddGamePage />);
+    await user.click(screen.getByText('show-dlc'));
+    unmount();
+
+    render(<AddGamePage />);
+    expect(lastInitialShow).toBe('dlc');
+  });
+
+  it('ignores a stored value that is not a choice', () => {
+    store.set('nexorious:add-game-show:v1', 'mods');
+    render(<AddGamePage />);
+    expect(lastInitialShow).toBe('games');
   });
 });

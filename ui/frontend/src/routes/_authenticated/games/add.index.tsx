@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,7 @@ import { IGDBSearch } from '@/components/games/igdb-search';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useHealthStatus } from '@/hooks/use-health-status';
 import { setGameReturn } from '@/lib/game-return';
+import { loadAddGameShow, saveAddGameShow } from '@/lib/add-game-prefs';
 import type { IGDBGameCandidate } from '@/types';
 
 export const SELECTED_GAME_STORAGE_KEY = 'nexorious_selected_game';
@@ -22,6 +24,7 @@ export function AddGamePage() {
   const navigate = useNavigate();
   const { data: health } = useHealthStatus();
   const igdbUnavailable = health?.igdb_status !== undefined && health.igdb_status !== 'ok';
+  const [initialShow] = useState(loadAddGameShow);
 
   const handleGameSelect = (game: IGDBGameCandidate) => {
     // Already in the library or wishlist: jump straight to the detail page
@@ -46,6 +49,8 @@ export function AddGamePage() {
       placeholder={t('add.searchPlaceholder')}
       disabled={igdbUnavailable}
       showLibraryStatus
+      initialShow={initialShow}
+      onShowChange={saveAddGameShow}
     />
   );
 

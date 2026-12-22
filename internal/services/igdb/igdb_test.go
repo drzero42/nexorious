@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/drzero42/nexorious/internal/enum"
 )
 
 func TestAuthManager_FetchesToken(t *testing.T) {
@@ -184,7 +186,7 @@ func TestClient_SearchGames(t *testing.T) {
 		configured: true,
 	}
 
-	results, err := client.SearchGames(context.Background(), "The Witcher 3", 10, nil)
+	results, err := client.SearchGames(context.Background(), "The Witcher 3", 10, nil, enum.IGDBSearchShowAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -282,7 +284,7 @@ func TestClient_SearchGames_EmptyPlatformIDs_NoClause(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	_, err := client.SearchGames(context.Background(), "x", 10, nil)
+	_, err := client.SearchGames(context.Background(), "x", 10, nil, enum.IGDBSearchShowAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -313,7 +315,7 @@ func TestClient_SearchGames_NonEmptyPlatformIDs_AppendsClause(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	_, err := client.SearchGames(context.Background(), "x", 10, []int{6, 14, 3})
+	_, err := client.SearchGames(context.Background(), "x", 10, []int{6, 14, 3}, enum.IGDBSearchShowAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -349,7 +351,7 @@ func TestClient_SearchGames_EmptyFilteredResult_FallsBackUnfiltered(t *testing.T
 
 	client := testIGDBClient(t, srv)
 
-	results, err := client.SearchGames(context.Background(), "fallback hit", 10, []int{6})
+	results, err := client.SearchGames(context.Background(), "fallback hit", 10, []int{6}, enum.IGDBSearchShowAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -398,7 +400,7 @@ func TestClient_SearchGames_PostFiltersWrongPlatformCandidates(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	results, err := client.SearchGames(context.Background(), "GRID", 10, []int{6})
+	results, err := client.SearchGames(context.Background(), "GRID", 10, []int{6}, enum.IGDBSearchShowAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -434,7 +436,7 @@ func TestClient_SearchGames_KeepsCandidatesWithEmptyPlatforms(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	results, err := client.SearchGames(context.Background(), "Title Without Platforms", 10, []int{6})
+	results, err := client.SearchGames(context.Background(), "Title Without Platforms", 10, []int{6}, enum.IGDBSearchShowAll)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -520,7 +522,7 @@ func TestClient_SearchGames_VariantSearchErrors(t *testing.T) {
 			srv := variantSearchServer(t, tt.failTitle, tt.failExact, tt.failFuzzy)
 			defer srv.Close()
 
-			results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil)
+			results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil, enum.IGDBSearchShowAll)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected an error, got nil and %d candidates", len(results))
@@ -537,5 +539,103 @@ func TestClient_SearchGames_VariantSearchErrors(t *testing.T) {
 				t.Fatalf("expected the title's candidate (IGDB ID 1), got %+v", results)
 			}
 		})
+	}
+}
+
+// TestClient_SearchGames_ShowFilter checks that the Games and DLC choices go
+// into every IGDB query of a search (fuzzy, exact and the expanded variants'),
+// and that All adds no game-type clause (#2097).
+func TestClient_SearchGames_ShowFilter(t *testing.T) {
+	tests := []struct {
+		show   enum.IGDBSearchShow
+		clause string
+	}{
+		{enum.IGDBSearchShowGames, "(game_type = null | game_type != (1,2,5,13,14))"},
+		{enum.IGDBSearchShowDLC, "game_type = (1,2)"},
+		{enum.IGDBSearchShowAll, ""},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.show), func(t *testing.T) {
+			var (
+				mu     sync.Mutex
+				bodies []string
+			)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				mu.Lock()
+				bodies = append(bodies, string(body))
+				mu.Unlock()
+				_ = json.NewEncoder(w).Encode([]igdbGameResponse{{ID: 1, Name: "Halo: Reach", Slug: "halo-reach"}})
+			}))
+			defer srv.Close()
+
+			// "Halo: Reach" expands to "Halo Reach", so the search runs the
+			// original's fuzzy and exact queries and the variant's two.
+			if _, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil, tt.show); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			var search, exact int
+			for _, b := range bodies {
+				if strings.HasPrefix(b, "search ") {
+					search++
+				} else if strings.Contains(b, "where name ~") {
+					exact++
+				}
+				if tt.clause == "" {
+					if strings.Contains(b, "game_type =") || strings.Contains(b, "game_type !=") {
+						t.Errorf("show=all must add no game-type clause; got %q", b)
+					}
+					continue
+				}
+				if !strings.Contains(b, tt.clause) {
+					t.Errorf("body must contain %q; got %q", tt.clause, b)
+				}
+			}
+			if search != 2 || exact != 2 {
+				t.Fatalf("expected 2 fuzzy and 2 exact queries, got %d and %d: %v", search, exact, bodies)
+			}
+		})
+	}
+}
+
+// TestClient_SearchGames_PlatformFallbackKeepsShowFilter checks that the retry
+// without the platform filter, after it found nothing, keeps the game-type
+// filter (#2097).
+func TestClient_SearchGames_PlatformFallbackKeepsShowFilter(t *testing.T) {
+	var (
+		mu     sync.Mutex
+		bodies []string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		bodies = append(bodies, string(body))
+		mu.Unlock()
+		if strings.Contains(string(body), "platforms = (") {
+			_ = json.NewEncoder(w).Encode([]igdbGameResponse{})
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]igdbGameResponse{{ID: 42, Name: "Fallback Hit", Slug: "fallback-hit"}})
+	}))
+	defer srv.Close()
+
+	results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "fallback hit", 10, []int{6}, enum.IGDBSearchShowDLC)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 1 || results[0].IgdbID != 42 {
+		t.Fatalf("expected the fallback's result, got %+v", results)
+	}
+	var sawUnfiltered bool
+	for _, b := range bodies {
+		if !strings.Contains(b, "game_type = (1,2)") {
+			t.Errorf("every query must keep the DLC filter; got %q", b)
+		}
+		if !strings.Contains(b, "platforms = (") {
+			sawUnfiltered = true
+		}
+	}
+	if !sawUnfiltered {
+		t.Fatalf("expected a retry without the platform filter; bodies=%v", bodies)
 	}
 }

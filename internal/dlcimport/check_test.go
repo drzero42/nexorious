@@ -26,7 +26,7 @@ type fakeIGDB struct {
 
 func (f *fakeIGDB) Configured() bool { return true }
 
-func (f *fakeIGDB) SearchGames(_ context.Context, query string, _ int, _ []int) ([]igdb.GameMetadata, error) {
+func (f *fakeIGDB) SearchGames(_ context.Context, query string, _ int, _ []int, _ enum.IGDBSearchShow) ([]igdb.GameMetadata, error) {
 	f.searched = append(f.searched, query)
 	return f.search[query], nil
 }
