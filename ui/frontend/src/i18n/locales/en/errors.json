@@ -28,6 +28,7 @@
   "name_taken": "That name is already in use. Choose another.",
   "too_many_games": "Choose at most {{max}} games at a time.",
   "invalid_achievement_filter": "{{param}} is not a valid achievement filter. Use whole numbers of missing achievements from 0, percentages from 0 to 100, and a minimum no higher than its maximum.",
+  "invalid_search_show": "The search can show games, DLC or all results.",
   "igdb_game_not_found": "IGDB has no game with that ID.",
   "igdb_not_configured": "IGDB is not set up on this server. Ask an administrator to add the IGDB credentials.",
   "igdb_auth_failed": "The server could not sign in to IGDB. Ask an administrator to check the IGDB credentials.",

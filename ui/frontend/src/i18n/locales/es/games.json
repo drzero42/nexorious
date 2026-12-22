@@ -170,6 +170,13 @@
     "minChars": "Escribe al menos 3 caracteres para buscar",
     "noResults": "No se encontraron juegos para \"{{query}}\"",
     "tryDifferent": "Prueba con otro término de búsqueda",
+    "showAllResults": "Mostrar todos los resultados",
+    "showLabel": "Mostrar",
+    "show": {
+      "games": "Juegos",
+      "dlc": "DLC",
+      "all": "Todo"
+    },
     "found_one": "Se encontró {{count}} juego",
     "found_many": "Se encontraron {{count}} juegos",
     "found_other": "Se encontraron {{count}} juegos",

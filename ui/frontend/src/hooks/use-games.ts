@@ -13,6 +13,7 @@ import type {
 import type {
   UserGame,
   IGDBGameCandidate,
+  IGDBSearchShow,
   Game,
   GameId,
   UserGamePlatform,
@@ -99,15 +100,16 @@ export function useIGDBDlc(igdbId: number, enabled: boolean) {
  */
 export function useSearchIGDB(
   query: string,
-  options?: { limit?: number; externalGameId?: string },
+  options?: { limit?: number; externalGameId?: string; show?: IGDBSearchShow },
 ) {
   const limit = options?.limit;
   const externalGameId = options?.externalGameId;
+  const show = options?.show;
   const enabled = query.length >= 3 || /^\d+$/.test(query);
 
   return useQuery<IGDBGameCandidate[], Error>({
-    queryKey: [...gameKeys.igdbSearch(query), externalGameId ?? null] as const,
-    queryFn: () => gamesApi.searchIGDB(query, limit, externalGameId),
+    queryKey: [...gameKeys.igdbSearch(query), externalGameId ?? null, show ?? null] as const,
+    queryFn: () => gamesApi.searchIGDB(query, limit, externalGameId, show),
     enabled,
   });
 }

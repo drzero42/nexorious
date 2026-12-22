@@ -28,6 +28,7 @@
   "name_taken": "Ese nombre ya está en uso. Elige otro.",
   "too_many_games": "Elige como máximo {{max}} juegos a la vez.",
   "invalid_achievement_filter": "{{param}} no es un filtro de logros válido. Usa números enteros de logros pendientes desde 0, porcentajes de 0 a 100 y un mínimo no mayor que su máximo.",
+  "invalid_search_show": "La búsqueda puede mostrar juegos, DLC o todos los resultados.",
   "igdb_game_not_found": "IGDB no tiene ningún juego con ese ID.",
   "igdb_not_configured": "IGDB no está configurado en este servidor. Pide a un administrador que añada las credenciales de IGDB.",
   "igdb_auth_failed": "El servidor no pudo iniciar sesión en IGDB. Pide a un administrador que revise las credenciales de IGDB.",

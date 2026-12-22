@@ -13,6 +13,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/importer"
 	"github.com/drzero42/nexorious/internal/jobdiff"
@@ -85,7 +86,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 		return toReview(nil, nil)
 	}
 
-	candidates, err := w.IGDBClient.SearchGames(ctx, item.SourceTitle, 10, nil)
+	candidates, err := w.IGDBClient.SearchGames(ctx, item.SourceTitle, 10, nil, enum.IGDBSearchShowAll)
 	if err != nil {
 		// Checked first: a search cut off by a shutdown or a Cancel is
 		// neither an IGDB failure nor a reason to ask the user.

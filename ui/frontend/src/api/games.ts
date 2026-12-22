@@ -8,6 +8,7 @@ import type {
   OwnershipStatus,
   UserGamePlatform,
   IGDBGameCandidate,
+  IGDBSearchShow,
   GameKind,
   GameDlcInfo,
   GameVersionsInfo,
@@ -313,13 +314,22 @@ export async function searchIGDB(
   query: string,
   limit?: number,
   externalGameId?: string,
+  show?: IGDBSearchShow,
 ): Promise<IGDBGameCandidate[]> {
-  const body: { query: string; limit: number; external_game_id?: string } = {
+  const body: {
+    query: string;
+    limit: number;
+    external_game_id?: string;
+    show?: IGDBSearchShow;
+  } = {
     query,
     limit: limit ?? 10,
   };
   if (externalGameId) {
     body.external_game_id = externalGameId;
+  }
+  if (show) {
+    body.show = show;
   }
   const response = await api.post<IGDBSearchApiResponse>('/games/search/igdb', body);
 

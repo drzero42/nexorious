@@ -73,6 +73,9 @@ type IGDBSearchRequest struct {
 	Query          string  `json:"query"`
 	Limit          int     `json:"limit"`
 	ExternalGameID *string `json:"external_game_id,omitempty"`
+	// Show is which entries the search shows: "games", "dlc" or "all"
+	// (enum.IGDBSearchShow). Absent means "all" (#2097).
+	Show enum.IGDBSearchShow `json:"show,omitempty"`
 }
 
 // IGDBImportRequest is the request body for POST /api/games/igdb-import.
@@ -96,6 +99,12 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 	}
 	if req.Limit > 50 {
 		req.Limit = 50
+	}
+	if req.Show == "" {
+		req.Show = enum.IGDBSearchShowAll
+	}
+	if !req.Show.Valid() {
+		return apierror.New(apierror.InvalidSearchShow).InErrorField()
 	}
 
 	ctx := c.Request().Context()
@@ -127,7 +136,7 @@ func (h *GamesHandler) HandleSearchIGDB(c *echo.Context) error {
 		return h.mapIGDBError(c, igdb.ErrIGDBNotConfigured)
 	}
 
-	results, err := h.searchIGDBWithIDInference(ctx, req.Query, req.Limit, platformIDs)
+	results, err := h.searchIGDBWithIDInference(ctx, req.Query, req.Limit, platformIDs, req.Show)
 	if err != nil {
 		return h.mapIGDBError(c, err)
 	}
@@ -163,10 +172,12 @@ var bareIDQueryPattern = regexp.MustCompile(`^\d+$`)
 //     discoverable by name).
 //   - anything else → ordinary name search.
 //
+// show filters the name search only: an ID lookup asks for that exact entry.
+//
 // A not-found ID lookup is non-fatal: for the bare form it falls through to the
 // name results; for the explicit form it yields an empty list (search
 // semantics) rather than a 404.
-func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query string, limit int, platformIDs []int) ([]igdb.GameMetadata, error) {
+func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]igdb.GameMetadata, error) {
 	if m := igdbIDQueryPattern.FindStringSubmatch(query); m != nil {
 		id, err := strconv.Atoi(m[1])
 		if err != nil {
@@ -194,7 +205,7 @@ func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query stri
 			default:
 				return nil, lookupErr
 			}
-			nameResults, err := h.igdb.SearchGames(ctx, query, limit, platformIDs)
+			nameResults, err := h.igdb.SearchGames(ctx, query, limit, platformIDs, show)
 			if err != nil {
 				return nil, err
 			}
@@ -203,7 +214,7 @@ func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query stri
 		// Numeric but overflows int — fall through to a plain name search.
 	}
 
-	return h.igdb.SearchGames(ctx, query, limit, platformIDs)
+	return h.igdb.SearchGames(ctx, query, limit, platformIDs, show)
 }
 
 // mergeIGDBByID prepends an ID-lookup match (if any) to name-search results,

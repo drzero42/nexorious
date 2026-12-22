@@ -126,6 +126,7 @@ var (
 	InvalidAchievementFilter = define("invalid_achievement_filter", http.StatusBadRequest, "invalid {{param}}: achievement filters take has_achievements=true, whole numbers of missing achievements from 0, percentages from 0 to 100, and a min no higher than its max")
 	TooManyGames             = define("too_many_games", http.StatusBadRequest, "too many user_game_ids (max {{max}})")
 	TooManyExternalGameIDs   = define("too_many_games", http.StatusBadRequest, "too many ids (max {{max}})")
+	InvalidSearchShow        = define("invalid_search_show", http.StatusBadRequest, "show must be 'games', 'dlc' or 'all'")
 	IGDBGameNotFound         = define("igdb_game_not_found", http.StatusNotFound, "Game not found in IGDB")
 	IGDBNotConfigured        = define("igdb_not_configured", http.StatusServiceUnavailable, "IGDB credentials not configured")
 	IGDBAuthFailed           = define("igdb_auth_failed", http.StatusServiceUnavailable, "IGDB authentication failed")

@@ -23,7 +23,7 @@ import (
 // IGDB is what the check asks IGDB; *igdb.Client is one.
 type IGDB interface {
 	Configured() bool
-	SearchGames(ctx context.Context, query string, limit int, platformIDs []int) ([]igdb.GameMetadata, error)
+	SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]igdb.GameMetadata, error)
 	ListDLC(ctx context.Context, parentID int, types []int16) ([]igdb.GameMetadata, error)
 }
 
@@ -120,7 +120,7 @@ func (w *CheckWorker) parent(ctx context.Context, a CheckArgs, title string) (id
 	case err != nil && !errors.Is(err, sql.ErrNoRows):
 		return 0, nil, false, fmt.Errorf("dlc_import_check: read parent game: %w", err)
 	}
-	found, err := w.IGDB.SearchGames(ctx, title, parentSearchLimit, nil)
+	found, err := w.IGDB.SearchGames(ctx, title, parentSearchLimit, nil, enum.IGDBSearchShowAll)
 	if err != nil {
 		return 0, nil, false, fmt.Errorf("dlc_import_check: search IGDB for parent %q: %w", title, err)
 	}

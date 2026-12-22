@@ -160,6 +160,13 @@
     "minChars": "Type at least 3 characters to search",
     "noResults": "No games found for \"{{query}}\"",
     "tryDifferent": "Try a different search term",
+    "showAllResults": "Show all results",
+    "showLabel": "Show",
+    "show": {
+      "games": "Games",
+      "dlc": "DLC",
+      "all": "All"
+    },
     "found_one": "Found {{count}} game",
     "found_other": "Found {{count}} games",
     "initialTitle": "Search IGDB",

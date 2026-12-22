@@ -128,22 +128,23 @@ const (
 
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
 // non-empty, every IGDB query is scoped to those platforms; if the filtered
-// search returns zero candidates, SearchGames retries once unfiltered (IGDB's
+// search returns zero candidates, SearchGames retries once without them (IGDB's
 // platform tagging is incomplete and some legitimate titles lack PC tags).
-func (c *Client) SearchGames(ctx context.Context, query string, limit int, platformIDs []int) ([]GameMetadata, error) {
+// Every query, the retry's too, keeps to the game types show asks for (#2097);
+// enum.IGDBSearchShowAll asks for every type.
+func (c *Client) SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]GameMetadata, error) {
 	if !c.configured {
 		return nil, ErrIGDBNotConfigured
 	}
 
-	whereSuffix, searchTail := buildPlatformsClause(platformIDs)
+	whereSuffix, searchTail := buildFilterClause(platformIDs, show)
 
 	queries := expandQueries(query)
 	original := queries[0]
 
 	// Step 1: Concurrent search for original query (fuzzy + exact).
-	// No category filter — IGDB leaves category null on many legitimate games,
-	// so an allowlist would silently exclude them. DLC pollution is handled by
-	// post-ranking: exact name matches score 1.0 and beat DLC skins at 0.88.
+	// Unless show asks for one, no game-type filter: exact name matches score
+	// 1.0 and beat DLC skins at 0.88 in post-ranking.
 	var fuzzyResults, exactResults []igdbGameResponse
 	g, gctx := errgroup.WithContext(ctx)
 
@@ -276,7 +277,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 	if len(results) == 0 && len(platformIDs) > 0 {
 		slog.DebugContext(ctx, "igdb: platform-filtered search returned 0 candidates, retrying unfiltered",
 			"query", query, "platform_ids", platformIDs)
-		return c.SearchGames(ctx, query, limit, nil)
+		return c.SearchGames(ctx, query, limit, nil, show)
 	}
 
 	return results, nil
@@ -310,12 +311,8 @@ func (c *Client) ListDLC(ctx context.Context, parentID int, types []int16) ([]Ga
 	if !c.Configured() {
 		return nil, ErrIGDBNotConfigured
 	}
-	parts := make([]string, len(types))
-	for i, t := range types {
-		parts[i] = strconv.Itoa(int(t))
-	}
 	query := fmt.Sprintf(`fields %s; where parent_game = %d & game_type = (%s); sort first_release_date asc; limit %d;`,
-		igdbGameFields, parentID, strings.Join(parts, ","), maxDLC)
+		igdbGameFields, parentID, gameTypeList(types), maxDLC)
 	results, err := c.searchIGDB(ctx, query)
 	if err != nil {
 		return nil, err
@@ -769,8 +766,9 @@ func escapeIGDB(s string) string {
 	return strings.ReplaceAll(s, `"`, `\"`)
 }
 
-// buildPlatformsClause builds Apicalypse fragments that scope a query to a
-// platform set. Returns ("", "") when platformIDs is empty.
+// buildFilterClause builds Apicalypse fragments that scope a query to a
+// platform set and to the game types show asks for. Returns ("", "") when
+// there is nothing to filter.
 //
 // For queries that already carry a `where ... = "..."` clause (exact-name
 // lookups), the caller appends whereSuffix — " & platforms = (6,14,3)" — to
@@ -779,18 +777,37 @@ func escapeIGDB(s string) string {
 // For `search "..."; fields ...` queries (which take an optional standalone
 // `where` placed after fields), the caller appends searchTail — a fully-formed
 // ` where platforms = (6,14,3);` statement.
-func buildPlatformsClause(platformIDs []int) (whereSuffix, searchTail string) {
-	if len(platformIDs) == 0 {
+func buildFilterClause(platformIDs []int, show enum.IGDBSearchShow) (whereSuffix, searchTail string) {
+	var conds []string
+	if len(platformIDs) > 0 {
+		parts := make([]string, len(platformIDs))
+		for i, id := range platformIDs {
+			parts[i] = strconv.Itoa(id)
+		}
+		conds = append(conds, "platforms = ("+strings.Join(parts, ",")+")")
+	}
+	switch show {
+	case enum.IGDBSearchShowGames:
+		// An entry with no game type is a game: IGDB leaves it empty on many.
+		conds = append(conds, "(game_type = null | game_type != ("+gameTypeList(enum.AddOnGameTypes)+"))")
+	case enum.IGDBSearchShowDLC:
+		conds = append(conds, "game_type = ("+gameTypeList(enum.DLCGameTypes)+")")
+	case enum.IGDBSearchShowAll:
+	}
+	if len(conds) == 0 {
 		return "", ""
 	}
-	parts := make([]string, len(platformIDs))
-	for i, id := range platformIDs {
-		parts[i] = strconv.Itoa(id)
+	filter := strings.Join(conds, " & ")
+	return " & " + filter, " where " + filter + ";"
+}
+
+// gameTypeList is types as an Apicalypse list's contents, e.g. "1,2".
+func gameTypeList(types []int16) string {
+	parts := make([]string, len(types))
+	for i, t := range types {
+		parts[i] = strconv.Itoa(int(t))
 	}
-	csv := strings.Join(parts, ",")
-	whereSuffix = " & platforms = (" + csv + ")"
-	searchTail = " where platforms = (" + csv + ");"
-	return
+	return strings.Join(parts, ",")
 }
 
 // sortByScore sorts candidates by score descending (insertion sort — lists are small).

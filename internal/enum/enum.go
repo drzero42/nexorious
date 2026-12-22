@@ -243,6 +243,34 @@ func IsDLCGameType(t int16) bool {
 	return slices.Contains(DLCGameTypes, t)
 }
 
+// AddOnGameTypes are the IGDB game types that add to or change another game:
+// DLC (1), Expansion (2), Mod (5), Pack / Addon (13) and Update (14). The
+// Games choice of the IGDB search leaves them out (#2097). Bundles (3) are
+// not among them: a sync item can be a bundle.
+var AddOnGameTypes = []int16{1, 2, 5, 13, 14}
+
+// IGDBSearchShow is which IGDB entries an IGDB search shows (#2097).
+type IGDBSearchShow string
+
+const (
+	// IGDBSearchShowAll shows every entry.
+	IGDBSearchShowAll IGDBSearchShow = "all"
+	// IGDBSearchShowGames leaves out AddOnGameTypes; an entry with no game
+	// type is shown, as IGDB leaves it empty on many real games.
+	IGDBSearchShowGames IGDBSearchShow = "games"
+	// IGDBSearchShowDLC shows only DLCGameTypes.
+	IGDBSearchShowDLC IGDBSearchShow = "dlc"
+)
+
+// Valid reports whether s is a recognised IGDB search choice.
+func (s IGDBSearchShow) Valid() bool {
+	switch s {
+	case IGDBSearchShowAll, IGDBSearchShowGames, IGDBSearchShowDLC:
+		return true
+	}
+	return false
+}
+
 // RemakeGameTypes are the IGDB game types of a remake (8) or remaster (9)
 // (#2018). IGDB links each to the game it remakes with parent_game, but it is
 // a game of its own, never a version of that game.
