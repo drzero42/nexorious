@@ -12,7 +12,7 @@ The sync pipeline is designed to be:
 
 - **Consistent** — the same general process applies to all storefronts; per-storefront differences are isolated to adapter code
 - **Resilient** — transient failures are retried automatically; anything the process cannot resolve on its own — whether from an API failure or an ambiguous match — is routed to the user without blocking the rest of the sync
-- **Non-destructive** — ownership and playtime are never downgraded; existing data is only improved
+- **Non-destructive** — ownership and playtime are never downgraded; existing data is only improved. The one exception: a sync replaces a stored `owned` with the `subscription` its storefront reports ([ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md))
 
 ---
 
@@ -27,7 +27,7 @@ The sync pipeline is designed to be:
 | **JobItem** | One game within a Job; tracks per-game matching progress |
 | **IGDB** | The canonical game database used to identify and deduplicate games across storefronts |
 | **pending_review** | A JobItem state where the user must manually pick an IGDB match or skip the game |
-| **Ownership rank** | A hierarchy that prevents ownership downgrades: `owned` > `borrowed` / `rented` > `subscription` > `no_longer_owned` |
+| **Ownership rank** | A hierarchy that prevents ownership downgrades: `owned` > `borrowed` / `rented` > `subscription` > `no_longer_owned`. Its one exception: a sync lowers `owned` to `subscription` when its storefront reports a subscription |
 
 ---
 
@@ -78,7 +78,7 @@ Not all storefronts provide playtime. When a storefront does not provide playtim
 
 Writers:
 - **Stage 1** writes a `skipped` entry for a skipped game, and the availability sweep a `removed` entry for a game whose last available edition left (see below)
-- **Stage 3** writes an `added` entry when the write created the `user_games` row, a `status_changed` entry per platform whose ownership the rank guard upgraded, and otherwise an `already_in_library` entry; a skipped game gets a `skipped` entry. A Match during an active sync, and the same-title settle, write the same rows for the items they complete; a Skip during a sync writes the game's `skipped` entry
+- **Stage 3** writes an `added` entry when the write created the `user_games` row, a `status_changed` entry per platform whose ownership the merge changed (an upgrade, or `owned` lowered to `subscription`), and otherwise an `already_in_library` entry; a skipped game gets a `skipped` entry. A Match during an active sync, and the same-title settle, write the same rows for the items they complete; a Skip during a sync writes the game's `skipped` entry
 
 `internal/jobdiff` is the only code that reads or writes these rows (`go doc ./internal/jobdiff`); every writer above records through it.
 
@@ -244,9 +244,9 @@ One `UserGameWorker` job runs per game, handed on by Stage 2.
 1. If `is_skipped` is true: record a `skipped` change and finish the item as `skipped`, in one transaction, and stop
 2. In one transaction, after the module checked that this River job still owns the item, the **library write** (`externalgame.WriteToLibrary`, shared with Match and Unskip), the item's `changes` rows and the item's completion:
    - Lock the `external_games` row (`FOR UPDATE`) and read `resolved_igdb_id` and `is_skipped` again under the lock. A writer that loaded the game before a Match committed writes that Match, never the old one; a game skipped meanwhile is handled as in step 1
-   - Ensure the `games` row, then `usergame.Acquire` (`ModeUpsert`) on every row in `external_game_platforms`: one `user_games` row per user + IGDB game ID, and one `user_game_platforms` row per `(user_game_id, platform, storefront)` with `external_game_id` set. On conflict the ownership rank guard applies (never downgrade ownership status), and `hours_played` is updated only if the incoming value is greater
+   - Ensure the `games` row, then `usergame.Acquire` (`ModeUpsert`) on every row in `external_game_platforms`: one `user_games` row per user + IGDB game ID, and one `user_game_platforms` row per `(user_game_id, platform, storefront)` with `external_game_id` set. On conflict the ownership rank guard applies (never downgrade ownership status, except `owned` to `subscription`), and `hours_played` is updated only if the incoming value is greater
    - Set `external_games.updated_at` and `library_written_at`
-   - Write `added` (new user game), `status_changed` (ownership upgrade) or `already_in_library` to `changes`
+   - Write `added` (new user game), `status_changed` (ownership changed) or `already_in_library` to `changes`
    - A game with no match, no platform rows, or that `Acquire` refuses fails the item. A database error is returned to River, which retries; on the last attempt the item fails with it
 3. After commit, if IGDB is configured and the `games` row has no description, an immediate metadata fetch is enqueued for that game. This ensures newly added games have cover art and full IGDB data within seconds rather than waiting for the next scheduled bulk refresh. The enqueue is fire-and-forget and non-fatal — the periodic bulk refresh (see [docs/maintenance.md](maintenance.md) § "Metadata refresh") remains the safety net.
 
@@ -270,6 +270,8 @@ Ownership statuses have a fixed rank. A stored status is never replaced by one o
 ```
 owned  >  borrowed / rented  >  subscription  >  no_longer_owned
 ```
+
+With one exception: a sync replaces a stored `owned` with `subscription` when its storefront reports the game as a subscription, for every storefront. A storefront cannot add a subscription copy of a game the account paid for, so a stored `owned` it reports as a subscription was imported wrongly, and the next sync corrects it. When several of the storefront's titles of one game write the same Copy (a bought and a PS Plus title of one game on PS5), the Copy gets the highest-ranked ownership among the titles the storefront still lists, so the result does not depend on the order they are written in. No other status is lowered: a stored `borrowed` or `rented` stays, and a hand-set `no_longer_owned` is raised by rank as before. An import or a game added by hand never lowers ownership. Why: [ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md).
 
 ### Manually added games
 
@@ -475,7 +477,7 @@ All adapters implement the same interface. The differences below are the only pl
 - **Platforms:** Derived from the `category` field in the API response — `ps4_game` maps to `playstation-4`, `ps5_native_game` maps to `playstation-5`. PSN creates one ExternalGame row per title ID, so the PS4 and PS5 versions of the same game appear as two separate ExternalGame rows, each with their own platform and playtime
 - **Playtime:** Provided per title ID as an ISO 8601 duration string, parsed to hours
 - **Achievements:** trophy progress, read per owned title ID from the trophy API's title → trophy-list mapping (`GET /api/trophy/v1/users/me/titles/trophyTitles?npTitleIds=…`, at most 5 title IDs a request, Sony's limit). The unlocked count is the earned trophies of every grade added together, platinum included, and the total the defined ones; Sony's summary of a trophy list already counts its DLC groups. A title with several trophy lists (a collection) adds them up, and a list two title IDs share counts for each. A title with no trophy list, or none earned, gets no counts. A request naming a title ID Sony does not know fails as a whole with a 404 carrying Sony's error code 2240525, and is asked again one title at a time; any other 404 is a failed request. A failed request's titles keep their stored counts. The remaining titles are not asked after a 429, a 401 or 403, or 3 failed requests in a row, and a warning is logged. Trophies never fail the sync
-- **Owned extras:** the account's active add-on entitlements, read from the entitlements API (`GET /api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta`, 500 a page by `offset`). An extra is an add-on content or licence package (`gameMeta.packageType` `PS4AC`/`PS4AL` for PS4, `PSAC`/`PSAL` for PS5); themes and avatars (`PS4MISC`), consumables such as a season pass (`PSCONS`), tracking records and games are not. Its parent is `titleMeta`; `rewardMeta.rewardServiceType` 2 marks one that came with PS Plus, a subscription. Research: [docs/research/playstation-add-ons.md](research/playstation-add-ons.md)
+- **Owned extras:** the account's active add-on entitlements, read from the entitlements API (`GET /api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta`, 500 a page by `offset`). An extra is an add-on content or licence package (`gameMeta.packageType` `PS4AC`/`PS4AL` for PS4, `PSAC`/`PSAL` for PS5); themes and avatars (`PS4MISC`), consumables such as a season pass (`PSCONS`), tracking records and games are not. Its parent is `titleMeta`; `rewardMeta.rewardServiceType` 2 marks one that came with PS Plus, a subscription. Research: [docs/research/playstation-store-library-sync.md](research/playstation-store-library-sync.md#add-ons)
 - **Store link:** `store_link` is a store concept ID; enrichment resolves it from the title ID via the catalog API (`GET /api/catalog/v2/titles/{titleId}/concepts`) using the user's NPSSO. Titles with no resolvable concept stay null
 
 ### GOG

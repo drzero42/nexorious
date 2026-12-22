@@ -203,8 +203,8 @@ func mergeOnePlatform(ctx context.Context, tx bun.IDB, ugID string, in PlatformI
 			finalOwnership = *existingOwnership
 			existingRank = existingOwnership.Rank()
 		}
-		if ownership.Rank() > existingRank {
-			ch.OwnershipUpgraded = true
+		if ownership.Rank() > existingRank || syncLowersToSubscription(in, existingOwnership, ownership) {
+			ch.OwnershipChanged = true
 			ch.OldOwnership = existingOwnership
 			o := ownership
 			ch.NewOwnership = &o
@@ -356,6 +356,14 @@ func insertPlatformStrict(ctx context.Context, tx bun.IDB, ugID string, in Platf
 		return "", fmt.Errorf("insert platform: %w", err)
 	}
 	return id, nil
+}
+
+// syncLowersToSubscription reports whether a sync's subscription replaces a
+// stored owned: the one lowering of ownership a merge makes (ADR 0018). A
+// storefront cannot add a subscription copy of a game the account paid for,
+// so a stored owned it reports as a subscription was imported wrongly.
+func syncLowersToSubscription(in PlatformInput, existing *enum.OwnershipStatus, incoming enum.OwnershipStatus) bool {
+	return in.SyncFromSource && existing != nil && *existing == enum.OwnershipOwned && incoming == enum.OwnershipSubscription
 }
 
 // effectiveOwnership is the ownership status a platform row gets: the input's,

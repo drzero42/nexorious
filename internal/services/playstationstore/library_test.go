@@ -181,9 +181,9 @@ func TestFetchPlayHistory_HTTPError(t *testing.T) {
 
 func TestFetchPurchasedGames_HappyPath(t *testing.T) {
 	body := `{"data":{"purchasedTitlesRetrieve":{"games":[
-		{"titleId":"CUSA10410_00","name":"CODE VEIN","platform":"PS4","subscriptionService":"PS_PLUS"},
-		{"titleId":"PPSA01234_00","name":"Demon's Souls","platform":"PS5","subscriptionService":"NONE"},
-		{"titleId":"PCPC00001_00","name":"PC Game","platform":"PC","subscriptionService":"NONE"}
+		{"titleId":"CUSA10410_00","name":"CODE VEIN","platform":"PS4","membership":"PS_PLUS"},
+		{"titleId":"PPSA01234_00","name":"Demon's Souls","platform":"PS5","membership":"NONE"},
+		{"titleId":"PCPC00001_00","name":"PC Game","platform":"PC","membership":"NONE"}
 	]}}}`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -258,12 +258,12 @@ func TestFetchPurchasedGames_Pagination(t *testing.T) {
 		var body string
 		if callCount == 1 {
 			body = `{"data":{"purchasedTitlesRetrieve":{"games":[
-				{"titleId":"CUSA00001_00","name":"Game A","platform":"PS4","subscriptionService":"NONE"},
-				{"titleId":"CUSA00002_00","name":"Game B","platform":"PS4","subscriptionService":"NONE"}
+				{"titleId":"CUSA00001_00","name":"Game A","platform":"PS4","membership":"NONE"},
+				{"titleId":"CUSA00002_00","name":"Game B","platform":"PS4","membership":"NONE"}
 			]}}}`
 		} else {
 			body = `{"data":{"purchasedTitlesRetrieve":{"games":[
-				{"titleId":"CUSA00003_00","name":"Game C","platform":"PS5","subscriptionService":"NONE"}
+				{"titleId":"CUSA00003_00","name":"Game C","platform":"PS5","membership":"NONE"}
 			]}}}`
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -415,7 +415,7 @@ func TestGetLibrary_OwnedOnly_DropsPlayHistoryOnlyTitles(t *testing.T) {
 				"data": map[string]any{
 					"purchasedTitlesRetrieve": map[string]any{
 						"games": []map[string]any{
-							{"titleId": "DL1", "name": "Digital Game", "platform": "PS5", "subscriptionService": "NONE"},
+							{"titleId": "DL1", "name": "Digital Game", "platform": "PS5", "membership": "NONE"},
 						},
 					},
 				},
@@ -511,12 +511,12 @@ func TestFetchPurchasedGames_RateLimiterWaitsBetweenPages(t *testing.T) {
 		var body string
 		if callCount < 3 {
 			body = `{"data":{"purchasedTitlesRetrieve":{"games":[
-				{"titleId":"CUSA00001_00","name":"Game A","platform":"PS5","subscriptionService":"NONE"},
-				{"titleId":"CUSA00002_00","name":"Game B","platform":"PS5","subscriptionService":"NONE"}
+				{"titleId":"CUSA00001_00","name":"Game A","platform":"PS5","membership":"NONE"},
+				{"titleId":"CUSA00002_00","name":"Game B","platform":"PS5","membership":"NONE"}
 			]}}}`
 		} else {
 			body = `{"data":{"purchasedTitlesRetrieve":{"games":[
-				{"titleId":"CUSA00003_00","name":"Game C","platform":"PS5","subscriptionService":"NONE"}
+				{"titleId":"CUSA00003_00","name":"Game C","platform":"PS5","membership":"NONE"}
 			]}}}`
 		}
 		_, _ = w.Write([]byte(body))

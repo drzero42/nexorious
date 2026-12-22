@@ -1403,8 +1403,9 @@ func TestUserGameWorker_CreatesUserGameAndSyncChange(t *testing.T) {
 }
 
 func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
-	// existing UGP has ownership=owned (rank 4). New sync says subscription (rank 2).
-	// The existing ownership must NOT be downgraded.
+	// existing UGP has ownership=borrowed (rank 3). New sync says subscription (rank 2).
+	// The existing ownership must NOT be downgraded: a sync lowers only owned
+	// to subscription (ADR 0018).
 	truncateAllTables(t)
 	ctx := context.Background()
 	userID := uuid.NewString()
@@ -1427,7 +1428,7 @@ func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 		`INSERT INTO user_games (id, user_id, game_id, created_at, updated_at) VALUES (?, ?, ?, now(), now())`,
 		ugID, userID, igdbID,
 	)
-	ownership := "owned"
+	ownership := "borrowed"
 	existingHours := 10.0
 	_, _ = testDB.ExecContext(ctx,
 		`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, is_available, hours_played, ownership_status, sync_from_source, created_at, updated_at)
@@ -1448,14 +1449,14 @@ func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Ownership must not be downgraded from 'owned' to 'subscription'.
+	// Ownership must not be downgraded from 'borrowed' to 'subscription'.
 	var resultOwnership string
 	_ = testDB.NewRaw(
 		`SELECT ownership_status FROM user_game_platforms WHERE user_game_id = ? AND platform = 'playstation-4' AND storefront = 'playstation-store'`,
 		ugID,
 	).Scan(ctx, &resultOwnership)
-	if resultOwnership != "owned" {
-		t.Errorf("ownership should not be downgraded: want 'owned', got %q", resultOwnership)
+	if resultOwnership != "borrowed" {
+		t.Errorf("ownership should not be downgraded: want 'borrowed', got %q", resultOwnership)
 	}
 	// hours_played should be updated to the higher value (20.0 > 10.0).
 	var resultHours float64

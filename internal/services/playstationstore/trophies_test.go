@@ -60,7 +60,7 @@ func (f *fakeSony) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/api/graphql"):
 		games := make([]map[string]any, 0, len(f.owned))
 		for _, id := range f.owned {
-			games = append(games, map[string]any{"titleId": id, "name": "Game " + id, "platform": "PS5", "subscriptionService": "NONE"})
+			games = append(games, map[string]any{"titleId": id, "name": "Game " + id, "platform": "PS5", "membership": "NONE"})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"purchasedTitlesRetrieve": map[string]any{"games": games}}})
 	case r.URL.Path == "/api/trophy/v1/users/me/titles/trophyTitles":

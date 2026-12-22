@@ -21,9 +21,9 @@ func write(egID, title, ugID string, created bool, changes ...usergame.PlatformC
 	}
 }
 
-// upgrade is a platform change that upgraded the ownership from from to to.
-func upgrade(from, to enum.OwnershipStatus) usergame.PlatformChange {
-	return usergame.PlatformChange{OwnershipUpgraded: true, OldOwnership: &from, NewOwnership: &to}
+// ownershipChange is a platform change of the ownership from from to to.
+func ownershipChange(from, to enum.OwnershipStatus) usergame.PlatformChange {
+	return usergame.PlatformChange{OwnershipChanged: true, OldOwnership: &from, NewOwnership: &to}
 }
 
 func record(t *testing.T, jobID, userID string, w externalgame.LibraryWrite, added bool) {
@@ -56,10 +56,10 @@ func TestLines_SyncListsEachLibraryEntryOnce(t *testing.T) {
 	record(t, jobID, userID, write(eg("HADES PS4", "playstation-4"), "HADES PS4", hades, true), true)
 	// Celeste: two upgrades and an edition already in library.
 	record(t, jobID, userID, write(eg("Celeste PS4"), "Celeste PS4", celeste, false,
-		upgrade(enum.OwnershipNoLongerOwned, enum.OwnershipOwned)), false)
+		ownershipChange(enum.OwnershipNoLongerOwned, enum.OwnershipOwned)), false)
 	record(t, jobID, userID, write(eg("Celeste PS5"), "Celeste PS5", celeste, false), false)
 	record(t, jobID, userID, write(eg("Celeste PS5b"), "Celeste PS5b", celeste, false,
-		upgrade(enum.OwnershipSubscription, enum.OwnershipBorrowed)), false)
+		ownershipChange(enum.OwnershipSubscription, enum.OwnershipBorrowed)), false)
 	// Inside: two editions already in library.
 	record(t, jobID, userID, write(eg("INSIDE PS4"), "INSIDE PS4", inside, false), false)
 	record(t, jobID, userID, write(eg("INSIDE PS5"), "INSIDE PS5", inside, false), false)
@@ -89,6 +89,29 @@ func TestLines_SyncListsEachLibraryEntryOnce(t *testing.T) {
 				t.Errorf("Celeste = %v → %v, want subscription → owned", l.OldStatus, l.NewStatus)
 			}
 		}
+	}
+}
+
+// A sync that lowers owned to subscription (ADR 0018) lists the game as a
+// status change from owned to subscription, as it lists an upgrade.
+func TestLines_SyncListsLoweredOwnership(t *testing.T) {
+	truncateAllTables(t)
+	userID := seedUser(t)
+	jobID := seedJob(t, userID, "sync")
+	seedGame(t, 100, "Returnal")
+	returnal := seedUserGame(t, userID, 100)
+	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Title: "Returnal", Platforms: []string{"playstation-5"}})
+
+	record(t, jobID, userID, write(egID, "Returnal", returnal, false,
+		ownershipChange(enum.OwnershipOwned, enum.OwnershipSubscription)), false)
+
+	got := jdtest.Lines(t, testDB, jobID)
+	if len(got) != 1 || got[0].List != enum.ChangeStatusChanged {
+		t.Fatalf("lines = %+v, want one status changed line", got)
+	}
+	if l := got[0]; l.OldStatus == nil || *l.OldStatus != enum.OwnershipOwned ||
+		l.NewStatus == nil || *l.NewStatus != enum.OwnershipSubscription {
+		t.Errorf("Returnal = %v → %v, want owned → subscription", l.OldStatus, l.NewStatus)
 	}
 }
 

@@ -111,14 +111,15 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	}
 
 	storefrontSlug := eg.Storefront
-	ownership := enum.OwnershipOwned
-	if eg.OwnershipStatus != nil {
-		ownership = *eg.OwnershipStatus
+	siblings, err := siblingOwnership(ctx, db, eg)
+	if err != nil {
+		return out, err
 	}
 	plats := make([]usergame.PlatformInput, 0, len(egPlatforms))
 	for _, egp := range egPlatforms {
 		egp := egp
 		available := true
+		ownership := higherOwnership(ownershipOf(eg.OwnershipStatus), siblings[egp.Platform])
 		plats = append(plats, usergame.PlatformInput{
 			Platform: &egp.Platform, Storefront: &storefrontSlug,
 			HoursPlayed: &egp.HoursPlayed, OwnershipStatus: &ownership,
@@ -142,6 +143,51 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 		return out, fmt.Errorf("stamp library_written_at: %w", err)
 	}
 	return out, nil
+}
+
+// siblingOwnership returns, per platform, the highest-ranked ownership of the
+// user's other games on eg's storefront matched to the same IGDB game: the
+// other storefront titles that write the same Copies. Only games the
+// storefront still lists and that are not skipped count. A Copy gets the
+// highest of them, so a bought title and a PS Plus title of one game keep
+// their Copy owned whichever is written last (#2099).
+func siblingOwnership(ctx context.Context, db bun.IDB, eg models.ExternalGame) (map[string]enum.OwnershipStatus, error) {
+	var rows []struct {
+		Platform        string                `bun:"platform"`
+		OwnershipStatus *enum.OwnershipStatus `bun:"ownership_status"`
+	}
+	if err := db.NewRaw(
+		`SELECT egp.platform, eg.ownership_status
+		 FROM external_games eg
+		 JOIN external_game_platforms egp ON egp.external_game_id = eg.id
+		 WHERE eg.user_id = ? AND eg.storefront = ? AND eg.resolved_igdb_id = ? AND eg.id <> ?
+		   AND eg.is_available AND NOT eg.is_skipped`,
+		eg.UserID, eg.Storefront, eg.ResolvedIGDBID, eg.ID,
+	).Scan(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("load sibling ownership: %w", err)
+	}
+	out := map[string]enum.OwnershipStatus{}
+	for _, r := range rows {
+		out[r.Platform] = higherOwnership(out[r.Platform], ownershipOf(r.OwnershipStatus))
+	}
+	return out, nil
+}
+
+// ownershipOf is a storefront title's ownership: owned when it has none.
+func ownershipOf(s *enum.OwnershipStatus) enum.OwnershipStatus {
+	if s == nil {
+		return enum.OwnershipOwned
+	}
+	return *s
+}
+
+// higherOwnership returns whichever of a and b ranks higher; an empty status
+// ranks lowest.
+func higherOwnership(a, b enum.OwnershipStatus) enum.OwnershipStatus {
+	if b.Rank() > a.Rank() {
+		return b
+	}
+	return a
 }
 
 // NeedsGameRow reports whether a Match of the user's External game id onto

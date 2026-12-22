@@ -289,8 +289,65 @@ func TestAcquire_MergeKeepsMaxHoursAndUpgradesOwnership(t *testing.T) {
 	if owner != "owned" {
 		t.Errorf("expected ownership upgraded to owned, got %v", owner)
 	}
-	if len(res.PlatformChanges) != 1 || !res.PlatformChanges[0].OwnershipUpgraded {
-		t.Errorf("expected OwnershipUpgraded change, got %+v", res.PlatformChanges)
+	if len(res.PlatformChanges) != 1 || !res.PlatformChanges[0].OwnershipChanged {
+		t.Errorf("expected OwnershipChanged change, got %+v", res.PlatformChanges)
+	}
+}
+
+// A sync is believed when it reports a subscription over a stored owned:
+// a storefront cannot add a subscription copy of a paid-for game (#2099).
+// No other status is lowered, and an import never lowers.
+func TestAcquire_SyncLowersOwnedToSubscriptionOnly(t *testing.T) {
+	cases := []struct {
+		name   string
+		stored enum.OwnershipStatus
+		in     enum.OwnershipStatus
+		sync   bool
+		want   enum.OwnershipStatus
+		change bool
+	}{
+		{"sync lowers owned to subscription", enum.OwnershipOwned, enum.OwnershipSubscription, true, enum.OwnershipSubscription, true},
+		{"sync keeps borrowed", enum.OwnershipBorrowed, enum.OwnershipSubscription, true, enum.OwnershipBorrowed, false},
+		{"sync keeps rented", enum.OwnershipRented, enum.OwnershipSubscription, true, enum.OwnershipRented, false},
+		{"sync raises no longer owned to subscription", enum.OwnershipNoLongerOwned, enum.OwnershipSubscription, true, enum.OwnershipSubscription, true},
+		{"sync raises subscription to owned", enum.OwnershipSubscription, enum.OwnershipOwned, true, enum.OwnershipOwned, true},
+		{"import keeps owned", enum.OwnershipOwned, enum.OwnershipSubscription, false, enum.OwnershipOwned, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			u := seedUser(t)
+			seedGame(t, 402, "Returnal")
+			plat := PlatformInput{Platform: strptr("playstation-5"), Storefront: strptr("playstation-store"), OwnershipStatus: new(tc.stored)}
+			res, err := Acquire(context.Background(), testDB, AcquireParams{UserID: u, GameID: 402, Mode: ModeUpsert, Platforms: []PlatformInput{plat}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			plat.OwnershipStatus = new(tc.in)
+			plat.SyncFromSource = tc.sync
+			res, err = Acquire(context.Background(), testDB, AcquireParams{UserID: u, GameID: 402, Mode: ModeUpsert, Platforms: []PlatformInput{plat}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var owner string
+			if err := testDB.NewRaw(`SELECT ownership_status FROM user_game_platforms WHERE user_game_id = ?`, res.UserGameID).Scan(context.Background(), &owner); err != nil {
+				t.Fatalf("fetch platform: %v", err)
+			}
+			if owner != string(tc.want) {
+				t.Errorf("ownership = %q, want %q", owner, tc.want)
+			}
+			if len(res.PlatformChanges) != 1 {
+				t.Fatalf("expected 1 platform change, got %+v", res.PlatformChanges)
+			}
+			ch := res.PlatformChanges[0]
+			if ch.OwnershipChanged != tc.change {
+				t.Errorf("OwnershipChanged = %v, want %v", ch.OwnershipChanged, tc.change)
+			}
+			if tc.change && (ch.OldOwnership == nil || *ch.OldOwnership != tc.stored || ch.NewOwnership == nil || *ch.NewOwnership != tc.want) {
+				t.Errorf("change = %+v, want %s → %s", ch, tc.stored, tc.want)
+			}
+		})
 	}
 }
 
@@ -318,7 +375,7 @@ func TestAcquire_MergeUpgradesNullOwnership(t *testing.T) {
 		t.Fatalf("expected 1 platform change, got %+v", res.PlatformChanges)
 	}
 	ch := res.PlatformChanges[0]
-	if !ch.OwnershipUpgraded || ch.OldOwnership != nil || ch.NewOwnership == nil || *ch.NewOwnership != enum.OwnershipSubscription {
+	if !ch.OwnershipChanged || ch.OldOwnership != nil || ch.NewOwnership == nil || *ch.NewOwnership != enum.OwnershipSubscription {
 		t.Errorf("expected upgrade from NULL to subscription, got %+v", ch)
 	}
 	var owner string

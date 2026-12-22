@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 )
 
 func TestWriteToLibrary_FailureRollsBackWithTheCaller(t *testing.T) {
@@ -63,5 +65,66 @@ func TestWriteToLibrary_Refusals(t *testing.T) {
 	}
 	if n != 0 {
 		t.Errorf("user games after refusals: want 0, got %d", n)
+	}
+}
+
+// A Copy gets the highest-ranked ownership of the storefront's editions of the
+// game on its platform, so the order the editions are written in does not
+// matter: a bought edition next to a PS Plus edition of the same game keeps
+// the Copy owned, and the second write does not change it (#2099). An edition
+// the storefront no longer lists does not count.
+func TestWriteToLibrary_CopyGetsTheEditionsHighestOwnership(t *testing.T) {
+	cases := []struct {
+		name          string
+		firstOwned    bool // the owned edition is written first
+		ownedGone     bool // the owned edition is no longer listed
+		wantOwnership string
+	}{
+		{"owned edition first", true, false, "owned"},
+		{"subscription edition first", false, false, "owned"},
+		{"owned edition no longer listed", true, true, "subscription"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			userID := seedUser(t)
+			seedGame(t, 900, "Ghost of Tsushima")
+			edition := func(externalID, ownership string, unavailable bool) string {
+				return egtest.Insert(t, testDB, egtest.Game{
+					UserID: userID, Storefront: "playstation-store", ExternalID: externalID, Title: "Ghost of Tsushima",
+					ResolvedIGDBID: 900, OwnershipStatus: ownership, Unavailable: unavailable, Platforms: []string{"playstation-5"},
+				})
+			}
+			owned := edition("PPSA03208_00", "owned", tc.ownedGone)
+			plus := edition("PPSA05031_00", "subscription", false)
+			order := []string{plus, owned}
+			if tc.firstOwned {
+				order = []string{owned, plus}
+			}
+
+			var last LibraryWrite
+			for _, id := range order {
+				w, err := WriteToLibrary(ctx, testDB, userID, id)
+				if err != nil {
+					t.Fatalf("WriteToLibrary(%s): %v", id, err)
+				}
+				last = w
+			}
+			var got string
+			if err := testDB.NewRaw(`SELECT ugp.ownership_status FROM user_game_platforms ugp
+				JOIN user_games ug ON ug.id = ugp.user_game_id
+				WHERE ug.user_id = ? AND ug.game_id = 900 AND ugp.platform = 'playstation-5'`, userID).Scan(ctx, &got); err != nil {
+				t.Fatalf("read copy: %v", err)
+			}
+			if got != tc.wantOwnership {
+				t.Errorf("copy ownership = %q, want %q", got, tc.wantOwnership)
+			}
+			for _, pc := range last.Result.PlatformChanges {
+				if pc.OwnershipChanged && tc.wantOwnership == "owned" {
+					t.Errorf("second write changed the ownership: %+v", pc)
+				}
+			}
+		})
 	}
 }
