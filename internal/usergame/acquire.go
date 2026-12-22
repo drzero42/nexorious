@@ -358,8 +358,6 @@ func insertPlatformStrict(ctx context.Context, tx bun.IDB, ugID string, in Platf
 	return id, nil
 }
 
-// effectiveOwnership is the ownership status a platform row gets: the input's,
-// or owned when the input leaves it unset or empty.
 // syncLowersToSubscription reports whether a sync's subscription replaces a
 // stored owned: the one lowering of ownership a merge makes (ADR 0018). A
 // storefront cannot add a subscription copy of a game the account paid for,
@@ -368,6 +366,8 @@ func syncLowersToSubscription(in PlatformInput, existing *enum.OwnershipStatus, 
 	return in.SyncFromSource && existing != nil && *existing == enum.OwnershipOwned && incoming == enum.OwnershipSubscription
 }
 
+// effectiveOwnership is the ownership status a platform row gets: the input's,
+// or owned when the input leaves it unset or empty.
 func effectiveOwnership(in PlatformInput) enum.OwnershipStatus {
 	if in.OwnershipStatus != nil && *in.OwnershipStatus != "" {
 		return *in.OwnershipStatus

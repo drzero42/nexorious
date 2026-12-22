@@ -13,18 +13,18 @@ import (
 )
 
 // RecordLibraryWrite records a sync's or a Match's library write: one
-// status changed row per ownership upgrade, otherwise one added row (when
+// status changed row per ownership change, otherwise one added row (when
 // added) or one already in library row. The sync worker passes
 // w.Result.Created; a Match passes whether any write of the editions created
 // the user game and this is the first item it completes in that Job.
 func RecordLibraryWrite(ctx context.Context, db bun.IDB, jobID, userID string, w externalgame.LibraryWrite, added bool) error {
 	ugID := w.Result.UserGameID
-	upgraded := false
+	changed := false
 	for _, pc := range w.Result.PlatformChanges {
 		if !pc.OwnershipChanged {
 			continue
 		}
-		upgraded = true
+		changed = true
 		if _, err := db.NewRaw(
 			`INSERT INTO changes (id, job_id, user_id, external_game_id, user_game_id, change_type, title, old_status, new_status, created_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
@@ -37,7 +37,7 @@ func RecordLibraryWrite(ctx context.Context, db bun.IDB, jobID, userID string, w
 	switch {
 	case added:
 		changeType = enum.ChangeAdded
-	case !upgraded:
+	case !changed:
 		changeType = enum.ChangeAlreadyInLibrary
 	default:
 		return nil
