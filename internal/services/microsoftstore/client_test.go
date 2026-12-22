@@ -294,6 +294,9 @@ func TestGetLibrary(t *testing.T) {
 		{ExternalID: "OWNEDGAME001", Title: "Demon's Quest", Platforms: []string{"pc-windows", "xbox-one", "xbox-series"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "OWNEDGAME001"},
 		{ExternalID: "GOLDGAME0001", Title: "Old Gold", Platforms: []string{"xbox-one"}, OwnershipStatus: enum.OwnershipSubscription, StoreLink: "GOLDGAME0001"},
 		{ExternalID: "BUNDLE000001", Title: "Racer Standard Edition", Platforms: []string{"pc-windows", "xbox-series"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "BUNDLE000001"},
+		// An add-on's name marks it, and the sync skips it if IGDB has no
+		// match (#2100); a demo the catalog says is one is left out.
+		{ExternalID: "ADDONGAME001", Title: "Racer - Season Pass", Platforms: []string{"xbox-series"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "ADDONGAME001", NotAGame: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d games, want %d: %+v", len(got), len(want), got)
@@ -301,7 +304,7 @@ func TestGetLibrary(t *testing.T) {
 	for i := range want {
 		g, w := got[i], want[i]
 		if g.ExternalID != w.ExternalID || g.Title != w.Title || g.OwnershipStatus != w.OwnershipStatus ||
-			g.StoreLink != w.StoreLink || !slices.Equal(g.Platforms, w.Platforms) {
+			g.StoreLink != w.StoreLink || !slices.Equal(g.Platforms, w.Platforms) || g.NotAGame != w.NotAGame {
 			t.Errorf("game %d = %+v, want %+v", i, g, w)
 		}
 	}

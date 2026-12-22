@@ -182,6 +182,9 @@ type ExternalGame struct {
 	UpdatedAt       time.Time             `bun:"updated_at,nullzero,notnull"       json:"updated_at"`
 	// LibraryWrittenAt is set by the library write only (#1338).
 	LibraryWrittenAt *time.Time `bun:"library_written_at" json:"-"`
+	// SkipCleared is set by the user's Unskip: the sync no longer skips the
+	// game by its name (externalgame.AutoSkip, #2100).
+	SkipCleared bool `bun:"skip_cleared,notnull" json:"-"`
 
 	Platforms []ExternalGamePlatform `bun:"rel:has-many,join:id=external_game_id" json:"-"`
 }

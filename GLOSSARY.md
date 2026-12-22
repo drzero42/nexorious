@@ -52,7 +52,7 @@ _Avoid_: candidate (a game in a pool not yet in its Queue), suggestion, IGDB can
 The IGDB game the user chose for an item in Pending review. Resolving lets the item end. In a sync the user's choice is the game's Match.
 
 **Skip**:
-The user's decision not to add a game to the library. It ends the game's Open item; in a sync it also stands for later syncs, until the user removes it. In a sync it applies to the game's whole Set of editions, or to one Edition alone when the user asks.
+The decision not to add a game to the library: the user's, or the sync's when it judges a title not to be a game and finds no match for it. It ends the game's Open item; in a sync it also stands for later syncs, until the user removes it. In a sync it applies to the game's whole Set of editions, or to one Edition alone when the user asks.
 
 **Ended**:
 A Job or Job item whose work is over: completed, failed, skipped (items only), or cancelled. Nothing acts on it again unless the user asks for a Retry. A Job item that has not ended is **Open**: `pending` or `pending_review`.

@@ -58,7 +58,7 @@ The module does not import the workers.
 | `pending_review` | The user acts next (Resolve or Skip) |
 | `completed` | Ended: the work was done |
 | `failed` | Ended by an error; can be retried |
-| `skipped` | Ended: the user, or a standing skip on the game, said not to do it |
+| `skipped` | Ended: the user, a standing skip on the game, or the sync's own Skip of a title it judges not to be a game, said not to do it |
 | `cancelled` | Ended because its Job was cancelled or failed |
 
 `pending` and `pending_review` are *open*. The status of an open item only says who acts next. It never records a decision: the IGDB game chosen for an item is kept in `resolved_igdb_id`.
@@ -92,7 +92,7 @@ stateDiagram-v2
     pending --> pending_review : worker cannot match
     pending --> completed : worker, or sync Match through another edition
     pending --> failed : worker, or recovery
-    pending --> skipped : worker (standing skip) or Skip
+    pending --> skipped : worker (standing skip, or its own Skip) or Skip
     pending_review --> pending : Resolve
     pending_review --> skipped : Skip
     pending_review --> completed : sync Match, or sync settle

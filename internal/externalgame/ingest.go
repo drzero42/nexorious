@@ -176,6 +176,31 @@ func matchUndecided(ctx context.Context, db bun.IDB, id string, igdbID int32, ig
 	return n > 0, nil
 }
 
+// AutoSkip is the sync's own Skip (#2100): the External game id, which its
+// storefront's name marks as not a game and which the match worker's search
+// found no match for, is skipped as the user's Skip would skip it alone. It
+// is skipped only when it has no decision, the user has not unskipped it
+// (skip_cleared) and no same-title game has a decision it would take
+// (precedent). It reports whether it skipped the game; when it did not, the
+// caller sends the game to Pending review, which takes a precedent or a
+// Match made meanwhile.
+func AutoSkip(ctx context.Context, db bun.IDB, id string) (bool, error) {
+	res, err := db.NewRaw(
+		`UPDATE external_games e SET is_skipped = true, updated_at = now()
+		 WHERE e.id = ? AND NOT e.skip_cleared AND `+Undecided("e")+`
+		   AND NOT EXISTS (SELECT 1 `+precedentFrom+`)`,
+		id, id,
+	).Exec(ctx)
+	if err != nil {
+		return false, fmt.Errorf("skip external_game: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("skip external_game: rows affected: %w", err)
+	}
+	return n > 0, nil
+}
+
 // MatchDLC is the write of the IGDB DLC an Owned extra was found to be
 // (internal/dlcimport, #2076): the External game id is matched to igdbID unless
 // the user decided it. Unlike AutoMatch it takes no same-title game's decision:

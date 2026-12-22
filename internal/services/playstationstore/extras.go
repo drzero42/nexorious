@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
@@ -32,7 +33,10 @@ type entitlementsResponse struct {
 	Entitlements []struct {
 		ID         string `json:"id"`
 		ActiveFlag bool   `json:"activeFlag"`
-		GameMeta   struct {
+		// IsGame is set on PS5 game entitlements only: false on a content
+		// viewer, absent on a few games (#2100).
+		IsGame   *bool `json:"isGame"`
+		GameMeta struct {
 			Name        string `json:"name"`
 			PackageType string `json:"packageType"`
 		} `json:"gameMeta"`
@@ -58,7 +62,7 @@ func (c *Client) GetOwnedExtras(ctx context.Context, npssoToken string) ([]store
 	size := c.entitlementPageSize
 	var extras []storefrontadapter.OwnedExtra
 	for offset := 0; ; offset += size {
-		body, err := c.fetchEntitlements(ctx, accessToken, offset, size)
+		body, err := c.fetchEntitlements(ctx, accessToken, "", offset, size)
 		if err != nil {
 			return nil, err
 		}
@@ -86,13 +90,17 @@ func (c *Client) GetOwnedExtras(ctx context.Context, npssoToken string) ([]store
 	}
 }
 
-// fetchEntitlements reads one page of the entitlements API.
-func (c *Client) fetchEntitlements(ctx context.Context, accessToken string, offset, limit int) (*entitlementsResponse, error) {
+// fetchEntitlements reads one page of the entitlements API: with
+// packageType set, only the entitlements of that package type.
+func (c *Client) fetchEntitlements(ctx context.Context, accessToken, packageType string, offset, limit int) (*entitlementsResponse, error) {
 	if err := c.limiter.Wait(ctx); err != nil {
 		return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
 	}
 	u := fmt.Sprintf("%s/api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta&limit=%d&offset=%d",
 		c.gamelistURL, limit, offset)
+	if packageType != "" {
+		u += "&gameMetaPackageType=" + url.QueryEscape(packageType)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, fmt.Errorf("psn: entitlements request: %w", err)
@@ -111,4 +119,43 @@ func (c *Client) fetchEntitlements(ctx context.Context, accessToken string, offs
 		return nil, fmt.Errorf("psn: entitlements decode: %w", err)
 	}
 	return &body, nil
+}
+
+// packagePS5Game is the package type of a PS5 game entitlement.
+const packagePS5Game = "PSGD"
+
+// fetchNotGames returns the title IDs of the PS5 titles the store says are
+// not games: every one of a title's game entitlements says isGame false. A
+// title with an entitlement that says true, or that has no isGame, is not
+// one of them, so a title ID two entitlements share is only left out when
+// both agree.
+func (c *Client) fetchNotGames(ctx context.Context, accessToken string) (map[string]bool, error) {
+	size := c.entitlementPageSize
+	notGame := map[string]bool{}
+	for offset := 0; ; offset += size {
+		body, err := c.fetchEntitlements(ctx, accessToken, packagePS5Game, offset, size)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range body.Entitlements {
+			if e.GameMeta.PackageType != packagePS5Game {
+				continue
+			}
+			id := e.TitleMeta.TitleID
+			isNot := e.IsGame != nil && !*e.IsGame
+			if prev, seen := notGame[id]; seen {
+				isNot = isNot && prev
+			}
+			notGame[id] = isNot
+		}
+		if len(body.Entitlements) == 0 || offset+size >= body.TotalResults {
+			break
+		}
+	}
+	for id, isNot := range notGame {
+		if !isNot {
+			delete(notGame, id)
+		}
+	}
+	return notGame, nil
 }

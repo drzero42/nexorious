@@ -436,8 +436,26 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	}
 	slog.DebugContext(ctx, "psn: purchased games fetched", "count", len(purchased))
 
+	// ── Titles the store says are not games are left out (#2100) ─────────
+	// Best effort: without the answer no title is left out, and a content
+	// viewer waits in Pending review as before.
+	notGames, err := c.fetchNotGames(ctx, accessToken)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.WarnContext(ctx, "psn: reading which titles are not games failed; leaving none out",
+			logging.KeySource, psnSource, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+	}
+	for id := range notGames {
+		delete(purchased, id)
+	}
+
 	// ── Owned set is authoritative; play history only enriches playtime ───
 	all := applyPlaytimeToOwned(purchased, played)
+	for i := range all {
+		all[i].NotAGame = storefrontadapter.NotAGameByName(all[i].Title)
+	}
 	slog.DebugContext(ctx, "psn: library fetch complete", "total_titles", len(all))
 
 	// ── Trophy progress; a title without it is sent with nil counts ──────
