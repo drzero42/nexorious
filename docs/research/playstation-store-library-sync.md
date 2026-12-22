@@ -1,9 +1,8 @@
-# PlayStation Store add-ons: research
+# PlayStation Store library sync: research
 
-Can a PlayStation Store sync import the add-ons (DLC and expansions) an account owns, as asked
-in [#2076](https://github.com/drzero42/nexorious/issues/2076)? Gathered 2026-12-21 from the
-projects named below and tried against a real PSN account with PS4 and PS5 purchases, PS Plus
-games and add-ons bought for games owned on disc.
+What the Sony APIs the PlayStation Store sync uses return, one section per API:
+[Purchased titles](#purchased-titles) for the library and [Add-ons](#add-ons) for its
+Owned extras.
 
 Markers used below:
 
@@ -12,7 +11,31 @@ Markers used below:
 - **[reported]**: stated by another project, not checked here.
 - **[inferred]**: my conclusion, not stated in any source.
 
-## Summary and recommendation
+## Purchased titles
+
+The library comes from the purchased-titles query, `getPurchasedGameList` on Sony's GraphQL
+endpoint (`/api/graphql/v1/op`), a persisted query at hash `827a423f…`. Checked 2026-12-22 for
+[#2099](https://github.com/drzero42/nexorious/issues/2099) against one real account, asking for
+every platform, 100 a page.
+
+- **Size:** 552 titles over 6 pages **[tested]**.
+- **Fields:** each game is a `GameLibraryTitle` with `titleId`, `name`, `platform`,
+  `membership`, `productId`, `entitlementId`, `conceptId`, `isActive`, `isDownloadable`,
+  `isPreOrder` and `image` **[tested]**. `conceptId` was null on every title checked
+  **[tested]**. The sync reads `titleId`, `name`, `platform` and `membership`.
+- **Subscription:** `subscriptionService`, which said whether a title came with PS Plus, is
+  gone: it was absent on all 552 titles **[tested]**. `membership` replaced it: `PS_PLUS` on
+  469 titles and `NONE` on 83 **[tested]**. The sync imports a `PS_PLUS` title as a
+  subscription and any other as owned.
+
+## Add-ons
+
+Can a PlayStation Store sync import the add-ons (DLC and expansions) an account owns, as asked
+in [#2076](https://github.com/drzero42/nexorious/issues/2076)? Gathered 2026-12-21 from the
+projects named below and tried against a real PSN account with PS4 and PS5 purchases, PS Plus
+games and add-ons bought for games owned on disc.
+
+### Summary and recommendation
 
 **Feasible.** Sony's entitlements API lists everything the account holds, add-ons included, and
 answers with the access token the sync already gets from the stored NPSSO sign-in **[tested]**.
@@ -28,7 +51,7 @@ game is the latter. So:
   copy, a free-to-play game or another release of a game have no parent game in the sync, so
   the parent is searched for on IGDB by the name the entitlement gives.
 
-## The entitlements API
+### The entitlements API
 
 `GET https://m.np.playstation.com/api/entitlement/v2/users/me/internal/entitlements`, with
 `Authorization: Bearer <access token>`, as
@@ -42,7 +65,7 @@ the token our `Client.Authenticate` returns is accepted **[tested]**.
   is all the sync needs; `drmdef` alone makes a page of 500 about 850 KB **[tested]**.
 - **Size:** the test account had 1,762 entitlements, from PS3 to PS5 **[tested]**.
 
-### What an entitlement says
+#### What an entitlement says
 
 | Field | Meaning |
 |---|---|
@@ -70,7 +93,7 @@ The package types seen **[tested]**:
 A PS4 and a PS5 copy of an add-on are two entitlements with different ids and parents (the
 PS4 and the PS5 title ID) **[tested]**.
 
-### What the candidates are
+#### What the candidates are
 
 The test account had 205 active candidates next to 499 games. A minority were expansions or
 DLC IGDB lists (Horizon Forbidden West: Burning Shores, Final Fantasy XVI's two expansions,
@@ -82,7 +105,7 @@ About 10 of them belonged to a game the account did not own digitally: a game ow
 (Tiny Tina's Wonderlands), a free-to-play game (Destiny 2) and a game owned under another
 release's title ID (Until Dawn) **[tested]**.
 
-## The store classification (rejected)
+### The store classification (rejected)
 
 The PS Store's public GraphQL answers `metGetProductById` (a persisted query, hash
 `a128042177bd93dd…`, published by
@@ -102,7 +125,7 @@ a second persisted-query hash, which breaks whenever Sony redeploys the store wi
 query **[reported]**. IGDB's list of a game's DLC does the same job from data the sync already
 relies on.
 
-## Other sources
+### Other sources
 
 - [psn-client-ruby](https://github.com/SirNicholas/psn-client-ruby) describes the entitlements as
   "the complete ownership ledger down to DLC and free claims", unlike the games-only purchased

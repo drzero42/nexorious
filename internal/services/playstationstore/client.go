@@ -204,10 +204,10 @@ type purchasedGamesResponse struct {
 	Data struct {
 		PurchasedTitlesRetrieve *struct {
 			Games []struct {
-				TitleID             string `json:"titleId"`
-				Name                string `json:"name"`
-				Platform            string `json:"platform"`
-				SubscriptionService string `json:"subscriptionService"`
+				TitleID    string `json:"titleId"`
+				Name       string `json:"name"`
+				Platform   string `json:"platform"`
+				Membership string `json:"membership"`
 			} `json:"games"`
 		} `json:"purchasedTitlesRetrieve"`
 	} `json:"data"`
@@ -277,7 +277,7 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 			}
 
 			ownership := enum.OwnershipOwned
-			if g.SubscriptionService == "PS_PLUS" {
+			if g.Membership == "PS_PLUS" {
 				ownership = enum.OwnershipSubscription
 			}
 

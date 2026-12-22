@@ -21,7 +21,7 @@ func RecordLibraryWrite(ctx context.Context, db bun.IDB, jobID, userID string, w
 	ugID := w.Result.UserGameID
 	upgraded := false
 	for _, pc := range w.Result.PlatformChanges {
-		if !pc.OwnershipUpgraded {
+		if !pc.OwnershipChanged {
 			continue
 		}
 		upgraded = true
