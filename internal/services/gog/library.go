@@ -102,19 +102,7 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 	entries := make([]storefrontadapter.ExternalGameEntry, 0, len(body.Products))
 	for _, p := range body.Products {
 		id := strconv.FormatInt(p.ID, 10)
-		var platforms []string
-		if p.WorksOn.Windows {
-			platforms = append(platforms, "pc-windows")
-		}
-		if p.WorksOn.Mac {
-			platforms = append(platforms, "mac")
-		}
-		if p.WorksOn.Linux {
-			platforms = append(platforms, "pc-linux")
-		}
-		if len(platforms) == 0 {
-			platforms = []string{"pc-windows"}
-		}
+		platforms := platformSlugs(p.WorksOn.Windows, p.WorksOn.Mac, p.WorksOn.Linux)
 		entries = append(entries, storefrontadapter.ExternalGameEntry{
 			ExternalID:      id,
 			Title:           p.Title,
@@ -123,4 +111,23 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 		})
 	}
 	return entries, numPages, nil
+}
+
+// platformSlugs maps the systems GOG says a product runs on to platform
+// slugs. A product that names none is a Windows product.
+func platformSlugs(windows, mac, linux bool) []string {
+	var platforms []string
+	if windows {
+		platforms = append(platforms, "pc-windows")
+	}
+	if mac {
+		platforms = append(platforms, "mac")
+	}
+	if linux {
+		platforms = append(platforms, "pc-linux")
+	}
+	if len(platforms) == 0 {
+		platforms = []string{"pc-windows"}
+	}
+	return platforms
 }

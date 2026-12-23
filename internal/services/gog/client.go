@@ -15,6 +15,7 @@ type Client struct {
 	httpClient *http.Client
 	tokenBase  string
 	embedBase  string
+	apiBase    string
 }
 
 // NewClient creates a Client with production GOG endpoints.
@@ -23,15 +24,18 @@ func NewClient() *Client {
 		httpClient: &http.Client{Transport: observability.HTTPTransport()},
 		tokenBase:  defaultTokenBase,
 		embedBase:  defaultEmbedBase,
+		apiBase:    defaultAPIBase,
 	}
 }
 
 // NewClientWithURLs creates a Client with overridden base URLs for testing.
-// tokenBase replaces https://auth.gog.com; embedBase replaces https://embed.gog.com.
+// tokenBase replaces https://auth.gog.com; embedBase replaces both
+// https://embed.gog.com and https://api.gog.com, whose paths do not overlap.
 func NewClientWithURLs(tokenBase, embedBase string) *Client {
 	return &Client{
 		httpClient: &http.Client{Transport: observability.HTTPTransport()},
 		tokenBase:  tokenBase,
 		embedBase:  embedBase,
+		apiBase:    embedBase,
 	}
 }
