@@ -54,9 +54,9 @@ func (f *fakeMicrosoftStore) Refresh(_ context.Context, refreshToken string) (mi
 	return f.refreshed, f.refreshErr
 }
 
-func (f *fakeMicrosoftStore) GetLibrary(_ context.Context, accessToken string, _ func([]storefrontadapter.ExternalGameEntry) error) error {
+func (f *fakeMicrosoftStore) GetLibrary(_ context.Context, accessToken string, _ func([]storefrontadapter.ExternalGameEntry) error) ([]storefrontadapter.OwnedExtra, error) {
 	f.libraryToken = accessToken
-	return nil
+	return nil, nil
 }
 
 func TestStartMicrosoftStoreSignIn(t *testing.T) {

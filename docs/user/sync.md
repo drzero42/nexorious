@@ -72,6 +72,7 @@ A Microsoft Store sync brings in the games your Microsoft account owns digitally
 - **Achievements come from your play history.** A game you have played on this account gets your achievement counts (unlocked and total). A game you have not played, or one Xbox reports no achievements for, gets none.
 - **No playtime.** Xbox does not give Nexorious your hours played.
 - **Some titles are shortened.** The Store names a few older games in short form, so they may land under **Unmatched** for you to match.
+- **DLC and expansions you own are brought in**, as a PlayStation Store sync does: only what IGDB lists as DLC of its game, so cosmetics, item packs and in-game currency are left out and never listed as **Unmatched**. The add-ons in a bundle or a deluxe edition you own count too, and an add-ons bundle is not brought in as a game. DLC IGDB does not list is left out; add it yourself. DLC of an Unmatched game is brought in once you match the game.
 
 Demos, trials and apps are left out. The Store lists some add-ons as games: one whose name says it is an add-on, a season pass, a soundtrack or the like is skipped when IGDB has no match for it, as on PlayStation, and you can unskip it.
 

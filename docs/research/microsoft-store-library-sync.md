@@ -102,8 +102,11 @@ are the ones chosen.
 - **A purchase** becomes a Copy that is owned.
 - **A Games with Gold grant** becomes a Copy held through a subscription, since it is playable
   only while the subscription lasts.
-- **Left out:** subscriptions themselves, trials and demos, revoked or expired items, add-ons,
-  and anything that is not a game.
+- **Left out:** subscriptions themselves, trials and demos, revoked or expired items, in-game
+  currency, and anything that is neither a game nor an add-on.
+- **Add-ons** are Owned extras, not games: an owned product whose catalog entry names the game it
+  belongs to, and each add-on in a DLC bundle or an edition the account owns. IGDB decides which
+  of them are DLC of their game ([Add-ons](#add-ons)).
 - **No Game Pass titles** in the first version.
 - **Backward-compatible Xbox 360 purchases** are brought in, as Xbox 360 games that are owned:
   found through play history and confirmed by xbox.com's own answer, with the same sign-in
@@ -192,6 +195,47 @@ long-lived account with Xbox 360 history. All **[measured]**.
 
 **Not seen on either account:** a paid modern purchase, a Games with Gold item, a trial, an
 add-on labelled as a game, and a Collections list longer than one page.
+
+### Add-ons
+
+Looked at 2026-12-23, for importing owned DLC (#2078). The account used owns no DLC, so how
+Collections lists a bought add-on is not measured; the rest comes from the public catalog and
+Microsoft's documentation.
+
+- **Collections names no parent.** No item carries a parent product or title. The keys seen on
+  the account: `acquiredDate`, `additionalIds`, `autoRenew`, `beneficiary`,
+  `effectiveBeneficiaries`, `endDate`, `externalReferences`, `fulfillmentData`, `isCacheable`,
+  `isTrial`, `itemId`, `localTicketReference`, `modifiedDate`, `musicTracksInfo`, `orderId`,
+  `orderLineItemId`, `ownershipType`, `productFamily`, `productId`, `productKind`,
+  `productTitleId`, `purchasedCountry`, `purchaser`, `quantity`, `recurrenceId`,
+  `sharingSource`, `skuId`, `skuType`, `startDate`, `status`, `tags`, `transactionId`
+  **[measured]**.
+- **Collections lists more than games:** `Game`, `Durable`, `Application`, `Pass` and
+  `TVEpisode` were seen **[measured]**. Microsoft documents `Application`, `Durable`, `Game` and
+  `UnmanagedConsumable` **[doc]**.
+- **A free `Durable` the catalog does not know** (in the US, Danish, UK and German markets) was
+  on the account, with `quantity` 0 and no order **[measured]**.
+- **The catalog names an add-on's game.** An add-on's entry has
+  `MarketProperties[].RelatedProducts[]` with `RelationshipType` `addOnParent` and the game's
+  product id: "Forza Horizon 5 Rally Adventure" (`9PCR7TSM1S96`, `Durable`) names
+  `9NNX1VVR3KNQ`, the `Game` "Forza Horizon 5". Of about 160 products looked at, every add-on,
+  consumable and currency pack named one, and none of 76 `Game` products did **[probed]**.
+- **The parent can be another product than the edition owned.** Forza Horizon 5's add-ons name
+  `9NNX1VVR3KNQ`; the Standard, Deluxe and Premium Editions are other products **[probed]**.
+- **Which kinds DLC is sold as.** Most add-ons are `Durable`. Some DLC is `Consumable`: "Gears 5
+  Ultimate Add-On" and several season passes. So is some currency (Diablo IV Platinum, Starfield
+  Creation Credits); other currency is `UnmanagedConsumable` (Sea of Thieves Ancient Coins)
+  **[probed]**. Leaving out consumables would lose DLC, so only `UnmanagedConsumable` is left
+  out, and IGDB, which lists no currency as DLC, decides the rest **[inferred]**.
+- **The add-ons labelled as games are DLC bundles.** "Forza Horizon 5 Premium Add-Ons Bundle",
+  "Forza Motorsport Premium Add-Ons Bundle", "Starfield Premium Edition Upgrade" and "Minecraft
+  Dungeons Ultimate DLC Bundle" are `Game` products that name no parent. Their
+  `BundledSkus[].BigId` are add-ons, each naming its game. An edition ("Forza Horizon 5 Premium
+  Edition") bundles the game and add-ons alike **[probed]**.
+
+Not known: whether Collections labels a bought add-on `Durable` as the catalog does, whether it
+lists the add-ons of a bundle or an edition one by one besides the bundle, and whether it lists
+consumables at all. The sync reads the add-ons of both, each once, so either answer works.
 
 ## What the earlier spike got wrong
 
