@@ -14,6 +14,28 @@
 // DeleteForStorefront, DeleteForAllUsers), and the read of a game's IGDB
 // platform IDs that scopes its IGDB search (IGDBPlatformIDs).
 //
+// It owns an External game's state (#2101, ADR 0019, models.ExternalGameState):
+// Skipped, Failed, Matched or Unmatched, in that order of precedence. The
+// database generates it from is_skipped, failed_at and resolved_igdb_id, so
+// the decisions and the sync's matches change it by writing their columns,
+// and each clears failed_at. MarkFailed (a sync item of the game failed) and
+// ClearFailed (its search ended without a match) write failed_at alone. The
+// transitions:
+//
+//	From                        Event                                  To
+//	(new)                       Seen                                   Unmatched
+//	Unmatched, Failed           AutoMatch, MatchDLC, TakePrecedent,    Matched or Skipped
+//	                            TakeMatchPrecedent, AutoSkip
+//	Unmatched, Failed           ClearFailed                            Unmatched
+//	Unmatched, Matched          MarkFailed                             Failed
+//	Failed                      a library write                        Matched
+//	Unmatched, Failed, Matched  Match                                  Matched
+//	Unmatched, Failed, Matched  Skip                                   Skipped
+//	Skipped                     Unskip                                 Matched if matched, else Unmatched
+//
+// Whether a sync is working on a game is not part of its state: that comes
+// from the game's item, which internal/joblifecycle owns.
+//
 // The SQL condition builders (SameTitle, SameEdition, SameGame, Undecided,
 // EditionKey) are the one definition of those relations: the lock, the
 // storefront list, the review badge and the open-item lookups are built from
@@ -138,7 +160,7 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	out.Result = res
 
 	if _, err := db.NewRaw(
-		`UPDATE external_games SET updated_at = now(), library_written_at = clock_timestamp() WHERE id = ?`, eg.ID,
+		`UPDATE external_games SET updated_at = now(), library_written_at = clock_timestamp(), failed_at = NULL WHERE id = ?`, eg.ID,
 	).Exec(ctx); err != nil {
 		return out, fmt.Errorf("stamp library_written_at: %w", err)
 	}

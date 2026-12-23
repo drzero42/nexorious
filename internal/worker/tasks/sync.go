@@ -788,10 +788,10 @@ func (w *IGDBMatchWorker) completeSameTitleReviews(ctx context.Context, item *mo
 	}
 }
 
-// toReview puts the item in Pending review, unless the game has a decision by
-// now: a Match committed during the search, or a same-title game was
-// decided and this game takes it (precedent). Then it goes on to the write
-// stage. The game's row is locked in the transition, so a Match in progress
+// toReview puts the item in Pending review, and its game is Unmatched, unless
+// the game has a decision by now: a Match committed during the search, or a
+// same-title game was decided and this game takes it (precedent). Then it
+// goes on to the write stage. The game's row is locked in the transition, so a Match in progress
 // is waited for (#1338).
 func (w *IGDBMatchWorker) toReview(ctx context.Context, rj *river.Job[IGDBMatchArgs], itemID, externalGameID string, candidates json.RawMessage, confidence *float64) error {
 	return exitOrRetry(ctx, w.LC.AwaitReview(ctx, itemID, rj.ID, joblifecycle.Review{
@@ -811,7 +811,9 @@ func (w *IGDBMatchWorker) toReview(ctx context.Context, rj *river.Job[IGDBMatchA
 			if resolved != nil {
 				return UserGameArgs{JobItemID: itemID}, nil
 			}
-			return nil, nil
+			// The search ended without a match: the game is Unmatched, also
+			// when an earlier item of it failed (#2101).
+			return nil, externalgame.ClearFailed(ctx, tx, externalGameID)
 		},
 	}))
 }

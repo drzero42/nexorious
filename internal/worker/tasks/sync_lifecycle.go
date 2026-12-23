@@ -13,6 +13,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/jobdiff"
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
@@ -45,7 +46,14 @@ func syncKind() *joblifecycle.Kind {
 		},
 		HasEffects: func(joblifecycle.Outcome) bool { return true },
 		Effects:    syncEffects,
-		Observer:   syncObserver{},
+		// A failed item fails its game (#2101), whoever failed it.
+		ItemFailed: func(ctx context.Context, tx bun.Tx, _ *models.Job, it *models.JobItem) error {
+			if it.ExternalGameID == nil {
+				return nil
+			}
+			return externalgame.MarkFailed(ctx, tx, *it.ExternalGameID)
+		},
+		Observer: syncObserver{},
 	}
 }
 
