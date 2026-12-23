@@ -11,7 +11,7 @@ If you've just got an account, here's your first ten minutes:
 
 1. **Sign in** with your username and password.
 2. **Choose how to fill your library.** If your collection already lives on Steam, GOG, Epic, PlayStation, Humble Bundle, or Amazon Games, go to **Sync** and connect an account — for most people that's the quickest way to get going, since it pulls your whole purchase history in at once. If you only want to track a handful of titles, use **Add Game** to search for them instead. You can do both, and add more anytime.
-3. **Review any sync matches.** A sync brings most games in automatically; the few Nexorious isn't sure about wait in a **Pending Review** list for you to confirm. Clearing it once leaves your library tidy.
+3. **Match the games a sync could not.** A sync brings most games in automatically; the few it can't match wait in an **Unmatched** list on the storefront's page for you to match or skip. Syncs keep running meanwhile, and the next one tries to match them again.
 4. **Explore your Library.** Browse, search, and filter your collection, and start tracking where you are with each game using its **play status**.
 
 The rest of this guide is reference detail — read the parts you need when you need them.

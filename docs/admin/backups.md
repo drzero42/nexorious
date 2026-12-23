@@ -40,9 +40,9 @@ Otherwise it goes on, in this order:
 
 **Work that was running or waiting is cancelled, not resumed**, whether the restore succeeded, failed or was rolled back. After the restart no Job is active: every Job that was pending or running is shown as failed with "interrupted by a restore". In practice:
 
-- an import has to be uploaded again, including one that was waiting for you to review matches;
+- an import has to be uploaded again, including one that was waiting for you to match its Unmatched games;
 - an export has to be started again;
-- an interrupted sync is picked up by the next sync, which also raises again any games that were waiting for review.
+- an interrupted sync is picked up by the next sync; Unmatched games stay Unmatched, since they never wait on a sync.
 
 The restored database has its own sessions, so you usually have to log in again.
 

@@ -23,7 +23,7 @@ func EditionsOpenItemJobs(ctx context.Context, db bun.IDB, userID, id string) ([
 }
 
 // OwnOpenItemJobs returns the active Jobs in which the user's External game id
-// itself has an open item (pending or in Pending review), newest first: the
+// itself has an open item (models.OpenJobItemStatuses), newest first: the
 // Jobs a decision on that edition alone touches (#1452). It is a plain read,
 // without locks.
 func OwnOpenItemJobs(ctx context.Context, db bun.IDB, userID, id string) ([]string, error) {
@@ -62,7 +62,7 @@ type OpenItem struct {
 	Status         models.JobItemStatus `bun:"status"`
 }
 
-// EditionsOpenItems returns the open items (pending or in Pending review) of
+// EditionsOpenItems returns the open items (models.OpenJobItemStatuses) of
 // the External games editions in the Job jobID, in id order.
 func EditionsOpenItems(ctx context.Context, db bun.IDB, jobID string, editions []string) ([]OpenItem, error) {
 	var items []OpenItem

@@ -342,8 +342,8 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 	// Mark the dispatch done, recording the fetch (last_synced_at,
 	// last_fetched_at and the cleared credentials flag) as this sync's own
 	// write, with sync.recovered when this fetch ends an outage, and queue
-	// the store-link refresh: every game's row exists now, and games reach
-	// Pending Review while the rest are still matched. The module then
+	// the store-link refresh: every game's row exists now, and games are
+	// left Unmatched while the rest are still matched. The module then
 	// evaluates completion (an empty library completes here).
 	return exitOrRetry(ctx, w.LC.MarkDispatched(ctx, p.JobID, rj.ID, joblifecycle.Dispatched{
 		Insert: append([]river.JobArgs{StoreLinkRefreshDispatchArgs{UserID: p.UserID, Storefront: p.Storefront}}, extraChecks...),
@@ -535,9 +535,9 @@ type IGDBMatchWorker struct {
 // it ran (the other game's decision changed in between).
 var errNoPrecedent = errors.New("igdb_match: no same-title game has a decision any more")
 
-// errNoMatchToTake rolls back the completion of one same-title review: the
-// game's precedent is not a match (it is a skip, or the match is gone), so the
-// game keeps its item in review.
+// errNoMatchToTake rolls back settling one same-title game: the game's
+// precedent is not a match (it is a skip, or the match is gone), so the game
+// stays Unmatched.
 var errNoMatchToTake = errors.New("igdb_match: no same-title match to take")
 
 func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]) error {
@@ -696,7 +696,7 @@ var errNotSkipped = errors.New("igdb_match: the game is not skipped by its name"
 // skipped (externalgame.AutoSkip) and its item ends skipped with its
 // 'skipped' Diff row, as a user's Skip of the game alone would. It reports
 // false, with nothing written, when the game may not be skipped; the caller
-// then sends it to Pending review.
+// then leaves it Unmatched.
 func (w *IGDBMatchWorker) skipNotAGame(ctx context.Context, rj *river.Job[IGDBMatchArgs], item *models.JobItem, eg *models.ExternalGame) (bool, error) {
 	err := w.LC.EndItem(ctx, item.ID, rj.ID, joblifecycle.ItemResult{
 		Status: models.JobItemStatusSkipped,

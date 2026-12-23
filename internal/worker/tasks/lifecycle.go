@@ -24,6 +24,8 @@ func importDuplicateKey(j *models.Job) (joblifecycle.DupKey, bool) {
 	return joblifecycle.DupKey{Source: j.Source, UserID: j.UserID}, true
 }
 
+// importHasEffects: the kind has ending effects when its Job completes or
+// fails. Sync has the same.
 func importHasEffects(o joblifecycle.Outcome) bool {
 	return o == joblifecycle.OutcomeCompleted || o == joblifecycle.OutcomeFailed
 }

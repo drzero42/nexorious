@@ -33,7 +33,8 @@
 //	Unmatched, Failed, Matched  Skip                                   Skipped
 //	Skipped                     Unskip                                 Matched if matched, else Unmatched
 //
-// Whether a sync is working on a game is not part of its state: that comes
+// The storefront list, the review badge, nexctl and MCP read the stored
+// state. Whether a sync is working on a game is not part of it: that comes
 // from the game's item, which internal/joblifecycle owns.
 //
 // The SQL condition builders (SameTitle, SameEdition, SameGame, Undecided,

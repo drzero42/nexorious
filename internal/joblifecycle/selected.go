@@ -27,8 +27,8 @@ func (m *Module) SkipItems(ctx context.Context, jobID string, sel Selector) (int
 // CompleteItems completes the items sel returns that are pending or in
 // Pending review in this Job, after sel did the library writes: an owner is
 // cancelled, and completion is evaluated. internal/decision's Match uses it,
-// and so does sync's settle (a confident match completes the same-title games
-// waiting in Pending review). It returns how many it completed; a Job that
+// and so does sync's settle, which writes the same-title games the sync left
+// Unmatched in the Job's transaction and returns no items: theirs have ended. It returns how many it completed; a Job that
 // is not active is refused (ErrJobNotActive) before sel runs.
 func (m *Module) CompleteItems(ctx context.Context, jobID string, sel Selector) (int, error) {
 	return m.endSelected(ctx, "complete_items", jobID, models.JobItemStatusCompleted, sel)
@@ -91,7 +91,7 @@ func (m *Module) endSelected(ctx context.Context, op, jobID string, status model
 			}
 		}
 		n = len(done)
-		return m.evaluate(ctx, tx, st, k, job, true)
+		return m.evaluate(ctx, tx, st, k, job)
 	})
 	return n, err
 }

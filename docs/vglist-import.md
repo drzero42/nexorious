@@ -4,7 +4,7 @@ This document is the source of truth for how Nexorious imports a game library fr
 
 [vglist](https://github.com/connorshea/vglist) is an open-source, self-hosted game-tracking web app powered by Wikidata. A user can export their entire library from **Settings → Export Library**, which produces a single **JSON** file. This importer exists so a vglist user can bring that library into Nexorious with as little loss as possible. Like Darkadia, it is a **one-off migration path**, not a recurring sync — there is no persistent connection, no incremental re-import, and no state kept "for next time".
 
-It runs on the shared, source-neutral import pipeline (the same `jobs` / `job_items` machinery as Darkadia). The only vglist-specific code is the **mapper**: `Parse(raw []byte) ([]importmodel.Game, error)` plus a signature validator. Everything after the mapper — IGDB matching, `pending_review`, finalising into `user_games` + `user_game_platforms`, additive merge, job history — is identical for every source.
+It runs on the shared, source-neutral import pipeline (the same `jobs` / `job_items` machinery as Darkadia). The only vglist-specific code is the **mapper**: `Parse(raw []byte) ([]importmodel.Game, error)` plus a signature validator. Everything after the mapper — IGDB matching, Unmatched items (`pending_review`), finalising into `user_games` + `user_game_platforms`, additive merge, job history — is identical for every source.
 
 ---
 
@@ -30,7 +30,7 @@ Identifying games requires IGDB. **The import is blocked unless IGDB is configur
 | **Platform** | A platform the user owns the game on. vglist platform names are free-form **Wikidata English labels** (e.g. `"Microsoft Windows"`, `"PlayStation 4"`), not a fixed enum. |
 | **Store** | A digital storefront the user owns the game through (e.g. Steam, GOG). vglist store names are **arbitrary admin-entered strings**, not a fixed list. Platforms and stores are two independent sets on the entry — vglist does **not** pair a specific store with a specific platform. |
 | **IGDB** | The canonical game database Nexorious uses to identify games. Required for this import. |
-| **pending_review** | The state in which a game's IGDB match was ambiguous and the user must pick a candidate (or skip). Shared with the sync system. |
+| **Unmatched** | An import item whose IGDB match was ambiguous, waiting for the user to pick a candidate (or skip); its status is `pending_review`. It keeps the import's Job open, where a sync leaves such a game Unmatched without waiting. |
 
 ---
 
@@ -115,7 +115,7 @@ unplayed  in_progress  dropped  completed  fully_completed  not_applicable  paus
 
 ### Pipeline shape
 
-The mapper parses the JSON into one canonical `importmodel.Game` per entry. The shared pipeline then matches each title to IGDB (auto-resolve or `pending_review`), and on finalise writes `user_games` + `user_game_platforms` with additive merge semantics. None of that is vglist-specific.
+The mapper parses the JSON into one canonical `importmodel.Game` per entry. The shared pipeline then matches each title to IGDB (auto-resolve, or an Unmatched item in `pending_review`), and on finalise writes `user_games` + `user_game_platforms` with additive merge semantics. None of that is vglist-specific.
 
 ### Prerequisite: IGDB is required
 
@@ -205,7 +205,7 @@ Shared and additive-only, identical to Darkadia: never clear the library, never 
 
 ### Review, resolution, and cleanup
 
-Ambiguous IGDB matches flow to the existing generic `pending_review` surface (`JobItemsDetails` + `IGDBMatchDialog`); vglist gets no bespoke review UI.
+Ambiguous IGDB matches are Unmatched items on the existing generic `pending_review` surface (`JobItemsDetails` + `IGDBMatchDialog`); vglist gets no bespoke review UI.
 
 ---
 

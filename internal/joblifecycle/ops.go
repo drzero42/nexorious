@@ -140,7 +140,7 @@ func (m *Module) CreateWithItems(ctx context.Context, nj NewJob, items []NewItem
 				return err
 			}
 		}
-		if err := m.evaluate(ctx, tx, st, k, job, false); err != nil {
+		if err := m.evaluate(ctx, tx, st, k, job); err != nil {
 			return err
 		}
 		out = Created{JobID: job.ID, Created: true}
@@ -307,7 +307,7 @@ func (m *Module) MarkDispatched(ctx context.Context, jobID string, riverJobID in
 				return err
 			}
 		}
-		return m.evaluate(ctx, tx, st, k, job, false)
+		return m.evaluate(ctx, tx, st, k, job)
 	})
 }
 
@@ -429,7 +429,7 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 		if err := m.endItem(ctx, tx, st, k, job, item, r.Status, r.Reason, result); err != nil {
 			return err
 		}
-		return m.evaluate(ctx, tx, st, k, job, false)
+		return m.evaluate(ctx, tx, st, k, job)
 	})
 }
 

@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/drzero42/nexorious/internal/config"
 	"github.com/drzero42/nexorious/internal/db/models"
@@ -452,5 +454,26 @@ func TestSyncMetrics_RetriedItemCountsOnceMore_OutcomeOnce(t *testing.T) {
 	}
 	if n := scrapeMetric(t, "nexorious_sync_total", `source="steam"`); n != 1 {
 		t.Errorf("sync outcomes counted = %d, want 1", n)
+	}
+}
+
+// An awaiting_review effect an older version queued for a sync, before the
+// upgrade, does nothing: a sync has no such effect any more (#2101).
+func TestSyncEffects_OldAwaitingReviewEffect_DoesNothing(t *testing.T) {
+	userID := edSetup(t)
+	jobID := edInsertJob(t, userID, "processing", true)
+	w := &joblifecycle.EffectsWorker{Module: newTestLC(t)}
+	err := w.Work(context.Background(), &river.Job[joblifecycle.EffectsArgs]{
+		JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 5},
+		Args:   joblifecycle.EffectsArgs{JobID: jobID, Outcome: "awaiting_review"},
+	})
+	if err != nil {
+		t.Fatalf("effects: %v", err)
+	}
+	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 0 {
+		t.Errorf("sync.needs_review events = %d, want 0", n)
+	}
+	if n := countRows(t, `SELECT COUNT(*) FROM river_job WHERE kind = 'store_link_refresh_dispatch'`); n != 0 {
+		t.Errorf("store-link refreshes queued = %d, want 0", n)
 	}
 }

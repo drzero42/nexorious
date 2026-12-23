@@ -4,8 +4,9 @@
 // (ADR 0009); this module adds the Job glue around it. The sync handlers bind
 // the request, call Module and answer its errors.
 //
-// Match and Skip find the active sync Jobs with an open item (pending or in
-// Pending review) of the games the Decision changes: every edition of the
+// Match and Skip find the active sync Jobs with an open item (pending: a sync
+// never leaves an item waiting on the user, #2101) of the games the Decision
+// changes: every edition of the
 // given game, or with only-this-edition the game alone, whose own items are
 // then the only ones that count (#1452). They act on every such Job, each in
 // that Job's lifecycle transaction, which locks the Job row before the
@@ -31,8 +32,8 @@
 // editions'.
 //
 // Unskip touches no items and enters no Job: clearing a skip leaves nothing a
-// sync is waiting on, and an unskipped game that is not matched shows as
-// unmatched until the user or the next sync matches it. It goes through this
+// sync is waiting on, and an unskipped game that is not matched is Unmatched
+// until the user or the next sync matches it. It goes through this
 // module only so the three Decisions share one entry point.
 //
 // A Decision starts no River job (ADR 0002). After commit, Match and Unskip
@@ -47,11 +48,10 @@
 // unchanged. It marks them with joblifecycle.Abort inside a lifecycle
 // transaction, so a refusal is not logged as a failed transition.
 //
-// Settle, the match worker completing the same-title games in Pending review
-// that a confident match lets take that match (ADR 0008), stays outside the
-// module. It is not a user's Decision: it runs inside a sync's own work, one
-// savepoint per game and best effort, so it keeps calling CompleteItems
-// directly.
+// Settle, the match worker giving a confident match to the same-title games
+// the sync left Unmatched (ADR 0008), stays outside the module. It is not a
+// user's Decision: it runs inside a sync's own work, one savepoint per game
+// and best effort, so it keeps using CompleteItems' Job transaction directly.
 //
 // guard_test.go fails on the module linking internal/api or
 // internal/worker/tasks, and on non-test code outside this package and

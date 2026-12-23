@@ -40,7 +40,7 @@ An itch.io sync brings in the games in your itch.io library: games you bought or
 
 - **Bundle games appear once claimed.** Games in a large bundle get into your itch.io library only when you claim each one on itch.io. Claim a game there and the next sync brings it in.
 - **A free game you downloaded without paying is not owned.** itch.io records ownership only when you go through the purchase dialog, even if you pay nothing for a pay-what-you-want game. A game you downloaded straight away is not in your itch.io library, so it does not appear.
-- **A game IGDB does not have can only be skipped.** Many itch.io games are small and not in IGDB. They land in **Pending Review**, and if search does not find them there is nothing to match them to; skip them.
+- **A game IGDB does not have can only be skipped.** Many itch.io games are small and not in IGDB. They land under **Unmatched**, and if search does not find them there is nothing to match them to; skip them.
 
 Only games are brought in: tools, comics, books, soundtracks and asset packs are left out. A game played in the browser gets the **Web browser** platform.
 
@@ -48,13 +48,13 @@ Only games are brought in: tools, comics, books, soundtracks and asset packs are
 
 A PlayStation Store sync brings in the PS4 and PS5 games your PSN account owns digitally, including PS Plus games, which are marked as subscription games, with your hours played and trophy counts. It also brings in the DLC and expansions you bought:
 
-- **Only what IGDB lists as DLC of its game.** PlayStation lists everything you bought for a game together: expansions, costumes, weapon skins, item packs and unlock keys. Nexorious looks up the game's DLC and expansions on IGDB and brings in the ones you own. The rest is left out, never shown and never sent to **Pending Review**. DLC IGDB does not list is left out too; add it yourself.
+- **Only what IGDB lists as DLC of its game.** PlayStation lists everything you bought for a game together: expansions, costumes, weapon skins, item packs and unlock keys. Nexorious looks up the game's DLC and expansions on IGDB and brings in the ones you own. The rest is left out, never shown and never listed as **Unmatched**. DLC IGDB does not list is left out too; add it yourself.
 - **DLC for a game you own on disc is brought in.** Nexorious finds the game on IGDB by its name. If the disc game is in your library, the DLC shows on its page.
-- **DLC of a game in Pending Review waits for it.** Once you match the game, its DLC is brought in.
+- **DLC of an Unmatched game waits for it.** Once you match the game, its DLC is brought in.
 - **PS Plus DLC is a subscription copy**, as PS Plus games are.
 - Themes, avatars and season passes are left out. A season pass's content arrives as its own DLC.
 
-PlayStation also lists the extras that came with a game, such as art books and soundtracks, and media apps such as YouTube, as if they were games. A PS5 title PlayStation itself says is not a game, such as a digital content viewer, is left out. A title whose name says it is an extra or a media app is skipped when IGDB has no match for it, so it does not wait in **Pending Review**. You find it with your other skipped games, and you can unskip it; a later sync then leaves it alone. A title like that which does match on IGDB is brought in as usual.
+PlayStation also lists the extras that came with a game, such as art books and soundtracks, and media apps such as YouTube, as if they were games. A PS5 title PlayStation itself says is not a game, such as a digital content viewer, is left out. A title whose name says it is an extra or a media app is skipped when IGDB has no match for it, so it does not wait under **Unmatched**. You find it with your other skipped games, and you can unskip it; a later sync then leaves it alone. A title like that which does match on IGDB is brought in as usual.
 
 ### What a Microsoft Store sync brings in
 
@@ -65,7 +65,7 @@ A Microsoft Store sync brings in the games your Microsoft account owns digitally
 - **Games on disc are not brought in.** A disc is not tied to your account. Add those games yourself, with **Physical** as the storefront.
 - **Achievements come from your play history.** A game you have played on this account gets your achievement counts (unlocked and total). A game you have not played, or one Xbox reports no achievements for, gets none.
 - **No playtime.** Xbox does not give Nexorious your hours played.
-- **Some titles are shortened.** The Store names a few older games in short form, so they may land in **Pending Review** for you to match.
+- **Some titles are shortened.** The Store names a few older games in short form, so they may land under **Unmatched** for you to match.
 
 Demos, trials and apps are left out. The Store lists some add-ons as games: one whose name says it is an add-on, a season pass, a soundtrack or the like is skipped when IGDB has no match for it, as on PlayStation, and you can unskip it.
 
@@ -85,13 +85,13 @@ For each storefront you can choose how often it syncs — manually only, or hour
 
 ## Reviewing matches
 
-Most games match to IGDB automatically. The ones Nexorious isn't sure about land in a **Pending Review** list on the storefront's page, and the Sync entry in the sidebar shows a badge with how many are waiting. For each one you can **find the right match** from IGDB search, or **skip** it so it's left out and not raised again. That search box accepts an **IGDB ID** as well as a title — handy when the title results miss the mark (see [Adding games](library.md#adding-games) for how to find the ID). Matched games can be **re-matched** if Nexorious got one wrong, and anything you skipped can be unskipped later. A game you unskip before it was ever matched appears under **Unmatched**, where you can find its match or skip it again; the next sync also tries to match it while it is still in your storefront library. Matching, re-matching and unskipping take effect in your library straight away. Games whose sync failed appear separately with the reason, and you can retry them individually or all at once.
+Most games match to IGDB automatically. The ones a sync can't match land in the **Unmatched** list on the storefront's page, and the Sync entry in the sidebar shows a badge with how many are waiting. The list also holds a game you unskip before it was ever matched, and a game a sync stopped before it reached. For each one you can **find the right match** from IGDB search, or **skip** it so it's left out and not raised again. That search box accepts an **IGDB ID** as well as a title — handy when the title results miss the mark (see [Adding games](library.md#adding-games) for how to find the ID). Matched games can be **re-matched** if Nexorious got one wrong, and anything you skipped can be unskipped later. Unmatched games never hold up your syncs: they keep running on schedule, bring in new purchases, and try again to match every Unmatched game still in your storefront library. Matching, re-matching and unskipping take effect in your library straight away. Games whose sync failed appear separately with the reason, and you can retry them individually or all at once.
 
-When you have found the matches you care about, **Skip the rest** at the top of the Pending Review list skips every game still in it in one go, with all its editions. It asks first, with the number of games it will skip. Later syncs don't search for them again, and you can unskip any of them from the Skipped list. A game that reaches Pending Review after you click is left alone. If some games could not be skipped, for example because they changed meanwhile, Nexorious says how many; they stay in the list. A long list is skipped 200 games at a time: if that stops with an error, the games skipped before it stay skipped, and you can click **Skip the rest** again for the others.
+When you have found the matches you care about, **Skip the rest** at the top of the Unmatched list skips every game still in it in one go, with all its editions. It asks first, with the number of games it will skip. Later syncs don't search for them again, and you can unskip any of them from the Skipped list. A game that becomes Unmatched after you click is left alone. If some games could not be skipped, for example because they changed meanwhile, Nexorious says how many; they stay in the list. A long list is skipped 200 games at a time: if that stops with an error, the games skipped before it stay skipped, and you can click **Skip the rest** again for the others.
 
 To take many skips back, **Unskip all** at the top of the Skipped list unskips every game in it, each as if you had unskipped it on its own: a game you skipped with all its editions gets them all back, and an edition you skipped alone comes back alone. It asks first, with the number of games, how many of them go into your library straight away because they already had a match, and how many appear under **Unmatched** instead, for the next sync to try to match. A game you skip after you click is left alone. If some games could not be unskipped, Nexorious says how many; they stay in the Skipped list. A long list is unskipped 200 games at a time: if that stops with an error, the games unskipped before it stay unskipped, and you can click **Unskip all** again for the others.
 
-A sync won't be treated as fully done while items still need review, so it's worth clearing the list now and then.
+Each sync tells you once about the games it newly left Unmatched, if you switched that notification on (see [Notifications](notifications.md)); a game that stays Unmatched is not reported again.
 
 ### Games with more than one edition
 

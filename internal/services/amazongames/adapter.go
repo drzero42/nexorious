@@ -91,7 +91,7 @@ func equalJSON(a, b json.RawMessage) bool {
 
 // toEntries maps entitlements to external games: one per Amazon product id,
 // in nile's order. A product with no title is still sent, under a title that
-// names its id, so it lands in review rather than being swept as removed. An
+// names its id, so it stays Unmatched rather than being swept as removed. An
 // entitlement with no product id fails the whole read for the same reason: a
 // game dropped here would be swept as removed.
 func toEntries(entitlements []Entitlement) ([]storefrontadapter.ExternalGameEntry, error) {

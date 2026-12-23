@@ -26,7 +26,7 @@ The sync pipeline is designed to be:
 | **Job** | A sync run for one user and one storefront; tracks overall progress and status |
 | **JobItem** | One game within a Job; tracks per-game matching progress |
 | **IGDB** | The canonical game database used to identify and deduplicate games across storefronts |
-| **pending_review** | A JobItem state where the user must manually pick an IGDB match or skip the game |
+| **Unmatched** | An ExternalGame's state when no sync could match it and the user has not matched or skipped it; it waits for the user without holding a Job |
 | **Ownership rank** | A hierarchy that prevents ownership downgrades: `owned` > `borrowed` / `rented` > `subscription` > `no_longer_owned`. Its one exception: a sync lowers `owned` to `subscription` when its storefront reports a subscription |
 
 ---
@@ -116,9 +116,9 @@ flowchart TD
         J --> L
         I -->|no| N[Search IGDB<br/>score candidates]
         N --> O{Clear winner<br/>score ≥ 0.85?}
-        O -->|yes| P[Set resolved_igdb_id<br/>on external_game,<br/>then settle editions in review]
+        O -->|yes| P[Set resolved_igdb_id<br/>on external_game,<br/>then settle Unmatched editions]
         P --> L
-        O -->|no, or retries exhausted| M([pending_review:<br/>await user action])
+        O -->|no, or retries exhausted| M([Item ends:<br/>game stays Unmatched])
     end
 
     subgraph Stage3["Stage 3 — User Game Write"]
@@ -211,9 +211,9 @@ One `IGDBMatchWorker` job runs per game. River handles retries with exponential 
 2. **Already resolved?** If `resolved_igdb_id` is set from a previous sync run, route directly to Stage 3. On subsequent syncs, most games will take this path
 3. **Precedent.** If a same-title game (same user, storefront and title) has a decision, the game takes the match and the skip of the oldest such game and routes to Stage 3 without a search (see [Editions](#editions))
 4. **Search IGDB** for the game title; score each candidate using fuzzy title matching
-5. **Auto-resolve** if the best candidate scores ≥ 0.85 and has a clear margin (> 0.01) over the second-best: set `resolved_igdb_id` on the `external_game` and enqueue Stage 3, then settle the game's editions waiting in review (see [Editions](#editions)). A same-title game decided during the search wins over the search result
+5. **Auto-resolve** if the best candidate scores ≥ 0.85 and has a clear margin (> 0.01) over the second-best: set `resolved_igdb_id` on the `external_game` and enqueue Stage 3, then settle the same-title games this sync left Unmatched (see [Editions](#editions)). A same-title game decided during the search wins over the search result
 6. **The sync's own Skip** if IGDB answered without a clear winner and the adapter marked the title as not a game by its name (see [The sync's own Skip](#the-syncs-own-skip))
-7. **pending_review** if no clear winner is found, or if IGDB API calls fail after all River retries are exhausted: mark the item `pending_review` for the user to resolve, unless the game has a decision by then (a Match by the user, or a same-title game it can take a decision from)
+7. **Unmatched** if no clear winner is found, or if IGDB API calls fail after all River retries are exhausted: the item ends `completed` with the result `{"unmatched": true}`, and the game stays Unmatched for the user to match or skip, unless the game has a decision by then (a Match by the user, or a same-title game it can take a decision from). The sync does not wait for the user; the next sync searches again for an Unmatched game still in the storefront library
 
 ### The sync's own Skip
 
@@ -234,9 +234,9 @@ Four rules make editions behave as one game:
 1. **Precedent (Stage 2).** A game without a decision (unmatched and not skipped) takes the match and the skip of the oldest same-title game that has one (`created_at`, then id), and is not searched. The copy is made once; afterwards the game stands on its own. A same-title game on another storefront decides nothing, nor does one without a decision. The other game is read `FOR SHARE`, so a Match, Skip or Unskip in progress on it is waited for. Precedent applies whenever a game has no decision, not only when it is new, so an undecided game beside a decided one takes the decision at the next sync. A new edition of a skipped game gets a job item and takes the skip when its match worker runs; its item then ends `skipped` and nothing is written. If the Job fails or is cancelled in between, the game shows as its own unmatched entry until the next sync gives it the skip.
 2. **Fan-out.** Match, Skip and Unskip act on every edition of the game they are given, through any edition's id, and lock the editions in id order (see [User Interactions](#user-interactions)). With `only_this_edition=true` they act on the given edition alone (see [One edition alone](#one-edition-alone)).
 3. **One row.** The storefront list, the review badge, the ignored list and the sync status count show a set of editions as one entry (see [The storefront view](#the-storefront-view)).
-4. **Settle (Stage 2).** Two editions are searched with different platform filters, so one can match with confidence while the other goes to review. When a search matches a game with confidence, its same-title games of that sync waiting in Pending review without a decision take that match by precedent, are written to the library, and their items are completed, in the Job lifecycle module's transaction for the Job. Settle only gives a match: when the oldest decision of the title is a skip, the game is left as it is and its item stays in review. Settle is best effort: it runs after the matched edition's transition has committed, and a failure is logged and leaves the items in review.
+4. **Settle (Stage 2).** Two editions are searched with different platform filters, so one can match with confidence while the other could not. When a search matches a game with confidence, its same-title games that this sync left Unmatched without a decision (their items in the Job have ended) take that match by precedent and are written to the library, with their `changes` rows, in the Job lifecycle module's transaction for the Job. A same-title game whose item is still `pending` takes the match by precedent when its own worker runs. Settle only gives a match: when the oldest decision of the title is a skip, the game is left Unmatched. Settle is best effort: it runs after the matched edition's transition has committed, and a failure is logged and leaves the games Unmatched.
 
-Two undecided editions searched in the same sync both end in Pending review if neither search is confident: one entry in the list, and one Match completes both items.
+Two undecided editions searched in the same sync are both left Unmatched if neither search is confident: one entry in the list, and one Match writes both.
 
 **Locking a game's editions** (`externalgame.LockEditions`). The game's state is read without a lock, the set is locked `FOR UPDATE` in id order by that state, and the set's ids are read again in a new statement. The lock holds when the game is in the locked set and the second read gives exactly the locked ids; otherwise the try is rolled back (it runs in a savepoint) and repeated, up to three times, after which the request is answered with 409 and a message to try again. The second read catches a decision that committed in between, and an edition a match worker added by taking precedent from a locked game while the lock waited for it. Once the set is locked, no further edition can join by precedent. Two other ways into or out of a set are not closed and are accepted: the dispatch rewrites a game's title at every sync without this lock, and another Match can move a same-title game onto the same match; either is the same as that change arriving just after the decision.
 
@@ -257,7 +257,7 @@ One `UserGameWorker` job runs per game, handed on by Stage 2.
    - A game with no match, no platform rows, or that `Acquire` refuses fails the item. A database error is returned to River, which retries; on the last attempt the item fails with it
 3. After commit, if IGDB is configured and the `games` row has no description, an immediate metadata fetch is enqueued for that game. This ensures newly added games have cover art and full IGDB data within seconds rather than waiting for the next scheduled bulk refresh. The enqueue is fire-and-forget and non-fatal — the periodic bulk refresh (see [docs/maintenance.md](maintenance.md) § "Metadata refresh") remains the safety net.
 
-Stage 2 never overwrites a decision: its writes of `resolved_igdb_id` (a confident search result, `externalgame.AutoMatch`; a decision taken by precedent) apply only while the game has none, so a Match that commits during an IGDB search wins. An item goes to `pending_review` only in a transaction that first tries to take precedent and then reads the game `FOR SHARE` (`externalgame.MatchUnderLock`) and finds it still unmatched; otherwise the item goes on to Stage 3.
+Stage 2 never overwrites a decision: its writes of `resolved_igdb_id` (a confident search result, `externalgame.AutoMatch`; a decision taken by precedent) apply only while the game has none, so a Match that commits during an IGDB search wins. An item ends with its game Unmatched only in a transaction that first tries to take precedent and then reads the game `FOR SHARE` (`externalgame.MatchUnderLock`) and finds it still unmatched; otherwise the item goes on to Stage 3.
 
 ### Play Status
 
@@ -294,16 +294,16 @@ The DLC a storefront says the user owns is imported outside the three stages (`i
 
 1. **Fetch.** After the library fetch, the dispatch reads the adapter's Owned extras, if it lists them (`ExtraLister`), and replaces the stored list (`owned_extras`) with them. Their ids count as fetched, so the sweep marks an imported DLC no longer owned unavailable, as a game. A failed read is logged only: the stored list stays, and so do the imported DLC. With the dispatch done, one `dlc_import_check` River job is queued per parent game.
 2. **Parent.** The check takes the parent's IGDB game from its External game when the user owns the game at the storefront: none while that game waits for a match or is skipped. Otherwise (a disc copy, a free game, another release's title ID) it searches IGDB by the parent's title and takes a confident match (`matching.Decide`).
-3. **Match.** It lists the parent's DLC on IGDB (`ListDLC` with `enum.DLCGameTypes`) and matches each Owned extra against that list only (`matching.DecideDLC`, which also compares the titles with the parent's name taken off their front). An extra that matches none is left alone: never an External game, never in review.
+3. **Match.** It lists the parent's DLC on IGDB (`ListDLC` with `enum.DLCGameTypes`) and matches each Owned extra against that list only (`matching.DecideDLC`, which also compares the titles with the parent's name taken off their front). An extra that matches none is left alone: never an External game, never Unmatched.
 4. **Import.** A matched extra becomes its own External game keyed by its own id (`externalgame.Seen`), matched to the DLC unless the user decided it (`externalgame.MatchDLC`, which takes no same-title precedent), and is written to the library (`externalgame.WriteMatched`), then the DLC's metadata fetch is queued. A skipped one stays skipped. The imported DLC is not listed in the sync's Diff.
 
 Besides the dispatch, the match worker queues the check of a game it has just matched (by search or precedent), and Match and Unskip queue the check of the user's games matched to the chosen IGDB game, so a parent matched after the dispatch still gets its DLC.
 
 ## Job Lifecycle
 
-Sync Jobs and their job items follow [docs/job-lifecycle.md](job-lifecycle.md): its states, transitions, recovery, and what happens on a shutdown or restart. A sync interrupted by a shutdown resumes at the next startup. A sync waiting on the user (items in Pending review) stays `processing` until they are resolved or skipped, and the storefront does not start a new sync meanwhile.
+Sync Jobs and their job items follow [docs/job-lifecycle.md](job-lifecycle.md): its states, transitions, recovery, and what happens on a shutdown or restart. A sync interrupted by a shutdown resumes at the next startup. A sync never waits on the user: it completes once its items have ended, also when it left games Unmatched, so the storefront's next sync starts on schedule.
 
-The sync kind's ending effects are `sync.completed` (or `sync.completed_with_errors`), `sync.diff` and the store-link refresh for the storefront when it completes; `sync.failed` or `sync.auth_expired` when it fails; and `sync.needs_review` when it starts waiting on the user. `sync.recovered` is not an ending effect: the dispatch sends it when it marks a successful fetch, in the same transaction that writes `last_synced_at` (see [Scheduled Sync](#scheduled-sync)).
+The sync kind's ending effects are `sync.completed` (or `sync.completed_with_errors`), `sync.diff`, `sync.needs_review` and the store-link refresh for the storefront when it completes; and `sync.failed` or `sync.auth_expired` when it fails. `sync.needs_review` is sent when the sync left at least one set of editions newly Unmatched: a game the sync left Unmatched, still Unmatched, that no earlier sync left Unmatched. Its count is of sets of editions, so a game that stays Unmatched across syncs is reported once. A failed item makes its game Failed, in the item's transition (the kind's `ItemFailed`). `sync.recovered` is not an ending effect: the dispatch sends it when it marks a successful fetch, in the same transaction that writes `last_synced_at` (see [Scheduled Sync](#scheduled-sync)).
 
 ---
 
@@ -313,14 +313,14 @@ Match and Unskip are edits to one game and its editions, not sync work ([ADR 000
 
 ### Matching or rematching a game
 
-The user searches IGDB and picks a match, for a game in review, an unmatched game, or a matched game whose match is wrong. `HandleMatchExternalGame` first looks, without a lock, for an active Job in which the game or one of its editions has an open item, preferring the Job of the game's own item. If there is one, everything below runs in the Job lifecycle module's transaction for that Job, with the Job row locked first, as a sync worker does. Steps 1 and 3 to 5 are the External game module's (`externalgame.LockEditions` and `Match` on the locked set); the handler does steps 2 and 6. In one transaction:
+The user searches IGDB and picks a match, for an Unmatched game, or a matched game whose match is wrong. `HandleMatchExternalGame` first looks, without a lock, for an active Job in which the game or one of its editions has an open item, preferring the Job of the game's own item. If there is one, everything below runs in the Job lifecycle module's transaction for that Job, with the Job row locked first, as a sync worker does. Steps 1 and 3 to 5 are the External game module's (`externalgame.LockEditions` and `Match` on the locked set); the handler does steps 2 and 6. In one transaction:
 
 1. Locks the game's editions, in id order.
 2. Refuses with 409 `a sync is still working on this game` while the game's **own** item is `pending` in that Job: the sync has not finished with it.
 3. Removes the platform links of every edition. Every user game this leaves with no links from outside the set is orphaned, except the user game of the new match: without `orphan_action` the request is refused with 409 `orphan_action required`; `keep` keeps them, `remove` deletes them.
 4. Sets the match on every edition and clears `is_skipped` on them.
 5. Writes each edition to the library. One with no platform rows is not written; the match is still recorded.
-6. Completes, in that Job, every open item of the set (the game's own one is in Pending review by step 2), cancelling their River jobs. For each it writes the `changes` rows the worker would have (`added` at most once, when a write created the user game). A worker of another edition that was running is refused before it writes.
+6. Completes, in that Job, every open item of the set (the game's own one has ended by step 2), cancelling their River jobs. For each it writes the `changes` rows the worker would have (`added` at most once, when a write created the user game). A worker of another edition that was running is refused before it writes.
 
 Items in a Job that is not active are left alone, and a Match outside an active sync writes no `changes` rows. The immediate metadata fetch is queued after commit.
 
@@ -334,7 +334,7 @@ For all three the whole set is still locked in id order, only the given game is 
 - **Skip** sets the skip on the given game and skips only its own open items, in each active Job that holds one. Nothing is unlinked; a staying edition takes over a link it shares with the skipped one, as in a Match, so its entry keeps showing the library game. In a set that is already skipped there is no rewrite.
 - **Unskip** clears the skip on the given game and, if it is matched, writes it to the library. It touches no items.
 
-**Limits.** A game is kept apart only while it has a decision. A game without one takes the oldest same-title decision when its item next runs (see [Editions](#editions)). So when one edition is decided alone while another has no decision, the other stays in Pending review as its own entry if it is there, until the user decides it; if its item is worked instead (it is still `pending`, a failed item is retried, or a later sync), it takes the oldest same-title decision, which may be the one just made. An Unskip of one edition alone holds if the edition is matched; if it has no match it has no decision, and it takes the skip back at the next sync while a same-title game is still skipped. A new edition that appears later takes the decision of the oldest same-title game that has one; if that is an edition the user skipped alone, the new edition is skipped too.
+**Limits.** A game is kept apart only while it has a decision. A game without one takes the oldest same-title decision when its item next runs (see [Editions](#editions)). So when one edition is decided alone while another has no decision, the other stays Unmatched as its own entry, until the user decides it; if its item is worked instead (it is still `pending`, a failed item is retried, or a later sync), it takes the oldest same-title decision, which may be the one just made. An Unskip of one edition alone holds if the edition is matched; if it has no match it has no decision, and it takes the skip back at the next sync while a same-title game is still skipped. A new edition that appears later takes the decision of the oldest same-title game that has one; if that is an edition the user skipped alone, the new edition is skipped too.
 
 An edition skipped alone keeps its own library links (another platform of the same package). If the staying edition is later rematched, the old library game still has that link, so no keep-or-remove question is asked and the game stays in the library with the skipped edition's platform; the user removes it there if it is not wanted. Playtime on a shared link is not taken apart: the row holds the larger of the two editions' hours, and sync never lowers playtime, so after one edition is rematched alone the staying library game keeps that number. The user corrects it by hand.
 
@@ -342,7 +342,7 @@ An edition skipped alone keeps its own library links (another platform of the sa
 
 The user Skips a game. `is_skipped` is set to `true` on every edition, by the External game module (`Skip` on the locked set). When the game or an edition has an open item in an active Job, this runs in the Job lifecycle module's transaction for each such Job: those items become `skipped`, a River job working on one is cancelled, and the game's `skipped` change is written when its own item was skipped. Otherwise only the flags are set. On future syncs the dispatch creates no job item for a skipped game and records a `skipped` change instead. A new edition of a skipped game that appears later gets an item, which takes the skip in Stage 2 and ends `skipped` (see [Editions](#editions)).
 
-**Skip the rest** (`POST /api/sync/ignored`, body `{"ids": [...]}`) skips each listed game and its editions as its own Skip, exactly as above: one game's failure neither stops nor undoes the others, and a repeated id or a second edition of one set changes nothing. It answers 200 with `not_skipped`, the games it could not skip, each with its `id` and an API error `code` (`not_found` for a game that is not the user's or no longer exists, `game_changed`, or `internal_error`). A request takes at most 200 ids, since each is its own transaction; more is refused whole with `too_many_games`. The SPA sends the ids of the Pending Review entries it showed, so a game that reaches Pending Review after the click is not skipped, in requests of 200 one after another; when one fails it sends no more, and the games of the requests before it stay skipped.
+**Skip the rest** (`POST /api/sync/ignored`, body `{"ids": [...]}`) skips each listed game and its editions as its own Skip, exactly as above: one game's failure neither stops nor undoes the others, and a repeated id or a second edition of one set changes nothing. It answers 200 with `not_skipped`, the games it could not skip, each with its `id` and an API error `code` (`not_found` for a game that is not the user's or no longer exists, `game_changed`, or `internal_error`). A request takes at most 200 ids, since each is its own transaction; more is refused whole with `too_many_games`. The SPA sends the ids of the Unmatched entries it showed, so a game that becomes Unmatched after the click is not skipped, in requests of 200 one after another; when one fails it sends no more, and the games of the requests before it stay skipped.
 
 ### Unskipping a game
 
@@ -352,21 +352,31 @@ The user removes the skip. In one transaction `HandleUnskipGame` locks the game'
 
 ### Retrying failed games
 
-"Retry all" on a storefront retries every External game whose newest item failed by the view's rule, each edition on its own. The items are retried through the module, per Job, newest Job first. An item whose Job cannot be retried is left as it is: a `failed` or `cancelled` Job is never reopened, and a `completed` one is not reopened while another sync of the storefront is active (including one this request has just reopened). The endpoint answers 204 either way.
+"Retry all" on a storefront retries every Failed External game whose newest item is its failed one, each edition on its own. The items are retried through the module, per Job, newest Job first. An item whose Job cannot be retried is left as it is: a `failed` or `cancelled` Job is never reopened, and a `completed` one is not reopened while another sync of the storefront is active (including one this request has just reopened). The endpoint answers 204 either way.
 
 ### The storefront view
 
-The External Games list reads a game's status from its **newest** item (`ORDER BY created_at DESC, id DESC`), and only while nothing has written the game to the library since (`library_written_at`). Older items are history.
+Each External game stores its state, which `internal/externalgame` owns (ADR 0019): **Matched**, **Unmatched**, **Skipped** or **Failed**, generated from `is_skipped`, `failed_at` and `resolved_igdb_id`. `internal/joblifecycle` keeps owning Job and item status; a sync worker that ends a game's item sets the game's state in the same transaction, and a cancelled or failed Job changes no game's state.
 
-- **needs_review**: the newest item is `pending_review` and was created after the last write, or any item of the game is `pending_review` in an active Job (an older Job reopened by a retry, which blocks new syncs until the game is reviewed).
-- **skipped** comes next: a skipped game whose newest item failed shows as skipped, where it can be unskipped.
-- **failed**: the newest item failed after the last write. `failed_job_item_id` is that item while its Job is active or `completed`, so Retry can work; it is null otherwise, and null unless the game shows as failed.
-- **matched** / **unmatched** otherwise.
+| From | Event | To |
+|---|---|---|
+| (new) | A sync records the game | Unmatched |
+| Unmatched, Failed | A sync's search finds a confident match, or the game takes a same-title game's decision (precedent, settle) | Matched or Skipped |
+| Unmatched, Failed | A sync's search cannot choose, or errors on its last attempt | Unmatched |
+| Unmatched, Matched | The game's sync item fails: its library write fails, or its worker gives up | Failed |
+| Failed | The game is written to the library | Matched |
+| Unmatched, Failed, Matched | The user's Match or Rematch | Matched |
+| Unmatched, Failed, Matched | Skip | Skipped |
+| Skipped | Unskip | Matched if the game has a match, otherwise Unmatched |
+
+The External Games list shows each game's stored state as its `sync_status`: `matched`, `unmatched`, `skipped` or `failed`. Two facts come from the game's **newest** item (`ORDER BY created_at DESC, id DESC`), since they are about work, not decisions:
+
 - A game is hidden while its newest item is `pending` in an active Job: a sync worker still acts on it. No item is left open in an ended Job.
+- `failed_job_item_id` is the newest item of a Failed game while that item failed and its Job is active or `completed`, so Retry can work; it is null otherwise.
 
-The list has **one entry per set of editions**. Each entry has an `editions` array, one element per edition in id order, with its `id`, `external_id`, `platforms`, `store_url` and `is_available`: the ids a decision on one edition alone is sent to. Each edition's status comes from its own newest item by the rules above; the entry needs review, has failed, or is hidden as in flight when any edition does. The entry is its representative: the oldest edition still in the storefront library, else the oldest. It is available when any edition is, and its platforms are those of all editions. `failed_job_item_id` is the newest item of the first retryable edition, only while the entry shows as failed; retrying it leaves a second failed edition showing as failed, and "Retry all" retries them all.
+The list has **one entry per set of editions**. Each entry has an `editions` array, one element per edition in id order, with its `id`, `external_id`, `platforms`, `store_url` and `is_available`: the ids a decision on one edition alone is sent to. Each edition has its own state; the entry shows as failed, or is hidden as in flight, when any edition does, and otherwise shows its representative's state. The entry is its representative: the oldest edition still in the storefront library, else the oldest. It is available when any edition is, and its platforms are those of all editions. `failed_job_item_id` is the newest item of the first retryable edition, only while the entry shows as failed; retrying it leaves a second failed edition showing as failed, and "Retry all" retries them all.
 
-The orphan fields (`has_user_game`, `user_game_id`, `user_game_other_platform_count`) are per set, with the same definition as the rematch's orphan check: links of any edition, "other" meaning outside the set. The pending-review badge counts sync review per set of editions: a set counts when any edition needs review and none is in flight. `GET /api/sync/ignored` returns one row per skipped set, its representative by the same rule, and the sync status's `external_game_count` counts the sets with an available edition. Job progress and the sync notification counts are numbers of Job items, one per edition; the sync change lists and the `sync.diff` notification show a game once (see [Sync Changes](#sync-changes)).
+The orphan fields (`has_user_game`, `user_game_id`, `user_game_other_platform_count`) are per set, with the same definition as the rematch's orphan check: links of any edition, "other" meaning outside the set. The pending-review badge counts sync games per set of editions: a set counts when its entry is listed as Unmatched (its representative is Unmatched, no edition failed and none is in flight). `GET /api/sync/ignored` returns one row per skipped set, its representative by the same rule, and the sync status's `external_game_count` counts the sets with an available edition. Job progress and the sync notification counts are numbers of Job items, one per edition; the sync change lists and the `sync.diff` notification show a game once (see [Sync Changes](#sync-changes)).
 
 ---
 
@@ -526,7 +536,7 @@ All adapters implement the same interface. The differences below are the only pl
 - **Prerequisites:** The `nile` CLI (v1.2.0 or newer, from [imLinguin/nile](https://github.com/imLinguin/nile), the Amazon Games client Heroic uses) on the server's `PATH`. It is bundled in the container image. Without it Amazon sync is disabled: no sync starts, and the connection endpoint reports `disabled`
 - **Auth:** Two steps. `POST /api/sync/amazon-games/connection/login` runs `nile auth --login --non-interactive`, which generates a device serial, client id and PKCE code verifier, and returns only the Amazon sign-in URL and an `attempt_id`: those three values, the user id and an expiry 15 minutes out, encrypted with the server's `DB_ENCRYPTION_KEY` (`crypto.Encrypter`), so nothing is kept server-side and any replica sharing the key can finish the sign-in, before or after a restart. The user signs in and pastes the amazon.com address they land on (or the bare `openid.oa2.authorization_code`) to `PUT /api/sync/amazon-games/connection`, which decrypts the attempt, checks it belongs to the caller and has not expired, runs `nile register` and stores nile's user data (device registration and tokens) encrypted in `storefront_credentials`. An attempt that does not decrypt, belongs to another user or has expired is a 409. Starting again does not cancel an earlier attempt; whichever finishes last is the stored sign-in
 - **Disconnect:** `DELETE /api/sync/amazon-games/connection` removes the stored sign-in and returns, then runs `nile auth --logout` with the removed sign-in in a temporary `NILE_CONFIG_PATH` (20-second limit) to deregister that device from the Amazon account. The sign-out is best effort: a failure is logged at warn and the disconnect has still succeeded. Without nile on the server the connection endpoint still reports a stored sign-in (`connected` with `disabled`), so it can be removed
-- **Library fetch:** For every nile call the adapter rebuilds nile's account files (`current_user.json` and the encrypted `<md5(user_id)>.enc`) in a fresh temporary `NILE_CONFIG_PATH`, runs `nile library sync --force`, reads `library.json`, and deletes the directory. nile reads every page of entitlements before it writes `library.json`, so the adapter delivers batches only once the whole library is read: a failure on any page fails the sync before Stage 1 sees anything, and nothing is marked removed. Each entitlement's Amazon product id is the `external_id`; duplicates are dropped; an entitlement with no title is sent as `Amazon product <id>` so it lands in review
+- **Library fetch:** For every nile call the adapter rebuilds nile's account files (`current_user.json` and the encrypted `<md5(user_id)>.enc`) in a fresh temporary `NILE_CONFIG_PATH`, runs `nile library sync --force`, reads `library.json`, and deletes the directory. nile reads every page of entitlements before it writes `library.json`, so the adapter delivers batches only once the whole library is read: a failure on any page fails the sync before Stage 1 sees anything, and nothing is marked removed. Each entitlement's Amazon product id is the `external_id`; duplicates are dropped; an entitlement with no title is sent as `Amazon product <id>` so it stays Unmatched
 - **Token refresh:** nile refreshes an expired access token itself. The adapter persists the user data nile leaves behind before delivering any batch, even when the fetch then fails, and only onto the connection the sync loaded: if the user reconnected meanwhile, the new sign-in wins
 - **Platforms:** All entries are `pc-windows`
 - **Playtime:** Not provided; always 0
@@ -587,7 +597,7 @@ The sync UI has two levels: a hub page that shows all storefronts at a glance, a
 
 ### Navigation
 
-The global navigation shows a pending-review badge. Its sync part counts the sets of editions in review across all storefronts (`GET /api/jobs/pending-review-count`). Tapping it navigates to the sync hub page.
+The global navigation shows a pending-review badge. Its sync part counts the Unmatched sets of editions across all storefronts (`GET /api/jobs/pending-review-count`). Tapping it navigates to the sync hub page.
 
 ### Sync Hub Page
 
@@ -597,7 +607,7 @@ A grid of storefront cards — one per supported storefront. Each card shows:
 - Connection status (Connected / Sign-in error / Not connected / Unavailable on this server)
 - Last synced timestamp
 - Count of games currently available on that storefront: the sets of editions with an edition that is `is_available = true`, including skipped games; shown as a simple number (e.g. "482 games")
-- Pending review count badge; clicking it navigates to that storefront's detail page, anchoring to the Pending Review section where possible
+- Unmatched count badge; clicking it navigates to that storefront's detail page, anchoring to the Unmatched list (`#needs-review`) where possible
 - A Sync Now button to trigger a manual sync without navigating into the detail page; disabled for a storefront that is not connected or that this server cannot sync
 
 ### Platform Detail Page
@@ -620,7 +630,7 @@ Contains:
 Shown only while a sync job is active. Displays:
 
 - Total number of Job items so far, one per edition; during Stage 1 this count grows as items are added; once Stage 1 completes it is fixed for that run
-- Live counts per state: matched, needs review, skipped, failed, and still processing
+- Live counts per state: matched, skipped, failed, and still processing
 
 When the job reaches a terminal state the progress box collapses to a single summary line showing the outcome and timestamp, or disappears entirely.
 
@@ -628,19 +638,18 @@ Games that are currently in-flight (their newest item is being processed by Stag
 
 #### External Games Section
 
-A permanent view of all external games for this storefront, organised into five groups (see [The storefront view](#the-storefront-view) for the rules). Only games in stable states are shown here.
+A permanent view of all external games for this storefront, organised into four groups (see [The storefront view](#the-storefront-view) for the rules). Only games in stable states are shown here.
 
 | Group | Condition | Default | Actions |
 |---|---|---|---|
-| **Pending Review** | Newest job item in `pending_review` | Expanded | Pick IGDB match, Skip; Skip the rest |
-| **Failed** | Newest job item failed | Expanded | Retry (per game), Retry All |
-| **Unmatched** | Not skipped and no match, e.g. after unskipping a game that was never matched | Expanded | Pick IGDB match, Skip |
+| **Unmatched** | State Unmatched: no sync could match it, it was unskipped before it was ever matched, or a sync stopped before reaching it | Expanded | Pick IGDB match, Skip; Skip the rest |
+| **Failed** | State Failed: its sync item failed | Expanded | Retry (per game), Retry All |
 | **Matched** | `resolved_igdb_id` set | Collapsed | Change match; Skip on entries of more than one edition |
 | **Skipped** | `is_skipped = true` | Collapsed | Unskip; Unskip all |
 
 On an entry of more than one edition, each action can apply to all editions (the default) or one alone (see [One edition alone](#one-edition-alone)): the match dialog offers the choice above the search, which it then scopes by the chosen edition's id, and Skip and Unskip ask in a small dialog before they act. Each edition is listed with its platforms, the storefront's id and its store link. Where a decision on one edition will not last (an unmatched edition unskipped alone, or one of several undecided editions skipped alone), the dialog says so. A Match is always sent first without `orphan_action`, and the keep-or-remove question is asked only when the server answers 409 `orphan_action required`: only the server knows that a rematch onto the game already matched unlinks nothing, and which edition keeps a shared link. The list's orphan fields are not used for it. Entries of one edition show no choice. A row whose title another entry of the list also has shows its platforms and its representative's storefront id under the title.
 
-The Pending Review group is the most prominent — these games are blocking the job from completing and require user action.
+The Unmatched group comes first, at the `#needs-review` anchor the storefront card's badge links to: these games wait for the user to match or skip them. Its hint says why a game is there and that the next sync tries to match it.
 
 The **Matched** group displays the external game title alongside a **Platform** column showing the platforms associated with that external game (sourced from `external_game_platforms`). Each platform is rendered as its canonical slug (e.g. `pc-windows`, `playstation-5`). When an external game has multiple platforms, all are shown in the same row.
 

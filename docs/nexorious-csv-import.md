@@ -12,7 +12,7 @@ lands).
 
 Every row carries the **`igdb_id`** column — Nexorious's IGDB-keyed `games.id`.
 Re-import uses it for a **direct id match**: the game is hydrated from IGDB by
-id, skipping title matching and the `pending_review` surface entirely (the #1022
+id, skipping title matching and the Unmatched (`pending_review`) surface entirely (the #1022
 path). As with every import, **IGDB must be configured** (hydration by id still
 calls the IGDB API) or the import is refused up front.
 

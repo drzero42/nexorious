@@ -29,7 +29,7 @@ Identifying games requires IGDB. **The import is blocked unless IGDB is configur
 | **Aggregate platforms** | Darkadia's game-level "which platforms do I own this on" marks. The CSV `Platforms` column. This is **ownership**, not availability. |
 | **Status flags** | Darkadia's cumulative progress/achievement markers: Owned, Played, Playing, Finished, Mastered, Dominated, Shelved (plus the separate Loved flag). |
 | **IGDB** | The canonical game database Nexorious uses to identify games. Required for this import. |
-| **pending_review** | The state in which a game's IGDB match was ambiguous and the user must pick a candidate (or skip). Shared with the sync system. |
+| **Unmatched** | An import item whose IGDB match was ambiguous, waiting for the user to pick a candidate (or skip); its status is `pending_review`. It keeps the import's Job open, where a sync leaves such a game Unmatched without waiting. |
 
 ---
 
@@ -144,7 +144,7 @@ The import runs on Nexorious's existing **`jobs` / `job_items` import framework*
 
 1. **Upload & validate.** The user uploads the Darkadia CSV via the generic **CSV** import card on the Import/Export page and selects **Darkadia** in the Format dropdown. The file is validated as a Darkadia export by its header row; non-Darkadia files are rejected with a clear error. The import is **refused up front** if IGDB is not configured (see below).
 2. **Parse & consolidate.** Rows are grouped into games and copies, and each game's owned platforms are consolidated (below). The full per-game payload (status, rating, loved, notes, added-date, and the consolidated platform/storefront/date list, with provenance lines already assembled) is written as one `job_item` per game, carried in `source_metadata`.
-3. **Match to IGDB.** Each game's title is matched against IGDB using the shared matching primitives. A confident, unambiguous match auto-resolves; anything low-confidence or tied is stored as candidates on the `job_item` and set to **`pending_review`** — surfaced through the generic `JobItemsDetails` review UI (reusing `IGDBMatchDialog`).
+3. **Match to IGDB.** Each game's title is matched against IGDB using the shared matching primitives. A confident, unambiguous match auto-resolves; anything low-confidence or tied is stored as candidates on the `job_item` and the item is **Unmatched** (`pending_review`) — surfaced through the generic `JobItemsDetails` review UI (reusing `IGDBMatchDialog`).
 4. **Finalize.** Once a game is resolved (automatically or by the user), it is written into the library: a `user_game` plus its `user_game_platforms`, with the Darkadia-derived fields applied under the additive merge rules below.
 5. **Clean up.** Minimal — there is no sync-style staging to prune. The `jobs` / `job_items` rows remain as import history; only the transient `source_metadata` payload may optionally be cleared once an item finalizes.
 
@@ -283,7 +283,7 @@ A fresh import into an empty library is simply the degenerate case of this rule.
 
 ### Review, resolution, and cleanup
 
-Ambiguous matches use the **existing `pending_review` experience**, but on the `job_items` framework — the user picks an IGDB candidate or skips the game through the generic, source-agnostic `JobItemsDetails` review surface (reusing the existing `IGDBMatchDialog`), not the sync page. Resolve/skip act on the `job_item` and are scoped to import sources so the sync `external_games` flow is untouched. As with sync, a `pending_review` item keeps the job in `processing` until it is resolved or skipped; resolution (automatic or manual) triggers finalization into the library.
+Ambiguous matches are **Unmatched** items (`pending_review`) on the `job_items` framework — the user picks an IGDB candidate or skips the game through the generic, source-agnostic `JobItemsDetails` review surface (reusing the existing `IGDBMatchDialog`), not the sync page. Resolve/skip act on the `job_item` and are scoped to import sources so the sync `external_games` flow is untouched. Unlike a sync, an Unmatched item keeps the job in `processing` until it is resolved or skipped; resolution (automatic or manual) triggers finalization into the library.
 
 Cleanup is minimal because nothing sync-like is created: there are **no `external_games` staging rows** to prune. The `jobs` / `job_items` rows are the import's history and remain (they drive Recent Activity); the only transient payload is each item's `source_metadata`, which may optionally be cleared after the item finalizes. An imported game ends up indistinguishable from a manually added one.
 

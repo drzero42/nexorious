@@ -89,7 +89,7 @@ func (m *Module) AwaitReview(ctx context.Context, itemID string, riverJobID int6
 		if _, err := q.Exec(ctx); err != nil {
 			return fmt.Errorf("await review: %w", err)
 		}
-		return m.evaluate(ctx, tx, st, k, job, false)
+		return m.evaluate(ctx, tx, st, k, job)
 	})
 }
 
@@ -185,6 +185,6 @@ func (m *Module) Skip(ctx context.Context, itemID string) error {
 			jobCopy := *job
 			st.onCommit(func(ctx context.Context) { k.Observer.ItemEnded(ctx, jobCopy, models.JobItemStatusSkipped) })
 		}
-		return m.evaluate(ctx, tx, st, k, job, true)
+		return m.evaluate(ctx, tx, st, k, job)
 	})
 }
