@@ -44,7 +44,7 @@ func syncKind() *joblifecycle.Kind {
 		DuplicateKey: func(j *models.Job) (joblifecycle.DupKey, bool) {
 			return joblifecycle.DupKey{Source: j.Source, UserID: j.UserID}, true
 		},
-		HasEffects: importHasEffects,
+		HasEffects: endingEffectsOnly,
 		Effects:    syncEffects,
 		// A failed item fails its game (#2101), whoever failed it.
 		ItemFailed: func(ctx context.Context, tx bun.Tx, _ *models.Job, it *models.JobItem) error {

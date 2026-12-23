@@ -6,9 +6,8 @@
 //
 // Match and Skip find the active sync Jobs with an open item (pending: a sync
 // never leaves an item waiting on the user, #2101) of the games the Decision
-// changes: every edition of the
-// given game, or with only-this-edition the game alone, whose own items are
-// then the only ones that count (#1452). They act on every such Job, each in
+// changes: every edition of the given game, or with only-this-edition the game
+// alone, whose own items are then the only ones that count (#1452). They act on every such Job, each in
 // that Job's lifecycle transaction, which locks the Job row before the
 // editions, as a sync worker does, so the two cannot deadlock. There the
 // Decision is applied through externalgame, the changed games' open items are
@@ -51,7 +50,7 @@
 // Settle, the match worker giving a confident match to the same-title games
 // the sync left Unmatched (ADR 0008), stays outside the module. It is not a
 // user's Decision: it runs inside a sync's own work, one savepoint per game
-// and best effort, so it keeps using CompleteItems' Job transaction directly.
+// and best effort, in the lifecycle's InActiveJob.
 //
 // guard_test.go fails on the module linking internal/api or
 // internal/worker/tasks, and on non-test code outside this package and

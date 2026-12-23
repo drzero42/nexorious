@@ -724,18 +724,18 @@ func (w *IGDBMatchWorker) skipNotAGame(ctx context.Context, rj *river.Job[IGDBMa
 // left Unmatched, now that a search matched it with confidence (the settle
 // rule of ADR 0008): two editions are searched with different platform
 // filters, so one can match while the other could not. Inside the module's
-// transaction for the Job, in id order, each such game without a decision
-// takes the match by precedent, and is written to the library with its diff
-// rows. Its item has ended, so none is completed. A game whose precedent is a
+// transaction for the Job (InActiveJob), in id order, each such game without a
+// decision takes the match by precedent, and is written to the library with
+// its diff rows. Its item has ended, so none is completed. A game whose precedent is a
 // skip is left alone. A same-title game whose item is still pending takes the
 // match in its own worker. Best effort: it runs after the match committed,
 // and a failure is logged and leaves the games Unmatched.
 func (w *IGDBMatchWorker) settle(ctx context.Context, item *models.JobItem, eg *models.ExternalGame) {
 	var n int
-	_, err := w.LC.CompleteItems(ctx, item.JobID, func(ctx context.Context, tx bun.Tx, job *models.Job) ([]string, error) {
+	err := w.LC.InActiveJob(ctx, item.JobID, func(ctx context.Context, tx bun.Tx, job *models.Job) error {
 		waiting, err := externalgame.UndecidedSameTitleLeftInJob(ctx, tx, job.ID, eg.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, gameID := range waiting {
 			// A savepoint per game: one that cannot be written stays
@@ -771,7 +771,7 @@ func (w *IGDBMatchWorker) settle(ctx context.Context, item *models.JobItem, eg *
 					logging.KeyExternalGameID, gameID, logging.KeyErr, err, logging.Cat(cat))
 			}
 		}
-		return nil, nil
+		return nil
 	})
 	switch {
 	case err == nil:

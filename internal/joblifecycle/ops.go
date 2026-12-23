@@ -433,6 +433,22 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 	})
 }
 
+// handOn hands a pending item to the next stage args runs: the River job
+// inserted for it becomes the item's owner.
+func (m *Module) handOn(ctx context.Context, tx bun.Tx, itemID string, args river.JobArgs) error {
+	rid, err := m.insertOne(ctx, tx, args)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.NewRaw(
+		`UPDATE job_items SET river_job_id = ? WHERE id = ? AND status = ?`,
+		rid, itemID, models.JobItemStatusPending,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("next stage: %w", err)
+	}
+	return nil
+}
+
 // endItem writes an item's ended status and clears its owner.
 func (m *Module) endItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, item *models.JobItem, status models.JobItemStatus, reason jobfailure.Reason, result json.RawMessage) error {
 	now := time.Now().UTC()

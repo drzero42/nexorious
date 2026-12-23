@@ -93,22 +93,6 @@ func (m *Module) AwaitReview(ctx context.Context, itemID string, riverJobID int6
 	})
 }
 
-// handOn hands a pending item to the next stage args runs: the River job
-// inserted for it becomes the item's owner.
-func (m *Module) handOn(ctx context.Context, tx bun.Tx, itemID string, args river.JobArgs) error {
-	rid, err := m.insertOne(ctx, tx, args)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.NewRaw(
-		`UPDATE job_items SET river_job_id = ? WHERE id = ? AND status = ?`,
-		rid, itemID, models.JobItemStatusPending,
-	).Exec(ctx); err != nil {
-		return fmt.Errorf("next stage: %w", err)
-	}
-	return nil
-}
-
 // lockReviewItem locks the Job of an item in Pending review and returns both.
 // It refuses an item whose Job is not active (ErrJobNotActive) and one that is
 // not in Pending review (ErrNotInReview). Authorisation is the caller's.
