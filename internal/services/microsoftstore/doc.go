@@ -18,16 +18,29 @@
 // (Account), mp.microsoft.com for the Store. No request is signed and no
 // device token is used. An account with no Xbox profile is ErrNoXboxProfile.
 //
-// Owned games are read from Collections to the last page before anything is
-// handed on: a list that cannot be read to its end is an
+// Owned products are read from Collections to the last page before anything
+// is handed on: a list that cannot be read to its end is an
 // IncompleteLibraryError, never a short library. Collections holds every kind
 // of product, so the list is filtered here (classify): a subscription, a
-// product that is not a game, a revoked item and a trial are left out; a
+// product that is neither a game nor an add-on (listedKinds; in-game currency
+// is an UnmanagedConsumable), a revoked item and a trial are left out; a
 // Games with Gold grant is a subscription Copy; anything else is owned. The
 // catalog then gives each product its title and platforms, and drops demos.
-// The add-ons Collections labels as games are handed on marked NotAGame by
-// their name, for the sync to skip when IGDB has no match. A product the
-// catalog does not know is left out. Xbox reports no playtime to this path.
+// A product the catalog does not know is left out. Xbox reports no playtime
+// to this path.
+//
+// A product whose catalog entry names the game it is an add-on of
+// (addOnParent) is an Owned extra, whatever Collections labels it; the
+// Adapter lists those of its last fetch (GetOwnedExtras), and IGDB decides in
+// internal/dlcimport which of them are DLC. A product Collections labels a
+// game whose parts (BundledSkus) are all add-ons is a DLC bundle: its parts
+// are Owned extras and it is no game. An edition's add-on parts are Owned
+// extras too. An Owned extra's parent is the catalog's, which can be another
+// edition than the one the account owns; one whose parent the catalog does
+// not know is left out, and one with no platforms of its own gets its
+// parent's. The add-ons Collections labels as games that the catalog does
+// not mark are handed on as games marked NotAGame by their name, for the sync
+// to skip when IGDB has no match.
 //
 // The account's play history is read once a fetch (playHistory). It serves
 // the Xbox 360 purchases below and gives each owned game the achievement

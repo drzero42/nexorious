@@ -243,12 +243,19 @@ func offers(product []string, sku ...string) string {
 
 func collect(t *testing.T, c *microsoftstore.Client) ([]storefrontadapter.ExternalGameEntry, error) {
 	t.Helper()
+	got, _, err := collectAll(t, c)
+	return got, err
+}
+
+// collectAll is the games and the Owned extras of one GetLibrary.
+func collectAll(t *testing.T, c *microsoftstore.Client) ([]storefrontadapter.ExternalGameEntry, []storefrontadapter.OwnedExtra, error) {
+	t.Helper()
 	var got []storefrontadapter.ExternalGameEntry
-	err := c.GetLibrary(context.Background(), "access-1", func(batch []storefrontadapter.ExternalGameEntry) error {
+	extras, err := c.GetLibrary(context.Background(), "access-1", func(batch []storefrontadapter.ExternalGameEntry) error {
 		got = append(got, batch...)
 		return nil
 	})
-	return got, err
+	return got, extras, err
 }
 
 func TestGetLibrary(t *testing.T) {
@@ -440,6 +447,8 @@ func TestRefreshRefusedIsACredentialsFailure(t *testing.T) {
 type fakeLibrary struct {
 	tokens     microsoftstore.Tokens
 	refreshErr error
+	extras     []storefrontadapter.OwnedExtra
+	libraryErr error
 	calls      []string
 }
 
@@ -448,9 +457,9 @@ func (f *fakeLibrary) Refresh(_ context.Context, refreshToken string) (microsoft
 	return f.tokens, f.refreshErr
 }
 
-func (f *fakeLibrary) GetLibrary(_ context.Context, accessToken string, _ func([]storefrontadapter.ExternalGameEntry) error) error {
+func (f *fakeLibrary) GetLibrary(_ context.Context, accessToken string, _ func([]storefrontadapter.ExternalGameEntry) error) ([]storefrontadapter.OwnedExtra, error) {
 	f.calls = append(f.calls, "library:"+accessToken)
-	return nil
+	return f.extras, f.libraryErr
 }
 
 // The refresh token Microsoft hands back replaces the stored one before the
