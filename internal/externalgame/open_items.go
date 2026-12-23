@@ -77,29 +77,26 @@ func EditionsOpenItems(ctx context.Context, db bun.IDB, jobID string, editions [
 	return items, nil
 }
 
-// InReview is a same-title game of an External game, with its item in Pending
-// review in one Job.
-type InReview struct {
-	GameID string `bun:"game_id"`
-	ItemID string `bun:"item_id"`
-}
-
-// UndecidedSameTitleInReview returns the same-title games of the External game
-// id that have no decision and whose item in the Job jobID is in Pending
-// review, in game id order: the games a confident match of id lets take that
-// match (the settle rule of ADR 0008).
-func UndecidedSameTitleInReview(ctx context.Context, db bun.IDB, jobID, id string) ([]InReview, error) {
-	var games []InReview
+// UndecidedSameTitleLeftInJob returns the same-title games of the External
+// game id that have no decision and whose item in the Job jobID has ended, in
+// game id order: the games this sync left Unmatched that a confident match of
+// id lets take that match (the settle rule of ADR 0008). A game whose item is
+// still pending is left out: its own worker takes the match by precedent.
+func UndecidedSameTitleLeftInJob(ctx context.Context, db bun.IDB, jobID, id string) ([]string, error) {
+	var games []string
 	if err := db.NewRaw(`
-		SELECT o.id AS game_id, ji.id AS item_id
+		SELECT o.id
 		FROM external_games o
 		JOIN external_games me ON me.id = ?
-		JOIN job_items ji ON ji.external_game_id = o.id AND ji.job_id = ? AND ji.status = ?
 		WHERE `+SameTitle("o", "me")+` AND o.id <> me.id AND `+Undecided("o")+`
-		ORDER BY o.id, ji.id`,
-		id, jobID, models.JobItemStatusPendingReview,
+		  AND EXISTS (SELECT 1 FROM job_items ji
+		              WHERE ji.external_game_id = o.id AND ji.job_id = ? AND ji.status NOT IN (?))
+		  AND NOT EXISTS (SELECT 1 FROM job_items ji
+		              WHERE ji.external_game_id = o.id AND ji.job_id = ? AND ji.status IN (?))
+		ORDER BY o.id`,
+		id, jobID, bun.List(models.OpenJobItemStatuses()), jobID, bun.List(models.OpenJobItemStatuses()),
 	).Scan(ctx, &games); err != nil {
-		return nil, fmt.Errorf("find undecided same-title games in review: %w", err)
+		return nil, fmt.Errorf("find undecided same-title games left in the job: %w", err)
 	}
 	return games, nil
 }

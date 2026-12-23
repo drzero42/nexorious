@@ -24,10 +24,9 @@ func LoadUserGamesWithRelationsForTest(ctx context.Context, db *bun.DB, userID s
 	return loadUserGamesWithRelations(ctx, db, userID)
 }
 
-// CompleteSameTitleReviewsForTest runs the match worker's completion of
-// same-title reviews for the item itemID, whose External game egID a search
-// has just matched.
-func CompleteSameTitleReviewsForTest(ctx context.Context, w *IGDBMatchWorker, itemID, egID string) error {
+// SettleForTest runs the match worker's settle for the item itemID, whose
+// External game egID a search has just matched.
+func SettleForTest(ctx context.Context, w *IGDBMatchWorker, itemID, egID string) error {
 	var item models.JobItem
 	if err := w.DB.NewSelect().Model(&item).Where("id = ?", itemID).Scan(ctx); err != nil {
 		return err
@@ -36,6 +35,6 @@ func CompleteSameTitleReviewsForTest(ctx context.Context, w *IGDBMatchWorker, it
 	if err := w.DB.NewSelect().Model(&eg).Where("id = ?", egID).Scan(ctx); err != nil {
 		return err
 	}
-	w.completeSameTitleReviews(ctx, &item, &eg)
+	w.settle(ctx, &item, &eg)
 	return nil
 }

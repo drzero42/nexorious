@@ -4,6 +4,8 @@ package api_test
 // only_this_edition=true (#1452).
 
 import (
+	"time"
+
 	"context"
 	"encoding/json"
 	"net/http"
@@ -167,32 +169,26 @@ func TestMatchOne_BackOntoTheOthersGame_JoinsTheSetAgain(t *testing.T) {
 	}
 }
 
-// Both editions in review: matching one alone completes only its item; the
-// other stays its own entry, the badge counts it, and the Job waits for it.
-func TestMatchOne_BothInReview_CompletesOnlyItsItem(t *testing.T) {
-	f := newRM(t, "one-review")
+// Both editions Unmatched: matching one alone leaves the other its own
+// Unmatched entry, on the badge.
+func TestMatchOne_BothUnmatched_OtherStaysUnmatched(t *testing.T) {
+	f := newRM(t, "one-unmatched")
 	f.game("eg", 0, false, "playstation-4")
 	f.game("ed", 0, false, "playstation-5")
-	f.job("job", "processing")
-	f.item("ji", "job", "eg", "pending_review", 0)
-	f.item("ji-ed", "job", "ed", "pending_review", 0)
+	f.job("job", "completed")
+	f.item("ji", "job", "eg", "completed", time.Hour)
+	f.item("ji-ed", "job", "ed", "completed", time.Hour)
 
 	wantCode(t, f.matchOne("eg", 200, ""), http.StatusNoContent)
 
-	if s := f.itemStatus("ji"); s != "completed" {
-		t.Errorf("own item: want completed, got %s", s)
+	if s := f.status("eg"); s != "matched" {
+		t.Errorf("matched edition's entry: want matched, got %s", s)
 	}
-	if s := f.itemStatus("ji-ed"); s != "pending_review" {
-		t.Errorf("other edition's item: want pending_review, got %s", s)
-	}
-	if s := f.status("ed"); s != "needs_review" {
-		t.Errorf("other edition's entry: want needs_review, got %s", s)
+	if s := f.status("ed"); s != "unmatched" {
+		t.Errorf("other edition's entry: want unmatched, got %s", s)
 	}
 	if n := f.badge(); n != 1 {
 		t.Errorf("badge: want 1, got %d", n)
-	}
-	if s := f.str(`SELECT status FROM jobs WHERE id = 'job'`); s != "processing" {
-		t.Errorf("job: want processing, got %s", s)
 	}
 }
 

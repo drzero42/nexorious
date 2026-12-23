@@ -247,11 +247,11 @@ func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 		Count  int    `bun:"count"`
 	}
 
-	// Import items in Pending review are counted per item, whatever their
-	// Job's status. Sync review is counted per set of editions, from the
-	// same sets as the storefront list (syncEditionSets), so the badge and the
-	// list agree (#1338, #1449): a set counts when it is listed as needing
-	// review. A sync item whose game is gone is not counted.
+	// Unmatched import items (in Pending review) are counted per item,
+	// whatever their Job's status. Sync games are counted per set of
+	// editions, from the same sets as the storefront list (syncEditionSets),
+	// so the badge and the list agree (#1338, #1449): a set counts when it is
+	// listed as Unmatched (#2101).
 	var rows []sourceCount
 	err := h.db.NewRaw(`
 		SELECT j.source, COUNT(*) AS count
@@ -264,7 +264,7 @@ func (h *JobsHandler) HandlePendingReviewCount(c *echo.Context) error {
 			`+syncEditionSets(`eg.user_id = ?`)+`
 			SELECT r.storefront AS source
 			FROM edition_sets s JOIN edition_rows r ON r.id = s.rep_id
-			WHERE `+syncSetInReview+`
+			WHERE `+syncSetUnmatched+`
 		) sets
 		GROUP BY source`,
 		userID, models.JobItemStatusPendingReview, models.JobTypeSync, userID,

@@ -9,7 +9,6 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
-	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -53,29 +52,6 @@ func TestSyncCompletion_EnqueuesStoreLinkRefresh(t *testing.T) {
 	}
 
 	if n := storeLinkDispatchCount(t, userID, "steam"); n != 1 {
-		t.Fatalf("expected 1 store_link_refresh_dispatch river job, got %d", n)
-	}
-}
-
-// A sync left waiting on the user's review queues the store-link refresh too:
-// the Pending Review list shows each game's store link, and the sync only
-// completes once every game is decided (#2001).
-func TestSyncAwaitingReview_EnqueuesStoreLinkRefresh(t *testing.T) {
-	truncateAllTables(t)
-	lc := newTestLC(t)
-	userID, jobID, items := syncCompletionFixture(t, "playstation-store", true, 1, models.JobItemStatusPendingReview)
-	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
-		t.Fatalf("job: want processing (waiting on review), got %q", got)
-	}
-	if err := runEffects(t, lc); err != nil {
-		t.Fatalf("effects: %v", err)
-	}
-	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 1 {
-		t.Fatalf("sync.needs_review events = %d, want 1", n)
-	}
-
-	if n := storeLinkDispatchCount(t, userID, "playstation-store"); n != 1 {
 		t.Fatalf("expected 1 store_link_refresh_dispatch river job, got %d", n)
 	}
 }

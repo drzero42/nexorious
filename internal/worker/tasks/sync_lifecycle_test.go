@@ -164,24 +164,6 @@ func TestSyncRecovery_DiscardedDispatch_FailsAndNotifies(t *testing.T) {
 	}
 }
 
-// A sync cancelled after it started waiting on the user sends no
-// sync.needs_review: the effect checks the Job is still active.
-func TestSyncEffects_CancelledSyncSendsNoNeedsReview(t *testing.T) {
-	truncateAllTables(t)
-	lc := newTestLC(t)
-	_, jobID, items := syncCompletionFixture(t, "steam", true, 1, models.JobItemStatusPendingReview)
-	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	if err := lc.Cancel(context.Background(), jobID); err != nil {
-		t.Fatal(err)
-	}
-	if err := runEffects(t, lc); err != nil {
-		t.Fatalf("effects: %v", err)
-	}
-	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 0 {
-		t.Errorf("sync.needs_review events = %d, want 0", n)
-	}
-}
-
 // writeFixture is a matched game with a pending item ready for the write
 // stage.
 func writeFixture(t *testing.T) (userID, jobID, egID, itemID string) {
@@ -294,35 +276,81 @@ func TestDispatchSync_RemovedGameSweep_Twice_WritesOneRow(t *testing.T) {
 	}
 }
 
-// Two editions without a decision in one sync are both searched (no IGDB here)
-// and both end in Pending review; the sync waits on the user and says so once.
-func TestSync_TwoUndecidedEditions_BothInReview_NeedsReviewOnce(t *testing.T) {
-	userID := edSetup(t)
+// needsReviewCount returns the count sync.needs_review of the Job reported,
+// and whether it sent one.
+func needsReviewCount(t *testing.T, jobID string) (int, bool) {
+	t.Helper()
+	var counts []int
+	if err := testDB.NewRaw(`SELECT (payload->>'count')::int FROM events WHERE dedup_key = ?`,
+		jobID+":"+notify.TypeSyncNeedsReview).Scan(context.Background(), &counts); err != nil {
+		t.Fatalf("load sync.needs_review: %v", err)
+	}
+	if len(counts) > 1 {
+		t.Fatalf("sync.needs_review events = %d, want at most 1", len(counts))
+	}
+	if len(counts) == 0 {
+		return 0, false
+	}
+	return counts[0], true
+}
+
+// unmatchedSync runs a sync of entries with no IGDB, so every game it
+// searches is left Unmatched, and the Job's ending effects twice.
+func unmatchedSync(t *testing.T, userID string, entries ...tasks.ExternalGameEntry) string {
+	t.Helper()
 	jobID := edInsertJob(t, userID, "pending", true)
-	edDispatch(t, nil, jobID, userID, []tasks.ExternalGameEntry{edEntry("A")}, []tasks.ExternalGameEntry{edEntry("B")})
+	batches := make([][]tasks.ExternalGameEntry, len(entries))
+	for i, e := range entries {
+		batches[i] = []tasks.ExternalGameEntry{e}
+	}
+	edDispatch(t, nil, jobID, userID, batches...)
 	lc := newTestLC(t)
 	drainSync(t, &tasks.IGDBMatchWorker{DB: testDB, LC: lc}, &tasks.UserGameWorker{DB: testDB, LC: lc})
+	for range 2 {
+		if err := runEffects(t, lc); err != nil {
+			t.Fatalf("effects: %v", err)
+		}
+	}
+	return jobID
+}
+
+// Two editions without a decision in one sync are both searched (no IGDB
+// here) and both left Unmatched; the sync completes and says so once, counting
+// the set of editions once, as the list shows it (#2101).
+func TestSync_TwoUndecidedEditions_LeftUnmatched_NotifiesOnce(t *testing.T) {
+	userID := edSetup(t)
+	jobID := unmatchedSync(t, userID, edEntry("A"), edEntry("B"))
 
 	for _, ext := range []string{"A", "B"} {
-		id, eg := edGet(t, userID, ext)
-		if eg.Resolved != nil || eg.IsSkipped {
-			t.Errorf("%s = %+v, want no decision", ext, eg)
-		}
-		if s, _ := itemStatus(t, edItemsFor(t, jobID, id)[0]); s != models.JobItemStatusPendingReview {
-			t.Errorf("%s's item = %q, want pending_review", ext, s)
+		id, _ := edGet(t, userID, ext)
+		if got := egState(t, id); got != models.ExternalGameUnmatched {
+			t.Errorf("%s = %q, want unmatched", ext, got)
 		}
 	}
-	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
-		t.Fatalf("job = %q, want processing", got)
+	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
+		t.Fatalf("job = %q, want completed", got)
 	}
-	if err := runEffects(t, lc); err != nil {
-		t.Fatalf("effects: %v", err)
+	if n, sent := needsReviewCount(t, jobID); !sent || n != 1 {
+		t.Errorf("sync.needs_review = %d (sent %v), want 1", n, sent)
 	}
-	if err := runEffects(t, lc); err != nil {
-		t.Fatalf("effects: %v", err)
+}
+
+// A game a sync leaves Unmatched again is not reported again: the next sync
+// tells only about the game it newly left Unmatched, and a sync with none
+// sends nothing about them (#2101).
+func TestSync_StillUnmatched_NotReportedAgain(t *testing.T) {
+	userID := edSetup(t)
+	a := tasks.ExternalGameEntry{ExternalID: "A", Title: "Horizon", Platforms: []string{"pc-windows"}}
+	b := tasks.ExternalGameEntry{ExternalID: "B", Title: "Outer Wilds", Platforms: []string{"pc-windows"}}
+	unmatchedSync(t, userID, a)
+
+	second := unmatchedSync(t, userID, a, b)
+	if n, sent := needsReviewCount(t, second); !sent || n != 1 {
+		t.Errorf("second sync: sync.needs_review = %d (sent %v), want 1 (B only)", n, sent)
 	}
-	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 1 {
-		t.Errorf("sync.needs_review events = %d, want 1", n)
+	third := unmatchedSync(t, userID, a, b)
+	if n, sent := needsReviewCount(t, third); sent {
+		t.Errorf("third sync: sync.needs_review sent with %d, want none", n)
 	}
 }
 

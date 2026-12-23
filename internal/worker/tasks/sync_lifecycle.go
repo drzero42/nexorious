@@ -97,41 +97,43 @@ func syncEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
 		return syncCompletedEffects(ctx, db, e)
 	case joblifecycle.OutcomeFailed:
 		return syncFailedEffects(ctx, db, e)
-	case joblifecycle.OutcomeAwaitingReview:
-		return syncAwaitingReviewEffects(ctx, db, e)
 	}
 	return nil
 }
 
-// syncAwaitingReviewEffects sends sync.needs_review and queues the store-link
-// refresh for the storefront: the Pending Review list shows each game's store
-// link, and the sync completes only once the user has decided every game.
-func syncAwaitingReviewEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
+// newlyUnmatched counts the sets of editions (externalgame.EditionKey) with a
+// game the Job left Unmatched (unmatchedResult) that is still Unmatched and
+// that no earlier sync left Unmatched: a game that stays Unmatched across
+// syncs is reported once (#2101).
+func newlyUnmatched(ctx context.Context, db bun.IDB, jobID string) (int, error) {
 	var n int
-	if err := db.NewRaw(
-		`SELECT count(*) FROM job_items WHERE job_id = ? AND status = ?`, e.Job.ID, models.JobItemStatusPendingReview,
+	if err := db.NewRaw(`
+		SELECT count(DISTINCT (`+externalgame.EditionKey("eg")+`))
+		FROM job_items ji
+		JOIN external_games eg ON eg.id = ji.external_game_id
+		WHERE ji.job_id = ? AND ji.result @> ?::jsonb AND eg.state = ?
+		  AND NOT EXISTS (
+			SELECT 1 FROM job_items p
+			WHERE p.external_game_id = ji.external_game_id AND p.job_id <> ji.job_id
+			  AND p.created_at < ji.created_at AND p.result @> ?::jsonb)`,
+		jobID, string(unmatchedResult), models.ExternalGameUnmatched, string(unmatchedResult),
 	).Scan(ctx, &n); err != nil {
-		return fmt.Errorf("count items in review: %w", err)
+		return 0, fmt.Errorf("count newly unmatched games: %w", err)
 	}
-	if err := emitAll(ctx, db, notify.EmitParams{
-		Type: notify.TypeSyncNeedsReview, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID,
-		Payload:  notify.SyncNeedsReviewPayload{Storefront: e.Job.Source, Count: n, JobID: e.Job.ID},
-		DedupKey: e.Job.ID + ":" + notify.TypeSyncNeedsReview,
-	}); err != nil {
-		return err
-	}
-	return queueStoreLinkRefresh(ctx, e)
+	return n, nil
 }
 
-// syncCompletedEffects sends sync completed (or completed with errors) and the
-// sync diff, then queues the store-link refresh for the storefront.
+// syncCompletedEffects sends sync completed (or completed with errors), the
+// sync diff and sync.needs_review when the sync newly left games Unmatched,
+// then queues the store-link refresh for the storefront: the Unmatched list
+// shows each game's store link.
 func syncCompletedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) error {
 	job := e.Job
 	failed, err := joblifecycle.FailedItemCount(ctx, db, job.ID)
 	if err != nil {
 		return err
 	}
-	events := make([]notify.EmitParams, 0, 2)
+	events := make([]notify.EmitParams, 0, 3)
 	if failed > 0 {
 		events = append(events, notify.EmitParams{
 			Type: notify.TypeSyncCompletedWithErrors, Scope: notify.ScopeUser, ActorUserID: job.UserID,
@@ -143,6 +145,17 @@ func syncCompletedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect
 			Type: notify.TypeSyncCompleted, Scope: notify.ScopeUser, ActorUserID: job.UserID,
 			Payload:  notify.SyncCompletedPayload{Storefront: job.Source, JobID: job.ID},
 			DedupKey: job.ID + ":" + notify.TypeSyncCompleted,
+		})
+	}
+	unmatched, err := newlyUnmatched(ctx, db, job.ID)
+	if err != nil {
+		return err
+	}
+	if unmatched > 0 {
+		events = append(events, notify.EmitParams{
+			Type: notify.TypeSyncNeedsReview, Scope: notify.ScopeUser, ActorUserID: job.UserID,
+			Payload:  notify.SyncNeedsReviewPayload{Storefront: job.Source, Count: unmatched, JobID: job.ID},
+			DedupKey: job.ID + ":" + notify.TypeSyncNeedsReview,
 		})
 	}
 	diff, err := syncDiff(ctx, db, job)

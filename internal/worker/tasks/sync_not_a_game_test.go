@@ -78,8 +78,8 @@ func TestSync_NotAGame_OtherwiseUnchanged(t *testing.T) {
 		wantMatch int32
 	}{
 		{"marked, matched", markedEntry("ART"), []map[string]any{{"id": 700, "name": artTitle, "slug": "the-art-of-horizon"}}, models.JobItemStatusCompleted, 700},
-		{"marked, no IGDB", markedEntry("ART"), nil, models.JobItemStatusPendingReview, 0},
-		{"not marked, no match", tasks.ExternalGameEntry{ExternalID: "ART", Title: artTitle, Platforms: []string{"pc-windows"}}, notConfident, models.JobItemStatusPendingReview, 0},
+		{"marked, no IGDB", markedEntry("ART"), nil, models.JobItemStatusCompleted, 0},
+		{"not marked, no match", tasks.ExternalGameEntry{ExternalID: "ART", Title: artTitle, Platforms: []string{"pc-windows"}}, notConfident, models.JobItemStatusCompleted, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -126,7 +126,7 @@ func TestSync_NotAGame_KnownGame(t *testing.T) {
 }
 
 // The user's Unskip of the sync's Skip stands: a later sync leaves the game
-// in review instead of skipping it again.
+// Unmatched instead of skipping it again.
 func TestSync_NotAGame_UnskipStands(t *testing.T) {
 	ctx := context.Background()
 	userID := edSetup(t)
@@ -144,7 +144,10 @@ func TestSync_NotAGame_UnskipStands(t *testing.T) {
 	if _, eg := edGet(t, userID, "ART"); eg.IsSkipped {
 		t.Error("the next sync skipped the game again")
 	}
-	if s := nagItem(t, jobID, id); s != models.JobItemStatusPendingReview {
-		t.Errorf("item = %q, want pending_review", s)
+	if s := nagItem(t, jobID, id); s != models.JobItemStatusCompleted {
+		t.Errorf("item = %q, want completed", s)
+	}
+	if got := egState(t, id); got != models.ExternalGameUnmatched {
+		t.Errorf("state = %q, want unmatched", got)
 	}
 }

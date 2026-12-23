@@ -356,6 +356,11 @@ type ItemResult struct {
 	// Own is the caller's own write recording the outcome (invariant 8). A
 	// non-nil result it returns is stored as the item's result.
 	Own func(ctx context.Context, tx bun.Tx) (result json.RawMessage, err error)
+	// Divert, when set, runs first in the transaction. When it returns args,
+	// the item is handed to that next stage instead of ending, and Own does
+	// not run (the work was done meanwhile, for instance a sync game the user
+	// matched).
+	Divert func(ctx context.Context, tx bun.Tx) (river.JobArgs, error)
 }
 
 // lockItem locks the item's Job and returns both, for its owner.
@@ -393,7 +398,8 @@ func (m *Module) lockItem(ctx context.Context, tx bun.Tx, itemID string, riverJo
 }
 
 // EndItem moves an item its caller owns to completed, failed or skipped,
-// with the caller's own write, and evaluates completion.
+// with the caller's own write, and evaluates completion, unless its Divert
+// hands the item to a next stage.
 func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r ItemResult) error {
 	switch r.Status {
 	case models.JobItemStatusCompleted, models.JobItemStatusFailed, models.JobItemStatusSkipped:
@@ -404,6 +410,15 @@ func (m *Module) EndItem(ctx context.Context, itemID string, riverJobID int64, r
 		job, k, item, err := m.lockItem(ctx, tx, itemID, riverJobID)
 		if err != nil {
 			return err
+		}
+		if r.Divert != nil {
+			args, err := r.Divert(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if args != nil {
+				return m.handOn(ctx, tx, item.ID, args)
+			}
 		}
 		var result json.RawMessage
 		if r.Own != nil {

@@ -913,13 +913,19 @@ func TestRecoveryQueuesUnownedItemWithoutRiverJob(t *testing.T) {
 	}
 }
 
-func TestAwaitReviewDivertsToNextStage(t *testing.T) {
+func TestEndItemDivertsToNextStage(t *testing.T) {
 	m, _ := newTestModule(t)
 	ctx := context.Background()
 	jobID, its := mustCreateWithItems(t, m, insertUser(t), 1)
-	err := m.AwaitReview(ctx, its[0].ID, *its[0].RiverJobID, Review{
+	ownRan := false
+	err := m.EndItem(ctx, its[0].ID, *its[0].RiverJobID, ItemResult{
+		Status: models.JobItemStatusCompleted,
 		Divert: func(context.Context, bun.Tx) (river.JobArgs, error) {
 			return fakeItemArgs{JobItemID: its[0].ID}, nil
+		},
+		Own: func(context.Context, bun.Tx) (json.RawMessage, error) {
+			ownRan = true
+			return nil, nil
 		},
 	})
 	if err != nil {
@@ -928,6 +934,9 @@ func TestAwaitReviewDivertsToNextStage(t *testing.T) {
 	got := loadItems(t, jobID)[0]
 	if got.Status != models.JobItemStatusPending || got.RiverJobID == nil || *got.RiverJobID == *its[0].RiverJobID {
 		t.Fatalf("item = %+v, want pending with a new owner", got)
+	}
+	if ownRan {
+		t.Error("the own write ran for a diverted item")
 	}
 }
 
