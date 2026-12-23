@@ -163,7 +163,7 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	if _, err := db.NewRaw(
 		`UPDATE external_games SET updated_at = now(), failed_at = NULL WHERE id = ?`, eg.ID,
 	).Exec(ctx); err != nil {
-		return out, fmt.Errorf("mark written: %w", err)
+		return out, fmt.Errorf("update external game after library write: %w", err)
 	}
 	return out, nil
 }
