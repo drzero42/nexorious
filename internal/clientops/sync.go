@@ -34,6 +34,22 @@ func ResolveStorefront(ctx context.Context, c *cliclient.Client, key, arg string
 	return "", fmt.Errorf("unknown storefront %q; valid: %s", arg, strings.Join(slugs, ", "))
 }
 
+// SyncStatusUnmatched is the sync_status of an entry the user still has to
+// match or skip.
+const SyncStatusUnmatched = "unmatched"
+
+// Unmatched returns the Unmatched entries of a storefront's External game
+// list, in the list's order: the games a review walks through.
+func Unmatched(all []cliclient.ExternalGame) []cliclient.ExternalGame {
+	var out []cliclient.ExternalGame
+	for _, eg := range all {
+		if eg.SyncStatus == SyncStatusUnmatched {
+			out = append(out, eg)
+		}
+	}
+	return out
+}
+
 // ExternalGameMatch is one entry of a storefront's External game list that a
 // ref matched. Edition is the edition a UUID ref named (the entry's own id names
 // its representative edition); a title ref names no edition, so it is nil.

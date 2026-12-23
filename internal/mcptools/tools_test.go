@@ -799,13 +799,17 @@ func TestMCPSyncReview(t *testing.T) {
 		_ = json.NewEncoder(w).Encode([]map[string]any{
 			{
 				"id": "aaa", "title": "Half-Life 3", "external_id": "ext-1",
-				"sync_status": "needs_review", "platforms": []string{"pc-windows"},
+				"sync_status": "unmatched", "platforms": []string{"pc-windows"},
 				"igdb_title": "Half-Life 3", "resolved_igdb_id": nil,
 			},
 			{
 				"id": "bbb", "title": "Portal 3", "external_id": "ext-2",
-				"sync_status": "synced", "platforms": []string{"pc-windows"},
+				"sync_status": "matched", "platforms": []string{"pc-windows"},
 				"igdb_title": "Portal 3", "resolved_igdb_id": 9999,
+			},
+			{
+				"id": "ccc", "title": "Ricochet 2", "external_id": "ext-3",
+				"sync_status": "failed", "platforms": []string{"pc-windows"},
 			},
 		})
 	})
@@ -814,7 +818,7 @@ func TestMCPSyncReview(t *testing.T) {
 
 	cs := mcpSession(t, srv.URL)
 
-	// happy path: only needs_review item appears in output
+	// Only the Unmatched entry appears, with its sync_status (#2101).
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "sync_review", Arguments: map[string]any{"storefront": "steam"}})
 	if err != nil || res.IsError {
@@ -828,15 +832,18 @@ func TestMCPSyncReview(t *testing.T) {
 	if out.Total != 1 || len(out.PendingReview) != 1 {
 		t.Fatalf("expected 1 pending_review item, got %d: %s", out.Total, b)
 	}
+	if out.PendingReview[0].SyncStatus != "unmatched" {
+		t.Fatalf("sync_status missing or wrong: %+v", out.PendingReview[0])
+	}
 	if out.PendingReview[0].Title != "Half-Life 3" {
 		t.Fatalf("wrong title: %+v", out.PendingReview[0])
 	}
 	if out.PendingReview[0].IgdbTitle == nil || *out.PendingReview[0].IgdbTitle != "Half-Life 3" {
 		t.Fatalf("igdb_title missing or wrong: %+v", out.PendingReview[0])
 	}
-	// Portal 3 must not appear (it's synced)
-	if bytes.Contains(b, []byte("Portal")) {
-		t.Fatalf("synced item should not appear in pending_review: %s", b)
+	// Portal 3 (matched) and Ricochet 2 (failed) must not appear.
+	if bytes.Contains(b, []byte("Portal")) || bytes.Contains(b, []byte("Ricochet")) {
+		t.Fatalf("a game that is not Unmatched appears in pending_review: %s", b)
 	}
 }
 

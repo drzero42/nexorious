@@ -56,7 +56,7 @@ var toolScopes = map[string]Scope{
 	"tag_rm":     ScopeWrite,
 	// sync
 	"sync_status":     ScopeRead,
-	"sync_review":     ScopeRead, // lists needs_review items only
+	"sync_review":     ScopeRead, // lists the Unmatched games
 	"sync_run":        ScopeWrite,
 	"sync_resolve":    ScopeWrite,
 	"sync_skip":       ScopeWrite,

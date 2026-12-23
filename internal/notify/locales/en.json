@@ -26,12 +26,12 @@
   },
   "sync_completed_with_errors_body_fallback": "Your {{.Storefront}} sync finished with some failed items.",
 
-  "sync_needs_review_title": "Sync needs review",
+  "sync_needs_review_title": "Games left unmatched",
   "sync_needs_review_body": {
-    "one": "Your {{.Storefront}} sync has {{.Count}} item needing review.",
-    "other": "Your {{.Storefront}} sync has {{.Count}} items needing review."
+    "one": "Your {{.Storefront}} sync could not match {{.Count}} game. Match or skip it on the Sync page.",
+    "other": "Your {{.Storefront}} sync could not match {{.Count}} games. Match or skip them on the Sync page."
   },
-  "sync_needs_review_body_fallback": "Your {{.Storefront}} sync has items needing review.",
+  "sync_needs_review_body_fallback": "Your {{.Storefront}} sync could not match some games. Match or skip them on the Sync page.",
 
   "sync_diff_title": "Game library changes",
   "sync_diff_title_storefront": "{{.Storefront}} library changes",

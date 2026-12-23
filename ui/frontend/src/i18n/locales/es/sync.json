@@ -17,7 +17,7 @@
     "itemStatus": {
       "pending": "Pendiente",
       "completed": "Completado",
-      "pending_review": "Pendiente de revisión",
+      "pending_review": "Sin emparejar",
       "skipped": "Omitido",
       "failed": "Fallido",
       "cancelled": "Cancelado"
@@ -37,12 +37,12 @@
     },
     "progress": {
       "label": "Progreso",
-      "waitingForReview_one": "{{count}} esperando tu revisión",
-      "waitingForReview_many": "{{count}} esperando tu revisión",
-      "waitingForReview_other": "{{count}} esperando tu revisión",
+      "waitingForReview_one": "{{count}} sin emparejar, esperando a que lo emparejes u omitas",
+      "waitingForReview_many": "{{count}} sin emparejar, esperando a que los emparejes u omitas",
+      "waitingForReview_other": "{{count}} sin emparejar, esperando a que los emparejes u omitas",
       "counts": "{{done}} / {{total}} ({{percent}} %)",
       "matched": "Emparejados",
-      "pendingReview": "Pendientes de revisión",
+      "pendingReview": "Sin emparejar",
       "skipped": "Omitidos",
       "failed": "Fallidos",
       "pending": "Pendientes",
@@ -54,7 +54,7 @@
     "card": {
       "started": "Iniciada {{when}}",
       "duration": "Duración:",
-      "pendingReview": "Pendientes de revisión:",
+      "pendingReview": "Sin emparejar:",
       "viewDetails": "Ver detalles"
     },
     "items": {
@@ -153,7 +153,7 @@
     },
     "sources": {
       "vglist": {
-        "description": "Migra una exportación de biblioteca de vglist (Settings → Export Library, JSON). Los juegos se emparejan con IGDB por título; las coincidencias dudosas pasan a revisión. Requiere tener IGDB configurado.",
+        "description": "Migra una exportación de biblioteca de vglist (Settings → Export Library, JSON). Los juegos se emparejan con IGDB por título; los que no se pueden emparejar quedan sin emparejar, para que los emparejes u omitas. Requiere tener IGDB configurado.",
         "features": {
           "provenance": "Conserva valoración, estado, tiempo de juego y procedencia de la tienda",
           "igdb": "Empareja juegos con IGDB",
@@ -424,7 +424,7 @@
     "loadFailed": "No se pudieron cargar las configuraciones de sincronización. Inténtalo de nuevo más tarde.",
     "about": {
       "title": "Acerca de la sincronización con tiendas",
-      "connect": "Conecta tus tiendas de juegos para sincronizar tus bibliotecas automáticamente. Los juegos nuevos aparecerán en tu colección y podrás revisar los elementos pendientes antes de que se añadan.",
+      "connect": "Conecta tus tiendas de juegos para sincronizar tus bibliotecas automáticamente. Los juegos nuevos aparecerán en tu colección; los que una sincronización no puede emparejar esperan en Sin emparejar para que los emparejes u omitas.",
       "frequency": "Configura la frecuencia de sincronización de cada tienda por separado desde su página de detalles. La sincronización manual siempre está disponible, sean cuales sean tus ajustes."
     }
   },
@@ -483,10 +483,9 @@
     "title": "Buscar coincidencia en IGDB"
   },
   "externalGames": {
-    "pendingReview": "Pendientes de revisión ({{count}})",
     "failed": "Fallidos ({{count}})",
     "unmatched": "Sin emparejar ({{count}})",
-    "unmatchedHint": "Aún no emparejados con un juego, por ejemplo tras dejar de omitirlos. Busca una coincidencia para añadirlos a tu biblioteca.",
+    "unmatchedHint": "Estos juegos están aquí porque la sincronización no pudo elegir una coincidencia, porque dejaste de omitirlos antes de que se emparejaran, o porque una sincronización se detuvo antes de llegar a ellos. Busca una coincidencia u omite cada uno. La próxima sincronización intentará emparejarlos.",
     "matched": "Emparejados ({{count}})",
     "skipped": "Omitidos ({{count}})",
     "findMatch": "Buscar coincidencia",
@@ -499,9 +498,9 @@
       "title_one": "¿Omitir {{count}} juego?",
       "title_other": "¿Omitir {{count}} juegos?",
       "title_many": "¿Omitir {{count}} juegos?",
-      "description_one": "El juego en Pendientes de revisión se omite con todas sus ediciones. Las próximas sincronizaciones no lo buscarán, y puedes dejar de omitirlo desde la lista de omitidos.",
-      "description_other": "Todos los juegos en Pendientes de revisión se omiten con todas sus ediciones. Las próximas sincronizaciones no los buscarán, y puedes dejar de omitir cada uno desde la lista de omitidos.",
-      "description_many": "Todos los juegos en Pendientes de revisión se omiten con todas sus ediciones. Las próximas sincronizaciones no los buscarán, y puedes dejar de omitir cada uno desde la lista de omitidos.",
+      "description_one": "El juego sin emparejar se omite con todas sus ediciones. Las próximas sincronizaciones no lo buscarán, y puedes dejar de omitirlo desde la lista de omitidos.",
+      "description_other": "Todos los juegos sin emparejar se omiten con todas sus ediciones. Las próximas sincronizaciones no los buscarán, y puedes dejar de omitir cada uno desde la lista de omitidos.",
+      "description_many": "Todos los juegos sin emparejar se omiten con todas sus ediciones. Las próximas sincronizaciones no los buscarán, y puedes dejar de omitir cada uno desde la lista de omitidos.",
       "confirm_one": "Omitir {{count}} juego",
       "confirm_other": "Omitir {{count}} juegos",
       "confirm_many": "Omitir {{count}} juegos",

@@ -571,9 +571,8 @@ func newSyncResolveCmd() *cobra.Command {
 		Short: "Manually match an external game to an IGDB id",
 		Long: `Manually match an external game to an IGDB id.
 
-Works on any game in the storefront's list: one in Pending review, an
-unmatched one (for example after unskipping it), or a matched one whose
-match is wrong. The game and its other editions are written to the library
+Works on any game in the storefront's list: an Unmatched one, or a matched
+one whose match is wrong. The game and its other editions are written to the library
 at once. The server refuses while a sync is still working on the game;
 run it again once the sync is done.
 
@@ -702,8 +701,12 @@ func newSyncRetryCmd() *cobra.Command {
 func newSyncReviewCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "review <storefront>",
-		Short: "Interactively review external games that need attention",
-		Args:  cobra.ExactArgs(1),
+		Short: "Interactively match or skip a storefront's Unmatched games",
+		Long: `Walk through a storefront's Unmatched games: find each one's IGDB match
+or skip it. A game is Unmatched when no sync could match it, when you
+unskipped it before it was ever matched, or when a sync stopped before it
+reached it. The next sync tries to match them again.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !interactive(cmd) {
 				return fmt.Errorf("review is interactive; use 'sync resolve'/'sync skip' off a terminal")
@@ -722,14 +725,12 @@ func newSyncReviewCmd() *cobra.Command {
 				return fmt.Errorf("list external games failed: %w", err)
 			}
 			var pending []reviewItem
-			for _, eg := range all {
-				if eg.SyncStatus == "needs_review" {
-					it := reviewItem{id: eg.ID, title: eg.Title}
-					if eg.StoreURL != nil {
-						it.detail = *eg.StoreURL
-					}
-					pending = append(pending, it)
+			for _, eg := range clientops.Unmatched(all) {
+				it := reviewItem{id: eg.ID, title: eg.Title}
+				if eg.StoreURL != nil {
+					it.detail = *eg.StoreURL
 				}
+				pending = append(pending, it)
 			}
 			if len(pending) == 0 {
 				fmt.Fprintln(out, "Nothing to review.")

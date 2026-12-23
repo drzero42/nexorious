@@ -27,13 +27,13 @@
   },
   "sync_completed_with_errors_body_fallback": "La sincronización de {{.Storefront}} terminó con algunos elementos fallidos.",
 
-  "sync_needs_review_title": "La sincronización necesita revisión",
+  "sync_needs_review_title": "Juegos sin emparejar",
   "sync_needs_review_body": {
-    "one": "La sincronización de {{.Storefront}} tiene {{.Count}} elemento pendiente de revisión.",
-    "many": "La sincronización de {{.Storefront}} tiene {{.Count}} de elementos pendientes de revisión.",
-    "other": "La sincronización de {{.Storefront}} tiene {{.Count}} elementos pendientes de revisión."
+    "one": "La sincronización de {{.Storefront}} no pudo emparejar {{.Count}} juego. Empareja u omite el juego en la página Sincronización.",
+    "many": "La sincronización de {{.Storefront}} no pudo emparejar {{.Count}} de juegos. Empareja u omite los juegos en la página Sincronización.",
+    "other": "La sincronización de {{.Storefront}} no pudo emparejar {{.Count}} juegos. Empareja u omite los juegos en la página Sincronización."
   },
-  "sync_needs_review_body_fallback": "La sincronización de {{.Storefront}} tiene elementos pendientes de revisión.",
+  "sync_needs_review_body_fallback": "La sincronización de {{.Storefront}} no pudo emparejar algunos juegos. Empareja u omite los juegos en la página Sincronización.",
 
   "sync_diff_title": "Cambios en la biblioteca de juegos",
   "sync_diff_title_storefront": "Cambios en la biblioteca de {{.Storefront}}",

@@ -15,7 +15,7 @@ import (
 func newImportReviewCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "review <job-id>",
-		Short: "Interactively resolve a job's items that need review",
+		Short: "Interactively match or skip an import's Unmatched items",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !interactive(cmd) {

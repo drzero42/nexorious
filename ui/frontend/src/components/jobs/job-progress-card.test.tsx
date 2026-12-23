@@ -43,7 +43,9 @@ describe('JobProgressCard', () => {
     render(<JobProgressCard job={processingJob} onCancel={vi.fn()} />);
 
     expect(screen.getByText('52 / 100 (52%)')).toBeInTheDocument();
-    expect(screen.getByText('3 waiting for your review')).toBeInTheDocument();
+    expect(
+      screen.getByText('3 Unmatched, waiting for you to match or skip them'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Progress' })).toHaveAttribute(
       'aria-valuenow',
       '52',
