@@ -12,7 +12,7 @@ The sync pipeline is designed to be:
 
 - **Consistent** — the same general process applies to all storefronts; per-storefront differences are isolated to adapter code
 - **Resilient** — transient failures are retried automatically; anything the process cannot resolve on its own — whether from an API failure or an ambiguous match — is routed to the user without blocking the rest of the sync
-- **Non-destructive** — ownership and playtime are never downgraded; existing data is only improved. The one exception: a sync replaces a stored `owned` with the `subscription` its storefront reports ([ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md))
+- **Non-destructive** — ownership and playtime are never downgraded; existing data is only improved. The exceptions: a sync replaces a stored `owned` with the `subscription` its storefront reports ([ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md)), and a stored `owned` or `subscription` with the `no_longer_owned` it reports for a lapsed subscription title ([ADR 0020](adr/0020-a-sync-may-lower-to-no-longer-owned.md))
 
 ---
 
@@ -251,7 +251,7 @@ One `UserGameWorker` job runs per game, handed on by Stage 2.
 1. If `is_skipped` is true: record a `skipped` change and finish the item as `skipped`, in one transaction, and stop
 2. In one transaction, after the module checked that this River job still owns the item, the **library write** (`externalgame.WriteToLibrary`, shared with Match and Unskip), the item's `changes` rows and the item's completion:
    - Lock the `external_games` row (`FOR UPDATE`) and read `resolved_igdb_id` and `is_skipped` again under the lock. A writer that loaded the game before a Match committed writes that Match, never the old one; a game skipped meanwhile is handled as in step 1
-   - Ensure the `games` row, then `usergame.Acquire` (`ModeUpsert`) on every row in `external_game_platforms`: one `user_games` row per user + IGDB game ID, and one `user_game_platforms` row per `(user_game_id, platform, storefront)` with `external_game_id` set. On conflict the ownership rank guard applies (never downgrade ownership status, except `owned` to `subscription`), and `hours_played` is updated only if the incoming value is greater
+   - Ensure the `games` row, then `usergame.Acquire` (`ModeUpsert`) on every row in `external_game_platforms`: one `user_games` row per user + IGDB game ID, and one `user_game_platforms` row per `(user_game_id, platform, storefront)` with `external_game_id` set. On conflict the ownership rank guard applies (never downgrade ownership status, except `owned` to `subscription` and `owned` or `subscription` to `no_longer_owned`), and `hours_played` is updated only if the incoming value is greater
    - Set `external_games.updated_at` and clear `failed_at`
    - Write `added` (new user game), `status_changed` (ownership changed) or `already_in_library` to `changes`
    - A game with no match, no platform rows, or that `Acquire` refuses fails the item. A database error is returned to River, which retries; on the last attempt the item fails with it
@@ -278,7 +278,12 @@ Ownership statuses have a fixed rank. A stored status is never replaced by one o
 owned  >  borrowed / rented  >  subscription  >  no_longer_owned
 ```
 
-With one exception: a sync replaces a stored `owned` with `subscription` when its storefront reports the game as a subscription, for every storefront. A storefront cannot add a subscription copy of a game the account paid for, so a stored `owned` it reports as a subscription was imported wrongly, and the next sync corrects it. When several of the storefront's titles of one game write the same Copy (a bought and a PS Plus title of one game on PS5), the Copy gets the highest-ranked ownership among the titles the storefront still lists, so the result does not depend on the order they are written in. No other status is lowered: a stored `borrowed` or `rented` stays, and a hand-set `no_longer_owned` is raised by rank as before. An import or a game added by hand never lowers ownership. Why: [ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md).
+With two exceptions, both for every storefront and only for a sync:
+
+- A sync replaces a stored `owned` with `subscription` when its storefront reports the game as a subscription. A storefront cannot add a subscription copy of a game the account paid for, so a stored `owned` it reports as a subscription was imported wrongly, and the next sync corrects it. Why: [ADR 0018](adr/0018-a-sync-may-lower-owned-to-subscription.md).
+- A sync replaces a stored `owned` or `subscription` with `no_longer_owned` when its storefront reports the game as `no_longer_owned`: a title the account lost when its subscription lapsed. The PlayStation Store reports a PS Plus title with `isActive: false` that way; a bought title stays `owned` when inactive (a pre-order), and a title without the field counts as active. Why: [ADR 0020](adr/0020-a-sync-may-lower-to-no-longer-owned.md).
+
+When several of the storefront's titles of one game write the same Copy (a bought and a PS Plus title of one game on PS5), the Copy gets the highest-ranked ownership among the titles the storefront still lists, so the result does not depend on the order they are written in. No other status is lowered: a stored `borrowed` or `rented` stays, and a `no_longer_owned` is raised by rank as before, as when a lapsed subscription is renewed. An import or a game added by hand never lowers ownership.
 
 ### Manually added games
 

@@ -92,7 +92,8 @@ type PlatformChange struct {
 	Created    bool
 	// OwnershipChanged is true when the merge replaced the stored ownership,
 	// OldOwnership with NewOwnership: a raise by rank, or a sync lowering owned
-	// to subscription (ADR 0018).
+	// to subscription (ADR 0018) or owned or subscription to no_longer_owned
+	// (ADR 0020).
 	OwnershipChanged bool
 	// HoursIncreased is true when the merge raised the Copy's playtime: a new
 	// Copy with hours above 0, or stored hours that went up. Only a raise

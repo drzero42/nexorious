@@ -295,9 +295,11 @@ func TestAcquire_MergeKeepsMaxHoursAndUpgradesOwnership(t *testing.T) {
 }
 
 // A sync is believed when it reports a subscription over a stored owned:
-// a storefront cannot add a subscription copy of a paid-for game (#2099).
-// No other status is lowered, and an import never lowers.
-func TestAcquire_SyncLowersOwnedToSubscriptionOnly(t *testing.T) {
+// a storefront cannot add a subscription copy of a paid-for game (#2099,
+// ADR 0018). It is believed when it reports no_longer_owned over a stored
+// owned or subscription: a lapsed subscription title (#2103, ADR 0020). A
+// borrowed or rented is never lowered, and an import never lowers.
+func TestAcquire_SyncLowers(t *testing.T) {
 	cases := []struct {
 		name   string
 		stored enum.OwnershipStatus
@@ -312,6 +314,12 @@ func TestAcquire_SyncLowersOwnedToSubscriptionOnly(t *testing.T) {
 		{"sync raises no longer owned to subscription", enum.OwnershipNoLongerOwned, enum.OwnershipSubscription, true, enum.OwnershipSubscription, true},
 		{"sync raises subscription to owned", enum.OwnershipSubscription, enum.OwnershipOwned, true, enum.OwnershipOwned, true},
 		{"import keeps owned", enum.OwnershipOwned, enum.OwnershipSubscription, false, enum.OwnershipOwned, false},
+		{"sync lowers subscription to no longer owned", enum.OwnershipSubscription, enum.OwnershipNoLongerOwned, true, enum.OwnershipNoLongerOwned, true},
+		{"sync lowers owned to no longer owned", enum.OwnershipOwned, enum.OwnershipNoLongerOwned, true, enum.OwnershipNoLongerOwned, true},
+		{"sync keeps borrowed over no longer owned", enum.OwnershipBorrowed, enum.OwnershipNoLongerOwned, true, enum.OwnershipBorrowed, false},
+		{"sync keeps rented over no longer owned", enum.OwnershipRented, enum.OwnershipNoLongerOwned, true, enum.OwnershipRented, false},
+		{"import keeps owned over no longer owned", enum.OwnershipOwned, enum.OwnershipNoLongerOwned, false, enum.OwnershipOwned, false},
+		{"import keeps subscription over no longer owned", enum.OwnershipSubscription, enum.OwnershipNoLongerOwned, false, enum.OwnershipSubscription, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

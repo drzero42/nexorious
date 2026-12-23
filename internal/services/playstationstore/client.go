@@ -208,6 +208,7 @@ type purchasedGamesResponse struct {
 				Name       string `json:"name"`
 				Platform   string `json:"platform"`
 				Membership string `json:"membership"`
+				IsActive   *bool  `json:"isActive"`
 			} `json:"games"`
 		} `json:"purchasedTitlesRetrieve"`
 	} `json:"data"`
@@ -276,9 +277,14 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 				continue
 			}
 
+			// An inactive PS Plus title lapsed; an inactive bought one is a
+			// pre-order. A missing isActive counts as active (ADR 0020).
 			ownership := enum.OwnershipOwned
 			if g.Membership == "PS_PLUS" {
 				ownership = enum.OwnershipSubscription
+				if g.IsActive != nil && !*g.IsActive {
+					ownership = enum.OwnershipNoLongerOwned
+				}
 			}
 
 			result[g.TitleID] = storefrontadapter.ExternalGameEntry{

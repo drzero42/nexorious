@@ -203,7 +203,7 @@ func mergeOnePlatform(ctx context.Context, tx bun.IDB, ugID string, in PlatformI
 			finalOwnership = *existingOwnership
 			existingRank = existingOwnership.Rank()
 		}
-		if ownership.Rank() > existingRank || syncLowersToSubscription(in, existingOwnership, ownership) {
+		if ownership.Rank() > existingRank || syncLowers(in, existingOwnership, ownership) {
 			ch.OwnershipChanged = true
 			ch.OldOwnership = existingOwnership
 			o := ownership
@@ -358,12 +358,30 @@ func insertPlatformStrict(ctx context.Context, tx bun.IDB, ugID string, in Platf
 	return id, nil
 }
 
-// syncLowersToSubscription reports whether a sync's subscription replaces a
-// stored owned: the one lowering of ownership a merge makes (ADR 0018). A
-// storefront cannot add a subscription copy of a game the account paid for,
-// so a stored owned it reports as a subscription was imported wrongly.
-func syncLowersToSubscription(in PlatformInput, existing *enum.OwnershipStatus, incoming enum.OwnershipStatus) bool {
-	return in.SyncFromSource && existing != nil && *existing == enum.OwnershipOwned && incoming == enum.OwnershipSubscription
+// syncLowers reports whether a sync's ownership replaces a stored one of
+// higher rank. These are the only lowerings a merge makes, and only a sync
+// makes them: an import or a game added by hand does not speak for the
+// storefront.
+//   - owned to subscription (ADR 0018): a storefront cannot add a subscription
+//     copy of a game the account paid for, so a stored owned it reports as a
+//     subscription was imported wrongly.
+//   - owned or subscription to no_longer_owned (ADR 0020): the account lost a
+//     title that came with a lapsed subscription. Lowering owned covers a
+//     PS Plus title stored owned before ADR 0018's rule corrected it.
+//
+// A stored borrowed or rented is never lowered.
+func syncLowers(in PlatformInput, existing *enum.OwnershipStatus, incoming enum.OwnershipStatus) bool {
+	if !in.SyncFromSource || existing == nil {
+		return false
+	}
+	switch incoming {
+	case enum.OwnershipSubscription:
+		return *existing == enum.OwnershipOwned
+	case enum.OwnershipNoLongerOwned:
+		return *existing == enum.OwnershipOwned || *existing == enum.OwnershipSubscription
+	default:
+		return false
+	}
 }
 
 // effectiveOwnership is the ownership status a platform row gets: the input's,

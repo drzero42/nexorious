@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -650,5 +651,45 @@ func TestGetLibrary_EntitlementsFailureKeepsEveryTitle(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("got %d titles, want 1", n)
+	}
+}
+
+// A PS Plus title the account no longer has (isActive false) is no longer
+// owned; an active one is a subscription. A bought title stays owned when it
+// is inactive: the only inactive bought titles seen are pre-orders. A title
+// without isActive counts as active, so a dropped field never marks the
+// whole PS Plus catalogue lapsed (#2103).
+func TestFetchPurchasedGames_LapsedPSPlus(t *testing.T) {
+	body := `{"data":{"purchasedTitlesRetrieve":{"games":[
+		{"titleId":"PPSA00001_00","name":"Lapsed","platform":"PS5","membership":"PS_PLUS","isActive":false},
+		{"titleId":"PPSA00002_00","name":"Active","platform":"PS5","membership":"PS_PLUS","isActive":true},
+		{"titleId":"PPSA00003_00","name":"Pre-order","platform":"PS5","membership":"NONE","isActive":false,"isPreOrder":true},
+		{"titleId":"PPSA00004_00","name":"No field","platform":"PS5","membership":"PS_PLUS"}
+	]}}}`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetHTTPClient(srv.Client())
+	c.SetGraphQLURL(srv.URL)
+
+	result, err := c.fetchPurchasedGames(context.Background(), "test-token")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := map[string]enum.OwnershipStatus{
+		"PPSA00001_00": enum.OwnershipNoLongerOwned,
+		"PPSA00002_00": enum.OwnershipSubscription,
+		"PPSA00003_00": enum.OwnershipOwned,
+		"PPSA00004_00": enum.OwnershipSubscription,
+	}
+	for id, w := range want {
+		if got := result[id].OwnershipStatus; got != w {
+			t.Errorf("%s: OwnershipStatus = %q, want %q", id, got, w)
+		}
 	}
 }

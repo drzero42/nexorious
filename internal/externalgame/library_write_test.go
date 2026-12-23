@@ -71,18 +71,23 @@ func TestWriteToLibrary_Refusals(t *testing.T) {
 // A Copy gets the highest-ranked ownership of the storefront's editions of the
 // game on its platform, so the order the editions are written in does not
 // matter: a bought edition next to a PS Plus edition of the same game keeps
-// the Copy owned, and the second write does not change it (#2099). An edition
-// the storefront no longer lists does not count.
+// the Copy owned, and the second write does not change it (#2099). So does a
+// lapsed PS Plus edition, which is no longer owned (#2103). An edition the
+// storefront no longer lists does not count.
 func TestWriteToLibrary_CopyGetsTheEditionsHighestOwnership(t *testing.T) {
 	cases := []struct {
 		name          string
-		firstOwned    bool // the owned edition is written first
-		ownedGone     bool // the owned edition is no longer listed
+		firstOwned    bool   // the owned edition is written first
+		ownedGone     bool   // the owned edition is no longer listed
+		plusOwnership string // the PS Plus edition's ownership
 		wantOwnership string
 	}{
-		{"owned edition first", true, false, "owned"},
-		{"subscription edition first", false, false, "owned"},
-		{"owned edition no longer listed", true, true, "subscription"},
+		{"owned edition first", true, false, "subscription", "owned"},
+		{"subscription edition first", false, false, "subscription", "owned"},
+		{"owned edition no longer listed", true, true, "subscription", "subscription"},
+		{"owned edition first, PS Plus edition lapsed", true, false, "no_longer_owned", "owned"},
+		{"lapsed PS Plus edition first", false, false, "no_longer_owned", "owned"},
+		{"owned edition no longer listed, PS Plus edition lapsed", true, true, "no_longer_owned", "no_longer_owned"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -97,7 +102,7 @@ func TestWriteToLibrary_CopyGetsTheEditionsHighestOwnership(t *testing.T) {
 				})
 			}
 			owned := edition("PPSA03208_00", "owned", tc.ownedGone)
-			plus := edition("PPSA05031_00", "subscription", false)
+			plus := edition("PPSA05031_00", tc.plusOwnership, false)
 			order := []string{plus, owned}
 			if tc.firstOwned {
 				order = []string{owned, plus}
