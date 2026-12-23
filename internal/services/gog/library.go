@@ -2,10 +2,9 @@ package gog
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strconv"
 
 	"github.com/drzero42/nexorious/internal/enum"
@@ -57,29 +56,13 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 }
 
 func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([]storefrontadapter.ExternalGameEntry, int, error) {
-	url := fmt.Sprintf("%s/account/getFilteredProducts?mediaType=1&page=%d", c.embedBase, page)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, 0, fmt.Errorf("gog: build library request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, 0, fmt.Errorf("gog: library request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, 0, ErrGOGAuthExpired
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, 0, fmt.Errorf("gog: library HTTP %d", resp.StatusCode)
-	}
-
 	var body filteredProductsResponse
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return nil, 0, fmt.Errorf("gog: decode library response: %w", err)
+	url := fmt.Sprintf("%s/account/getFilteredProducts?mediaType=1&page=%d", c.embedBase, page)
+	if err := c.getJSON(ctx, url, accessToken, &body); err != nil {
+		if errors.Is(err, ErrGOGAuthExpired) {
+			return nil, 0, err
+		}
+		return nil, 0, fmt.Errorf("gog: library page: %w", err)
 	}
 
 	slog.DebugContext(ctx, "gog: page response metadata",

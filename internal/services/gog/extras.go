@@ -17,6 +17,13 @@ import (
 // productLookupBatch is the most IDs products?ids= takes in one call.
 const productLookupBatch = 50
 
+// The game_type values of products?ids= that matter here; the third, "pack",
+// is a bundle and never an Owned extra or a parent.
+const (
+	gameTypeGame = "game"
+	gameTypeDLC  = "dlc"
+)
+
 type ownedProductsResponse struct {
 	Owned []int64 `json:"owned"`
 }
@@ -87,7 +94,7 @@ func (c *Client) GetOwnedExtras(ctx context.Context, accessToken string) ([]stor
 	// so every sync picks the same one. A pack is never a parent.
 	parents := map[int64]catalogueProduct{}
 	for _, p := range products {
-		if p.GameType != "game" {
+		if p.GameType != gameTypeGame {
 			continue
 		}
 		for _, dlc := range p.DLCs {
@@ -100,7 +107,7 @@ func (c *Client) GetOwnedExtras(ctx context.Context, accessToken string) ([]stor
 	slices.SortFunc(products, func(a, b catalogueProduct) int { return cmp.Compare(a.ID, b.ID) })
 	var extras []storefrontadapter.OwnedExtra
 	for _, p := range products {
-		if p.GameType != "dlc" {
+		if p.GameType != gameTypeDLC {
 			continue
 		}
 		parent, ok := parents[p.ID]
@@ -119,7 +126,8 @@ func (c *Client) GetOwnedExtras(ctx context.Context, accessToken string) ([]stor
 }
 
 // getJSON decodes a GET's JSON body into out, sending accessToken when it is
-// not empty. A 401 is ErrGOGAuthExpired.
+// not empty. A 401 to a request with a token is ErrGOGAuthExpired; one
+// without a token is an ordinary failure, as no sign-in was refused.
 func (c *Client) getJSON(ctx context.Context, url, accessToken string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -133,7 +141,7 @@ func (c *Client) getJSON(ctx context.Context, url, accessToken string, out any) 
 		return fmt.Errorf("request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusUnauthorized {
+	if resp.StatusCode == http.StatusUnauthorized && accessToken != "" {
 		return ErrGOGAuthExpired
 	}
 	if resp.StatusCode != http.StatusOK {
