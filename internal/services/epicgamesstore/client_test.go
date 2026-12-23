@@ -400,6 +400,40 @@ func TestParseLegendaryList_OwnedExtrasFromNestedDLCs(t *testing.T) {
 	}
 }
 
+// TestParseLegendaryList_LeavesOutNotGames: Epic's catalog categories say
+// which titles are not games (#2104). `software` marks an app and
+// `digitalextras` an extra, even beside `games`; `applications` is on every
+// entry, so it marks nothing. An entry with no categories, such as one with
+// placeholder metadata, is kept. A left-out entry's Owned extras are still
+// returned: DLC is imported as before. Categories are as Epic gave them on
+// 2026-12-23 (docs/research/epic-games-store-library-sync.md).
+func TestParseLegendaryList_LeavesOutNotGames(t *testing.T) {
+	out := []byte(`[
+	  {"app_name":"humble","app_title":"Humble","metadata":{"categories":[{"path":"public"},{"path":"software"},{"path":"applications"}]}},
+	  {"app_name":"rpginabox","app_title":"RPG in a Box","metadata":{"categories":[{"path":"software"},{"path":"applications"}]},"dlcs":[{"app_name":"rpgdlc","app_title":"RPG in a Box DLC"}]},
+	  {"app_name":"dscontent","app_title":"Death Stranding Content","metadata":{"categories":[{"path":"public"},{"path":"digitalextras"},{"path":"games"},{"path":"applications"}]}},
+	  {"app_name":"game","app_title":"A Game","metadata":{"categories":[{"path":"games"},{"path":"applications"}]}},
+	  {"app_name":"publicgame","app_title":"A Public Game","metadata":{"categories":[{"path":"public"},{"path":"games"},{"path":"applications"}]}},
+	  {"app_name":"nocategories","app_title":"No Categories","metadata":{"namespace":"ns"}},
+	  {"app_name":"placeholder","app_title":"Placeholder","metadata":{}}
+	]`)
+	entries, extras, err := parseLegendaryList(out)
+	if err != nil {
+		t.Fatalf("parse error: %v", err)
+	}
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.ExternalID)
+	}
+	want := []string{"game", "publicgame", "nocategories", "placeholder"}
+	if !slices.Equal(got, want) {
+		t.Errorf("kept %v, want %v", got, want)
+	}
+	if len(extras) != 1 || extras[0].ExternalID != "rpgdlc" || extras[0].ParentExternalID != "rpginabox" {
+		t.Errorf("extras = %+v, want the one DLC of rpginabox", extras)
+	}
+}
+
 // A session left by a crash still holds credentials, so startup removes it;
 // a recent one may belong to another server sharing workDir and is kept.
 func TestRemoveStaleSessions(t *testing.T) {

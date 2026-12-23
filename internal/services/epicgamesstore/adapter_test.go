@@ -343,6 +343,35 @@ func TestEpicAdapter_MapsEntriesToStorefrontFormat(t *testing.T) {
 	}
 }
 
+// TestEpicAdapter_MarksNotAGameByName: Epic tags some extras only as games,
+// so a title whose name says it is not a game is handed on marked NotAGame,
+// for the sync to skip when IGDB has no match for it (#2104).
+func TestEpicAdapter_MarksNotAGameByName(t *testing.T) {
+	fake := &fakeEpicClient{
+		configured: true,
+		library: []ExternalGameEntry{
+			{ExternalID: "qube2ost", Title: "Q.U.B.E. 2 Soundtrack", OwnershipStatus: "owned"},
+			{ExternalID: "qube2", Title: "Q.U.B.E. 2", OwnershipStatus: "owned"},
+		},
+		captureSnapshot: map[string]string{},
+	}
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
+
+	got := map[string]bool{} // ExternalID → NotAGame
+	if err := a.GetLibrary(context.Background(), 10, func(batch []storefrontadapter.ExternalGameEntry) error {
+		for _, e := range batch {
+			got[e.ExternalID] = e.NotAGame
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := map[string]bool{"qube2ost": true, "qube2": false}
+	if !maps.Equal(got, want) {
+		t.Errorf("library (ExternalID → NotAGame) = %v, want %v", got, want)
+	}
+}
+
 // TestEpicAdapter_ChunksLibraryIntoBatches covers the spec invariant from
 // docs/sync.md § Epic: the adapter must re-chunk the client's single big
 // batch into chunks of ≤10 before invoking the outer onBatch.

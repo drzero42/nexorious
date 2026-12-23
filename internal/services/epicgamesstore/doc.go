@@ -27,6 +27,14 @@
 // relies on how legendary decides what to fetch; a run that fetches more than
 // its batch logs a warning.
 //
+// The library leaves out the entries Epic's catalog categories mark as not a
+// game: `software` (apps) and `digitalextras` (extras such as soundtracks),
+// even beside `games`; their DLC is still read as Owned extras. An entry with
+// no categories, such as one with placeholder metadata, is kept. Epic tags
+// some extras only as games, so every entry kept is handed on marked NotAGame
+// when its name says it is not a game (storefrontadapter.NotAGameByName), for
+// the sync to skip when IGDB has no match for it.
+//
 // Epic keeps a player's achievements per namespace and answers for one
 // namespace at a time, so after the library is listed a sync runs `legendary
 // achievements` once per namespace with achievements, in a shuffled order
