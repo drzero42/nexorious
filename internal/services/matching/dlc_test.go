@@ -2,8 +2,9 @@ package matching
 
 import "testing"
 
-// The storefront titles below are as the PlayStation Store named them on a
-// real account (#2076); the DLC titles are IGDB's.
+// The storefront titles below are as the PlayStation Store (#2076) and the
+// Epic Games Store (#2077) named them on real accounts; the DLC titles are
+// IGDB's.
 func TestDecideDLC(t *testing.T) {
 	borderlands := []Candidate{
 		{ID: 11, Title: "Borderlands 3: Moxxi's Heist of the Handsome Jackpot"},
@@ -27,6 +28,25 @@ func TestDecideDLC(t *testing.T) {
 		{ID: 43, Title: "Tiny Tina's Wonderlands: Molten Mirrors"},
 		{ID: 44, Title: "Tiny Tina's Wonderlands: Shattering Spectreglass"},
 	}
+	// Civilization VI's DLC as IGDB lists it; Epic names them with the game's
+	// name shortened and some with a trailing "DLC" (#2077).
+	civ6 := []Candidate{
+		{ID: 76420, Title: "Sid Meier's Civilization VI: Rise and Fall"},
+		{ID: 113374, Title: "Sid Meier's Civilization VI: Gathering Storm"},
+		{ID: 139967, Title: "Sid Meier's Civilization VI: Byzantium & Gaul Pack"},
+		{ID: 141185, Title: "Sid Meier's Civilization VI: Babylon Pack"},
+		{ID: 146007, Title: "Sid Meier's Civilization VI: Portugal Pack"},
+		{ID: 164399, Title: "Sid Meier's Civilization VI: Poland Civilization & Scenario Pack"},
+		{ID: 164400, Title: "Sid Meier's Civilization VI: Vikings Scenario Pack"},
+		{ID: 164401, Title: "Sid Meier's Civilization VI: Australia Civilization & Scenario Pack"},
+		{ID: 164402, Title: "Sid Meier's Civilization VI: Ethiopia Pack"},
+		{ID: 164403, Title: "Sid Meier's Civilization VI: Nubia Civilization & Scenario Pack"},
+		{ID: 164405, Title: "Sid Meier's Civilization VI: Persia and Macedon Civilization & Scenario Pack"},
+		{ID: 164406, Title: "Sid Meier's Civilization VI: Maya & Gran Colombia Pack"},
+		{ID: 164407, Title: "Sid Meier's Civilization VI: Khmer and Indonesia Civilization & Scenario Pack"},
+		{ID: 164408, Title: "Sid Meier's Civilization VI: Vietnam & Kublai Khan Pack"},
+		{ID: 341802, Title: "Sid Meier's Civilization VI: Aztec Civilization Pack"},
+	}
 
 	tests := []struct {
 		name    string
@@ -44,6 +64,10 @@ func TestDecideDLC(t *testing.T) {
 		{"a DLC of a disc game", "Coiled Captors", []string{"Tiny Tina's Wonderlands"}, wonderlands, 41},
 		{"a season pass never matches its base game", "Borderlands 3 Season Pass", []string{"Borderlands 3"}, borderlands, 0},
 		{"no DLC in IGDB", "Bounty of Blood", []string{"Borderlands 3"}, nil, 0},
+		{"shortened game name and a trailing DLC", "Civilization VI : Aztec DLC", []string{"Sid Meier's Civilization VI"}, civ6, 341802},
+		{"shortened game name", "Civilization VI : Gathering Storm", []string{"Sid Meier's Civilization VI"}, civ6, 113374},
+		{"shortened game name, sibling packs", "Civilization VI : Nubia Civilization & Scenario Pack", []string{"Sid Meier's Civilization VI"}, civ6, 164403},
+		{"a trailing DLC alone is no DLC's name", "Civilization VI : DLC", []string{"Sid Meier's Civilization VI"}, civ6, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
