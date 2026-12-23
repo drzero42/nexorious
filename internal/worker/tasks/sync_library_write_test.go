@@ -91,8 +91,8 @@ func TestUserGameWorker_WritesTheMatchAUserCommittedMeanwhile(t *testing.T) {
 	if s, _ := itemStatus(t, itemID); s != "completed" {
 		t.Errorf("item: want completed, got %s", s)
 	}
-	if n := countRows(t, `SELECT COUNT(*) FROM external_games WHERE id = ? AND library_written_at IS NOT NULL`, egID); n != 1 {
-		t.Error("library_written_at not set by the write")
+	if n := countRows(t, `SELECT COUNT(*) FROM external_games WHERE id = ? AND state = 'matched'`, egID); n != 1 {
+		t.Error("the written game is not matched")
 	}
 }
 

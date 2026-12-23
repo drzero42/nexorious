@@ -88,7 +88,7 @@ type LibraryWrite struct {
 
 // WriteToLibrary turns a resolved external game into library state (#1338):
 // it ensures the games row, then acquires the user game on the game's
-// platforms with usergame.ModeUpsert, and stamps library_written_at.
+// platforms with usergame.ModeUpsert, bumps updated_at and clears failed_at.
 //
 // It locks the external_games row FOR UPDATE first and reads the match and the
 // skip flag under that lock, so a writer that loaded the game before a Match
@@ -161,9 +161,9 @@ func WriteToLibrary(ctx context.Context, db bun.IDB, userID, externalGameID stri
 	out.Result = res
 
 	if _, err := db.NewRaw(
-		`UPDATE external_games SET updated_at = now(), library_written_at = clock_timestamp(), failed_at = NULL WHERE id = ?`, eg.ID,
+		`UPDATE external_games SET updated_at = now(), failed_at = NULL WHERE id = ?`, eg.ID,
 	).Exec(ctx); err != nil {
-		return out, fmt.Errorf("stamp library_written_at: %w", err)
+		return out, fmt.Errorf("mark written: %w", err)
 	}
 	return out, nil
 }

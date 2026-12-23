@@ -338,7 +338,7 @@ func TestSkipOne_HeldTheSharedLink_StayingTakesItOver(t *testing.T) {
 	if l := f.list(); len(l) != 1 {
 		t.Errorf("entries after the unskip: want 1, got %+v", l)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM external_games WHERE id = 'eg' AND library_written_at IS NOT NULL`); n != 1 {
+	if n := f.count(`SELECT COUNT(*) FROM external_games WHERE id = 'eg' AND state = 'matched'`); n != 1 {
 		t.Error("the unskipped edition was not written to the library")
 	}
 }
