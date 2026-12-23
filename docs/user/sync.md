@@ -46,7 +46,7 @@ Only games are brought in: tools, comics, books, soundtracks and asset packs are
 
 ### What a PlayStation Store sync brings in
 
-A PlayStation Store sync brings in the PS4 and PS5 games your PSN account owns digitally, including PS Plus games, which are marked as subscription games, with your hours played and trophy counts. It also brings in the DLC and expansions you bought:
+A PlayStation Store sync brings in the PS4 and PS5 games your PSN account owns digitally, including PS Plus games, which are marked as subscription games, with your hours played and trophy counts. A PS Plus game you lost when your membership lapsed, or when it left PS Plus, is marked as no longer owned, unless you also bought it. It also brings in the DLC and expansions you bought:
 
 - **Only what IGDB lists as DLC of its game.** PlayStation lists everything you bought for a game together: expansions, costumes, weapon skins, item packs and unlock keys. Nexorious looks up the game's DLC and expansions on IGDB and brings in the ones you own. The rest is left out, never shown and never listed as **Unmatched**. DLC IGDB does not list is left out too; add it yourself.
 - **DLC for a game you own on disc is brought in.** Nexorious finds the game on IGDB by its name. If the disc game is in your library, the DLC shows on its page.

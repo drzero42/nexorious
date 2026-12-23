@@ -1407,8 +1407,8 @@ func TestUserGameWorker_CreatesUserGameAndSyncChange(t *testing.T) {
 
 func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 	// existing UGP has ownership=borrowed (rank 3). New sync says subscription (rank 2).
-	// The existing ownership must NOT be downgraded: a sync lowers only owned
-	// to subscription (ADR 0018).
+	// The existing ownership must NOT be downgraded: a sync never lowers a
+	// borrowed or rented (ADR 0018, ADR 0020).
 	truncateAllTables(t)
 	ctx := context.Background()
 	userID := uuid.NewString()
@@ -1476,56 +1476,73 @@ func TestUserGameWorker_OwnershipRankGuard(t *testing.T) {
 	}
 }
 
+// A sync that changes a Copy's ownership lists it as a status change: an
+// upgrade, and a lowering of owned or subscription to no_longer_owned when the
+// storefront reports a lapsed subscription title (#2103, ADR 0020).
 func TestUserGameWorker_StatusChangedSyncChange(t *testing.T) {
-	// Existing UGP has subscription; new sync says owned (upgrade).
-	// Expect a status_changed change row.
-	truncateAllTables(t)
-	ctx := context.Background()
-	userID := uuid.NewString()
-	jobID := uuid.NewString()
-	insertTestUser(t, testDB, userID)
-
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'steam', 'processing', 'low', 1)`,
-		jobID, userID,
-	)
-	const igdbID = int32(900)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Status Change Game', now(), now()) ON CONFLICT (id) DO NOTHING`, igdbID,
-	)
-	ugID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO user_games (id, user_id, game_id, created_at, updated_at) VALUES (?, ?, ?, now(), now())`,
-		ugID, userID, igdbID,
-	)
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, is_available, hours_played, ownership_status, sync_from_source, created_at, updated_at)
-		 VALUES (?, ?, 'pc-windows', 'steam', true, 0, 'subscription', true, now(), now())`,
-		uuid.NewString(), ugID,
-	)
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "900", Title: "Status Change Game", OwnershipStatus: "owned", ResolvedIGDBID: igdbID})
-	egtest.InsertPlatform(t, testDB, egID, "pc-windows", 5.0)
-	itemID := uuid.NewString()
-	_, _ = testDB.ExecContext(ctx,
-		`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates)
-		 VALUES (?, ?, ?, '900', 'Status Change Game', ?, '{}', 'pending', '{}', '[]')`,
-		itemID, jobID, userID, egID,
-	)
-
-	w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t)}
-	if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	cases := []struct {
+		name           string
+		stored, synced enum.OwnershipStatus
+	}{
+		{"upgrade subscription to owned", enum.OwnershipSubscription, enum.OwnershipOwned},
+		{"lower subscription to no longer owned", enum.OwnershipSubscription, enum.OwnershipNoLongerOwned},
+		{"lower owned to no longer owned", enum.OwnershipOwned, enum.OwnershipNoLongerOwned},
 	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			userID := uuid.NewString()
+			jobID := uuid.NewString()
+			insertTestUser(t, testDB, userID)
 
-	lines := jdtest.Lines(t, testDB, jobID)
-	if len(lines) != 1 || lines[0].List != enum.ChangeStatusChanged {
-		t.Fatalf("diff lines = %+v, want one status changed line", lines)
-	}
-	if sc := lines[0]; sc.OldStatus == nil || *sc.OldStatus != enum.OwnershipSubscription {
-		t.Errorf("old status: want 'subscription', got %v", sc.OldStatus)
-	}
-	if sc := lines[0]; sc.NewStatus == nil || *sc.NewStatus != enum.OwnershipOwned {
-		t.Errorf("new status: want 'owned', got %v", sc.NewStatus)
+			_, _ = testDB.ExecContext(ctx,
+				`INSERT INTO jobs (id, user_id, job_type, source, status, priority, total_items) VALUES (?, ?, 'sync', 'playstation-store', 'processing', 'low', 1)`,
+				jobID, userID,
+			)
+			const igdbID = int32(900)
+			_, _ = testDB.ExecContext(ctx,
+				`INSERT INTO games (id, title, last_updated, created_at) VALUES (?, 'Status Change Game', now(), now()) ON CONFLICT (id) DO NOTHING`, igdbID,
+			)
+			ugID := uuid.NewString()
+			_, _ = testDB.ExecContext(ctx,
+				`INSERT INTO user_games (id, user_id, game_id, created_at, updated_at) VALUES (?, ?, ?, now(), now())`,
+				ugID, userID, igdbID,
+			)
+			_, _ = testDB.ExecContext(ctx,
+				`INSERT INTO user_game_platforms (id, user_game_id, platform, storefront, is_available, hours_played, ownership_status, sync_from_source, created_at, updated_at)
+				 VALUES (?, ?, 'playstation-5', 'playstation-store', true, 0, ?, true, now(), now())`,
+				uuid.NewString(), ugID, tc.stored,
+			)
+			egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "playstation-store", ExternalID: "PPSA00900_00", Title: "Status Change Game", OwnershipStatus: string(tc.synced), ResolvedIGDBID: igdbID})
+			egtest.InsertPlatform(t, testDB, egID, "playstation-5", 5.0)
+			itemID := uuid.NewString()
+			_, _ = testDB.ExecContext(ctx,
+				`INSERT INTO job_items (id, job_id, user_id, item_key, source_title, external_game_id, source_metadata, status, result, igdb_candidates)
+				 VALUES (?, ?, ?, 'PPSA00900_00', 'Status Change Game', ?, '{}', 'pending', '{}', '[]')`,
+				itemID, jobID, userID, egID,
+			)
+
+			w := &tasks.UserGameWorker{DB: testDB, LC: newTestLC(t)}
+			if err := w.Work(ctx, writeJob(t, tasks.UserGameArgs{JobItemID: itemID})); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			var stored string
+			if err := testDB.NewRaw(`SELECT ownership_status FROM user_game_platforms WHERE user_game_id = ?`, ugID).Scan(ctx, &stored); err != nil {
+				t.Fatalf("read copy: %v", err)
+			}
+			if stored != string(tc.synced) {
+				t.Errorf("stored ownership = %q, want %q", stored, tc.synced)
+			}
+			lines := jdtest.Lines(t, testDB, jobID)
+			if len(lines) != 1 || lines[0].List != enum.ChangeStatusChanged {
+				t.Fatalf("diff lines = %+v, want one status changed line", lines)
+			}
+			if sc := lines[0]; sc.OldStatus == nil || *sc.OldStatus != tc.stored || sc.NewStatus == nil || *sc.NewStatus != tc.synced {
+				t.Errorf("status change = %v → %v, want %s → %s", sc.OldStatus, sc.NewStatus, tc.stored, tc.synced)
+			}
+		})
 	}
 }
 
