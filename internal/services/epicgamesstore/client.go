@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -210,8 +211,9 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (string, map
 }
 
 // GetLibrary lists the library with legendary (listLibrary: one or more runs
-// of `legendary list --json`), parses the output and returns its games and
-// their Owned extras. The caller is responsible for restoring the
+// of `legendary list --json`), parses the output and returns its games,
+// without those Epic marks as not a game, and their Owned extras
+// (parseLegendaryList). The caller is responsible for restoring the
 // sign-in and metadata cache before calling this method and capturing them
 // afterward, and must not store the capture when the error is
 // errSnapshotTainted.
@@ -241,7 +243,8 @@ type legendaryGame struct {
 	AppTitle      string `json:"app_title"`
 	CatalogItemID string `json:"catalog_item_id"`
 	Metadata      struct {
-		Namespace string `json:"namespace"`
+		Namespace  string         `json:"namespace"`
+		Categories []epicCategory `json:"categories"`
 	} `json:"metadata"`
 	Achievements *struct {
 		Total        *int              `json:"total_achievements"`
@@ -257,7 +260,9 @@ type legendaryGame struct {
 
 // parseLegendaryList parses `legendary list --json` output into the owned
 // games and their Owned extras: each entry of a game's "dlcs", keyed by its
-// own app_name, with that game as its parent.
+// own app_name, with that game as its parent. A game Epic's catalog
+// categories mark as not a game (notAGameCategories) is left out, but its
+// Owned extras are not.
 func parseLegendaryList(out []byte) ([]ExternalGameEntry, []storefrontadapter.OwnedExtra, error) {
 	var raw []legendaryGame
 	if err := json.Unmarshal(out, &raw); err != nil {
@@ -266,18 +271,20 @@ func parseLegendaryList(out []byte) ([]ExternalGameEntry, []storefrontadapter.Ow
 	entries := make([]ExternalGameEntry, 0, len(raw))
 	var extras []storefrontadapter.OwnedExtra
 	for _, r := range raw {
-		e := ExternalGameEntry{
-			ExternalID:      r.AppName,
-			Title:           r.AppTitle,
-			Namespace:       r.Metadata.Namespace,
-			CatalogItemID:   r.CatalogItemID,
-			OwnershipStatus: enum.OwnershipOwned,
+		if !notAGameByCategory(r.Metadata.Categories) {
+			e := ExternalGameEntry{
+				ExternalID:      r.AppName,
+				Title:           r.AppTitle,
+				Namespace:       r.Metadata.Namespace,
+				CatalogItemID:   r.CatalogItemID,
+				OwnershipStatus: enum.OwnershipOwned,
+			}
+			if a := r.Achievements; a != nil && a.Total != nil && *a.Total > 0 {
+				e.AchievementsTotal = a.Total
+				e.achievementDefs = len(a.Achievements) > 0
+			}
+			entries = append(entries, e)
 		}
-		if a := r.Achievements; a != nil && a.Total != nil && *a.Total > 0 {
-			e.AchievementsTotal = a.Total
-			e.achievementDefs = len(a.Achievements) > 0
-		}
-		entries = append(entries, e)
 		for _, d := range r.DLCs {
 			extras = append(extras, storefrontadapter.OwnedExtra{
 				ExternalID:       d.AppName,
@@ -290,6 +297,24 @@ func parseLegendaryList(out []byte) ([]ExternalGameEntry, []storefrontadapter.Ow
 		}
 	}
 	return entries, extras, nil
+}
+
+// notAGameCategories are the Epic catalog categories that mark an entry as not
+// a game (#2104): `software` an app, `digitalextras` an extra such as an art
+// book or a soundtrack, even when the entry is in `games` too. Every entry is
+// in `applications`, games included, so that category marks nothing. An entry
+// with no categories, such as one with placeholder metadata, is kept.
+var notAGameCategories = map[string]bool{"software": true, "digitalextras": true}
+
+// epicCategory is one of an entry's catalog categories in metadata.categories.
+type epicCategory struct {
+	Path string `json:"path"`
+}
+
+// notAGameByCategory reports whether any of categories marks the entry as not
+// a game (notAGameCategories).
+func notAGameByCategory(categories []epicCategory) bool {
+	return slices.ContainsFunc(categories, func(c epicCategory) bool { return notAGameCategories[c.Path] })
 }
 
 // Cleanup removes the per-user directory that versions before per-operation

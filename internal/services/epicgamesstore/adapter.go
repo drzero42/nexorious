@@ -205,7 +205,9 @@ func (a *Adapter) fetchLibrary(ctx context.Context, batchSize int, onBatch func(
 }
 
 // mapEntry maps an Epic game to the storefront format, with unlocked
-// achievements against its own total, or no counts when unlocked is nil.
+// achievements against its own total, or no counts when unlocked is nil. A
+// game whose name says it is not one is marked NotAGame: Epic tags some
+// extras, such as soundtracks, only as games.
 func mapEntry(e ExternalGameEntry, unlocked *int) storefrontadapter.ExternalGameEntry {
 	var sourceMeta map[string]string
 	if e.Namespace != "" {
@@ -218,6 +220,7 @@ func mapEntry(e ExternalGameEntry, unlocked *int) storefrontadapter.ExternalGame
 		Platforms:       []string{"pc-windows"},
 		OwnershipStatus: e.OwnershipStatus,
 		SourceMetadata:  sourceMeta,
+		NotAGame:        storefrontadapter.NotAGameByName(e.Title),
 	}
 	if unlocked != nil && e.AchievementsTotal != nil {
 		u := *unlocked
