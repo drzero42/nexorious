@@ -89,7 +89,7 @@ var wantRender = map[string]struct{ title, body string }{
 	TypeSyncFailed:              {"Sync failed", "Your Steam sync failed: bad token"},
 	TypeSyncRecovered:           {"Sync working again", "Your Steam sync is working again."},
 	TypeSyncAuthExpired:         {"Storefront needs reconnect", "Your Steam connection has expired. Open Sync settings to reconnect."},
-	TypeSyncNeedsReview:         {"Sync needs review", "Your Steam sync has 2 items needing review."},
+	TypeSyncNeedsReview:         {"Games left unmatched", "Your Steam sync could not match 2 games. Match or skip them on the Sync page."},
 	TypeSyncDiff:                {"Steam library changes", "Added (1):\n  + Hades [Steam]\nRemoved (1):\n  - Old Game [GOG]"},
 	TypeImportCompleted:         {"Import completed", "Your import finished successfully."},
 	TypeImportFailed:            {"Import failed", "Your import failed: 2 items failed to import"},
@@ -140,7 +140,7 @@ func TestFormat_DecodeFailureSafeFallback(t *testing.T) {
 	}{
 		{"completed", TypeSyncCompleted, `{"storefront":123}`, "Your sync completed successfully."},
 		{"with_errors", TypeSyncCompletedWithErrors, `{"failed":"oops"}`, "Your library sync finished with some failed items."},
-		{"needs_review", TypeSyncNeedsReview, `{"count":"oops"}`, "Your library sync has items needing review."},
+		{"needs_review", TypeSyncNeedsReview, `{"count":"oops"}`, "Your library sync could not match some games. Match or skip them on the Sync page."},
 		{"maint_completed", TypeAdminMaintCompleted, `"notobject"`, "Maintenance task completed."},
 		{"sync_failed", TypeSyncFailed, `["not","an","object"]`, "Sync failed."},
 		{"sync_recovered", TypeSyncRecovered, `["not","an","object"]`, "A storefront sync is working again."},

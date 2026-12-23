@@ -121,3 +121,27 @@ func TestSyncState_CancelledSyncKeepsTheState(t *testing.T) {
 		t.Errorf("failed game: state = %q, want failed", got)
 	}
 }
+
+// A sync whose search cannot choose a match ends the game's item, leaves the
+// game Unmatched and completes: nothing waits on the user (#2101).
+func TestSyncState_SearchWithoutAMatchCompletesTheSync(t *testing.T) {
+	userID := edSetup(t)
+	lc := newTestLC(t)
+	egID := edInsertGame(t, userID, edGame{extID: "1", available: true})
+	jobID := edInsertJob(t, userID, models.JobStatusProcessing, true)
+	itemID := edInsertItem(t, jobID, userID, egID, models.JobItemStatusPending)
+
+	w := edIGDBWorker(t, lc, []map[string]any{}) // IGDB finds nothing
+	if err := w.Work(context.Background(), matchJob(t, tasks.IGDBMatchArgs{JobItemID: itemID})); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := itemStatus(t, itemID); s != models.JobItemStatusCompleted {
+		t.Errorf("item = %q, want completed", s)
+	}
+	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
+		t.Errorf("job = %q, want completed", got)
+	}
+	if got := egState(t, egID); got != models.ExternalGameUnmatched {
+		t.Errorf("state = %q, want unmatched", got)
+	}
+}

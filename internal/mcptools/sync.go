@@ -23,7 +23,7 @@ type syncStatusOutput struct {
 }
 
 type syncReviewInput struct {
-	Storefront string `json:"storefront" jsonschema:"storefront slug to list pending-review external games for"`
+	Storefront string `json:"storefront" jsonschema:"storefront slug to list the Unmatched external games of"`
 }
 
 // externalGameBrief is one entry of a storefront's External game list, or one
@@ -38,6 +38,8 @@ type externalGameBrief struct {
 	IgdbTitle      *string  `json:"igdb_title,omitempty"`
 	ResolvedIgdbID *int     `json:"resolved_igdb_id,omitempty"`
 	StoreURL       *string  `json:"store_url,omitempty"`
+	// SyncStatus is the entry's sync_status, in sync_review only.
+	SyncStatus string `json:"sync_status,omitempty"`
 	// Editions are the entry's editions, in sync_review only: the ids a
 	// decision on one edition alone (only_this_edition) is sent to.
 	Editions []externalEditionBrief `json:"editions,omitempty"`
@@ -73,9 +75,11 @@ func externalBriefOf(eg *cliclient.ExternalGame) externalGameBrief {
 	}
 }
 
-// reviewBriefOf is the brief of an entry with its editions, for sync_review.
+// reviewBriefOf is the brief of an entry with its sync_status and editions,
+// for sync_review.
 func reviewBriefOf(eg *cliclient.ExternalGame) externalGameBrief {
 	b := externalBriefOf(eg)
+	b.SyncStatus = eg.SyncStatus
 	b.Editions = make([]externalEditionBrief, len(eg.Editions))
 	for i, e := range eg.Editions {
 		b.Editions[i] = externalEditionBrief{ID: e.ID, ExternalID: e.ExternalID, Platforms: platformsOrEmpty(e.Platforms), StoreURL: e.StoreURL}
@@ -160,6 +164,8 @@ type syncMatchOutput struct {
 	Message string              `json:"message,omitempty"`
 }
 
+// syncReviewOutput lists the Unmatched entries. The field keeps its name from
+// when it held the games in Pending review.
 type syncReviewOutput struct {
 	PendingReview []externalGameBrief `json:"pending_review"`
 	Total         int                 `json:"total"`
@@ -187,7 +193,7 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, syncStatusOutput{Status: status}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "sync_review", Description: "List external games with sync_status 'needs_review' for a storefront, so an agent can help the user match them to IGDB entries."},
+	addTool(s, &mcp.Tool{Name: "sync_review", Description: "List a storefront's Unmatched external games (sync_status 'unmatched'): those no sync could match, unskipped before they were ever matched, or not yet reached by a sync, so an agent can help the user match them to IGDB entries or skip them. The next sync tries to match them again."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in syncReviewInput) (*mcp.CallToolResult, syncReviewOutput, error) {
 			key := apiKey(ctx)
 			sf, err := clientops.ResolveStorefront(ctx, c, key, in.Storefront)
@@ -198,11 +204,10 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			if err != nil {
 				return nil, syncReviewOutput{}, toolError("sync_review", err)
 			}
-			var pending []externalGameBrief
-			for i := range all {
-				if all[i].SyncStatus == "needs_review" {
-					pending = append(pending, reviewBriefOf(&all[i]))
-				}
+			games := clientops.Unmatched(all)
+			pending := make([]externalGameBrief, len(games))
+			for i := range games {
+				pending[i] = reviewBriefOf(&games[i])
 			}
 			return nil, syncReviewOutput{PendingReview: pending, Total: len(pending)}, nil
 		})
@@ -221,7 +226,7 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, syncJobOutput{JobID: res.JobID, Storefront: res.Storefront, Status: res.Status, Message: res.Message}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "sync_resolve", Description: "Match an external game to an IGDB id: one in review, an unmatched one (e.g. after an unskip), or a matched one to correct it. Writes it and its other editions to the library at once; with only_this_edition, only the edition the ref names, which takes two same-title games apart (rematching it back onto the others' match puts them together again). Refused while a sync is still working on the game; retry once the sync is done. Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `matches` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "sync_resolve", Description: "Match an external game to an IGDB id: an Unmatched one, or a matched one to correct it. Writes it and its other editions to the library at once; with only_this_edition, only the edition the ref names, which takes two same-title games apart (rematching it back onto the others' match puts them together again). Refused while a sync is still working on the game; retry once the sync is done. Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in syncResolveInput) (*mcp.CallToolResult, syncMatchOutput, error) {
 			key := apiKey(ctx)
 			sf, err := clientops.ResolveStorefront(ctx, c, key, in.Storefront)
@@ -241,7 +246,7 @@ func registerSyncTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, syncMatchOutput{Message: fmt.Sprintf("resolved %q to IGDB id %d", title, in.IgdbID)}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "sync_skip", Description: "Skip an external game and its other editions: the sync leaves them as they are and their open review items end; the library is not changed. With only_this_edition, skip only the edition the ref names (e.g. one platform of a package). Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `matches` — call again with an id."},
+	addTool(s, &mcp.Tool{Name: "sync_skip", Description: "Skip an external game and its other editions: later syncs leave them as they are, and a running sync's items of them end; the library is not changed. With only_this_edition, skip only the edition the ref names (e.g. one platform of a package). Ambiguous refs return the matching external games (with only_this_edition: their editions, each with its game's title) in `matches` — call again with an id."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in syncSkipInput) (*mcp.CallToolResult, syncMatchOutput, error) {
 			key := apiKey(ctx)
 			sf, err := clientops.ResolveStorefront(ctx, c, key, in.Storefront)

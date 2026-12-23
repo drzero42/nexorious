@@ -951,13 +951,11 @@ var externalGameListQuery = syncEditionSets(`eg.user_id = ? AND eg.storefront = 
 	       g.title AS igdb_title,
 	       COALESCE(fl.other_count, 0) AS user_game_other_platform_count,
 	       CASE
-	           WHEN s.needs_review THEN 'needs_review'
 	           WHEN r.is_skipped THEN 'skipped'
 	           WHEN s.failed THEN 'failed'
-	           WHEN r.resolved_igdb_id IS NOT NULL THEN 'matched'
-	           ELSE 'unmatched'
+	           ELSE r.state
 	       END AS sync_status,
-	       CASE WHEN NOT s.needs_review AND NOT r.is_skipped THEN s.retry_item_id END AS failed_job_item_id,
+	       CASE WHEN NOT r.is_skipped THEN s.retry_item_id END AS failed_job_item_id,
 	       COALESCE(
 	           (SELECT string_agg(DISTINCT egp.platform, ',' ORDER BY egp.platform)
 	            FROM external_game_platforms egp

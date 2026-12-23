@@ -90,7 +90,7 @@ var registry = []EventTypeMeta{
 	event(TypeSyncFailed, ScopeUser, CategorySync, "Sync failed", true, jobLink),
 	event(TypeSyncRecovered, ScopeUser, CategorySync, "Sync working again", true, jobLink),
 	event(TypeSyncAuthExpired, ScopeUser, CategorySync, "Storefront needs reconnect", true, storefrontSyncLink),
-	event(TypeSyncNeedsReview, ScopeUser, CategorySync, "Sync has items needing review", false, fixedLink(reviewPath)),
+	event(TypeSyncNeedsReview, ScopeUser, CategorySync, "Sync left games unmatched", false, fixedLink(reviewPath)),
 	event(TypeSyncDiff, ScopeUser, CategorySync, "Game changes digest per sync", false, jobLink),
 	event(TypeImportCompleted, ScopeUser, CategoryImportExport, "Import completed", false, jobLink),
 	event(TypeImportFailed, ScopeUser, CategoryImportExport, "Import failed", true, jobLink),

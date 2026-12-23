@@ -15,10 +15,8 @@ import (
 )
 
 // evaluate applies the completion rule (docs/job-lifecycle.md, "Completion")
-// to a locked, active Job whose dispatch is done. userAction is true for
-// Resolve, Skip, Retry and Match, which do not queue the awaiting-review
-// effect again.
-func (m *Module) evaluate(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job, userAction bool) error {
+// to a locked, active Job whose dispatch is done.
+func (m *Module) evaluate(ctx context.Context, tx bun.Tx, st *txState, k *Kind, job *models.Job) error {
 	if !job.DispatchComplete || job.Status != models.JobStatusProcessing {
 		return nil
 	}
@@ -43,9 +41,7 @@ func (m *Module) evaluate(ctx context.Context, tx bun.Tx, st *txState, k *Kind, 
 	case c.Owned > 0:
 		return nil
 	case c.Review > 0:
-		if !userAction && k.hasEffects(OutcomeAwaitingReview) {
-			return m.queueEffects(ctx, tx, job.ID, OutcomeAwaitingReview, false, nil)
-		}
+		// Waiting on the user (an import's Unmatched items).
 		return nil
 	case c.Pending > 0:
 		// Only pending items without an owner and nothing in review: orphans
@@ -147,7 +143,9 @@ func (w *EffectsWorker) Work(ctx context.Context, rj *river.Job[EffectsArgs]) er
 		return nil
 	}
 	ctx = k.jobLogCtx(ctx, &job)
-	if rj.Args.Outcome == OutcomeAwaitingReview && !job.IsActive() {
+	// An outcome the kind has no effects for does nothing, such as an
+	// awaiting_review effect an older version queued (#2101).
+	if !k.hasEffects(rj.Args.Outcome) {
 		return nil
 	}
 	insert := func(ctx context.Context, args river.JobArgs) error {

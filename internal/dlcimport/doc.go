@@ -15,7 +15,7 @@
 // The parent's IGDB game is the one its External game at the storefront is
 // matched to. When the user does not own the game there (a disc copy, a free
 // game, another release), it is the IGDB game a confident search finds by the
-// parent's name. A parent game waiting in review, or skipped, has its extras
+// parent's name. An Unmatched or skipped parent game has its extras
 // checked only once the user matches it.
 //
 // It is the only writer of owned_extras (guard_test.go), and writes External

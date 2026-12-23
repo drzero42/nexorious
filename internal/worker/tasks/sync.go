@@ -342,8 +342,8 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 	// Mark the dispatch done, recording the fetch (last_synced_at,
 	// last_fetched_at and the cleared credentials flag) as this sync's own
 	// write, with sync.recovered when this fetch ends an outage, and queue
-	// the store-link refresh: every game's row exists now, and games reach
-	// Pending Review while the rest are still matched. The module then
+	// the store-link refresh: every game's row exists now, and games are
+	// left Unmatched while the rest are still matched. The module then
 	// evaluates completion (an empty library completes here).
 	return exitOrRetry(ctx, w.LC.MarkDispatched(ctx, p.JobID, rj.ID, joblifecycle.Dispatched{
 		Insert: append([]river.JobArgs{StoreLinkRefreshDispatchArgs{UserID: p.UserID, Storefront: p.Storefront}}, extraChecks...),
@@ -535,9 +535,9 @@ type IGDBMatchWorker struct {
 // it ran (the other game's decision changed in between).
 var errNoPrecedent = errors.New("igdb_match: no same-title game has a decision any more")
 
-// errNoMatchToTake rolls back the completion of one same-title review: the
-// game's precedent is not a match (it is a skip, or the match is gone), so the
-// game keeps its item in review.
+// errNoMatchToTake rolls back settling one same-title game: the game's
+// precedent is not a match (it is a skip, or the match is gone), so the game
+// stays Unmatched.
 var errNoMatchToTake = errors.New("igdb_match: no same-title match to take")
 
 func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]) error {
@@ -608,11 +608,11 @@ func (w *IGDBMatchWorker) toWrite(ctx context.Context, rj *river.Job[IGDBMatchAr
 }
 
 // search matches a game through IGDB: a confident match goes to the write
-// stage, anything else to Pending review.
+// stage, anything else leaves the game Unmatched.
 func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArgs], item *models.JobItem, eg *models.ExternalGame) error {
 	if !w.IGDBClient.Configured() {
-		slog.DebugContext(ctx, "igdb_match: no IGDB client configured, marking pending_review", logging.KeyJobItemID, item.ID, "title", eg.Title)
-		return w.toReview(ctx, rj, item.ID, eg.ID, nil, nil)
+		slog.DebugContext(ctx, "igdb_match: no IGDB client configured, leaving the game unmatched", logging.KeyJobItemID, item.ID, "title", eg.Title)
+		return w.leaveUnmatched(ctx, rj, item.ID, eg.ID)
 	}
 	platformIDs, perErr := externalgame.IGDBPlatformIDs(ctx, w.DB, eg.ID)
 	if perErr != nil {
@@ -626,9 +626,9 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 			return ctx.Err()
 		}
 		if lastAttempt(rj.JobRow) {
-			slog.WarnContext(ctx, "igdb_match: IGDB failed on final attempt, marking pending_review",
+			slog.WarnContext(ctx, "igdb_match: IGDB failed on final attempt, leaving the game unmatched",
 				logging.KeyJobItemID, item.ID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
-			return w.toReview(ctx, rj, item.ID, eg.ID, nil, nil)
+			return w.leaveUnmatched(ctx, rj, item.ID, eg.ID)
 		}
 		return fmt.Errorf("igdb_match: search failed (will retry): %w", err)
 	}
@@ -667,9 +667,9 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 		// wroteMatch is true only when the write committed: the module refuses
 		// before the own write runs, and any error after it is returned above.
 		if wroteMatch {
-			w.completeSameTitleReviews(ctx, item, eg)
+			w.settle(ctx, item, eg)
 			// The DLC check of every game matched to it: the same-title
-			// games just completed are matched to it too.
+			// games just settled are matched to it too.
 			dlcimport.QueueForMatch(ctx, w.DB, w.RiverClient, item.UserID, best.ID)
 			return nil
 		}
@@ -684,9 +684,7 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 			return err
 		}
 	}
-	candidatesJSON, _ := json.Marshal(candidates) //nolint:errcheck // marshaling the candidates slice cannot fail
-	bs := decision.BestScore
-	return w.toReview(ctx, rj, item.ID, eg.ID, candidatesJSON, &bs)
+	return w.leaveUnmatched(ctx, rj, item.ID, eg.ID)
 }
 
 // errNotSkipped rolls back the sync's own Skip of a game it may not skip:
@@ -698,7 +696,7 @@ var errNotSkipped = errors.New("igdb_match: the game is not skipped by its name"
 // skipped (externalgame.AutoSkip) and its item ends skipped with its
 // 'skipped' Diff row, as a user's Skip of the game alone would. It reports
 // false, with nothing written, when the game may not be skipped; the caller
-// then sends it to Pending review.
+// then leaves it Unmatched.
 func (w *IGDBMatchWorker) skipNotAGame(ctx context.Context, rj *river.Job[IGDBMatchArgs], item *models.JobItem, eg *models.ExternalGame) (bool, error) {
 	err := w.LC.EndItem(ctx, item.ID, rj.ID, joblifecycle.ItemResult{
 		Status: models.JobItemStatusSkipped,
@@ -722,46 +720,46 @@ func (w *IGDBMatchWorker) skipNotAGame(ctx context.Context, rj *river.Job[IGDBMa
 	return true, exitOrRetry(ctx, err)
 }
 
-// completeSameTitleReviews completes the Pending review items of this game's same-title games
-// in this Job, now that a search matched it with confidence (the settle rule of
-// ADR 0008):
-// two editions are searched with different platform filters, so one can match
-// while the other went to review. Inside the module's transaction for the Job,
-// in id order, each such game without a decision takes the match by
-// precedent, is written to the library and its diff rows written, and its item
-// is returned for completion. A game whose precedent is a skip is left alone,
-// with its item in review. Best effort: it runs after the match committed, and
-// a failure is logged and leaves the items in review.
-func (w *IGDBMatchWorker) completeSameTitleReviews(ctx context.Context, item *models.JobItem, eg *models.ExternalGame) {
-	n, err := w.LC.CompleteItems(ctx, item.JobID, func(ctx context.Context, tx bun.Tx, job *models.Job) ([]string, error) {
-		waiting, err := externalgame.UndecidedSameTitleInReview(ctx, tx, job.ID, eg.ID)
+// settle gives this game's match to its same-title games that this sync
+// left Unmatched, now that a search matched it with confidence (the settle
+// rule of ADR 0008): two editions are searched with different platform
+// filters, so one can match while the other could not. Inside the module's
+// transaction for the Job (InActiveJob), in id order, each such game without a
+// decision takes the match by precedent, and is written to the library with
+// its diff rows. Its item has ended, so none is completed. A game whose precedent is a
+// skip is left alone. A same-title game whose item is still pending takes the
+// match in its own worker. Best effort: it runs after the match committed,
+// and a failure is logged and leaves the games Unmatched.
+func (w *IGDBMatchWorker) settle(ctx context.Context, item *models.JobItem, eg *models.ExternalGame) {
+	var n int
+	err := w.LC.InActiveJob(ctx, item.JobID, func(ctx context.Context, tx bun.Tx, job *models.Job) error {
+		waiting, err := externalgame.UndecidedSameTitleLeftInJob(ctx, tx, job.ID, eg.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		done := make([]string, 0, len(waiting))
-		for _, wg := range waiting {
-			// A savepoint per game: one that cannot be written stays in review
-			// without taking the others with it.
+		for _, gameID := range waiting {
+			// A savepoint per game: one that cannot be written stays
+			// Unmatched without taking the others with it.
 			err := tx.RunInTx(ctx, nil, func(ctx context.Context, sp bun.Tx) error {
-				took, err := externalgame.TakeMatchPrecedent(ctx, sp, wg.GameID)
+				took, err := externalgame.TakeMatchPrecedent(ctx, sp, gameID)
 				if err != nil {
 					return err
 				}
 				if !took {
 					return errNoMatchToTake
 				}
-				lw, wrote, err := externalgame.WriteMatched(ctx, sp, job.UserID, wg.GameID)
+				lw, wrote, err := externalgame.WriteMatched(ctx, sp, job.UserID, gameID)
 				if err != nil || !wrote {
-					return err // not written (no platform rows): completed without diff rows
+					return err // not written (no platform rows): matched without diff rows
 				}
 				return jobdiff.RecordLibraryWrite(ctx, sp, job.ID, job.UserID, lw, lw.Result.Created)
 			})
 			switch {
 			case err == nil:
-				done = append(done, wg.ItemID)
+				n++
 			case errors.Is(err, errNoMatchToTake):
-				// Its oldest decision is a skip, or the match is gone: it stays
-				// in review for the user, which is not a failure.
+				// Its oldest decision is a skip, or the match is gone: it
+				// stays Unmatched for the user, which is not a failure.
 			default:
 				// The library write refuses a game it cannot write (validation);
 				// anything else is a database failure.
@@ -769,33 +767,38 @@ func (w *IGDBMatchWorker) completeSameTitleReviews(ctx context.Context, item *mo
 				if cannotWrite(err) {
 					cat = logging.CategoryValidation
 				}
-				slog.WarnContext(ctx, "igdb_match: completing a same-title review failed; its item stays in review",
-					logging.KeyExternalGameID, wg.GameID, logging.KeyErr, err, logging.Cat(cat))
+				slog.WarnContext(ctx, "igdb_match: settling a same-title game failed; it stays unmatched",
+					logging.KeyExternalGameID, gameID, logging.KeyErr, err, logging.Cat(cat))
 			}
 		}
-		return done, nil
+		return nil
 	})
 	switch {
 	case err == nil:
 		if n > 0 {
-			slog.DebugContext(ctx, "igdb_match: completed same-title reviews", logging.KeyJobItemID, item.ID, "count", n)
+			slog.DebugContext(ctx, "igdb_match: settled same-title games", logging.KeyJobItemID, item.ID, "count", n)
 		}
 	case errors.Is(err, joblifecycle.ErrJobNotActive), errors.Is(err, joblifecycle.ErrGone):
-		// The Job ended or was deleted meanwhile: no items left to complete.
+		// The Job ended or was deleted meanwhile: nothing left to settle.
 	default:
-		slog.WarnContext(ctx, "igdb_match: completing same-title reviews failed; they stay in review",
+		slog.WarnContext(ctx, "igdb_match: settling same-title games failed; they stay unmatched",
 			logging.KeyJobItemID, item.ID, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 }
 
-// toReview puts the item in Pending review, and its game is Unmatched, unless
-// the game has a decision by now: a Match committed during the search, or a
+// unmatchedResult is the result of a sync item that ended with its game
+// Unmatched: the search could not choose a match. The sync's completion
+// counts these to tell the user about the games it left Unmatched (#2101).
+var unmatchedResult = json.RawMessage(`{"unmatched": true}`)
+
+// leaveUnmatched ends the item, and its game is Unmatched, unless the game
+// has a decision by now: a Match committed during the search, or a
 // same-title game was decided and this game takes it (precedent). Then it
-// goes on to the write stage. The game's row is locked in the transition, so a Match in progress
-// is waited for (#1338).
-func (w *IGDBMatchWorker) toReview(ctx context.Context, rj *river.Job[IGDBMatchArgs], itemID, externalGameID string, candidates json.RawMessage, confidence *float64) error {
-	return exitOrRetry(ctx, w.LC.AwaitReview(ctx, itemID, rj.ID, joblifecycle.Review{
-		Candidates: candidates, MatchConfidence: confidence,
+// goes on to the write stage. The game's row is locked in the transition, so
+// a Match in progress is waited for (#1338).
+func (w *IGDBMatchWorker) leaveUnmatched(ctx context.Context, rj *river.Job[IGDBMatchArgs], itemID, externalGameID string) error {
+	return exitOrRetry(ctx, w.LC.EndItem(ctx, itemID, rj.ID, joblifecycle.ItemResult{
+		Status: models.JobItemStatusCompleted,
 		Divert: func(ctx context.Context, tx bun.Tx) (river.JobArgs, error) {
 			took, err := externalgame.TakePrecedent(ctx, tx, externalGameID)
 			if err != nil {
@@ -811,9 +814,12 @@ func (w *IGDBMatchWorker) toReview(ctx context.Context, rj *river.Job[IGDBMatchA
 			if resolved != nil {
 				return UserGameArgs{JobItemID: itemID}, nil
 			}
-			// The search ended without a match: the game is Unmatched, also
-			// when an earlier item of it failed (#2101).
-			return nil, externalgame.ClearFailed(ctx, tx, externalGameID)
+			return nil, nil
+		},
+		// The search ended without a match: the game is Unmatched, also when
+		// an earlier item of it failed.
+		Own: func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
+			return unmatchedResult, externalgame.ClearFailed(ctx, tx, externalGameID)
 		},
 	}))
 }

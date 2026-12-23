@@ -606,41 +606,21 @@ func TestRetryRefusals(t *testing.T) {
 
 // ── Completion and effects ───────────────────────────────────────────────────
 
-func TestAwaitingReviewQueuesEffectOnce(t *testing.T) {
+// A Job waiting on the user stays processing and queues no ending effects:
+// it has not ended (#2101).
+func TestWaitingOnTheUserQueuesNoEffects(t *testing.T) {
 	m, _ := newTestModule(t)
 	ctx := context.Background()
-	user := insertUser(t)
-	jobID, its := mustCreateWithItems(t, m, user, 2)
-	// A stage 1 transition never produces pending_review: the test puts one
-	// item there directly.
-	if _, err := testDB.ExecContext(ctx, `UPDATE job_items SET status = 'pending_review', river_job_id = NULL WHERE id = ?`, its[0].ID); err != nil {
+	jobID, its := mustCreateWithItems(t, m, insertUser(t), 2)
+	if err := m.AwaitReview(ctx, its[0].ID, *its[0].RiverJobID, Review{}); err != nil {
 		t.Fatal(err)
 	}
 	end(t, m, its[1], models.JobItemStatusCompleted)
 	if s := loadJob(t, jobID).Status; s != models.JobStatusProcessing {
 		t.Fatalf("job = %s, want processing (waiting on the user)", s)
 	}
-	var outcomes []string
-	if err := testDB.NewRaw(`SELECT args->>'outcome' FROM river_job WHERE kind = ?`, EffectsArgs{}.Kind()).Scan(ctx, &outcomes); err != nil {
-		t.Fatal(err)
-	}
-	if len(outcomes) != 1 || outcomes[0] != string(OutcomeAwaitingReview) {
-		t.Fatalf("effects = %v", outcomes)
-	}
-	// A user action leaving it waiting does not queue it again.
-	st := &txState{}
-	err := testDB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		job, err := lockJob(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		return m.evaluate(ctx, tx, st, m.kinds[0], job, true)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := countRiver(t, EffectsArgs{}.Kind()); n != 1 {
-		t.Errorf("effects after user action = %d, want 1", n)
+	if n := countRiver(t, EffectsArgs{}.Kind()); n != 0 {
+		t.Errorf("effects = %d, want none", n)
 	}
 }
 
@@ -913,13 +893,19 @@ func TestRecoveryQueuesUnownedItemWithoutRiverJob(t *testing.T) {
 	}
 }
 
-func TestAwaitReviewDivertsToNextStage(t *testing.T) {
+func TestEndItemDivertsToNextStage(t *testing.T) {
 	m, _ := newTestModule(t)
 	ctx := context.Background()
 	jobID, its := mustCreateWithItems(t, m, insertUser(t), 1)
-	err := m.AwaitReview(ctx, its[0].ID, *its[0].RiverJobID, Review{
+	ownRan := false
+	err := m.EndItem(ctx, its[0].ID, *its[0].RiverJobID, ItemResult{
+		Status: models.JobItemStatusCompleted,
 		Divert: func(context.Context, bun.Tx) (river.JobArgs, error) {
 			return fakeItemArgs{JobItemID: its[0].ID}, nil
+		},
+		Own: func(context.Context, bun.Tx) (json.RawMessage, error) {
+			ownRan = true
+			return nil, nil
 		},
 	})
 	if err != nil {
@@ -928,6 +914,9 @@ func TestAwaitReviewDivertsToNextStage(t *testing.T) {
 	got := loadItems(t, jobID)[0]
 	if got.Status != models.JobItemStatusPending || got.RiverJobID == nil || *got.RiverJobID == *its[0].RiverJobID {
 		t.Fatalf("item = %+v, want pending with a new owner", got)
+	}
+	if ownRan {
+		t.Error("the own write ran for a diverted item")
 	}
 }
 

@@ -66,7 +66,7 @@
       "failed": "Sincronización fallida",
       "recovered": "La sincronización vuelve a funcionar",
       "auth_expired": "Hay que volver a conectar la tienda",
-      "needs_review": "La sincronización tiene elementos pendientes de revisión",
+      "needs_review": "La sincronización dejó juegos sin emparejar",
       "diff": "Resumen de cambios de juegos por sincronización"
     },
     "import": {

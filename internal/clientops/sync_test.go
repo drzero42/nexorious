@@ -200,3 +200,21 @@ func TestWaitForMicrosoftStore(t *testing.T) {
 		}
 	})
 }
+
+// The review list is every Unmatched entry, in the list's order (#2101).
+func TestUnmatched(t *testing.T) {
+	all := []cliclient.ExternalGame{
+		{ID: "a", SyncStatus: "unmatched"},
+		{ID: "c", SyncStatus: "matched"},
+		{ID: "d", SyncStatus: "unmatched"},
+		{ID: "e", SyncStatus: "skipped"},
+		{ID: "g", SyncStatus: "failed"},
+	}
+	var got []string
+	for _, eg := range Unmatched(all) {
+		got = append(got, eg.ID)
+	}
+	if want := "a d"; strings.Join(got, " ") != want {
+		t.Fatalf("want %s, got %v", want, got)
+	}
+}

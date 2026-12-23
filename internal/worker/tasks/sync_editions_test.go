@@ -352,8 +352,11 @@ func TestSync_NoPrecedent_NewGameIsSearched(t *testing.T) {
 			if eg.Resolved != nil || eg.IsSkipped {
 				t.Errorf("new game = match %v skipped %v, want no decision", eg.Resolved, eg.IsSkipped)
 			}
-			if s, _ := itemStatus(t, edItemsFor(t, jobID, newID)[0]); s != models.JobItemStatusPendingReview {
-				t.Errorf("item = %q, want pending_review (searched, no IGDB)", s)
+			if s, _ := itemStatus(t, edItemsFor(t, jobID, newID)[0]); s != models.JobItemStatusCompleted {
+				t.Errorf("item = %q, want completed (searched, no IGDB)", s)
+			}
+			if got := egState(t, newID); got != models.ExternalGameUnmatched {
+				t.Errorf("state = %q, want unmatched", got)
 			}
 		})
 	}
@@ -457,8 +460,8 @@ func TestIGDBMatchWorker_EditionDecidedDuringTheSearch_IsTaken(t *testing.T) {
 
 // ── Settle ────────────────────────────────────────────────────────────────────
 
-// One edition matches with confidence and the other went to review: settle
-// gives the other the match and completes its item, so neither stays in review,
+// One edition matches with confidence and the other was left Unmatched
+// earlier in the same sync: settle gives the other the match and writes it,
 // and the library gets one user game with one 'added' row.
 func TestSync_OneEditionMatchesConfidently_SettlesTheOther(t *testing.T) {
 	ctx := context.Background()
@@ -473,14 +476,14 @@ func TestSync_OneEditionMatchesConfidently_SettlesTheOther(t *testing.T) {
 	if err := (&tasks.IGDBMatchWorker{DB: testDB, LC: lc}).Work(ctx, matchJob(t, tasks.IGDBMatchArgs{JobItemID: itemB})); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := itemStatus(t, itemB); s != models.JobItemStatusPendingReview {
-		t.Fatalf("B's item = %q, want pending_review", s)
+	if got := egState(t, bID); got != models.ExternalGameUnmatched {
+		t.Fatalf("B = %q, want unmatched", got)
 	}
 	if err := edIGDBWorker(t, lc, confident(500)).Work(ctx, matchJob(t, tasks.IGDBMatchArgs{JobItemID: itemA})); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := itemStatus(t, itemB); s != models.JobItemStatusCompleted {
-		t.Errorf("B's item = %q, want completed by settle", s)
+	if got := egState(t, bID); got != models.ExternalGameMatched {
+		t.Errorf("B = %q, want matched by settle", got)
 	}
 	if _, b := edGet(t, userID, "B"); !sameInt32(b.Resolved, 500) {
 		t.Errorf("B match = %v, want 500", b.Resolved)
@@ -505,9 +508,8 @@ func TestSync_OneEditionMatchesConfidently_SettlesTheOther(t *testing.T) {
 }
 
 // Settle only gives a match: when the oldest decision of the title is a skip
-// (it can only have appeared in a race), the game waiting in review is left as
-// it is and its item stays in review.
-func TestSettle_OldestDecisionIsASkip_LeavesTheGameInReview(t *testing.T) {
+// (it can only have appeared in a race), the Unmatched game is left as it is.
+func TestSettle_OldestDecisionIsASkip_LeavesTheGameUnmatched(t *testing.T) {
 	ctx := context.Background()
 	userID := edSetup(t)
 	lc := newTestLC(t)
@@ -516,16 +518,16 @@ func TestSettle_OldestDecisionIsASkip_LeavesTheGameInReview(t *testing.T) {
 	bID := edInsertGame(t, userID, edGame{extID: "B", available: true, age: time.Hour})
 	jobID := edInsertJob(t, userID, "processing", true)
 	itemC := edInsertItem(t, jobID, userID, cID, "pending")
-	itemB := edInsertItem(t, jobID, userID, bID, "pending_review")
+	edInsertItem(t, jobID, userID, bID, "completed")
 
-	if err := tasks.CompleteSameTitleReviewsForTest(ctx, &tasks.IGDBMatchWorker{DB: testDB, LC: lc}, itemC, cID); err != nil {
+	if err := tasks.SettleForTest(ctx, &tasks.IGDBMatchWorker{DB: testDB, LC: lc}, itemC, cID); err != nil {
 		t.Fatal(err)
 	}
 	if _, b := edGet(t, userID, "B"); b.Resolved != nil || b.IsSkipped {
 		t.Errorf("B = match %v skipped %v, want unchanged", b.Resolved, b.IsSkipped)
 	}
-	if s, _ := itemStatus(t, itemB); s != models.JobItemStatusPendingReview {
-		t.Errorf("B's item = %q, want pending_review", s)
+	if got := egState(t, bID); got != models.ExternalGameUnmatched {
+		t.Errorf("B = %q, want unmatched", got)
 	}
 }
 

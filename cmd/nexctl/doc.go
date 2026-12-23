@@ -69,8 +69,8 @@
 // clientops.ResolveStorefront; there is no hardcoded list. `sync connect` builds a
 // per-storefront credential body, prompting for secrets without echo.
 //
-// `sync review` is the External game match review (match/skip) and runs only
-// on a TTY; off a TTY use `sync resolve` / `sync skip`. With
+// `sync review` walks the storefront's Unmatched games (match/skip) and runs
+// only on a TTY; off a TTY use `sync resolve` / `sync skip`. With
 // --only-this-edition, resolve and skip decide one edition alone (#1452): the
 // request goes to the edition's id (from the list entry's editions), never the
 // entry's. A title naming an entry with several editions, or several entries,
@@ -97,9 +97,9 @@
 //     resolveImportSource, like clientops.ResolveStorefront. nexorious and csv are not
 //     registry sources; they have their own endpoints.
 //   - `import review`/`resolve`/`skip` is the import Job item match review: it
-//     pages through every pending_review item and searches IGDB live, then
-//     calls /api/job-items/:id/resolve or /skip. It is separate from sync
-//     review.
+//     pages through every Unmatched item (status pending_review) and searches
+//     IGDB live, then calls /api/job-items/:id/resolve or /skip. It is
+//     separate from sync review.
 //
 // # export
 //

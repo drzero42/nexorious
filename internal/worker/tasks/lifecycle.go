@@ -24,7 +24,9 @@ func importDuplicateKey(j *models.Job) (joblifecycle.DupKey, bool) {
 	return joblifecycle.DupKey{Source: j.Source, UserID: j.UserID}, true
 }
 
-func importHasEffects(o joblifecycle.Outcome) bool {
+// endingEffectsOnly: the kind has ending effects when its Job completes or
+// fails, the only two ways a Job ends. The import kinds and sync use it.
+func endingEffectsOnly(o joblifecycle.Outcome) bool {
 	return o == joblifecycle.OutcomeCompleted || o == joblifecycle.OutcomeFailed
 }
 
@@ -123,7 +125,7 @@ func RegisterLifecycleKinds(m *joblifecycle.Module) {
 		// run again.
 		DispatchLost: jobfailure.ImportUploadLost,
 		DuplicateKey: importDuplicateKey,
-		HasEffects:   importHasEffects,
+		HasEffects:   endingEffectsOnly,
 		Effects:      importEffects,
 	})
 }

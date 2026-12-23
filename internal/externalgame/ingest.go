@@ -182,8 +182,8 @@ func matchUndecided(ctx context.Context, db bun.IDB, id string, igdbID int32, ig
 // is skipped only when it has no decision, the user has not unskipped it
 // (skip_cleared) and no same-title game has a decision it would take
 // (precedent). It reports whether it skipped the game; when it did not, the
-// caller sends the game to Pending review, which takes a precedent or a
-// Match made meanwhile.
+// caller leaves the game Unmatched, which takes a precedent or a Match made
+// meanwhile.
 func AutoSkip(ctx context.Context, db bun.IDB, id string) (bool, error) {
 	res, err := db.NewRaw(
 		`UPDATE external_games e SET is_skipped = true, failed_at = NULL, updated_at = now()

@@ -314,7 +314,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const [matching, setMatching] = useState<Matching | null>(null);
   const [pendingMatch, setPendingMatch] = useState<MatchRequest | null>(null);
   const [editionDecision, setEditionDecision] = useState<EditionDecision | null>(null);
-  // The ids of the Pending Review entries Skip the rest asks about: those
+  // The ids of the Unmatched entries Skip the rest asks about: those
   // shown when it was clicked, not ones that arrive while the dialog is open.
   const [skipRestIds, setSkipRestIds] = useState<string[] | null>(null);
   // The Skipped entries Unskip all asks about: those shown when it was
@@ -323,9 +323,8 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [matchedOpen, setMatchedOpen] = useState(false);
 
-  const needsReview = games.filter((g) => g.sync_status === 'needs_review');
-  const failed = games.filter((g) => g.sync_status === 'failed');
   const unmatched = games.filter((g) => g.sync_status === 'unmatched');
+  const failed = games.filter((g) => g.sync_status === 'failed');
   const skipped = games.filter((g) => g.sync_status === 'skipped');
   const matched = games.filter((g) => g.sync_status === 'matched');
   const titleCounts = new Map<string, number>();
@@ -336,10 +335,10 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   // browser can't find #needs-review on first paint. Re-trigger the scroll
   // once the section has rendered.
   useEffect(() => {
-    if (hash === 'needs-review' && needsReview.length > 0) {
+    if (hash === 'needs-review' && unmatched.length > 0) {
       document.getElementById('needs-review')?.scrollIntoView();
     }
-  }, [hash, needsReview.length]);
+  }, [hash, unmatched.length]);
 
   if (isLoading || games.length === 0) return null;
 
@@ -402,16 +401,20 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   return (
     <>
       <div className="space-y-4">
-        {needsReview.length > 0 && (
+        {unmatched.length > 0 && (
           <Card id="needs-review" className="scroll-mt-4">
-            <CardHeader className="flex flex-row items-center justify-between py-3">
-              <CardTitle className="text-base">
-                {t('externalGames.pendingReview', { count: needsReview.length })}
-              </CardTitle>
+            <CardHeader className="flex flex-row items-start justify-between gap-4">
+              <div className="space-y-1.5">
+                <CardTitle className="text-base">
+                  {t('externalGames.unmatched', { count: unmatched.length })}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">{t('externalGames.unmatchedHint')}</p>
+              </div>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setSkipRestIds(needsReview.map((g) => g.id))}
+                className="shrink-0"
+                onClick={() => setSkipRestIds(unmatched.map((g) => g.id))}
                 disabled={isSkippingRest}
               >
                 {isSkippingRest
@@ -422,7 +425,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
             <CardContent className="p-0">
               <Table>
                 <TableBody>
-                  {needsReview.map((game) => (
+                  {unmatched.map((game) => (
                     <FindMatchRow
                       key={game.id}
                       game={game}
@@ -473,34 +476,6 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
-
-        {unmatched.length > 0 && (
-          <Card id="unmatched" className="scroll-mt-4">
-            <CardHeader>
-              <CardTitle className="text-base">
-                {t('externalGames.unmatched', { count: unmatched.length })}
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">{t('externalGames.unmatchedHint')}</p>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableBody>
-                  {unmatched.map((game) => (
-                    <FindMatchRow
-                      key={game.id}
-                      game={game}
-                      sameTitle={sameTitle(game)}
-                      onFindMatch={() => setMatching({ game, editionId: null })}
-                      onSkip={() => handleSkip(game)}
-                      findMatchDisabled={isMatching}
-                      skipDisabled={isSkipping}
-                    />
                   ))}
                 </TableBody>
               </Table>

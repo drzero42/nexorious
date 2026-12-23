@@ -438,7 +438,7 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 
 	// ── Titles the store says are not games are left out (#2100) ─────────
 	// Best effort: without the answer no title is left out, and a content
-	// viewer waits in Pending review as before.
+	// viewer stays Unmatched as before.
 	notGames, err := c.fetchNotGames(ctx, accessToken)
 	if err != nil {
 		if ctx.Err() != nil {

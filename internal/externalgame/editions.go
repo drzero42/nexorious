@@ -237,8 +237,7 @@ func TakePrecedent(ctx context.Context, db bun.IDB, id string) (bool, error) {
 
 // TakeMatchPrecedent is TakePrecedent that only takes a match: when the
 // precedent is a skip the game is left as it is and false is returned. The match
-// worker uses it to complete same-title reviews, so a game is never left
-// skipped with its item in review.
+// worker's settle uses it, so settle only ever gives a match.
 func TakeMatchPrecedent(ctx context.Context, db bun.IDB, id string) (bool, error) {
 	return takePrecedent(ctx, db, id, true)
 }

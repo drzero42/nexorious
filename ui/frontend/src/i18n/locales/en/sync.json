@@ -17,7 +17,7 @@
     "itemStatus": {
       "pending": "Pending",
       "completed": "Completed",
-      "pending_review": "Pending Review",
+      "pending_review": "Unmatched",
       "skipped": "Skipped",
       "failed": "Failed",
       "cancelled": "Cancelled"
@@ -37,11 +37,11 @@
     },
     "progress": {
       "label": "Progress",
-      "waitingForReview_one": "{{count}} waiting for your review",
-      "waitingForReview_other": "{{count}} waiting for your review",
+      "waitingForReview_one": "{{count}} Unmatched, waiting for you to match or skip it",
+      "waitingForReview_other": "{{count}} Unmatched, waiting for you to match or skip them",
       "counts": "{{done}} / {{total}} ({{percent}}%)",
       "matched": "Matched",
-      "pendingReview": "Pending Review",
+      "pendingReview": "Unmatched",
       "skipped": "Skipped",
       "failed": "Failed",
       "pending": "Pending",
@@ -53,7 +53,7 @@
     "card": {
       "started": "Started {{when}}",
       "duration": "Duration:",
-      "pendingReview": "Pending Review:",
+      "pendingReview": "Unmatched:",
       "viewDetails": "View Details"
     },
     "items": {
@@ -144,7 +144,7 @@
     },
     "sources": {
       "vglist": {
-        "description": "Migrate a vglist library export (Settings → Export Library, JSON). Games are matched to IGDB by title; ambiguous matches go to review. Requires IGDB to be configured.",
+        "description": "Migrate a vglist library export (Settings → Export Library, JSON). Games are matched to IGDB by title; those it cannot match are Unmatched, for you to match or skip. Requires IGDB to be configured.",
         "features": {
           "provenance": "Preserves rating, status, playtime & store provenance",
           "igdb": "Matches games to IGDB",
@@ -412,7 +412,7 @@
     "loadFailed": "Failed to load sync configurations. Please try again later.",
     "about": {
       "title": "About Storefront Syncing",
-      "connect": "Connect your gaming storefronts to automatically sync your game libraries. New games will appear in your collection, and you can review pending items before they're added.",
+      "connect": "Connect your gaming storefronts to automatically sync your game libraries. New games will appear in your collection; those a sync cannot match wait under Unmatched for you to match or skip.",
       "frequency": "Configure sync frequency for each storefront individually from the storefront details page. Manual sync is always available regardless of your settings."
     }
   },
@@ -470,10 +470,9 @@
     "title": "Find IGDB Match"
   },
   "externalGames": {
-    "pendingReview": "Pending Review ({{count}})",
     "failed": "Failed ({{count}})",
     "unmatched": "Unmatched ({{count}})",
-    "unmatchedHint": "Not matched to a game yet, for example after unskipping. Find a match to add it to your library.",
+    "unmatchedHint": "These games are here because the sync could not choose a match, because you unskipped them before they were ever matched, or because a sync stopped before it reached them. Find a match or skip each one. The next sync tries to match them.",
     "matched": "Matched ({{count}})",
     "skipped": "Skipped ({{count}})",
     "findMatch": "Find Match",
@@ -485,8 +484,8 @@
       "skipping": "Skipping…",
       "title_one": "Skip {{count}} game?",
       "title_other": "Skip {{count}} games?",
-      "description_one": "The game in Pending Review is skipped with all its editions. Later syncs won't search for it, and you can unskip it from the Skipped list.",
-      "description_other": "Every game in Pending Review is skipped with all its editions. Later syncs won't search for them, and you can unskip each one from the Skipped list.",
+      "description_one": "The Unmatched game is skipped with all its editions. Later syncs won't search for it, and you can unskip it from the Skipped list.",
+      "description_other": "Every Unmatched game is skipped with all its editions. Later syncs won't search for them, and you can unskip each one from the Skipped list.",
       "confirm_one": "Skip {{count}} game",
       "confirm_other": "Skip {{count}} games",
       "notSkipped_one": "{{count}} game could not be skipped.",

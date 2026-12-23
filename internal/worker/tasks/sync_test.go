@@ -1195,7 +1195,7 @@ func TestDispatchSync_EmptyFetchNoKnownGames_Completes(t *testing.T) {
 // IGDBMatchWorker — Stage 2
 // ---------------------------------------------------------------------------
 
-func TestIGDBMatchWorker_NoIGDBClient_PendingReview(t *testing.T) {
+func TestIGDBMatchWorker_NoIGDBClient_LeavesTheGameUnmatched(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
 	userID := uuid.NewString()
@@ -1222,8 +1222,11 @@ func TestIGDBMatchWorker_NoIGDBClient_PendingReview(t *testing.T) {
 
 	var status string
 	_ = testDB.NewRaw(`SELECT status FROM job_items WHERE id = ?`, itemID).Scan(ctx, &status)
-	if status != "pending_review" {
-		t.Errorf("expected pending_review, got %q", status)
+	if status != string(models.JobItemStatusCompleted) {
+		t.Errorf("item = %q, want completed", status)
+	}
+	if got := egState(t, egID); got != models.ExternalGameUnmatched {
+		t.Errorf("state = %q, want unmatched", got)
 	}
 }
 
@@ -1802,29 +1805,6 @@ func TestSyncCompletion_DispatchNotDone_StaysProcessing(t *testing.T) {
 	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
 	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
 		t.Errorf("dispatch not done: want processing, got %q", got)
-	}
-}
-
-// Items in Pending review keep the sync processing once nothing is left for a
-// worker, and the user is told once.
-func TestSyncCompletion_PendingReviewBlocksAndNotifiesOnce(t *testing.T) {
-	truncateAllTables(t)
-	lc := newTestLC(t)
-	_, jobID, items := syncCompletionFixture(t, "steam", true, 2, models.JobItemStatusPendingReview)
-
-	endSyncItem(t, lc, items[0], models.JobItemStatusCompleted)
-	endSyncItem(t, lc, items[1], models.JobItemStatusCompleted)
-	if got := jobStatus(t, jobID); got != models.JobStatusProcessing {
-		t.Errorf("pending_review present: want processing, got %q", got)
-	}
-	if err := runEffects(t, lc); err != nil {
-		t.Fatalf("effects: %v", err)
-	}
-	if err := runEffects(t, lc); err != nil {
-		t.Fatalf("effects: %v", err)
-	}
-	if n := eventCount(t, jobID+":"+notify.TypeSyncNeedsReview); n != 1 {
-		t.Errorf("sync.needs_review events: want 1, got %d", n)
 	}
 }
 

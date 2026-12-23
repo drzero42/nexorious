@@ -59,9 +59,8 @@ import (
 type Outcome string
 
 const (
-	OutcomeCompleted      Outcome = "completed"
-	OutcomeFailed         Outcome = "failed"
-	OutcomeAwaitingReview Outcome = "awaiting_review"
+	OutcomeCompleted Outcome = "completed"
+	OutcomeFailed    Outcome = "failed"
 )
 
 // Refusals. Workers treat ErrNotOwner, ErrJobNotActive, ErrGone and
