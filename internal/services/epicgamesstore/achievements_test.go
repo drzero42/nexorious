@@ -465,7 +465,7 @@ func TestParseLegendaryList_AchievementTotals(t *testing.T) {
 		{"app_name":"zero","app_title":"Z","metadata":{"namespace":"n3"},"achievements":{"total_achievements":0}},
 		{"app_name":"old","app_title":"O","metadata":{"namespace":"n4"}}
 	]`)
-	entries, err := parseLegendaryList(out)
+	entries, _, err := parseLegendaryList(out)
 	if err != nil {
 		t.Fatal(err)
 	}

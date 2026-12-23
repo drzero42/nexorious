@@ -37,6 +37,18 @@
 // drawing near, while a sign-in Epic refuses ends the sync as a credentials
 // failure.
 //
+// A sync's Owned extras (the adapter's GetOwnedExtras) come from the same
+// `legendary list --json` output as its games, never another run: legendary
+// lists each game's DLC only nested in that game's "dlcs", so an extra's parent
+// is the game it is nested under. The sync does not pass
+// --include-non-installable, so unlock-only DLC is not imported: the flag
+// would list games with nothing to install, fetch their metadata outside the
+// batches that keep Epic from rate-limiting the sync (#1702), and still miss
+// most unlock-only DLC, which legendary adds only to games that already list
+// an installable one. A DLC of a game legendary does not list is dropped by
+// legendary. When the library fetch did not complete, GetOwnedExtras returns
+// an error, never a partial list.
+//
 // Every run reads a config file outside legendary's config directory, which
 // turns its update check off. A sync may run for almost the whole sync
 // dispatch timeout, so StaleSessionAge is longer than that.

@@ -54,8 +54,13 @@ const (
 	TokenCrash = "token-crash"
 )
 
-// LibraryAppName is the app_name of the one game TokenGood lists.
-const LibraryAppName = "fake-app"
+// LibraryAppName is the app_name of the one game TokenGood lists, and
+// LibraryDLCAppName that of the one DLC nested in its "dlcs", as legendary
+// lists a game's DLC.
+const (
+	LibraryAppName    = "fake-app"
+	LibraryDLCAppName = "fake-dlc"
+)
 
 // Account is the Epic account a good code signs in as.
 type Account struct {
@@ -96,7 +101,7 @@ if [ "$1" = list ] || [ "$1" = list-installed ]; then
       exit 0
     fi
     echo "[Core] INFO: Fetching metadata for 1 app(s)." >&2
-    echo '[{"app_name":"` + LibraryAppName + `","app_title":"Fake Game","metadata":{"namespace":"fake-ns"}}]'
+    echo '[{"app_name":"` + LibraryAppName + `","app_title":"Fake Game","metadata":{"namespace":"fake-ns"},"dlcs":[{"app_name":"` + LibraryDLCAppName + `","app_title":"Fake Game - Expansion","metadata":{"namespace":"fake-ns","mainGameItem":{"id":"fake-catalog-item"}}}]}]'
     exit 0
     ;;
   ` + TokenRefused + `)

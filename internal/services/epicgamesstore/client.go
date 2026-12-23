@@ -16,6 +16,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 // Client invokes the Legendary CLI as a subprocess to manage an Epic Games
@@ -209,58 +210,62 @@ func (c *Client) Authenticate(ctx context.Context, authCode string) (string, map
 }
 
 // GetLibrary lists the library with legendary (listLibrary: one or more runs
-// of `legendary list --json`), parses the output and returns it without DLC
-// entries. The caller is responsible for restoring the
+// of `legendary list --json`), parses the output and returns its games and
+// their Owned extras. The caller is responsible for restoring the
 // sign-in and metadata cache before calling this method and capturing them
 // afterward, and must not store the capture when the error is
 // errSnapshotTainted.
-func (s *session) GetLibrary(ctx context.Context) ([]ExternalGameEntry, error) {
+func (s *session) GetLibrary(ctx context.Context) ([]ExternalGameEntry, []storefrontadapter.OwnedExtra, error) {
 	out, err := s.listLibrary(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	entries, err := parseLegendaryList(out)
+	entries, extras, err := parseLegendaryList(out)
 	if err != nil {
-		return nil, fmt.Errorf("epic: parse legendary list output: %w", err)
+		return nil, nil, fmt.Errorf("epic: parse legendary list output: %w", err)
 	}
 
-	slog.InfoContext(ctx, "epic: library parsed", "after_dlc_filter", len(entries))
-	return entries, nil
+	slog.InfoContext(ctx, "epic: library parsed", "games", len(entries), "owned_extras", len(extras))
+	return entries, extras, nil
 }
 
-// parseLegendaryList parses `legendary list --json` output into owned-game
-// entries. legendary nests the catalog fields under "metadata": the product
-// namespace is metadata.namespace, NOT a top-level key, so it is read from there
-// (it is the value Epic's productmapping is keyed by for store-link resolution).
-// DLC entries are detected via metadata.mainGameItem — present and non-null only
-// on DLC (it references the main game) — which is also how legendary's own
-// Game.is_dlc is derived. The legacy top-level main_game_appname field legendary
-// never emits, so it is not used. Since 0.21 an entry carries the game's
-// achievements data, whose total_achievements Epic gives as null for a game
-// without achievements.
-func parseLegendaryList(out []byte) ([]ExternalGameEntry, error) {
-	var raw []struct {
-		AppName       string `json:"app_name"`
-		AppTitle      string `json:"app_title"`
-		CatalogItemID string `json:"catalog_item_id"`
-		Metadata      struct {
-			Namespace    string          `json:"namespace"`
-			MainGameItem json.RawMessage `json:"mainGameItem"` // present & non-null on DLC entries
-		} `json:"metadata"`
-		Achievements *struct {
-			Total        *int              `json:"total_achievements"`
-			Achievements []json.RawMessage `json:"achievements"`
-		} `json:"achievements"`
-	}
+// legendaryGame is one game of `legendary list --json`. legendary nests the
+// catalog fields under "metadata": the product namespace is
+// metadata.namespace, NOT a top-level key (it is the value Epic's
+// productmapping is keyed by for store-link resolution). Since 0.21 an entry
+// carries the game's achievements data, whose total_achievements Epic gives
+// as null for a game without achievements.
+type legendaryGame struct {
+	AppName       string `json:"app_name"`
+	AppTitle      string `json:"app_title"`
+	CatalogItemID string `json:"catalog_item_id"`
+	Metadata      struct {
+		Namespace string `json:"namespace"`
+	} `json:"metadata"`
+	Achievements *struct {
+		Total        *int              `json:"total_achievements"`
+		Achievements []json.RawMessage `json:"achievements"`
+	} `json:"achievements"`
+	// DLCs are the game's Owned extras: legendary lists a DLC only nested
+	// under the game it belongs to, never at the top level.
+	DLCs []struct {
+		AppName  string `json:"app_name"`
+		AppTitle string `json:"app_title"`
+	} `json:"dlcs"`
+}
+
+// parseLegendaryList parses `legendary list --json` output into the owned
+// games and their Owned extras: each entry of a game's "dlcs", keyed by its
+// own app_name, with that game as its parent.
+func parseLegendaryList(out []byte) ([]ExternalGameEntry, []storefrontadapter.OwnedExtra, error) {
+	var raw []legendaryGame
 	if err := json.Unmarshal(out, &raw); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries := make([]ExternalGameEntry, 0, len(raw))
+	var extras []storefrontadapter.OwnedExtra
 	for _, r := range raw {
-		if isDLC(r.Metadata.MainGameItem) {
-			continue // skip DLC
-		}
 		e := ExternalGameEntry{
 			ExternalID:      r.AppName,
 			Title:           r.AppTitle,
@@ -273,16 +278,18 @@ func parseLegendaryList(out []byte) ([]ExternalGameEntry, error) {
 			e.achievementDefs = len(a.Achievements) > 0
 		}
 		entries = append(entries, e)
+		for _, d := range r.DLCs {
+			extras = append(extras, storefrontadapter.OwnedExtra{
+				ExternalID:       d.AppName,
+				Title:            d.AppTitle,
+				Platforms:        []string{"pc-windows"},
+				OwnershipStatus:  enum.OwnershipOwned,
+				ParentExternalID: r.AppName,
+				ParentTitle:      r.AppTitle,
+			})
+		}
 	}
-	return entries, nil
-}
-
-// isDLC reports whether a legendary entry's metadata.mainGameItem marks it as
-// DLC. The field is present and non-null (a JSON object referencing the main
-// game) only on DLC entries; main games omit it or carry null.
-func isDLC(mainGameItem json.RawMessage) bool {
-	trimmed := bytes.TrimSpace(mainGameItem)
-	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null"))
+	return entries, extras, nil
 }
 
 // Cleanup removes the per-user directory that versions before per-operation
