@@ -163,7 +163,7 @@ func matchUndecided(ctx context.Context, db bun.IDB, id string, igdbID int32, ig
 		return false, err
 	}
 	res, err := db.NewRaw(
-		`UPDATE external_games eg SET resolved_igdb_id = ?, updated_at = now() WHERE eg.id = ? AND `+Undecided("eg"),
+		`UPDATE external_games eg SET resolved_igdb_id = ?, failed_at = NULL, updated_at = now() WHERE eg.id = ? AND `+Undecided("eg"),
 		igdbID, id,
 	).Exec(ctx)
 	if err != nil {
@@ -186,7 +186,7 @@ func matchUndecided(ctx context.Context, db bun.IDB, id string, igdbID int32, ig
 // Match made meanwhile.
 func AutoSkip(ctx context.Context, db bun.IDB, id string) (bool, error) {
 	res, err := db.NewRaw(
-		`UPDATE external_games e SET is_skipped = true, updated_at = now()
+		`UPDATE external_games e SET is_skipped = true, failed_at = NULL, updated_at = now()
 		 WHERE e.id = ? AND NOT e.skip_cleared AND `+Undecided("e")+`
 		   AND NOT EXISTS (SELECT 1 `+precedentFrom+`)`,
 		id, id,

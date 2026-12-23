@@ -161,6 +161,9 @@ type Kind struct {
 	// outcomes there are any; no effects River job is queued for the others.
 	Effects    func(ctx context.Context, db *bun.DB, e Effect) error
 	HasEffects func(o Outcome) bool
+	// ItemFailed is the kind's own write when one of its items fails, by its
+	// worker or by recovery, on the transaction that fails it. Optional.
+	ItemFailed func(ctx context.Context, tx bun.Tx, job *models.Job, item *models.JobItem) error
 	// Observer is optional.
 	Observer Observer
 	// UserScope says which of the kind's log lines name a user. The zero

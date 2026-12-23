@@ -445,6 +445,11 @@ func (m *Module) endItem(ctx context.Context, tx bun.Tx, st *txState, k *Kind, j
 	if _, err := q.Exec(ctx); err != nil {
 		return fmt.Errorf("end item: %w", err)
 	}
+	if status == models.JobItemStatusFailed && k.ItemFailed != nil {
+		if err := k.ItemFailed(ctx, tx, job, item); err != nil {
+			return fmt.Errorf("item failed write: %w", err)
+		}
+	}
 	if k.Observer != nil {
 		jobCopy := *job
 		st.onCommit(func(ctx context.Context) { k.Observer.ItemEnded(ctx, jobCopy, status) })

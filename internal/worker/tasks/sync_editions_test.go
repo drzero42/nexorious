@@ -37,6 +37,7 @@ type edGame struct {
 	skipped    bool
 	available  bool
 	resolved   int32 // 0 = unmatched
+	failed     bool  // the game's last sync item failed
 	age        time.Duration
 }
 
@@ -59,6 +60,7 @@ func edInsertGame(t *testing.T, userID string, g edGame) string {
 		Skipped:        g.skipped,
 		Unavailable:    !g.available,
 		ResolvedIGDBID: g.resolved,
+		Failed:         g.failed,
 		CreatedAt:      time.Now().Add(-g.age - time.Hour),
 		Platforms:      []string{"pc-windows"},
 	})

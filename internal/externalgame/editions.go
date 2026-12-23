@@ -250,7 +250,7 @@ func takePrecedent(ctx context.Context, db bun.IDB, id string, matchOnly bool) (
 	}
 	res, err := db.NewRaw(`
 		UPDATE external_games e
-		SET resolved_igdb_id = p.resolved_igdb_id, is_skipped = p.is_skipped, updated_at = now()
+		SET resolved_igdb_id = p.resolved_igdb_id, is_skipped = p.is_skipped, failed_at = NULL, updated_at = now()
 		FROM (
 			SELECT s.resolved_igdb_id, s.is_skipped
 			`+precedentFrom+`
