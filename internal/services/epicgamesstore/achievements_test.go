@@ -46,7 +46,7 @@ func syncAchievements(t *testing.T, ctx context.Context, fake *fakeEpicClient) (
 	if fake.captureSnapshot == nil {
 		fake.captureSnapshot = refreshed()
 	}
-	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), func(map[string]string) error { return nil }).(*Adapter)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), func(map[string]string) error { return nil })
 	a.shuffle = func(int, func(i, j int)) {}
 	got = map[string]string{}
 	err = a.GetLibrary(ctx, 10, func(batch []storefrontadapter.ExternalGameEntry) error {
@@ -293,7 +293,7 @@ func TestAdapterAchievements_TaintedRunLogsNoRunFailure(t *testing.T) {
 
 func TestAdapterAchievements_ShuffledOrder(t *testing.T) {
 	fake := &fakeEpicClient{configured: true, library: runLibrary(3), captureSnapshot: refreshed()}
-	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil).(*Adapter)
+	a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
 	a.shuffle = func(n int, swap func(i, j int)) {
 		for i := range n / 2 {
 			swap(i, n-1-i)
@@ -465,7 +465,7 @@ func TestParseLegendaryList_AchievementTotals(t *testing.T) {
 		{"app_name":"zero","app_title":"Z","metadata":{"namespace":"n3"},"achievements":{"total_achievements":0}},
 		{"app_name":"old","app_title":"O","metadata":{"namespace":"n4"}}
 	]`)
-	entries, err := parseLegendaryList(out)
+	entries, _, err := parseLegendaryList(out)
 	if err != nil {
 		t.Fatal(err)
 	}

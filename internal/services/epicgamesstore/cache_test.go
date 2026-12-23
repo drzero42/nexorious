@@ -86,7 +86,7 @@ func TestEpicAdapter_SavesOnlyChangedCacheFiles(t *testing.T) {
 	a := NewAdapter(fake, "user1",
 		MetadataCache{Files: stored, Save: func(c CacheChanges) error { saves = append(saves, c); return nil }},
 		signedIn(), func(s map[string]string) error { signIns = append(signIns, s); return nil },
-	).(*Adapter)
+	)
 	a.shuffle = func(int, func(i, j int)) {}
 
 	if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {
@@ -137,7 +137,7 @@ func TestEpicAdapter_RetriesFailedCacheSave(t *testing.T) {
 			return errors.New("db down")
 		}
 		return nil
-	}}, signedIn(), nil).(*Adapter)
+	}}, signedIn(), nil)
 	a.shuffle = func(int, func(i, j int)) {}
 
 	if err := a.GetLibrary(context.Background(), 10, noBatch); err != nil {

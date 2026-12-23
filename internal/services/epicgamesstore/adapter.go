@@ -23,7 +23,7 @@ type clientInterface interface {
 // librarySession is one sync's private legendary config directory.
 type librarySession interface {
 	RestoreSnapshot(snapshot map[string]string) error
-	GetLibrary(ctx context.Context) ([]ExternalGameEntry, error)
+	GetLibrary(ctx context.Context) ([]ExternalGameEntry, []storefrontadapter.OwnedExtra, error)
 	FetchUnlocked(ctx context.Context, namespace, appName string) (*int, error)
 	CaptureSnapshot() (map[string]string, error)
 	Close() error
@@ -54,6 +54,9 @@ const epicSource = "epic-games-store"
 // and saving that capture would lose the sign-in for good. Each logs one warn
 // line with the reason, so an operator can tell either from a sign-in Epic
 // refused; neither line carries any of the sign-in.
+//
+// GetOwnedExtras returns the Owned extras of the last GetLibrary, from the
+// same `legendary list` output, and only when that GetLibrary succeeded.
 type Adapter struct {
 	client   clientInterface
 	userID   string
@@ -65,9 +68,19 @@ type Adapter struct {
 	saved cacheHashes
 	// shuffle orders the achievements runs; rand.Shuffle, or a fake in tests.
 	shuffle func(n int, swap func(i, j int))
+	// extras are the Owned extras of the last GetLibrary, set only when it
+	// succeeded; extrasListed says it did.
+	extras       []storefrontadapter.OwnedExtra
+	extrasListed bool
 }
 
-// NewAdapter returns a storefrontadapter.Adapter for Epic Games Store.
+// The Epic adapter lists the library's Owned extras.
+var (
+	_ storefrontadapter.Adapter     = (*Adapter)(nil)
+	_ storefrontadapter.ExtraLister = (*Adapter)(nil)
+)
+
+// NewAdapter returns the Epic Games Store adapter.
 // signIn is the decrypted stored sign-in (SplitSnapshot's signIn) and cache
 // the user's stored metadata cache. onSignIn is called with the captured
 // sign-in after each capture, on success and failure alike, but only when it
@@ -79,7 +92,7 @@ func NewAdapter(
 	cache MetadataCache,
 	signIn map[string]string,
 	onSignIn func(map[string]string) error,
-) storefrontadapter.Adapter {
+) *Adapter {
 	return &Adapter{
 		client:   client,
 		userID:   userID,
@@ -92,8 +105,31 @@ func NewAdapter(
 
 // GetLibrary implements storefrontadapter.Adapter.
 func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
+	a.extras, a.extrasListed = nil, false
+	extras, err := a.fetchLibrary(ctx, batchSize, onBatch)
+	if err != nil {
+		return err
+	}
+	a.extras, a.extrasListed = extras, true
+	return nil
+}
+
+// errExtrasNotListed is GetOwnedExtras' error when no GetLibrary succeeded.
+var errExtrasNotListed = errors.New("epic: owned extras not listed: the library fetch did not complete")
+
+// GetOwnedExtras implements storefrontadapter.ExtraLister. It runs no
+// legendary: the extras are the ones the last GetLibrary listed.
+func (a *Adapter) GetOwnedExtras(context.Context) ([]storefrontadapter.OwnedExtra, error) {
+	if !a.extrasListed {
+		return nil, errExtrasNotListed
+	}
+	return a.extras, nil
+}
+
+// fetchLibrary does GetLibrary's work and returns the library's Owned extras.
+func (a *Adapter) fetchLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) ([]storefrontadapter.OwnedExtra, error) {
 	if !a.client.Configured() {
-		return fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
+		return nil, fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
 	}
 	ctx = logging.WithUserID(ctx, a.userID)
 	// Legendary cannot sign in without a refresh token; it would crash with
@@ -104,22 +140,22 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		slog.WarnContext(ctx, "epic: stored sign-in unusable; legendary not run",
 			"reason", reason, logging.KeySource, epicSource,
 			logging.Cat(logging.CategoryAuth))
-		return fmt.Errorf("%w: epic stored sign-in has no refresh token", storefrontadapter.ErrCredentials)
+		return nil, fmt.Errorf("%w: epic stored sign-in has no refresh token", storefrontadapter.ErrCredentials)
 	}
 
 	sess, err := a.client.newSession()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer closeSession(ctx, sess)
 
 	if err := sess.RestoreSnapshot(sessionFiles(a.signIn, a.cache.Files)); err != nil {
-		return fmt.Errorf("epic: restore snapshot: %w", err)
+		return nil, fmt.Errorf("epic: restore snapshot: %w", err)
 	}
 	a.saved = hashCache(a.cache.Files)
 	a.cache.Files = nil // restored; only the hashes are needed from here
 
-	entries, fetchErr := sess.GetLibrary(ctx)
+	entries, extras, fetchErr := sess.GetLibrary(ctx)
 
 	// Capture and store the updated snapshot regardless of the fetch error,
 	// unless the session still holds placeholder metadata (GetLibrary logged
@@ -128,10 +164,10 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		a.persistCapture(ctx, sess)
 	}
 	if errors.Is(fetchErr, ErrAuthFailed) {
-		return fmt.Errorf("%w: epic legendary auth failure", storefrontadapter.ErrCredentials)
+		return nil, fmt.Errorf("%w: epic legendary auth failure", storefrontadapter.ErrCredentials)
 	}
 	if fetchErr != nil {
-		return fetchErr
+		return nil, fetchErr
 	}
 
 	// Per docs/sync.md § Epic, the adapter hands the library to onBatch in
@@ -155,17 +191,17 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 
 	now, runs := planAchievementRuns(entries)
 	if err := emit(now, nil); err != nil {
-		return err
+		return nil, err
 	}
 	tainted, err := a.fetchAchievements(ctx, sess, runs, emit)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// The runs may have refreshed the sign-in.
 	if len(runs) > 0 && !tainted {
 		a.persistCapture(ctx, sess)
 	}
-	return nil
+	return extras, nil
 }
 
 // mapEntry maps an Epic game to the storefront format, with unlocked

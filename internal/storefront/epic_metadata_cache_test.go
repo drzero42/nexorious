@@ -231,3 +231,36 @@ func TestEpicMetadataCache_Lifecycle(t *testing.T) {
 		t.Error("DeleteAllEpicMetadataCaches kept a cache")
 	}
 }
+
+// The adapter the sync builds lists Epic's Owned extras: the DLC legendary
+// nests under each game in the library fetch it already ran, and an error,
+// never a list, before that fetch completed (#2077).
+func TestEpicSync_ListsOwnedExtras(t *testing.T) {
+	epictest.Install(t, epictest.Account{DisplayName: "Player", AccountID: "acct"})
+	truncateAllTables(t)
+	userID := seedUser(t)
+	conns := NewConnections(testDB, testEncrypter(t), Clients{Epic: epicgamesstoresvc.NewClient(t.TempDir())})
+	seedEpicSignIn(t, conns, userID, map[string]string{"user.json": epicUserJSON})
+
+	adapter, err := conns.AdapterFactory()(context.Background(), "epic-games-store", syncConfig(t, userID, "epic-games-store"))
+	if err != nil {
+		t.Fatalf("factory: %v", err)
+	}
+	lister, ok := adapter.(storefrontadapter.ExtraLister)
+	if !ok {
+		t.Fatal("the Epic adapter the sync builds does not list Owned extras")
+	}
+	if got, err := lister.GetOwnedExtras(context.Background()); err == nil {
+		t.Fatalf("before the library fetch: extras = %+v, want an error", got)
+	}
+	if err := adapter.GetLibrary(context.Background(), 10, func([]storefrontadapter.ExternalGameEntry) error { return nil }); err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	extras, err := lister.GetOwnedExtras(context.Background())
+	if err != nil {
+		t.Fatalf("GetOwnedExtras: %v", err)
+	}
+	if len(extras) != 1 || extras[0].ExternalID != epictest.LibraryDLCAppName || extras[0].ParentExternalID != epictest.LibraryAppName {
+		t.Fatalf("extras = %+v, want the fake's one DLC with its game as parent", extras)
+	}
+}

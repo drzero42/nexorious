@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/services/epicgamesstore/epictest"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
@@ -346,7 +349,7 @@ func TestParseLegendaryList_NamespaceFromMetadata(t *testing.T) {
 	  {"app_name":"abc123","app_title":"A Plague Tale: Innocence","metadata":{"namespace":"ns-plague"}},
 	  {"app_name":"def456","app_title":"Other Game","metadata":{"namespace":"ns-other"}}
 	]`)
-	entries, err := parseLegendaryList(out)
+	entries, _, err := parseLegendaryList(out)
 	if err != nil {
 		t.Fatalf("parse error: %v", err)
 	}
@@ -364,26 +367,36 @@ func TestParseLegendaryList_NamespaceFromMetadata(t *testing.T) {
 	}
 }
 
-// TestParseLegendaryList_SkipsDLC verifies DLC entries are filtered out. legendary
-// marks a DLC by nesting metadata.mainGameItem (the main game it belongs to);
-// main games carry no mainGameItem. The legacy top-level main_game_appname field
-// is never emitted by legendary, so the filter must key off metadata.mainGameItem.
-func TestParseLegendaryList_SkipsDLC(t *testing.T) {
-	// Shape mirrors `legendary list --json`: a main game (no mainGameItem) and a
-	// DLC entry (metadata.mainGameItem present and non-null).
+// legendary nests each game's DLC in its "dlcs" array and never lists a DLC
+// at the top level. Each entry is an Owned extra keyed by its own app_name,
+// with the game it is nested under as its parent, and is not a game.
+func TestParseLegendaryList_OwnedExtrasFromNestedDLCs(t *testing.T) {
 	out := []byte(`[
-	  {"app_name":"main123","app_title":"Main Game","metadata":{"namespace":"ns-main"}},
-	  {"app_name":"dlc456","app_title":"Main Game - Season Pass","metadata":{"namespace":"ns-main","mainGameItem":{"id":"main123"}}}
+	  {"app_name":"main123","app_title":"Main Game","metadata":{"namespace":"ns-main"},"dlcs":[
+	    {"app_name":"dlc456","app_title":"Main Game - Expansion","metadata":{"namespace":"ns-main","mainGameItem":{"id":"cat-main"}}},
+	    {"app_name":"dlc789","app_title":"Main Game - Skin Pack","metadata":{"namespace":"ns-main","mainGameItem":{"id":"cat-main"}}}
+	  ]},
+	  {"app_name":"solo","app_title":"Solo Game","metadata":{"namespace":"ns-solo"},"dlcs":[]}
 	]`)
-	entries, err := parseLegendaryList(out)
+	entries, extras, err := parseLegendaryList(out)
 	if err != nil {
 		t.Fatalf("parse error: %v", err)
 	}
-	if len(entries) != 1 {
-		t.Fatalf("got %d entries, want 1 (DLC should be filtered out)", len(entries))
+	var games []string
+	for _, e := range entries {
+		games = append(games, e.ExternalID)
 	}
-	if entries[0].ExternalID != "main123" {
-		t.Fatalf("kept entry ExternalID = %q, want main123 (the main game)", entries[0].ExternalID)
+	if !slices.Equal(games, []string{"main123", "solo"}) {
+		t.Fatalf("games = %v, want [main123 solo]", games)
+	}
+	want := []storefrontadapter.OwnedExtra{
+		{ExternalID: "dlc456", Title: "Main Game - Expansion", Platforms: []string{"pc-windows"},
+			OwnershipStatus: enum.OwnershipOwned, ParentExternalID: "main123", ParentTitle: "Main Game"},
+		{ExternalID: "dlc789", Title: "Main Game - Skin Pack", Platforms: []string{"pc-windows"},
+			OwnershipStatus: enum.OwnershipOwned, ParentExternalID: "main123", ParentTitle: "Main Game"},
+	}
+	if !reflect.DeepEqual(extras, want) {
+		t.Fatalf("extras = %+v\nwant %+v", extras, want)
 	}
 }
 
@@ -525,14 +538,17 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	epictest.Install(t, epicAccount)
 
 	t.Run("library", func(t *testing.T) {
-		got, err := fakeSession(t, epictest.TokenGood).GetLibrary(context.Background())
+		got, extras, err := fakeSession(t, epictest.TokenGood).GetLibrary(context.Background())
 		if err != nil || len(got) != 1 || got[0].ExternalID != epictest.LibraryAppName {
 			t.Fatalf("err = %v, entries = %v; want the fake's one game", err, got)
+		}
+		if len(extras) != 1 || extras[0].ExternalID != epictest.LibraryDLCAppName || extras[0].ParentExternalID != epictest.LibraryAppName {
+			t.Fatalf("extras = %+v; want the fake's one DLC, its game as parent", extras)
 		}
 	})
 
 	t.Run("refused sign-in", func(t *testing.T) {
-		_, err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background())
+		_, _, err := fakeSession(t, epictest.TokenRefused).GetLibrary(context.Background())
 		if !errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want %v", err, ErrAuthFailed)
 		}
@@ -540,7 +556,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 
 	for _, token := range []string{epictest.TokenCrash, "no-such-token"} {
 		t.Run("crash "+token, func(t *testing.T) {
-			_, err := fakeSession(t, token).GetLibrary(context.Background())
+			_, _, err := fakeSession(t, token).GetLibrary(context.Background())
 			if err == nil || errors.Is(err, ErrAuthFailed) {
 				t.Fatalf("err = %v, want a plain failure", err)
 			}
@@ -550,7 +566,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	t.Run("legendary missing", func(t *testing.T) {
 		s := fakeSession(t, epictest.TokenRefused)
 		t.Setenv("PATH", t.TempDir())
-		_, err := s.GetLibrary(context.Background())
+		_, _, err := s.GetLibrary(context.Background())
 		if err == nil || errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}
@@ -559,7 +575,7 @@ func TestSessionGetLibrary_ClassifiesFailures(t *testing.T) {
 	t.Run("context cancelled before the run", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		_, err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx)
+		_, _, err := fakeSession(t, epictest.TokenRefused).GetLibrary(ctx)
 		if err == nil || errors.Is(err, ErrAuthFailed) {
 			t.Fatalf("err = %v, want a plain failure", err)
 		}

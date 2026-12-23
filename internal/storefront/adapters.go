@@ -3,6 +3,7 @@ package storefront
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -202,9 +203,24 @@ func epicGamesStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 
 // epicGamesStoreLibrary loads the user's Epic metadata cache before each
 // library fetch and hands it, with the stored sign-in, to the Epic adapter.
+// GetOwnedExtras asks the adapter of the last GetLibrary.
 type epicGamesStoreLibrary struct {
 	s      *signIn
 	stored map[string]string
+	// fetched is the adapter of the last GetLibrary, nil before one ran.
+	fetched *epicgamesstoresvc.Adapter
+}
+
+// errEpicExtrasNotFetched is GetOwnedExtras' error before any GetLibrary.
+var errEpicExtrasNotFetched = errors.New("epic: owned extras not listed: the library was not fetched")
+
+// GetOwnedExtras implements storefrontadapter.ExtraLister: the Owned extras
+// of the last GetLibrary, or an error when it did not complete.
+func (l *epicGamesStoreLibrary) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.OwnedExtra, error) {
+	if l.fetched == nil {
+		return nil, errEpicExtrasNotFetched
+	}
+	return l.fetched.GetOwnedExtras(ctx)
 }
 
 // GetLibrary implements storefrontadapter.Adapter. A sign-in stored before
@@ -213,6 +229,7 @@ type epicGamesStoreLibrary struct {
 // the sign-in is stored as user.json alone, under the usual compare-before-
 // write rule.
 func (l *epicGamesStoreLibrary) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
+	l.fetched = nil
 	db := l.s.stored.conns.db
 	signInFiles, storedCache, legacy := epicgamesstoresvc.SplitSnapshot(l.stored)
 	cache, err := loadEpicMetadataCache(ctx, db, l.s.userID)
@@ -242,8 +259,8 @@ func (l *epicGamesStoreLibrary) GetLibrary(ctx context.Context, batchSize int, o
 	onSignIn := func(signIn map[string]string) error {
 		return l.s.save(marshalEpicSignIn(signIn))
 	}
-	inner := epicgamesstoresvc.NewAdapter(l.s.clients.Epic, l.s.userID, metadata, signInFiles, onSignIn)
-	return inner.GetLibrary(ctx, batchSize, onBatch)
+	l.fetched = epicgamesstoresvc.NewAdapter(l.s.clients.Epic, l.s.userID, metadata, signInFiles, onSignIn)
+	return l.fetched.GetLibrary(ctx, batchSize, onBatch)
 }
 
 // marshalEpicSignIn encodes an Epic sign-in for storage.

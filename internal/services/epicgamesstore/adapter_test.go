@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -23,6 +24,7 @@ type fakeEpicClient struct {
 	captureSnapshot map[string]string
 	captureErr      error
 	library         []ExternalGameEntry
+	extras          []storefrontadapter.OwnedExtra
 
 	openErr error
 
@@ -35,6 +37,7 @@ type fakeEpicClient struct {
 	opened               bool
 	restoreCalled        bool
 	getLibraryCalled     bool
+	getLibraryCalls      int
 	captureCalled        bool
 	closed               bool
 	persistedBeforeClose bool
@@ -63,12 +66,13 @@ func (f *fakeEpicClient) RestoreSnapshot(snapshot map[string]string) error {
 	return f.restoreErr
 }
 
-func (f *fakeEpicClient) GetLibrary(context.Context) ([]ExternalGameEntry, error) {
+func (f *fakeEpicClient) GetLibrary(context.Context) ([]ExternalGameEntry, []storefrontadapter.OwnedExtra, error) {
 	f.getLibraryCalled = true
+	f.getLibraryCalls++
 	if f.getLibraryErr != nil {
-		return nil, f.getLibraryErr
+		return nil, nil, f.getLibraryErr
 	}
-	return f.library, nil
+	return f.library, f.extras, nil
 }
 
 func (f *fakeEpicClient) FetchUnlocked(_ context.Context, namespace, appName string) (*int, error) {
@@ -529,4 +533,81 @@ func TestEpicAdapter_PersistsOnlyCaptureWithRefreshToken(t *testing.T) {
 			})
 		}
 	}
+}
+
+// The Owned extras come from the library fetch the sync already ran, so a
+// sync runs legendary list no more often than before, and from a fetch that
+// completed only: otherwise the sync would remove imported DLC missing from a
+// partial list.
+func TestAdapter_GetOwnedExtras(t *testing.T) {
+	extras := []storefrontadapter.OwnedExtra{{ExternalID: "dlc456", Title: "Expansion",
+		Platforms: []string{"pc-windows"}, ParentExternalID: "main123", ParentTitle: "Main Game"}}
+	game := []ExternalGameEntry{{ExternalID: "main123", Title: "Main Game"}}
+	noop := func([]storefrontadapter.ExternalGameEntry) error { return nil }
+
+	newLister := func(fake *fakeEpicClient) (*Adapter, *Adapter) {
+		a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
+		return a, a
+	}
+
+	t.Run("from the completed fetch, without another run", func(t *testing.T) {
+		fake := &fakeEpicClient{configured: true, library: game, extras: extras, captureSnapshot: refreshed()}
+		a, lister := newLister(fake)
+		if err := a.GetLibrary(context.Background(), 10, noop); err != nil {
+			t.Fatal(err)
+		}
+		got, err := lister.GetOwnedExtras(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, extras) {
+			t.Fatalf("extras = %+v, want %+v", got, extras)
+		}
+		if fake.getLibraryCalls != 1 {
+			t.Fatalf("legendary list ran %d times, want 1", fake.getLibraryCalls)
+		}
+	})
+
+	t.Run("an error before any fetch", func(t *testing.T) {
+		_, lister := newLister(&fakeEpicClient{configured: true})
+		if got, err := lister.GetOwnedExtras(context.Background()); err == nil {
+			t.Fatalf("extras = %+v, want an error", got)
+		}
+	})
+
+	failures := []struct {
+		name    string
+		fake    *fakeEpicClient
+		onBatch func([]storefrontadapter.ExternalGameEntry) error
+	}{
+		{"the list failed", &fakeEpicClient{configured: true, getLibraryErr: errors.New("boom")}, noop},
+		{"a batch failed", &fakeEpicClient{configured: true, library: game, extras: extras},
+			func([]storefrontadapter.ExternalGameEntry) error { return errors.New("write failed") }},
+	}
+	for _, tc := range failures {
+		t.Run("an error when "+tc.name, func(t *testing.T) {
+			a, lister := newLister(tc.fake)
+			if err := a.GetLibrary(context.Background(), 10, tc.onBatch); err == nil {
+				t.Fatal("GetLibrary succeeded, want its failure")
+			}
+			if got, err := lister.GetOwnedExtras(context.Background()); err == nil {
+				t.Fatalf("extras = %+v, want an error", got)
+			}
+		})
+	}
+
+	t.Run("an error after a later fetch failed", func(t *testing.T) {
+		fake := &fakeEpicClient{configured: true, library: game, extras: extras, captureSnapshot: refreshed()}
+		a, lister := newLister(fake)
+		if err := a.GetLibrary(context.Background(), 10, noop); err != nil {
+			t.Fatal(err)
+		}
+		fake.getLibraryErr = errors.New("boom")
+		if err := a.GetLibrary(context.Background(), 10, noop); err == nil {
+			t.Fatal("GetLibrary succeeded, want its failure")
+		}
+		if got, err := lister.GetOwnedExtras(context.Background()); err == nil {
+			t.Fatalf("extras = %+v, want an error, not the earlier fetch's list", got)
+		}
+	})
 }
