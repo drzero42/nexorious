@@ -52,7 +52,7 @@ func (c *Client) addXbox360Purchases(ctx context.Context, s session, games []own
 			return nil, err
 		}
 		if has {
-			games = append(games, owned{productID: id, ownership: enum.OwnershipOwned, game: true})
+			games = append(games, owned{productID: id, ownership: enum.OwnershipOwned, listedAsGame: true})
 		}
 	}
 	return games, nil

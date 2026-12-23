@@ -64,7 +64,10 @@ type item struct {
 // add-ons a game's DLC is sold as. Microsoft sells some DLC (season passes,
 // add-on bundles) as consumables; in-game currency is an UnmanagedConsumable,
 // and IGDB, not the kind, decides which add-ons are DLC (internal/dlcimport).
-var listedKinds = []string{"Game", "Durable", "Consumable"}
+var listedKinds = []string{kindGame, "Durable", "Consumable"}
+
+// kindGame is the Collections product kind of a game.
+const kindGame = "Game"
 
 // classify says whether a Collections item is a product the account has that
 // a sync reads, and how: owned, or through a subscription for a Games with
@@ -87,9 +90,10 @@ func classify(it item) (enum.OwnershipStatus, bool) {
 type owned struct {
 	productID string
 	ownership enum.OwnershipStatus
-	// game is whether Collections lists it as a game. Only a game can be
-	// one in the library; any product can be an add-on.
-	game bool
+	// listedAsGame is whether it is listed as a game: Collections labels it
+	// one, or it is an Xbox 360 purchase. Only such a product can be a game
+	// in the library; any product can be an add-on.
+	listedAsGame bool
 }
 
 // ownedProducts reads the account's whole Collections list and returns the
@@ -140,7 +144,7 @@ func (c *Client) ownedProducts(ctx context.Context, s session) ([]owned, error) 
 				continue
 			}
 			seen[it.ProductID] = struct{}{}
-			products = append(products, owned{productID: it.ProductID, ownership: ownership, game: it.ProductKind == "Game"})
+			products = append(products, owned{productID: it.ProductID, ownership: ownership, listedAsGame: it.ProductKind == kindGame})
 		}
 		if answer.ContinuationToken == "" {
 			return products, nil
@@ -210,6 +214,19 @@ func (p product) addOnParent() string {
 		}
 	}
 	return ""
+}
+
+// bundledAddOns is the add-ons among the products the product is made of,
+// looked up in parts, and whether it is made of add-ons only: a DLC bundle,
+// which is no game. A part parts does not hold is taken for no add-on.
+func (p product) bundledAddOns(parts map[string]product) (addOns []product, onlyAddOns bool) {
+	ids := p.bundled()
+	for _, id := range ids {
+		if part, ok := parts[id]; ok && part.addOnParent() != "" {
+			addOns = append(addOns, part)
+		}
+	}
+	return addOns, len(ids) > 0 && len(addOns) == len(ids)
 }
 
 // bundled is the products a bundle is made of. A bundle has no packages of
@@ -413,23 +430,14 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 				extras.add(p, g.ownership)
 				continue
 			}
-			if !g.game {
+			if !g.listedAsGame {
 				continue
 			}
-			var addOns []product
-			allAddOns := true
-			for _, id := range p.bundled() {
-				part, ok := partProducts[id]
-				if ok && part.addOnParent() != "" {
-					addOns = append(addOns, part)
-				} else {
-					allAddOns = false
-				}
-			}
+			addOns, onlyAddOns := p.bundledAddOns(partProducts)
 			for _, part := range addOns {
 				extras.add(part, g.ownership)
 			}
-			if len(addOns) > 0 && allAddOns {
+			if onlyAddOns {
 				continue
 			}
 			platforms := p.platforms()
@@ -465,7 +473,7 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 		slog.WarnContext(ctx, "microsoft store: owned products the catalog does not know were left out",
 			"count", unknown, logging.KeySource, Slug, logging.Cat(logging.CategoryExternalAPI))
 	}
-	return c.namedExtras(ctx, extras)
+	return c.extrasWithParents(ctx, extras)
 }
 
 // ownedExtras are the add-ons a library holds, each once, in the order
@@ -497,17 +505,20 @@ func (e *ownedExtras) add(p product, ownership enum.OwnershipStatus) {
 	e.list = append(e.list, ownedAddOn{product: p, ownership: ownership})
 }
 
-// namedExtras looks up the game of each add-on and returns them as Owned
-// extras. An add-on whose game the catalog does not know is left out: nothing
+// extrasWithParents looks up the game of each add-on in the catalog and
+// returns the add-ons as Owned extras. An add-on whose game the catalog does not know is left out: nothing
 // names its game.
-func (c *Client) namedExtras(ctx context.Context, extras ownedExtras) ([]storefrontadapter.OwnedExtra, error) {
+func (c *Client) extrasWithParents(ctx context.Context, extras ownedExtras) ([]storefrontadapter.OwnedExtra, error) {
 	out := []storefrontadapter.OwnedExtra{}
 	if len(extras.list) == 0 {
 		return out, nil
 	}
 	var parentIDs []string
+	seen := make(map[string]struct{})
 	for _, a := range extras.list {
-		if id := a.product.addOnParent(); !slices.Contains(parentIDs, id) {
+		id := a.product.addOnParent()
+		if _, dup := seen[id]; !dup {
+			seen[id] = struct{}{}
 			parentIDs = append(parentIDs, id)
 		}
 	}
@@ -555,9 +566,10 @@ type Adapter struct {
 	client            LibraryClient
 	refreshToken      string
 	onNewRefreshToken func(refreshToken string) error
-	// extras are the Owned extras of the last GetLibrary, nil unless it
-	// completed.
-	extras []storefrontadapter.OwnedExtra
+	// extras are the Owned extras of the last GetLibrary, set only when it
+	// completed; extrasListed says it did.
+	extras       []storefrontadapter.OwnedExtra
+	extrasListed bool
 }
 
 var _ storefrontadapter.ExtraLister = (*Adapter)(nil)
@@ -574,7 +586,7 @@ func NewAdapter(client LibraryClient, refreshToken string, onNewRefreshToken fun
 // GetLibrary implements storefrontadapter.Adapter. It refreshes the sign-in,
 // has the new refresh token stored, and then lists the library.
 func (a *Adapter) GetLibrary(ctx context.Context, _ int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
-	a.extras = nil
+	a.extras, a.extrasListed = nil, false
 	if a.refreshToken == "" {
 		return storefrontadapter.ErrCredentials
 	}
@@ -592,10 +604,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, _ int, onBatch func([]storefro
 	if err != nil {
 		return err
 	}
-	if extras == nil {
-		extras = []storefrontadapter.OwnedExtra{}
-	}
-	a.extras = extras
+	a.extras, a.extrasListed = extras, true
 	return nil
 }
 
@@ -603,7 +612,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, _ int, onBatch func([]storefro
 // the last GetLibrary read from the same Collections list as the games, or an
 // error when it did not complete.
 func (a *Adapter) GetOwnedExtras(context.Context) ([]storefrontadapter.OwnedExtra, error) {
-	if a.extras == nil {
+	if !a.extrasListed {
 		return nil, errExtrasNotFetched
 	}
 	return a.extras, nil
