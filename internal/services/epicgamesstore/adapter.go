@@ -74,7 +74,13 @@ type Adapter struct {
 	extrasListed bool
 }
 
-// NewAdapter returns a storefrontadapter.Adapter for Epic Games Store.
+// The Epic adapter lists the library's Owned extras.
+var (
+	_ storefrontadapter.Adapter     = (*Adapter)(nil)
+	_ storefrontadapter.ExtraLister = (*Adapter)(nil)
+)
+
+// NewAdapter returns the Epic Games Store adapter.
 // signIn is the decrypted stored sign-in (SplitSnapshot's signIn) and cache
 // the user's stored metadata cache. onSignIn is called with the captured
 // sign-in after each capture, on success and failure alike, but only when it
@@ -86,7 +92,7 @@ func NewAdapter(
 	cache MetadataCache,
 	signIn map[string]string,
 	onSignIn func(map[string]string) error,
-) storefrontadapter.Adapter {
+) *Adapter {
 	return &Adapter{
 		client:   client,
 		userID:   userID,
@@ -100,7 +106,7 @@ func NewAdapter(
 // GetLibrary implements storefrontadapter.Adapter.
 func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	a.extras, a.extrasListed = nil, false
-	extras, err := a.getLibrary(ctx, batchSize, onBatch)
+	extras, err := a.fetchLibrary(ctx, batchSize, onBatch)
 	if err != nil {
 		return err
 	}
@@ -120,8 +126,8 @@ func (a *Adapter) GetOwnedExtras(context.Context) ([]storefrontadapter.OwnedExtr
 	return a.extras, nil
 }
 
-// getLibrary is GetLibrary, returning the library's Owned extras.
-func (a *Adapter) getLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) ([]storefrontadapter.OwnedExtra, error) {
+// fetchLibrary does GetLibrary's work and returns the library's Owned extras.
+func (a *Adapter) fetchLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) ([]storefrontadapter.OwnedExtra, error) {
 	if !a.client.Configured() {
 		return nil, fmt.Errorf("epic: legendary not configured (LEGENDARY_WORK_DIR unset)")
 	}

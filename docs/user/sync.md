@@ -58,7 +58,7 @@ PlayStation also lists the extras that came with a game, such as art books and s
 
 ### What an Epic Games Store sync brings in
 
-An Epic Games Store sync brings in the Windows games your Epic account owns, with your achievement counts. It also brings in the DLC and expansions you own, as a PlayStation Store sync does: only what IGDB lists as DLC of its game, so cosmetics and item packs are left out and never listed as **Unmatched**. DLC with nothing to install, which only unlocks content in its game, is not brought in; add it yourself.
+An Epic Games Store sync brings in the Windows games your Epic account owns, with your achievement counts. It also brings in the DLC and expansions you own, as a PlayStation Store sync does: only what IGDB lists as DLC of its game, so cosmetics and item packs are left out and never listed as **Unmatched**. DLC IGDB does not list is left out too, and so is DLC with nothing to install, which only unlocks content in its game; add those yourself. DLC of an Unmatched game is brought in once you match the game.
 
 ### What a Microsoft Store sync brings in
 

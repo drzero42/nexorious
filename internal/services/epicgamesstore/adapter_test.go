@@ -545,13 +545,9 @@ func TestAdapter_GetOwnedExtras(t *testing.T) {
 	game := []ExternalGameEntry{{ExternalID: "main123", Title: "Main Game"}}
 	noop := func([]storefrontadapter.ExternalGameEntry) error { return nil }
 
-	newLister := func(fake *fakeEpicClient) (storefrontadapter.Adapter, storefrontadapter.ExtraLister) {
+	newLister := func(fake *fakeEpicClient) (*Adapter, *Adapter) {
 		a := NewAdapter(fake, "user1", MetadataCache{}, signedIn(), nil)
-		lister, ok := a.(storefrontadapter.ExtraLister)
-		if !ok {
-			t.Fatal("the Epic adapter does not implement storefrontadapter.ExtraLister")
-		}
-		return a, lister
+		return a, a
 	}
 
 	t.Run("from the completed fetch, without another run", func(t *testing.T) {
