@@ -25,6 +25,9 @@ func TestNotAGameByName(t *testing.T) {
 		{"Racer Addon Bundle", true},
 		{"Racer DLC", true},
 		{"Racer Demo", true},
+		{"Spring Sale Goodies Collection #2", true},
+		{"The Witcher Goodies Collection", true},
+		{"Cyberpunk 2077 & Phantom Liberty Goodies Collection", true},
 		// "The Art of" only at the start.
 		{"art of rally", false},
 		{"Mastering the Art of War", false},
@@ -42,6 +45,7 @@ func TestNotAGameByName(t *testing.T) {
 		{"Demolition Derby", false},
 		{"Paddle Boat", false},
 		{"Outlast 2", false},
+		{"Goodiesville", false},
 		{"", false},
 	}
 	for _, tc := range cases {

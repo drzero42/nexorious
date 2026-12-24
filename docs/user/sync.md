@@ -76,6 +76,12 @@ A Microsoft Store sync brings in the games your Microsoft account owns digitally
 
 Demos, trials and apps are left out. The Store lists some add-ons as games: one whose name says it is an add-on, a season pass, a soundtrack or the like is skipped when IGDB has no match for it, as on PlayStation, and you can unskip it.
 
+### What a GOG sync brings in
+
+A GOG sync brings in the games your GOG account owns, for each system GOG says they run on (Windows, Mac, Linux). GOG does not give Nexorious your hours played. It also brings in the DLC and expansions you own, as a PlayStation Store sync does: only what IGDB lists as DLC of its game, so cosmetics, upgrades and extra keys are left out and never listed as **Unmatched**. DLC IGDB does not list is left out; add it yourself. DLC for a game you own elsewhere is brought in, and Nexorious finds the game on IGDB by its name. DLC of an Unmatched game is brought in once you match the game. A bundle you bought, such as an ultimate edition, is not brought in as a game, but the games and DLC in it are.
+
+GOG lists goodies collections, the wallpapers, soundtracks and art that come with some games, as if they were games. One whose name says it is a goodies collection, a soundtrack or the like is skipped when IGDB has no match for it, as on PlayStation, and you can unskip it.
+
 ### What a Nintendo eShop sync brings in
 
 A Nintendo eShop sync brings in the digital Nintendo Switch and Nintendo Switch 2 games your Nintendo Account owns: the ones it shows as virtual game cards, including free games you got from the eShop and games you hid. A game you own for both consoles gets both platforms. What to expect:

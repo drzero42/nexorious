@@ -32,7 +32,9 @@ type product struct {
 // GetLibrary fetches the user's complete GOG library by paging
 // account/getFilteredProducts. Each product is emitted as a single entry whose
 // Platforms slice holds all supported platforms, with no playtime: the GOG
-// library API has none. onBatch is called once per page.
+// library API has none. An entry whose name says it is not a game is marked
+// NotAGame (storefrontadapter.NotAGameByName): GOG lists goodies collections
+// as games, with isGame true and a game category. onBatch is called once per page.
 func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	totalFetched := 0
 	for page := 1; ; page++ {
@@ -91,6 +93,8 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 			Title:           p.Title,
 			Platforms:       platforms,
 			OwnershipStatus: enum.OwnershipOwned,
+			// GOG lists goodies collections as games; only the name says not.
+			NotAGame: storefrontadapter.NotAGameByName(p.Title),
 		})
 	}
 	return entries, numPages, nil

@@ -5,7 +5,8 @@
 // Of GOG's tokens only the refresh token is stored (with the account name). The Adapter refreshes it before every
 // fetch, keeps the new one, which GOG may rotate, for its next fetch and hands
 // it to onNewTokens for storing; the access token is never persisted. GOG
-// reports no playtime.
+// reports no playtime. It lists goodies collections as games, so a library
+// entry whose name says it is not a game is marked NotAGame.
 //
 // A sync's Owned extras (the Adapter's GetOwnedExtras) are the account's owned
 // DLC (docs/research/gog-owned-dlc.md). The owned product IDs come from
