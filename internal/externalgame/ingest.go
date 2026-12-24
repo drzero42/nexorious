@@ -30,7 +30,9 @@ type Sighting struct {
 	// page URL); the stored one is kept when it is empty.
 	StoreLink string
 	// IGDBStoreID is the ID IGDB keeps for the product, empty for a
-	// storefront without one. A changed ID clears the stored lookup result.
+	// storefront without one or a sync that found none (an Epic catalog
+	// lookup that failed). An empty one keeps the stored ID; a changed ID
+	// clears the stored lookup result.
 	IGDBStoreID string
 	// Platforms are canonical platform slugs, already resolved by the caller.
 	// PlaytimeHours and the achievements go on the first one.
@@ -64,7 +66,7 @@ func Seen(ctx context.Context, db bun.IDB, s Sighting) (id string, skipped bool,
 		VALUES (?, ?, ?, ?, ?, true, ?, ?, NULLIF(?, ''), NULLIF(?, ''), now(), now())
 		ON CONFLICT (user_id, storefront, external_id) DO UPDATE SET
 			title = EXCLUDED.title,
-			igdb_store_id = EXCLUDED.igdb_store_id,
+			igdb_store_id = COALESCE(EXCLUDED.igdb_store_id, external_games.igdb_store_id),
 			`+clearStaleStoreIDResult+`
 			ownership_status = EXCLUDED.ownership_status,
 			source_metadata = COALESCE(EXCLUDED.source_metadata, external_games.source_metadata),

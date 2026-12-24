@@ -188,6 +188,16 @@ func TestSeen_IGDBStoreID(t *testing.T) {
 	if g := loadGame(t, id); g.StoreIDResult != nil || g.StoreIDIGDBID != nil || *g.IGDBStoreID != "11" {
 		t.Errorf("a changed ID: igdb_store_id %v result %q, want 11 and no result", g.IGDBStoreID, storeIDResult(g))
 	}
+
+	// A sync that brings no ID (Epic's catalog did not answer for the game)
+	// keeps the stored ID and its result.
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"11"}, map[string][]StoreIDGame{"11": {{IGDBID: 6, Title: "H"}}}, false); err != nil {
+		t.Fatal(err)
+	}
+	see("")
+	if g := loadGame(t, id); g.IGDBStoreID == nil || *g.IGDBStoreID != "11" || storeIDResult(g) != models.StoreIDOne {
+		t.Errorf("no ID seen: igdb_store_id %v result %q, want 11 and its result kept", g.IGDBStoreID, storeIDResult(g))
+	}
 }
 
 func TestMatchByStoreID(t *testing.T) {

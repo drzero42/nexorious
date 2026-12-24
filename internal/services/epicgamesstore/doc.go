@@ -64,8 +64,8 @@
 // namespace's one active base-game offer when the game is the namespace's one
 // game in the library, otherwise the one whose title is the game's
 // (store_ids.go). A beta, soundtrack or other season sharing a game's
-// namespace so gets none. The lookups never fail the sync: a game without an
-// offer is matched by title.
+// namespace so gets none. The lookups never fail the sync: a game they find
+// no offer for keeps the one an earlier sync stored, or is matched by title.
 //
 // Every run reads a config file outside legendary's config directory, which
 // turns its update check off. A sync may run for almost the whole sync
