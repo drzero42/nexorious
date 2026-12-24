@@ -2,10 +2,9 @@ package gog
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strconv"
 
 	"github.com/drzero42/nexorious/internal/enum"
@@ -33,7 +32,9 @@ type product struct {
 // GetLibrary fetches the user's complete GOG library by paging
 // account/getFilteredProducts. Each product is emitted as a single entry whose
 // Platforms slice holds all supported platforms, with no playtime: the GOG
-// library API has none. onBatch is called once per page.
+// library API has none. An entry whose name says it is not a game is marked
+// NotAGame (storefrontadapter.NotAGameByName): GOG lists goodies collections
+// as games, with isGame true and a game category. onBatch is called once per page.
 func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	totalFetched := 0
 	for page := 1; ; page++ {
@@ -57,29 +58,13 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 }
 
 func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([]storefrontadapter.ExternalGameEntry, int, error) {
-	url := fmt.Sprintf("%s/account/getFilteredProducts?mediaType=1&page=%d", c.embedBase, page)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, 0, fmt.Errorf("gog: build library request: %w", err)
-	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, 0, fmt.Errorf("gog: library request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, 0, ErrGOGAuthExpired
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, 0, fmt.Errorf("gog: library HTTP %d", resp.StatusCode)
-	}
-
 	var body filteredProductsResponse
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return nil, 0, fmt.Errorf("gog: decode library response: %w", err)
+	url := fmt.Sprintf("%s/account/getFilteredProducts?mediaType=1&page=%d", c.embedBase, page)
+	if err := c.getJSON(ctx, url, accessToken, &body); err != nil {
+		if errors.Is(err, ErrGOGAuthExpired) {
+			return nil, 0, err
+		}
+		return nil, 0, fmt.Errorf("gog: library page: %w", err)
 	}
 
 	slog.DebugContext(ctx, "gog: page response metadata",
@@ -102,25 +87,34 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 	entries := make([]storefrontadapter.ExternalGameEntry, 0, len(body.Products))
 	for _, p := range body.Products {
 		id := strconv.FormatInt(p.ID, 10)
-		var platforms []string
-		if p.WorksOn.Windows {
-			platforms = append(platforms, "pc-windows")
-		}
-		if p.WorksOn.Mac {
-			platforms = append(platforms, "mac")
-		}
-		if p.WorksOn.Linux {
-			platforms = append(platforms, "pc-linux")
-		}
-		if len(platforms) == 0 {
-			platforms = []string{"pc-windows"}
-		}
+		platforms := platformSlugs(p.WorksOn.Windows, p.WorksOn.Mac, p.WorksOn.Linux)
 		entries = append(entries, storefrontadapter.ExternalGameEntry{
 			ExternalID:      id,
 			Title:           p.Title,
 			Platforms:       platforms,
 			OwnershipStatus: enum.OwnershipOwned,
+			// GOG lists goodies collections as games; only the name says not.
+			NotAGame: storefrontadapter.NotAGameByName(p.Title),
 		})
 	}
 	return entries, numPages, nil
+}
+
+// platformSlugs maps the systems GOG says a product runs on to platform
+// slugs. A product that names none is a Windows product.
+func platformSlugs(windows, mac, linux bool) []string {
+	var platforms []string
+	if windows {
+		platforms = append(platforms, "pc-windows")
+	}
+	if mac {
+		platforms = append(platforms, "mac")
+	}
+	if linux {
+		platforms = append(platforms, "pc-linux")
+	}
+	if len(platforms) == 0 {
+		platforms = []string{"pc-windows"}
+	}
+	return platforms
 }
