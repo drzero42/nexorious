@@ -36,6 +36,9 @@ type StoreGame struct {
 	ParentID          int
 	ParentTitle       string
 	ParentReleaseYear int16
+	// VersionParentID is the game IGDB lists this one as a version of (an
+	// edition's base game); 0 for a game without one.
+	VersionParentID int
 }
 
 // releaseYear is the UTC year of an IGDB first_release_date; 0 for none.
@@ -61,6 +64,7 @@ type igdbExternalGame struct {
 		Name             string `json:"name"`
 		GameType         int16  `json:"game_type"`
 		FirstReleaseDate *int64 `json:"first_release_date"`
+		VersionParent    int    `json:"version_parent"`
 		ParentGame       *struct {
 			ID               int    `json:"id"`
 			Name             string `json:"name"`
@@ -87,7 +91,7 @@ func (c *Client) LookupStoreIDs(ctx context.Context, source int, uids []string) 
 			quoted[i] = `"` + escapeIGDB(u) + `"`
 		}
 		for offset := 0; ; offset += maxStoreRecords {
-			query := fmt.Sprintf(`fields uid, game.name, game.game_type, game.first_release_date, game.parent_game.name, game.parent_game.first_release_date; where external_game_source = %d & uid = (%s); sort id asc; limit %d; offset %d;`,
+			query := fmt.Sprintf(`fields uid, game.name, game.game_type, game.first_release_date, game.version_parent, game.parent_game.name, game.parent_game.first_release_date; where external_game_source = %d & uid = (%s); sort id asc; limit %d; offset %d;`,
 				source, strings.Join(quoted, ","), maxStoreRecords, offset)
 			records, err := c.queryExternalGames(ctx, query)
 			if err != nil {
@@ -98,7 +102,7 @@ func (c *Client) LookupStoreIDs(ctx context.Context, source int, uids []string) 
 					continue
 				}
 				g := StoreGame{IGDBID: r.Game.ID, Title: r.Game.Name, GameType: r.Game.GameType,
-					ReleaseYear: releaseYear(r.Game.FirstReleaseDate)}
+					ReleaseYear: releaseYear(r.Game.FirstReleaseDate), VersionParentID: r.Game.VersionParent}
 				if p := r.Game.ParentGame; p != nil {
 					g.ParentID, g.ParentTitle, g.ParentReleaseYear = p.ID, p.Name, releaseYear(p.FirstReleaseDate)
 				}

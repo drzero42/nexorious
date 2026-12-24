@@ -161,3 +161,25 @@ func TestClient_LookupStoreIDs_GameTypeAndParent(t *testing.T) {
 		t.Errorf("20000 = %+v, want Mafia: Trilogy, a bundle without a parent", g)
 	}
 }
+
+// A record's game carries the game IGDB lists it as a version of: a loose
+// storefront's lookup tells an edition from an original by it (#2131).
+func TestClient_LookupStoreIDs_VersionParent(t *testing.T) {
+	client, _, queries := newStoreIDTestClient(t, `[
+		{"uid":"30000","game":{"id":134588,"name":"Farming Simulator 19: Premium Edition","game_type":0,"version_parent":76882}},
+		{"uid":"40000","game":{"id":76882,"name":"Farming Simulator 19","game_type":0}}]`)
+
+	got, err := client.LookupStoreIDs(context.Background(), SourcePlayStationStoreUS, []string{"30000", "40000"})
+	if err != nil {
+		t.Fatalf("LookupStoreIDs: %v", err)
+	}
+	if q := (*queries)[0]; !strings.Contains(q, "game.version_parent") {
+		t.Errorf("query %q does not ask for game.version_parent", q)
+	}
+	if g := got["30000"]; len(g) != 1 || g[0].VersionParentID != 76882 {
+		t.Errorf("30000 = %+v, want version parent 76882", g)
+	}
+	if g := got["40000"]; len(g) != 1 || g[0].VersionParentID != 0 {
+		t.Errorf("40000 = %+v, want no version parent", g)
+	}
+}

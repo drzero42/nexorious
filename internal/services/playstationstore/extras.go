@@ -3,7 +3,9 @@ package playstationstore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 
@@ -44,6 +46,11 @@ type entitlementsResponse struct {
 			TitleID string `json:"titleId"`
 			Name    string `json:"name"`
 		} `json:"titleMeta"`
+		// ProductMeta names the product that granted the entitlement: an
+		// edition, a bundle or a PS Plus version.
+		ProductMeta struct {
+			Name string `json:"name"`
+		} `json:"productMeta"`
 		RewardMeta struct {
 			RewardServiceType int `json:"rewardServiceType"`
 		} `json:"rewardMeta"`
@@ -96,7 +103,7 @@ func (c *Client) fetchEntitlements(ctx context.Context, accessToken, packageType
 	if err := c.limiter.Wait(ctx); err != nil {
 		return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
 	}
-	u := fmt.Sprintf("%s/api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta&limit=%d&offset=%d",
+	u := fmt.Sprintf("%s/api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta,productMeta&limit=%d&offset=%d",
 		c.gamelistURL, limit, offset)
 	if packageType != "" {
 		u += "&gameMetaPackageType=" + url.QueryEscape(packageType)
@@ -121,41 +128,83 @@ func (c *Client) fetchEntitlements(ctx context.Context, accessToken, packageType
 	return &body, nil
 }
 
-// packagePS5Game is the package type of a PS5 game entitlement.
-const packagePS5Game = "PSGD"
+// The package types of a game entitlement, on PS4 and on PS5.
+const (
+	packagePS4Game = "PS4GD"
+	packagePS5Game = "PSGD"
+)
 
-// fetchNotGames returns the title IDs of the PS5 titles the store says are
-// not games: every one of a title's game entitlements says isGame false. A
-// title with an entitlement that says true, or that has no isGame, is not
-// one of them, so a title ID two entitlements share is only left out when
-// both agree.
-func (c *Client) fetchNotGames(ctx context.Context, accessToken string) (map[string]bool, error) {
+// copyNames are the names the store gives a copy besides its library name.
+type copyNames struct {
+	// title is the name of the title, the build for one platform.
+	title string
+	// product is the name of the product that granted the copy.
+	product string
+}
+
+// gameEntitlements is what the account's game entitlements say of its titles.
+type gameEntitlements struct {
+	// notGames holds the title IDs of the PS5 titles the store says are not
+	// games: every one of a title's game entitlements says isGame false. A
+	// title with an entitlement that says true, or that has no isGame, is
+	// not one of them, so a title ID two entitlements share is only left out
+	// when both agree. A PS4 entitlement has no isGame.
+	notGames map[string]bool
+	// names holds each game entitlement's names, by entitlement ID.
+	names map[string]copyNames
+}
+
+// fetchGameEntitlements reads the account's PS4 and PS5 game entitlements,
+// each platform's apart. It returns what the platforms it read whole say, and
+// an error naming each platform whose read failed: a failed PS4 read keeps
+// the PS5 answer, and the other way round.
+func (c *Client) fetchGameEntitlements(ctx context.Context, accessToken string) (*gameEntitlements, error) {
+	out := &gameEntitlements{notGames: map[string]bool{}, names: map[string]copyNames{}}
+	var errs []error
+	for _, packageType := range []string{packagePS4Game, packagePS5Game} {
+		if err := c.addGameEntitlements(ctx, accessToken, packageType, out); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", packageType, err))
+		}
+	}
+	for id, isNot := range out.notGames {
+		if !isNot {
+			delete(out.notGames, id)
+		}
+	}
+	return out, errors.Join(errs...)
+}
+
+// addGameEntitlements reads every page of the game entitlements of
+// packageType and adds what they say to out. It adds nothing unless it read
+// every page.
+func (c *Client) addGameEntitlements(ctx context.Context, accessToken, packageType string, out *gameEntitlements) error {
 	size := c.entitlementPageSize
-	notGame := map[string]bool{}
+	notGames, names := map[string]bool{}, map[string]copyNames{}
 	for offset := 0; ; offset += size {
-		body, err := c.fetchEntitlements(ctx, accessToken, packagePS5Game, offset, size)
+		body, err := c.fetchEntitlements(ctx, accessToken, packageType, offset, size)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, e := range body.Entitlements {
-			if e.GameMeta.PackageType != packagePS5Game {
+			if e.GameMeta.PackageType != packageType {
+				continue
+			}
+			names[e.ID] = copyNames{title: e.TitleMeta.Name, product: e.ProductMeta.Name}
+			if packageType != packagePS5Game {
 				continue
 			}
 			id := e.TitleMeta.TitleID
 			isNot := e.IsGame != nil && !*e.IsGame
-			if prev, seen := notGame[id]; seen {
+			if prev, seen := notGames[id]; seen {
 				isNot = isNot && prev
 			}
-			notGame[id] = isNot
+			notGames[id] = isNot
 		}
 		if len(body.Entitlements) == 0 || offset+size >= body.TotalResults {
 			break
 		}
 	}
-	for id, isNot := range notGame {
-		if !isNot {
-			delete(notGame, id)
-		}
-	}
-	return notGame, nil
+	maps.Copy(out.notGames, notGames)
+	maps.Copy(out.names, names)
+	return nil
 }

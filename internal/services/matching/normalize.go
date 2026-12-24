@@ -11,9 +11,11 @@ import (
 )
 
 var (
-	reGOTY            = regexp.MustCompile(`(?i)\bgoty\b`)
-	ReTrademark       = regexp.MustCompile(`[™®]`)
-	reApostrophes     = regexp.MustCompile(`[''']`)
+	reGOTY      = regexp.MustCompile(`(?i)\bgoty\b`)
+	ReTrademark = regexp.MustCompile(`[™®]`)
+	// The straight apostrophe and the curly ones, by code point: the store
+	// names of some games use them ("DIRECTOR’S CUT").
+	reApostrophes     = regexp.MustCompile(`['\x{2018}\x{2019}]`)
 	reColons          = regexp.MustCompile(`:`)
 	reStandaloneDash  = regexp.MustCompile(`\s-\s`)
 	reYearInParens    = regexp.MustCompile(`\(\d{4}\)`)

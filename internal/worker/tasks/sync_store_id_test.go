@@ -18,6 +18,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/services/igdb"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
@@ -289,7 +290,9 @@ func TestSync_StoreID_NotLookedUp(t *testing.T) {
 // A PlayStation Store game's Store ID is its concept, and a concept names
 // products loosely (#2122): the one game it names counts only when the
 // game's own title normalises to that game's name, and an Episode counts as
-// its season. A decided game keeps its decision.
+// its season. A decided game keeps its decision. The store's other names for
+// a copy reach the lookup, and so does the game's version parent (#2131): a
+// copy the product name names counts, a version no name names does not.
 func TestSync_StoreID_PlayStationStore(t *testing.T) {
 	userID := edSetup(t)
 	ctx := context.Background()
@@ -315,11 +318,14 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 			"C4": {game(400, "Judgment")},
 			"C5": {game(500, "Ratchet & Clank")},
 			"C6": {game(600, "Detroit: Become Human")},
+			"C7": {map[string]any{"id": 1100, "name": "Control: Ultimate Edition", "game_type": 3, "version_parent": 1101}},
+			"C8": {map[string]any{"id": 1200, "name": "Farming Simulator 19: Premium Edition", "game_type": 0, "version_parent": 1201}},
 		},
 		// The title search finds each title with confidence.
 		search: []map[string]any{
 			{"id": 700, "name": "Mafia III", "slug": "mafia-iii"},
 			{"id": 701, "name": "Life Is Strange", "slug": "life-is-strange"},
+			{"id": 1201, "name": "Farming Simulator 19", "slug": "farming-simulator-19"},
 		},
 	}
 	entry := func(extID, title, concept string) tasks.ExternalGameEntry {
@@ -329,6 +335,10 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 	// game: never matched by Store ID, so the sync's own Skip takes it.
 	artBook := entry("ART", "The Art of Detroit: Become Human™", "C6")
 	artBook.NotAGame = true
+	control := entry("CONTROL", "Control", "C7")
+	control.SourceMetadata = map[string]string{
+		storefrontadapter.MetaTitleName: "Control", storefrontadapter.MetaProductName: "CONTROL Ultimate Edition",
+	}
 	c := f.client(t)
 	lc := newTestLC(t)
 	jobID := edInsertJob(t, userID, "pending", true)
@@ -339,6 +349,8 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 		entry("MATCHED", "Judgment", "C4"),
 		entry("SKIPPED", "Ratchet & Clank", "C5"),
 		artBook,
+		control,
+		entry("FS19", "Farming Simulator 19", "C8"),
 	}}})}
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "playstation-store"})); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -348,11 +360,16 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 	if got := sidStored(t, userID, "MAFIA"); !got.is("none", 0) {
 		t.Errorf("MAFIA: stored %v/%v, want none: the concept's game has another title", got.Result, got.IGDBID)
 	}
+	if got := sidStored(t, userID, "FS19"); !got.is("none", 0) {
+		t.Errorf("FS19: stored %v/%v, want none: the concept's game is a version no name names", got.Result, got.IGDBID)
+	}
 	for extID, want := range map[string]int32{
 		"GHOST":   100, // by Store ID, ahead of OLD's 800
 		"MAFIA":   700, // by the title search
 		"LIS":     7000,
 		"MATCHED": 900,
+		"CONTROL": 1100, // by Store ID: the product name names the edition
+		"FS19":    1201, // by the title search
 	} {
 		if _, eg := edGet(t, userID, extID); !sameInt32(eg.Resolved, want) {
 			t.Errorf("%s matched to %v, want %d", extID, eg.Resolved, want)

@@ -7,6 +7,15 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 )
 
+// The SourceMetadata keys of the other names the PlayStation Store gives a
+// copy besides its library name (ExternalGameEntry.Title): the name of the
+// title, the build for one platform, and the name of the product that granted
+// it, an edition, a bundle or a PS Plus version (#2131).
+const (
+	MetaTitleName   = "title_name"
+	MetaProductName = "product_name"
+)
+
 // ExternalGameEntry is the normalised game representation yielded by any storefront adapter.
 type ExternalGameEntry struct {
 	ExternalID string
@@ -34,8 +43,10 @@ type ExternalGameEntry struct {
 	AchievementsUnlocked *int
 	AchievementsTotal    *int
 	// SourceMetadata carries per-source resolution inputs captured at sync time
-	// (e.g. Epic's namespace). Persisted to external_games.source_metadata; never
-	// used to render store_link directly. Nil/empty for stores that need nothing.
+	// (Epic's namespace, the PlayStation Store's MetaTitleName and
+	// MetaProductName). Persisted to external_games.source_metadata; never
+	// used to render store_link directly. Nil/empty for stores that need
+	// nothing; an empty one keeps the stored metadata.
 	SourceMetadata map[string]string
 	// StoreLink is the game's store link when the storefront's library names
 	// it and it cannot be resolved later (itch.io's page URL). Empty for the

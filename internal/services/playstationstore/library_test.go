@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -198,7 +199,7 @@ func TestFetchPurchasedGames_HappyPath(t *testing.T) {
 	c.SetHTTPClient(srv.Client())
 	c.SetGraphQLURL(srv.URL)
 
-	result, err := c.fetchPurchasedGames(context.Background(), "test-token")
+	result, _, err := c.fetchPurchasedGames(context.Background(), "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -246,7 +247,7 @@ func TestFetchPurchasedGames_GraphQLSchemaChanged(t *testing.T) {
 	c.SetHTTPClient(srv.Client())
 	c.SetGraphQLURL(srv.URL)
 
-	_, err := c.fetchPurchasedGames(context.Background(), "test-token")
+	_, _, err := c.fetchPurchasedGames(context.Background(), "test-token")
 	if !errors.Is(err, ErrPSNGraphQLSchemaChanged) {
 		t.Fatalf("expected ErrPSNGraphQLSchemaChanged, got %v", err)
 	}
@@ -279,7 +280,7 @@ func TestFetchPurchasedGames_Pagination(t *testing.T) {
 	c.SetGraphQLPageSize(2)
 	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
 
-	result, err := c.fetchPurchasedGames(context.Background(), "test-token")
+	result, _, err := c.fetchPurchasedGames(context.Background(), "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -302,7 +303,7 @@ func TestFetchPurchasedGames_HTTPError(t *testing.T) {
 	c.SetHTTPClient(srv.Client())
 	c.SetGraphQLURL(srv.URL)
 
-	_, err := c.fetchPurchasedGames(context.Background(), "test-token")
+	_, _, err := c.fetchPurchasedGames(context.Background(), "test-token")
 	if err == nil {
 		t.Fatal("expected non-nil error for HTTP 500")
 	}
@@ -532,7 +533,7 @@ func TestFetchPurchasedGames_RateLimiterWaitsBetweenPages(t *testing.T) {
 	c.SetLimiter(rate.NewLimiter(rate.Every(50*time.Millisecond), 1))
 
 	start := time.Now()
-	if _, err := c.fetchPurchasedGames(context.Background(), "test-token"); err != nil {
+	if _, _, err := c.fetchPurchasedGames(context.Background(), "test-token"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	elapsed := time.Since(start)
@@ -552,7 +553,7 @@ func TestFetchPurchasedGames_RateLimiterWaitsBetweenPages(t *testing.T) {
 // has another one saying true, is kept. A title whose name says it is not a
 // game is kept but marked NotAGame (#2100).
 func TestGetLibrary_NotAGame(t *testing.T) {
-	var entitlementQuery string
+	var entitlementQueries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/api/gamelist"):
@@ -569,7 +570,11 @@ func TestGetLibrary_NotAGame(t *testing.T) {
 				}}},
 			})
 		case strings.HasPrefix(r.URL.Path, "/api/entitlement"):
-			entitlementQuery = r.URL.RawQuery
+			entitlementQueries = append(entitlementQueries, r.URL.RawQuery)
+			if r.URL.Query().Get("gameMetaPackageType") != "PSGD" {
+				_, _ = w.Write([]byte(`{"totalResults":0,"entitlements":[]}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"totalResults":5,"entitlements":[
 				{"id":"E1","activeFlag":true,"isGame":false,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00001_00"}},
 				{"id":"E2","activeFlag":true,"isGame":true,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00002_00"}},
@@ -610,8 +615,128 @@ func TestGetLibrary_NotAGame(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("library (ExternalID → NotAGame) = %v, want %v", got, want)
 	}
-	if !strings.Contains(entitlementQuery, "gameMetaPackageType=PSGD") {
-		t.Errorf("entitlements query %q does not ask for PS5 games only", entitlementQuery)
+	if !slices.ContainsFunc(entitlementQueries, func(q string) bool { return strings.Contains(q, "gameMetaPackageType=PSGD") }) {
+		t.Errorf("entitlements queries %q do not ask for PS5 games", entitlementQueries)
+	}
+}
+
+// A title carries the other names the store gives the copy (#2131): the
+// title name and the name of the product that granted it, read from the game
+// entitlement the purchased list names, on PS4 and PS5. A title whose
+// entitlement is not found carries none. The names are real ones.
+func TestGetLibrary_TitleAndProductNames(t *testing.T) {
+	var entitlementQueries []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/gamelist"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"titles": []any{}, "totalItemCount": 0})
+		case strings.HasPrefix(r.URL.Path, "/api/graphql"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"purchasedTitlesRetrieve": map[string]any{"games": []map[string]any{
+					{"titleId": "CUSA11454_00", "entitlementId": "EP4040-CUSA11454_00-CONTROLULTIMATE0", "name": "Control", "platform": "PS4", "membership": "NONE"},
+					{"titleId": "PPSA03208_00", "entitlementId": "EP9000-PPSA03208_00-GHOSTSHIP0000000", "name": "Ghost of Tsushima", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "CUSA00001_00", "entitlementId": "EP0001-CUSA00001_00-MISSING000000000", "name": "No Entitlement", "platform": "PS4", "membership": "NONE"},
+				}}},
+			})
+		case strings.HasPrefix(r.URL.Path, "/api/entitlement"):
+			entitlementQueries = append(entitlementQueries, r.URL.RawQuery)
+			switch r.URL.Query().Get("gameMetaPackageType") {
+			case "PS4GD":
+				_, _ = w.Write([]byte(`{"totalResults":1,"entitlements":[
+					{"id":"EP4040-CUSA11454_00-CONTROLULTIMATE0","activeFlag":true,"gameMeta":{"name":"Control","packageType":"PS4GD"},
+					 "titleMeta":{"titleId":"CUSA11454_00","name":"Control"},"productMeta":{"name":"CONTROL Ultimate Edition"}}]}`))
+			case "PSGD":
+				// Another entitlement of the same title, which the purchased
+				// list does not name, lends its names to no title.
+				_, _ = w.Write([]byte(`{"totalResults":2,"entitlements":[
+					{"id":"EP9000-PPSA03208_00-GHOSTSHIP0000000","activeFlag":true,"isGame":true,"gameMeta":{"name":"Ghost of Tsushima","packageType":"PSGD"},
+					 "titleMeta":{"titleId":"PPSA03208_00","name":"Ghost of Tsushima DIRECTOR’S CUT"},"productMeta":{"name":"Ghost of Tsushima: Legends"}},
+					{"id":"EP9000-PPSA03208_00-GHOSTDIRECTORPS5","activeFlag":true,"isGame":true,"gameMeta":{"name":"Ghost of Tsushima","packageType":"PSGD"},
+					 "titleMeta":{"titleId":"PPSA03208_00","name":"Ghost of Tsushima DIRECTOR’S CUT"},"productMeta":{"name":"Ghost of Tsushima DIRECTOR’S CUT"}}]}`))
+			default:
+				_, _ = w.Write([]byte(`{"totalResults":0,"entitlements":[]}`))
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetHTTPClient(srv.Client())
+	c.SetGamelistURL(srv.URL)
+	c.SetGraphQLURL(srv.URL)
+	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "test-token", nil })
+	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
+
+	got := map[string]map[string]string{}
+	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []storefrontadapter.ExternalGameEntry) error {
+		for _, e := range batch {
+			got[e.ExternalID] = e.SourceMetadata
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	want := map[string]map[string]string{
+		"CUSA11454_00": {storefrontadapter.MetaTitleName: "Control", storefrontadapter.MetaProductName: "CONTROL Ultimate Edition"},
+		"PPSA03208_00": {storefrontadapter.MetaTitleName: "Ghost of Tsushima DIRECTOR’S CUT", storefrontadapter.MetaProductName: "Ghost of Tsushima: Legends"},
+		"CUSA00001_00": nil,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("library (ExternalID → names) = %v, want %v", got, want)
+	}
+	for _, q := range entitlementQueries {
+		if !strings.Contains(q, "productMeta") {
+			t.Errorf("entitlements query %q does not ask for productMeta", q)
+		}
+	}
+}
+
+// The PS4 and PS5 game entitlements are read apart: when the PS4 read fails,
+// a PS5 title the store says is not a game is still left out (#2100).
+func TestGetLibrary_PS4EntitlementsFailureKeepsThePS5Answer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/gamelist"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"titles": []any{}, "totalItemCount": 0})
+		case strings.HasPrefix(r.URL.Path, "/api/graphql"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"purchasedTitlesRetrieve": map[string]any{"games": []map[string]any{
+					{"titleId": "PPSA00001_00", "entitlementId": "E1", "name": "DIGITAL CONTENT VIEWER", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "PPSA00002_00", "entitlementId": "E2", "name": "Baldur's Gate 3", "platform": "PS5", "membership": "NONE"},
+				}}},
+			})
+		case strings.HasPrefix(r.URL.Path, "/api/entitlement") && r.URL.Query().Get("gameMetaPackageType") == "PSGD":
+			_, _ = w.Write([]byte(`{"totalResults":2,"entitlements":[
+				{"id":"E1","activeFlag":true,"isGame":false,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00001_00"}},
+				{"id":"E2","activeFlag":true,"isGame":true,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00002_00","name":"Baldur's Gate 3"},"productMeta":{"name":"Baldur's Gate 3"}}]}`))
+		default:
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetHTTPClient(srv.Client())
+	c.SetGamelistURL(srv.URL)
+	c.SetGraphQLURL(srv.URL)
+	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "test-token", nil })
+	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
+
+	got := map[string]string{} // ExternalID → title name
+	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []storefrontadapter.ExternalGameEntry) error {
+		for _, e := range batch {
+			got[e.ExternalID] = e.SourceMetadata[storefrontadapter.MetaTitleName]
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	if want := map[string]string{"PPSA00002_00": "Baldur's Gate 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("library (ExternalID → title name) = %v, want %v", got, want)
 	}
 }
 
@@ -677,7 +802,7 @@ func TestFetchPurchasedGames_LapsedPSPlus(t *testing.T) {
 	c.SetHTTPClient(srv.Client())
 	c.SetGraphQLURL(srv.URL)
 
-	result, err := c.fetchPurchasedGames(context.Background(), "test-token")
+	result, _, err := c.fetchPurchasedGames(context.Background(), "test-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -378,7 +378,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 // without an IGDB client. A failed lookup is logged and leaves each game's
 // stored result as it was; it fails neither the sync nor any item. For a
 // storefront whose Store IDs are loose (the PlayStation Store, #2122), a
-// game's one game counts only under the title check
+// game's one game counts only when the store's names for the copy name it
 // (externalgame.RecordStoreIDLookup).
 func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncArgs, uids []string) {
 	source, ok := storefront.IGDBSource(p.Storefront)
@@ -399,6 +399,7 @@ func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncA
 			games[uid] = append(games[uid], externalgame.StoreIDGame{
 				IGDBID: int32(g.IGDBID), Title: g.Title, GameType: g.GameType, ReleaseYear: g.ReleaseYear, //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
 				ParentID: int32(g.ParentID), ParentTitle: g.ParentTitle, ParentReleaseYear: g.ParentReleaseYear, //nolint:gosec // as above
+				VersionParentID: int32(g.VersionParentID), //nolint:gosec // as above
 			})
 		}
 	}
