@@ -45,11 +45,14 @@ func (c *Connections) ConnectPlayStationStore(ctx context.Context, userID, npsso
 	creds := PlayStationStoreCredentials{NPSSOToken: npssoToken, OnlineID: onlineID}
 	// PSN accepted the sign-in; storing it does not depend on the caller
 	// still waiting.
-	if err := c.Store(context.WithoutCancel(ctx), userID, "playstation-store", creds); err != nil {
+	if err := c.Store(context.WithoutCancel(ctx), userID, playStationStoreSlug, creds); err != nil {
 		return "", err
 	}
 	return onlineID, nil
 }
+
+// playStationStoreSlug is the PlayStation Store's storefront slug.
+const playStationStoreSlug = "playstation-store"
 
 // playStationStoreLibrary gives each game of a PlayStation Store library its
 // Store ID before the sync sees the batch (#2122): its store concept, which
@@ -85,13 +88,13 @@ func (l *playStationStoreLibrary) setConcepts(ctx context.Context, batch []store
 	for i, e := range batch {
 		titleIDs[i] = e.ExternalID
 	}
-	stored, err := externalgame.StoreLinks(ctx, l.db, l.userID, "playstation-store", titleIDs)
+	stored, err := externalgame.StoreLinks(ctx, l.db, l.userID, playStationStoreSlug, titleIDs)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		slog.WarnContext(ctx, "psn: reading the stored concepts failed; the batch gets no Store IDs",
-			logging.KeySource, "playstation-store", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+			logging.KeySource, playStationStoreSlug, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return nil
 	}
 	for i := range batch {
@@ -106,10 +109,10 @@ func (l *playStationStoreLibrary) setConcepts(ctx context.Context, batch []store
 			return ctx.Err()
 		case err != nil:
 			slog.WarnContext(ctx, "psn: resolving a title's concept failed; it gets no Store ID this sync",
-				logging.KeySource, "playstation-store", logging.KeyExternalID, e.ExternalID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+				logging.KeySource, playStationStoreSlug, logging.KeyExternalID, e.ExternalID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
 		case concept == "":
-			slog.InfoContext(ctx, "psn: the title has no concept; it gets no Store ID this sync",
-				logging.KeySource, "playstation-store", logging.KeyExternalID, e.ExternalID)
+			slog.WarnContext(ctx, "psn: the title has no concept; it gets no Store ID this sync",
+				logging.KeySource, playStationStoreSlug, logging.KeyExternalID, e.ExternalID, logging.Cat(logging.CategoryExternalAPI))
 		default:
 			e.IGDBStoreID, e.StoreLink = concept, concept
 		}

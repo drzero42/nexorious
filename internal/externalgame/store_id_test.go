@@ -89,17 +89,19 @@ func TestRecordStoreIDLookup_Loose(t *testing.T) {
 	episodeTitle := psn("CUSA5", "Life Is Strange - Episode 1", "C2b")
 	differs := psn("CUSA6", "Mafia III", "C4")
 	several := psn("CUSA7", "Portal", "C5")
+	orphanEpisode := psn("CUSA8", "Tales Episode 1", "C6")
 
 	lis := func(id int32) StoreIDGame {
 		return StoreIDGame{IGDBID: id, Title: "Life Is Strange - Episode", GameType: enum.EpisodeGameType, ParentID: 7000, ParentTitle: "Life Is Strange"}
 	}
-	err := RecordStoreIDLookup(ctx, testDB, userID, "playstation-store", []string{"C1", "C2", "C3", "C2b", "C4", "C5"}, map[string][]StoreIDGame{
+	err := RecordStoreIDLookup(ctx, testDB, userID, "playstation-store", []string{"C1", "C2", "C3", "C2b", "C4", "C5", "C6"}, map[string][]StoreIDGame{
 		"C1":  {{IGDBID: 100, Title: "Ghost of Tsushima"}},
 		"C2":  {lis(7001)},
 		"C3":  {lis(7001), lis(7002)},
 		"C2b": {{IGDBID: 7001, Title: "Life Is Strange - Episode 1", GameType: enum.EpisodeGameType, ParentID: 7000, ParentTitle: "Life Is Strange"}},
 		"C4":  {{IGDBID: 8000, Title: "Mafia: Trilogy"}},
 		"C5":  {{IGDBID: 71, Title: "Portal"}, {IGDBID: 9000, Title: "Portal: Still Alive"}},
+		"C6":  {{IGDBID: 7100, Title: "Tales Episode 1", GameType: enum.EpisodeGameType}},
 	}, true)
 	if err != nil {
 		t.Fatalf("RecordStoreIDLookup: %v", err)
@@ -118,6 +120,7 @@ func TestRecordStoreIDLookup_Loose(t *testing.T) {
 		"episode, the episode's title": {episodeTitle, models.StoreIDNone, 0, ""},
 		"different title":              {differs, models.StoreIDNone, 0, ""},
 		"several":                      {several, models.StoreIDSeveral, 0, ""},
+		"episode without a season":     {orphanEpisode, models.StoreIDNone, 0, ""},
 	} {
 		g := loadGame(t, tc.id)
 		if storeIDResult(g) != tc.result {

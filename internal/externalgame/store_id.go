@@ -101,11 +101,15 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 }
 
 // seasonsOf returns games with each Episode replaced by its parent game,
-// distinct by IGDB id: two Episodes of one season name one game.
+// distinct by IGDB id: two Episodes of one season name one game. An Episode
+// without a parent is left out, so a game is never matched to an Episode.
 func seasonsOf(games []StoreIDGame) []StoreIDGame {
 	out := make([]StoreIDGame, 0, len(games))
 	for _, g := range games {
-		if g.GameType == enum.EpisodeGameType && g.ParentID != 0 {
+		if g.GameType == enum.EpisodeGameType {
+			if g.ParentID == 0 {
+				continue
+			}
 			g = StoreIDGame{IGDBID: g.ParentID, Title: g.ParentTitle}
 		}
 		if !slices.ContainsFunc(out, func(o StoreIDGame) bool { return o.IGDBID == g.IGDBID }) {
