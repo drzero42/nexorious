@@ -123,16 +123,24 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 // storeNames returns the names a store gives a copy: its library name, the
 // game's title, and the title name and product name a PlayStation Store sync
 // stored in its source metadata (#2131), when it has them.
+//
+// The product name is left out when the title name has every word of it and
+// more: the title is then an extra of that product, not the product itself.
+// "WipEout Omega Collection Digital art book", granted by "WipEout Omega
+// Collection", is not that game.
 func storeNames(title string, sourceMetadata json.RawMessage) []string {
 	names := []string{title}
 	var meta map[string]string
 	if len(sourceMetadata) == 0 || json.Unmarshal(sourceMetadata, &meta) != nil {
 		return names
 	}
-	for _, key := range []string{storefrontadapter.MetaTitleName, storefrontadapter.MetaProductName} {
-		if meta[key] != "" {
-			names = append(names, meta[key])
-		}
+	titleName, productName := meta[storefrontadapter.MetaTitleName], meta[storefrontadapter.MetaProductName]
+	if titleName != "" {
+		names = append(names, titleName)
+	}
+	extraOfProduct := noExtraWord(productName, titleName) && !noExtraWord(titleName, productName)
+	if productName != "" && !extraOfProduct {
+		names = append(names, productName)
 	}
 	return names
 }

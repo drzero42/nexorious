@@ -694,6 +694,52 @@ func TestGetLibrary_TitleAndProductNames(t *testing.T) {
 	}
 }
 
+// The PS4 and PS5 game entitlements are read apart: when the PS4 read fails,
+// a PS5 title the store says is not a game is still left out (#2100).
+func TestGetLibrary_PS4EntitlementsFailureKeepsThePS5Answer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/gamelist"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"titles": []any{}, "totalItemCount": 0})
+		case strings.HasPrefix(r.URL.Path, "/api/graphql"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"purchasedTitlesRetrieve": map[string]any{"games": []map[string]any{
+					{"titleId": "PPSA00001_00", "entitlementId": "E1", "name": "DIGITAL CONTENT VIEWER", "platform": "PS5", "membership": "NONE"},
+					{"titleId": "PPSA00002_00", "entitlementId": "E2", "name": "Baldur's Gate 3", "platform": "PS5", "membership": "NONE"},
+				}}},
+			})
+		case strings.HasPrefix(r.URL.Path, "/api/entitlement") && r.URL.Query().Get("gameMetaPackageType") == "PSGD":
+			_, _ = w.Write([]byte(`{"totalResults":2,"entitlements":[
+				{"id":"E1","activeFlag":true,"isGame":false,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00001_00"}},
+				{"id":"E2","activeFlag":true,"isGame":true,"gameMeta":{"packageType":"PSGD"},"titleMeta":{"titleId":"PPSA00002_00","name":"Baldur's Gate 3"},"productMeta":{"name":"Baldur's Gate 3"}}]}`))
+		default:
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetHTTPClient(srv.Client())
+	c.SetGamelistURL(srv.URL)
+	c.SetGraphQLURL(srv.URL)
+	c.SetAuthFn(func(_ context.Context, _ string) (string, error) { return "test-token", nil })
+	c.SetLimiter(rate.NewLimiter(rate.Inf, 1))
+
+	got := map[string]string{} // ExternalID → title name
+	err := c.GetLibrary(context.Background(), "fake-npsso", 10, func(batch []storefrontadapter.ExternalGameEntry) error {
+		for _, e := range batch {
+			got[e.ExternalID] = e.SourceMetadata[storefrontadapter.MetaTitleName]
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GetLibrary: %v", err)
+	}
+	if want := map[string]string{"PPSA00002_00": "Baldur's Gate 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("library (ExternalID → title name) = %v, want %v", got, want)
+	}
+}
+
 // TestGetLibrary_EntitlementsFailureKeepsEveryTitle: the isGame lookup is
 // best effort; when it fails, no title is left out.
 func TestGetLibrary_EntitlementsFailureKeepsEveryTitle(t *testing.T) {

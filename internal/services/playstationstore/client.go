@@ -453,16 +453,16 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	// ── What the game entitlements say of the titles ─────────────────────
 	// A title the store says is not a game is left out (#2100), and each
 	// other one gets the store's other names for the copy (#2131). Best
-	// effort: without the answer no title is left out, so a content viewer
-	// stays Unmatched as before, and no title gets the names.
+	// effort, a platform at a time: without a platform's answer none of its
+	// titles is left out, so a content viewer stays Unmatched as before, and
+	// none of them gets the names.
 	games, err := c.fetchGameEntitlements(ctx, accessToken)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		slog.WarnContext(ctx, "psn: reading the game entitlements failed; leaving no title out and sending no title or product names",
+		slog.WarnContext(ctx, "psn: reading the game entitlements failed; that platform's titles are all kept and get no title or product names",
 			logging.KeySource, psnSource, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
-		games = &gameEntitlements{}
 	}
 	for id := range games.notGames {
 		delete(purchased, id)

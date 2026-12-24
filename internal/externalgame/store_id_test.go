@@ -165,7 +165,9 @@ func TestRecordStoreIDLookup_Loose(t *testing.T) {
 
 // A PlayStation Store copy has three names (#2131): the library name, the
 // title name and the name of the product that granted it. The one game a
-// concept names counts when any of them equals its title. Otherwise it counts
+// concept names counts when any of them equals its title; the product name
+// is left out when the title name has every word of it and more, an extra of
+// that product. Otherwise it counts
 // only when IGDB lists it as an original, with no version parent and no
 // parent game, and a close name has no word its title lacks: the same game
 // spelt differently, never another edition. The names are real ones from a
@@ -223,6 +225,8 @@ func TestRecordStoreIDLookup_LooseNames(t *testing.T) {
 		StoreIDGame{IGDBID: 10, Title: "Invisible, Inc."}, false)
 	add("an extra of the game", "The Art of Horizon Zero Dawn™", "Horizon Zero Dawn™ Digital Art Book", "Horizon Zero Dawn™ Complete Edition",
 		StoreIDGame{IGDBID: 11, Title: "Horizon Zero Dawn"}, false)
+	add("an extra the product granted: the title name has the product name and more", "WipEout™ digital art book", "WipEout™ Omega Collection Digital art book", "WipEout™ Omega Collection",
+		StoreIDGame{IGDBID: 13, Title: "WipEout: Omega Collection", GameType: 3}, false)
 	add("no other names stored, an edition only IGDB names", "Shadow of the Tomb Raider", "", "",
 		StoreIDGame{IGDBID: 12, Title: "Shadow of the Tomb Raider: Definitive Edition", GameType: 3, VersionParentID: 1200}, false)
 

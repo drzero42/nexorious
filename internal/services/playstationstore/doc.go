@@ -6,7 +6,7 @@
 // to titles already owned. The list has no type field, so two rules tell
 // games from the extras and media apps in it (#2100): a PS5 title whose game
 // entitlements all say isGame false is left out (best effort: when the
-// entitlements cannot be read, none is), and a title whose name says it is
+// PS5 entitlements cannot be read, none is), and a title whose name says it is
 // not a game is handed on marked NotAGame, for the sync to skip when IGDB has
 // no match. The same read of the game entitlements, on PS4 and PS5, gives
 // each title the store's other names for the copy (#2131): the title name and
