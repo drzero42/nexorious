@@ -54,7 +54,8 @@ Compared with Epic, this is worse in four ways:
 - How long the renewal keeps working is unknown. Nobody documents how long the
   single-sign-on cookie lives.
 - The endpoints are undocumented.
-- `games-and-subs` lists *game accounts*, not purchases. One project measured it
+- `games-and-subs` is built around *game accounts*, not purchases. A bought game with no
+  game account yet does appear (question 2 below), but one project measured it
   under-reporting badly: 5 entries for an account whose client showed 22 playable titles.
 
 Open questions after the desk research, and where they stand after testing:
@@ -62,8 +63,13 @@ Open questions after the desk research, and where they stand after testing:
 1. **How long the cookie session survives** with renewal, and whether it survives a
    server restart or IP change. *Renewal, a restart (a saved cookie jar) and an IP change
    all work **[tested]**; the lifetime is still being measured.*
-2. **Whether a game bought but never launched appears** in `games-and-subs`. *Still open:
-   the test account has no games yet.*
+2. **Whether a game bought but never launched appears** in `games-and-subs`. *Yes, reported
+   by a user in [#1687](https://github.com/drzero42/nexorious/issues/1687) on 2026-12-24: their
+   only game, The Outer Worlds 2 (`titleId` 4280907), bought and never installed, is listed
+   with `gameAccountStatus`, `gameAccountName`, `gameAccountRegion` and
+   `lastPlayedDateMillis` all `null`; `classic-games` is empty. It is not a Blizzard game, so
+   a static `titleId` catalog built from Blizzard's own titles would not map it. Whether the
+   list is complete for a larger library is still open.*
 3. **Whether `streaming.titles` (Blizzard's official "playable titles" API) can be requested
    by an ordinary developer client.** *No: Blizzard silently drops the scope **[tested]**.*
 4. **Whether the "game ticket" (`ST=`) login can feed a sync.** That login lands on
@@ -209,8 +215,9 @@ the login page quickly, so this is fiddly: DevTools' "Persist Logs"/"Preserve lo
 
   Milestones after that: a day, a week, a month (whether the one-year cookie expiry means
   anything).
-- **Data quality**: whether `games-and-subs` lists a game that was added or bought but never
-  launched, and how it compares with what the desktop client shows.
+- **Data quality**: how `games-and-subs` compares with what the desktop client shows for a
+  library of more than one game (the 5-of-22 report). A bought, never-launched game does
+  appear (question 2 in the summary).
 - **Game ticket → site session.** Sign in through the `externalChallenge` login on the
   throwaway account and copy the `ST` from the `localhost:0` URL. Have the probe call
   `oauth.battle.net/authorize` for the `account-settings` client with that `ST` and no other
