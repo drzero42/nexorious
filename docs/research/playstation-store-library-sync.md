@@ -1,9 +1,10 @@
 # PlayStation Store library sync: research
 
-What the Sony APIs the PlayStation Store sync uses return, one section per API:
-[Purchased titles](#purchased-titles) for the library and [Add-ons](#add-ons) for its
-Owned extras. [Games, extras and apps](#games-extras-and-apps) covers telling the games in
-the library from the extras and media apps listed with them.
+What the Sony APIs the PlayStation Store sync uses return. [Identifiers](#identifiers)
+defines the IDs and names Sony gives a game and how they relate; read it first. Then one
+section per API: [Purchased titles](#purchased-titles) for the library and
+[Add-ons](#add-ons) for its Owned extras. [Games, extras and apps](#games-extras-and-apps)
+covers telling the games in the library from the extras and media apps listed with them.
 
 Markers used below:
 
@@ -11,6 +12,145 @@ Markers used below:
 - **[code]**: verified by reading the source at the linked commit or file.
 - **[reported]**: stated by another project, not checked here.
 - **[inferred]**: my conclusion, not stated in any source.
+
+## Identifiers
+
+Sony gives a game four kinds of ID and four names. Checked 2026-12-24 for
+[#2131](https://github.com/drzero42/nexorious/issues/2131) against the same account: its 552
+purchased titles joined by `entitlementId` to its 1,762 entitlements, read with
+`fields=titleMeta,gameMeta,conceptMeta,rewardMeta,skuMeta,productMeta,entitlementAttributes`.
+All 552 joined **[tested]**.
+
+### The IDs
+
+| ID | Example | What it names |
+|---|---|---|
+| Title ID | `PPSA03208_00` | One build of a game: the application a console installs, for one platform |
+| Product ID | `EP9000-PPSA05031_00-GHOSTDCPS5PSPLUS` | One thing the store sells or grants: an edition, a bundle, a PS Plus version, an add-on |
+| Entitlement ID | `EP9000-CUSA32709_00-GHOSTSHIP0000000` | One licence the account holds, for one title or add-on |
+| Concept ID | `235227` | The store's group of everything that belongs to one game |
+
+- **Title ID:** `CUSA` on every PS4 title (397) and `PPSA` on every PS5 title (155)
+  **[tested]**. The purchased list is a list of titles: 552 entries, 550 title IDs. It is the
+  sync's External ID. A title is a build, not a purchase: the store's page of the product
+  *Ghost of Tsushima: Legends* (`EP9000-PPSA03208_00-GHOSTSHIP0000000`) lists
+  *Director's Cut* (`…-GHOSTDIRECTORPS5`) under the same title ID, so both products install
+  `PPSA03208_00` **[tested]**. The PS Plus version of a game can be a title of its own
+  (`PPSA05031_00`, next to the sold `PPSA03208_00`) **[tested]**. One game's title IDs differ
+  by region: the US store sells the same PS5 game as `PPSA02225` **[tested]**.
+- **Product ID:** a region and publisher (`EP` Europe on 540 of the 552, `UP` US on 7, `JP`
+  Japan on 4, `IP` on 1 **[tested]**, then four digits),
+  a title ID, and a label of 16 characters. The title ID in it is the product's own, not
+  always the title it grants. Every product ID has a public page,
+  `store.playstation.com/<locale>/product/<product ID>`, whose title was the product's name
+  on the three checked **[tested]**. A SKU ID is a product ID with a suffix (`-E001` to
+  `-E008`, one `-E00D`) **[tested]**; nothing uses it.
+- **Entitlement ID:** has the shape of a product ID. On a game entitlement its title ID was
+  the title it unlocks on all 552 **[tested]**. The entitlement's `productId` is the product
+  that granted it, and equals the purchased list's `productId` on all 552 **[tested]**:
+  - 328 titles: the product ID is the entitlement ID. The product is the game itself.
+  - 112 titles: another label under the same title ID. 94 of them came with PS Plus
+    (*Ghost of Tsushima DIRECTOR'S CUT (PlayStation Plus)*); the rest are editions and
+    bundles (*The Yakuza Remastered Collection* for YAKUZA 3, *FINAL FANTASY XVI COMPLETE
+    EDITION*, *DREDGE - Digital Deluxe Edition*) **[tested]**.
+  - 112 titles: a product of another title ID. 96 are the PS4 copy that came with a PS5
+    product. The other 16: 5 extras (art books, a soundtrack, DIGITAL CONTENT VIEWER), 7
+    PS4 games whose product is a PS3 or Vita one (`NPEJ…`, `PCSB…`), 2 PS5 games whose
+    product is a PS4 one, and 2 games that came in a collection **[tested]**.
+- **Concept ID:** in the entitlement, `conceptMeta.conceptId`. The purchased list's own
+  `conceptId` is null. Every PS4 and PS5 game entitlement had one, and it equalled the
+  concept the catalog API (`/api/catalog/v2/titles/<title ID>/concepts`) answers for the
+  title on all 551 entries the sync stored **[tested]**. Of the other entitlements, every
+  PS4 and PS5 add-on, PS4 theme and consumable had one, and 79 of the 81 tracking records;
+  730 of the 870 PS3, PSP and Vita entitlements had none **[tested]**. The number is the same in every region: the en-us and
+  en-gb store pages of one concept show the same game **[tested]**. It is the Store ID
+  IGDB keeps store records of.
+
+The 550 titles belong to 444 concepts **[tested]**: 289 concepts hold one PS4 title, 50 one
+PS5 title, 98 a PS4 and a PS5 title, and 7 something else. Those 7 hold a game listed
+twice under one title ID (Borderlands 4, FINAL FANTASY VII REBIRTH), a game with its art
+book or soundtrack (Horizon Zero Dawn, Detroit: Become Human, WipEout), two PS4 titles and
+a PS5 title of one game (Sackboy), and Ghost of Tsushima's three titles. So a concept does
+not say which platform, which edition or even whether a title is the game.
+
+### The names
+
+Each title comes with four names:
+
+| Name | Field | What it names |
+|---|---|---|
+| Library name | the purchased list's `name`, and the entitlement's `gameMeta.name` (equal on all 552 **[tested]**) | The build, as its package names itself. Often the game's short name |
+| Title name | `titleMeta.name` | The build, as the catalogue names the title ID |
+| Product name | `productMeta.name` | The product that granted the copy: the edition, bundle or PS Plus version |
+| Concept name | `conceptMeta.name` | The concept |
+
+`productMeta.name` is the name of the granting product (the entitlement's `productId`), not
+of the entitlement: YAKUZA 3's is *The Yakuza Remastered Collection* **[tested]**.
+
+| Title ID | Library name | Title name | Product name | The concept's game on IGDB |
+|---|---|---|---|---|
+| `PPSA05031_00` (PS Plus) | Ghost of Tsushima | Ghost of Tsushima DIRECTOR'S CUT | Ghost of Tsushima DIRECTOR’S CUT (PlayStation Plus) | Ghost of Tsushima: Director's Cut |
+| `PPSA03208_00` (bought) | Ghost of Tsushima | Ghost of Tsushima DIRECTOR’S CUT | Ghost of Tsushima: Legends | Ghost of Tsushima: Director's Cut |
+| `PPSA01951_00` | Control Ultimate Edition | Control: Ultimate Edition | CONTROL Ultimate Edition | Control: Ultimate Edition |
+| `CUSA11454_00` | Control | Control | CONTROL Ultimate Edition | Control: Ultimate Edition |
+| `CUSA15360_00` | YAKUZA 3 | Yakuza 3 Remastered | The Yakuza Remastered Collection | Yakuza 3 Remastered |
+| `CUSA00690_00` | Gauntlet™ | Gauntlet: Slayer Edition | Gauntlet: Slayer Edition | Gauntlet: Slayer Edition |
+| `PPSA01735_00` | Planet Coaster | Planet Coaster: Console Edition | Planet Coaster: Console Edition | Planet Coaster: Console Edition |
+| `CUSA05716_00` | Rise of the Tomb Raider | RISE OF THE TOMB RAIDER | Rise of the Tomb Raider: 20 Year Celebration | Rise of the Tomb Raider: 20 Year Celebration |
+| `CUSA07708_00` | Monster Hunter World: Iceborne | MONSTER HUNTER WORLD | MONSTER HUNTER: WORLD™ | Monster Hunter: World |
+| `CUSA10211_00` | Horizon Zero Dawn™: Complete Edition | Horizon Zero Dawn™ Complete Edition | Horizon Zero Dawn™ Complete Edition | Horizon Zero Dawn |
+| `PPSA08668_00` | FINAL FANTASY VII REBIRTH | FINAL FANTASY VII REBIRTH | FINAL FANTASY VII REBIRTH Digital Deluxe Edition | Final Fantasy VII Rebirth |
+| `CUSA11593_00` | Farming Simulator 19 | Farming Simulator 19 | Farming Simulator 19 | Farming Simulator 19: Premium Edition |
+| `CUSA10872_00` | Shadow of the Tomb Raider | SHADOW OF THE TOMB RAIDER | Shadow of the Tomb Raider | Shadow of the Tomb Raider: Definitive Edition |
+| `CUSA01222_00` | STREET FIGHTER V | STREET FIGHTER 5 | Street Fighter V | Street Fighter V: Champion Edition |
+| `CUSA00404_00` | Mercenary Kings | MERCENARY KINGS | Mercenary Kings | Mercenary Kings: Reloaded Edition |
+| `PPSA02154_00`, `CUSA12779_00` | Little Nightmares II | Little Nightmares II | Little Nightmares II PS4 & PS5 | Little Nightmares II: Enhanced Edition |
+| `PPSA02177_00`, `CUSA20464_00` | Tony Hawk's™ Pro Skater™ 1 + 2 | Tony Hawk's™ Pro Skater™ 1 + 2 | Tony Hawk's™ Pro Skater™ 1 + 2 - Cross-Gen Deluxe Bundle | Tony Hawk's Pro Skater 1+2 |
+
+All **[tested]**. What they show:
+
+- **The library name can leave out what the build is.** The title name of YAKUZA 3 says
+  Remastered, of Gauntlet™ Slayer Edition, of Planet Coaster Console Edition, of Ghost of
+  Tsushima Director's Cut.
+- **The library name can say more than the build's game.** *Monster Hunter World: Iceborne*
+  is the base game's title; its title and product names are the base game's. An update
+  renamed the build **[inferred]**.
+- **The product name is the only one that names the edition bought when the build is
+  shared.** The PS4 *Control* is the base game's title, granted by *CONTROL Ultimate
+  Edition*; *Rise of the Tomb Raider* was sold as *20 Year Celebration*.
+- **The product name carries words that are not the game's.** *PS4 & PS5*,
+  *(PlayStation Plus)*, *Cross-Gen Deluxe Bundle*, *Season Pass* (the Telltale seasons), and
+  the name of a collection the game is one part of.
+- **A copy can be less than its build.** The bought PS5 Ghost of Tsushima is the standalone
+  *Legends* multiplayer mode: the Director's Cut build with a Legends licence
+  **[inferred]** from the product's name and its store page.
+- **IGDB pins a concept to one game, and it can be an edition no name carries.** Premium,
+  Definitive, Champion, Reloaded and Enhanced Edition above. It can also be the base game
+  when every name carries an edition (Horizon Zero Dawn, FINAL FANTASY VII REBIRTH).
+
+How often each name is the concept's game's title, for the 527 titles whose concept IGDB
+pins to one game (compared after the title search's normalising, `matching.NormalizeTitle`)
+**[tested]**:
+
+| Name | Titles where it equals the game's title |
+|---|---|
+| Library name | 479 |
+| Title name | 450 |
+| Product name | 367 |
+| At least one of the three | 502 |
+| None | 25 |
+
+The 25 are: a numeral or spelling written another way (*Alan Wake 2* and *Alan Wake II*,
+*Sonic Colours* and *Sonic Colors*, *1 + 2* and *1+2*), 10 titles; a subtitle only IGDB has
+(*Galak-Z: The Dimensional*, *Batman: The Telltale Series*), 2; an edition only IGDB names
+(the five above, Little Nightmares II twice), 6; an edition or extra only Sony names
+(Horizon Zero Dawn's Complete Edition and art book, Detroit's art book and soundtrack,
+*Invisible, Inc. Console Edition*), 5 (IGDB keeps a *Horizon Zero Dawn: Complete Edition*
+of its own; none was looked for of Invisible, Inc.); and *BioShock Legacy Collection* and
+the bought Ghost of Tsushima.
+The title search's fuzzy score cannot tell these apart: the library name against a game
+with a subtitle or an edition added scores 0.88 whichever it is (*Galak-Z: The Dimensional*
+and *Farming Simulator 19: Premium Edition* alike) **[tested]**.
 
 ## Purchased titles
 
