@@ -36,6 +36,7 @@ import {
   useRetryExternalGame,
 } from '@/hooks/use-sync';
 import { isOrphanActionRequired } from '@/api/sync';
+import { OrphanDialog } from './orphan-dialog';
 import { useEditionLabel } from '@/hooks/use-edition-label';
 import { useStorefront } from '@/hooks';
 import { StoreSearchLink } from '@/components/storefront-link';
@@ -78,14 +79,21 @@ function hasSeveralEditions(game: ExternalGame) {
 }
 
 /**
- * OrphanQuestion names the games in the keep-or-remove question of a Rematch:
- * the library game of the current match is left with no copies, and the
- * chosen game is added either way.
+ * OrphanQuestion asks keep or remove for a Rematch: the library game of the
+ * current match is left with no copies, and the chosen game is added either
+ * way.
  */
-function OrphanQuestion({ req }: { req: MatchRequest }) {
+function OrphanQuestion({
+  req,
+  onChoose,
+  onCancel,
+}: {
+  req: MatchRequest;
+  onChoose: (action: 'keep' | 'remove') => void;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation('sync');
   const editionLabel = useEditionLabel();
-  const current = req.game.igdb_title ?? t('externalGames.orphan.currentFallback');
   const subject = req.edition
     ? t('externalGames.orphan.subjectWithEdition', {
         title: req.game.title,
@@ -93,19 +101,13 @@ function OrphanQuestion({ req }: { req: MatchRequest }) {
       })
     : req.game.title;
   return (
-    <AlertDialogHeader>
-      <AlertDialogTitle>
-        {req.game.igdb_title
-          ? t('externalGames.orphan.title', { game: req.game.igdb_title })
-          : t('externalGames.orphan.titleFallback')}
-      </AlertDialogTitle>
-      <AlertDialogDescription>
-        {t('externalGames.orphan.description', { subject, newTitle: req.newTitle, current })}
-        <span className="mt-2 block">
-          {t('externalGames.orphan.addedEitherWay', { newTitle: req.newTitle })}
-        </span>
-      </AlertDialogDescription>
-    </AlertDialogHeader>
+    <OrphanDialog
+      current={req.game.igdb_title}
+      subject={subject}
+      newTitle={req.newTitle}
+      onChoose={onChoose}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -674,39 +676,14 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
       )}
 
       {pendingMatch && (
-        <AlertDialog
-          open
-          onOpenChange={(o) => {
-            if (!o) setPendingMatch(null);
+        <OrphanQuestion
+          req={pendingMatch}
+          onChoose={(action) => {
+            sendMatch(pendingMatch, action);
+            setPendingMatch(null);
           }}
-        >
-          <AlertDialogContent>
-            <OrphanQuestion req={pendingMatch} />
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setPendingMatch(null)}>
-                {t('cancel', { ns: 'common' })}
-              </AlertDialogCancel>
-              <AlertDialogAction
-                variant="outline"
-                onClick={() => {
-                  sendMatch(pendingMatch, 'keep');
-                  setPendingMatch(null);
-                }}
-              >
-                {t('externalGames.orphan.keep')}
-              </AlertDialogAction>
-              <AlertDialogAction
-                variant="destructive-solid"
-                onClick={() => {
-                  sendMatch(pendingMatch, 'remove');
-                  setPendingMatch(null);
-                }}
-              >
-                {t('externalGames.orphan.remove')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          onCancel={() => setPendingMatch(null)}
+        />
       )}
     </>
   );

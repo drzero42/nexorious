@@ -14,10 +14,12 @@ type SmellSummaryItem struct {
 	Description string `json:"description"`
 	Tier        string `json:"tier"`
 	AutoFixable bool   `json:"auto_fixable"`
-	Count       int    `json:"count"`
+	// PerStorefrontEntry: the check flags storefront entries, not games.
+	PerStorefrontEntry bool `json:"per_storefront_entry"`
+	Count              int  `json:"count"`
 }
 
-// FlaggedItem is one flagged game returned by GET /api/library/smells/:checkID.
+// FlaggedItem is one flagged game (or storefront entry) returned by GET /api/library/smells/:checkID.
 type FlaggedItem struct {
 	UserGameID      string  `json:"user_game_id"`
 	GameID          int32   `json:"game_id"`
@@ -25,6 +27,15 @@ type FlaggedItem struct {
 	CoverArtURL     *string `json:"cover_art_url,omitempty"`
 	SuggestedStatus *string `json:"suggested_status,omitempty"`
 	Detail          *string `json:"detail,omitempty"`
+
+	// Set by a Check that flags storefront entries: the entry, its
+	// storefront and title there, and the IGDB game its Store ID names.
+	ExternalGameID *string `json:"external_game_id,omitempty"`
+	Storefront     *string `json:"storefront,omitempty"`
+	StorefrontName *string `json:"storefront_name,omitempty"`
+	ExternalTitle  *string `json:"external_title,omitempty"`
+	StoreIGDBID    *int32  `json:"store_igdb_id,omitempty"`
+	StoreIGDBTitle *string `json:"store_igdb_title,omitempty"`
 }
 
 // FlaggedListResponse is the paginated flagged-items response.
@@ -41,6 +52,15 @@ type IgnoredItem struct {
 	UserGameID string `json:"user_game_id"`
 	Title      string `json:"title"`
 	CreatedAt  string `json:"created_at"`
+
+	// Set by a Check that flags storefront entries: the entry, its
+	// storefront and title there, and the IGDB game its Store ID names.
+	ExternalGameID *string `json:"external_game_id,omitempty"`
+	Storefront     *string `json:"storefront,omitempty"`
+	StorefrontName *string `json:"storefront_name,omitempty"`
+	ExternalTitle  *string `json:"external_title,omitempty"`
+	StoreIGDBID    *int32  `json:"store_igdb_id,omitempty"`
+	StoreIGDBTitle *string `json:"store_igdb_title,omitempty"`
 }
 
 // IgnoredListResponse is the paginated dismissed-items response.

@@ -359,8 +359,8 @@ func TestDetectUnratedAfterFinishing(t *testing.T) {
 }
 
 func TestRegistryComplete(t *testing.T) {
-	if len(Registry()) != 10 {
-		t.Fatalf("expected 10 checks, got %d", len(Registry()))
+	if len(Registry()) != 11 {
+		t.Fatalf("expected 11 checks, got %d", len(Registry()))
 	}
 	seen := map[string]bool{}
 	for _, c := range Registry() {
@@ -376,6 +376,10 @@ func TestRegistryComplete(t *testing.T) {
 		}
 		if c.Detect == nil {
 			t.Errorf("check %q has nil Detect", c.ID)
+		}
+		// Apply takes user game ids, which do not name a storefront entry.
+		if c.PerStorefrontEntry && c.Apply != nil {
+			t.Errorf("check %q flags storefront entries but has an Apply", c.ID)
 		}
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/uptrace/bun"
 
@@ -36,7 +35,10 @@ type smellSummaryItem struct {
 	Description string `json:"description"`
 	Tier        string `json:"tier"`
 	AutoFixable bool   `json:"auto_fixable"`
-	Count       int    `json:"count"`
+	// PerStorefrontEntry: the Check flags storefront entries, its items carry
+	// external_game_id, and its Ignores take external_game_ids.
+	PerStorefrontEntry bool `json:"per_storefront_entry"`
+	Count              int  `json:"count"`
 }
 
 type flaggedListResponse struct {
@@ -49,6 +51,9 @@ type flaggedListResponse struct {
 
 type smellIDsRequest struct {
 	UserGameIDs []string `json:"user_game_ids"`
+	// ExternalGameIDs names storefront entries, for a Check that flags them
+	// (ignore and restore only).
+	ExternalGameIDs []string `json:"external_game_ids"`
 }
 
 func paginateSmells[T any](items []T, page, perPage int) ([]T, int) {
@@ -90,8 +95,9 @@ func (h *LibrarySmellsHandler) HandleSummary(c *echo.Context) error {
 			Title:       check.Title,
 			Description: check.Description,
 			Tier:        string(check.Tier),
-			AutoFixable: check.Apply != nil,
-			Count:       len(items),
+			AutoFixable:        check.Apply != nil,
+			PerStorefrontEntry: check.PerStorefrontEntry,
+			Count:              len(items),
 		})
 	}
 	return c.JSON(http.StatusOK, out)
@@ -151,85 +157,74 @@ func (h *LibrarySmellsHandler) HandleApply(c *echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]int{"applied": applied, "skipped": skipped})
 }
 
-// HandleIgnore: POST /api/library/smells/:checkID/ignore.
+// smellTargets binds an ignore or restore body: user_game_ids, and for a
+// Check that flags storefront entries also external_game_ids, together
+// non-empty and at most maxSmellIDsPerRequest.
+func smellTargets(c *echo.Context) (librarysmells.Targets, error) {
+	var req smellIDsRequest
+	if err := c.Bind(&req); err != nil {
+		return librarysmells.Targets{}, apierror.New(apierror.InvalidBody)
+	}
+	n := len(req.UserGameIDs) + len(req.ExternalGameIDs)
+	if n == 0 {
+		return librarysmells.Targets{}, echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
+	}
+	if n > maxSmellIDsPerRequest {
+		return librarysmells.Targets{}, apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))
+	}
+	return librarysmells.Targets{UserGameIDs: req.UserGameIDs, ExternalGameIDs: req.ExternalGameIDs}, nil
+}
+
+// smellIgnoreError answers an Ignore or Restore error.
+func smellIgnoreError(c *echo.Context, err error, public, op, checkID string) error {
+	if errors.Is(err, librarysmells.ErrNotPerStorefrontEntry) {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	return dbWriteError(c.Request().Context(), public, "library smells: "+op+" failed", err, "check", checkID)
+}
+
+// HandleIgnore: POST /api/library/smells/:checkID/ignore (librarysmells.Ignore).
 func (h *LibrarySmellsHandler) HandleIgnore(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
 	}
-	var req smellIDsRequest
-	if err := c.Bind(&req); err != nil {
-		return apierror.New(apierror.InvalidBody)
+	targets, err := smellTargets(c)
+	if err != nil {
+		return err
 	}
-	if len(req.UserGameIDs) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
-	}
-	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
-		return apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))
-	}
-	ctx := context.WithoutCancel(c.Request().Context())
-	var ignored int
-	for _, ugID := range req.UserGameIDs {
-		// Insert only if the game belongs to the user; idempotent on conflict.
-		res, err := h.db.NewRaw(
-			`INSERT INTO smell_ignores (id, user_id, user_game_id, check_id)
-			 SELECT ?, ?, ug.id, ?
-			 FROM user_games ug WHERE ug.id = ? AND ug.user_id = ?
-			 ON CONFLICT (user_id, user_game_id, check_id) DO NOTHING`,
-			uuid.NewString(), userID, check.ID, ugID, userID,
-		).Exec(ctx)
-		if err != nil {
-			return dbWriteError(c.Request().Context(), "ignore failed", "library smells: ignore failed", err, "check", check.ID)
-		}
-		if n, _ := res.RowsAffected(); n > 0 { //nolint:errcheck // RowsAffected advisory; count only
-			ignored++
-		}
+	ignored, err := librarysmells.Ignore(context.WithoutCancel(c.Request().Context()), h.db, userID, check, targets)
+	if err != nil {
+		return smellIgnoreError(c, err, "ignore failed", "ignore", check.ID)
 	}
 	return c.JSON(http.StatusOK, map[string]int{"ignored": ignored})
 }
 
-// HandleRestore: DELETE /api/library/smells/:checkID/ignore.
+// HandleRestore: DELETE /api/library/smells/:checkID/ignore (librarysmells.Restore).
 func (h *LibrarySmellsHandler) HandleRestore(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	check, ok := librarysmells.Lookup(c.Param("checkID"))
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
 	}
-	var req smellIDsRequest
-	if err := c.Bind(&req); err != nil {
-		return apierror.New(apierror.InvalidBody)
-	}
-	if len(req.UserGameIDs) == 0 {
-		return echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
-	}
-	if len(req.UserGameIDs) > maxSmellIDsPerRequest {
-		return apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))
-	}
-	res, err := h.db.NewRaw(
-		`DELETE FROM smell_ignores
-		 WHERE user_id = ? AND check_id = ? AND user_game_id IN (?)`,
-		userID, check.ID, bun.List(req.UserGameIDs),
-	).Exec(context.WithoutCancel(c.Request().Context()))
+	targets, err := smellTargets(c)
 	if err != nil {
-		return dbWriteError(c.Request().Context(), "restore failed", "library smells: restore failed", err, "check", check.ID)
+		return err
 	}
-	n, _ := res.RowsAffected() //nolint:errcheck // RowsAffected advisory; count only
-	return c.JSON(http.StatusOK, map[string]int{"restored": int(n)})
-}
-
-type smellIgnoredItem struct {
-	UserGameID string `bun:"user_game_id" json:"user_game_id"`
-	Title      string `bun:"title"        json:"title"`
-	CreatedAt  string `bun:"created_at"   json:"created_at"`
+	restored, err := librarysmells.Restore(context.WithoutCancel(c.Request().Context()), h.db, userID, check, targets)
+	if err != nil {
+		return smellIgnoreError(c, err, "restore failed", "restore", check.ID)
+	}
+	return c.JSON(http.StatusOK, map[string]int{"restored": restored})
 }
 
 type ignoredListResponse struct {
-	Items   []smellIgnoredItem `json:"items"`
-	Total   int                `json:"total"`
-	Page    int                `json:"page"`
-	PerPage int                `json:"per_page"`
-	Pages   int                `json:"pages"`
+	Items   []librarysmells.IgnoredItem `json:"items"`
+	Total   int                         `json:"total"`
+	Page    int                         `json:"page"`
+	PerPage int                         `json:"per_page"`
+	Pages   int                         `json:"pages"`
 }
 
 // HandleListIgnored: GET /api/library/smells/:checkID/ignored.
@@ -239,22 +234,10 @@ func (h *LibrarySmellsHandler) HandleListIgnored(c *echo.Context) error {
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "unknown check")
 	}
-	var items []smellIgnoredItem
-	err := h.db.NewRaw(
-		`SELECT si.user_game_id, g.title, si.created_at::text AS created_at
-		 FROM smell_ignores si
-		 JOIN user_games ug ON ug.id = si.user_game_id
-		 JOIN games g ON g.id = ug.game_id
-		 WHERE si.user_id = ? AND si.check_id = ?
-		 ORDER BY si.created_at DESC, si.user_game_id`,
-		userID, check.ID,
-	).Scan(c.Request().Context(), &items)
+	items, err := librarysmells.ListIgnored(c.Request().Context(), h.db, userID, check)
 	if err != nil {
 		logDBError(c.Request().Context(), "library smells: list ignored failed", err, "check", check.ID)
 		return echo.NewHTTPError(http.StatusInternalServerError, "list dismissed failed")
-	}
-	if items == nil {
-		items = []smellIgnoredItem{}
 	}
 	page, perPage := parseSmellPageParams(c)
 	pageItems, total := paginateSmells(items, page, perPage)

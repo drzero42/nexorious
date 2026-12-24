@@ -26,8 +26,12 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
     return <p className="text-sm text-muted-foreground">{t('libraryHealth.ignoredList.empty')}</p>;
   }
 
-  const handleRestore = (userGameId: string) => {
-    void restore.mutateAsync({ checkID, userGameIds: [userGameId] }).then(() => {
+  // An Ignore of a storefront entry is restored by its entry, not its game.
+  const handleRestore = (it: IgnoredItem) => {
+    const targets = it.external_game_id
+      ? { externalGameIds: [it.external_game_id] }
+      : { userGameIds: [it.user_game_id] };
+    void restore.mutateAsync({ checkID, ...targets }).then(() => {
       // Restoring the last item on a page past the first would leave an empty
       // page that reads as "No ignored games"; step back instead.
       if (items.length === 1 && page > 1) setPage(page - 1);
@@ -41,13 +45,27 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
       </p>
       <ul className="divide-y rounded-md border">
         {items.map((it: IgnoredItem) => (
-          <li key={it.user_game_id} className="flex items-center justify-between px-3 py-2">
-            <span className="text-sm">{it.title}</span>
+          <li
+            key={it.external_game_id ?? it.user_game_id}
+            className="flex items-center justify-between px-3 py-2"
+          >
+            <span className="text-sm">
+              {it.title}
+              {it.external_game_id && (
+                <span className="block text-muted-foreground">
+                  {t('libraryHealth.storeMatch.storeSays', {
+                    storefront: it.storefront_name ?? it.storefront ?? '',
+                    entry: it.external_title ?? '',
+                    game: it.store_igdb_title ?? '',
+                  })}
+                </span>
+              )}
+            </span>
             <Button
               size="sm"
               variant="outline"
               disabled={restore.isPending}
-              onClick={() => handleRestore(it.user_game_id)}
+              onClick={() => handleRestore(it)}
             >
               {t('libraryHealth.ignoredList.restore')}
             </Button>

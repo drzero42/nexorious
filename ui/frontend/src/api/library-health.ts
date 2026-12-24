@@ -15,10 +15,24 @@ export interface SmellSummaryItem {
   description: string;
   tier: CheckTier;
   auto_fixable: boolean;
+  // Set for a Check that flags storefront entries rather than games: its
+  // items carry external_game_id, and an Ignore covers one entry.
+  per_storefront_entry?: boolean;
   count: number;
 }
 
-export interface FlaggedItem {
+// The storefront entry a Check that flags entries names, and the game its
+// store's ID names. Other Checks leave these out.
+interface StorefrontEntryFields {
+  external_game_id?: string;
+  storefront?: string;
+  storefront_name?: string;
+  external_title?: string;
+  store_igdb_id?: number;
+  store_igdb_title?: string;
+}
+
+export interface FlaggedItem extends StorefrontEntryFields {
   user_game_id: string;
   game_id: number;
   title: string;
@@ -35,7 +49,7 @@ export interface FlaggedListResponse {
   pages: number;
 }
 
-export interface IgnoredItem {
+export interface IgnoredItem extends StorefrontEntryFields {
   user_game_id: string;
   title: string;
   created_at: string;
@@ -112,17 +126,31 @@ export async function applyAllSmell(checkID: string): Promise<ApplyResult> {
   return applySmell(checkID, ids);
 }
 
-export function ignoreSmell(checkID: string, userGameIds: string[]): Promise<{ ignored: number }> {
-  return api.post<{ ignored: number }>(`${BASE}/${checkID}/ignore`, {
-    user_game_ids: userGameIds,
-  });
+/**
+ * What an Ignore or Restore acts on: games, or for a Check that flags
+ * storefront entries, entries (External game ids).
+ */
+export interface SmellTargets {
+  userGameIds?: string[];
+  externalGameIds?: string[];
+}
+
+function targetsBody({ userGameIds, externalGameIds }: SmellTargets) {
+  return {
+    ...(userGameIds?.length ? { user_game_ids: userGameIds } : {}),
+    ...(externalGameIds?.length ? { external_game_ids: externalGameIds } : {}),
+  };
+}
+
+export function ignoreSmell(checkID: string, targets: SmellTargets): Promise<{ ignored: number }> {
+  return api.post<{ ignored: number }>(`${BASE}/${checkID}/ignore`, targetsBody(targets));
 }
 
 export function restoreSmell(
   checkID: string,
-  userGameIds: string[],
+  targets: SmellTargets,
 ): Promise<{ restored: number }> {
   return api.delete<{ restored: number }>(`${BASE}/${checkID}/ignore`, {
-    body: JSON.stringify({ user_game_ids: userGameIds }),
+    body: JSON.stringify(targetsBody(targets)),
   });
 }

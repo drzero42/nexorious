@@ -50,6 +50,45 @@ describe('IgnoredItems', () => {
     );
   });
 
+  it("shows an ignored storefront entry with its store's game and restores the entry", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockResolvedValue({ restored: 1 });
+    const { useIgnoredItems, useRestoreSmell } = vi.mocked(await import('@/hooks'));
+    useIgnoredItems.mockReturnValue({
+      data: {
+        items: [
+          {
+            user_game_id: 'ug-1',
+            title: 'GRID (2019)',
+            created_at: '2026-12-24',
+            external_game_id: 'eg-1',
+            storefront_name: 'Steam',
+            external_title: 'GRID',
+            store_igdb_id: 2,
+            store_igdb_title: 'GRID (2008)',
+          },
+        ],
+        total: 1,
+        page: 1,
+        per_page: 200,
+        pages: 1,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useIgnoredItems>);
+    useRestoreSmell.mockReturnValue(
+      mkMutation({ mutateAsync }) as unknown as ReturnType<typeof useRestoreSmell>,
+    );
+    render(<IgnoredItems checkID="store-disagrees-with-match" />);
+    expect(screen.getByText(/the store says GRID \(2008\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /restore/i }));
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        checkID: 'store-disagrees-with-match',
+        externalGameIds: ['eg-1'],
+      }),
+    );
+  });
+
   it('shows an empty message when there are no ignored games', async () => {
     const { useIgnoredItems } = vi.mocked(await import('@/hooks'));
     useIgnoredItems.mockReturnValue({

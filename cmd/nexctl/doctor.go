@@ -111,8 +111,13 @@ func runDoctorDetail(cmd *cobra.Command, checkID string) error {
 }
 
 // detailOf renders the per-item detail: the status Apply would set (auto-fix
-// checks) or the human-readable detail (e.g. impossible-acquired-date), else "-".
+// checks), the game a storefront entry's store names
+// (store-disagrees-with-match), or the human-readable detail (e.g.
+// impossible-acquired-date), else "-".
 func detailOf(it cliclient.FlaggedItem) string {
+	if it.StoreIGDBTitle != nil && it.StoreIGDBID != nil && it.StorefrontName != nil {
+		return fmt.Sprintf("%s says %s (IGDB %d)", *it.StorefrontName, *it.StoreIGDBTitle, *it.StoreIGDBID)
+	}
 	if it.SuggestedStatus != nil && *it.SuggestedStatus != "" {
 		return "→ " + *it.SuggestedStatus
 	}
