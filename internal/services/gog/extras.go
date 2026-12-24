@@ -225,7 +225,7 @@ func (c *Client) requiredGame(ctx context.Context, dlcID int64) (gameID int64, o
 }
 
 // errNotFound is getJSON's error for a 404.
-var errNotFound = errors.New("not found")
+var errNotFound = errors.New("HTTP 404")
 
 // getJSON decodes a GET's JSON body into out, sending accessToken when it is
 // not empty. A 401 to a request with a token is ErrGOGAuthExpired; one
