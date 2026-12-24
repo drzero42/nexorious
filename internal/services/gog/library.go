@@ -90,6 +90,7 @@ func (c *Client) fetchPage(ctx context.Context, accessToken string, page int) ([
 		platforms := platformSlugs(p.WorksOn.Windows, p.WorksOn.Mac, p.WorksOn.Linux)
 		entries = append(entries, storefrontadapter.ExternalGameEntry{
 			ExternalID:      id,
+			IGDBStoreID:     id,
 			Title:           p.Title,
 			Platforms:       platforms,
 			OwnershipStatus: enum.OwnershipOwned,

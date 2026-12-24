@@ -448,6 +448,7 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 			}
 			entry := storefrontadapter.ExternalGameEntry{
 				ExternalID:      g.productID,
+				IGDBStoreID:     g.productID,
 				Title:           p.title(),
 				Platforms:       platforms.slugs(),
 				OwnershipStatus: g.ownership,

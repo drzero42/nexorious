@@ -274,9 +274,10 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		NintendoEShop:  nintendoeshopsvc.NewClient(),
 	})
 	dispatchSyncWorker := &tasks.DispatchSyncWorker{
-		DB:      db,
-		LC:      lifecycle,
-		Adapter: connections.AdapterFactory(),
+		DB:         db,
+		LC:         lifecycle,
+		Adapter:    connections.AdapterFactory(),
+		IGDBClient: igdbClient,
 	}
 	metaDispatchWorker := &tasks.MetadataRefreshDispatchWorker{
 		DB:         db,

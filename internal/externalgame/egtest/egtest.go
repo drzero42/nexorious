@@ -43,6 +43,8 @@ type Game struct {
 	StoreLink *string
 	// SourceMetadata is NULL when empty.
 	SourceMetadata map[string]string
+	// IGDBStoreID is the ID IGDB keeps for the product; NULL when empty.
+	IGDBStoreID string
 	// CreatedAt is now() when zero. updated_at is always now().
 	CreatedAt time.Time
 
@@ -69,7 +71,10 @@ func Insert(t testing.TB, db bun.IDB, g Game) string {
 	if g.Title == "" {
 		g.Title = "Game"
 	}
-	var resolved, ownership, metadata, created any
+	var resolved, ownership, metadata, created, igdbStoreID any
+	if g.IGDBStoreID != "" {
+		igdbStoreID = g.IGDBStoreID
+	}
 	if g.ResolvedIGDBID != 0 {
 		resolved = g.ResolvedIGDBID
 	}
@@ -89,12 +94,12 @@ func Insert(t testing.TB, db bun.IDB, g Game) string {
 	if _, err := db.NewRaw(`
 		INSERT INTO external_games (id, user_id, storefront, external_id, title,
 			is_skipped, is_available, resolved_igdb_id, ownership_status, store_link, source_metadata, created_at, updated_at,
-			failed_at)
+			failed_at, igdb_store_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?::timestamptz, now()), now(),
-			CASE WHEN ? THEN now() END)`,
+			CASE WHEN ? THEN now() END, ?)`,
 		g.ID, g.UserID, g.Storefront, g.ExternalID, g.Title,
 		g.Skipped, !g.Unavailable, resolved, ownership, g.StoreLink, metadata, created,
-		g.Failed,
+		g.Failed, igdbStoreID,
 	).Exec(context.Background()); err != nil {
 		t.Fatalf("egtest.Insert %q: %v", g.Title, err)
 	}
