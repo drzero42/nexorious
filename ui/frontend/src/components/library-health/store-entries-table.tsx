@@ -15,6 +15,7 @@ import { isOrphanActionRequired, type OrphanAction } from '@/api/sync';
 import { useIgnoreSmell } from '@/hooks';
 import { useMatchExternalGame } from '@/hooks/use-sync';
 import { OrphanDialog } from '@/components/sync/orphan-dialog';
+import { useSmellText } from '@/hooks/use-smell-text';
 
 export interface StoreEntriesTableProps {
   checkID: string;
@@ -41,6 +42,7 @@ export function StoreEntriesTable({
   onChanged,
 }: StoreEntriesTableProps) {
   const { t } = useTranslation(['collections', 'common']);
+  const { titleWithYear, storeSaysText } = useSmellText();
   const match = useMatchExternalGame();
   const ignore = useIgnoreSmell();
   const [pendingOrphan, setPendingOrphan] = useState<FlaggedItem | null>(null);
@@ -101,13 +103,12 @@ export function StoreEntriesTable({
                 >
                   {item.title}
                 </button>
-                <div className="text-sm text-muted-foreground">
-                  {t('libraryHealth.storeMatch.storeSays', {
-                    storefront: item.storefront_name ?? item.storefront ?? '',
-                    entry: item.external_title ?? '',
-                    game: item.store_igdb_title ?? '',
-                  })}
-                </div>
+                {item.matched_year ? (
+                  <span className="ml-1 text-muted-foreground">
+                    {t('libraryHealth.storeMatch.year', { year: item.matched_year })}
+                  </span>
+                ) : null}
+                <div className="text-sm text-muted-foreground">{storeSaysText(item)}</div>
               </TableCell>
               <TableCell className="space-x-2 text-right">
                 <Button size="sm" disabled={disabled} onClick={() => sendMatch(item)}>
@@ -129,12 +130,15 @@ export function StoreEntriesTable({
 
       {pendingOrphan && (
         <OrphanDialog
-          current={pendingOrphan.title}
+          current={titleWithYear(pendingOrphan.title, pendingOrphan.matched_year)}
           subject={t('libraryHealth.storeMatch.subject', {
             entry: pendingOrphan.external_title ?? pendingOrphan.title,
             storefront: pendingOrphan.storefront_name ?? pendingOrphan.storefront ?? '',
           })}
-          newTitle={pendingOrphan.store_igdb_title ?? ''}
+          newTitle={titleWithYear(
+            pendingOrphan.store_igdb_title ?? '',
+            pendingOrphan.store_igdb_year,
+          )}
           onChoose={(action) => {
             sendMatch(pendingOrphan, action);
             setPendingOrphan(null);

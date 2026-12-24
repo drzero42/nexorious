@@ -39,8 +39,10 @@ type StorefrontEntry struct {
 	Storefront     *string `json:"storefront,omitempty"`
 	StorefrontName *string `json:"storefront_name,omitempty"`
 	ExternalTitle  *string `json:"external_title,omitempty"`
+	MatchedYear    *int16  `json:"matched_year,omitempty"`
 	StoreIGDBID    *int32  `json:"store_igdb_id,omitempty"`
 	StoreIGDBTitle *string `json:"store_igdb_title,omitempty"`
+	StoreIGDBYear  *int16  `json:"store_igdb_year,omitempty"`
 }
 
 // FlaggedListResponse is the paginated flagged-items response.

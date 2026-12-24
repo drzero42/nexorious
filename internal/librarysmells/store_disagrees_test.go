@@ -16,7 +16,7 @@ func storeSays(t *testing.T, userID, storefront string, matchedID, storeID int32
 	return egtest.Insert(t, testDB, egtest.Game{
 		UserID: userID, Storefront: storefront, Title: "Store title",
 		ResolvedIGDBID: matchedID, IGDBStoreID: storefront + "-store-id",
-		StoreIDResult: "one", StoreIDIGDBID: storeID, StoreIDIGDBTitle: storeTitle,
+		StoreIDResult: "one", StoreIDIGDBID: storeID, StoreIDIGDBTitle: storeTitle, StoreIDIGDBYear: 2008,
 	})
 }
 
@@ -40,6 +40,9 @@ func TestDetectStoreDisagreesWithMatch(t *testing.T) {
 	truncateAllTables(t)
 	userID := seedUser(t)
 	grid := seedUserGame(t, userID, 1) // matched game, "Game 1"
+	if _, err := testDB.NewRaw(`UPDATE games SET release_date = '2019-10-11' WHERE id = 1`).Exec(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	seedGame(t, 2, "GRID (2008)")
 
 	steam := storeSays(t, userID, "steam", 1, 2, "GRID (2008)")
@@ -75,6 +78,9 @@ func TestDetectStoreDisagreesWithMatch(t *testing.T) {
 		}
 		if it.Storefront == nil || it.StorefrontName == nil || *it.StorefrontName == "" {
 			t.Errorf("entry %s: storefront %v %v, want slug and display name", id, it.Storefront, it.StorefrontName)
+		}
+		if it.MatchedYear == nil || *it.MatchedYear != 2019 || it.StoreIGDBYear == nil || *it.StoreIGDBYear != 2008 {
+			t.Errorf("entry %s: years %v and %v, want the matched game's 2019 and the store's game's 2008", id, it.MatchedYear, it.StoreIGDBYear)
 		}
 		if it.ExternalTitle == nil || *it.ExternalTitle != "Store title" {
 			t.Errorf("entry %s: external title %v, want the store's title", id, it.ExternalTitle)

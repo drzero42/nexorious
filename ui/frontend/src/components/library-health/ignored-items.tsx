@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useIgnoredItems, useRestoreSmell } from '@/hooks';
 import type { IgnoredItem } from '@/api/library-health';
+import { useSmellText } from '@/hooks/use-smell-text';
 
 export interface IgnoredItemsProps {
   checkID: string;
@@ -10,6 +11,7 @@ export interface IgnoredItemsProps {
 
 export function IgnoredItems({ checkID }: IgnoredItemsProps) {
   const { t } = useTranslation(['collections', 'common']);
+  const { titleWithYear, storeSaysText } = useSmellText();
   const [page, setPage] = useState(1);
   const { data, isLoading, isFetching } = useIgnoredItems(checkID, page, true);
   const restore = useRestoreSmell();
@@ -50,15 +52,9 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
             className="flex items-center justify-between px-3 py-2"
           >
             <span className="text-sm">
-              {it.title}
+              {titleWithYear(it.title, it.matched_year)}
               {it.external_game_id && (
-                <span className="block text-muted-foreground">
-                  {t('libraryHealth.storeMatch.storeSays', {
-                    storefront: it.storefront_name ?? it.storefront ?? '',
-                    entry: it.external_title ?? '',
-                    game: it.store_igdb_title ?? '',
-                  })}
-                </span>
+                <span className="block text-muted-foreground">{storeSaysText(it)}</span>
               )}
             </span>
             <Button

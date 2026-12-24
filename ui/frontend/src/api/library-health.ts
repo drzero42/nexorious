@@ -23,13 +23,16 @@ export interface SmellSummaryItem {
 
 // The storefront entry a Check that flags entries names, and the game its
 // store's ID names. Other Checks leave these out.
-interface StorefrontEntryFields {
+export interface StorefrontEntryFields {
   external_game_id?: string;
   storefront?: string;
   storefront_name?: string;
   external_title?: string;
+  // The release year of the game the entry is matched to.
+  matched_year?: number;
   store_igdb_id?: number;
   store_igdb_title?: string;
+  store_igdb_year?: number;
 }
 
 export interface FlaggedItem extends StorefrontEntryFields {

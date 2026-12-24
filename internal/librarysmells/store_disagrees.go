@@ -22,11 +22,12 @@ var storeDisagreesWithMatchCheck = Check{
 	Detect:             detectStoreDisagreesWithMatch,
 }
 
-// entryColumns are a StorefrontEntry's columns, from external_games eg and
-// storefronts sf.
+// entryColumns are a StorefrontEntry's columns, from external_games eg,
+// storefronts sf and the matched game's games row g.
 const entryColumns = `eg.id AS external_game_id, eg.storefront, sf.display_name AS storefront_name,
-	eg.title AS external_title,
-	eg.store_id_igdb_id AS store_igdb_id, eg.store_id_igdb_title AS store_igdb_title`
+	eg.title AS external_title, EXTRACT(YEAR FROM g.release_date)::smallint AS matched_year,
+	eg.store_id_igdb_id AS store_igdb_id, eg.store_id_igdb_title AS store_igdb_title,
+	eg.store_id_igdb_year AS store_igdb_year`
 
 // disagreeingEntries selects the user's matched entries whose stored Store ID
 // lookup names one other game, with the user game of the match. Ignores are

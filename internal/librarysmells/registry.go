@@ -55,14 +55,17 @@ type FlaggedItem struct {
 
 // StorefrontEntry is the storefront entry (External game) an item of a
 // PerStorefrontEntry Check names: its storefront and its title there, and
-// the IGDB game its Store ID names. All nil for other Checks.
+// the IGDB game its Store ID names, with each game's release year. All nil for other Checks.
 type StorefrontEntry struct {
 	ExternalGameID *string `bun:"external_game_id" json:"external_game_id,omitempty"`
 	Storefront     *string `bun:"storefront"       json:"storefront,omitempty"`
 	StorefrontName *string `bun:"storefront_name"  json:"storefront_name,omitempty"`
 	ExternalTitle  *string `bun:"external_title"   json:"external_title,omitempty"`
+	// MatchedYear is the release year of the game the entry is matched to.
+	MatchedYear    *int16  `bun:"matched_year"     json:"matched_year,omitempty"`
 	StoreIGDBID    *int32  `bun:"store_igdb_id"    json:"store_igdb_id,omitempty"`
 	StoreIGDBTitle *string `bun:"store_igdb_title" json:"store_igdb_title,omitempty"`
+	StoreIGDBYear  *int16  `bun:"store_igdb_year"  json:"store_igdb_year,omitempty"`
 }
 
 // Check is one rule in Library health, with its optional one-click fix.

@@ -9,13 +9,15 @@ import { StoreEntriesTable } from './store-entries-table';
 const steamEntry: FlaggedItem = {
   user_game_id: 'ug-1',
   game_id: 1,
-  title: 'GRID (2019)',
+  title: 'Grid',
+  matched_year: 2019,
   external_game_id: 'eg-1',
   storefront: 'steam',
   storefront_name: 'Steam',
   external_title: 'GRID',
   store_igdb_id: 2,
-  store_igdb_title: 'GRID (2008)',
+  store_igdb_title: 'Race Driver: Grid',
+  store_igdb_year: 2008,
 };
 
 interface MatchCall {
@@ -50,10 +52,24 @@ function renderTable() {
 }
 
 describe('StoreEntriesTable', () => {
-  it('shows the storefront entry and the game its store names', () => {
+  it('shows the storefront entry and the game its store names, each with its year', () => {
     renderTable();
-    expect(screen.getByRole('button', { name: 'GRID (2019)' })).toBeInTheDocument();
-    expect(screen.getByText(/Steam/)).toHaveTextContent('GRID (2008)');
+    expect(screen.getByRole('button', { name: 'Grid' })).toBeInTheDocument();
+    expect(screen.getByText('(2019)')).toBeInTheDocument();
+    expect(screen.getByText(/Steam/)).toHaveTextContent(
+      'Steam: GRID — the store says Race Driver: Grid (2008)',
+    );
+  });
+
+  it('leaves out a year it does not know', () => {
+    render(
+      <StoreEntriesTable
+        checkID="store-disagrees-with-match"
+        items={[{ ...steamEntry, matched_year: undefined, store_igdb_year: undefined }]}
+        onView={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/\(\d{4}\)/)).not.toBeInTheDocument();
   });
 
   it("rematches this entry alone to the store's game", async () => {

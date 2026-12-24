@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SmellSummaryItem } from '@/api/library-health';
+import type { SmellSummaryItem, StorefrontEntryFields } from '@/api/library-health';
 
 // The server's English detail lines (internal/librarysmells/detectors.go, the
 // impossible-acquired-date detector), each mapped to its catalog key.
@@ -35,5 +35,23 @@ export function useSmellText() {
     },
     [t],
   );
-  return { checkTitle, checkDescription, detailText };
+  // A game's title with its release year, when known: two IGDB games of one
+  // title differ by it.
+  const titleWithYear = useCallback(
+    (title: string, year?: number) =>
+      year ? t('libraryHealth.storeMatch.withYear', { title, year }) : title,
+    [t],
+  );
+  // The line under a flagged storefront entry: the entry on its storefront
+  // and the game its store's ID names.
+  const storeSaysText = useCallback(
+    (entry: StorefrontEntryFields) =>
+      t('libraryHealth.storeMatch.storeSays', {
+        storefront: entry.storefront_name ?? entry.storefront ?? '',
+        entry: entry.external_title ?? '',
+        game: titleWithYear(entry.store_igdb_title ?? '', entry.store_igdb_year),
+      }),
+    [t, titleWithYear],
+  );
+  return { checkTitle, checkDescription, detailText, titleWithYear, storeSaysText };
 }

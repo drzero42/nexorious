@@ -116,7 +116,11 @@ func runDoctorDetail(cmd *cobra.Command, checkID string) error {
 // impossible-acquired-date), else "-".
 func detailOf(it cliclient.FlaggedItem) string {
 	if it.StoreIGDBTitle != nil && it.StoreIGDBID != nil && it.StorefrontName != nil {
-		return fmt.Sprintf("%s says %s (IGDB %d)", *it.StorefrontName, *it.StoreIGDBTitle, *it.StoreIGDBID)
+		year := ""
+		if it.StoreIGDBYear != nil {
+			year = fmt.Sprintf(", %d", *it.StoreIGDBYear)
+		}
+		return fmt.Sprintf("%s says %s (IGDB %d%s)", *it.StorefrontName, *it.StoreIGDBTitle, *it.StoreIGDBID, year)
 	}
 	if it.SuggestedStatus != nil && *it.SuggestedStatus != "" {
 		return "→ " + *it.SuggestedStatus

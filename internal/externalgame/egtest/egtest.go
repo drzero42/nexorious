@@ -51,6 +51,8 @@ type Game struct {
 	StoreIDResult    string
 	StoreIDIGDBID    int32
 	StoreIDIGDBTitle string
+	// StoreIDIGDBYear is the named game's release year; NULL when 0.
+	StoreIDIGDBYear int16
 	// CreatedAt is now() when zero. updated_at is always now().
 	CreatedAt time.Time
 
@@ -78,7 +80,10 @@ func Insert(t testing.TB, db bun.IDB, g Game) string {
 		g.Title = "Game"
 	}
 	var resolved, ownership, metadata, created, igdbStoreID any
-	var storeIDResult, storeIDIGDBID, storeIDIGDBTitle any
+	var storeIDResult, storeIDIGDBID, storeIDIGDBTitle, storeIDIGDBYear any
+	if g.StoreIDIGDBYear != 0 {
+		storeIDIGDBYear = g.StoreIDIGDBYear
+	}
 	if g.StoreIDResult != "" {
 		storeIDResult = g.StoreIDResult
 	}
@@ -110,12 +115,12 @@ func Insert(t testing.TB, db bun.IDB, g Game) string {
 	if _, err := db.NewRaw(`
 		INSERT INTO external_games (id, user_id, storefront, external_id, title,
 			is_skipped, is_available, resolved_igdb_id, ownership_status, store_link, source_metadata, created_at, updated_at,
-			failed_at, igdb_store_id, store_id_result, store_id_igdb_id, store_id_igdb_title)
+			failed_at, igdb_store_id, store_id_result, store_id_igdb_id, store_id_igdb_title, store_id_igdb_year)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?::timestamptz, now()), now(),
-			CASE WHEN ? THEN now() END, ?, ?, ?, ?)`,
+			CASE WHEN ? THEN now() END, ?, ?, ?, ?, ?)`,
 		g.ID, g.UserID, g.Storefront, g.ExternalID, g.Title,
 		g.Skipped, !g.Unavailable, resolved, ownership, g.StoreLink, metadata, created,
-		g.Failed, igdbStoreID, storeIDResult, storeIDIGDBID, storeIDIGDBTitle,
+		g.Failed, igdbStoreID, storeIDResult, storeIDIGDBID, storeIDIGDBTitle, storeIDIGDBYear,
 	).Exec(context.Background()); err != nil {
 		t.Fatalf("egtest.Insert %q: %v", g.Title, err)
 	}

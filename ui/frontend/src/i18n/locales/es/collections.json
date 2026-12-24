@@ -222,7 +222,9 @@
       "storeSays": "{{storefront}}: {{entry}} — la tienda dice {{game}}",
       "useStoreGame": "Usar el juego de la tienda",
       "subject": "{{entry}} en {{storefront}}",
-      "matched": "Asociado a {{game}}"
+      "matched": "Asociado a {{game}}",
+      "withYear": "{{title}} ({{year}})",
+      "year": "({{year}})"
     },
     "ignoredList": {
       "loading": "Cargando ignorados…",

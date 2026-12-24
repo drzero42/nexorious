@@ -217,7 +217,9 @@
       "storeSays": "{{storefront}}: {{entry}} — the store says {{game}}",
       "useStoreGame": "Use the store's game",
       "subject": "{{entry}} on {{storefront}}",
-      "matched": "Matched to {{game}}"
+      "matched": "Matched to {{game}}",
+      "withYear": "{{title}} ({{year}})",
+      "year": "({{year}})"
     },
     "ignoredList": {
       "loading": "Loading ignored…",
