@@ -101,7 +101,8 @@ flowchart TD
     subgraph Stage1["Stage 1 — Fetch"]
         B[DispatchSyncWorker<br/>starts the dispatch] --> C
         C[Adapter fetches library<br/>in batches of ≤10] --> D
-        D[Upsert external_games<br/>+ external_game_platforms] --> E
+        D[Upsert external_games<br/>+ external_game_platforms] --> D2
+        D2[Look up the batch's IGDB store IDs<br/>Steam, GOG, Microsoft Store] --> E
         E[Add the batch's job items,<br/>each with a Stage 2 job] --> F{More batches?}
         F -->|yes| C
         F -->|no| G[Availability sweep:<br/>mark missing games is_available=false]
@@ -111,7 +112,10 @@ flowchart TD
         H{is_skipped?} -->|yes| L
         H -->|no| K{resolved_igdb_id set?}
         K -->|yes| L[Enqueue Stage 3]
-        K -->|no| I{Same-title game<br/>with a decision?}
+        K -->|no| SID{Store ID names<br/>one IGDB game?}
+        SID -->|yes| SIDM[Match it,<br/>then settle Unmatched editions]
+        SIDM --> L
+        SID -->|no| I{Same-title game<br/>with a decision?}
         I -->|yes| J[Take its match and skip]
         J --> L
         I -->|no| N[Search IGDB<br/>score candidates]
@@ -188,6 +192,7 @@ The `DispatchSyncWorker` runs once per sync job. It:
 3. After each batch:
    - Writes each game in a short transaction that first takes a share lock on the Job row and stops the dispatch if the Job is no longer active (a Cancel, or a reset of the storefront's sync data). In it the External game module (`externalgame.Seen`) upserts the game into `external_games` (`updated_at = now()`, `is_available = true`) and its platform rows into `external_game_platforms`, and the dispatch writes a skipped game's `skipped` change. These writes are best effort: one that fails is logged and the game is written by the next sync
    - Accumulates each game's `external_id` into an in-memory set of fetched IDs
+   - For a storefront whose IDs IGDB keeps store records of (Steam, GOG and Microsoft Store, `storefront.IGDBSource`) and with IGDB configured, looks up the batch's IGDB store IDs (`ExternalGameEntry.IGDBStoreID`, stored as `igdb_store_id`) in IGDB's store records (`external_games`) in one request, and stores on every game of the batch, decided or not, what they name (`externalgame.RecordStoreIDLookup`): one IGDB game, no game, or several distinct games (#2121). This comes before the batch's items are added, so a game's result is stored before its Stage 2 runs. A failed lookup is logged and leaves each game's stored result as it was; it fails neither the sync nor any item
    - Adds a job item for every game that is not skipped, with its Stage 2 River job, in one transaction through the module. A game the Job already has an item for gets none, so a dispatch that runs again gives no item a second River job. A skipped game gets no job item, only a `skipped` change. A new game gets no decision here, also when it is an edition of a skipped game: its item takes the skip in Stage 2 (see [Editions](#editions))
    - A database error while adding the items is returned to River, which runs the dispatch again; it does not fail the sync
 4. After all batches complete, the sweeps run: platform rows not seen in this fetch are removed, and every `external_games` row for this user and storefront still marked available whose `external_id` was not fetched is marked `is_available = false` (neither sweep runs for Humble Bundle for now, see [Humble Bundle](#humble-bundle)). The writes to the two tables are the External game module's (`externalgame.PrunePlatforms`, `externalgame.MarkUnavailable`); the dispatch writes the `removed` row. Each game is one transaction (Job row share lock, then the game, then the `removed` row only when this run changed it), so a sweep that runs twice writes one row. The `removed` row is written only when no other game that counts as the same game is still available (see [Sync Changes](#sync-changes)): when two editions leave, the one swept last writes it; when one stays, nothing is written.
@@ -209,17 +214,18 @@ One `IGDBMatchWorker` job runs per game. River handles retries with exponential 
 
 1. **Skipped?** If `is_skipped` is true, route directly to Stage 3 — no matching is ever performed for skipped games
 2. **Already resolved?** If `resolved_igdb_id` is set from a previous sync run, route directly to Stage 3. On subsequent syncs, most games will take this path
-3. **Precedent.** If a same-title game (same user, storefront and title) has a decision, the game takes the match and the skip of the oldest such game and routes to Stage 3 without a search (see [Editions](#editions))
-4. **Search IGDB** for the game title; score each candidate using fuzzy title matching
-5. **Auto-resolve** if the best candidate scores ≥ 0.85 and has a clear margin (> 0.01) over the second-best: set `resolved_igdb_id` on the `external_game` and enqueue Stage 3, then settle the same-title games this sync left Unmatched (see [Editions](#editions)). A same-title game decided during the search wins over the search result
-6. **The sync's own Skip** if IGDB answered without a clear winner and the adapter marked the title as not a game by its name (see [The sync's own Skip](#the-syncs-own-skip))
-7. **Unmatched** if no clear winner is found, or if IGDB API calls fail after all River retries are exhausted: the item ends `completed` with the result `{"unmatched": true}`, and the game stays Unmatched for the user to match or skip, unless the game has a decision by then (a Match by the user, or a same-title game it can take a decision from). The sync does not wait for the user; the next sync searches again for an Unmatched game still in the storefront library
+3. **Store-ID match.** With IGDB configured, if the game's stored lookup result names one IGDB game, the game is matched to that game as IGDB records it, whatever its type (edition, port, remaster, remake, DLC, bundle, episode); no version is followed to its original (`externalgame.MatchByStoreID`, #2121). It comes before precedent, so a same-title game's decision is not taken. It routes to Stage 3, then settles the same-title games this sync left Unmatched and queues the DLC check, as a confident search does. A game whose result names no game or several, or has none, goes on to step 4
+4. **Precedent.** If a same-title game (same user, storefront and title) has a decision, the game takes the match and the skip of the oldest such game and routes to Stage 3 without a search (see [Editions](#editions))
+5. **Search IGDB** for the game title; score each candidate using fuzzy title matching
+6. **Auto-resolve** if the best candidate scores ≥ 0.85 and has a clear margin (> 0.01) over the second-best: set `resolved_igdb_id` on the `external_game` and enqueue Stage 3, then settle the same-title games this sync left Unmatched (see [Editions](#editions)). A same-title game decided during the search wins over the search result
+7. **The sync's own Skip** if IGDB answered without a clear winner and the adapter marked the title as not a game by its name (see [The sync's own Skip](#the-syncs-own-skip))
+8. **Unmatched** if no clear winner is found, or if IGDB API calls fail after all River retries are exhausted: the item ends `completed` with the result `{"unmatched": true}`, and the game stays Unmatched for the user to match or skip, unless the game has a decision by then (a Match by the user, or a same-title game it can take a decision from). The sync does not wait for the user; the next sync searches again for an Unmatched game still in the storefront library
 
 ### The sync's own Skip
 
 The PlayStation Store, Microsoft Store and Epic Games Store list some extras (art books, soundtracks, add-ons) and media apps as games. Their adapters mark a title whose name says so (`ExternalGameEntry.NotAGame`, from the one name list `storefrontadapter.NotAGameByName`), and the dispatch carries the mark on the job item's `source_metadata`. The mark is a guess, so it counts only when IGDB answered and gave no clear winner: the match worker then skips the game instead of sending it to review (#2100). With no IGDB, or IGDB failing, the game goes to review as any other.
 
-The skip is the user's Skip of the game alone: `externalgame.AutoSkip` sets `is_skipped`, and in the same lifecycle transition the item ends `skipped` with the game's `skipped` change. It skips only a game with no decision, no same-title game with a decision (precedent) and no `skip_cleared`; otherwise it writes nothing and the game goes on to step 7. Nothing records that the sync made the skip. The user's Unskip sets `skip_cleared` on the games it unskips, so the sync never skips them again.
+The skip is the user's Skip of the game alone: `externalgame.AutoSkip` sets `is_skipped`, and in the same lifecycle transition the item ends `skipped` with the game's `skipped` change. It skips only a game with no decision, no same-title game with a decision (precedent) and no `skip_cleared`; otherwise it writes nothing and the game goes on to step 8. Nothing records that the sync made the skip. The user's Unskip sets `skip_cleared` on the games it unskips, so the sync never skips them again.
 
 ### Title matching
 
@@ -231,10 +237,10 @@ Some storefronts give the platform releases of one game separate identifiers: PS
 
 Four rules make editions behave as one game:
 
-1. **Precedent (Stage 2).** A game without a decision (unmatched and not skipped) takes the match and the skip of the oldest same-title game that has one (`created_at`, then id), and is not searched. The copy is made once; afterwards the game stands on its own. A same-title game on another storefront decides nothing, nor does one without a decision. The other game is read `FOR SHARE`, so a Match, Skip or Unskip in progress on it is waited for. Precedent applies whenever a game has no decision, not only when it is new, so an undecided game beside a decided one takes the decision at the next sync. A new edition of a skipped game gets a job item and takes the skip when its match worker runs; its item then ends `skipped` and nothing is written. If the Job fails or is cancelled in between, the game shows as its own unmatched entry until the next sync gives it the skip.
+1. **Precedent (Stage 2).** A game without a decision (unmatched and not skipped) whose store ID names no single IGDB game takes the match and the skip of the oldest same-title game that has one (`created_at`, then id), and is not searched. A game whose store ID names one IGDB game is matched to it instead (Stage 2, step 3). The copy is made once; afterwards the game stands on its own. A same-title game on another storefront decides nothing, nor does one without a decision. The other game is read `FOR SHARE`, so a Match, Skip or Unskip in progress on it is waited for. Precedent applies whenever a game has no decision, not only when it is new, so an undecided game beside a decided one takes the decision at the next sync. A new edition of a skipped game gets a job item and takes the skip when its match worker runs; its item then ends `skipped` and nothing is written. If the Job fails or is cancelled in between, the game shows as its own unmatched entry until the next sync gives it the skip.
 2. **Fan-out.** Match, Skip and Unskip act on every edition of the game they are given, through any edition's id, and lock the editions in id order (see [User Interactions](#user-interactions)). With `only_this_edition=true` they act on the given edition alone (see [One edition alone](#one-edition-alone)).
 3. **One row.** The storefront list, the review badge, the ignored list and the sync status count show a set of editions as one entry (see [The storefront view](#the-storefront-view)).
-4. **Settle (Stage 2).** Two editions are searched with different platform filters, so one can match with confidence while the other could not. When a search matches a game with confidence, its same-title games that this sync left Unmatched without a decision (their items in the Job have ended) take that match by precedent and are written to the library, with their `changes` rows, in the Job lifecycle module's transaction for the Job. A same-title game whose item is still `pending` takes the match by precedent when its own worker runs. Settle only gives a match: when the oldest decision of the title is a skip, the game is left Unmatched. Settle is best effort: it runs after the matched edition's transition has committed, and a failure is logged and leaves the games Unmatched.
+4. **Settle (Stage 2).** Two editions are searched with different platform filters, so one can match with confidence while the other could not. When a search matches a game with confidence, or a game is matched by its store ID, its same-title games that this sync left Unmatched without a decision (their items in the Job have ended) take that match by precedent and are written to the library, with their `changes` rows, in the Job lifecycle module's transaction for the Job. A same-title game whose item is still `pending` takes the match by precedent when its own worker runs. Settle only gives a match: when the oldest decision of the title is a skip, the game is left Unmatched. Settle is best effort: it runs after the matched edition's transition has committed, and a failure is logged and leaves the games Unmatched.
 
 Two undecided editions searched in the same sync are both left Unmatched if neither search is confident: one entry in the list, and one Match writes both.
 
@@ -257,7 +263,7 @@ One `UserGameWorker` job runs per game, handed on by Stage 2.
    - A game with no match, no platform rows, or that `Acquire` refuses fails the item. A database error is returned to River, which retries; on the last attempt the item fails with it
 3. After commit, if IGDB is configured and the `games` row has no description, an immediate metadata fetch is enqueued for that game. This ensures newly added games have cover art and full IGDB data within seconds rather than waiting for the next scheduled bulk refresh. The enqueue is fire-and-forget and non-fatal — the periodic bulk refresh (see [docs/maintenance.md](maintenance.md) § "Metadata refresh") remains the safety net.
 
-Stage 2 never overwrites a decision: its writes of `resolved_igdb_id` (a confident search result, `externalgame.AutoMatch`; a decision taken by precedent) apply only while the game has none, so a Match that commits during an IGDB search wins. An item ends with its game Unmatched only in a transaction that first tries to take precedent and then reads the game `FOR SHARE` (`externalgame.MatchUnderLock`) and finds it still unmatched; otherwise the item goes on to Stage 3.
+Stage 2 never overwrites a decision: its writes of `resolved_igdb_id` (a store-ID match, `externalgame.MatchByStoreID`; a confident search result, `externalgame.AutoMatch`; a decision taken by precedent) apply only while the game has none, so a Match that commits during an IGDB search wins. An item ends with its game Unmatched only in a transaction that first tries to take precedent and then reads the game `FOR SHARE` (`externalgame.MatchUnderLock`) and finds it still unmatched; otherwise the item goes on to Stage 3.
 
 ### Play Status
 
@@ -366,7 +372,7 @@ Each External game stores its state, which `internal/externalgame` owns (ADR 001
 | From | Event | To |
 |---|---|---|
 | (new) | A sync records the game | Unmatched |
-| Unmatched, Failed | A sync's search finds a confident match, or the game takes a same-title game's decision (precedent, settle) | Matched or Skipped |
+| Unmatched, Failed | A sync matches the game by its store ID, its search finds a confident match, or the game takes a same-title game's decision (precedent, settle) | Matched or Skipped |
 | Unmatched, Failed | A sync's search cannot choose, or errors on its last attempt | Unmatched |
 | Unmatched, Matched | The game's sync item fails: its library write fails, or its worker gives up | Failed |
 | Failed | The game is written to the library | Matched |

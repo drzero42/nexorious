@@ -1,0 +1,105 @@
+package igdb
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// IGDB's external game sources of the storefronts whose IDs it keeps store
+// records of: the source LookupStoreIDs takes.
+const (
+	SourceSteam          = 1
+	SourceGOG            = 5
+	SourceMicrosoftStore = 11
+)
+
+// StoreGame is an IGDB game a store record names.
+type StoreGame struct {
+	IGDBID int
+	Title  string
+}
+
+// storeIDChunk caps how many IDs one external_games query asks for, and
+// maxStoreRecords is IGDB's largest page: a chunk whose records fill a page
+// is read on, a page at a time.
+const (
+	storeIDChunk    = 100
+	maxStoreRecords = 500
+)
+
+type igdbExternalGame struct {
+	UID  string `json:"uid"`
+	Game *struct {
+		ID   int    `json:"id"`
+		Name string `json:"name"`
+	} `json:"game"`
+}
+
+// LookupStoreIDs looks up uids in IGDB's store records (its external_games)
+// of the external game source source (SourceSteam, SourceGOG,
+// SourceMicrosoftStore), many IDs per request. It returns, per ID, the
+// distinct IGDB games its records name: several records naming one game
+// count as one. An ID absent from the map names no game. Any failed request
+// fails the whole lookup.
+func (c *Client) LookupStoreIDs(ctx context.Context, source int, uids []string) (map[string][]StoreGame, error) {
+	if !c.Configured() {
+		return nil, ErrIGDBNotConfigured
+	}
+	out := make(map[string][]StoreGame)
+	for start := 0; start < len(uids); start += storeIDChunk {
+		chunk := uids[start:min(start+storeIDChunk, len(uids))]
+		quoted := make([]string, len(chunk))
+		for i, u := range chunk {
+			quoted[i] = `"` + escapeIGDB(u) + `"`
+		}
+		for offset := 0; ; offset += maxStoreRecords {
+			query := fmt.Sprintf(`fields uid, game.name; where external_game_source = %d & uid = (%s); sort id asc; limit %d; offset %d;`,
+				source, strings.Join(quoted, ","), maxStoreRecords, offset)
+			records, err := c.queryExternalGames(ctx, query)
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range records {
+				if r.Game == nil {
+					continue
+				}
+				g := StoreGame{IGDBID: r.Game.ID, Title: r.Game.Name}
+				if !containsGame(out[r.UID], g.IGDBID) {
+					out[r.UID] = append(out[r.UID], g)
+				}
+			}
+			if len(records) < maxStoreRecords {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func containsGame(games []StoreGame, id int) bool {
+	for _, g := range games {
+		if g.IGDBID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Client) queryExternalGames(ctx context.Context, body string) ([]igdbExternalGame, error) {
+	resp, err := c.doPost(ctx, c.apiURL+"/external_games", body)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("IGDB API returned status %d", resp.StatusCode)
+	}
+	var records []igdbExternalGame
+	if err := json.NewDecoder(resp.Body).Decode(&records); err != nil {
+		return nil, fmt.Errorf("decode IGDB external games: %w", err)
+	}
+	return records, nil
+}

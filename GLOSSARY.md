@@ -132,11 +132,11 @@ An External game's match and its skip, together. A game has a decision when it i
 _Avoid_: resolution (the user's choice for an Unmatched import item), item status (it never records a decision)
 
 **Precedent**:
-The decision a sync gives an External game that has none: that of the oldest same-title game (same user, storefront and title) that has one. A game takes its precedent instead of being searched, and before it would be left Unmatched.
+The decision a sync gives an External game that has none: that of the oldest same-title game (same user, storefront and title) that has one. A game takes its precedent instead of being searched, and before it would be left Unmatched. A game whose store ID names one IGDB game is matched to that game instead: precedent applies only when the store ID names no game or several, or was never looked up.
 _Avoid_: inheriting, the parent's match
 
 **Settle**:
-After a sync's search matches an External game with confidence, its same-title games that the same sync left Unmatched without a decision take that match by precedent and are written to the Library. Only a match is taken: a game whose precedent is a skip stays Unmatched.
+After a sync's search matches an External game with confidence, or the sync matches it by its store ID, its same-title games that the same sync left Unmatched without a decision take that match by precedent and are written to the Library. Only a match is taken: a game whose precedent is a skip stays Unmatched.
 _Avoid_: reclaiming River jobs left running at startup (`joblifecycle.ReclaimRunning`), which was also called settle before #1451
 
 **Unmatched**:

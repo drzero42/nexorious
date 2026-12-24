@@ -1,0 +1,136 @@
+package igdb
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/time/rate"
+)
+
+// newStoreIDTestClient returns a configured client whose IGDB answers every
+// query with body and records the path and query of each request.
+func newStoreIDTestClient(t *testing.T, body string) (*Client, *[]string, *[]string) {
+	t.Helper()
+	var paths, queries []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		paths = append(paths, r.URL.Path)
+		queries = append(queries, string(b))
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return &Client{
+		httpClient: srv.Client(),
+		auth: &AuthManager{
+			accessToken: "test-token", expiresAt: time.Now().Add(time.Hour),
+			clientID: "test", clientSecret: "test", httpClient: srv.Client(), tokenURL: srv.URL,
+		},
+		limiter:    rate.NewLimiter(rate.Inf, 1),
+		apiURL:     srv.URL,
+		configured: true,
+	}, &paths, &queries
+}
+
+func TestClient_LookupStoreIDs(t *testing.T) {
+	// 220: one game, recorded twice (two platforms). 400: two distinct games.
+	// 500: a record without a game. 70: absent, so it names no game.
+	client, paths, queries := newStoreIDTestClient(t, `[
+		{"uid":"220","game":{"id":233,"name":"Half-Life 2"}},
+		{"uid":"220","game":{"id":233,"name":"Half-Life 2"}},
+		{"uid":"400","game":{"id":71,"name":"Portal"}},
+		{"uid":"400","game":{"id":9000,"name":"Portal: Still Alive"}},
+		{"uid":"500"}]`)
+
+	got, err := client.LookupStoreIDs(context.Background(), 1, []string{"220", "400", "500", "70"})
+	if err != nil {
+		t.Fatalf("LookupStoreIDs: %v", err)
+	}
+	if len(*queries) != 1 {
+		t.Fatalf("requests = %d, want one for the whole batch", len(*queries))
+	}
+	if (*paths)[0] != "/external_games" {
+		t.Errorf("path = %q, want /external_games", (*paths)[0])
+	}
+	q := (*queries)[0]
+	for _, want := range []string{"external_game_source = 1", `uid = ("220","400","500","70")`, "game.name"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("query %q does not contain %q", q, want)
+		}
+	}
+
+	if g := got["220"]; len(g) != 1 || g[0] != (StoreGame{IGDBID: 233, Title: "Half-Life 2"}) {
+		t.Errorf("220 = %+v, want Half-Life 2 once", g)
+	}
+	if g := got["400"]; len(g) != 2 {
+		t.Errorf("400 = %+v, want two games", g)
+	}
+	if g, ok := got["500"]; ok && len(g) > 0 {
+		t.Errorf("500 = %+v, want no game", g)
+	}
+	if g, ok := got["70"]; ok && len(g) > 0 {
+		t.Errorf("70 = %+v, want no game", g)
+	}
+}
+
+func TestClient_LookupStoreIDs_EscapesIDs(t *testing.T) {
+	client, _, queries := newStoreIDTestClient(t, `[]`)
+	if _, err := client.LookupStoreIDs(context.Background(), 11, []string{`a"b`}); err != nil {
+		t.Fatalf("LookupStoreIDs: %v", err)
+	}
+	if q := (*queries)[0]; !strings.Contains(q, `uid = ("a\"b")`) {
+		t.Errorf("query %q does not escape the quote", q)
+	}
+}
+
+func TestClient_LookupStoreIDs_Error(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	client := testIGDBClient(t, srv)
+	if _, err := client.LookupStoreIDs(context.Background(), 1, []string{"220"}); err == nil {
+		t.Fatal("LookupStoreIDs: want an error for a failed request")
+	}
+}
+
+func TestClient_LookupStoreIDs_NotConfigured(t *testing.T) {
+	var c *Client
+	if _, err := c.LookupStoreIDs(context.Background(), 1, []string{"220"}); err == nil {
+		t.Fatal("want an error from an unconfigured client")
+	}
+}
+
+// A full page of records is followed by the next one, so an ID's records
+// past the first page are not dropped.
+func TestClient_LookupStoreIDs_PagesPastAFullPage(t *testing.T) {
+	var queries []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		queries = append(queries, string(b))
+		if strings.Contains(string(b), "offset 0;") {
+			recs := make([]string, maxStoreRecords)
+			for i := range recs {
+				recs[i] = `{"uid":"1","game":{"id":10,"name":"A"}}`
+			}
+			_, _ = io.WriteString(w, "["+strings.Join(recs, ",")+"]")
+			return
+		}
+		_, _ = io.WriteString(w, `[{"uid":"1","game":{"id":11,"name":"B"}}]`)
+	}))
+	t.Cleanup(srv.Close)
+	got, err := testIGDBClient(t, srv).LookupStoreIDs(context.Background(), 1, []string{"1"})
+	if err != nil {
+		t.Fatalf("LookupStoreIDs: %v", err)
+	}
+	if len(queries) != 2 || !strings.Contains(queries[1], "offset 500;") {
+		t.Fatalf("queries = %q, want a second page at offset 500", queries)
+	}
+	if len(got["1"]) != 2 {
+		t.Errorf("1 = %+v, want both games, the second from page two", got["1"])
+	}
+}

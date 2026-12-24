@@ -14,6 +14,7 @@ import (
 	epicgamesstoresvc "github.com/drzero42/nexorious/internal/services/epicgamesstore"
 	gogsvc "github.com/drzero42/nexorious/internal/services/gog"
 	humblesvc "github.com/drzero42/nexorious/internal/services/humble"
+	"github.com/drzero42/nexorious/internal/services/igdb"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
@@ -55,6 +56,10 @@ type definition struct {
 	// unreachable is the error a sign-in or a sync of the storefront meets
 	// when reachable reports false.
 	unreachable error
+	// igdbSource is the IGDB external game source of the storefront's IGDB
+	// store IDs (ExternalGameEntry.IGDBStoreID); 0 for a storefront IGDB
+	// keeps no store records of.
+	igdbSource int
 }
 
 // reachableBy reports whether c can sign in to and sync the storefront.
@@ -65,14 +70,14 @@ func (d definition) reachableBy(c *Connections) bool {
 // definitions is the registry: one definition per storefront, in the order
 // the sync API lists them (GET /sync/config).
 var definitions = []definition{
-	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}},
+	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}, igdbSource: igdb.SourceSteam},
 	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}},
 	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured},
-	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}},
+	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
 	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
 	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}},
-	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}},
+	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}, igdbSource: igdb.SourceMicrosoftStore},
 	{slug: "nintendo-eshop", adapter: nintendoEShopAdapter},
 }
 
@@ -98,6 +103,14 @@ func Slugs() []string {
 func Known(slug string) bool {
 	_, ok := lookup(slug)
 	return ok
+}
+
+// IGDBSource returns the IGDB external game source of the storefront's IGDB
+// store IDs (igdb.SourceSteam, …), and false for a storefront
+// IGDB keeps no store records of: a sync of it looks nothing up (#2121).
+func IGDBSource(slug string) (int, bool) {
+	d, _ := lookup(slug)
+	return d.igdbSource, d.igdbSource != 0
 }
 
 // signIn is a stored Connection as a sync loaded it.

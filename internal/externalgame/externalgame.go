@@ -9,10 +9,11 @@
 // internal/usergame, which owns the library.
 //
 // It also holds the library write (WriteToLibrary, WriteMatched), the ingest
-// side of a sync (Seen, AutoMatch, AutoSkip, MatchDLC, MatchUnderLock,
-// PrunePlatforms, MarkUnavailable), the store-link and reset writes (SetStoreLink,
-// DeleteForStorefront, DeleteForAllUsers), and the read of a game's IGDB
-// platform IDs that scopes its IGDB search (IGDBPlatformIDs).
+// side of a sync (Seen, RecordStoreIDLookup, MatchByStoreID, AutoMatch,
+// AutoSkip, MatchDLC, MatchUnderLock, PrunePlatforms, MarkUnavailable), the
+// store-link and reset writes (SetStoreLink, DeleteForStorefront,
+// DeleteForAllUsers), and the read of a game's IGDB platform IDs that scopes
+// its IGDB search (IGDBPlatformIDs).
 //
 // It owns an External game's state (#2101, ADR 0019, models.ExternalGameState):
 // Skipped, Failed, Matched or Unmatched, in that order of precedence. The
@@ -24,8 +25,9 @@
 //
 //	From                        Event                                  To
 //	(new)                       Seen                                   Unmatched
-//	Unmatched, Failed           AutoMatch, MatchDLC, TakePrecedent,    Matched or Skipped
-//	                            TakeMatchPrecedent, AutoSkip
+//	Unmatched, Failed           MatchByStoreID, AutoMatch, MatchDLC,   Matched or Skipped
+//	                            TakePrecedent, TakeMatchPrecedent,
+//	                            AutoSkip
 //	Unmatched, Failed           ClearFailed                            Unmatched
 //	Unmatched, Matched          MarkFailed                             Failed
 //	Failed                      a library write                        Matched

@@ -1,0 +1,186 @@
+package externalgame
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+)
+
+func loadGame(t *testing.T, id string) models.ExternalGame {
+	t.Helper()
+	var eg models.ExternalGame
+	if err := testDB.NewSelect().Model(&eg).Where("id = ?", id).Scan(context.Background()); err != nil {
+		t.Fatalf("load external game %s: %v", id, err)
+	}
+	return eg
+}
+
+func storeIDResult(eg models.ExternalGame) models.StoreIDResult {
+	if eg.StoreIDResult == nil {
+		return ""
+	}
+	return *eg.StoreIDResult
+}
+
+func TestRecordStoreIDLookup(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+	one := egtest.Insert(t, testDB, egtest.Game{UserID: userID, ExternalID: "220", IGDBStoreID: "220"})
+	none := egtest.Insert(t, testDB, egtest.Game{UserID: userID, ExternalID: "70", IGDBStoreID: "70"})
+	several := egtest.Insert(t, testDB, egtest.Game{UserID: userID, ExternalID: "400", IGDBStoreID: "400"})
+	notLooked := egtest.Insert(t, testDB, egtest.Game{UserID: userID, ExternalID: "10", IGDBStoreID: "10"})
+	otherStore := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "gog", ExternalID: "220", IGDBStoreID: "220"})
+
+	err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220", "70", "400"}, map[string][]StoreIDGame{
+		"220": {{IGDBID: 233, Title: "Half-Life 2"}},
+		"400": {{IGDBID: 71, Title: "Portal"}, {IGDBID: 9000, Title: "Portal: Still Alive"}},
+	})
+	if err != nil {
+		t.Fatalf("RecordStoreIDLookup: %v", err)
+	}
+
+	g := loadGame(t, one)
+	if storeIDResult(g) != models.StoreIDOne || g.StoreIDIGDBID == nil || *g.StoreIDIGDBID != 233 ||
+		g.StoreIDIGDBTitle == nil || *g.StoreIDIGDBTitle != "Half-Life 2" {
+		t.Errorf("one: result %q id %v title %v, want one 233 Half-Life 2", storeIDResult(g), g.StoreIDIGDBID, g.StoreIDIGDBTitle)
+	}
+	if g := loadGame(t, none); storeIDResult(g) != models.StoreIDNone || g.StoreIDIGDBID != nil {
+		t.Errorf("none: result %q id %v, want none", storeIDResult(g), g.StoreIDIGDBID)
+	}
+	if g := loadGame(t, several); storeIDResult(g) != models.StoreIDSeveral || g.StoreIDIGDBID != nil {
+		t.Errorf("several: result %q id %v, want several", storeIDResult(g), g.StoreIDIGDBID)
+	}
+	if g := loadGame(t, notLooked); g.StoreIDResult != nil {
+		t.Errorf("an ID not looked up got result %q", storeIDResult(g))
+	}
+	if g := loadGame(t, otherStore); g.StoreIDResult != nil {
+		t.Errorf("another storefront's game got result %q", storeIDResult(g))
+	}
+
+	// A later lookup replaces the result: the one game becomes none.
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220"}, nil); err != nil {
+		t.Fatalf("RecordStoreIDLookup again: %v", err)
+	}
+	if g := loadGame(t, one); storeIDResult(g) != models.StoreIDNone || g.StoreIDIGDBID != nil || g.StoreIDIGDBTitle != nil {
+		t.Errorf("after a second lookup: result %q id %v, want none", storeIDResult(g), g.StoreIDIGDBID)
+	}
+}
+
+func TestSeen_IGDBStoreID(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+	see := func(igdbStoreID string) string {
+		t.Helper()
+		id, _, err := Seen(ctx, testDB, Sighting{
+			UserID: userID, Storefront: "steam", ExternalID: "CUSA1", Title: "Game",
+			IGDBStoreID: igdbStoreID, Platforms: []string{"pc-windows"},
+		})
+		if err != nil {
+			t.Fatalf("Seen: %v", err)
+		}
+		return id
+	}
+
+	id := see("10")
+	if g := loadGame(t, id); g.IGDBStoreID == nil || *g.IGDBStoreID != "10" {
+		t.Fatalf("igdb_store_id = %v, want 10", g.IGDBStoreID)
+	}
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"10"}, map[string][]StoreIDGame{"10": {{IGDBID: 5, Title: "G"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	see("10")
+	if g := loadGame(t, id); storeIDResult(g) != models.StoreIDOne {
+		t.Errorf("the same ID seen again: result %q, want it kept", storeIDResult(g))
+	}
+
+	// A changed ID makes the stored result stale.
+	see("11")
+	if g := loadGame(t, id); g.StoreIDResult != nil || g.StoreIDIGDBID != nil || *g.IGDBStoreID != "11" {
+		t.Errorf("a changed ID: igdb_store_id %v result %q, want 11 and no result", g.IGDBStoreID, storeIDResult(g))
+	}
+}
+
+func TestMatchByStoreID(t *testing.T) {
+	ctx := context.Background()
+	lookedUp := func(t *testing.T, userID string, g egtest.Game, found []StoreIDGame) string {
+		t.Helper()
+		g.UserID, g.IGDBStoreID = userID, g.ExternalID
+		id := egtest.Insert(t, testDB, g)
+		var m map[string][]StoreIDGame
+		if found != nil {
+			m = map[string][]StoreIDGame{g.ExternalID: found}
+		}
+		if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{g.ExternalID}, m); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	t.Run("matches an undecided game to its game, not a same-title decision", func(t *testing.T) {
+		truncateAllTables(t)
+		userID := seedUser(t)
+		seedGame(t, 100, "Other")
+		egtest.Insert(t, testDB, egtest.Game{UserID: userID, Title: "Doom", ExternalID: "1", ResolvedIGDBID: 100})
+		id := lookedUp(t, userID, egtest.Game{Title: "Doom", ExternalID: "2"}, []StoreIDGame{{IGDBID: 233, Title: "DOOM (2016)"}})
+
+		got, err := MatchByStoreID(ctx, testDB, id)
+		if err != nil {
+			t.Fatalf("MatchByStoreID: %v", err)
+		}
+		if got == nil || *got != 233 {
+			t.Fatalf("matched = %v, want 233", got)
+		}
+		if g := loadGame(t, id); g.ResolvedIGDBID == nil || *g.ResolvedIGDBID != 233 {
+			t.Errorf("resolved = %v, want 233", g.ResolvedIGDBID)
+		}
+		var title string
+		if err := testDB.NewRaw(`SELECT title FROM games WHERE id = 233`).Scan(ctx, &title); err != nil || title != "DOOM (2016)" {
+			t.Errorf("games row title = %q (%v), want the IGDB title", title, err)
+		}
+	})
+
+	t.Run("a decided game keeps its decision", func(t *testing.T) {
+		truncateAllTables(t)
+		userID := seedUser(t)
+		seedGame(t, 100, "Mine")
+		matched := lookedUp(t, userID, egtest.Game{ExternalID: "1", ResolvedIGDBID: 100}, []StoreIDGame{{IGDBID: 233, Title: "X"}})
+		skipped := lookedUp(t, userID, egtest.Game{ExternalID: "2", Skipped: true}, []StoreIDGame{{IGDBID: 233, Title: "X"}})
+
+		for name, id := range map[string]string{"matched": matched, "skipped": skipped} {
+			got, err := MatchByStoreID(ctx, testDB, id)
+			if err != nil || got != nil {
+				t.Errorf("%s: MatchByStoreID = %v, %v; want nothing written, no error", name, got, err)
+			}
+		}
+		if g := loadGame(t, matched); *g.ResolvedIGDBID != 100 {
+			t.Errorf("matched game now matched to %d", *g.ResolvedIGDBID)
+		}
+		if g := loadGame(t, skipped); !g.IsSkipped || g.ResolvedIGDBID != nil {
+			t.Errorf("skipped game changed: skipped %v resolved %v", g.IsSkipped, g.ResolvedIGDBID)
+		}
+	})
+
+	t.Run("no single game: nothing written", func(t *testing.T) {
+		truncateAllTables(t)
+		userID := seedUser(t)
+		none := lookedUp(t, userID, egtest.Game{ExternalID: "1"}, nil)
+		several := lookedUp(t, userID, egtest.Game{ExternalID: "2"}, []StoreIDGame{{IGDBID: 1, Title: "A"}, {IGDBID: 2, Title: "B"}})
+		never := egtest.Insert(t, testDB, egtest.Game{UserID: userID, ExternalID: "3"})
+
+		for name, id := range map[string]string{"none": none, "several": several, "never looked up": never} {
+			got, err := MatchByStoreID(ctx, testDB, id)
+			if !errors.Is(err, ErrNoStoreIDMatch) || got != nil {
+				t.Errorf("%s: MatchByStoreID = %v, %v; want ErrNoStoreIDMatch", name, got, err)
+			}
+			if g := loadGame(t, id); g.ResolvedIGDBID != nil {
+				t.Errorf("%s: matched to %d", name, *g.ResolvedIGDBID)
+			}
+		}
+	})
+}

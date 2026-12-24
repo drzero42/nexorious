@@ -532,8 +532,8 @@ func TestGetLibraryAddsXbox360Purchases(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []storefrontadapter.ExternalGameEntry{
-			{ExternalID: "9AAAAAAAAAA1", Title: "Modern Game", Platforms: []string{"xbox-series"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "9AAAAAAAAAA1"},
-			{ExternalID: "BAAAAAAAAAA1", Title: "Arcade Game", Platforms: []string{"xbox-360"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "BAAAAAAAAAA1"},
+			{ExternalID: "9AAAAAAAAAA1", IGDBStoreID: "9AAAAAAAAAA1", Title: "Modern Game", Platforms: []string{"xbox-series"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "9AAAAAAAAAA1"},
+			{ExternalID: "BAAAAAAAAAA1", IGDBStoreID: "BAAAAAAAAAA1", Title: "Arcade Game", Platforms: []string{"xbox-360"}, OwnershipStatus: enum.OwnershipOwned, StoreLink: "BAAAAAAAAAA1"},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("library:\n got %+v\nwant %+v", got, want)

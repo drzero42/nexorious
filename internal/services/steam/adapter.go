@@ -91,6 +91,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 
 			entries = append(entries, storefrontadapter.ExternalGameEntry{
 				ExternalID:           fmt.Sprintf("%d", og.AppID),
+				IGDBStoreID:          fmt.Sprintf("%d", og.AppID),
 				Title:                og.Title,
 				PlaytimeHours:        og.PlaytimeHours,
 				Platforms:            platforms,

@@ -83,6 +83,9 @@ type DispatchSyncWorker struct {
 	DB      *bun.DB
 	LC      *joblifecycle.Module
 	Adapter func(ctx context.Context, storefront string, cfg models.UserSyncConfig) (StorefrontAdapter, error)
+	// IGDBClient looks up each batch's IGDB store IDs (#2121); nil or
+	// unconfigured looks nothing up.
+	IGDBClient *igdbsvc.Client
 	// RunTimeout overrides syncDispatchTimeout (tests).
 	RunTimeout time.Duration
 }
@@ -127,6 +130,7 @@ func upsertGame(ctx context.Context, db *bun.DB, e ExternalGameEntry, p Dispatch
 		var err error
 		if egID, isSkipped, err = externalgame.Seen(ctx, tx, externalgame.Sighting{
 			UserID: p.UserID, Storefront: p.Storefront, ExternalID: e.ExternalID, Title: e.Title,
+			IGDBStoreID:     e.IGDBStoreID,
 			OwnershipStatus: e.OwnershipStatus, SourceMetadata: e.SourceMetadata, StoreLink: e.StoreLink,
 			Platforms: platforms, PlaytimeHours: e.PlaytimeHours, PlatformPlaytimeHours: e.PlatformPlaytimeHours,
 			AchievementsUnlocked: e.AchievementsUnlocked, AchievementsTotal: e.AchievementsTotal,
@@ -219,6 +223,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 			return ctx.Err()
 		}
 		newItems := make([]joblifecycle.NewItem, 0, len(batch))
+		var storeIDs []string
 		skippedInBatch := 0
 		for _, e := range batch {
 			fetchedIDs[e.ExternalID] = struct{}{}
@@ -243,6 +248,9 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 				continue
 			}
 			seenPlatforms[egID] = append(seenPlatforms[egID], platforms...)
+			if e.IGDBStoreID != "" {
+				storeIDs = append(storeIDs, e.IGDBStoreID)
+			}
 			if isSkipped {
 				skippedInBatch++
 				continue
@@ -252,6 +260,12 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 				UserID: p.UserID, ItemKey: e.ExternalID, SourceTitle: e.Title, ExternalGameID: &id,
 				SourceMetadata: syncItemMetadata(e),
 			})
+		}
+		// Before the items are added, so a game's result is stored before
+		// its match runs.
+		w.lookUpStoreIDs(ctx, p, storeIDs)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 		added, err := w.LC.AddNewItems(ctx, p.JobID, rj.ID, newItems)
 		switch {
@@ -355,6 +369,39 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 			return emitSyncRecovered(ctx, tx, p)
 		},
 	}))
+}
+
+// lookUpStoreIDs looks up a batch's IGDB store IDs in IGDB's store records,
+// many IDs per request, and stores on each game what they name: one IGDB game, no
+// game, or several (#2121). Every game of the batch is looked up, decided or
+// not. It does nothing for a storefront IGDB keeps no store records of or
+// without an IGDB client. A failed lookup is logged and leaves each game's
+// stored result as it was; it fails neither the sync nor any item.
+func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncArgs, uids []string) {
+	source, ok := storefront.IGDBSource(p.Storefront)
+	if !ok || len(uids) == 0 || !w.IGDBClient.Configured() {
+		return
+	}
+	found, err := w.IGDBClient.LookupStoreIDs(ctx, source, uids)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.WarnContext(ctx, "dispatch_sync: store ID lookup failed; keeping the stored results",
+				logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+		}
+		return
+	}
+	games := make(map[string][]externalgame.StoreIDGame, len(found))
+	for uid, gs := range found {
+		for _, g := range gs {
+			games[uid] = append(games[uid], externalgame.StoreIDGame{IGDBID: int32(g.IGDBID), Title: g.Title}) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+		}
+	}
+	if err := w.DB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		return externalgame.RecordStoreIDLookup(ctx, tx, p.UserID, p.Storefront, uids, games)
+	}); err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "dispatch_sync: storing the store ID lookup failed; keeping the stored results",
+			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	}
 }
 
 // ownedExtras reads the storefront's Owned extras, when its adapter lists
@@ -518,8 +565,10 @@ func (IGDBMatchArgs) InsertOpts() river.InsertOpts {
 }
 
 // IGDBMatchWorker matches a sync item's game to IGDB, or hands it straight to
-// the write stage when it is already matched or skipped, or when a same-title
-// game has a decision it can take (precedent, #1449). It is also what the
+// the write stage when it is already matched or skipped. An undecided game is
+// matched to the IGDB game its store ID names when the dispatch's lookup found
+// one (#2121), else takes a same-title game's decision (precedent, #1449),
+// else is searched by title. It is also what the
 // module queues by itself for a sync item (Retry, recovery).
 type IGDBMatchWorker struct {
 	river.WorkerDefaults[IGDBMatchArgs]
@@ -565,6 +614,15 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 		return w.toWrite(ctx, rj, item.ID, nil)
 	}
 
+	// Store-ID match: the game's stored lookup result names one IGDB game, so
+	// it is matched to that game, before precedent and the search.
+	if w.IGDBClient.Configured() && eg.StoreIDResult != nil && *eg.StoreIDResult == models.StoreIDOne {
+		done, err := w.matchByStoreID(ctx, rj, item, &eg)
+		if done || err != nil {
+			return err
+		}
+	}
+
 	// Precedent: a same-title game has a decision, so this game takes it and
 	// is not searched. Checked without a lock first; the take decides.
 	has, err := externalgame.HasPrecedent(ctx, w.DB, eg.ID)
@@ -599,6 +657,39 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 		slog.DebugContext(ctx, "igdb_match: precedent gone before it was taken, searching", logging.KeyJobItemID, item.ID)
 	}
 	return w.search(ctx, rj, item, &eg)
+}
+
+// matchByStoreID matches the game to the IGDB game its stored lookup result
+// names and hands the item to the write stage; a Match or Skip that committed
+// meanwhile wins, and the write stage writes that. A match it wrote settles
+// the same-title games this sync left Unmatched and queues the DLC check, as
+// a confident title match does. It reports done=false, with nothing written,
+// when the stored result no longer names one game: the caller goes on to
+// precedent and the search.
+func (w *IGDBMatchWorker) matchByStoreID(ctx context.Context, rj *river.Job[IGDBMatchArgs], item *models.JobItem, eg *models.ExternalGame) (done bool, err error) {
+	var matched *int32
+	err = w.LC.NextStage(ctx, item.ID, rj.ID, joblifecycle.Stage{
+		Args: UserGameArgs{JobItemID: item.ID},
+		Own: func(ctx context.Context, tx bun.Tx) (err error) {
+			matched, err = externalgame.MatchByStoreID(ctx, tx, eg.ID)
+			if errors.Is(err, externalgame.ErrNoStoreIDMatch) {
+				return joblifecycle.Abort(err)
+			}
+			return err
+		},
+	})
+	if errors.Is(err, externalgame.ErrNoStoreIDMatch) {
+		return false, nil
+	}
+	if err != nil {
+		return true, exitOrRetry(ctx, err)
+	}
+	// matched is set only when the write committed.
+	if matched != nil {
+		w.settle(ctx, item, eg)
+		dlcimport.QueueForMatch(ctx, w.DB, w.RiverClient, item.UserID, *matched)
+	}
+	return true, nil
 }
 
 // toWrite hands the item to the write stage, with own as the transition's

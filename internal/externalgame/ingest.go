@@ -29,6 +29,9 @@ type Sighting struct {
 	// StoreLink is the store link the storefront's library names (itch.io's
 	// page URL); the stored one is kept when it is empty.
 	StoreLink string
+	// IGDBStoreID is the ID IGDB keeps for the product, empty for a
+	// storefront without one. A changed ID clears the stored lookup result.
+	IGDBStoreID string
 	// Platforms are canonical platform slugs, already resolved by the caller.
 	// PlaytimeHours and the achievements go on the first one.
 	Platforms     []string
@@ -57,10 +60,12 @@ func Seen(ctx context.Context, db bun.IDB, s Sighting) (id string, skipped bool,
 		sourceMetaJSON, _ = json.Marshal(s.SourceMetadata) //nolint:errcheck // marshaling a map[string]string cannot fail
 	}
 	if err := db.NewRaw(`
-		INSERT INTO external_games (id, user_id, storefront, external_id, title, is_available, ownership_status, source_metadata, store_link, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, true, ?, ?, NULLIF(?, ''), now(), now())
+		INSERT INTO external_games (id, user_id, storefront, external_id, title, is_available, ownership_status, source_metadata, store_link, igdb_store_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, true, ?, ?, NULLIF(?, ''), NULLIF(?, ''), now(), now())
 		ON CONFLICT (user_id, storefront, external_id) DO UPDATE SET
 			title = EXCLUDED.title,
+			igdb_store_id = EXCLUDED.igdb_store_id,
+			`+clearStaleStoreIDResult+`
 			ownership_status = EXCLUDED.ownership_status,
 			source_metadata = COALESCE(EXCLUDED.source_metadata, external_games.source_metadata),
 			store_link = COALESCE(EXCLUDED.store_link, external_games.store_link),
@@ -68,7 +73,7 @@ func Seen(ctx context.Context, db bun.IDB, s Sighting) (id string, skipped bool,
 			updated_at = now()
 		RETURNING id, is_skipped`,
 		uuid.NewString(), s.UserID, s.Storefront, s.ExternalID, s.Title,
-		s.OwnershipStatus, nullableJSON(sourceMetaJSON), s.StoreLink,
+		s.OwnershipStatus, nullableJSON(sourceMetaJSON), s.StoreLink, s.IGDBStoreID,
 	).Scan(ctx, &row); err != nil {
 		return "", false, fmt.Errorf("upsert external_game: %w", err)
 	}
