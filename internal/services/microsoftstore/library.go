@@ -447,8 +447,11 @@ func (c *Client) GetLibrary(ctx context.Context, accessToken string, onBatch fun
 				}
 			}
 			entry := storefrontadapter.ExternalGameEntry{
-				ExternalID:      g.productID,
-				IGDBStoreID:     g.productID,
+				ExternalID: g.productID,
+				// IGDB keeps Microsoft Store product IDs in upper case and
+				// matches them exactly; Microsoft's own answers do not agree on
+				// the case.
+				IGDBStoreID:     strings.ToUpper(g.productID),
 				Title:           p.title(),
 				Platforms:       platforms.slugs(),
 				OwnershipStatus: g.ownership,
