@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/db/models"
+	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 )
 
@@ -38,7 +39,7 @@ func TestRecordStoreIDLookup(t *testing.T) {
 	err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220", "70", "400"}, map[string][]StoreIDGame{
 		"220": {{IGDBID: 233, Title: "Half-Life 2"}},
 		"400": {{IGDBID: 71, Title: "Portal"}, {IGDBID: 9000, Title: "Portal: Still Alive"}},
-	})
+	}, false)
 	if err != nil {
 		t.Fatalf("RecordStoreIDLookup: %v", err)
 	}
@@ -62,11 +63,76 @@ func TestRecordStoreIDLookup(t *testing.T) {
 	}
 
 	// A later lookup replaces the result: the one game becomes none.
-	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220"}, nil); err != nil {
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220"}, nil, false); err != nil {
 		t.Fatalf("RecordStoreIDLookup again: %v", err)
 	}
 	if g := loadGame(t, one); storeIDResult(g) != models.StoreIDNone || g.StoreIDIGDBID != nil || g.StoreIDIGDBTitle != nil {
 		t.Errorf("after a second lookup: result %q id %v, want none", storeIDResult(g), g.StoreIDIGDBID)
+	}
+}
+
+// On a loose storefront (the PlayStation Store, #2122) the one game a Store ID
+// names counts only for a game whose own title normalises to its name, an
+// Episode counting as its parent game (the season). Each of the user's games
+// sharing a Store ID is judged on its own title.
+func TestRecordStoreIDLookup_Loose(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+	psn := func(extID, title, concept string) string {
+		return egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "playstation-store", ExternalID: extID, Title: title, IGDBStoreID: concept})
+	}
+	same := psn("CUSA1", "Ghost of Tsushima™", "C1")
+	sharedOther := psn("CUSA2", "Ghost of Tsushima: Legends", "C1")
+	episode := psn("CUSA3", "Life Is Strange™", "C2")
+	twoEpisodes := psn("CUSA4", "Life is Strange", "C3")
+	episodeTitle := psn("CUSA5", "Life Is Strange - Episode 1", "C2b")
+	differs := psn("CUSA6", "Mafia III", "C4")
+	several := psn("CUSA7", "Portal", "C5")
+
+	lis := func(id int32) StoreIDGame {
+		return StoreIDGame{IGDBID: id, Title: "Life Is Strange - Episode", GameType: enum.EpisodeGameType, ParentID: 7000, ParentTitle: "Life Is Strange"}
+	}
+	err := RecordStoreIDLookup(ctx, testDB, userID, "playstation-store", []string{"C1", "C2", "C3", "C2b", "C4", "C5"}, map[string][]StoreIDGame{
+		"C1":  {{IGDBID: 100, Title: "Ghost of Tsushima"}},
+		"C2":  {lis(7001)},
+		"C3":  {lis(7001), lis(7002)},
+		"C2b": {{IGDBID: 7001, Title: "Life Is Strange - Episode 1", GameType: enum.EpisodeGameType, ParentID: 7000, ParentTitle: "Life Is Strange"}},
+		"C4":  {{IGDBID: 8000, Title: "Mafia: Trilogy"}},
+		"C5":  {{IGDBID: 71, Title: "Portal"}, {IGDBID: 9000, Title: "Portal: Still Alive"}},
+	}, true)
+	if err != nil {
+		t.Fatalf("RecordStoreIDLookup: %v", err)
+	}
+
+	for name, tc := range map[string]struct {
+		id     string
+		result models.StoreIDResult
+		igdbID int32
+		title  string
+	}{
+		"same title":                   {same, models.StoreIDOne, 100, "Ghost of Tsushima"},
+		"other title on a shared ID":   {sharedOther, models.StoreIDNone, 0, ""},
+		"episode, season's title":      {episode, models.StoreIDOne, 7000, "Life Is Strange"},
+		"two episodes of one season":   {twoEpisodes, models.StoreIDOne, 7000, "Life Is Strange"},
+		"episode, the episode's title": {episodeTitle, models.StoreIDNone, 0, ""},
+		"different title":              {differs, models.StoreIDNone, 0, ""},
+		"several":                      {several, models.StoreIDSeveral, 0, ""},
+	} {
+		g := loadGame(t, tc.id)
+		if storeIDResult(g) != tc.result {
+			t.Errorf("%s: result %q, want %q", name, storeIDResult(g), tc.result)
+			continue
+		}
+		if tc.result != models.StoreIDOne {
+			if g.StoreIDIGDBID != nil || g.StoreIDIGDBTitle != nil {
+				t.Errorf("%s: names %v %v, want no game", name, g.StoreIDIGDBID, g.StoreIDIGDBTitle)
+			}
+			continue
+		}
+		if g.StoreIDIGDBID == nil || *g.StoreIDIGDBID != tc.igdbID || g.StoreIDIGDBTitle == nil || *g.StoreIDIGDBTitle != tc.title {
+			t.Errorf("%s: names %v %v, want %d %q", name, g.StoreIDIGDBID, g.StoreIDIGDBTitle, tc.igdbID, tc.title)
+		}
 	}
 }
 
@@ -90,7 +156,7 @@ func TestSeen_IGDBStoreID(t *testing.T) {
 	if g := loadGame(t, id); g.IGDBStoreID == nil || *g.IGDBStoreID != "10" {
 		t.Fatalf("igdb_store_id = %v, want 10", g.IGDBStoreID)
 	}
-	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"10"}, map[string][]StoreIDGame{"10": {{IGDBID: 5, Title: "G"}}}); err != nil {
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"10"}, map[string][]StoreIDGame{"10": {{IGDBID: 5, Title: "G"}}}, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -116,7 +182,7 @@ func TestMatchByStoreID(t *testing.T) {
 		if found != nil {
 			m = map[string][]StoreIDGame{g.ExternalID: found}
 		}
-		if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{g.ExternalID}, m); err != nil {
+		if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{g.ExternalID}, m, false); err != nil {
 			t.Fatal(err)
 		}
 		return id

@@ -14,12 +14,22 @@ const (
 	SourceSteam          = 1
 	SourceGOG            = 5
 	SourceMicrosoftStore = 11
+	// SourcePlayStationStoreUS is IGDB's "Playstation Store US": its uids are
+	// PlayStation Store concept IDs.
+	SourcePlayStationStoreUS = 36
 )
 
 // StoreGame is an IGDB game a store record names.
 type StoreGame struct {
 	IGDBID int
 	Title  string
+	// GameType is IGDB's game type (0 Main Game, 6 Episode, ...); 0 also when
+	// IGDB leaves it empty.
+	GameType int16
+	// ParentID and ParentTitle name the game's parent game (an Episode's
+	// season); 0 and "" for a game without one.
+	ParentID    int
+	ParentTitle string
 }
 
 // storeIDChunk caps how many IDs one external_games query asks for, and
@@ -33,14 +43,19 @@ const (
 type igdbExternalGame struct {
 	UID  string `json:"uid"`
 	Game *struct {
-		ID   int    `json:"id"`
-		Name string `json:"name"`
+		ID         int    `json:"id"`
+		Name       string `json:"name"`
+		GameType   int16  `json:"game_type"`
+		ParentGame *struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		} `json:"parent_game"`
 	} `json:"game"`
 }
 
 // LookupStoreIDs looks up uids in IGDB's store records (its external_games)
 // of the external game source source (SourceSteam, SourceGOG,
-// SourceMicrosoftStore), many IDs per request. It returns, per ID, the
+// SourceMicrosoftStore, SourcePlayStationStoreUS), many IDs per request. It returns, per ID, the
 // distinct IGDB games its records name: several records naming one game
 // count as one. An ID absent from the map names no game. Any failed request
 // fails the whole lookup.
@@ -56,7 +71,7 @@ func (c *Client) LookupStoreIDs(ctx context.Context, source int, uids []string) 
 			quoted[i] = `"` + escapeIGDB(u) + `"`
 		}
 		for offset := 0; ; offset += maxStoreRecords {
-			query := fmt.Sprintf(`fields uid, game.name; where external_game_source = %d & uid = (%s); sort id asc; limit %d; offset %d;`,
+			query := fmt.Sprintf(`fields uid, game.name, game.game_type, game.parent_game.name; where external_game_source = %d & uid = (%s); sort id asc; limit %d; offset %d;`,
 				source, strings.Join(quoted, ","), maxStoreRecords, offset)
 			records, err := c.queryExternalGames(ctx, query)
 			if err != nil {
@@ -66,7 +81,10 @@ func (c *Client) LookupStoreIDs(ctx context.Context, source int, uids []string) 
 				if r.Game == nil {
 					continue
 				}
-				g := StoreGame{IGDBID: r.Game.ID, Title: r.Game.Name}
+				g := StoreGame{IGDBID: r.Game.ID, Title: r.Game.Name, GameType: r.Game.GameType}
+				if p := r.Game.ParentGame; p != nil {
+					g.ParentID, g.ParentTitle = p.ID, p.Name
+				}
 				if !containsGame(out[r.UID], g.IGDBID) {
 					out[r.UID] = append(out[r.UID], g)
 				}

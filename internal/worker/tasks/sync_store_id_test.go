@@ -25,7 +25,8 @@ import (
 // the games in records (absent: none), and its title search answers with
 // search. failStore makes the store records answer 500.
 type sidIGDB struct {
-	records      map[string][]int // uid -> IGDB game ids
+	records      map[string][]int            // uid -> IGDB game ids
+	games        map[string][]map[string]any // uid -> whole IGDB games, used instead of records
 	search       []map[string]any
 	failStore    bool
 	storeQueries atomic.Int32
@@ -52,6 +53,9 @@ func (f *sidIGDB) client(t *testing.T) *igdb.Client {
 		}
 		var out []map[string]any
 		for _, m := range sidUIDs.FindAllStringSubmatch(string(body), -1) {
+			for _, g := range f.games[m[1]] {
+				out = append(out, map[string]any{"uid": m[1], "game": g})
+			}
 			for _, id := range f.records[m[1]] {
 				out = append(out, map[string]any{"uid": m[1], "game": map[string]any{"id": id, "name": "IGDB Game"}})
 			}
@@ -280,4 +284,82 @@ func TestSync_StoreID_NotLookedUp(t *testing.T) {
 			t.Errorf("matched to %v, want the precedent's 800", eg.Resolved)
 		}
 	})
+}
+
+// A PlayStation Store game's Store ID is its concept, and a concept names
+// products loosely (#2122): the one game it names counts only when the
+// game's own title normalises to that game's name, and an Episode counts as
+// its season. A decided game keeps its decision.
+func TestSync_StoreID_PlayStationStore(t *testing.T) {
+	userID := edSetup(t)
+	ctx := context.Background()
+	if _, err := testDB.ExecContext(ctx,
+		`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (gen_random_uuid(), ?, 'playstation-store', 'daily')`, userID); err != nil {
+		t.Fatal(err)
+	}
+	psnGame := func(g edGame) string { g.storefront = "playstation-store"; return edInsertGame(t, userID, g) }
+	// A same-title game with a decision: the Store ID match comes first.
+	psnGame(edGame{extID: "OLD", title: "Ghost of Tsushima", available: true, resolved: 800, age: time.Hour})
+	psnGame(edGame{extID: "MATCHED", title: "Judgment", available: true, resolved: 900, age: time.Hour})
+	psnGame(edGame{extID: "SKIPPED", title: "Ratchet & Clank", available: true, skipped: true, age: time.Hour})
+
+	game := func(id int, name string) map[string]any {
+		return map[string]any{"id": id, "name": name, "game_type": 0}
+	}
+	f := &sidIGDB{
+		games: map[string][]map[string]any{
+			"C1": {game(100, "Ghost of Tsushima")},
+			"C2": {map[string]any{"id": 8000, "name": "Mafia: Trilogy", "game_type": 3}},
+			"C3": {map[string]any{"id": 7001, "name": "Life Is Strange - Episode 1", "game_type": 6,
+				"parent_game": map[string]any{"id": 7000, "name": "Life Is Strange"}}},
+			"C4": {game(400, "Judgment")},
+			"C5": {game(500, "Ratchet & Clank")},
+		},
+		// The title search finds each title with confidence.
+		search: []map[string]any{
+			{"id": 700, "name": "Mafia III", "slug": "mafia-iii"},
+			{"id": 701, "name": "Life Is Strange", "slug": "life-is-strange"},
+		},
+	}
+	entry := func(extID, title, concept string) tasks.ExternalGameEntry {
+		return tasks.ExternalGameEntry{ExternalID: extID, Title: title, IGDBStoreID: concept, Platforms: []string{"playstation-4"}}
+	}
+	c := f.client(t)
+	lc := newTestLC(t)
+	jobID := edInsertJob(t, userID, "pending", true)
+	w := &tasks.DispatchSyncWorker{DB: testDB, LC: lc, IGDBClient: c, Adapter: adapterFactory(&fakeStorefrontAdapter{batches: [][]tasks.ExternalGameEntry{{
+		entry("GHOST", "Ghost of Tsushima™", "C1"),
+		entry("MAFIA", "Mafia III", "C2"),
+		entry("LIS", "Life Is Strange™", "C3"),
+		entry("MATCHED", "Judgment", "C4"),
+		entry("SKIPPED", "Ratchet & Clank", "C5"),
+	}}})}
+	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "playstation-store"})); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	drainSync(t, &tasks.IGDBMatchWorker{DB: testDB, LC: lc, IGDBClient: c}, &tasks.UserGameWorker{DB: testDB, LC: lc})
+
+	if got := sidStored(t, userID, "MAFIA"); !got.is("none", 0) {
+		t.Errorf("MAFIA: stored %v/%v, want none: the concept's game has another title", got.Result, got.IGDBID)
+	}
+	for extID, want := range map[string]int32{
+		"GHOST":   100, // by Store ID, ahead of OLD's 800
+		"MAFIA":   700, // by the title search
+		"LIS":     7000,
+		"MATCHED": 900,
+	} {
+		if _, eg := edGet(t, userID, extID); !sameInt32(eg.Resolved, want) {
+			t.Errorf("%s matched to %v, want %d", extID, eg.Resolved, want)
+		}
+	}
+	if _, eg := edGet(t, userID, "SKIPPED"); !eg.IsSkipped || eg.Resolved != nil {
+		t.Errorf("SKIPPED = skipped %v match %v, want its skip kept", eg.IsSkipped, eg.Resolved)
+	}
+	var title string
+	if err := testDB.NewRaw(`SELECT title FROM games WHERE id = 7000`).Scan(ctx, &title); err != nil || title != "Life Is Strange" {
+		t.Errorf("games row 7000 title = %q (%v), want the season's", title, err)
+	}
+	if got := jobStatus(t, jobID); got != models.JobStatusCompleted {
+		t.Errorf("job = %q, want completed", got)
+	}
 }

@@ -131,12 +131,20 @@
 // product id), so the enrichment never selects them. The PlayStation
 // Store resolver signs in with the user's stored token; the others need no
 // sign-in. The resolvers themselves live in
-// internal/services/storelink.
+// internal/services/storelink. A PlayStation Store sync resolves a game's
+// concept through the same resolver, once, when its Store link holds none
+// (#2122): the concept is both its Store link and its Store ID.
 // An Epic Games Store game with no store link gets a Store search link
 // instead (Links): the store's search for the game's own title,
 // since Epic's product mapping covers only part of its catalog.
 //
+// A definition may name the IGDB external game source of the storefront's
+// Store IDs (IGDBSource), and mark them loose (LooseStoreIDs): the
+// PlayStation Store's concepts, whose one game counts only for a game of the
+// same title.
+//
 // The package imports the storefront service packages, storefrontadapter,
-// storelink, crypto and models; it imports neither internal/api,
+// storelink, crypto, models and externalgame (to read a game's stored Store
+// link); it imports neither internal/api,
 // internal/worker/tasks nor internal/joblifecycle (guard_test.go).
 package storefront

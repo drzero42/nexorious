@@ -13,7 +13,9 @@ type ExternalGameEntry struct {
 	// IGDBStoreID is the ID IGDB keeps for the product in its store records
 	// (external_games), for a storefront whose IDs IGDB records
 	// (storefront.IGDBSource); empty for any other. It is not derived from
-	// ExternalID, which stays the game's identity: the two can differ.
+	// ExternalID, which stays the game's identity: the two can differ. A
+	// PlayStation Store game's is its concept, set by internal/storefront
+	// around the adapter, not by the adapter itself (#2122).
 	IGDBStoreID   string
 	Title         string
 	PlaytimeHours float64  // 0 when the storefront does not provide playtime; fractional when available (Steam, PSN)
