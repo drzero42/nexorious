@@ -376,7 +376,10 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 // game, or several (#2121). Every game of the batch is looked up, decided or
 // not. It does nothing for a storefront IGDB keeps no store records of or
 // without an IGDB client. A failed lookup is logged and leaves each game's
-// stored result as it was; it fails neither the sync nor any item.
+// stored result as it was; it fails neither the sync nor any item. For a
+// storefront whose Store IDs are loose (the PlayStation Store, #2122), a
+// game's one game counts only under the title check
+// (externalgame.RecordStoreIDLookup).
 func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncArgs, uids []string) {
 	source, ok := storefront.IGDBSource(p.Storefront)
 	if !ok || len(uids) == 0 || !w.IGDBClient.Configured() {
@@ -393,11 +396,14 @@ func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncA
 	games := make(map[string][]externalgame.StoreIDGame, len(found))
 	for uid, gs := range found {
 		for _, g := range gs {
-			games[uid] = append(games[uid], externalgame.StoreIDGame{IGDBID: int32(g.IGDBID), Title: g.Title}) //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+			games[uid] = append(games[uid], externalgame.StoreIDGame{
+				IGDBID: int32(g.IGDBID), Title: g.Title, GameType: g.GameType, //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+				ParentID: int32(g.ParentID), ParentTitle: g.ParentTitle, //nolint:gosec // as above
+			})
 		}
 	}
 	if err := w.DB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		return externalgame.RecordStoreIDLookup(ctx, tx, p.UserID, p.Storefront, uids, games)
+		return externalgame.RecordStoreIDLookup(ctx, tx, p.UserID, p.Storefront, uids, games, storefront.LooseStoreIDs(p.Storefront))
 	}); err != nil && ctx.Err() == nil {
 		slog.WarnContext(ctx, "dispatch_sync: storing the store ID lookup failed; keeping the stored results",
 			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
@@ -615,8 +621,12 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 	}
 
 	// Store-ID match: the game's stored lookup result names one IGDB game, so
-	// it is matched to that game, before precedent and the search.
-	if w.IGDBClient.Configured() && eg.StoreIDResult != nil && *eg.StoreIDResult == models.StoreIDOne {
+	// it is matched to that game, before precedent and the search. On a loose
+	// storefront (#2122) an extra the adapter marks as not a game is never
+	// matched by Store ID: its concept can name the game it comes with, and
+	// the sync's own Skip is what decides it.
+	if w.IGDBClient.Configured() && eg.StoreIDResult != nil && *eg.StoreIDResult == models.StoreIDOne &&
+		(!storefront.LooseStoreIDs(eg.Storefront) || !readSyncItem(item.SourceMetadata).NotAGame) {
 		done, err := w.matchByStoreID(ctx, rj, item, &eg)
 		if done || err != nil {
 			return err

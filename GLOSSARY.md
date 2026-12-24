@@ -107,6 +107,10 @@ _Avoid_: rematch (for a first match)
 The storefront's own identifier for an External game, such as a Steam appid. A sync uses it to recognise the game again; it is not the External game's id, which Nexorious assigns.
 _Avoid_: external game id (the External game's own id)
 
+**Store ID**:
+The ID IGDB keeps for an External game's product in its store records, such as a Steam appid or a PlayStation Store concept. It is the External id for most storefronts; a PlayStation Store game's External id is its title ID, and one concept can be the Store ID of several of the user's games.
+_Avoid_: IGDB store ID, concept ID (outside the PlayStation Store)
+
 **Store link**:
 The storefront's product page for an External game.
 _Avoid_: store URL, store page link

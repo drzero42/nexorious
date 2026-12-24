@@ -134,3 +134,30 @@ func TestClient_LookupStoreIDs_PagesPastAFullPage(t *testing.T) {
 		t.Errorf("1 = %+v, want both games, the second from page two", got["1"])
 	}
 }
+
+// A record's game carries its game type and, for one with a parent (an
+// Episode), the parent game: a loose storefront's lookup counts an Episode as
+// its season (#2122).
+func TestClient_LookupStoreIDs_GameTypeAndParent(t *testing.T) {
+	client, _, queries := newStoreIDTestClient(t, `[
+		{"uid":"10000","game":{"id":7001,"name":"Life Is Strange - Episode 1","game_type":6,"parent_game":{"id":7000,"name":"Life Is Strange"}}},
+		{"uid":"20000","game":{"id":8000,"name":"Mafia: Trilogy","game_type":3}}]`)
+
+	got, err := client.LookupStoreIDs(context.Background(), SourcePlayStationStoreUS, []string{"10000", "20000"})
+	if err != nil {
+		t.Fatalf("LookupStoreIDs: %v", err)
+	}
+	q := (*queries)[0]
+	for _, want := range []string{"external_game_source = 36", "game.game_type", "game.parent_game.name"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("query %q does not contain %q", q, want)
+		}
+	}
+	want := StoreGame{IGDBID: 7001, Title: "Life Is Strange - Episode 1", GameType: 6, ParentID: 7000, ParentTitle: "Life Is Strange"}
+	if g := got["10000"]; len(g) != 1 || g[0] != want {
+		t.Errorf("10000 = %+v, want %+v", g, want)
+	}
+	if g := got["20000"]; len(g) != 1 || g[0] != (StoreGame{IGDBID: 8000, Title: "Mafia: Trilogy", GameType: 3}) {
+		t.Errorf("20000 = %+v, want Mafia: Trilogy, a bundle without a parent", g)
+	}
+}

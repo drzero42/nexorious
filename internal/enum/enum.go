@@ -282,6 +282,12 @@ func IsBundleGameType(t *int16) bool {
 	return t != nil && *t == BundleGameType
 }
 
+// EpisodeGameType is IGDB's game type of an Episode (6): a part the game was
+// released in, linked with parent_game to the season it belongs to. A loose
+// storefront's Store ID that names an Episode counts as naming its season
+// (#2122).
+const EpisodeGameType int16 = 6
+
 // RemakeGameTypes are the IGDB game types of a remake (8) or remaster (9)
 // (#2018). IGDB links each to the game it remakes with parent_game, but it is
 // a game of its own, never a version of that game.

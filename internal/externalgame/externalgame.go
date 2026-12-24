@@ -12,8 +12,9 @@
 // side of a sync (Seen, RecordStoreIDLookup, MatchByStoreID, AutoMatch,
 // AutoSkip, MatchDLC, MatchUnderLock, PrunePlatforms, MarkUnavailable), the
 // store-link and reset writes (SetStoreLink, DeleteForStorefront,
-// DeleteForAllUsers), and the read of a game's IGDB platform IDs that scopes
-// its IGDB search (IGDBPlatformIDs).
+// DeleteForAllUsers), the read of the stored Store links a PlayStation Store
+// sync reuses as Store IDs (StoreLinks), and the read of a game's IGDB
+// platform IDs that scopes its IGDB search (IGDBPlatformIDs).
 //
 // It owns an External game's state (#2101, ADR 0019, models.ExternalGameState):
 // Skipped, Failed, Matched or Unmatched, in that order of precedence. The

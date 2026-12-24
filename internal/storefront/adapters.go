@@ -17,6 +17,7 @@ import (
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	playstationstoresvc "github.com/drzero42/nexorious/internal/services/playstationstore"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
+	"github.com/drzero42/nexorious/internal/services/storelink"
 )
 
 // Clients are the storefront service clients Connections reaches the
@@ -60,6 +61,12 @@ type definition struct {
 	// store IDs (ExternalGameEntry.IGDBStoreID); 0 for a storefront IGDB
 	// keeps no store records of.
 	igdbSource int
+	// looseStoreIDs marks a storefront whose Store IDs name products
+	// loosely, so the one game an ID names counts only for a game whose title
+	// is close to its name (#2122, externalgame.RecordStoreIDLookup). Only the
+	// PlayStation Store's concepts are loose: one concept can hold a game, its
+	// remaster and its bundles.
+	looseStoreIDs bool
 }
 
 // reachableBy reports whether c can sign in to and sync the storefront.
@@ -71,7 +78,7 @@ func (d definition) reachableBy(c *Connections) bool {
 // the sync API lists them (GET /sync/config).
 var definitions = []definition{
 	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}, igdbSource: igdb.SourceSteam},
-	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}},
+	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}, igdbSource: igdb.SourcePlayStationStoreUS, looseStoreIDs: true},
 	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured},
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
@@ -111,6 +118,14 @@ func Known(slug string) bool {
 func IGDBSource(slug string) (int, bool) {
 	d, _ := lookup(slug)
 	return d.igdbSource, d.igdbSource != 0
+}
+
+// LooseStoreIDs reports whether the storefront's Store IDs name products
+// loosely (the PlayStation Store): the one game an ID names counts only for a
+// game whose title is close to its name (#2122).
+func LooseStoreIDs(slug string) bool {
+	d, _ := lookup(slug)
+	return d.looseStoreIDs
 }
 
 // signIn is a stored Connection as a sync loaded it.
@@ -177,7 +192,12 @@ func playStationStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return playstationstoresvc.NewAdapter(playstationstoresvc.NewClient(), creds.NPSSOToken), nil
+	return &playStationStoreLibrary{
+		inner:    playstationstoresvc.NewAdapter(playstationstoresvc.NewClient(), creds.NPSSOToken),
+		db:       s.stored.conns.db,
+		userID:   s.userID,
+		concepts: storelink.NewPSNResolver(newPSNConceptClient(), creds.NPSSOToken),
+	}, nil
 }
 
 func gogAdapter(s *signIn) (storefrontadapter.Adapter, error) {
