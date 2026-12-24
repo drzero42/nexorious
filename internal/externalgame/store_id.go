@@ -55,9 +55,10 @@ const clearStaleStoreIDResult = `
 // loose is set for a storefront whose Store IDs name products loosely (the
 // PlayStation Store's concepts, #2122). There an Episode counts as its parent
 // game (the season), and the one game an ID names counts only for a game
-// whose own title normalises to that game's name
-// (matching.NormalizeTitle); for any other game of the ID the result is
-// none. Without loose, the one game counts whatever its title.
+// whose own title is close to that game's name: the title search's fuzzy
+// score reaches its threshold (closeTitle). For any other game of the ID the
+// result is none, and the title search decides. Without loose, the one game
+// counts whatever its title.
 func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront string, looked []string, found map[string][]StoreIDGame, loose bool) error {
 	if len(looked) == 0 {
 		return nil
@@ -83,7 +84,7 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 		var igdbID *int32
 		var title *string
 		switch {
-		case len(games) == 1 && (!loose || matching.NormalizeTitle(r.Title) == matching.NormalizeTitle(games[0].Title)):
+		case len(games) == 1 && (!loose || closeTitle(r.Title, games[0].Title)):
 			result, igdbID, title = models.StoreIDOne, &games[0].IGDBID, &games[0].Title
 		case len(games) > 1:
 			result = models.StoreIDSeveral
@@ -98,6 +99,17 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 		}
 	}
 	return nil
+}
+
+// closeTitle reports whether a store's title is close enough to the name of
+// the game its Store ID names for the ID to count on a loose storefront: the
+// title search's fuzzy score of the normalised pair reaches the search's own
+// auto-resolve threshold, so case and trademark signs make no difference. Small differences pass ("Galak-Z" and "Galak-Z:
+// The Dimensional", "Baldur's Gate 3" and "Baldur's Gate III"); another game
+// or a DLC under the same concept does not ("Mafia III" and "Mafia:
+// Trilogy").
+func closeTitle(storeTitle, igdbName string) bool {
+	return matching.FuzzyConfidence(matching.NormalizeTitle(storeTitle), matching.NormalizeTitle(igdbName)) >= matching.AutoResolveThreshold
 }
 
 // seasonsOf returns games with each Episode replaced by its parent game,

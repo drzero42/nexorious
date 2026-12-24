@@ -621,8 +621,12 @@ func (w *IGDBMatchWorker) Work(ctx context.Context, rj *river.Job[IGDBMatchArgs]
 	}
 
 	// Store-ID match: the game's stored lookup result names one IGDB game, so
-	// it is matched to that game, before precedent and the search.
-	if w.IGDBClient.Configured() && eg.StoreIDResult != nil && *eg.StoreIDResult == models.StoreIDOne {
+	// it is matched to that game, before precedent and the search. On a loose
+	// storefront (#2122) an extra the adapter marks as not a game is never
+	// matched by Store ID: its concept can name the game it comes with, and
+	// the sync's own Skip is what decides it.
+	if w.IGDBClient.Configured() && eg.StoreIDResult != nil && *eg.StoreIDResult == models.StoreIDOne &&
+		(!storefront.LooseStoreIDs(eg.Storefront) || !readSyncItem(item.SourceMetadata).NotAGame) {
 		done, err := w.matchByStoreID(ctx, rj, item, &eg)
 		if done || err != nil {
 			return err

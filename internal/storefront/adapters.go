@@ -62,8 +62,8 @@ type definition struct {
 	// keeps no store records of.
 	igdbSource int
 	// looseStoreIDs marks a storefront whose Store IDs name products
-	// loosely, so the one game an ID names counts only for a game of the
-	// same title (#2122, externalgame.RecordStoreIDLookup). Only the
+	// loosely, so the one game an ID names counts only for a game whose title
+	// is close to its name (#2122, externalgame.RecordStoreIDLookup). Only the
 	// PlayStation Store's concepts are loose: one concept can hold a game, its
 	// remaster and its bundles.
 	looseStoreIDs bool
@@ -122,7 +122,7 @@ func IGDBSource(slug string) (int, bool) {
 
 // LooseStoreIDs reports whether the storefront's Store IDs name products
 // loosely (the PlayStation Store): the one game an ID names counts only for a
-// game of the same title (#2122).
+// game whose title is close to its name (#2122).
 func LooseStoreIDs(slug string) bool {
 	d, _ := lookup(slug)
 	return d.looseStoreIDs

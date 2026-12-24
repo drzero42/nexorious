@@ -314,6 +314,7 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 				"parent_game": map[string]any{"id": 7000, "name": "Life Is Strange"}}},
 			"C4": {game(400, "Judgment")},
 			"C5": {game(500, "Ratchet & Clank")},
+			"C6": {game(600, "Detroit: Become Human")},
 		},
 		// The title search finds each title with confidence.
 		search: []map[string]any{
@@ -324,6 +325,10 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 	entry := func(extID, title, concept string) tasks.ExternalGameEntry {
 		return tasks.ExternalGameEntry{ExternalID: extID, Title: title, IGDBStoreID: concept, Platforms: []string{"playstation-4"}}
 	}
+	// An extra the adapter marks as not a game, whose concept names the
+	// game: never matched by Store ID, so the sync's own Skip takes it.
+	artBook := entry("ART", "The Art of Detroit: Become Human™", "C6")
+	artBook.NotAGame = true
 	c := f.client(t)
 	lc := newTestLC(t)
 	jobID := edInsertJob(t, userID, "pending", true)
@@ -333,6 +338,7 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 		entry("LIS", "Life Is Strange™", "C3"),
 		entry("MATCHED", "Judgment", "C4"),
 		entry("SKIPPED", "Ratchet & Clank", "C5"),
+		artBook,
 	}}})}
 	if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "playstation-store"})); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -354,6 +360,9 @@ func TestSync_StoreID_PlayStationStore(t *testing.T) {
 	}
 	if _, eg := edGet(t, userID, "SKIPPED"); !eg.IsSkipped || eg.Resolved != nil {
 		t.Errorf("SKIPPED = skipped %v match %v, want its skip kept", eg.IsSkipped, eg.Resolved)
+	}
+	if _, eg := edGet(t, userID, "ART"); !eg.IsSkipped || eg.Resolved != nil {
+		t.Errorf("ART = skipped %v match %v, want skipped as not a game, never matched by Store ID", eg.IsSkipped, eg.Resolved)
 	}
 	var title string
 	if err := testDB.NewRaw(`SELECT title FROM games WHERE id = 7000`).Scan(ctx, &title); err != nil || title != "Life Is Strange" {

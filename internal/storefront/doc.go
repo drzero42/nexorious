@@ -140,8 +140,8 @@
 //
 // A definition may name the IGDB external game source of the storefront's
 // Store IDs (IGDBSource), and mark them loose (LooseStoreIDs): the
-// PlayStation Store's concepts, whose one game counts only for a game of the
-// same title.
+// PlayStation Store's concepts, whose one game counts only for a game whose
+// title is close to its name.
 //
 // The package imports the storefront service packages, storefrontadapter,
 // storelink, crypto, models and externalgame (to read a game's stored Store
