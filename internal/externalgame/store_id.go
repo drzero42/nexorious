@@ -3,8 +3,10 @@ package externalgame
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 
 	"github.com/uptrace/bun"
@@ -13,6 +15,7 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/igdbgame"
 	"github.com/drzero42/nexorious/internal/services/matching"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 // Store-ID matching (#2121): a sync looks up each game's IGDB store ID
@@ -39,6 +42,9 @@ type StoreIDGame struct {
 	ParentID          int32
 	ParentTitle       string
 	ParentReleaseYear int16
+	// VersionParentID is the game IGDB lists this one as a version of (an
+	// edition's base game); 0 for a game without one.
+	VersionParentID int32
 }
 
 // clearStaleStoreIDResult is Seen's SET clause that drops the stored lookup
@@ -63,22 +69,22 @@ const storeIDChanged = `(EXCLUDED.igdb_store_id IS NOT NULL AND external_games.i
 //
 // loose is set for a storefront whose Store IDs name products loosely (the
 // PlayStation Store's concepts, #2122). There an Episode counts as its parent
-// game (the season), and the one game an ID names counts only for a game
-// whose own title is close to that game's name: the title search's fuzzy
-// score reaches its threshold (closeTitle). For any other game of the ID the
-// result is none, and the title search decides. Without loose, the one game
-// counts whatever its title.
+// game (the season), and the one game an ID names counts only for a game the
+// store's own names for the copy name (namesGame). For any other game of the
+// ID the result is none, and the title search decides. Without loose, the one
+// game counts whatever its title.
 func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront string, looked []string, found map[string][]StoreIDGame, loose bool) error {
 	if len(looked) == 0 {
 		return nil
 	}
 	var rows []struct {
-		ID          string `bun:"id"`
-		Title       string `bun:"title"`
-		IGDBStoreID string `bun:"igdb_store_id"`
+		ID             string          `bun:"id"`
+		Title          string          `bun:"title"`
+		IGDBStoreID    string          `bun:"igdb_store_id"`
+		SourceMetadata json.RawMessage `bun:"source_metadata"`
 	}
 	if err := db.NewRaw(
-		`SELECT id, title, igdb_store_id FROM external_games
+		`SELECT id, title, igdb_store_id, source_metadata FROM external_games
 		 WHERE user_id = ? AND storefront = ? AND igdb_store_id IN (?)`,
 		userID, storefront, bun.List(looked),
 	).Scan(ctx, &rows); err != nil {
@@ -94,7 +100,7 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 		var title *string
 		var year *int16
 		switch {
-		case len(games) == 1 && (!loose || closeTitle(r.Title, games[0].Title)):
+		case len(games) == 1 && (!loose || namesGame(storeNames(r.Title, r.SourceMetadata), games[0])):
 			result, igdbID, title = models.StoreIDOne, &games[0].IGDBID, &games[0].Title
 			if games[0].ReleaseYear != 0 {
 				year = &games[0].ReleaseYear
@@ -114,15 +120,101 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 	return nil
 }
 
-// closeTitle reports whether a store's title is close enough to the name of
-// the game its Store ID names for the ID to count on a loose storefront: the
-// title search's fuzzy score of the normalised pair reaches the search's own
-// auto-resolve threshold, so case and trademark signs make no difference. Small differences pass ("Galak-Z" and "Galak-Z:
-// The Dimensional", "Baldur's Gate 3" and "Baldur's Gate III"); another game
-// or a DLC under the same concept does not ("Mafia III" and "Mafia:
-// Trilogy").
-func closeTitle(storeTitle, igdbName string) bool {
-	return matching.FuzzyConfidence(matching.NormalizeTitle(storeTitle), matching.NormalizeTitle(igdbName)) >= matching.AutoResolveThreshold
+// storeNames returns the names a store gives a copy: its library name, the
+// game's title, and the title name and product name a PlayStation Store sync
+// stored in its source metadata (#2131), when it has them.
+func storeNames(title string, sourceMetadata json.RawMessage) []string {
+	names := []string{title}
+	var meta map[string]string
+	if len(sourceMetadata) == 0 || json.Unmarshal(sourceMetadata, &meta) != nil {
+		return names
+	}
+	for _, key := range []string{storefrontadapter.MetaTitleName, storefrontadapter.MetaProductName} {
+		if meta[key] != "" {
+			names = append(names, meta[key])
+		}
+	}
+	return names
+}
+
+// namesGame reports whether a loose storefront's names for a copy name g, the
+// one game its Store ID names (#2131). A Store ID there groups every edition
+// of a game and IGDB pins it to one of them, so the names must tell that the
+// copy is that one.
+//
+// Any name that equals g's title after the title search's normalising is
+// enough: case, trademark signs and punctuation the search drops make no
+// difference. One name suffices, and a name that differs never rules g out:
+// the product name often names a bundle.
+//
+// Otherwise g counts only as the same game spelt differently: IGDB lists it
+// as an original, with no version parent and no parent game, and a name is
+// close to its title (closeTitle) and has no word the title lacks
+// (noExtraWord). "Alan Wake 2" names "Alan Wake II" and "Galak-Z" names
+// "Galak-Z: The Dimensional". "Farming Simulator 19" does not name "Farming
+// Simulator 19: Premium Edition", a version of the base game, and "The Art
+// of Horizon Zero Dawn" does not name "Horizon Zero Dawn".
+func namesGame(names []string, g StoreIDGame) bool {
+	title := matching.NormalizeTitle(g.Title)
+	for _, n := range names {
+		if matching.NormalizeTitle(n) == title {
+			return true
+		}
+	}
+	if g.VersionParentID != 0 || g.ParentID != 0 {
+		return false
+	}
+	for _, n := range names {
+		if closeTitle(n, g.Title) && noExtraWord(n, g.Title) {
+			return true
+		}
+	}
+	return false
+}
+
+// closeTitle reports whether a store's name is close to an IGDB game's title:
+// the title search's fuzzy score of the normalised pair reaches the search's
+// own auto-resolve threshold. A missing subtitle or edition passes, whichever
+// side lacks it, so it never decides alone (namesGame).
+func closeTitle(storeName, igdbTitle string) bool {
+	return matching.FuzzyConfidence(matching.NormalizeTitle(storeName), matching.NormalizeTitle(igdbTitle)) >= matching.AutoResolveThreshold
+}
+
+// noExtraWord reports whether every word of a store's name is a word of the
+// IGDB game's title, so the name adds nothing the title lacks: no edition, no
+// "Art of". The title may have more words, a subtitle.
+func noExtraWord(storeName, igdbTitle string) bool {
+	in := titleWords(igdbTitle)
+	for w := range titleWords(storeName) {
+		if !in[w] {
+			return false
+		}
+	}
+	return true
+}
+
+// reTitleWord matches a word of a normalised title: a run of letters and
+// digits, so "1 + 2" and "1+2" are the same two words.
+var reTitleWord = regexp.MustCompile(`[\p{L}\p{N}]+`)
+
+// romanNumerals maps a Roman numeral, as a normalised title spells it, to its
+// Arabic one: "Baldur's Gate 3" and "Baldur's Gate III" have the same words.
+var romanNumerals = map[string]string{
+	"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10",
+	"xi": "11", "xii": "12", "xiii": "13", "xiv": "14", "xv": "15", "xvi": "16", "xvii": "17", "xviii": "18", "xix": "19", "xx": "20",
+}
+
+// titleWords returns the words of a title after the title search's
+// normalising, a Roman numeral as its Arabic one.
+func titleWords(title string) map[string]bool {
+	words := make(map[string]bool)
+	for _, w := range reTitleWord.FindAllString(matching.NormalizeTitle(title), -1) {
+		if arabic, ok := romanNumerals[w]; ok {
+			w = arabic
+		}
+		words[w] = true
+	}
+	return words
 }
 
 // seasonsOf returns games with each Episode replaced by its parent game,

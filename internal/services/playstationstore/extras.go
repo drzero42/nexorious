@@ -44,6 +44,11 @@ type entitlementsResponse struct {
 			TitleID string `json:"titleId"`
 			Name    string `json:"name"`
 		} `json:"titleMeta"`
+		// ProductMeta names the product that granted the entitlement: an
+		// edition, a bundle or a PS Plus version.
+		ProductMeta struct {
+			Name string `json:"name"`
+		} `json:"productMeta"`
 		RewardMeta struct {
 			RewardServiceType int `json:"rewardServiceType"`
 		} `json:"rewardMeta"`
@@ -96,7 +101,7 @@ func (c *Client) fetchEntitlements(ctx context.Context, accessToken, packageType
 	if err := c.limiter.Wait(ctx); err != nil {
 		return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
 	}
-	u := fmt.Sprintf("%s/api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta&limit=%d&offset=%d",
+	u := fmt.Sprintf("%s/api/entitlement/v2/users/me/internal/entitlements?fields=titleMeta,gameMeta,rewardMeta,productMeta&limit=%d&offset=%d",
 		c.gamelistURL, limit, offset)
 	if packageType != "" {
 		u += "&gameMetaPackageType=" + url.QueryEscape(packageType)
@@ -121,41 +126,67 @@ func (c *Client) fetchEntitlements(ctx context.Context, accessToken, packageType
 	return &body, nil
 }
 
-// packagePS5Game is the package type of a PS5 game entitlement.
-const packagePS5Game = "PSGD"
+// The package types of a game entitlement, on PS4 and on PS5.
+const (
+	packagePS4Game = "PS4GD"
+	packagePS5Game = "PSGD"
+)
 
-// fetchNotGames returns the title IDs of the PS5 titles the store says are
-// not games: every one of a title's game entitlements says isGame false. A
-// title with an entitlement that says true, or that has no isGame, is not
-// one of them, so a title ID two entitlements share is only left out when
-// both agree.
-func (c *Client) fetchNotGames(ctx context.Context, accessToken string) (map[string]bool, error) {
+// copyNames are the names the store gives a copy besides its library name.
+type copyNames struct {
+	// title is the name of the title, the build for one platform.
+	title string
+	// product is the name of the product that granted the copy.
+	product string
+}
+
+// gameEntitlements is what the account's game entitlements say of its titles.
+type gameEntitlements struct {
+	// notGames holds the title IDs of the PS5 titles the store says are not
+	// games: every one of a title's game entitlements says isGame false. A
+	// title with an entitlement that says true, or that has no isGame, is
+	// not one of them, so a title ID two entitlements share is only left out
+	// when both agree. A PS4 entitlement has no isGame.
+	notGames map[string]bool
+	// names holds each game entitlement's names, by entitlement ID.
+	names map[string]copyNames
+}
+
+// fetchGameEntitlements reads the account's PS4 and PS5 game entitlements. It
+// returns every page of both or an error.
+func (c *Client) fetchGameEntitlements(ctx context.Context, accessToken string) (*gameEntitlements, error) {
 	size := c.entitlementPageSize
-	notGame := map[string]bool{}
-	for offset := 0; ; offset += size {
-		body, err := c.fetchEntitlements(ctx, accessToken, packagePS5Game, offset, size)
-		if err != nil {
-			return nil, err
-		}
-		for _, e := range body.Entitlements {
-			if e.GameMeta.PackageType != packagePS5Game {
-				continue
+	out := &gameEntitlements{notGames: map[string]bool{}, names: map[string]copyNames{}}
+	for _, packageType := range []string{packagePS4Game, packagePS5Game} {
+		for offset := 0; ; offset += size {
+			body, err := c.fetchEntitlements(ctx, accessToken, packageType, offset, size)
+			if err != nil {
+				return nil, err
 			}
-			id := e.TitleMeta.TitleID
-			isNot := e.IsGame != nil && !*e.IsGame
-			if prev, seen := notGame[id]; seen {
-				isNot = isNot && prev
+			for _, e := range body.Entitlements {
+				if e.GameMeta.PackageType != packageType {
+					continue
+				}
+				out.names[e.ID] = copyNames{title: e.TitleMeta.Name, product: e.ProductMeta.Name}
+				if packageType != packagePS5Game {
+					continue
+				}
+				id := e.TitleMeta.TitleID
+				isNot := e.IsGame != nil && !*e.IsGame
+				if prev, seen := out.notGames[id]; seen {
+					isNot = isNot && prev
+				}
+				out.notGames[id] = isNot
 			}
-			notGame[id] = isNot
-		}
-		if len(body.Entitlements) == 0 || offset+size >= body.TotalResults {
-			break
+			if len(body.Entitlements) == 0 || offset+size >= body.TotalResults {
+				break
+			}
 		}
 	}
-	for id, isNot := range notGame {
+	for id, isNot := range out.notGames {
 		if !isNot {
-			delete(notGame, id)
+			delete(out.notGames, id)
 		}
 	}
-	return notGame, nil
+	return out, nil
 }

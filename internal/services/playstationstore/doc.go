@@ -8,7 +8,10 @@
 // entitlements all say isGame false is left out (best effort: when the
 // entitlements cannot be read, none is), and a title whose name says it is
 // not a game is handed on marked NotAGame, for the sync to skip when IGDB has
-// no match. Trophy progress (earned of defined, every grade
+// no match. The same read of the game entitlements, on PS4 and PS5, gives
+// each title the store's other names for the copy (#2131): the title name and
+// the name of the product that granted it, sent in SourceMetadata, from the
+// entitlement the purchased list names. Trophy progress (earned of defined, every grade
 // together) is asked per owned title and never fails a sync: a title it
 // could not be read for is sent without counts, keeping the stored ones.
 // GetOwnedExtras reads the account's Owned extras, its active add-on

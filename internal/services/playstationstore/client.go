@@ -204,11 +204,14 @@ type purchasedGamesResponse struct {
 	Data struct {
 		PurchasedTitlesRetrieve *struct {
 			Games []struct {
-				TitleID    string `json:"titleId"`
-				Name       string `json:"name"`
-				Platform   string `json:"platform"`
-				Membership string `json:"membership"`
-				IsActive   *bool  `json:"isActive"`
+				TitleID string `json:"titleId"`
+				// EntitlementID is the game entitlement that gives the
+				// account the title.
+				EntitlementID string `json:"entitlementId"`
+				Name          string `json:"name"`
+				Platform      string `json:"platform"`
+				Membership    string `json:"membership"`
+				IsActive      *bool  `json:"isActive"`
 			} `json:"games"`
 		} `json:"purchasedTitlesRetrieve"`
 	} `json:"data"`
@@ -216,13 +219,17 @@ type purchasedGamesResponse struct {
 
 const graphqlHash = "827a423f6a8ddca4107ac01395af2ec0eafd8396fc7fa204aaf9b7ed2eefa168"
 
-func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (map[string]storefrontadapter.ExternalGameEntry, error) {
+// fetchPurchasedGames reads the account's purchased titles, by title ID, and
+// the entitlement the list names for each. A title the list holds twice keeps
+// its last entry.
+func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (map[string]storefrontadapter.ExternalGameEntry, map[string]string, error) {
 	size := c.graphqlPageSize
 	result := make(map[string]storefrontadapter.ExternalGameEntry)
+	entitlements := make(map[string]string)
 
 	for start := 0; ; start += size {
 		if err := c.limiter.Wait(ctx); err != nil {
-			return nil, fmt.Errorf("psn: rate limiter wait: %w", err)
+			return nil, nil, fmt.Errorf("psn: rate limiter wait: %w", err)
 		}
 		variables := fmt.Sprintf(`{"platform":["ps4","ps5"],"size":%d,"start":%d,"sortBy":"ACTIVE_DATE","sortDirection":"desc"}`, size, start)
 		extensions := fmt.Sprintf(`{"persistedQuery":{"version":1,"sha256Hash":"%s"}}`, graphqlHash)
@@ -235,14 +242,14 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 		)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
-			return nil, fmt.Errorf("psn: graphql request: %w", err)
+			return nil, nil, fmt.Errorf("psn: graphql request: %w", err)
 		}
 		req.Header.Set("Authorization", "Bearer "+accessToken)
 		req.Header.Set("Apollo-Require-Preflight", "true")
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			return nil, fmt.Errorf("psn: graphql fetch: %w", err)
+			return nil, nil, fmt.Errorf("psn: graphql fetch: %w", err)
 		}
 		defer func() { _ = resp.Body.Close() }()
 
@@ -253,16 +260,16 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 			slog.WarnContext(ctx, "psn: graphql non-200",
 				logging.KeyStatus, resp.StatusCode, "body_snippet", string(snippet),
 				logging.Cat(logging.CategoryExternalAPI))
-			return nil, fmt.Errorf("psn: graphql HTTP %d", resp.StatusCode)
+			return nil, nil, fmt.Errorf("psn: graphql HTTP %d", resp.StatusCode)
 		}
 
 		var body purchasedGamesResponse
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-			return nil, fmt.Errorf("psn: graphql decode: %w", err)
+			return nil, nil, fmt.Errorf("psn: graphql decode: %w", err)
 		}
 
 		if body.Data.PurchasedTitlesRetrieve == nil {
-			return nil, ErrPSNGraphQLSchemaChanged
+			return nil, nil, ErrPSNGraphQLSchemaChanged
 		}
 
 		games := body.Data.PurchasedTitlesRetrieve.Games
@@ -294,6 +301,7 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 				PlaytimeHours:   0,
 				OwnershipStatus: ownership,
 			}
+			entitlements[g.TitleID] = g.EntitlementID
 		}
 
 		slog.DebugContext(ctx, "psn: purchased games page fetched",
@@ -304,7 +312,7 @@ func (c *Client) fetchPurchasedGames(ctx context.Context, accessToken string) (m
 		}
 	}
 
-	return result, nil
+	return result, entitlements, nil
 }
 
 // applyPlaytimeToOwned returns the user's library using the owned (purchased)
@@ -436,25 +444,39 @@ func (c *Client) GetLibrary(ctx context.Context, npssoToken string, batchSize in
 	slog.DebugContext(ctx, "psn: play history fetched", "count", len(played))
 
 	// ── Fetch purchased games ─────────────────────────────────────────────
-	purchased, err := c.fetchPurchasedGames(ctx, accessToken)
+	purchased, entitlementOf, err := c.fetchPurchasedGames(ctx, accessToken)
 	if err != nil {
 		return err // preserve ErrPSNGraphQLSchemaChanged unwrapped
 	}
 	slog.DebugContext(ctx, "psn: purchased games fetched", "count", len(purchased))
 
-	// ── Titles the store says are not games are left out (#2100) ─────────
-	// Best effort: without the answer no title is left out, and a content
-	// viewer stays Unmatched as before.
-	notGames, err := c.fetchNotGames(ctx, accessToken)
+	// ── What the game entitlements say of the titles ─────────────────────
+	// A title the store says is not a game is left out (#2100), and each
+	// other one gets the store's other names for the copy (#2131). Best
+	// effort: without the answer no title is left out, so a content viewer
+	// stays Unmatched as before, and no title gets the names.
+	games, err := c.fetchGameEntitlements(ctx, accessToken)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		slog.WarnContext(ctx, "psn: reading which titles are not games failed; leaving none out",
+		slog.WarnContext(ctx, "psn: reading the game entitlements failed; leaving no title out and sending no title or product names",
 			logging.KeySource, psnSource, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+		games = &gameEntitlements{}
 	}
-	for id := range notGames {
+	for id := range games.notGames {
 		delete(purchased, id)
+	}
+	for id, e := range purchased {
+		names, ok := games.names[entitlementOf[id]]
+		if !ok || (names.title == "" && names.product == "") {
+			continue
+		}
+		e.SourceMetadata = map[string]string{
+			storefrontadapter.MetaTitleName:   names.title,
+			storefrontadapter.MetaProductName: names.product,
+		}
+		purchased[id] = e
 	}
 
 	// ── Owned set is authoritative; play history only enriches playtime ───

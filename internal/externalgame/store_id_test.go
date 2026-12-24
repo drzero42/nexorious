@@ -3,11 +3,13 @@ package externalgame
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 func loadGame(t *testing.T, id string) models.ExternalGame {
@@ -75,9 +77,9 @@ func TestRecordStoreIDLookup(t *testing.T) {
 }
 
 // On a loose storefront (the PlayStation Store, #2122) the one game a Store ID
-// names counts only for a game whose own title is close to its name (the
-// title search's fuzzy score reaches its threshold), an Episode counting as
-// its parent game (the season). Each of the user's games sharing a Store ID
+// names counts only for a game whose own title names it (namesGame; here no
+// game has other names stored), an Episode counting as its parent game (the
+// season). Each of the user's games sharing a Store ID
 // is judged on its own title. The titles are real ones a probe of IGDB's
 // "Playstation Store US" records found.
 func TestRecordStoreIDLookup_Loose(t *testing.T) {
@@ -158,6 +160,88 @@ func TestRecordStoreIDLookup_Loose(t *testing.T) {
 	// An Episode counts as its season, with the season's year.
 	if g := loadGame(t, episode); g.StoreIDIGDBYear == nil || *g.StoreIDIGDBYear != 2015 {
 		t.Errorf("episode: year %v, want the season's 2015", g.StoreIDIGDBYear)
+	}
+}
+
+// A PlayStation Store copy has three names (#2131): the library name, the
+// title name and the name of the product that granted it. The one game a
+// concept names counts when any of them equals its title. Otherwise it counts
+// only when IGDB lists it as an original, with no version parent and no
+// parent game, and a close name has no word its title lacks: the same game
+// spelt differently, never another edition. The names are real ones from a
+// probe of one library.
+func TestRecordStoreIDLookup_LooseNames(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := seedUser(t)
+	n := 0
+	concepts := []string{}
+	found := map[string][]StoreIDGame{}
+	type want struct {
+		id     string
+		igdbID int32 // 0: the concept names no game
+	}
+	wants := map[string]want{}
+	add := func(name, library, titleName, productName string, g StoreIDGame, counts bool) {
+		n++
+		concept := fmt.Sprintf("C%d", n)
+		eg := egtest.Game{UserID: userID, Storefront: "playstation-store", ExternalID: fmt.Sprintf("CUSA%d", n), Title: library, IGDBStoreID: concept}
+		if titleName != "" || productName != "" {
+			eg.SourceMetadata = map[string]string{
+				storefrontadapter.MetaTitleName:   titleName,
+				storefrontadapter.MetaProductName: productName,
+			}
+		}
+		w := want{id: egtest.Insert(t, testDB, eg)}
+		if counts {
+			w.igdbID = g.IGDBID
+		}
+		wants[name] = w
+		concepts = append(concepts, concept)
+		found[concept] = []StoreIDGame{g}
+	}
+
+	add("the title name equals it", "YAKUZA 3", "Yakuza 3 Remastered", "Yakuza 3 Remastered",
+		StoreIDGame{IGDBID: 1, Title: "Yakuza 3 Remastered", GameType: 9, ParentID: 100, ParentTitle: "Yakuza 3"}, true)
+	add("the product name equals it", "Control", "Control", "CONTROL Ultimate Edition",
+		StoreIDGame{IGDBID: 2, Title: "Control: Ultimate Edition", GameType: 3, VersionParentID: 200}, true)
+	add("the product name never rules it out", "Ghost of Tsushima", "Ghost of Tsushima", "Ghost of Tsushima: Legends",
+		StoreIDGame{IGDBID: 3, Title: "Ghost of Tsushima"}, true)
+	add("an original with a subtitle only IGDB has", "Galak-Z", "GALAK-Z", "GALAK-Z",
+		StoreIDGame{IGDBID: 4, Title: "Galak-Z: The Dimensional"}, true)
+	add("an original, Roman for Arabic", "Alan Wake 2", "Alan Wake 2", "Alan Wake 2",
+		StoreIDGame{IGDBID: 5, Title: "Alan Wake II"}, true)
+	add("an original, words joined", "Tony Hawk's Pro Skater 1 + 2", "Tony Hawk's™ Pro Skater™ 1 + 2", "Tony Hawk's™ Pro Skater™ 1 + 2 - Cross-Gen Deluxe Bundle",
+		StoreIDGame{IGDBID: 6, Title: "Tony Hawk's Pro Skater 1+2", GameType: 3}, true)
+	add("an original, punctuation only IGDB has", "Stick it to The Man", "Stick it to the Man™", "Stick it to the Man™",
+		StoreIDGame{IGDBID: 7, Title: "Stick it to the Man!"}, true)
+	add("an edition only IGDB names", "Farming Simulator 19", "Farming Simulator 19", "Farming Simulator 19",
+		StoreIDGame{IGDBID: 8, Title: "Farming Simulator 19: Premium Edition", VersionParentID: 800}, false)
+	add("a close game with a parent game", "Sonic Colours: Ultimate", "Sonic Colours: Ultimate", "Sonic Colours: Ultimate",
+		StoreIDGame{IGDBID: 9, Title: "Sonic Colors: Ultimate", GameType: 9, ParentID: 900, ParentTitle: "Sonic Colors"}, false)
+	add("an edition only Sony names", "Invisible, Inc. Console Edition", "INVISIBLE, INC. CONSOLE EDITION", "Invisible, Inc. Console Edition",
+		StoreIDGame{IGDBID: 10, Title: "Invisible, Inc."}, false)
+	add("an extra of the game", "The Art of Horizon Zero Dawn™", "Horizon Zero Dawn™ Digital Art Book", "Horizon Zero Dawn™ Complete Edition",
+		StoreIDGame{IGDBID: 11, Title: "Horizon Zero Dawn"}, false)
+	add("no other names stored, an edition only IGDB names", "Shadow of the Tomb Raider", "", "",
+		StoreIDGame{IGDBID: 12, Title: "Shadow of the Tomb Raider: Definitive Edition", GameType: 3, VersionParentID: 1200}, false)
+
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "playstation-store", concepts, found, true); err != nil {
+		t.Fatalf("RecordStoreIDLookup: %v", err)
+	}
+	for name, w := range wants {
+		g := loadGame(t, w.id)
+		var got int32
+		if g.StoreIDIGDBID != nil {
+			got = *g.StoreIDIGDBID
+		}
+		wantResult := models.StoreIDNone
+		if w.igdbID != 0 {
+			wantResult = models.StoreIDOne
+		}
+		if storeIDResult(g) != wantResult || got != w.igdbID {
+			t.Errorf("%s: result %q game %d, want %q game %d", name, storeIDResult(g), got, wantResult, w.igdbID)
+		}
 	}
 }
 

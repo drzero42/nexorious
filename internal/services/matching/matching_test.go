@@ -17,6 +17,9 @@ func TestNormalizeTitle(t *testing.T) {
 		// Apostrophes (straight and curly)
 		{"Assassin's Creed", "assassins creed"},
 		{"It's a game", "its a game"},
+		{"It’s a game", "its a game"},
+		{"Ghost of Tsushima DIRECTOR’S CUT", "ghost of tsushima directors cut"},
+		{"‘Splosion Man", "splosion man"},
 		// Colons
 		{"Halo: Reach", "halo reach"},
 		// Standalone dashes (preserve in-word hyphens)
