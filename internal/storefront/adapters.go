@@ -79,7 +79,7 @@ func (d definition) reachableBy(c *Connections) bool {
 var definitions = []definition{
 	{slug: "steam", adapter: steamAdapter, account: steamAccount, storeLinks: &storeLinks{url: steamStoreURL, resolver: steamResolver}, igdbSource: igdb.SourceSteam},
 	{slug: "playstation-store", adapter: playStationStoreAdapter, account: playStationStoreAccount, storeLinks: &storeLinks{url: playStationStoreURL, resolver: playStationStoreResolver}, igdbSource: igdb.SourcePlayStationStoreUS, looseStoreIDs: true},
-	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured},
+	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured, igdbSource: igdb.SourceEpicGamesStore},
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
 	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},

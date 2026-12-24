@@ -253,13 +253,13 @@ func TestSync_StoreID_NotLookedUp(t *testing.T) {
 		f := &sidIGDB{records: map[string][]int{"E": {500}}, search: confident(700)}
 		lc := newTestLC(t)
 		if _, err := testDB.ExecContext(context.Background(),
-			`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (gen_random_uuid(), ?, 'epic-games-store', 'daily')`, userID); err != nil {
+			`INSERT INTO user_sync_configs (id, user_id, storefront, frequency) VALUES (gen_random_uuid(), ?, 'humble-bundle', 'daily')`, userID); err != nil {
 			t.Fatal(err)
 		}
 		jobID := edInsertJob(t, userID, "pending", true)
 		c := f.client(t)
 		w := &tasks.DispatchSyncWorker{DB: testDB, LC: lc, IGDBClient: c, Adapter: adapterFactory(&fakeStorefrontAdapter{batches: [][]tasks.ExternalGameEntry{{sidEntry("E")}}})}
-		if err := w.Work(context.Background(), syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "epic-games-store"})); err != nil {
+		if err := w.Work(context.Background(), syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "humble-bundle"})); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}
 		drainSync(t, &tasks.IGDBMatchWorker{DB: testDB, LC: lc, IGDBClient: c}, &tasks.UserGameWorker{DB: testDB, LC: lc})

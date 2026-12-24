@@ -40,11 +40,16 @@ type StoreIDGame struct {
 
 // clearStaleStoreIDResult is Seen's SET clause that drops the stored lookup
 // result when the game's IGDB store ID changed: it was a result for another
-// ID. Kept with Seen's other SET clauses, it ends with a comma.
+// ID. A sighting without an ID keeps the stored ID, so it changes nothing.
+// Kept with Seen's other SET clauses, it ends with a comma.
 const clearStaleStoreIDResult = `
-			store_id_result = CASE WHEN external_games.igdb_store_id IS DISTINCT FROM EXCLUDED.igdb_store_id THEN NULL ELSE external_games.store_id_result END,
-			store_id_igdb_id = CASE WHEN external_games.igdb_store_id IS DISTINCT FROM EXCLUDED.igdb_store_id THEN NULL ELSE external_games.store_id_igdb_id END,
-			store_id_igdb_title = CASE WHEN external_games.igdb_store_id IS DISTINCT FROM EXCLUDED.igdb_store_id THEN NULL ELSE external_games.store_id_igdb_title END,`
+			store_id_result = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_result END,
+			store_id_igdb_id = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_igdb_id END,
+			store_id_igdb_title = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_igdb_title END,`
+
+// storeIDChanged is true in Seen's upsert when the sighting brings an IGDB
+// store ID other than the stored one.
+const storeIDChanged = `(EXCLUDED.igdb_store_id IS NOT NULL AND external_games.igdb_store_id IS DISTINCT FROM EXCLUDED.igdb_store_id)`
 
 // RecordStoreIDLookup stores a successful lookup of the IGDB store IDs looked
 // on the user's games of storefront: per ID, the distinct IGDB games found

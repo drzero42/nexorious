@@ -31,6 +31,10 @@ type fakeEpicClient struct {
 	// unlocked answers FetchUnlocked; nil answers every namespace with no
 	// player record.
 	unlocked func(namespace, appName string) (*int, error)
+	// offers answers NamespaceOffers; nil answers every namespace with none.
+	offers func(namespace string) ([]catalogOffer, error)
+	// offerCalls logs the namespaces NamespaceOffers was asked for, in order.
+	offerCalls []string
 	// events logs "capture" and "run <namespace> <app>" in order.
 	events []string
 
@@ -81,6 +85,14 @@ func (f *fakeEpicClient) FetchUnlocked(_ context.Context, namespace, appName str
 		return nil, nil
 	}
 	return f.unlocked(namespace, appName)
+}
+
+func (f *fakeEpicClient) NamespaceOffers(_ context.Context, namespace string) ([]catalogOffer, error) {
+	f.offerCalls = append(f.offerCalls, namespace)
+	if f.offers == nil {
+		return nil, nil
+	}
+	return f.offers(namespace)
 }
 
 func (f *fakeEpicClient) CaptureSnapshot() (map[string]string, error) {
