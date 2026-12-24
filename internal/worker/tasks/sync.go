@@ -397,8 +397,8 @@ func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncA
 	for uid, gs := range found {
 		for _, g := range gs {
 			games[uid] = append(games[uid], externalgame.StoreIDGame{
-				IGDBID: int32(g.IGDBID), Title: g.Title, GameType: g.GameType, //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
-				ParentID: int32(g.ParentID), ParentTitle: g.ParentTitle, //nolint:gosec // as above
+				IGDBID: int32(g.IGDBID), Title: g.Title, GameType: g.GameType, ReleaseYear: g.ReleaseYear, //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+				ParentID: int32(g.ParentID), ParentTitle: g.ParentTitle, ParentReleaseYear: g.ParentReleaseYear, //nolint:gosec // as above
 			})
 		}
 	}

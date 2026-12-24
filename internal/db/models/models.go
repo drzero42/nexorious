@@ -212,6 +212,9 @@ type ExternalGame struct {
 	StoreIDResult    *StoreIDResult `bun:"store_id_result" json:"-"`
 	StoreIDIGDBID    *int32         `bun:"store_id_igdb_id" json:"-"`
 	StoreIDIGDBTitle *string        `bun:"store_id_igdb_title" json:"-"`
+	// StoreIDIGDBYear is the release year of the game StoreIDIGDBID names;
+	// nil when IGDB has no date for it.
+	StoreIDIGDBYear *int16 `bun:"store_id_igdb_year" json:"-"`
 
 	Platforms []ExternalGamePlatform `bun:"rel:has-many,join:id=external_game_id" json:"-"`
 }

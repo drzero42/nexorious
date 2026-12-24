@@ -5,6 +5,7 @@ import type {
   FlaggedListResponse,
   IgnoredListResponse,
   ApplyResult,
+  SmellTargets,
 } from '@/api/library-health';
 import { markLibraryChanged } from './stale-views';
 
@@ -77,16 +78,16 @@ export function useApplyAllSmell() {
 
 export function useIgnoreSmell() {
   const invalidate = useInvalidateSmells();
-  return useMutation<{ ignored: number }, Error, { checkID: string; userGameIds: string[] }>({
-    mutationFn: ({ checkID, userGameIds }) => smellsApi.ignoreSmell(checkID, userGameIds),
+  return useMutation<{ ignored: number }, Error, { checkID: string } & SmellTargets>({
+    mutationFn: ({ checkID, ...targets }) => smellsApi.ignoreSmell(checkID, targets),
     onSuccess: (_res, { checkID }) => invalidate(checkID),
   });
 }
 
 export function useRestoreSmell() {
   const invalidate = useInvalidateSmells();
-  return useMutation<{ restored: number }, Error, { checkID: string; userGameIds: string[] }>({
-    mutationFn: ({ checkID, userGameIds }) => smellsApi.restoreSmell(checkID, userGameIds),
+  return useMutation<{ restored: number }, Error, { checkID: string } & SmellTargets>({
+    mutationFn: ({ checkID, ...targets }) => smellsApi.restoreSmell(checkID, targets),
     onSuccess: (_res, { checkID }) => invalidate(checkID),
   });
 }

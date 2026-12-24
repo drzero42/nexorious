@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 func truncateAllTables(t *testing.T) {
 	t.Helper()
 	err := testdb.Empty(context.Background(), testDB,
-		"users", "games", "user_games", "user_game_platforms", "smell_ignores",
+		"users", "games", "user_games", "user_game_platforms", "smell_ignores", "external_games",
 	)
 	if err != nil {
 		t.Fatalf("empty tables: %v", err)

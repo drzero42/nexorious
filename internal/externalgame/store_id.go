@@ -32,10 +32,13 @@ type StoreIDGame struct {
 	Title  string
 	// GameType is IGDB's game type; 0 also when IGDB leaves it empty.
 	GameType int16
-	// ParentID and ParentTitle name the game's parent game (an Episode's
-	// season); 0 and "" for a game without one.
-	ParentID    int32
-	ParentTitle string
+	// ReleaseYear is the year of its first release; 0 when unknown.
+	ReleaseYear int16
+	// ParentID, ParentTitle and ParentReleaseYear name the game's parent game
+	// (an Episode's season); zero for a game without one.
+	ParentID          int32
+	ParentTitle       string
+	ParentReleaseYear int16
 }
 
 // clearStaleStoreIDResult is Seen's SET clause that drops the stored lookup
@@ -45,7 +48,8 @@ type StoreIDGame struct {
 const clearStaleStoreIDResult = `
 			store_id_result = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_result END,
 			store_id_igdb_id = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_igdb_id END,
-			store_id_igdb_title = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_igdb_title END,`
+			store_id_igdb_title = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_igdb_title END,
+			store_id_igdb_year = CASE WHEN ` + storeIDChanged + ` THEN NULL ELSE external_games.store_id_igdb_year END,`
 
 // storeIDChanged is true in Seen's upsert when the sighting brings an IGDB
 // store ID other than the stored one.
@@ -88,17 +92,21 @@ func RecordStoreIDLookup(ctx context.Context, db bun.IDB, userID, storefront str
 		result := models.StoreIDNone
 		var igdbID *int32
 		var title *string
+		var year *int16
 		switch {
 		case len(games) == 1 && (!loose || closeTitle(r.Title, games[0].Title)):
 			result, igdbID, title = models.StoreIDOne, &games[0].IGDBID, &games[0].Title
+			if games[0].ReleaseYear != 0 {
+				year = &games[0].ReleaseYear
+			}
 		case len(games) > 1:
 			result = models.StoreIDSeveral
 		}
 		if _, err := db.NewRaw(`
 			UPDATE external_games
-			SET store_id_result = ?, store_id_igdb_id = ?, store_id_igdb_title = ?
+			SET store_id_result = ?, store_id_igdb_id = ?, store_id_igdb_title = ?, store_id_igdb_year = ?
 			WHERE id = ?`,
-			result, igdbID, title, r.ID,
+			result, igdbID, title, year, r.ID,
 		).Exec(ctx); err != nil {
 			return fmt.Errorf("record store ID lookup of %s: %w", r.IGDBStoreID, err)
 		}
@@ -127,7 +135,7 @@ func seasonsOf(games []StoreIDGame) []StoreIDGame {
 			if g.ParentID == 0 {
 				continue
 			}
-			g = StoreIDGame{IGDBID: g.ParentID, Title: g.ParentTitle}
+			g = StoreIDGame{IGDBID: g.ParentID, Title: g.ParentTitle, ReleaseYear: g.ParentReleaseYear}
 		}
 		if !slices.ContainsFunc(out, func(o StoreIDGame) bool { return o.IGDBID == g.IGDBID }) {
 			out = append(out, g)

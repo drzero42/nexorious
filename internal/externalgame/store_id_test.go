@@ -37,7 +37,7 @@ func TestRecordStoreIDLookup(t *testing.T) {
 	otherStore := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "gog", ExternalID: "220", IGDBStoreID: "220"})
 
 	err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220", "70", "400"}, map[string][]StoreIDGame{
-		"220": {{IGDBID: 233, Title: "Half-Life 2"}},
+		"220": {{IGDBID: 233, Title: "Half-Life 2", ReleaseYear: 2004}},
 		"400": {{IGDBID: 71, Title: "Portal"}, {IGDBID: 9000, Title: "Portal: Still Alive"}},
 	}, false)
 	if err != nil {
@@ -48,6 +48,9 @@ func TestRecordStoreIDLookup(t *testing.T) {
 	if storeIDResult(g) != models.StoreIDOne || g.StoreIDIGDBID == nil || *g.StoreIDIGDBID != 233 ||
 		g.StoreIDIGDBTitle == nil || *g.StoreIDIGDBTitle != "Half-Life 2" {
 		t.Errorf("one: result %q id %v title %v, want one 233 Half-Life 2", storeIDResult(g), g.StoreIDIGDBID, g.StoreIDIGDBTitle)
+	}
+	if g.StoreIDIGDBYear == nil || *g.StoreIDIGDBYear != 2004 {
+		t.Errorf("one: year %v, want 2004", g.StoreIDIGDBYear)
 	}
 	if g := loadGame(t, none); storeIDResult(g) != models.StoreIDNone || g.StoreIDIGDBID != nil {
 		t.Errorf("none: result %q id %v, want none", storeIDResult(g), g.StoreIDIGDBID)
@@ -66,7 +69,7 @@ func TestRecordStoreIDLookup(t *testing.T) {
 	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"220"}, nil, false); err != nil {
 		t.Fatalf("RecordStoreIDLookup again: %v", err)
 	}
-	if g := loadGame(t, one); storeIDResult(g) != models.StoreIDNone || g.StoreIDIGDBID != nil || g.StoreIDIGDBTitle != nil {
+	if g := loadGame(t, one); storeIDResult(g) != models.StoreIDNone || g.StoreIDIGDBID != nil || g.StoreIDIGDBTitle != nil || g.StoreIDIGDBYear != nil {
 		t.Errorf("after a second lookup: result %q id %v, want none", storeIDResult(g), g.StoreIDIGDBID)
 	}
 }
@@ -98,7 +101,7 @@ func TestRecordStoreIDLookup_Loose(t *testing.T) {
 	capitals := psn("CUSA12", "KNACK™", "C11")
 
 	lis := func(id int32) StoreIDGame {
-		return StoreIDGame{IGDBID: id, Title: "Life Is Strange - Episode", GameType: enum.EpisodeGameType, ParentID: 7000, ParentTitle: "Life Is Strange"}
+		return StoreIDGame{IGDBID: id, Title: "Life Is Strange - Episode", GameType: enum.EpisodeGameType, ParentID: 7000, ParentTitle: "Life Is Strange", ParentReleaseYear: 2015}
 	}
 	err := RecordStoreIDLookup(ctx, testDB, userID, "playstation-store",
 		[]string{"C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"}, map[string][]StoreIDGame{
@@ -152,6 +155,10 @@ func TestRecordStoreIDLookup_Loose(t *testing.T) {
 			t.Errorf("%s: names %v %v, want %d %q", name, g.StoreIDIGDBID, g.StoreIDIGDBTitle, tc.igdbID, tc.title)
 		}
 	}
+	// An Episode counts as its season, with the season's year.
+	if g := loadGame(t, episode); g.StoreIDIGDBYear == nil || *g.StoreIDIGDBYear != 2015 {
+		t.Errorf("episode: year %v, want the season's 2015", g.StoreIDIGDBYear)
+	}
 }
 
 func TestSeen_IGDBStoreID(t *testing.T) {
@@ -174,7 +181,7 @@ func TestSeen_IGDBStoreID(t *testing.T) {
 	if g := loadGame(t, id); g.IGDBStoreID == nil || *g.IGDBStoreID != "10" {
 		t.Fatalf("igdb_store_id = %v, want 10", g.IGDBStoreID)
 	}
-	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"10"}, map[string][]StoreIDGame{"10": {{IGDBID: 5, Title: "G"}}}, false); err != nil {
+	if err := RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"10"}, map[string][]StoreIDGame{"10": {{IGDBID: 5, Title: "G", ReleaseYear: 1999}}}, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,7 +192,7 @@ func TestSeen_IGDBStoreID(t *testing.T) {
 
 	// A changed ID makes the stored result stale.
 	see("11")
-	if g := loadGame(t, id); g.StoreIDResult != nil || g.StoreIDIGDBID != nil || *g.IGDBStoreID != "11" {
+	if g := loadGame(t, id); g.StoreIDResult != nil || g.StoreIDIGDBID != nil || g.StoreIDIGDBYear != nil || *g.IGDBStoreID != "11" {
 		t.Errorf("a changed ID: igdb_store_id %v result %q, want 11 and no result", g.IGDBStoreID, storeIDResult(g))
 	}
 

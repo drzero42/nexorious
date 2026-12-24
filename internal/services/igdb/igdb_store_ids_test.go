@@ -40,8 +40,8 @@ func TestClient_LookupStoreIDs(t *testing.T) {
 	// 220: one game, recorded twice (two platforms). 400: two distinct games.
 	// 500: a record without a game. 70: absent, so it names no game.
 	client, paths, queries := newStoreIDTestClient(t, `[
-		{"uid":"220","game":{"id":233,"name":"Half-Life 2"}},
-		{"uid":"220","game":{"id":233,"name":"Half-Life 2"}},
+		{"uid":"220","game":{"id":233,"name":"Half-Life 2","first_release_date":1100563200}},
+		{"uid":"220","game":{"id":233,"name":"Half-Life 2","first_release_date":1100563200}},
 		{"uid":"400","game":{"id":71,"name":"Portal"}},
 		{"uid":"400","game":{"id":9000,"name":"Portal: Still Alive"}},
 		{"uid":"500"}]`)
@@ -57,17 +57,17 @@ func TestClient_LookupStoreIDs(t *testing.T) {
 		t.Errorf("path = %q, want /external_games", (*paths)[0])
 	}
 	q := (*queries)[0]
-	for _, want := range []string{"external_game_source = 1", `uid = ("220","400","500","70")`, "game.name"} {
+	for _, want := range []string{"external_game_source = 1", `uid = ("220","400","500","70")`, "game.name", "game.first_release_date", "game.parent_game.first_release_date"} {
 		if !strings.Contains(q, want) {
 			t.Errorf("query %q does not contain %q", q, want)
 		}
 	}
 
-	if g := got["220"]; len(g) != 1 || g[0] != (StoreGame{IGDBID: 233, Title: "Half-Life 2"}) {
-		t.Errorf("220 = %+v, want Half-Life 2 once", g)
+	if g := got["220"]; len(g) != 1 || g[0] != (StoreGame{IGDBID: 233, Title: "Half-Life 2", ReleaseYear: 2004}) {
+		t.Errorf("220 = %+v, want Half-Life 2 (2004) once", g)
 	}
-	if g := got["400"]; len(g) != 2 {
-		t.Errorf("400 = %+v, want two games", g)
+	if g := got["400"]; len(g) != 2 || g[0].ReleaseYear != 0 {
+		t.Errorf("400 = %+v, want two games, with no year where IGDB has no date", g)
 	}
 	if g, ok := got["500"]; ok && len(g) > 0 {
 		t.Errorf("500 = %+v, want no game", g)

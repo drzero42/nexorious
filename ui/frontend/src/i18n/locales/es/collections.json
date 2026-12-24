@@ -218,6 +218,14 @@
       "apply": "Aplicar",
       "ignore": "Ignorar"
     },
+    "storeMatch": {
+      "storeSays": "{{storefront}}: {{entry}} — la tienda dice {{game}}",
+      "useStoreGame": "Usar el juego de la tienda",
+      "subject": "{{entry}} en {{storefront}}",
+      "matched": "Asociado a {{game}}",
+      "withYear": "{{title}} ({{year}})",
+      "year": "({{year}})"
+    },
     "ignoredList": {
       "loading": "Cargando ignorados…",
       "empty": "No hay juegos ignorados.",
@@ -266,6 +274,10 @@
       "unfinished-dlc": {
         "title": "DLC sin terminar",
         "description": "Completaste este juego, pero un DLC suyo de tu biblioteca aún no está terminado."
+      },
+      "store-disagrees-with-match": {
+        "title": "Asociado a otro juego que el de su tienda",
+        "description": "Esta entrada de la tienda está asociada a otro juego que el que nombra el ID de su tienda."
       }
     },
     "detail": {

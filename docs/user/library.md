@@ -97,6 +97,7 @@ The checks come in two tiers:
 | Missing ownership status | Inconsistency | A copy that doesn't say whether you own it, borrowed it, and so on | — |
 | Impossible acquired date | Inconsistency | A date you got the game that is in the future, or before the game was released | — |
 | Invalid storefront for platform | Inconsistency | A copy whose platform and storefront don't go together, like a PlayStation game on Steam | — |
+| Matched to another game than its store | Inconsistency | A storefront entry matched to another game than the one its store's ID names, another version of it included | — |
 | Played but "not started" | Smell | A game marked **Not Started** that has playtime | Sets it to **In Progress** |
 | In progress but never touched | Smell | A game marked **In Progress** with no playtime | Sets it to **Not Started** |
 | Unrated after beating | Smell | A game you beat (**Completed**, **Mastered** or **Dominated**) that has no rating | — |
@@ -104,7 +105,9 @@ The checks come in two tiers:
 
 Open a check to see the games it flags. For a check with an auto-fix, **Apply** fixes one game, and **Apply to all** fixes every game the check flags. A check without one leaves the fix to you: open the game and edit it.
 
-If a flagged game is how you want it, **Ignore** it. That check stops flagging the game; the other checks still look at it. **Show ignored** lists the games you've ignored for a check, and **Restore** makes the check flag a game again.
+**Matched to another game than its store** lists storefront entries rather than games: a game with a Steam and a GOG entry its stores disagree with shows twice. A sync looks up each game's store ID in IGDB, and this check compares what it found with your match; it never asks IGDB itself, so a new answer shows after the next sync. A store's ID can be wrong or out of date, so the check only asks. **Use the store's game** matches that entry, and no other edition of it, to the store's game, as matching it on its storefront's sync page does. If the game it was matched to would be left with no copies, you choose whether to keep it.
+
+If a flagged game is how you want it, **Ignore** it. That check stops flagging the game; the other checks still look at it. For **Matched to another game than its store**, Ignore covers the one storefront entry, until a later sync finds its store names yet another game. **Show ignored** lists the games you've ignored for a check, and **Restore** makes the check flag a game again.
 
 The same works from the command line with [`nexctl doctor`](nexctl.md#the-everyday-commands), and from an AI chat or agent through the `library_smells_*` tools (see [Connecting AI chats and agents](ai-chats.md)).
 

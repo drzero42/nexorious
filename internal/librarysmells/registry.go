@@ -5,7 +5,9 @@
 // Each Check in the registry is keyed by slug and finds its flagged games with
 // a read-only query anti-joined against smell_ignores (the user's ignores).
 // Checks on platform rows flag each game once (EXISTS over
-// user_game_platforms). A fixable check's Apply first re-validates which of the
+// user_game_platforms). A PerStorefrontEntry Check flags storefront entries
+// (External games) instead, one row each, and its Ignores cover an entry
+// rather than a game (Ignore). A fixable check's Apply first re-validates which of the
 // requested games are still flagged, then fixes them through internal/usergame.
 // The API serves library health at /api/library/smells.
 //
@@ -36,6 +38,8 @@ const (
 // FlaggedItem is one flagged game for one check. Checks report one item per
 // game (platform-level checks dedupe across a game's platform rows), so the
 // only check-specific context is an optional human detail / suggested status.
+// A Check with PerStorefrontEntry reports one item per storefront entry
+// instead and fills the entry's fields; other Checks leave them nil.
 // It carries bun tags (raw-scan target) and json tags (API response).
 type FlaggedItem struct {
 	UserGameID  string  `bun:"user_game_id"  json:"user_game_id"`
@@ -45,6 +49,23 @@ type FlaggedItem struct {
 
 	SuggestedStatus *string `bun:"suggested_status" json:"suggested_status,omitempty"`
 	Detail          *string `bun:"detail"           json:"detail,omitempty"`
+
+	StorefrontEntry
+}
+
+// StorefrontEntry is the storefront entry (External game) an item of a
+// PerStorefrontEntry Check names: its storefront and its title there, and
+// the IGDB game its Store ID names, with each game's release year. All nil for other Checks.
+type StorefrontEntry struct {
+	ExternalGameID *string `bun:"external_game_id" json:"external_game_id,omitempty"`
+	Storefront     *string `bun:"storefront"       json:"storefront,omitempty"`
+	StorefrontName *string `bun:"storefront_name"  json:"storefront_name,omitempty"`
+	ExternalTitle  *string `bun:"external_title"   json:"external_title,omitempty"`
+	// MatchedYear is the release year of the game the entry is matched to.
+	MatchedYear    *int16  `bun:"matched_year"     json:"matched_year,omitempty"`
+	StoreIGDBID    *int32  `bun:"store_igdb_id"    json:"store_igdb_id,omitempty"`
+	StoreIGDBTitle *string `bun:"store_igdb_title" json:"store_igdb_title,omitempty"`
+	StoreIGDBYear  *int16  `bun:"store_igdb_year"  json:"store_igdb_year,omitempty"`
 }
 
 // Check is one rule in Library health, with its optional one-click fix.
@@ -56,6 +77,11 @@ type Check struct {
 	Title       string
 	Description string
 	Tier        Tier
+
+	// PerStorefrontEntry is set for a Check that flags storefront entries
+	// rather than games: its items carry ExternalGameID, a user game can show
+	// in several, and an Ignore covers one entry (see Ignore).
+	PerStorefrontEntry bool
 
 	// Detect returns this Check's flagged games for userID, leaving out games
 	// the user has Ignored for this Check (smell_ignores). Read-only.
@@ -81,6 +107,7 @@ func Registry() []Check {
 		inProgressUntouchedCheck,
 		unratedAfterBeatingCheck,
 		unfinishedDLCCheck,
+		storeDisagreesWithMatchCheck,
 	}
 }
 

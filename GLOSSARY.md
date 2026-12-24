@@ -203,7 +203,7 @@ Running an auto-fixable Check's fix on some or all of its Flagged games. It is a
 _Avoid_: fix all, apply suggestion (a Suggestion belongs to a pool)
 
 **Ignore**:
-Telling one Check to stop flagging one game. Other Checks still apply to the game. **Restore** undoes it.
+Telling one Check to stop flagging one game. Other Checks still apply to the game. **Restore** undoes it. For the Check of a match its store disagrees with, an Ignore covers one storefront entry instead, until its store names another game.
 _Avoid_: dismiss, un-dismiss
 
 ## Collection

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useIgnoredItems, useRestoreSmell } from '@/hooks';
 import type { IgnoredItem } from '@/api/library-health';
+import { useSmellText } from '@/hooks/use-smell-text';
 
 export interface IgnoredItemsProps {
   checkID: string;
@@ -10,6 +11,7 @@ export interface IgnoredItemsProps {
 
 export function IgnoredItems({ checkID }: IgnoredItemsProps) {
   const { t } = useTranslation(['collections', 'common']);
+  const { titleWithYear, storeSaysText } = useSmellText();
   const [page, setPage] = useState(1);
   const { data, isLoading, isFetching } = useIgnoredItems(checkID, page, true);
   const restore = useRestoreSmell();
@@ -26,8 +28,12 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
     return <p className="text-sm text-muted-foreground">{t('libraryHealth.ignoredList.empty')}</p>;
   }
 
-  const handleRestore = (userGameId: string) => {
-    void restore.mutateAsync({ checkID, userGameIds: [userGameId] }).then(() => {
+  // An Ignore of a storefront entry is restored by its entry, not its game.
+  const handleRestore = (it: IgnoredItem) => {
+    const targets = it.external_game_id
+      ? { externalGameIds: [it.external_game_id] }
+      : { userGameIds: [it.user_game_id] };
+    void restore.mutateAsync({ checkID, ...targets }).then(() => {
       // Restoring the last item on a page past the first would leave an empty
       // page that reads as "No ignored games"; step back instead.
       if (items.length === 1 && page > 1) setPage(page - 1);
@@ -41,13 +47,21 @@ export function IgnoredItems({ checkID }: IgnoredItemsProps) {
       </p>
       <ul className="divide-y rounded-md border">
         {items.map((it: IgnoredItem) => (
-          <li key={it.user_game_id} className="flex items-center justify-between px-3 py-2">
-            <span className="text-sm">{it.title}</span>
+          <li
+            key={it.external_game_id ?? it.user_game_id}
+            className="flex items-center justify-between px-3 py-2"
+          >
+            <span className="text-sm">
+              {titleWithYear(it.title, it.matched_year)}
+              {it.external_game_id && (
+                <span className="block text-muted-foreground">{storeSaysText(it)}</span>
+              )}
+            </span>
             <Button
               size="sm"
               variant="outline"
               disabled={restore.isPending}
-              onClick={() => handleRestore(it.user_game_id)}
+              onClick={() => handleRestore(it)}
             >
               {t('libraryHealth.ignoredList.restore')}
             </Button>
