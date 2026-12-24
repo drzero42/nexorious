@@ -11,16 +11,20 @@ Markers used below:
 
 ## Summary
 
-Two endpoints are enough, and only the first needs the sign-in:
+Three endpoints are enough, and only the first needs the sign-in:
 
 1. `GET https://embed.gog.com/user/data/games` with the access token lists the ID of every
    product the account owns: games, DLC, packs and movies.
 2. `GET https://api.gog.com/products?ids=<up to 50 IDs>` without a token returns each product
    with its `game_type` (`game`, `dlc` or `pack`) and, for a game or a pack, its `dlcs`.
+3. `GET https://api.gog.com/v2/games/<id>` without a token names, in `_links.requiresGames`,
+   the game a DLC requires.
 
-A DLC's base game is the owned product of type `game` whose `dlcs` lists it. A sync makes one
-call for the owned IDs and one lookup per 50 owned products, however its games are split into
-library pages.
+A DLC's base game is the owned product of type `game` whose `dlcs` lists it. A DLC no owned
+game lists (its game is owned elsewhere, or not at all) gets the game `v2/games` says it
+requires. A sync makes one call for the owned IDs, one lookup per 50 owned products, and one
+`v2/games` call per DLC no owned game lists, with one more lookup for those DLC's games. None
+of it grows with the number of games.
 
 ## The owned IDs
 
@@ -61,9 +65,15 @@ Expansion Pass") list the DLC they include in `dlcs` too. A pack is not the DLC'
 only a product of type `game` is a parent. **[measured]** Of the account's 28 owned packs, none
 is in the library `getFilteredProducts` returns. **[measured]**
 
-`products/<id>?expand=…` and `v2/games/<id>` (whose `_links.requiresGames` names a DLC's game)
-answer one product per call. `v2/games?ids=` ignores `ids` and returns a page of the catalogue.
-**[measured]** Neither is used: their calls would grow with the number of DLC.
+## The required game
+
+`v2/games/<id>` answers one product per call, without a token. For a DLC, its
+`_links.requiresGames` is a list of `{"href": "https://api.gog.com/v2/games/<game id>?locale=…"}`:
+for "Cyberpunk 2077: Phantom Liberty" it names Cyberpunk 2077. **[measured]** It is the only
+link from a DLC to its game, so it is asked only for a DLC no owned game lists: a DLC of a game
+the user owns on another store or on disc, which the import finds in IGDB by the game's title.
+The game's title comes from the batched lookup. `v2/games?ids=` ignores `ids` and returns a
+page of the catalogue, so the calls cannot be batched. **[measured]**
 
 ## On the account checked
 
@@ -72,16 +82,21 @@ Of the 33 owned DLC, 29 are listed by exactly one owned game, and none by more t
 variants the account also owns and which its game does list. Their `v2` record requires game
 1428055479, which neither products endpoint knows, and the only owned product that lists them
 is the "Free DLC Program" pack. **[measured]** They have no base game to import under, so they
-are not listed; their plain variants are.
+are not listed; their plain variants are. With the `v2/games` fallback, a sync of the account
+stores the same 29 Owned extras and fails no call. **[measured]** The fallback costs it four
+`v2/games` calls, one per unlisted DLC, and a lookup that returns nothing. **[inferred]**
 
 ## Rules for the GOG Owned extras
 
 - An Owned extra is an owned product of type `dlc`. Games, packs and products the lookup does
   not return are not Owned extras.
-- Its parent is the owned product of type `game` whose `dlcs` lists it. A DLC no owned game
-  lists has no parent and is not an Owned extra. When several owned games list it, the one
-  with the lowest product ID is its parent, so every sync picks the same one. **[inferred]**
+- Its parent is the owned product of type `game` whose `dlcs` lists it. When several owned
+  games list it, the one with the lowest product ID is its parent, so every sync picks the same
+  one. **[inferred]**
+- A DLC no owned game lists has the game `v2/games` says it requires as its parent (of several,
+  the lowest ID), when the lookup knows that game as a `game`. Otherwise it has no parent and is
+  not an Owned extra; a `404` from `v2/games` means the same, not a failure.
 - Its platforms come from its `content_system_compatibility`, mapped as the library maps a
   game's `worksOn`.
-- Any failed call (the owned list or a lookup) fails the list: the sync removes an Owned extra
+- Any other failed call (the owned list, a lookup or `v2/games`) fails the list: the sync removes an Owned extra
   that is missing from it.

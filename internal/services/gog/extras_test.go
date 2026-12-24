@@ -24,9 +24,15 @@ type fakeCatalogue struct {
 	failLookup bool
 	// ownedStatus overrides the owned list's 200.
 	ownedStatus int
+	// requires is what v2/games/<id> names as a DLC's requiresGames; a
+	// product not in it is unknown there (404).
+	requires map[int64][]int64
+	// failV2 makes v2/games/<id> answer 500.
+	failV2 bool
 
 	requests atomic.Int32
 	lookups  atomic.Int32
+	v2Calls  atomic.Int32
 }
 
 func (f *fakeCatalogue) server(t *testing.T) *httptest.Server {
@@ -68,7 +74,27 @@ func (f *fakeCatalogue) server(t *testing.T) *httptest.Server {
 			}
 			_ = json.NewEncoder(w).Encode(out)
 		default:
-			http.NotFound(w, r)
+			idStr, ok := strings.CutPrefix(r.URL.Path, "/v2/games/")
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			f.v2Calls.Add(1)
+			if f.failV2 {
+				http.Error(w, "boom", http.StatusInternalServerError)
+				return
+			}
+			id, _ := strconv.ParseInt(idStr, 10, 64)
+			req, known := f.requires[id]
+			if !known {
+				http.NotFound(w, r)
+				return
+			}
+			links := []map[string]any{}
+			for _, g := range req {
+				links = append(links, map[string]any{"href": "https://api.gog.com/v2/games/" + strconv.FormatInt(g, 10) + "?locale=en-US"})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"_links": map[string]any{"requiresGames": links}})
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -190,4 +216,68 @@ func TestGetOwnedExtras_FailedCallIsAnError(t *testing.T) {
 			t.Fatalf("err = %v, want ErrGOGAuthExpired", err)
 		}
 	})
+}
+
+// A DLC no owned game lists gets its base game from v2/games/<id>, one call
+// per such DLC, and that game's title from the batched lookup: the user may
+// own the game elsewhere, and the import finds it in IGDB by that title.
+func TestGetOwnedExtras_UnlistedDLCGetsItsRequiredGame(t *testing.T) {
+	f := &fakeCatalogue{
+		owned: []int64{11, 30},
+		products: map[int64]map[string]any{
+			11: catalogueProduct(11, "Phantom Liberty", "dlc"),
+			30: catalogueProduct(30, "Some Other Game", "game"),
+			40: catalogueProduct(40, "Cyberpunk 2077", "game", 11), // not owned
+		},
+		requires: map[int64][]int64{11: {40}},
+	}
+	got, err := ownedExtras(t, f)
+	if err != nil {
+		t.Fatalf("GetOwnedExtras: %v", err)
+	}
+	want := []storefrontadapter.OwnedExtra{{
+		ExternalID: "11", Title: "Phantom Liberty",
+		Platforms:        []string{"pc-windows"},
+		ParentExternalID: "40", ParentTitle: "Cyberpunk 2077",
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("extras:\n got %+v\nwant %+v", got, want)
+	}
+	if n := f.requests.Load(); n != 4 {
+		t.Errorf("requests = %d, want 4 (owned list, lookup, v2 for the DLC, lookup of its game)", n)
+	}
+}
+
+// A DLC whose required game GOG no longer knows, or that v2 does not know,
+// has no parent to import under and is left out without failing the list.
+func TestGetOwnedExtras_UnknownRequiredGameIsLeftOut(t *testing.T) {
+	f := &fakeCatalogue{
+		owned: []int64{11, 12},
+		products: map[int64]map[string]any{
+			11: catalogueProduct(11, "Temerian Armor Set [A]", "dlc"),
+			12: catalogueProduct(12, "Orphan", "dlc"),
+		},
+		requires: map[int64][]int64{11: {1428055479}}, // 12 is unknown to v2
+	}
+	got, err := ownedExtras(t, f)
+	if err != nil {
+		t.Fatalf("GetOwnedExtras: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("extras = %+v, want none", got)
+	}
+	if n := f.v2Calls.Load(); n != 2 {
+		t.Errorf("v2 calls = %d, want one per unlisted DLC (2)", n)
+	}
+}
+
+func TestGetOwnedExtras_FailedRequiredGameCallIsAnError(t *testing.T) {
+	f := &fakeCatalogue{
+		owned:    []int64{11},
+		products: map[int64]map[string]any{11: catalogueProduct(11, "Phantom Liberty", "dlc")},
+		failV2:   true,
+	}
+	if got, err := ownedExtras(t, f); err == nil {
+		t.Fatalf("got %+v, want an error", got)
+	}
 }

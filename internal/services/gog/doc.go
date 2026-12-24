@@ -11,6 +11,8 @@
 // DLC (docs/research/gog-owned-dlc.md). The owned product IDs come from
 // embed.gog.com/user/data/games, and api.gog.com/products?ids= looks them up
 // 50 at a time: a product's game_type says what it is, and a game's dlcs list
-// its DLC. A DLC's parent is the owned game that lists it, never a pack; a DLC
-// no owned game lists is not an Owned extra. Any failed call fails the list.
+// its DLC. A DLC's parent is the owned game that lists it, never a pack. A DLC
+// no owned game lists gets the game api.gog.com/v2/games/<id> says it
+// requires, one call per such DLC, and is left out when GOG does not know that
+// game. Any failed call fails the list.
 package gog
