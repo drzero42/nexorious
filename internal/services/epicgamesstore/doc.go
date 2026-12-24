@@ -57,6 +57,16 @@
 // legendary. When the library fetch did not complete, GetOwnedExtras returns
 // an error, never a partial list.
 //
+// IGDB records an Epic game under its base-game offer, which legendary does
+// not know, and an offer's items do not name the game's catalog item. So
+// after the library is listed a sync asks Epic's catalog for each
+// namespace's offers with the session's access token, and gives a game the
+// namespace's one active base-game offer when the game is the namespace's one
+// game in the library, otherwise the one whose title is the game's
+// (store_ids.go). A beta, soundtrack or other season sharing a game's
+// namespace so gets none. The lookups never fail the sync: a game without an
+// offer is matched by title.
+//
 // Every run reads a config file outside legendary's config directory, which
 // turns its update check off. A sync may run for almost the whole sync
 // dispatch timeout, so StaleSessionAge is longer than that.

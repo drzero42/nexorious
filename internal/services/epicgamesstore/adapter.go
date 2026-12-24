@@ -25,6 +25,7 @@ type librarySession interface {
 	RestoreSnapshot(snapshot map[string]string) error
 	GetLibrary(ctx context.Context) ([]ExternalGameEntry, []storefrontadapter.OwnedExtra, error)
 	FetchUnlocked(ctx context.Context, namespace, appName string) (*int, error)
+	NamespaceOffers(ctx context.Context, namespace string) ([]catalogOffer, error)
 	CaptureSnapshot() (map[string]string, error)
 	Close() error
 }
@@ -189,6 +190,10 @@ func (a *Adapter) fetchLibrary(ctx context.Context, batchSize int, onBatch func(
 		return nil
 	}
 
+	if err := a.lookUpStoreIDs(ctx, sess, entries); err != nil {
+		return nil, err
+	}
+
 	now, runs := planAchievementRuns(entries)
 	if err := emit(now, nil); err != nil {
 		return nil, err
@@ -215,6 +220,7 @@ func mapEntry(e ExternalGameEntry, unlocked *int) storefrontadapter.ExternalGame
 	}
 	out := storefrontadapter.ExternalGameEntry{
 		ExternalID:      e.ExternalID,
+		IGDBStoreID:     e.IGDBStoreID,
 		Title:           e.Title,
 		PlaytimeHours:   0,
 		Platforms:       []string{"pc-windows"},
@@ -271,12 +277,14 @@ func planAchievementRuns(entries []ExternalGameEntry) (now []ExternalGameEntry, 
 	return now, kept
 }
 
-// maxFailedRunsInARow is how many achievements runs in a row may fail before
-// the runs end: Epic or legendary is then failing every run.
+// maxFailedRunsInARow is how many achievements runs, or catalog offers
+// lookups, in a row may fail before they end: Epic or legendary is then
+// failing every one.
 const maxFailedRunsInARow = 3
 
 // dispatchMargin is how long before the sync's deadline the achievements runs
-// end, leaving the sync time to write the games still to come and finish.
+// and the catalog offers lookups end, leaving the sync time to write the
+// games still to come and finish.
 const dispatchMargin = 15 * time.Minute
 
 // fetchAchievements runs the achievements runs in a shuffled order, emitting

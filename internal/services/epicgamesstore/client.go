@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/enum"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/observability"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
@@ -39,10 +41,13 @@ func (c *Client) Configured() bool {
 
 // ExternalGameEntry is a normalised game entry from the Epic library.
 type ExternalGameEntry struct {
-	ExternalID      string // legendary app_name
-	Title           string
-	Namespace       string
-	CatalogItemID   string
+	ExternalID    string // legendary app_name
+	Title         string
+	Namespace     string
+	CatalogItemID string
+	// IGDBStoreID is the ID of the game's offer in Epic's catalog, the ID
+	// IGDB records for it; empty when the sync found none.
+	IGDBStoreID     string
 	OwnershipStatus enum.OwnershipStatus // always owned
 	// AchievementsTotal is how many achievements Epic lists for the game; nil
 	// when it lists none (Epic's null and 0 alike) or legendary predates 0.21.
@@ -71,6 +76,10 @@ type session struct {
 	// the sync's budget.
 	rateLimitWaits   []time.Duration
 	rateLimitRetries int
+
+	// catalogURL and httpClient reach Epic's catalog (NamespaceOffers).
+	catalogURL string
+	httpClient *http.Client
 }
 
 // openSession creates a fresh, empty session directory under workDir.
@@ -85,7 +94,13 @@ func (c *Client) openSession() (*session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("epic: create session dir: %w", err)
 	}
-	s := &session{dir: dir, rateLimitWaits: defaultRateLimitWaits, rateLimitRetries: defaultRateLimitRetries}
+	s := &session{
+		dir:              dir,
+		rateLimitWaits:   defaultRateLimitWaits,
+		rateLimitRetries: defaultRateLimitRetries,
+		catalogURL:       catalogURL,
+		httpClient:       &http.Client{Timeout: catalogTimeout, Transport: observability.HTTPTransport()},
+	}
 	if err := os.WriteFile(s.configFile(), []byte(legendaryConfig), 0o600); err != nil {
 		closeSession(context.Background(), s)
 		return nil, fmt.Errorf("epic: write legendary config: %w", err)
