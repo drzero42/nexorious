@@ -421,10 +421,16 @@ export async function unskipExternalGame(id: string, onlyThisEdition?: boolean):
   await api.delete(`/sync/ignored/${id}`, { params: editionParams(onlyThisEdition) });
 }
 
+/**
+ * What a Rematch does with a library game it would leave with no copies:
+ * keep it without copies, or remove it from the library.
+ */
+export type OrphanAction = 'keep' | 'remove';
+
 export async function matchExternalGame(
   id: string,
   igdbId: number,
-  orphanAction?: 'keep' | 'remove',
+  orphanAction?: OrphanAction,
   onlyThisEdition?: boolean,
 ): Promise<void> {
   await api.post(

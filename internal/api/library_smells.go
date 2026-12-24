@@ -91,10 +91,10 @@ func (h *LibrarySmellsHandler) HandleSummary(c *echo.Context) error {
 			return echo.NewHTTPError(http.StatusInternalServerError, "detect failed")
 		}
 		out = append(out, smellSummaryItem{
-			ID:          check.ID,
-			Title:       check.Title,
-			Description: check.Description,
-			Tier:        string(check.Tier),
+			ID:                 check.ID,
+			Title:              check.Title,
+			Description:        check.Description,
+			Tier:               string(check.Tier),
 			AutoFixable:        check.Apply != nil,
 			PerStorefrontEntry: check.PerStorefrontEntry,
 			Count:              len(items),
@@ -167,7 +167,7 @@ func smellTargets(c *echo.Context) (librarysmells.Targets, error) {
 	}
 	n := len(req.UserGameIDs) + len(req.ExternalGameIDs)
 	if n == 0 {
-		return librarysmells.Targets{}, echo.NewHTTPError(http.StatusBadRequest, "user_game_ids must be a non-empty array")
+		return librarysmells.Targets{}, echo.NewHTTPError(http.StatusBadRequest, "user_game_ids or external_game_ids must be a non-empty array")
 	}
 	if n > maxSmellIDsPerRequest {
 		return librarysmells.Targets{}, apierror.New(apierror.TooManyGames, apierror.P("max", maxSmellIDsPerRequest))

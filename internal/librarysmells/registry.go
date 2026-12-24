@@ -50,8 +50,13 @@ type FlaggedItem struct {
 	SuggestedStatus *string `bun:"suggested_status" json:"suggested_status,omitempty"`
 	Detail          *string `bun:"detail"           json:"detail,omitempty"`
 
-	// The storefront entry (External game) flagged, its storefront and its
-	// title there, and the IGDB game its Store ID names.
+	StorefrontEntry
+}
+
+// StorefrontEntry is the storefront entry (External game) an item of a
+// PerStorefrontEntry Check names: its storefront and its title there, and
+// the IGDB game its Store ID names. All nil for other Checks.
+type StorefrontEntry struct {
 	ExternalGameID *string `bun:"external_game_id" json:"external_game_id,omitempty"`
 	Storefront     *string `bun:"storefront"       json:"storefront,omitempty"`
 	StorefrontName *string `bun:"storefront_name"  json:"storefront_name,omitempty"`

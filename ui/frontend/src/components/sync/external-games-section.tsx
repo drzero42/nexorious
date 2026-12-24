@@ -35,7 +35,7 @@ import {
   useRetryFailedExternalGames,
   useRetryExternalGame,
 } from '@/hooks/use-sync';
-import { isOrphanActionRequired } from '@/api/sync';
+import { isOrphanActionRequired, type OrphanAction } from '@/api/sync';
 import { OrphanDialog } from './orphan-dialog';
 import { useEditionLabel } from '@/hooks/use-edition-label';
 import { useStorefront } from '@/hooks';
@@ -89,7 +89,7 @@ function OrphanQuestion({
   onCancel,
 }: {
   req: MatchRequest;
-  onChoose: (action: 'keep' | 'remove') => void;
+  onChoose: (action: OrphanAction) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation('sync');
@@ -352,7 +352,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
   // sendMatch sends a Match; when the server asks what to do with a
   // library game it would leave with no storefront link, the keep-or-remove
   // question opens and the request is repeated with the answer.
-  function sendMatch(req: MatchRequest, orphanAction?: 'keep' | 'remove') {
+  function sendMatch(req: MatchRequest, orphanAction?: OrphanAction) {
     match(
       {
         id: req.id,

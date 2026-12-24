@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
 )
 
@@ -14,8 +15,8 @@ func storeSays(t *testing.T, userID, storefront string, matchedID, storeID int32
 	t.Helper()
 	return egtest.Insert(t, testDB, egtest.Game{
 		UserID: userID, Storefront: storefront, Title: "Store title",
-		ResolvedIGDBID: matchedID,
-		StoreIDResult:  "one", StoreIDIGDBID: storeID, StoreIDIGDBTitle: storeTitle,
+		ResolvedIGDBID: matchedID, IGDBStoreID: storefront + "-store-id",
+		StoreIDResult: "one", StoreIDIGDBID: storeID, StoreIDIGDBTitle: storeTitle,
 	})
 }
 
@@ -119,7 +120,8 @@ func TestStoreDisagreesIgnoreLapsesWhenStoreNamesAnotherGame(t *testing.T) {
 	}
 
 	// A later sync stores another game for the Store ID: the Ignore lapses.
-	if _, err := testDB.NewRaw(`UPDATE external_games SET store_id_igdb_id = 3, store_id_igdb_title = 'GRID Autosport' WHERE id = ?`, steam).Exec(ctx); err != nil {
+	if err := externalgame.RecordStoreIDLookup(ctx, testDB, userID, "steam", []string{"steam-store-id"},
+		map[string][]externalgame.StoreIDGame{"steam-store-id": {{IGDBID: 3, Title: "GRID Autosport"}}}, false); err != nil {
 		t.Fatal(err)
 	}
 	if it, ok := flaggedEntries(t, userID)[steam]; !ok || *it.StoreIGDBID != 3 {

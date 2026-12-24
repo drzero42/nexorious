@@ -27,12 +27,7 @@ type IgnoredItem struct {
 	Title      string `bun:"title"        json:"title"`
 	CreatedAt  string `bun:"created_at"   json:"created_at"`
 
-	ExternalGameID *string `bun:"external_game_id" json:"external_game_id,omitempty"`
-	Storefront     *string `bun:"storefront"       json:"storefront,omitempty"`
-	StorefrontName *string `bun:"storefront_name"  json:"storefront_name,omitempty"`
-	ExternalTitle  *string `bun:"external_title"   json:"external_title,omitempty"`
-	StoreIGDBID    *int32  `bun:"store_igdb_id"    json:"store_igdb_id,omitempty"`
-	StoreIGDBTitle *string `bun:"store_igdb_title" json:"store_igdb_title,omitempty"`
+	StorefrontEntry
 }
 
 func idArray(ids []string) any {
@@ -105,10 +100,7 @@ func ListIgnored(ctx context.Context, db bun.IDB, userID string, check Check) ([
 	var err error
 	if check.PerStorefrontEntry {
 		err = db.NewRaw(
-			`SELECT si.user_game_id, g.title, si.created_at::text AS created_at,
-			        eg.id AS external_game_id, eg.storefront, sf.display_name AS storefront_name,
-			        eg.title AS external_title,
-			        eg.store_id_igdb_id AS store_igdb_id, eg.store_id_igdb_title AS store_igdb_title
+			`SELECT si.user_game_id, g.title, si.created_at::text AS created_at, `+entryColumns+`
 			 FROM smell_ignores si
 			 JOIN external_games eg ON eg.id = si.external_game_id AND eg.store_id_igdb_id = si.store_igdb_id
 			 JOIN storefronts sf ON sf.name = eg.storefront

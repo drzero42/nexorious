@@ -485,7 +485,7 @@ export function useMatchExternalGame() {
     }: {
       id: string;
       igdbId: number;
-      orphanAction?: 'keep' | 'remove';
+      orphanAction?: syncApi.OrphanAction;
       onlyThisEdition?: boolean;
     }) => syncApi.matchExternalGame(id, igdbId, orphanAction, onlyThisEdition),
     onSuccess: () => {

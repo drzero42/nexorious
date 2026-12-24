@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { OrphanAction } from '@/api/sync';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +18,7 @@ export interface OrphanDialogProps {
   subject: string;
   /** The game it is matched to instead. */
   newTitle: string;
-  onChoose: (action: 'keep' | 'remove') => void;
+  onChoose: (action: OrphanAction) => void;
   onCancel: () => void;
 }
 

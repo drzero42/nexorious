@@ -28,8 +28,13 @@ type FlaggedItem struct {
 	SuggestedStatus *string `json:"suggested_status,omitempty"`
 	Detail          *string `json:"detail,omitempty"`
 
-	// Set by a Check that flags storefront entries: the entry, its
-	// storefront and title there, and the IGDB game its Store ID names.
+	StorefrontEntry
+}
+
+// StorefrontEntry is set on the items of a Check that flags storefront
+// entries: the entry, its storefront and title there, and the IGDB game its
+// Store ID names.
+type StorefrontEntry struct {
 	ExternalGameID *string `json:"external_game_id,omitempty"`
 	Storefront     *string `json:"storefront,omitempty"`
 	StorefrontName *string `json:"storefront_name,omitempty"`
@@ -53,14 +58,7 @@ type IgnoredItem struct {
 	Title      string `json:"title"`
 	CreatedAt  string `json:"created_at"`
 
-	// Set by a Check that flags storefront entries: the entry, its
-	// storefront and title there, and the IGDB game its Store ID names.
-	ExternalGameID *string `json:"external_game_id,omitempty"`
-	Storefront     *string `json:"storefront,omitempty"`
-	StorefrontName *string `json:"storefront_name,omitempty"`
-	ExternalTitle  *string `json:"external_title,omitempty"`
-	StoreIGDBID    *int32  `json:"store_igdb_id,omitempty"`
-	StoreIGDBTitle *string `json:"store_igdb_title,omitempty"`
+	StorefrontEntry
 }
 
 // IgnoredListResponse is the paginated dismissed-items response.

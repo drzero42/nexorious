@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import type { FlaggedItem } from '@/api/library-health';
-import { isOrphanActionRequired } from '@/api/sync';
+import { isOrphanActionRequired, type OrphanAction } from '@/api/sync';
 import { useIgnoreSmell } from '@/hooks';
 import { useMatchExternalGame } from '@/hooks/use-sync';
 import { OrphanDialog } from '@/components/sync/orphan-dialog';
@@ -46,7 +46,7 @@ export function StoreEntriesTable({
   const [pendingOrphan, setPendingOrphan] = useState<FlaggedItem | null>(null);
   const disabled = busy || match.isPending || ignore.isPending;
 
-  const sendMatch = (item: FlaggedItem, orphanAction?: 'keep' | 'remove') => {
+  const sendMatch = (item: FlaggedItem, orphanAction?: OrphanAction) => {
     if (!item.external_game_id || item.store_igdb_id === undefined) return;
     match.mutate(
       {

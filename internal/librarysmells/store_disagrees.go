@@ -22,14 +22,17 @@ var storeDisagreesWithMatchCheck = Check{
 	Detect:             detectStoreDisagreesWithMatch,
 }
 
+// entryColumns are a StorefrontEntry's columns, from external_games eg and
+// storefronts sf.
+const entryColumns = `eg.id AS external_game_id, eg.storefront, sf.display_name AS storefront_name,
+	eg.title AS external_title,
+	eg.store_id_igdb_id AS store_igdb_id, eg.store_id_igdb_title AS store_igdb_title`
+
 // disagreeingEntries selects the user's matched entries whose stored Store ID
 // lookup names one other game, with the user game of the match. Ignores are
 // not applied.
 const disagreeingEntries = `
-	SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
-	       eg.id AS external_game_id, eg.storefront, sf.display_name AS storefront_name,
-	       eg.title AS external_title,
-	       eg.store_id_igdb_id AS store_igdb_id, eg.store_id_igdb_title AS store_igdb_title
+	SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url, ` + entryColumns + `
 	FROM external_games eg
 	JOIN user_games ug ON ug.user_id = eg.user_id AND ug.game_id = eg.resolved_igdb_id
 	JOIN games g ON g.id = ug.game_id
