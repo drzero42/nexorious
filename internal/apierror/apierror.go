@@ -77,9 +77,18 @@ var (
 
 // Sign-in, profile and API keys.
 var (
-	InvalidCredentials       = define("invalid_credentials", http.StatusUnauthorized, "incorrect username or password")
-	AccountDisabled          = define("account_disabled", http.StatusUnauthorized, "user account is disabled")
-	TooManyLoginAttempts     = define("too_many_login_attempts", http.StatusTooManyRequests, "too many failed logins; try again in {{minutes}} minutes")
+	InvalidCredentials   = define("invalid_credentials", http.StatusUnauthorized, "incorrect username or password")
+	AccountDisabled      = define("account_disabled", http.StatusUnauthorized, "user account is disabled")
+	TooManyLoginAttempts = define("too_many_login_attempts", http.StatusTooManyRequests, "too many failed logins; try again in {{minutes}} minutes")
+	// The two-factor code errors. A wrong code answers 401 at sign-in and 400 in
+	// the settings, where a 401 would mean the session is gone.
+	SignInCodeIncorrect      = define("two_factor_code_incorrect", http.StatusUnauthorized, "incorrect code")
+	TwoFactorCodeIncorrect   = define("two_factor_code_incorrect", http.StatusBadRequest, "the code is incorrect")
+	TooManyWrongCodes        = define("too_many_wrong_codes", http.StatusTooManyRequests, "too many wrong codes; try again in {{minutes}} minutes")
+	PendingLoginExpired      = define("pending_login_expired", http.StatusUnauthorized, "the sign-in has expired; start again with your password")
+	TwoFactorAlreadyOn       = define("two_factor_already_on", http.StatusConflict, "two-factor sign-in is already on")
+	TwoFactorNotOn           = define("two_factor_not_on", http.StatusConflict, "two-factor sign-in is not on")
+	TwoFactorNoSetup         = define("two_factor_no_setup", http.StatusConflict, "no two-factor sign-in setup to confirm; start again")
 	CurrentPasswordRequired  = define("current_password_required", http.StatusBadRequest, "current password is required")
 	CurrentPasswordIncorrect = define("current_password_incorrect", http.StatusBadRequest, "current password is incorrect")
 	PasswordLength           = define("password_length", http.StatusBadRequest, "new password must be at least {{min}} characters and at most {{max}} bytes")
@@ -234,6 +243,7 @@ var (
 	CannotDeactivateSelf     = define("cannot_deactivate_self", http.StatusBadRequest, "Cannot deactivate your own account")
 	CannotDemoteSelf         = define("cannot_demote_self", http.StatusBadRequest, "Cannot remove your own admin privileges")
 	CannotDeleteSelf         = define("cannot_delete_self", http.StatusBadRequest, "Cannot delete your own account")
+	CannotResetOwnTwoFactor  = define("cannot_reset_own_two_factor", http.StatusBadRequest, "Cannot reset your own two-factor sign-in; turn it off in your profile")
 	ScheduleTimeMalformed    = define("invalid_schedule_time", http.StatusBadRequest, "invalid schedule_time format: {{time}}")
 	ScheduleTimeOutOfRange   = define("invalid_schedule_time", http.StatusBadRequest, "invalid schedule_time: {{time}}")
 	ScheduleDayOutOfRange    = define("invalid_schedule_day", http.StatusBadRequest, "schedule_day must be 0–6")

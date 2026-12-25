@@ -277,7 +277,7 @@ func TestGetMe_Success(t *testing.T) {
 	insertAuthTestUser(t, testDB, userID, "admin", "password123", true, true)
 
 	e := echo.New()
-	ah := api.NewAuthHandler(testDB, testCfg())
+	ah := api.NewAuthHandler(testDB, testCfg(), testEncrypter)
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)

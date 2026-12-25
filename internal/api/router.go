@@ -394,16 +394,22 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 
 	// Auth routes — only registered when a DB is available.
 	if db != nil {
-		ah := NewAuthHandler(db, cfg)
+		ah := NewAuthHandler(db, cfg, encrypter)
 
 		// Public auth routes (no auth required)
 		e.POST("/api/auth/login", ah.HandleLogin)
+		e.POST("/api/auth/login/code", ah.HandleLoginCode)
 
 		// Auth-protected auth routes
 		authGroup := e.Group("/api/auth", auth.AuthMiddleware(db))
 		authGroup.POST("/logout", ah.HandleLogout)
 		authGroup.GET("/me", ah.HandleGetMe)
 		authGroup.PUT("/change-password", ah.HandleChangePassword)
+		authGroup.GET("/two-factor", ah.HandleTwoFactorStatus)
+		authGroup.POST("/two-factor/setup", ah.HandleTwoFactorSetup)
+		authGroup.POST("/two-factor/confirm", ah.HandleTwoFactorConfirm)
+		authGroup.POST("/two-factor/disable", ah.HandleTwoFactorDisable)
+		authGroup.POST("/two-factor/recovery-codes", ah.HandleNewRecoveryCodes)
 		authGroup.GET("/username/check/:username", ah.HandleCheckUsername)
 		authGroup.PUT("/username", ah.HandleChangeUsername)
 		authGroup.GET("/sessions", ah.HandleListSessions)
