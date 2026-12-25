@@ -54,6 +54,14 @@ Open `http://localhost:$VITE_PORT` (Vite serves the current source; the embedded
 
 IGDB credentials are optional secrets in `secretspec.toml`. With a secretspec provider configured (`secretspec config global init`, then `secretspec set IGDB_CLIENT_ID` and `secretspec set IGDB_CLIENT_SECRET`), the server process starts with them through `secretspec run`; the shell and other commands never see them. Without a provider the server starts without them, and game search and metadata enrichment are unavailable. The server also loads a `.env` in the checkout root, which never overrides a variable devenv sets; if one holds IGDB credentials, the server uses them even without a provider.
 
+To ask IGDB something yourself (a count, a lookup the task needs), put the requests in a script that reads `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` from its environment, and run it from the checkout root with a reason, which secretspec requires:
+
+```bash
+SECRETSPEC_REASON="count IGDB store records for #2126" secretspec run -- ./my-lookup.sh
+```
+
+So an unset variable in the shell does not mean there are no credentials: check with `secretspec check` before saying so.
+
 Never read, print or log a secret value: do not run `secretspec get`, and do not inspect the server process's environment.
 
 ## Observability (opt-in, needs Docker)
