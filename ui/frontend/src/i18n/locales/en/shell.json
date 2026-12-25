@@ -48,13 +48,15 @@
   "navDrawer": {
     "open": "Open menu"
   },
-  "versionFooter": {
-    "version": "Version: {{version}}",
-    "github": "GitHub",
+  "supportLinks": {
     "helpAndFeedback": "Help & feedback",
     "reportProblem": "Report a problem",
+    "github": "GitHub"
+  },
+  "versionFooter": {
+    "version": "Version: {{version}}",
     "updateAvailable": "A newer version is available",
-    "igdbCredit": "Game data and cover art from <anchor>IGDB.com</anchor>"
+    "igdbCredit": "Game data from <anchor>IGDB.com</anchor>"
   },
   "whatsNew": {
     "title": "What's new",

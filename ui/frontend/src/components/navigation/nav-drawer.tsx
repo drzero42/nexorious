@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, type LucideIcon } from 'lucide-react';
+import { ExternalLink, LogOut, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -10,6 +10,7 @@ import { useNavItems } from './nav-items';
 import { NavLink } from './nav-link';
 import { NavSectionCollapsible } from './nav-section';
 import { VersionFooter } from './version-footer';
+import { useSupportLinks } from './use-support-links';
 import { useFooterNews } from './use-footer-news';
 
 interface NavDrawerProps {
@@ -19,7 +20,7 @@ interface NavDrawerProps {
 
 /**
  * The full navigation in a drawer that slides in from the left: the nav
- * items, the account links and the version footer. Phones open it from the
+ * items, the account and support links, and the version footer. Phones open it from the
  * top bar, and the icon rail (md to lg) opens it to show what the rail has no
  * room for: the labels and the footer.
  */
@@ -28,6 +29,7 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
+  const supportLinks = useSupportLinks();
 
   const handleNavigate = () => {
     setOpen(false);
@@ -100,6 +102,19 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
                   <span>{user?.username}</span>
                 </Link>
               </li>
+              {supportLinks.map(({ label, icon: SupportIcon, external, anchor }) => (
+                <li key={anchor.href}>
+                  <a
+                    {...anchor}
+                    onClick={handleNavigate}
+                    className="flex h-9 items-center gap-2 rounded-md px-3 text-sm transition-colors hover:bg-sidebar-accent/70"
+                  >
+                    <SupportIcon className="h-4 w-4" />
+                    <span>{label}</span>
+                    {external && <ExternalLink className="ml-auto h-3 w-3 opacity-50" />}
+                  </a>
+                </li>
+              ))}
               <li>
                 <button
                   onClick={handleLogout}
