@@ -212,6 +212,23 @@
     "averageHoursPerGame": "Average Hours per Game",
     "averageCompletionTime": "Average Completion Time",
     "currentlyPlaying": "Currently Playing",
+    "figures": "Figures",
+    "allHidden": "Every section is hidden.",
+    "allHiddenHint": "Use Customize to show some.",
+    "customize": {
+      "button": "Customize",
+      "title": "Customize dashboard",
+      "help": "Drag the sections into the order you want, and uncheck the ones you don't want to see.",
+      "move": "Move {{section}}",
+      "reset": "Reset to default",
+      "saveFailed": "Your change could not be saved. Please try again."
+    },
+    "showAll": "Show all ({{total}})",
+    "shelf": {
+      "almost_there": "Almost there",
+      "achievements_complete": "100% achievements",
+      "loved": "Loved"
+    },
     "pageTitle": "Dashboard | Nexorious",
     "title": "Dashboard",
     "subtitle": "Your gaming statistics and insights",

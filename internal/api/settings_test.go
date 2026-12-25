@@ -294,3 +294,68 @@ func TestSettings_LanguageDefaultForChangelogRow(t *testing.T) {
 		t.Fatalf("GET settings want language auto, got %s", rec.Body.String())
 	}
 }
+
+func TestSettings_DashboardSections(t *testing.T) {
+	truncateAllTables(t)
+	userID := "u-settings-dash-user"
+	insertAuthTestUser(t, testDB, userID, "settings-dash-user", "pass123", true, false)
+
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+
+	do := func(t *testing.T, method, bodyJSON string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(bodyJSON))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		return rec
+	}
+	// wantSaved checks the list a GET returns, as raw JSON so that null and []
+	// differ.
+	wantSaved := func(t *testing.T, want string) {
+		t.Helper()
+		rec := do(t, http.MethodGet, "")
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+			t.Fatalf("unmarshal settings response: %v", err)
+		}
+		if got := string(m["dashboard_sections"]); got != want {
+			t.Fatalf("dashboard_sections want %s, got %s", want, got)
+		}
+	}
+	patch := func(t *testing.T, bodyJSON string, wantCode int) {
+		t.Helper()
+		if rec := do(t, http.MethodPatch, bodyJSON); rec.Code != wantCode {
+			t.Fatalf("PATCH %s want %d, got %d: %s", bodyJSON, wantCode, rec.Code, rec.Body.String())
+		}
+	}
+
+	// No settings row, then a row created by saving another setting.
+	wantSaved(t, `[]`)
+	patch(t, `{"theme":"dark"}`, http.StatusOK)
+	wantSaved(t, `[]`)
+
+	// Every section, in an order of the user's own; hidden defaults to false.
+	patch(t, `{"dashboard_sections":[{"section":"loved","hidden":true},{"section":"figures"},{"section":"currently_playing"},{"section":"status_breakdown"},{"section":"almost_there"},{"section":"achievements_complete"},{"section":"top_genres"},{"section":"personal_stats"}]}`, http.StatusOK)
+	wantSaved(t, `[{"section":"loved","hidden":true},{"section":"figures","hidden":false},{"section":"currently_playing","hidden":false},{"section":"status_breakdown","hidden":false},{"section":"almost_there","hidden":false},{"section":"achievements_complete","hidden":false},{"section":"top_genres","hidden":false},{"section":"personal_stats","hidden":false}]`)
+
+	// A PATCH replaces the list, which need not name every section.
+	const saved = `[{"section":"loved","hidden":false},{"section":"figures","hidden":true}]`
+	patch(t, `{"dashboard_sections":`+saved+`}`, http.StatusOK)
+	wantSaved(t, saved)
+
+	// Saving another setting, or null, leaves the list alone.
+	patch(t, `{"deal_region":"gb"}`, http.StatusOK)
+	patch(t, `{"dashboard_sections":null}`, http.StatusOK)
+	wantSaved(t, saved)
+
+	// One unknown or repeated section refuses the whole list.
+	patch(t, `{"dashboard_sections":[{"section":"loved"},{"section":"bogus"}]}`, http.StatusUnprocessableEntity)
+	patch(t, `{"dashboard_sections":[{"section":"loved"},{"section":"loved","hidden":true}]}`, http.StatusUnprocessableEntity)
+	wantSaved(t, saved)
+
+	patch(t, `{"dashboard_sections":[]}`, http.StatusOK)
+	wantSaved(t, `[]`)
+}

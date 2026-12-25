@@ -225,6 +225,23 @@
     "averageHoursPerGame": "Media de horas por juego",
     "averageCompletionTime": "Tiempo medio para completar",
     "currentlyPlaying": "Jugando ahora",
+    "figures": "Cifras",
+    "allHidden": "Todas las secciones están ocultas.",
+    "allHiddenHint": "Usa Personalizar para mostrar alguna.",
+    "customize": {
+      "button": "Personalizar",
+      "title": "Personalizar el panel",
+      "help": "Arrastra las secciones para ordenarlas y desmarca las que no quieras ver.",
+      "move": "Mover {{section}}",
+      "reset": "Restablecer valores predeterminados",
+      "saveFailed": "No se pudo guardar el cambio. Inténtalo de nuevo."
+    },
+    "showAll": "Ver todos ({{total}})",
+    "shelf": {
+      "almost_there": "Casi completo",
+      "achievements_complete": "100 % de logros",
+      "loved": "Favoritos"
+    },
     "pageTitle": "Panel | Nexorious",
     "title": "Panel",
     "subtitle": "Tus estadísticas y datos de juego",

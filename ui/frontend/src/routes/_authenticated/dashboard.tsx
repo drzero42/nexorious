@@ -1,9 +1,18 @@
+import { Fragment, type ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
-import { useCollectionStats } from '@/hooks';
-import { ProgressStatistics, CurrentlyPlayingSection } from '@/components/dashboard';
+import { useCollectionStats, useSettings } from '@/hooks';
+import {
+  CurrentlyPlayingSection,
+  CustomizeDashboard,
+  DashboardFigures,
+  DashboardShelf,
+  StatusBreakdown,
+} from '@/components/dashboard';
+import { dashboardSections } from '@/lib/dashboard-sections';
+import type { DashboardSectionId } from '@/types/settings';
 import { Gamepad2 } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/layout/page-header';
@@ -167,15 +176,89 @@ function PersonalStats({
   );
 }
 
+type Stats = NonNullable<ReturnType<typeof useCollectionStats>['data']>;
+
+const SECTIONS: Record<DashboardSectionId, (stats: Stats) => ReactNode> = {
+  currently_playing: () => <CurrentlyPlayingSection />,
+  figures: (stats) => <DashboardFigures stats={stats} />,
+  status_breakdown: (stats) => <StatusBreakdown stats={stats} />,
+  almost_there: () => <DashboardShelf shelf="almost_there" />,
+  achievements_complete: () => <DashboardShelf shelf="achievements_complete" />,
+  loved: () => <DashboardShelf shelf="loved" />,
+  top_genres: (stats) => <TopGenres genreStats={stats.genreStats} />,
+  personal_stats: (stats) => <PersonalStats stats={stats} />,
+};
+
+// The panels narrow enough to share a row.
+const HALF_WIDTH: DashboardSectionId[] = ['top_genres', 'personal_stats'];
+
+/** The sections as rows: two half-width ones next to each other share one. */
+function sectionRows(sections: DashboardSectionId[]): DashboardSectionId[][] {
+  const rows: DashboardSectionId[][] = [];
+  for (const section of sections) {
+    const last = rows.at(-1);
+    if (HALF_WIDTH.includes(section) && last?.length === 1 && HALF_WIDTH.includes(last[0])) {
+      last.push(section);
+    } else {
+      rows.push([section]);
+    }
+  }
+  return rows;
+}
+
+function Sections({ sections, stats }: { sections: DashboardSectionId[]; stats: Stats }) {
+  const { t } = useTranslation('games');
+  if (sections.length === 0) {
+    return (
+      <Card>
+        <CardContent className="space-y-1 py-8 text-center">
+          <p>{t('dashboard.allHidden')}</p>
+          <p className="text-body-sm text-muted-foreground">{t('dashboard.allHiddenHint')}</p>
+        </CardContent>
+      </Card>
+    );
+  }
+  // Without genres there is no panel to share a row with.
+  const hasGenres = Object.keys(stats.genreStats).length > 0;
+  const rows = sectionRows(sections.filter((s) => s !== 'top_genres' || hasGenres));
+  return (
+    <div className="space-y-8">
+      {rows.map((row) =>
+        row.length === 1 ? (
+          <Fragment key={row[0]}>{SECTIONS[row[0]](stats)}</Fragment>
+        ) : (
+          <div key={row.join()} className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
+            {row.map((section) => (
+              <Fragment key={section}>{SECTIONS[section](stats)}</Fragment>
+            ))}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 function DashboardPage() {
   const { t } = useTranslation('games');
   const { data: stats, isLoading, error } = useCollectionStats();
+  const { data: settings, isLoading: settingsLoading } = useSettings();
+  // No section shows until it is known which ones are hidden. If the settings
+  // cannot be loaded, the default is better than no dashboard.
+  const saved = settings?.dashboardSections ?? [];
+  const visible = dashboardSections(saved)
+    .filter((s) => !s.hidden)
+    .map((s) => s.section);
+  const hasGames = stats !== undefined && stats.totalGames > 0;
 
   return (
     <div>
-      <PageHeader title={t('dashboard.title')} description={t('dashboard.subtitle')} />
+      <PageHeader
+        title={t('dashboard.title')}
+        description={t('dashboard.subtitle')}
+        actions={hasGames && settings && <CustomizeDashboard saved={saved} />}
+      />
 
-      {isLoading && <DashboardSkeleton />}
+      {(isLoading || (hasGames && settingsLoading)) && <DashboardSkeleton />}
 
       {error && (
         <Card>
@@ -187,17 +270,7 @@ function DashboardPage() {
 
       {stats && stats.totalGames === 0 && <EmptyState />}
 
-      {stats && stats.totalGames > 0 && (
-        <>
-          <CurrentlyPlayingSection />
-
-          <ProgressStatistics stats={stats} className="mb-6" />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <TopGenres genreStats={stats.genreStats} />
-            <PersonalStats stats={stats} />
-          </div>
-        </>
-      )}
+      {hasGames && !settingsLoading && <Sections sections={visible} stats={stats} />}
     </div>
   );
 }

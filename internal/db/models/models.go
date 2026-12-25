@@ -293,17 +293,25 @@ type EpicMetadataCacheFile struct {
 	UpdatedAt time.Time `bun:"updated_at,nullzero,notnull"`
 }
 
+// DashboardSection is one entry of user_settings.dashboard_sections: a
+// dashboard section and whether the user hides it.
+type DashboardSection struct {
+	Section string `json:"section"`
+	Hidden  bool   `json:"hidden"`
+}
+
 // UserSettings mirrors the user_settings table — one row per user, lazily
 // upserted. Holds typed per-user app preferences (e.g. deal_region, date_format).
 type UserSettings struct {
 	bun.BaseModel `bun:"table:user_settings"`
 
-	UserID                   string    `bun:"user_id,pk"                     json:"user_id"`
-	DealRegion               string    `bun:"deal_region,notnull"            json:"deal_region"`
-	DateFormat               string    `bun:"date_format,notnull"            json:"date_format"`
-	Theme                    string    `bun:"theme,notnull"                  json:"theme"`
-	Language                 string    `bun:"language,notnull"               json:"language"`
-	LastSeenChangelogVersion *string   `bun:"last_seen_changelog_version"    json:"last_seen_changelog_version,omitempty"`
-	CreatedAt                time.Time `bun:"created_at,nullzero,notnull"             json:"created_at"`
-	UpdatedAt                time.Time `bun:"updated_at,nullzero,notnull"             json:"updated_at"`
+	UserID                   string             `bun:"user_id,pk"                     json:"user_id"`
+	DealRegion               string             `bun:"deal_region,notnull"            json:"deal_region"`
+	DateFormat               string             `bun:"date_format,notnull"            json:"date_format"`
+	Theme                    string             `bun:"theme,notnull"                  json:"theme"`
+	Language                 string             `bun:"language,notnull"               json:"language"`
+	DashboardSections        []DashboardSection `bun:"dashboard_sections,type:jsonb,notnull" json:"dashboard_sections"`
+	LastSeenChangelogVersion *string            `bun:"last_seen_changelog_version"    json:"last_seen_changelog_version,omitempty"`
+	CreatedAt                time.Time          `bun:"created_at,nullzero,notnull"             json:"created_at"`
+	UpdatedAt                time.Time          `bun:"updated_at,nullzero,notnull"             json:"updated_at"`
 }

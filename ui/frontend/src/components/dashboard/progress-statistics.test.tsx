@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/test-utils';
 import { PlayStatus, OwnershipStatus } from '@/types';
-import { ProgressStatistics } from './progress-statistics';
+import { DashboardFigures, StatusBreakdown } from './progress-statistics';
 import { statusTokens } from '@/lib/play-status';
 
 const createMockStats = (overrides = {}) => ({
@@ -40,24 +40,24 @@ const createMockStats = (overrides = {}) => ({
   ...overrides,
 });
 
-describe('ProgressStatistics', () => {
+describe('dashboard statistics', () => {
   describe('Figures', () => {
     it('displays total games count', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<DashboardFigures stats={createMockStats()} />);
 
       expect(screen.getByText('Total Games')).toBeInTheDocument();
       expect(screen.getByText('100')).toBeInTheDocument();
     });
 
     it('displays completion rate', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<DashboardFigures stats={createMockStats()} />);
 
       expect(screen.getByText('Completion Rate')).toBeInTheDocument();
       expect(screen.getByText('40.0%')).toBeInTheDocument();
     });
 
     it('displays total hours', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<DashboardFigures stats={createMockStats()} />);
 
       expect(screen.getByText('Total Hours')).toBeInTheDocument();
       // toLocaleString may format differently in test environment
@@ -65,7 +65,7 @@ describe('ProgressStatistics', () => {
     });
 
     it('displays active games count (in_progress + replay)', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<DashboardFigures stats={createMockStats()} />);
 
       expect(screen.getByText('Active Games')).toBeInTheDocument();
       // 15 in_progress + 2 replay = 17
@@ -73,14 +73,14 @@ describe('ProgressStatistics', () => {
     });
 
     it('displays pile of shame as a figure', () => {
-      render(<ProgressStatistics stats={createMockStats({ pileOfShame: 42 })} />);
+      render(<DashboardFigures stats={createMockStats({ pileOfShame: 42 })} />);
 
       expect(screen.getByText('Pile of Shame')).toBeInTheDocument();
       expect(screen.getByText('42')).toBeInTheDocument();
     });
 
     it('pairs each figure with its label', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<DashboardFigures stats={createMockStats()} />);
 
       const term = screen.getByText('Total Games');
       expect(term.tagName).toBe('DT');
@@ -90,7 +90,7 @@ describe('ProgressStatistics', () => {
 
   describe('Status breakdown', () => {
     it('names every status with its count in the bar', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<StatusBreakdown stats={createMockStats()} />);
 
       const bar = screen.getByRole('img', { name: /^Games by status:/ });
       const name = bar.getAttribute('aria-label');
@@ -111,7 +111,7 @@ describe('ProgressStatistics', () => {
           [PlayStatus.COMPLETED]: 3,
         } as Record<PlayStatus, number>,
       });
-      render(<ProgressStatistics stats={stats} />);
+      render(<StatusBreakdown stats={stats} />);
 
       const bar = screen.getByRole('img', { name: /^Games by status:/ });
       expect(bar.children).toHaveLength(2);
@@ -121,7 +121,7 @@ describe('ProgressStatistics', () => {
     });
 
     it('lists every status in the legend with its count and share', () => {
-      render(<ProgressStatistics stats={createMockStats()} />);
+      render(<StatusBreakdown stats={createMockStats()} />);
 
       expect(screen.getByText('30 games, 30.0%')).toBeInTheDocument(); // not_started
       expect(screen.getByText('25 games, 25.0%')).toBeInTheDocument(); // completed
@@ -154,7 +154,12 @@ describe('ProgressStatistics', () => {
         },
         totalHoursPlayed: 0,
       });
-      const { unmount } = render(<ProgressStatistics stats={emptyStats} />);
+      const { unmount } = render(
+        <>
+          <DashboardFigures stats={emptyStats} />
+          <StatusBreakdown stats={emptyStats} />
+        </>,
+      );
       expect(screen.getByText('Total Games')).toBeInTheDocument();
       expect(screen.getAllByText('0 games, 0.0%')).toHaveLength(Object.values(PlayStatus).length);
       unmount();
@@ -165,16 +170,13 @@ describe('ProgressStatistics', () => {
           [PlayStatus.IN_PROGRESS]: 5,
         } as Record<PlayStatus, number>,
       });
-      render(<ProgressStatistics stats={partialStats} />);
-      expect(screen.getByText('In Progress')).toBeInTheDocument();
-    });
-
-    it('applies custom className', () => {
-      const { container } = render(
-        <ProgressStatistics stats={createMockStats()} className="custom-container" />,
+      render(
+        <>
+          <DashboardFigures stats={partialStats} />
+          <StatusBreakdown stats={partialStats} />
+        </>,
       );
-
-      expect(container.firstChild).toHaveClass('custom-container');
+      expect(screen.getByText('In Progress')).toBeInTheDocument();
     });
   });
 });

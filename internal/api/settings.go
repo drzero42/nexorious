@@ -37,6 +37,19 @@ var validThemes = map[string]bool{"system": true, "light": true, "dark": true}
 // of languages differ.
 var validLanguage = regexp.MustCompile(`^(auto|[a-z]{2,3}(-[A-Z]{2})?)$`)
 
+// validDashboardSections is the closed set accepted in dashboard_sections by
+// PATCH /api/settings. The SPA owns the default order (dashboard-sections.ts).
+var validDashboardSections = map[string]bool{
+	"currently_playing":     true,
+	"figures":               true,
+	"status_breakdown":      true,
+	"almost_there":          true,
+	"achievements_complete": true,
+	"loved":                 true,
+	"top_genres":            true,
+	"personal_stats":        true,
+}
+
 // SettingsHandler handles /api/settings endpoints.
 type SettingsHandler struct {
 	db *bun.DB
@@ -52,6 +65,9 @@ type settingsResponse struct {
 	DateFormat string `json:"date_format"`
 	Theme      string `json:"theme"`
 	Language   string `json:"language"`
+	// The dashboard's sections in the user's order; empty is the default. A
+	// section it lacks, such as one added later, is shown.
+	DashboardSections []models.DashboardSection `json:"dashboard_sections"`
 }
 
 // defaultUserSettings is a new settings row for userID: every preference at its
@@ -59,19 +75,20 @@ type settingsResponse struct {
 // gets its default in one place rather than the zero value Bun would insert.
 func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 	return models.UserSettings{
-		UserID:     userID,
-		DealRegion: defaultDealRegion,
-		DateFormat: defaultDateFormat,
-		Theme:      defaultTheme,
-		Language:   defaultLanguage,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		UserID:            userID,
+		DealRegion:        defaultDealRegion,
+		DateFormat:        defaultDateFormat,
+		Theme:             defaultTheme,
+		Language:          defaultLanguage,
+		DashboardSections: []models.DashboardSection{},
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 }
 
 // toSettingsResponse maps a settings row to its API shape.
 func toSettingsResponse(s models.UserSettings) settingsResponse {
-	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language}
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, DashboardSections: s.DashboardSections}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -96,6 +113,8 @@ type updateSettingsRequest struct {
 	DateFormat *string `json:"date_format"`
 	Theme      *string `json:"theme"`
 	Language   *string `json:"language"`
+	// Replaces the stored list.
+	DashboardSections *[]models.DashboardSection `json:"dashboard_sections"`
 }
 
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
@@ -151,12 +170,24 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.Language = *req.Language
 	}
 
+	if req.DashboardSections != nil {
+		seen := map[string]bool{}
+		for _, d := range *req.DashboardSections {
+			if !validDashboardSections[d.Section] || seen[d.Section] {
+				return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid dashboard_sections")
+			}
+			seen[d.Section] = true
+		}
+		s.DashboardSections = *req.DashboardSections
+	}
+
 	_, err = h.db.NewInsert().Model(&s).
 		On("CONFLICT (user_id) DO UPDATE").
 		Set("deal_region = EXCLUDED.deal_region").
 		Set("date_format = EXCLUDED.date_format").
 		Set("theme = EXCLUDED.theme").
 		Set("language = EXCLUDED.language").
+		Set("dashboard_sections = EXCLUDED.dashboard_sections").
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {

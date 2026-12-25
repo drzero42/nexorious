@@ -22,7 +22,7 @@ Open your Nexorious server in a browser and sign in with the username and passwo
 
 Once you're in, everything is reachable from the sidebar on the left (it collapses into a menu on narrow screens):
 
-- **Dashboard** — a landing page with a summary of your collection and recent activity.
+- **Dashboard** — a landing page with a summary of your collection (see [The dashboard](#the-dashboard)).
 - **Library** — your full collection, where you search, filter, and sort.
 - **Wishlist** — games you want but don't own yet.
 - **Add Game** — search IGDB and add a game to your library or wishlist.
@@ -33,6 +33,18 @@ Once you're in, everything is reachable from the sidebar on the left (it collaps
 Your username sits at the top, with links to your **Profile** and to log out.
 
 If you ever see a banner saying IGDB isn't configured or its credentials are invalid, search and metadata enrichment won't work until whoever runs the server fixes it — that's an admin task, covered in the Admin Guide.
+
+### The dashboard
+
+The dashboard shows the games you're playing now, your totals, how your games are spread over the play statuses, your top genres and a few personal stats. It also has three shelves of games from your library:
+
+- **Almost there** — games with 1 to 5 achievements left to unlock, the highest percentage first.
+- **100% achievements** — games where you've unlocked every achievement, the most played first. If an update adds achievements to a game, it leaves this shelf until you've unlocked those too.
+- **Loved** — the games you've marked as loved, the most played first.
+
+Each shelf shows up to 20 games, and **Show all** opens the full list in your library. Like the library, the shelves leave out DLC and games marked **Not Interested**. A shelf with no games isn't shown.
+
+To make the dashboard your own, press **Customize** at the top. Drag a section by its handle to move it, and uncheck the ones you don't want to see. From the keyboard, press Space on a handle, move the section with the arrow keys, and press Space again to drop it. Changes are saved as you make them and follow you to every device you sign in on. **Reset to default** brings every section back in the original order.
 
 ### Installing it on your phone
 
