@@ -115,6 +115,26 @@ func TestCleanupExpiredSessions_DeletesExpiredLoginFailures(t *testing.T) {
 	}
 }
 
+func TestCleanupExpiredSessions_DeletesExpiredPendingLogins(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	userID := insertUser(t, ctx, nil)
+	if _, err := testDB.NewRaw(`INSERT INTO pending_logins (token_hash, user_id, expires_at)
+		VALUES ('old', ?, now() - interval '1 second'), ('live', ?, now() + interval '5 minutes')`, userID, userID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	scheduler.CleanupExpiredSessions(ctx, testDB)
+
+	var left []string
+	if err := testDB.NewRaw(`SELECT token_hash FROM pending_logins`).Scan(ctx, &left); err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 1 || left[0] != "live" {
+		t.Errorf("pending logins left = %v, want only the live one", left)
+	}
+}
+
 func TestCleanupExpiredSessions_DeletesExpiredSessions(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()

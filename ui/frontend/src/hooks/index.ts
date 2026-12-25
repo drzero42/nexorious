@@ -94,6 +94,7 @@ export {
   useCreateAdminUser,
   useUpdateAdminUser,
   useResetUserPassword,
+  useResetUserTwoFactor,
   useDeleteAdminUser,
 } from './use-admin';
 
@@ -129,6 +130,9 @@ export type { VersionInfo } from './use-version';
 
 // API key hooks
 export { apiKeysKeys, useApiKeys, useCreateApiKey, useRevokeApiKey } from './use-api-keys';
+
+// Two-factor sign-in hooks
+export { useTwoFactorStatus, useConfirmTwoFactor, useDisableTwoFactor } from './use-two-factor';
 
 // Settings hooks
 export { useSettings, useUpdateSettings } from './use-settings';

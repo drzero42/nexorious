@@ -7,6 +7,7 @@
 //   - ensure-db-role makes the DATABASE_URL role an unprivileged owner of the
 //     database (internal/dbrole), connecting as a superuser.
 //   - reset-password resets a user's password directly in the database.
+//   - reset-2fa turns a user's Two-factor sign-in off directly in the database.
 //   - version prints the build version.
 //
 // Commands that need direct database access live here; everything a user does

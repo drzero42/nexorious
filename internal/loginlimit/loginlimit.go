@@ -8,10 +8,13 @@
 // included. Only failures count: a successful login resets nothing. The numbers
 // are fixed, with no setting.
 //
-// An attempt is counted as a failure before its password is checked (Begin),
+// Both steps of signing in count: a wrong password, and a wrong code when
+// Two-factor sign-in is on (internal/twofactor), under the same username.
+//
+// An attempt is counted as a failure before its password or code is checked (Begin),
 // in one statement per attempt, so attempts made at the same time cannot pass
-// the limit together. An attempt that turns out not to be a wrong password is
-// taken back (Forgive), and so is one that is refused.
+// the limit together. An attempt that turns out not to be a wrong password
+// or code is taken back (Forgive), and so is one that is refused.
 //
 // The username is counted as submitted, whether or not such a user exists, so
 // a refusal does not tell which usernames exist. It is stored as its SHA-256,
@@ -57,10 +60,10 @@ func usernameKey(username string) string {
 var windowSeconds = Window.Seconds()
 
 // Begin counts a login attempt from addr for username as a failure, before its
-// password is checked. When that takes the address or the username past its
+// password or code is checked. When that takes the address or the username past its
 // limit, the attempt is refused: Begin takes the count back and returns how
 // long to wait, the time until the later of the two blocks ends. Otherwise it
-// returns zero, and the caller calls Forgive unless the password is wrong.
+// returns zero, and the caller calls Forgive unless the password or code is wrong.
 func Begin(ctx context.Context, db bun.IDB, addr, username string) (time.Duration, error) {
 	var rows []struct {
 		Kind     string  `bun:"kind"`

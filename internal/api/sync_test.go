@@ -77,7 +77,7 @@ func newSyncTestAppWithClients(t *testing.T, db *bun.DB, clients storefront.Clie
 	t.Helper()
 	cfg := testCfg()
 	e := echo.New()
-	ah := api.NewAuthHandler(testDB, cfg)
+	ah := api.NewAuthHandler(testDB, cfg, testEncrypter)
 	e.POST("/api/auth/login", ah.HandleLogin)
 	synch := api.NewSyncHandler(api.SyncDeps{DB: db, River: testdb.RiverClient(t, testConnStr), Lifecycle: newTestLifecycle(t), Connections: storefront.NewConnections(db, testEncrypter, clients)})
 	g := e.Group("/api/sync", auth.AuthMiddleware(db))
@@ -2585,7 +2585,7 @@ const amazonTestUserData = `{"tokens":{"bearer":{"refresh_token":"Atnr|R"}},"ext
 func newSyncTestAppWithAmazonGames(t *testing.T, amazon *stubAmazonGamesClient) (http.Handler, *storefront.Connections) {
 	t.Helper()
 	e := echo.New()
-	ah := api.NewAuthHandler(testDB, testCfg())
+	ah := api.NewAuthHandler(testDB, testCfg(), testEncrypter)
 	e.POST("/api/auth/login", ah.HandleLogin)
 	conns := storefront.NewConnections(testDB, testEncrypter, storefront.Clients{Amazon: amazon})
 	synch := api.NewSyncHandler(api.SyncDeps{DB: testDB, River: testdb.RiverClient(t, testConnStr), Lifecycle: newTestLifecycle(t), Connections: conns})

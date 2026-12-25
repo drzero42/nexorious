@@ -16,6 +16,7 @@
     "inactive": "Inactivo",
     "user": "Usuario"
   },
+  "twoFactorOn": "Dos pasos",
   "dashboard": {
     "pageTitle": "Administración | Nexorious",
     "title": "Panel de administración",
@@ -142,7 +143,7 @@
     "saveChanges": "Guardar cambios",
     "reset": "Restablecer",
     "actionsTitle": "Acciones de la cuenta",
-    "actionsDescription": "Restablecimiento de contraseña y eliminación de la cuenta",
+    "actionsDescription": "Restablecimiento de contraseña, verificación en dos pasos y eliminación de la cuenta",
     "resetPassword": "Restablecer contraseña",
     "resetPasswordHint": "Genera una contraseña nueva para este usuario. Tendrá que volver a iniciar sesión con la nueva contraseña.",
     "newPassword": "Nueva contraseña",
@@ -150,6 +151,17 @@
     "passwordTooShort": "La contraseña debe tener al menos {{min}} caracteres",
     "revokeApiKeys": "Revocar también todas las claves de API de este usuario",
     "revokeApiKeysHint": "Hazlo si otra persona ha podido acceder a la cuenta. Los scripts y herramientas del usuario dejan de funcionar hasta que cree claves nuevas.",
+    "twoFactor": {
+      "title": "Verificación en dos pasos",
+      "off": "Desactivada. Solo el usuario puede activarla.",
+      "on": "Activada. Si el usuario ha perdido la aplicación de autenticación y los códigos de recuperación, desactívala para que pueda iniciar sesión con su contraseña.",
+      "onSelf": "Activada. Desactívala en tu perfil.",
+      "reset": "Desactivar",
+      "confirmTitle": "¿Desactivar la verificación en dos pasos de {{username}}?",
+      "confirmDescription": "A partir de entonces bastará su contraseña para iniciar sesión. Se cerrarán todas sus sesiones; sus claves de API seguirán funcionando.",
+      "resetDone": "Verificación en dos pasos desactivada",
+      "resetFailed": "No se pudo desactivar la verificación en dos pasos"
+    },
     "deleteUser": "Eliminar usuario",
     "deleteUserHint": "Elimina de forma permanente esta cuenta de usuario y todos sus datos asociados. Esta acción no se puede deshacer.",
     "notFoundDetail": "No se encontró el usuario con ID \"{{id}}\".",

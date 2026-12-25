@@ -49,6 +49,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newMigrateCmd())
 	root.AddCommand(newEnsureDBRoleCmd())
 	root.AddCommand(newResetPasswordCmd())
+	root.AddCommand(newReset2FACmd())
 	root.AddCommand(newVersionCmd())
 
 	return root

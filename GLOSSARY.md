@@ -342,6 +342,20 @@ _Avoid_: pre-upgrade backup
 The Backup Nexorious takes before a restore replaces the database; the way back when the restored database turns out wrong.
 _Avoid_: rollback backup
 
+## Signing in
+
+**Two-factor sign-in**:
+Signing in that needs an Authenticator code or a Recovery code after the password, turned on by the user for themselves.
+_Avoid_: 2FA (in user-facing text), MFA, account security
+
+**Authenticator code**:
+The 6-digit code from the user's authenticator app.
+_Avoid_: OTP, token
+
+**Recovery code**:
+A one-time code that stands in for an Authenticator code when the authenticator app is lost.
+_Avoid_: backup code (a Backup is something else)
+
 ## Navigation
 
 **Command menu**:

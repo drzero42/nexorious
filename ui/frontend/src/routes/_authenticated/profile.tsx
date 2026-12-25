@@ -29,6 +29,7 @@ import * as authApi from '@/api/auth';
 import * as gamesApi from '@/api/games';
 import { NotificationsSection } from '@/components/notifications/notifications-section';
 import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
+import { TwoFactorSection } from '@/components/profile/two-factor-section';
 import { PreferencesSection } from '@/components/profile/preferences-section';
 import { errorText } from '@/api/error-text';
 import { MIN_PASSWORD_LENGTH } from '@/lib/password';
@@ -384,6 +385,7 @@ function ProfilePage() {
                   <div className="mt-1">
                     <PasswordInput
                       id="currentPassword"
+                      autoComplete="current-password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder={t('password.currentPlaceholder')}
@@ -397,6 +399,7 @@ function ProfilePage() {
                   <div className="mt-1">
                     <PasswordInput
                       id="newPassword"
+                      autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder={t('password.newPlaceholder')}
@@ -438,6 +441,7 @@ function ProfilePage() {
                   <div className="mt-1">
                     <PasswordInput
                       id="confirmPassword"
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={t('password.confirmPlaceholder')}
@@ -498,6 +502,9 @@ function ProfilePage() {
               </form>
             </CardContent>
           </Card>
+
+          {/* Two-factor Sign-in Section */}
+          <TwoFactorSection />
 
           {/* Preferences Section */}
           <PreferencesSection />

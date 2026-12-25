@@ -35,6 +35,7 @@ func newAdminUserCmd() *cobra.Command {
 		newAdminUserDisableCmd(),
 		newAdminUserSetAdminCmd(),
 		newAdminUserPasswdCmd(),
+		newAdminUserReset2FACmd(),
 		newAdminUserRmCmd(),
 	)
 	return cmd
@@ -102,6 +103,7 @@ func newAdminUserShowCmd() *cobra.Command {
 			fmt.Fprintf(out, "username:   %s\n", u.Username)
 			fmt.Fprintf(out, "active:     %v\n", u.IsActive)
 			fmt.Fprintf(out, "admin:      %v\n", u.IsAdmin)
+			fmt.Fprintf(out, "two_factor: %v\n", u.TwoFactorEnabled)
 			fmt.Fprintf(out, "created_at: %s\n", u.CreatedAt)
 			fmt.Fprintf(out, "updated_at: %s\n", u.UpdatedAt)
 			return nil
@@ -274,6 +276,40 @@ func newAdminUserPasswdCmd() *cobra.Command {
 	cmd.Flags().StringVar(&passwordFlag, "password", "", "New password (prompted if omitted)")
 	cmd.Flags().BoolVar(&revokeKeysFlag, "revoke-api-keys", false, "Also revoke all of the user's API keys, when someone else may have had access to the account")
 	return cmd
+}
+
+func newAdminUserReset2FACmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "reset-2fa <id>",
+		Short: "Turn off a user's Two-factor sign-in (drops sessions)",
+		Long: "Turn off another user's Two-factor sign-in, for a user who lost both the\n" +
+			"authenticator app and the Recovery codes. The user is signed out everywhere;\n" +
+			"the password stays. Turn off your own in the web app.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			out := cmd.OutOrStdout()
+			in := bufio.NewReader(cmd.InOrStdin())
+			ok, err := cliui.Confirm(in, out,
+				fmt.Sprintf("Turn off Two-factor sign-in for user %s? This will drop all their active sessions.", args[0]),
+				flagBool(cmd, "yes"))
+			if err != nil {
+				return err
+			}
+			if !ok {
+				fmt.Fprintln(out, "Aborted.")
+				return nil
+			}
+			p, c, err := connect(cmd)
+			if err != nil {
+				return err
+			}
+			if err := c.ResetUserTwoFactor(cmd.Context(), p.Key, args[0]); err != nil {
+				return fmt.Errorf("reset-2fa: %w", err)
+			}
+			fmt.Fprintf(out, "Two-factor sign-in turned off for user %s\n", args[0])
+			return nil
+		},
+	}
 }
 
 func newAdminUserRmCmd() *cobra.Command {

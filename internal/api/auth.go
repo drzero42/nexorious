@@ -19,23 +19,26 @@ import (
 	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/config"
+	"github.com/drzero42/nexorious/internal/crypto"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/loginlimit"
 	"github.com/drzero42/nexorious/internal/notify"
+	"github.com/drzero42/nexorious/internal/twofactor"
 )
 
 // AuthHandler handles authentication endpoints.
 type AuthHandler struct {
 	db  *bun.DB
 	cfg *config.Config
+	tf  *twofactor.Service
 	// noUserHash is checked against the password when no user has the
 	// submitted username, so that answer takes as long as a wrong password.
 	noUserHash []byte
 }
 
 // NewAuthHandler returns a new AuthHandler.
-func NewAuthHandler(db *bun.DB, cfg *config.Config) *AuthHandler {
-	h := &AuthHandler{db: db, cfg: cfg}
+func NewAuthHandler(db *bun.DB, cfg *config.Config, encrypter *crypto.Encrypter) *AuthHandler {
+	h := &AuthHandler{db: db, cfg: cfg, tf: twofactor.New(db, encrypter)}
 	hash, err := bcrypt.GenerateFromPassword([]byte("no user has this username"), auth.BcryptCost)
 	if err != nil {
 		// Only an out-of-range cost fails; login then answers an unknown
@@ -68,7 +71,7 @@ type messageResponse struct {
 // issueSession creates a session row and returns the raw session ID. The
 // insert runs without ctx's cancellation, so a client disconnect cannot abort
 // it.
-func issueSession(ctx context.Context, db *bun.DB, expireDays int, userID, userAgent, ip string) (string, error) {
+func issueSession(ctx context.Context, db bun.IDB, expireDays int, userID, userAgent, ip string) (string, error) {
 	sessionID, err := auth.GenerateSessionID()
 	if err != nil {
 		return "", fmt.Errorf("issueSession: %w", err)
@@ -97,7 +100,7 @@ func issueSession(ctx context.Context, db *bun.DB, expireDays int, userID, userA
 	return sessionID, nil
 }
 
-// meResponse is returned by login, GET /api/auth/me, and setup.
+// meResponse is returned by login and its second step, GET /api/auth/me, and setup.
 type meResponse struct {
 	ID        string    `json:"id"`
 	Username  string    `json:"username"`
@@ -119,6 +122,14 @@ func loadMeResponse(ctx context.Context, db *bun.DB, userID string) (*meResponse
 	return &resp, nil
 }
 
+// loginCodeRequiredResponse is login's answer to the right password of a user
+// with Two-factor sign-in: no session yet, but the pending login to finish at
+// POST /api/auth/login/code.
+type loginCodeRequiredResponse struct {
+	TwoFactorRequired bool   `json:"two_factor_required"`
+	PendingToken      string `json:"pending_token"`
+}
+
 // HandleLogin handles POST /api/auth/login.
 func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 	var req loginRequest
@@ -128,13 +139,8 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 
 	ctx := c.Request().Context()
 	addr := c.RealIP()
-	wait, err := loginlimit.Begin(ctx, h.db, addr, req.Username)
-	if err != nil {
-		return dbError(ctx, "login: count attempt", err)
-	}
-	if wait > 0 {
-		c.Response().Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-		return apierror.New(apierror.TooManyLoginAttempts, apierror.P("minutes", int(math.Ceil(wait.Minutes()))))
+	if err := h.countLoginAttempt(c, addr, req.Username); err != nil {
+		return err
 	}
 	// The attempt is counted as a failure; any answer but a wrong password
 	// takes it back.
@@ -147,7 +153,7 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 
 	var userID, passwordHash string
 	var isActive bool
-	err = h.db.QueryRowContext(ctx,
+	err := h.db.QueryRowContext(ctx,
 		"SELECT id, password_hash, is_active FROM users WHERE username = ?",
 		req.Username,
 	).Scan(&userID, &passwordHash, &isActive)
@@ -168,14 +174,74 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 		return apierror.New(apierror.AccountDisabled)
 	}
 
-	sessionID, err := issueSession(c.Request().Context(), h.db, h.cfg.SessionExpireDays,
-		userID, c.Request().Header.Get("User-Agent"), c.RealIP())
+	var sessionID string
+	pendingToken, err := h.tf.BeginLogin(ctx, userID, passwordHash, func(ctx context.Context, tx bun.Tx) (err error) {
+		sessionID, err = h.newSession(ctx, tx, c, userID)
+		return err
+	})
+	if errors.Is(err, twofactor.ErrCredentialsChanged) {
+		return apierror.New(apierror.InvalidCredentials)
+	}
 	if err != nil {
-		slog.ErrorContext(c.Request().Context(), "login: issue session", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+		slog.ErrorContext(ctx, "login: begin", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError)
 	}
-	auth.SetSessionCookie(c, sessionID, h.cfg.SessionExpireDays, h.cfg.SessionCookieSecure)
+	if pendingToken != "" {
+		return c.JSON(http.StatusOK, loginCodeRequiredResponse{TwoFactorRequired: true, PendingToken: pendingToken})
+	}
+	return h.signedIn(c, sessionID, userID)
+}
 
+type loginCodeRequest struct {
+	PendingToken string `json:"pending_token"`
+	Code         string `json:"code"`
+}
+
+// HandleLoginCode handles POST /api/auth/login/code, the second step of
+// signing in with Two-factor sign-in on. A wrong code counts against the login
+// limit as a wrong password does.
+func (h *AuthHandler) HandleLoginCode(c *echo.Context) error {
+	var req loginCodeRequest
+	if err := c.Bind(&req); err != nil || req.PendingToken == "" || req.Code == "" {
+		return apierror.New(apierror.InvalidRequestBody)
+	}
+	ctx := c.Request().Context()
+	username, err := h.tf.PendingLoginUsername(ctx, req.PendingToken)
+	if errors.Is(err, twofactor.ErrNoPendingLogin) {
+		return apierror.New(apierror.PendingLoginExpired)
+	}
+	if err != nil {
+		return dbError(ctx, "login code: find pending login", err)
+	}
+	addr := c.RealIP()
+	if err := h.countLoginAttempt(c, addr, username); err != nil {
+		return err
+	}
+
+	var sessionID, userID string
+	err = h.tf.FinishLogin(ctx, req.PendingToken, req.Code, func(ctx context.Context, tx bun.Tx, id string) (err error) {
+		userID = id
+		sessionID, err = h.newSession(ctx, tx, c, id)
+		return err
+	})
+	if errors.Is(err, twofactor.ErrWrongCode) {
+		return apierror.New(apierror.SignInCodeIncorrect)
+	}
+	h.forgiveLoginAttempt(ctx, addr, username)
+	if err != nil {
+		return twoFactorError(c, "login code", err)
+	}
+	return h.signedIn(c, sessionID, userID)
+}
+
+// newSession writes a session for the client of c and returns its raw ID.
+func (h *AuthHandler) newSession(ctx context.Context, tx bun.Tx, c *echo.Context, userID string) (string, error) {
+	return issueSession(ctx, tx, h.cfg.SessionExpireDays, userID, c.Request().Header.Get("User-Agent"), c.RealIP())
+}
+
+// signedIn answers a completed sign-in: the session cookie and the user.
+func (h *AuthHandler) signedIn(c *echo.Context, sessionID, userID string) error {
+	auth.SetSessionCookie(c, sessionID, h.cfg.SessionExpireDays, h.cfg.SessionCookieSecure)
 	resp, err := loadMeResponse(c.Request().Context(), h.db, userID)
 	if err != nil {
 		return dbError(c.Request().Context(), "login: load user", err)
@@ -183,8 +249,29 @@ func (h *AuthHandler) HandleLogin(c *echo.Context) error {
 	return c.JSON(http.StatusOK, resp)
 }
 
+// countLoginAttempt counts an attempt against the login limit as a failure,
+// before its password or code is checked, and returns the error to answer with
+// when the limit refuses it.
+func (h *AuthHandler) countLoginAttempt(c *echo.Context, addr, username string) error {
+	ctx := c.Request().Context()
+	wait, err := loginlimit.Begin(ctx, h.db, addr, username)
+	if err != nil {
+		return dbError(ctx, "login: count attempt", err)
+	}
+	if wait > 0 {
+		return retryLater(c, apierror.TooManyLoginAttempts, wait)
+	}
+	return nil
+}
+
+// retryLater is a 429 of the given code, with how long to wait.
+func retryLater(c *echo.Context, code apierror.Code, wait time.Duration) error {
+	c.Response().Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+	return apierror.New(code, apierror.P("minutes", int(math.Ceil(wait.Minutes()))))
+}
+
 // forgiveLoginAttempt takes back the count of a login attempt that was not a
-// wrong password. A failure to take it back is logged; the answer stands.
+// wrong password or code. A failure to take it back is logged; the answer stands.
 func (h *AuthHandler) forgiveLoginAttempt(ctx context.Context, addr, username string) {
 	if err := loginlimit.Forgive(context.WithoutCancel(ctx), h.db, addr, username); err != nil {
 		slog.WarnContext(ctx, "login: take back attempt count", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
@@ -250,18 +337,8 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		return apierror.New(apierror.PasswordUnchanged)
 	}
 
-	var storedHash string
-	err := h.db.QueryRowContext(c.Request().Context(),
-		"SELECT password_hash FROM users WHERE id = ?", userID,
-	).Scan(&storedHash)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return apierror.New(apierror.Unauthorized)
-		}
-		return dbError(c.Request().Context(), "change password: query user", err)
-	}
-	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(req.CurrentPassword)); err != nil {
-		return apierror.New(apierror.CurrentPasswordIncorrect)
+	if err := h.checkCurrentPassword(c, userID, req.CurrentPassword); err != nil {
+		return err
 	}
 
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), auth.BcryptCost)
@@ -276,6 +353,9 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 		); err != nil {
 			return fmt.Errorf("update hash: %w", err)
 		}
+		if err := twofactor.VoidPendingLogins(ctx, tx, userID); err != nil {
+			return err
+		}
 		if req.RevokeAPIKeys {
 			if err := revokeAllAPIKeys(ctx, tx, userID); err != nil {
 				return err
@@ -289,14 +369,44 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	}
 
 	currentHash, _ := c.Get("session_hash").(string)
-	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
-		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
-		userID, currentHash,
-	); err != nil {
+	if err := deleteOtherSessions(context.WithoutCancel(c.Request().Context()), h.db, userID, currentHash); err != nil {
 		slog.ErrorContext(c.Request().Context(), "change password: invalidate sessions", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
 	return c.JSON(http.StatusOK, messageResponse{Message: "Password changed successfully."})
+}
+
+// checkCurrentPassword returns the error to answer with unless password is the
+// user's own.
+func (h *AuthHandler) checkCurrentPassword(c *echo.Context, userID, password string) error {
+	if password == "" {
+		return apierror.New(apierror.CurrentPasswordRequired)
+	}
+	var storedHash string
+	err := h.db.QueryRowContext(c.Request().Context(),
+		"SELECT password_hash FROM users WHERE id = ?", userID,
+	).Scan(&storedHash)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apierror.New(apierror.Unauthorized)
+		}
+		return dbError(c.Request().Context(), "check current password: query user", err)
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(password)); err != nil {
+		return apierror.New(apierror.CurrentPasswordIncorrect)
+	}
+	return nil
+}
+
+// deleteOtherSessions signs userID out everywhere but in the session whose hash
+// is currentHash.
+func deleteOtherSessions(ctx context.Context, db bun.IDB, userID, currentHash string) error {
+	if _, err := db.NewRaw(
+		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?", userID, currentHash,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("delete other sessions: %w", err)
+	}
+	return nil
 }
 
 // revokeAllAPIKeys revokes every API key of userID that is not revoked yet.
@@ -481,10 +591,7 @@ func (h *AuthHandler) HandleRevokeAllOtherSessions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	currentHash, _ := c.Get("session_hash").(string)
 
-	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
-		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
-		userID, currentHash,
-	); err != nil {
+	if err := deleteOtherSessions(context.WithoutCancel(c.Request().Context()), h.db, userID, currentHash); err != nil {
 		slog.ErrorContext(c.Request().Context(), "revoke other sessions: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError)
 	}
