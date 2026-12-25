@@ -96,6 +96,9 @@ tab from there to `/jwt/refresh`, and takes the cookie once the address can no l
 Run in Chromium and Firefox on the desktop, with a made-up cookie: Steam deleted it before the tab
 left the host, so the Handoff kept waiting, and it handed over the next cookie set. **[measured]**
 
+Run in Firefox on the desktop, already signed in to a real account: Steam kept the cookie and sent
+the tab on, and the Handoff added the store sign-in. **[measured]**
+
 ## Owned games: the Web API key
 
 `GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/` with `key` and `steamid`
@@ -241,8 +244,7 @@ account does not own (none here) would need its title from one more `GetItems` c
 
 ## Not measured
 
-- Whether `/jwt/refresh` deletes a real token Steam has ended, as it does a made-up one, and where
-  it sends a browser whose token is valid.
+- Whether `/jwt/refresh` deletes a real token Steam has ended, as it does a made-up one.
 - Whether signing out of Steam in the browser ends the token Nexorious stored.
 - How stale `userdata` can be after a purchase. Steam is **[reported]** to cache it.
 - Whether `GetItems`' `platforms` equal what the sync reads from `appdetails` today, one call a
