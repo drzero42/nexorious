@@ -358,6 +358,31 @@ describe('finding', () => {
     await waitFor(() => expect(location()).toBe('/games/g1'));
   });
 
+  it('does not open a result of the query before while the search runs', async () => {
+    serve({ results: { portal: { games: [found('g1', 'Portal')] } } });
+    renderApp();
+    const input = await openMenu();
+    await user.type(input, 'portal');
+    await option(/^Portal/);
+    const held = heldResponse();
+    server.use(
+      http.get(`${API_URL}/search`, async () => {
+        await held.released;
+        return HttpResponse.json({
+          games: [found('g2', 'Portal 2')],
+          more_games: false,
+          pools: [],
+        });
+      }),
+    );
+    await user.type(input, ' 2{Enter}');
+    expect(input).toBeInTheDocument();
+    held.release();
+    await option(/^Portal 22/);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(location()).toBe('/games/g2'));
+  });
+
   it('comes back to the game whose page the user was on, otherwise to the Library', async () => {
     serve({ results: { hades: { games: [found('g2', 'Hades')] } } });
     renderApp('/games/g1');

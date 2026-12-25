@@ -55,7 +55,7 @@ export function Sidebar() {
                 type="button"
                 onClick={openCommandMenu}
                 aria-keyshortcuts={commandMenuKeys.aria}
-                className="flex h-9 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-3 text-sm text-sidebar-muted-foreground transition-colors hover:bg-sidebar-accent/70 md:max-lg:w-9 md:max-lg:justify-center md:max-lg:px-0"
+                className="flex h-9 w-full items-center gap-2.5 rounded-md bg-sidebar-accent/50 px-3 text-sm text-sidebar-muted-foreground transition-colors hover:bg-sidebar-accent md:max-lg:w-9 md:max-lg:justify-center md:max-lg:px-0"
               >
                 <Search className="h-4 w-4 shrink-0" />
                 <span className="truncate md:max-lg:sr-only">{t('commandMenu.open')}</span>

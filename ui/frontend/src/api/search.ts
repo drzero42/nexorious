@@ -28,6 +28,6 @@ export interface SearchResults {
 }
 
 /** Searches the Collection's titles and the pools' names, for the Command menu. */
-export async function search(query: string): Promise<SearchResults> {
+export async function searchCollection(query: string): Promise<SearchResults> {
   return api.get<SearchResults>('/search', { params: { q: query } });
 }

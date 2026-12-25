@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/command';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { gameKeys } from '@/hooks/use-games';
-import { useSearch } from '@/hooks/use-search';
+import { useCommandMenuSearch } from '@/hooks/use-command-menu-search';
 import { setGameReturn, setReturnToGame } from '@/lib/game-return';
 import type { UserGame } from '@/types';
 import { FoundGameRow } from './found-game-row';
@@ -66,7 +66,7 @@ export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
 
   const query = input.trim();
   const searched = useDebouncedValue(query, 150);
-  const { data, isPlaceholderData, isError, isFetching } = useSearch(searched);
+  const { data, isPlaceholderData, isError, isFetching } = useCommandMenuSearch(searched);
   const isSearching = query !== searched || isPlaceholderData || (isFetching && !data);
 
   const shown = (entries: CommandEntry[]) =>
@@ -175,8 +175,16 @@ export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
           setMovedTo(null);
         }}
         onKeyDown={(e) => {
-          // Enter must not add a game the running search is about to find.
-          if (e.key === 'Enter' && selected === ADD_QUERY && isSearching) e.stopPropagation();
+          // The first item is about to change: Enter must not open a game found
+          // for the query before, or add one the running search will find.
+          if (
+            e.key === 'Enter' &&
+            isSearching &&
+            selected === first &&
+            !commandIds.includes(first)
+          ) {
+            e.stopPropagation();
+          }
         }}
         placeholder={t('commandMenu.placeholder')}
         className="pr-8 text-base md:text-sm"

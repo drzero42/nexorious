@@ -13,15 +13,18 @@ import (
 // It uses only functions every supported PostgreSQL server has: no extension,
 // and nothing that depends on the database's locale. normalize() splits an
 // accented letter into the letter and its accent, but keeps letters such as ø
-// and ß, so those are mapped by hand; capitals first, since lower() leaves
-// them alone under the C locale. What to drop is listed by code point,
+// and ß, so those are mapped by hand. Capitals are mapped before lower(),
+// which knows only ASCII under the C locale: the Latin ones that have no accent
+// to split off, Greek and Cyrillic. What to drop is listed by code point,
 // because [[:alnum:]] knows only ASCII there and would drop a Japanese title
 // whole. It lists punctuation, accents and symbols, so the result holds no
 // LIKE wildcard.
 const foldTitle = `regexp_replace(
 	translate(
 		replace(replace(replace(replace(
-			lower(normalize(translate(?, 'ÆŒẞÞØŁĐÐĦŦ™℠', 'æœßþøłđðħŧ'), NFKD)),
+			lower(translate(normalize(translate(?, '™℠', ''), NFKD),
+				'ÆŒẞÞØŁĐÐĦŦΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩςАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЄІЇҐЂЉЊЋЏЅЈ',
+				'æœßþøłđðħŧαβγδεζηθικλμνξοπρστυφχψωσабвгдежзийклмнопрстуфхцчшщъыьэюяєіїґђљњћџѕј')),
 			'æ', 'ae'), 'œ', 'oe'), 'ß', 'ss'), 'þ', 'th'),
 		'øłđðħŧı', 'olddhti'),
 	'[\u0001-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u00bf\u00d7\u00f7\u02b0-\u036f\u2000-\u2bff\u2e00-\u2e7f\u3000-\u3004\u3008-\u3020\u3030\u30a0\u30fb\ufe00-\ufe0f\U0001f000-\U0001faff]+',
