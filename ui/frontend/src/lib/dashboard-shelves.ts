@@ -24,9 +24,6 @@ const SHELF_GAMES: Record<DashboardShelfId, ShelfGames> = {
   loved: { isLoved: true, sortBy: 'hours_played' },
 };
 
-/** Every shelf the user can hide, in the order the dashboard shows them. */
-export const DASHBOARD_SHELVES = Object.keys(SHELF_GAMES) as DashboardShelfId[];
-
 /** The shelf's games, listed as the Library lists them with shelfLibrarySearch. */
 export function shelfQuery(shelf: DashboardShelfId): GetUserGamesParams {
   return {

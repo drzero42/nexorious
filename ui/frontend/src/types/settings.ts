@@ -1,8 +1,22 @@
 import type { DateFormatPref } from '@/lib/format-date';
 import type { ThemePref } from '@/lib/theme';
 
-/** A dashboard shelf the user can hide, as `/api/settings` names it. */
+/** A dashboard shelf that lists games from the Library. */
 export type DashboardShelfId = 'almost_there' | 'achievements_complete' | 'loved';
+
+/** A dashboard section, as `/api/settings` names it. */
+export type DashboardSectionId =
+  | DashboardShelfId
+  | 'currently_playing'
+  | 'figures'
+  | 'status_breakdown'
+  | 'top_genres'
+  | 'personal_stats';
+
+export interface DashboardSectionState {
+  section: DashboardSectionId;
+  hidden: boolean;
+}
 
 export interface Settings {
   dealRegion: string;
@@ -10,5 +24,6 @@ export interface Settings {
   theme: ThemePref;
   /** "auto" or a language code; resolve it with `resolveSavedLanguage`. */
   language: string;
-  hiddenDashboardSections: DashboardShelfId[];
+  /** As saved; `dashboardSections` gives the sections to show. */
+  dashboardSections: DashboardSectionState[];
 }

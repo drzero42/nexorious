@@ -5,7 +5,7 @@ import { DEAL_REGIONS } from '@/lib/deal-regions';
 import { PreferencesSection } from './preferences-section';
 
 const mockMutate = vi.fn();
-let mockSettings: Record<string, unknown> | undefined;
+let mockSettings: Record<string, string> | undefined;
 
 vi.mock('@/hooks', () => ({
   useSettings: () => ({ data: mockSettings }),
@@ -14,13 +14,7 @@ vi.mock('@/hooks', () => ({
 }));
 
 function settings(language: string) {
-  return {
-    dealRegion: 'us',
-    dateFormat: 'auto',
-    theme: 'system',
-    language,
-    hiddenDashboardSections: [],
-  };
+  return { dealRegion: 'us', dateFormat: 'auto', theme: 'system', language };
 }
 
 function languageSelect() {

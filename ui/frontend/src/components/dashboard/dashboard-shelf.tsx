@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useSettings } from '@/hooks/use-settings';
 import { useUserGames } from '@/hooks/use-games';
 import { shelfLibrarySearch, shelfQuery } from '@/lib/dashboard-shelves';
 import type { DashboardShelfId } from '@/types/settings';
@@ -11,17 +10,8 @@ interface DashboardShelfProps {
   shelf: DashboardShelfId;
 }
 
-/**
- * A shelf the user can hide. Until the settings say it is not hidden, nothing
- * is shown or fetched.
- */
+/** A shelf of games from the Library; nothing when it has none. */
 export function DashboardShelf({ shelf }: DashboardShelfProps) {
-  const { data: settings } = useSettings();
-  if (!settings || settings.hiddenDashboardSections.includes(shelf)) return null;
-  return <VisibleShelf shelf={shelf} />;
-}
-
-function VisibleShelf({ shelf }: DashboardShelfProps) {
   const { t } = useTranslation('games');
   const { data } = useUserGames(shelfQuery(shelf));
   const id = useId();

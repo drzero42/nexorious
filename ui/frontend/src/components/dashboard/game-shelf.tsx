@@ -11,7 +11,7 @@ interface GameShelfProps {
 /** A dashboard section of cover tiles in one scrolling row. */
 export function GameShelf({ header, games }: GameShelfProps) {
   return (
-    <section className="mb-8 space-y-3">
+    <section className="space-y-3">
       {header}
 
       {/* One row of fixed-width tiles; it scrolls (with snap) inside itself, so

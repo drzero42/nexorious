@@ -19,9 +19,8 @@ interface CollectionStats {
   totalHoursPlayed: number;
 }
 
-interface ProgressStatisticsProps {
+interface StatsProps {
   stats: CollectionStats;
-  className?: string;
 }
 
 // Order of play statuses in the bar and its legend
@@ -37,10 +36,9 @@ const statusOrder: PlayStatus[] = [
   PlayStatus.REPLAY,
 ];
 
-/** The dashboard's figures panel and its status breakdown (one stacked bar and a legend). */
-export function ProgressStatistics({ stats, className }: ProgressStatisticsProps) {
+/** The collection's totals, as big figures. */
+export function DashboardFigures({ stats }: StatsProps) {
   const { t } = useTranslation('games');
-  const { playStatusLabel } = useStatusLabels();
   const { totalGames, completionStats, completionRate, totalHoursPlayed, pileOfShame } = stats;
 
   // Calculate active games (in progress + replay)
@@ -58,6 +56,29 @@ export function ProgressStatistics({ stats, className }: ProgressStatisticsProps
     { label: t('dashboard.pileOfShame'), value: pileOfShame },
   ];
 
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+          {figures.map(({ label, value }) => (
+            <div key={label} className="flex min-w-0 flex-col-reverse gap-1">
+              <dt className="text-caption text-muted-foreground">{label}</dt>
+              {/* Numbers in the foreground colour, never coloured. */}
+              <dd className="truncate text-display text-foreground tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** How the games are spread over the play statuses: a bar and its legend. */
+export function StatusBreakdown({ stats }: StatsProps) {
+  const { t } = useTranslation('games');
+  const { playStatusLabel } = useStatusLabels();
+  const { totalGames, completionStats } = stats;
+
   const counts = statusOrder.map((status) => ({
     status,
     count: completionStats[status] || 0,
@@ -72,59 +93,42 @@ export function ProgressStatistics({ stats, className }: ProgressStatisticsProps
   });
 
   return (
-    <div className={cn('space-y-6', className)}>
-      {/* Figures: numbers in the foreground colour, never coloured */}
-      <Card>
-        <CardContent className="p-6">
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
-            {figures.map(({ label, value }) => (
-              <div key={label} className="flex min-w-0 flex-col-reverse gap-1">
-                <dt className="text-caption text-muted-foreground">{label}</dt>
-                <dd className="truncate text-display text-foreground tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
+    <Card>
+      <CardHeader>
+        <h2 className="text-heading-lg">{t('dashboard.progressBreakdown')}</h2>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div
+          role="img"
+          aria-label={barLabel}
+          className={cn(
+            'flex h-3 w-full gap-px overflow-hidden rounded-sm',
+            segments.length === 0 ? 'bg-muted' : 'bg-card',
+          )}
+        >
+          {segments.map(({ status, count }) => (
+            <span
+              key={status}
+              className="h-full min-w-[3px]"
+              style={{ flexGrow: count, flexBasis: 0, backgroundColor: statusColor(status) }}
+            />
+          ))}
+        </div>
 
-      {/* Status breakdown */}
-      <Card>
-        <CardHeader>
-          <h2 className="text-heading-lg">{t('dashboard.progressBreakdown')}</h2>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div
-            role="img"
-            aria-label={barLabel}
-            className={cn(
-              'flex h-3 w-full gap-px overflow-hidden rounded-sm',
-              segments.length === 0 ? 'bg-muted' : 'bg-card',
-            )}
-          >
-            {segments.map(({ status, count }) => (
-              <span
-                key={status}
-                className="h-full min-w-[3px]"
-                style={{ flexGrow: count, flexBasis: 0, backgroundColor: statusColor(status) }}
-              />
-            ))}
-          </div>
-
-          <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
-            {counts.map(({ status, count }) => (
-              <li key={status} className="flex min-w-0 flex-col">
-                <StatusLabel status={status} />
-                <span className="text-body-sm text-muted-foreground tabular-nums">
-                  {t('dashboard.statusShare', {
-                    count,
-                    percent: (totalGames > 0 ? (count / totalGames) * 100 : 0).toFixed(1),
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+          {counts.map(({ status, count }) => (
+            <li key={status} className="flex min-w-0 flex-col">
+              <StatusLabel status={status} />
+              <span className="text-body-sm text-muted-foreground tabular-nums">
+                {t('dashboard.statusShare', {
+                  count,
+                  percent: (totalGames > 0 ? (count / totalGames) * 100 : 0).toFixed(1),
+                })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

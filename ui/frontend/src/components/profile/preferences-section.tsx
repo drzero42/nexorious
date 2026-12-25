@@ -14,7 +14,6 @@ import { resolveSavedLanguage } from '@/i18n/resolve';
 import { DEAL_REGIONS } from '@/lib/deal-regions';
 import { DATE_FORMAT_OPTIONS, type DateFormatPref } from '@/lib/format-date';
 import { THEME_OPTIONS, type ThemePref } from '@/lib/theme';
-import { DashboardShelvesSetting } from './dashboard-shelves-setting';
 
 export function PreferencesSection() {
   const { t, i18n } = useTranslation('profile');
@@ -111,7 +110,6 @@ export function PreferencesSection() {
             </SelectContent>
           </Select>
         </div>
-        <DashboardShelvesSetting />
       </CardContent>
     </Card>
   );

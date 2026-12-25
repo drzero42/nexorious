@@ -19,10 +19,6 @@
     "theme": {
       "label": "Theme",
       "help": "System follows your operating system's light/dark setting."
-    },
-    "dashboard": {
-      "label": "Dashboard",
-      "help": "The shelves shown on your dashboard. A shelf with no games is not shown."
     }
   },
   "dealRegions": {

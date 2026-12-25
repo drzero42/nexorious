@@ -19,10 +19,6 @@
     "theme": {
       "label": "Tema",
       "help": "Sistema usa el ajuste claro/oscuro de tu sistema operativo."
-    },
-    "dashboard": {
-      "label": "Panel",
-      "help": "Las secciones de juegos que se muestran en tu panel. Una sección sin juegos no se muestra."
     }
   },
   "dealRegions": {

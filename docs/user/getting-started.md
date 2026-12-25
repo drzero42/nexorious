@@ -36,7 +36,7 @@ If you ever see a banner saying IGDB isn't configured or its credentials are inv
 
 ### The dashboard
 
-The dashboard starts with the games you're playing now, and shows your totals, how your games are spread over the play statuses, your top genres and a few personal stats. It also has three shelves of games from your library:
+The dashboard shows the games you're playing now, your totals, how your games are spread over the play statuses, your top genres and a few personal stats. It also has three shelves of games from your library:
 
 - **Almost there** — games with 1 to 5 achievements left to unlock, the highest percentage first.
 - **100% achievements** — games where you've unlocked every achievement, the most played first. If an update adds achievements to a game, it leaves this shelf until you've unlocked those too.
@@ -44,7 +44,7 @@ The dashboard starts with the games you're playing now, and shows your totals, h
 
 Each shelf shows up to 20 games, and **Show all** opens the full list in your library. Like the library, the shelves leave out DLC and games marked **Not Interested**. A shelf with no games isn't shown.
 
-Don't care about achievements, or about one of the shelves? Turn it off under **Dashboard** in your [Profile](#your-account).
+To make the dashboard your own, press **Customize** at the top. Drag a section by its handle to move it, and uncheck the ones you don't want to see. From the keyboard, press Space on a handle, move the section with the arrow keys, and press Space again to drop it. Changes are saved as you make them and follow you to every device you sign in on. **Reset to default** brings every section back in the original order.
 
 ### Installing it on your phone
 
@@ -62,7 +62,6 @@ Open **Profile** from the user menu to manage your own account.
 - **Password** — change it by entering your current password and a new one (at least 8 characters). A strength indicator gives you a rough sense of how good the new password is. Changing your password also signs you out. Your API keys keep working unless you tick **Also revoke all my API keys**: tick it when someone else may have had access to your account, since anyone who got into it could have created a key. Scripts and tools that use a revoked key stop working until you give them a new one.
 - **Language** — the language of the interface. **Browser default** follows your browser's language (English when your browser's language has no translation); choosing a language keeps it on every device you sign in on. The interface is available in English and Spanish (Español). The sign-in screen always follows your browser. Notifications sent to your notification channels use the language chosen here, and English when it is **Browser default**; the Activity page and test notifications follow the interface. The reason given inside a failure notification is still in English.
 - **Deal region** — sets the region used for the price and deal links shown on wishlisted games, so the prices you see match where you actually buy.
-- **Dashboard** — choose which of the three shelves (**Almost there**, **100% achievements** and **Loved**) [the dashboard](#the-dashboard) shows. All of them are on to begin with, and the choice follows you to every device you sign in on.
 - **API keys** — create keys here if you want to talk to Nexorious from a script or the command-line tool. Each key has a name, a scope, and an optional expiry. A **read** key can only read your data — any attempt to create, change, or delete is rejected — which makes it safe to hand to a script or third-party tool that only needs to look. (It can still search IGDB, which only reads, and connect an [AI agent](ai-chats.md) that gets only the read tools.) A **write** key has full access. A key's full value is shown only once when you create it, so copy it then. You can revoke a key at any time.
 - **Notifications** — set up where you want to be notified and what about (see [Notifications](notifications.md)).
 
