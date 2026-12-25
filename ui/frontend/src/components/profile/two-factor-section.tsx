@@ -161,9 +161,10 @@ function PasswordField({ value, onChange }: { value: string; onChange: (v: strin
   const { t } = useTranslation('profile');
   return (
     <div className="space-y-2">
-      <Label htmlFor="two-factor-password">{t('twoFactor.password')}</Label>
+      <Label htmlFor="current-password">{t('twoFactor.password')}</Label>
+      {/* No "two-factor" in the id: Bitwarden would take this for a code field. */}
       <PasswordInput
-        id="two-factor-password"
+        id="current-password"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="current-password"

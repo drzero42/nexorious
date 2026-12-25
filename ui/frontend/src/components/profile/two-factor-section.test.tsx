@@ -64,6 +64,19 @@ describe('TwoFactorSection', () => {
     expect(await screen.findByRole('button', { name: 'Turn off' })).toBeInTheDocument();
   });
 
+  // Bitwarden takes a field with "twofactor" in its id, hyphens removed, for a
+  // code field and does not fill the password in.
+  it.each([
+    [false, 'Turn on'],
+    [true, 'Turn off'],
+    [true, 'New Recovery codes'],
+  ])('lets a password manager fill the password (on: %s, %s)', async (enabled, button) => {
+    await open(enabled, button);
+    const field = screen.getByLabelText('Current password');
+    expect(field).toHaveAttribute('autocomplete', 'current-password');
+    expect(field.id.replace(/[^a-z]/gi, '')).not.toMatch(/twofactor/i);
+  });
+
   it('can revoke the API keys when turning on', async () => {
     vi.mocked(authApi.confirmTwoFactor).mockResolvedValue(codes);
     const user = await openSetup();
