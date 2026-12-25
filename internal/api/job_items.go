@@ -41,7 +41,12 @@ func (h *JobItemsHandler) HandleGetJobItem(c *echo.Context) error {
 		return dbError(c.Request().Context(), "get job item: query", err)
 	}
 
-	return c.JSON(http.StatusOK, item)
+	responses, err := withLibraryEntries(c.Request().Context(), h.db, []models.JobItem{item})
+	if err != nil {
+		return dbError(c.Request().Context(), "get job item: read library entry", err)
+	}
+
+	return c.JSON(http.StatusOK, responses[0])
 }
 
 // HandleRetryItem handles POST /api/job-items/:id/retry.
