@@ -521,7 +521,7 @@ func registerGameTools(s *toolSet, c *cliclient.Client, apiKey KeyFunc) {
 			return nil, gameWriteOutput{Updated: updated}, nil
 		})
 
-	addTool(s, &mcp.Tool{Name: "game_acquire", Description: "Acquire a wishlisted game: move it into the library with a copy on the given platform. Ref is a game id or title substring."},
+	addTool(s, &mcp.Tool{Name: "game_acquire", Description: "Move a wishlisted game to the library, with a copy on the given platform. Ref is a game id or title substring."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in gameAcquireInput) (*mcp.CallToolResult, gameWriteOutput, error) {
 			key := apiKey(ctx)
 			if in.Platform == "" {
