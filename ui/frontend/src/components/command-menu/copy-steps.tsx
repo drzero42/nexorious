@@ -59,7 +59,7 @@ export function AddCopyStep({ current, picked, onNext, initialItem, onBack, onDo
     return (
       <StepList
         {...shared}
-        gameTitle={t('commandMenu.game.ofCopy', { title, copy: platform.display_name })}
+        subtitle={t('commandMenu.game.ofCopy', { title, copy: platform.display_name })}
         backLabel={t('commandMenu.game.backStep')}
         placeholder={t('commandMenu.game.storefrontPlaceholder')}
         initialItem={platform.default_storefront}
@@ -91,7 +91,7 @@ export function AddCopyStep({ current, picked, onNext, initialItem, onBack, onDo
   return (
     <StepList
       {...shared}
-      gameTitle={title}
+      subtitle={title}
       placeholder={t('commandMenu.game.platformPlaceholder')}
       initialItem={initialItem}
       items={
@@ -134,11 +134,13 @@ interface CopyListProps extends StepProps {
 function CopyList({ current, title, offers, onPick, initialItem, onBack }: CopyListProps) {
   const { t } = useTranslation('shell');
   const { data: game, isError } = useCurrentGame(current);
-  const copies = offers ? game?.platforms.filter(offers) : game?.platforms;
+  // One still being added is one to choose from too, once it is there.
+  const { adding } = useChangeUserGameCopies(current.id);
+  const copies = adding.length > 0 ? undefined : game?.platforms.filter(offers ?? (() => true));
   return (
     <StepList
       title={title}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.copyPlaceholder')}
       initialItem={initialItem}
       items={copies?.map((copy) => ({ id: copy.id, label: formatPlatformLabel(copy), copy }))}
@@ -155,22 +157,25 @@ interface CopyStepProps extends Omit<CopyListProps, 'onPick'> {
   /** The step for one Copy, with what its header shows. */
   children: (
     copy: UserGamePlatform,
-    header: { title: string; gameTitle: string; backLabel?: string; onBack: () => void },
+    header: { title: string; subtitle: string; backLabel?: string; onBack: () => void },
   ) => ReactNode;
 }
 
 /** A step about one Copy, which asks which one first if the game has several. */
 function CopyStep({ children, ...props }: CopyStepProps) {
   const { t } = useTranslation('shell');
-  const { current, picked, title, onNext, onBack } = props;
+  const { current, picked, title, offers, onNext, onBack } = props;
   const { data: game } = useCurrentGame(current);
+  const { adding } = useChangeUserGameCopies(current.id);
   const copies = game?.platforms ?? [];
-  const copy = picked ? copies.find((c) => c.id === picked) : copies.length === 1 && copies[0];
+  const onlyCopy = copies.length === 1 && adding.length === 0 ? copies[0] : undefined;
+  const copy = picked ? copies.find((c) => c.id === picked) : onlyCopy;
 
-  if (!game || !copy) return <CopyList {...props} onPick={(_, { id }) => onNext(id)} />;
+  if (!game || !copy || offers?.(copy) === false)
+    return <CopyList {...props} onPick={(_, { id }) => onNext(id)} />;
   return children(copy, {
     title,
-    gameTitle: t('commandMenu.game.ofCopy', {
+    subtitle: t('commandMenu.game.ofCopy', {
       title: game.game.title,
       copy: formatPlatformLabel(copy),
     }),

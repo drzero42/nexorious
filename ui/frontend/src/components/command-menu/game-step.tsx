@@ -41,7 +41,7 @@ function StatusStep({ current, onBack, onDone }: StepProps) {
   return (
     <StepList
       title={t('commandMenu.game.statusTitle')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.statusPlaceholder')}
       items={
         game &&
@@ -72,7 +72,7 @@ function RatingStep({ current, onBack, onDone }: StepProps) {
   return (
     <StepList
       title={t('commandMenu.game.ratingTitle')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.ratingPlaceholder')}
       items={
         game &&
@@ -139,7 +139,7 @@ function PoolsStep({ current, onBack }: StepProps) {
   return (
     <StepList
       title={t('commandMenu.pools')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.poolsPlaceholder')}
       items={
         memberships &&
@@ -195,7 +195,7 @@ function TagsStep({ current, onBack }: StepProps) {
   return (
     <StepList
       title={t('commandMenu.game.tagsTitle')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.tagsPlaceholder')}
       items={game && !isPlaceholderData && allTags ? [...items.values()] : undefined}
       failed={(gameFailed && !game) || (tagsFailed && !allTags)}

@@ -29,13 +29,13 @@ export interface StepItem {
 interface StepHeaderProps {
   title: string;
   /** The game, and its Copy if the step is about one. */
-  gameTitle: string;
+  subtitle: string;
   /** Where Back leads; the menu by default. */
   backLabel?: string;
   onBack: () => void;
 }
 
-function StepHeader({ title, gameTitle, backLabel, onBack }: StepHeaderProps) {
+function StepHeader({ title, subtitle, backLabel, onBack }: StepHeaderProps) {
   const { t } = useTranslation('shell');
   return (
     <div className="flex items-center gap-2 pt-3 pr-12 pl-2">
@@ -50,7 +50,7 @@ function StepHeader({ title, gameTitle, backLabel, onBack }: StepHeaderProps) {
       </Button>
       <div className="min-w-0">
         <DialogTitle className="truncate text-heading-md">{title}</DialogTitle>
-        <DialogDescription className="truncate text-body-sm">{gameTitle}</DialogDescription>
+        <DialogDescription className="truncate text-body-sm">{subtitle}</DialogDescription>
       </div>
     </div>
   );
@@ -75,7 +75,7 @@ interface StepListProps<T extends StepItem> extends StepHeaderProps {
 /** A step of the Command menu: a way back, a search box and the choices. */
 export function StepList<T extends StepItem>({
   title,
-  gameTitle,
+  subtitle,
   placeholder,
   items,
   failed = false,
@@ -126,7 +126,7 @@ export function StepList<T extends StepItem>({
 
   return (
     <>
-      <StepHeader title={title} gameTitle={gameTitle} backLabel={backLabel} onBack={onBack} />
+      <StepHeader title={title} subtitle={subtitle} backLabel={backLabel} onBack={onBack} />
       <Command
         label={title}
         shouldFilter={false}

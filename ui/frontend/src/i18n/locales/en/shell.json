@@ -106,8 +106,8 @@
       "removeCopyTitle": "Remove platform",
       "removeCopyConfirm": "Remove platform?",
       "removeCopyDescription": "This removes {{copy}} from “{{title}}”, with its hours and acquired date. The game stays in your library.",
-      "copyPlaceholder": "Which platform?",
-      "noCopies": "No platform to choose.",
+      "copyPlaceholder": "Which copy?",
+      "noCopies": "Nothing to choose from.",
       "ofCopy": "{{title}} · {{copy}}",
       "editNotes": "Edit notes"
     }

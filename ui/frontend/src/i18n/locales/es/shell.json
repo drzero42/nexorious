@@ -107,8 +107,8 @@
       "removeCopyTitle": "Quitar plataforma",
       "removeCopyConfirm": "¿Quitar la plataforma?",
       "removeCopyDescription": "Se quitará {{copy}} de «{{title}}», con sus horas y su fecha de adquisición. El juego seguirá en tu biblioteca.",
-      "copyPlaceholder": "¿Qué plataforma?",
-      "noCopies": "No hay ninguna plataforma que elegir.",
+      "copyPlaceholder": "¿Qué copia?",
+      "noCopies": "No hay nada que elegir.",
       "ofCopy": "{{title}} · {{copy}}",
       "editNotes": "Editar las notas"
     }

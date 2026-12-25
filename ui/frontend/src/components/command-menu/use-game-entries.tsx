@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { GAME_SHORTCUTS } from '@/components/keyboard-shortcuts/shortcuts';
 import { useHoursSynced } from '@/hooks/use-hours-synced';
-import { useToggleLoved } from '@/hooks/use-games';
+import { useChangeUserGameCopies, useToggleLoved } from '@/hooks/use-games';
 import { setGameReturn } from '@/lib/game-return';
 import { NOTES_HASH } from '@/lib/notes-hash';
 import type { UserGame, UserGamePlatform } from '@/types';
@@ -72,19 +72,26 @@ export function useGameEntries(
   const { data: game } = useCurrentGame(current);
   const toggleLove = useToggleLove();
   const isHoursSynced = useHoursSynced();
+  const { adding } = useChangeUserGameCopies(current?.id ?? '');
 
   if (!current || !game) return { title: '', entries: [] };
   const { title } = game.game;
 
-  const stepEntry = (step: GameStepName, label: string, icon: ReactNode): CommandEntry => ({
+  const stepEntry = (
+    step: GameStepName,
+    label: string,
+    icon: ReactNode,
+    shortcut?: string,
+  ): CommandEntry => ({
     id: stepEntryId(step),
     label,
     icon,
+    shortcut: shortcut ? [shortcut] : undefined,
     then: 'stay',
     run: () => onStep(step),
   });
   const copies = game.platforms;
-  const [onlyCopy] = copies.length === 1 ? copies : [];
+  const [onlyCopy] = copies.length === 1 && adding.length === 0 ? copies : [];
 
   // A Wishlist game has no Copies; Move to library gives it its first.
   const copyEntries: CommandEntry[] = [];
@@ -106,14 +113,7 @@ export function useGameEntries(
   }
 
   const entries: CommandEntry[] = [
-    {
-      id: stepEntryId('status'),
-      label: t('commandMenu.game.setStatus'),
-      icon: <CircleDashed />,
-      shortcut: [GAME_SHORTCUTS.status],
-      then: 'stay',
-      run: () => onStep('status'),
-    },
+    stepEntry('status', t('commandMenu.game.setStatus'), <CircleDashed />, GAME_SHORTCUTS.status),
     stepEntry('rating', t('commandMenu.game.setRating'), <Star />),
     {
       id: 'game:love',
@@ -123,22 +123,8 @@ export function useGameEntries(
       then: 'return',
       run: () => toggleLove(game),
     },
-    {
-      id: stepEntryId('pools'),
-      label: t('commandMenu.game.poolsStep'),
-      icon: <ListPlus />,
-      shortcut: [GAME_SHORTCUTS.pools],
-      then: 'stay',
-      run: () => onStep('pools'),
-    },
-    {
-      id: stepEntryId('tags'),
-      label: t('commandMenu.game.tagsStep'),
-      icon: <Tag />,
-      shortcut: [GAME_SHORTCUTS.tags],
-      then: 'stay',
-      run: () => onStep('tags'),
-    },
+    stepEntry('pools', t('commandMenu.game.poolsStep'), <ListPlus />, GAME_SHORTCUTS.pools),
+    stepEntry('tags', t('commandMenu.game.tagsStep'), <Tag />, GAME_SHORTCUTS.tags),
     ...copyEntries,
     ...(game.is_wishlisted
       ? [

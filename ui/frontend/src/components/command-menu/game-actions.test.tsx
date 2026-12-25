@@ -380,6 +380,51 @@ describe('changing a Copy', () => {
     );
   });
 
+  it.each(['Set ownership…', 'Remove platform…'])(
+    'waits for a Copy still being added before %s asks which one',
+    async (action) => {
+      serve([userGame('g1', 'Hades', { platforms: [copy('c1', 'pc-windows', 'steam')] })]);
+      const held = heldResponse();
+      server.use(
+        http.post(
+          `${API}/user-games/:id/platforms`,
+          async () => {
+            await held.released;
+          },
+          { once: true },
+        ),
+      );
+      renderApp('/games');
+      await openOn('Hades');
+      await user.click(await option('Add platform…'));
+      await user.click(await option('Android'));
+      await openOn('Hades');
+      await user.click(await option(action));
+      expect(await screen.findByText('Loading...')).toBeInTheDocument();
+      expect(optionNames()).toEqual([]);
+      held.release();
+      await option('Android');
+      expect(optionNames()).toEqual(['PC (Windows) (Steam)', 'Android']);
+    },
+  );
+
+  it('takes no hours for the only Copy once they turn out to be synced', async () => {
+    serve([userGame('g1', 'Hades', { platforms: [steam()] })]);
+    const held = heldResponse();
+    server.use(
+      http.get(`${API}/sync/config/steam`, async () => {
+        await held.released;
+        return HttpResponse.json({ storefront: 'steam', connected: true, frequency: 'daily' });
+      }),
+    );
+    renderApp('/games');
+    await openOn('Hades');
+    await user.click(await option('Set hours played…'));
+    const hours = await input('Set hours played');
+    held.release();
+    await waitFor(() => expect(hours).not.toBeInTheDocument());
+  });
+
   it('keeps every one of several quick changes', async () => {
     const state = serve([userGame('g1', 'Hades', { platforms: [steam()] })]);
     const held = heldResponse();
