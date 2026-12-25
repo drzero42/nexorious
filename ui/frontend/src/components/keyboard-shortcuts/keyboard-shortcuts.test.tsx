@@ -557,7 +557,13 @@ describe('the overlay', () => {
     await focusOn('Abzu');
     await user.keyboard('{Shift>}?{/Shift}');
     const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
-    for (const what of ['Dashboard', 'Import / Export', 'Next game or pool', 'Love or unlove']) {
+    for (const what of [
+      'Dashboard',
+      'Import / Export',
+      'Next game or pool',
+      'Pick up or drop, on a drag handle',
+      'Love or unlove',
+    ]) {
       expect(within(dialog).getByText(what)).toBeInTheDocument();
     }
     await user.keyboard('{Escape}');

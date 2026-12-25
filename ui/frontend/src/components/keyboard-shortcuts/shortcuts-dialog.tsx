@@ -50,6 +50,7 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
         { label: t('shortcuts.move'), keys: ['←', '↑', '↓', '→'] },
         { label: t('shortcuts.open'), keys: ['Enter'] },
         { label: t('shortcuts.dropFocus'), keys: ['Esc'] },
+        { label: t('shortcuts.drag'), keys: [t('shortcuts.space')] },
       ],
     },
     {
