@@ -42,10 +42,12 @@ function indexIn(ids: string[], id: string): number {
   return ids.findIndex((other) => other.split(' ').some((part) => parts.includes(part)));
 }
 
-function focusLink(link: HTMLElement, reveal = true): void {
+function focusLink(link: HTMLElement, revealAlways = true): void {
   // Focusing alone reveals the link, which is only the title of a cover.
   link.focus({ preventScroll: true });
-  if (reveal) cardOf(link)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Only the focused link can match, so this comes after focusing it.
+  if (revealAlways || link.matches(':focus-visible'))
+    cardOf(link)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Where a card's middle is, across. */
@@ -168,7 +170,7 @@ function settleFocus(): void {
     link = links[previous === undefined ? 0 : indexIn(ids, previous) + 1] ?? links.at(-1)!;
   }
   // After a click the focus doesn't show, so the page doesn't move for it.
-  focusLink(link, link.matches(':focus-visible'));
+  focusLink(link, false);
 }
 
 /**

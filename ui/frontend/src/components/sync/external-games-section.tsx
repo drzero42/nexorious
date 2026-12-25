@@ -360,12 +360,14 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
 
   // Initial hash navigation fires before the games query resolves, so the
   // browser can't find #needs-review on first paint. Re-trigger the scroll
-  // once the section has rendered.
+  // once the section has rendered, and not again as games leave the list: the
+  // page would jump away from the one that gets the focus.
+  const hasUnmatched = unmatched.length > 0;
   useEffect(() => {
-    if (hash === 'needs-review' && unmatched.length > 0) {
+    if (hash === 'needs-review' && hasUnmatched) {
       document.getElementById('needs-review')?.scrollIntoView();
     }
-  }, [hash, unmatched.length]);
+  }, [hash, hasUnmatched]);
 
   if (isLoading || games.length === 0) return null;
 

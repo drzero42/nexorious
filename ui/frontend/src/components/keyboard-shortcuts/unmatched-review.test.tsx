@@ -67,7 +67,7 @@ function entry(title: string, editionIds: string[], sync_status: Status = 'unmat
 const three = () => [entry('Abzu', ['a']), entry('Braid', ['b']), entry('Celeste', ['c'])];
 
 /** Opens Steam's sync page, whose server makes the decisions sent to it. */
-async function open(entries = three(), { on = true } = {}) {
+async function open(entries = three(), { on = true, at = '/sync/steam' } = {}) {
   const app = serve([]);
   app.settings.keyboard_shortcuts = on;
   const state = {
@@ -129,7 +129,7 @@ async function open(entries = three(), { on = true } = {}) {
       }),
     ),
   );
-  renderApp('/sync/steam');
+  renderApp(at);
   await screen.findByRole('link', { name: entries[0].title });
   if (on) {
     // The shortcuts are off until the settings are here.
@@ -242,6 +242,24 @@ describe('deciding', () => {
     await screen.findByRole('dialog', { name: /Braid/ });
     await pickFound();
     await expectFocus('Celeste');
+  });
+});
+
+describe('the page', () => {
+  it('scrolls to the list once when opened at it, then only to the game that gets the focus', async () => {
+    const scrolled: Element[] = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this);
+    });
+    await open(three(), { at: '/sync/steam#needs-review' });
+    expect(scrolled.map((e) => e.id)).toEqual(['needs-review']);
+    await user.keyboard('jj');
+    scrolled.length = 0;
+    await user.keyboard('x');
+    await gone('Braid');
+    await expectFocus('Celeste');
+    await settle();
+    expect(scrolled).toEqual([row('Celeste')]);
   });
 });
 

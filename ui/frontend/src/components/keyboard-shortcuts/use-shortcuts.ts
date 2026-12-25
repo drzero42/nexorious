@@ -55,7 +55,7 @@ function reviewUnmatched(action: ReviewShortcut): boolean {
 }
 
 interface ShortcutActions {
-  /** Whether the page is a list to move through, of games or of pools. */
+  /** Whether the page is a list to move through: of games, pools or Unmatched games. */
   onList: boolean;
   goTo: (path: string) => void;
   /** Acts on the current game; returns false without one. */

@@ -29,7 +29,7 @@ interface ShortcutsDialogProps {
 
 /** The overlay that lists every keyboard shortcut. */
 export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: ShortcutsDialogProps) {
-  const { t } = useTranslation(['shell', 'common']);
+  const { t } = useTranslation(['shell', 'common', 'sync']);
   const { mainItems } = useNavItems();
   const enabled = useShortcutsEnabled();
   const then = t('shortcuts.then');
@@ -69,8 +69,12 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
       rows: [
         { label: t('shortcuts.nextUnmatched'), keys: ['J', '↓'], between: or },
         { label: t('shortcuts.previousUnmatched'), keys: ['K', '↑'], between: or },
-        { label: t('shortcuts.findMatch'), keys: [REVIEW_SHORTCUTS.match, 'Enter'], between: or },
-        { label: t('shortcuts.skip'), keys: [REVIEW_SHORTCUTS.skip] },
+        {
+          label: t('externalGames.findMatch', { ns: 'sync' }),
+          keys: [REVIEW_SHORTCUTS.match, 'Enter'],
+          between: or,
+        },
+        { label: t('externalGames.skip', { ns: 'sync' }), keys: [REVIEW_SHORTCUTS.skip] },
       ],
     },
     {
