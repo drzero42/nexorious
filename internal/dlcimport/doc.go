@@ -7,7 +7,9 @@
 // per parent game, queued with QueueForParent, QueueForMatch or Parents) asks
 // IGDB for the parent's DLC and imports each Owned extra that DecideDLC
 // matches to one of them, as its own External game matched to that DLC and
-// written to the library. An extra that matches no DLC is left as it is: it is
+// written to the library. IGDB lists a game's DLC under the original, so for
+// a parent that is a Version the check asks for its original's DLC too; the
+// DLC stays a DLC of the game IGDB lists it under. An extra that matches no DLC is left as it is: it is
 // a cosmetic or an unlock key, or DLC IGDB does not list, and nothing of it
 // reaches the library or review. From the library write on, an imported DLC
 // is what internal/gamedlc reads, like one the user added.

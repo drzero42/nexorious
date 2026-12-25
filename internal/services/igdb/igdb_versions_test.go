@@ -189,3 +189,34 @@ func TestFetchFullMetadata_UnresolvedChain(t *testing.T) {
 		}
 	})
 }
+
+func TestOriginalOf(t *testing.T) {
+	client := newGamesTestClient(t, map[int]string{
+		7:   `{"id":7,"game_type":11,"parent_game":{"id":6}}`,
+		6:   `{"id":6,"game_type":10,"parent_game":{"id":12}}`,
+		12:  `{"id":12,"game_type":0}`,
+		900: `{"id":900,"game_type":9,"parent_game":{"id":12}}`,
+		50:  "fail",
+	})
+	tests := []struct {
+		name string
+		id   int
+		want int
+	}{
+		{"a version several steps from its original", 7, 12},
+		{"an original", 12, 12},
+		{"a remaster is no version", 900, 900},
+		{"a game IGDB does not have", 404, 404},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := client.OriginalOf(context.Background(), tt.id)
+			if err != nil || got != tt.want {
+				t.Errorf("OriginalOf(%d) = %d, %v; want %d", tt.id, got, err, tt.want)
+			}
+		})
+	}
+	if _, err := client.OriginalOf(context.Background(), 50); err == nil {
+		t.Error("OriginalOf of a game IGDB fails on returned no error")
+	}
+}
