@@ -26,6 +26,7 @@ import { i18n } from '@/i18n';
 import { useHandoff } from '@/lib/browser-helper';
 import { SyncStorefront, type StoreSignIn } from '@/types';
 import {
+  BrowserHelperInstallLine,
   CodeHelpAccordion,
   ConnectSubmitButton,
   CredentialsErrorBanner,
@@ -188,7 +189,14 @@ export function SteamStoreSignIn({ storeSignIn }: { storeSignIn?: StoreSignIn })
             </AlertDescription>
           </Alert>
 
-          <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isAdding} />
+          <div className="space-y-2">
+            <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isAdding} />
+            {handoff.available && (
+              <p className="text-sm text-muted-foreground">
+                <Trans t={t} i18nKey="cards.steam.store.staySignedIn" components={markup} />
+              </p>
+            )}
+          </div>
 
           <div className="space-y-2">
             <Label htmlFor="steamStoreSignIn">{t('cards.steam.store.label')}</Label>
@@ -225,6 +233,7 @@ export function SteamStoreSignIn({ storeSignIn }: { storeSignIn?: StoreSignIn })
                   <Trans t={t} i18nKey="cards.steam.store.stepCopy" components={markup} />
                 </li>
               </ol>
+              <BrowserHelperInstallLine handoff={handoff} />
             </CodeHelpAccordion>
           </div>
 

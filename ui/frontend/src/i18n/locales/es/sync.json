@@ -304,6 +304,7 @@
         "intro": "Tu clave de API web no puede mostrar los DLC que tienes. Añade un inicio de sesión de la tienda de Steam y cada sincronización traerá también tus DLC.",
         "warning": "<strong>Piénsalo antes de añadirlo:</strong> a diferencia de la clave de API web, que solo permite leer, un inicio de sesión de la tienda da casi acceso completo a tu cuenta de Steam. Nexorious lo guarda cifrado y solo lo usa para ver lo que tienes. Dura unos 200 días.",
         "stored": "Hay un inicio de sesión de la tienda añadido. Cada sincronización trae los DLC que tienes.",
+        "staySignedIn": "En la pestaña que se abre, inicia sesión en Steam con la casilla <strong>Recordarme</strong> marcada. Si ya iniciaste sesión sin ella, cierra primero la sesión de Steam.",
         "label": "Inicio de sesión de la tienda",
         "required": "Pega tu inicio de sesión de la tienda",
         "placeholder": "steamRefresh_steam=…",

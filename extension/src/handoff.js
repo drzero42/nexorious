@@ -370,7 +370,12 @@ class Handoff {
     const body = this.takeBody(tab);
     let found;
     try {
-      found = await this.rule.check({ tab, cookieStoreId: this.cookieStoreId, ...(body !== undefined ? { body } : {}) });
+      found = await this.rule.check({
+        tab,
+        cookieStoreId: this.cookieStoreId,
+        steered: this.steered.size > 0,
+        ...(body !== undefined ? { body } : {}),
+      });
     } catch (error) {
       this.log(`the rule failed (${errorName(error)})`);
       await this.end({ error: "failed" });

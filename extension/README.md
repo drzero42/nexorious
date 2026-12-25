@@ -139,6 +139,7 @@ connects in Nexorious:
 | GOG | [ ] | [ ] | [ ] |
 | Amazon Games | [ ] | [ ] | [ ] |
 | Nintendo eShop | [ ] | [ ] | [ ] |
+| Steam (the store sign-in, on a connected Steam) | [ ] | [ ] | [ ] |
 
 Each release starts with a hand-written summary, drafted, approved and added the way Nexorious's
 is ([Cutting a release](../docs/agents/releasing.md#cutting-a-release), steps 4 to 7 and 9). It

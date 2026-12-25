@@ -445,7 +445,7 @@ test("a Handoff from a Firefox container tab opens the Storefront tab in that co
 
 test("a Storefront without a rule, or a request the rule refuses, fails without opening anything", async () => {
   const { browser, rule } = await setUp();
-  const unknown = await requestHandoff(browser, { storefront: "steam" });
+  const unknown = await requestHandoff(browser, { storefront: "no-such-store" });
   assert.deepEqual(results(unknown.received), [{ type: "result", error: "failed" }]);
 
   rule.startUrl = () => null;
@@ -697,4 +697,53 @@ test("Epic in Firefox, starting signed out: the tab is sent to sign in once, and
   assert.deepEqual(results(received), [{ type: "result", value: "EPIC-SECRET-CODE" }]);
   assert.equal(browser.tabs.updated.filter(({ properties }) => properties.url === login).length, 1, "sent to sign in once");
   assert.ok(!JSON.stringify(logged).includes("EPIC-SECRET-CODE"));
+});
+
+/**
+ * A Steam Handoff whose tab has arrived on the rule's start page, with a
+ * refresh cookie in the browser.
+ */
+async function setUpSteamHandoff() {
+  const context = await setUp();
+  const { browser } = context;
+  browser.permissions.granted.add("https://login.steampowered.com/*");
+  const cookie = { name: "steamRefresh_steam", value: "old-t0ken", domain: "login.steampowered.com" };
+  browser.cookies.jar.push(cookie);
+  const { received } = await requestHandoff(browser, { storefront: "steam" });
+  await approve(browser);
+  const tab = /** @type {NonNullable<ReturnType<typeof storefrontTab>>} */ (storefrontTab(browser));
+  /** The tab arrives on a page; undefined is one the helper may not read. */
+  const arrive = async (/** @type {string | undefined} */ url) => {
+    /** @type {{ url?: string }} */ (tab).url = url;
+    browser.tabs.onUpdated.dispatch(tab.id, { status: "complete" }, tab);
+    await settle();
+  };
+  await arrive("https://login.steampowered.com/favicon.ico");
+  assert.match(String(browser.tabs.updated.at(-1)?.properties.url), /^https:\/\/login\.steampowered\.com\/jwt\/refresh\?/);
+  assert.deepEqual(results(received), [], "nothing before Steam has checked the cookie");
+  return { ...context, received, cookie, arrive };
+}
+
+test("a Steam Handoff hands over the cookie of a user who is signed in, once Steam has kept it", async () => {
+  const { received, arrive, logged } = await setUpSteamHandoff();
+  await arrive(undefined);
+  assert.deepEqual(results(received), [{ type: "result", value: "old-t0ken" }]);
+  assert.ok(!JSON.stringify(logged).includes("old-t0ken"), "the value is never logged");
+});
+
+test("a Steam Handoff never hands over a cookie Steam has ended, and waits for the one a new sign-in sets", async () => {
+  const { browser, clock, received, cookie, arrive } = await setUpSteamHandoff();
+  // Steam deletes the ended cookie as it answers, before the tab leaves.
+  browser.cookies.jar.length = 0;
+  browser.cookies.onChanged.dispatch({ cookie: { ...cookie, storeId: "0" }, removed: true });
+  await settle();
+  await arrive(undefined);
+  clock.tick();
+  await settle();
+  assert.deepEqual(results(received), []);
+
+  browser.cookies.jar.push({ ...cookie, value: "new-t0ken" });
+  browser.cookies.onChanged.dispatch({ cookie: { ...cookie, storeId: "0" }, removed: false });
+  await settle();
+  assert.deepEqual(results(received), [{ type: "result", value: "new-t0ken" }]);
 });

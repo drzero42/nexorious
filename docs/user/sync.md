@@ -11,7 +11,7 @@ The **Sync** page shows a card for each supported storefront — **Steam**, **Ep
 
 ## Connecting a storefront
 
-Open a storefront to connect it. For every store except Steam, itch.io, the Microsoft Store and the Nintendo eShop, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
+Open a storefront to connect it. For every store except Steam (where it gets only the store sign-in for your DLC), itch.io, the Microsoft Store and the Nintendo eShop, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
 
 - **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each. To bring in your DLC too, add a [store sign-in](#what-a-steam-connection-stores) once Steam is connected.
 - **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
@@ -37,7 +37,7 @@ A Steam connection stores your SteamID, your Steam display name, your Steam Web 
 The **store sign-in** is optional and brings in the DLC and expansions you own. Steam does not list DLC to a Web API key, only to someone signed in to its store. Decide whether that is worth it to you:
 
 - **It is close to full access to your Steam account**, where the Web API key can only read. Nexorious uses it only to list what you own, but anyone who got hold of it could do much more.
-- **To get it**, sign in at Steam's store in your browser with **Remember me** ticked, then follow the steps on the Steam connection to copy the cookie. It must belong to the Steam account you connected.
+- **To get it**, use the [Browser helper](browser-helper.md), or sign in at Steam's store in your browser with **Remember me** ticked and follow the steps on the Steam connection to copy the cookie. It must belong to the Steam account you connected.
 - **It lasts about 200 days.** When Steam stops accepting it, your games keep syncing and the DLC already brought in stays; the Steam connection asks you for a new one.
 - **You can remove it on its own.** The next sync then marks the DLC it brought in as no longer owned, and your games keep syncing. Disconnecting Steam removes it too.
 
