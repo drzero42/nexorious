@@ -21,16 +21,16 @@ type AchievementCounts struct {
 	Unlocked, Total *int
 }
 
-// achievementAlias is the alias joinAchievementProgress joins as.
+// achievementAlias is the alias JoinAchievementProgress joins as.
 const achievementAlias = "ap"
 
-// joinAchievementProgress joins each user game (alias ug) to its Achievement
+// JoinAchievementProgress joins each user game (alias ug) to its Achievement
 // progress, as ap.unlocked and ap.total; both are NULL for a game without
 // one. Only a Copy with both counts and a total above 0 takes part; the best
 // has the highest unlocked/total, then the fewest missing. Counts are never
 // summed across Copies, and the Storefront plays no part. BestAchievementProgress
 // is the same rule for a game already loaded.
-const joinAchievementProgress = `LEFT JOIN (
+const JoinAchievementProgress = `LEFT JOIN (
 	SELECT DISTINCT ON (user_game_id) user_game_id, achievements_unlocked AS unlocked, achievements_total AS total
 	FROM user_game_platforms
 	WHERE achievements_total > 0 AND achievements_unlocked IS NOT NULL
@@ -39,7 +39,7 @@ const joinAchievementProgress = `LEFT JOIN (
 
 // BestAchievementProgress is the Achievement progress of a game with the
 // given Copies, or nil when none of them has a total above 0. It is
-// joinAchievementProgress's rule, for a game the caller has loaded.
+// JoinAchievementProgress's rule, for a game the caller has loaded.
 func BestAchievementProgress(copies []AchievementCounts) *AchievementProgress {
 	var best *AchievementProgress
 	for _, c := range copies {
@@ -65,11 +65,12 @@ func betterProgress(a, b AchievementProgress) bool {
 	return a.Total-a.Unlocked < b.Total-b.Unlocked
 }
 
-// achievementPct and achievementsMissing are the Achievement progress as a
-// percentage and as achievements missing, read from joinAchievementProgress.
+// achievementPct and AchievementsMissing are the Achievement progress as a
+// percentage and as achievements missing, read from JoinAchievementProgress.
+// Both are NULL for a game without Achievement progress.
 const (
 	achievementPct      = "ap.unlocked * 100.0 / ap.total"
-	achievementsMissing = "ap.total - ap.unlocked"
+	AchievementsMissing = "ap.total - ap.unlocked"
 )
 
 // AchievementFilter is the achievement facets of a list or a pool card. All
@@ -96,21 +97,21 @@ func ApplyAchievements(fb *FilterBuilder, a AchievementFilter) {
 	if !a.active() {
 		return
 	}
-	fb.AddJoin(achievementAlias, joinAchievementProgress)
+	fb.AddJoin(achievementAlias, JoinAchievementProgress)
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
 		return achievementPredicates(q, a)
 	})
 }
 
 // achievementPredicates ANDs a's predicates onto q, which must join
-// joinAchievementProgress. a must be active.
+// JoinAchievementProgress. a must be active.
 func achievementPredicates(q *bun.SelectQuery, a AchievementFilter) *bun.SelectQuery {
 	q = q.Where("ap.total IS NOT NULL")
 	if a.AchievementsMissingMin != nil {
-		q = q.Where(achievementsMissing+" >= ?", *a.AchievementsMissingMin)
+		q = q.Where(AchievementsMissing+" >= ?", *a.AchievementsMissingMin)
 	}
 	if a.AchievementsMissingMax != nil {
-		q = q.Where(achievementsMissing+" <= ?", *a.AchievementsMissingMax)
+		q = q.Where(AchievementsMissing+" <= ?", *a.AchievementsMissingMax)
 	}
 	if a.AchievementPctMin != nil {
 		q = q.Where(achievementPct+" >= ?", *a.AchievementPctMin)

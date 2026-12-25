@@ -6,6 +6,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/filter"
 )
 
 var orphanGameCheck = Check{
@@ -228,6 +229,49 @@ func detectInProgressUntouched(ctx context.Context, db *bun.DB, userID string) (
 		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
 		 ORDER BY g.title`,
 		string(enum.PlayStatusNotStarted), userID, string(enum.PlayStatusInProgress), "in-progress-untouched",
+	).Scan(ctx, &items)
+	return items, err
+}
+
+// behindAchievementsStatuses are the play statuses that are out of date on a
+// game with every achievement unlocked. Dropped and Not Interested are the
+// user's decisions, and 100% is normal for a Replaying game: never flagged.
+var behindAchievementsStatuses = []string{
+	string(enum.PlayStatusNotStarted),
+	string(enum.PlayStatusInProgress),
+	string(enum.PlayStatusCompleted),
+	string(enum.PlayStatusMastered),
+	string(enum.PlayStatusShelved),
+}
+
+var achievementsCompleteCheck = Check{
+	ID:          "achievements-complete-not-dominated",
+	Title:       "100% achievements but not Dominated",
+	Description: "You've unlocked every achievement, but this game isn't marked as Dominated.",
+	Tier:        TierSmell,
+	Detect:      detectAchievementsComplete,
+	Apply:       applyAchievementsComplete,
+}
+
+// detectAchievementsComplete flags games with no achievements missing, by the
+// Achievement progress rule internal/filter owns. A game without achievement
+// counts is never flagged.
+func detectAchievementsComplete(ctx context.Context, db *bun.DB, userID string) ([]FlaggedItem, error) {
+	var items []FlaggedItem
+	err := db.NewRaw(
+		`SELECT ug.id AS user_game_id, ug.game_id, g.title, g.cover_art_url,
+		        ? AS suggested_status
+		 FROM user_games ug
+		 JOIN games g ON g.id = ug.game_id
+		 `+filter.JoinAchievementProgress+`
+		 WHERE ug.user_id = ?
+		   AND ug.play_status IN (?)
+		   AND `+filter.AchievementsMissing+` <= 0
+		   AND NOT EXISTS (SELECT 1 FROM smell_ignores si
+		                   WHERE si.user_id = ug.user_id AND si.user_game_id = ug.id AND si.check_id = ?)
+		 ORDER BY g.title`,
+		string(enum.PlayStatusDominated), userID, bun.List(behindAchievementsStatuses),
+		"achievements-complete-not-dominated",
 	).Scan(ctx, &items)
 	return items, err
 }

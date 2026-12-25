@@ -34,7 +34,7 @@ var sortFields = map[string]sortField{
 	"rating_average":     {column: "g.rating_average", gamesJoin: true, nullsLast: true},
 	// A game without Achievement progress has no value, not 0%.
 	"achievement_pct":      {column: achievementPct, achievementJoin: true, nullsLast: true},
-	"achievements_missing": {column: achievementsMissing, achievementJoin: true, nullsLast: true},
+	"achievements_missing": {column: AchievementsMissing, achievementJoin: true, nullsLast: true},
 }
 
 // Sort is the order of a user-game list: an optional sort field and its
@@ -67,7 +67,7 @@ func (s Sort) AddJoins(fb *FilterBuilder) {
 		fb.AddJoin("hp", joinHoursPlayed)
 	}
 	if s.field.achievementJoin {
-		fb.AddJoin(achievementAlias, joinAchievementProgress)
+		fb.AddJoin(achievementAlias, JoinAchievementProgress)
 	}
 }
 

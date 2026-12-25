@@ -261,6 +261,10 @@
         "title": "In progress but never touched",
         "description": "Marked as in progress, but it has no playtime logged."
       },
+      "achievements-complete-not-dominated": {
+        "title": "100% achievements but not Dominated",
+        "description": "You've unlocked every achievement, but this game isn't marked as Dominated."
+      },
       "unrated-after-finishing": {
         "title": "Unrated after beating",
         "description": "You beat this game but never gave it a rating."

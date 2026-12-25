@@ -267,6 +267,10 @@
         "title": "En curso pero sin jugar",
         "description": "Marcado como en curso, pero no tiene tiempo de juego registrado."
       },
+      "achievements-complete-not-dominated": {
+        "title": "100 % de logros, pero no \"Completado al 100 %\"",
+        "description": "Desbloqueaste todos los logros, pero este juego no está marcado como \"Completado al 100 %\"."
+      },
       "unrated-after-finishing": {
         "title": "Sin valorar tras completarlo",
         "description": "Completaste este juego, pero nunca le diste una valoración."

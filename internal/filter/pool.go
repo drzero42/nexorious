@@ -131,7 +131,7 @@ func ApplyPoolFilter(fb *FilterBuilder, pf PoolFilter) {
 			fb.AddJoin("ugp", joinUserGamePlatforms)
 		}
 		if c.active() {
-			fb.AddJoin(achievementAlias, joinAchievementProgress)
+			fb.AddJoin(achievementAlias, JoinAchievementProgress)
 		}
 	}
 	fb.AddWhere(func(q *bun.SelectQuery) *bun.SelectQuery {
