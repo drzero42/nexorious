@@ -412,7 +412,10 @@ describe('SteamConnectionCard with the Browser helper', () => {
     helper = fakeBrowserHelper({ storefronts: ['steam'] });
     render(<SteamConnectionCard {...cardProps({ connected: true, account: 'Ana' })} />);
 
-    await user.click(await screen.findByRole('button', { name: 'Get sign-in from this browser' }));
+    const start = await screen.findByRole('button', { name: 'Get sign-in from this browser' });
+    // Without it Steam sets no cookie, and the Handoff would wait for ever.
+    expect(screen.getByText(/If you are already signed in without it, sign out/)).toBeVisible();
+    await user.click(start);
     helper.value('handed-over');
 
     await waitFor(() => expect(mockAddStoreSignIn).toHaveBeenCalledWith('handed-over'));

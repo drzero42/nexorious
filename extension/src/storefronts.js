@@ -4,9 +4,10 @@
 
 /**
  * What a rule's check found: the sign-in value, a URL to send the Storefront
- * tab to (to a sign-in page when the user is signed out), or nothing yet. The
- * Handoff sends the tab to a URL at most once, so the user is not pulled back
- * while signing in.
+ * tab to (to a sign-in page when the user is signed out, or to the
+ * Storefront's own check of the sign-in), or nothing yet. The Handoff sends
+ * the tab to a URL at most once, so the user is not pulled back while signing
+ * in.
  *
  * @typedef {{ value: string } | { navigate: string } | null} RuleAnswer
  */
@@ -31,10 +32,11 @@
 
 /**
  * What a rule's check looks at: the Storefront tab, its cookie store
- * (undefined in Chrome, whose profile has one) and, in Firefox, the body of
- * the page the tab is on when the rule names it in `jsonPages`.
+ * (undefined in Chrome, whose profile has one), whether the Handoff has sent
+ * the tab to a URL the rule answered and, in Firefox, the body of the page the
+ * tab is on when the rule names it in `jsonPages`.
  *
- * @typedef {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined, body?: string }} RuleContext
+ * @typedef {{ tab: chrome.tabs.Tab, cookieStoreId: string | undefined, steered: boolean, body?: string }} RuleContext
  */
 
 /**
@@ -331,8 +333,41 @@ const nintendoEShopRule = /** @type {StorefrontRule} */ ({
   },
 });
 
+/** Steam's sign-in host, the only one the Steam rule may read. */
+const STEAM_LOGIN_ORIGIN = "https://login.steampowered.com";
+
+/**
+ * Steam's own check of the browser's sign-in: it deletes a cookie it no longer
+ * accepts, then sends the tab on to the store, where a signed-out user can
+ * sign in.
+ */
+const STEAM_REFRESH_URL = `${STEAM_LOGIN_ORIGIN}/jwt/refresh?redir=${encodeURIComponent("https://store.steampowered.com/login/")}`;
+
+/**
+ * Steam: the `steamRefresh_steam` cookie's value, once Steam has checked it in
+ * this tab. A cookie Steam has ended can still be in the browser, so finding
+ * one is not enough. The helper cannot read the tab's URL on the store, and
+ * neither on the blank page the tab opens on. So the tab starts on a page of
+ * the sign-in host that sends it nowhere (its icon; its other pages redirect),
+ * and the rule sends it from there to Steam's check: once the URL can no
+ * longer be read, Steam has answered.
+ */
+const steamRule = /** @type {StorefrontRule} */ ({
+  storefront: "steam",
+  name: "Steam",
+  hosts: [`${STEAM_LOGIN_ORIGIN}/*`],
+  startUrl: () => `${STEAM_LOGIN_ORIGIN}/favicon.ico`,
+  async check({ tab, cookieStoreId, steered }) {
+    if (tabUrl(tab)?.origin === STEAM_LOGIN_ORIGIN) return { navigate: STEAM_REFRESH_URL };
+    if (!steered) return null;
+    const cookies = await cookiesInStore(cookieStoreId, { name: "steamRefresh_steam", domain: "login.steampowered.com" });
+    const signIn = cookies.find((cookie) => cookie.value !== "");
+    return signIn ? { value: signIn.value } : null;
+  },
+});
+
 /** @type {StorefrontRule[]} */
-const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule, nintendoEShopRule];
+const storefrontRules = [humbleBundleRule, playStationRule, epicRule, gogRule, amazonGamesRule, nintendoEShopRule, steamRule];
 
 /**
  * The rule for a Storefront, if the helper has one.

@@ -24,13 +24,14 @@ function setUp(storefront) {
    * Checks the rule with the Storefront tab on a URL; the answer is copied
    * out of the scripts' realm, so it compares with plain objects.
    *
-   * @param {string} url
-   * @param {{ status?: string, cookieStoreId?: string, body?: string }} [options] `body` is the
-   *   page's body as the Handoff reads it in Firefox
+   * @param {string | undefined} url undefined on a page the helper may not read
+   * @param {{ status?: string, cookieStoreId?: string, body?: string, steered?: boolean }} [options]
+   *   `body` is the page's body as the Handoff reads it in Firefox; `steered` whether the
+   *   Handoff has sent the tab to a URL of the rule's
    */
-  const check = async (url, { status = "complete", cookieStoreId, body } = {}) => {
+  const check = async (url, { status = "complete", cookieStoreId, body, steered = false } = {}) => {
     const tab = /** @type {chrome.tabs.Tab} */ (/** @type {unknown} */ ({ id: 100, url, status }));
-    const answer = await rule.check({ tab, cookieStoreId, ...(body !== undefined ? { body } : {}) });
+    const answer = await rule.check({ tab, cookieStoreId, steered, ...(body !== undefined ? { body } : {}) });
     return answer === null ? null : JSON.parse(JSON.stringify(answer));
   };
   return { browser, rule, check, logged };
@@ -295,4 +296,42 @@ test("no rule logs a sign-in value", async () => {
     await check(NINTENDO_SIGN_IN);
     assert.ok(!JSON.stringify(logged).includes("s3cret"), storefront);
   }
+});
+
+const STEAM_START = "https://login.steampowered.com/favicon.ico";
+const STEAM_REFRESH = "https://login.steampowered.com/jwt/refresh?redir=https%3A%2F%2Fstore.steampowered.com%2Flogin%2F";
+const STEAM_COOKIE = { name: "steamRefresh_steam", value: "76561198012345678%7C%7Ca.b.c", domain: "login.steampowered.com" };
+
+test("Steam asks for login.steampowered.com only, and sends the tab from its start page to Steam's own check", async () => {
+  const { browser, rule, check } = setUp("steam");
+  assert.deepEqual([...rule.hosts], ["https://login.steampowered.com/*"]);
+  assert.equal(rule.startUrl({}), STEAM_START);
+  browser.cookies.jar.push(STEAM_COOKIE);
+
+  assert.equal(await check(undefined), null, "the blank page the tab opens on");
+  assert.deepEqual(await check(STEAM_START), { navigate: STEAM_REFRESH });
+});
+
+test("Steam hands over the cookie as the browser holds it, only once the check has sent the tab off the sign-in host", async () => {
+  const { browser, check } = setUp("steam");
+  browser.cookies.jar.push(STEAM_COOKIE);
+
+  for (const url of [STEAM_START, STEAM_REFRESH]) {
+    const answer = await check(url, { steered: true });
+    assert.ok(!answer || !("value" in answer), `not on ${url}`);
+  }
+  assert.deepEqual(await check(undefined, { steered: true }), { value: STEAM_COOKIE.value });
+});
+
+test("Steam waits when the user is signed out or did not stay signed in, and looks only in the Handoff's cookie store", async () => {
+  const { browser, check } = setUp("steam");
+  const signedOut = { steered: true, cookieStoreId: "firefox-container-2" };
+  browser.cookies.jar.push({ ...STEAM_COOKIE, storeId: "firefox-default" });
+  assert.equal(await check(undefined, signedOut), null);
+
+  browser.cookies.jar.push({ ...STEAM_COOKIE, value: "", storeId: "firefox-container-2" });
+  assert.equal(await check(undefined, signedOut), null, "an empty cookie is no sign-in");
+
+  browser.cookies.jar.push({ ...STEAM_COOKIE, value: "new", storeId: "firefox-container-2" });
+  assert.deepEqual(await check(undefined, signedOut), { value: "new" });
 });

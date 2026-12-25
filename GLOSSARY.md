@@ -88,7 +88,7 @@ The Nexorious add-on for the user's web browser that hands a Storefront sign-in 
 _Avoid_: extension, add-on, plugin (in user-facing text)
 
 **Handoff**:
-One round of the Browser helper getting a Storefront sign-in from the browser and giving it to Nexorious to make or renew a Connection. The user starts it and approves it each time.
+One round of the Browser helper getting a Storefront sign-in from the browser and giving it to Nexorious to make or renew a Connection, or to add a sign-in to one (Steam's store sign-in). The user starts it and approves it each time.
 _Avoid_: capture, import, sync
 
 **Pairing**:

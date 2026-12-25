@@ -7,7 +7,7 @@ sidebar:
 
 You install the Browser helper in Firefox (on the desktop or on Android) or Chrome, and it connects a storefront for you: instead of copying a token, code or address from the store into Nexorious, you sign in at the store in a tab the helper opens, and it hands the sign-in to Nexorious. Each time it does this is a **Handoff**.
 
-It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG**, **Amazon Games** and the **Nintendo eShop**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over. The helper does not get Steam's optional store sign-in yet.
+It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG**, **Amazon Games** and the **Nintendo eShop**, and it gets **Steam**'s optional [store sign-in](sync.md#what-a-steam-connection-stores), which brings in your DLC. Connecting Steam itself stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
 
 ## Installing it
 
@@ -40,6 +40,8 @@ While it waits, the form shows **Cancel**, which stops the Handoff and closes th
 **Amazon Games** signs in through an attempt Nexorious starts. If you already chose **Sign in with Amazon**, the Handoff uses that attempt; otherwise it starts a new one.
 
 The **Nintendo eShop** works the same way with **Sign in with Nintendo**. After you sign in, Nintendo asks which person to use: click **Select this person** on yours, and the helper takes that choice instead of you copying the button's link.
+
+For **Steam**, connect it with your Web API key first; the button is then under **DLC (optional)** on its connection. In the tab that opens, sign in with **Remember me** ticked: without it Steam gives the browser no sign-in the helper can hand over, and the helper keeps waiting. If you are already signed in to Steam without it, sign out of Steam first.
 
 The helper doesn't run in private windows. To connect a second account on the same store, keep it apart from your usual one: in Firefox on the desktop, start the Handoff from a tab in another container, and the store's tab opens in that container too; in Chrome, use another browser profile.
 

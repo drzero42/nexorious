@@ -77,6 +77,28 @@ so it is read from a request's `Cookie` header, not from the page's scripts. **[
 Storing it is storing a credential close to full account access, where the Web API key is
 read-only: that is why it is optional.
 
+## Handing over the refresh token with the Browser helper
+
+A cookie found in the browser may hold a token Steam has ended, so a Handoff has Steam check it
+first (#2143). Requests made without an account, 2026-12-25: **[measured]**
+
+| Request to `login.steampowered.com` | Answer |
+|---|---|
+| `/jwt/refresh?redir=<store sign-in page>`, no cookie | 302 to the store's sign-in page |
+| the same, with a made-up token in `steamRefresh_steam` | the same 302, and the cookie is deleted |
+| `/favicon.ico` | 200 |
+| `/`, `/robots.txt` or an unknown page | 302 |
+
+The helper may read the tab's address on `login.steampowered.com` only, so it cannot tell the
+store from the blank page a tab opens on. It opens the icon, which stays on the host, sends the
+tab from there to `/jwt/refresh`, and takes the cookie once the address can no longer be read.
+
+Run in Chromium and Firefox on the desktop, with a made-up cookie: Steam deleted it before the tab
+left the host, so the Handoff kept waiting, and it handed over the next cookie set. **[measured]**
+
+Run in Firefox on the desktop, already signed in to a real account: Steam kept the cookie and sent
+the tab on, and the Handoff added the store sign-in. **[measured]**
+
 ## Owned games: the Web API key
 
 `GET https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/` with `key` and `steamid`
@@ -222,6 +244,8 @@ account does not own (none here) would need its title from one more `GetItems` c
 
 ## Not measured
 
+- Whether `/jwt/refresh` deletes a real token Steam has ended, as it does a made-up one.
+- Whether signing out of Steam in the browser ends the token Nexorious stored.
 - How stale `userdata` can be after a purchase. Steam is **[reported]** to cache it.
 - Whether `GetItems`' `platforms` equal what the sync reads from `appdetails` today, one call a
   game. If they do, the library's platforms could come from the batched call too. **[inferred]**
