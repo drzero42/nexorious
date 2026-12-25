@@ -71,7 +71,7 @@ function GameTitleLink({
     <Link
       to="/games/$id"
       params={{ id: game.id }}
-      data-game-link
+      data-list-link
       onClick={() => {
         if (gameReturn) setGameReturn(gameReturn);
       }}

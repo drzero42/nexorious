@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useSettings } from '@/hooks/use-settings';
-import { dropGameFocus, moveGameFocus, type Direction } from '@/lib/game-list-focus';
+import { dropListFocus, moveListFocus, type Direction } from '@/lib/list-focus';
 import { isDialogOpen } from '@/lib/open-dialog';
 import { GAME_SHORTCUTS, OVERLAY_SHORTCUT, PAGE_SHORTCUTS, type GameShortcut } from './shortcuts';
 
@@ -39,7 +39,7 @@ function entryOf<K extends string>(keys: Record<K, string>, key: string): K | un
 }
 
 interface ShortcutActions {
-  /** Whether the page is a list of games to move through. */
+  /** Whether the page is a list to move through, of games or of pools. */
   onList: boolean;
   goTo: (path: string) => void;
   /** Acts on the current game; returns false without one. */
@@ -83,9 +83,9 @@ export function useShortcuts({ onList, goTo, actOnGame, openOverlay }: ShortcutA
       if (page) goTo(page);
       return !!page;
     }
-    if (onList && key in MOVES) return moveGameFocus(MOVES[key]);
+    if (onList && key in MOVES) return moveListFocus(MOVES[key]);
     if (e.repeat) return false;
-    if (key === 'Escape') return onList && dropGameFocus();
+    if (key === 'Escape') return onList && dropListFocus();
     const action = entryOf(GAME_SHORTCUTS, key);
     return !!action && actOnGame(action);
   };

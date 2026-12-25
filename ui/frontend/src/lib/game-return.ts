@@ -1,6 +1,6 @@
 import type { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { focusGameInList } from './game-list-focus';
+import { focusInList } from './list-focus';
 
 /**
  * Labeled referrer for game detail/edit "Back" navigation.
@@ -151,7 +151,7 @@ export function navigateToGameReturn(
     if (target.previous) setGameReturn(target.previous);
     else clearGameReturn();
   } else if (currentGameId) {
-    focusGameInList(currentGameId);
+    focusInList(currentGameId);
   }
   const { to, params, search } = target;
   const arg: Record<string, unknown> = { to };

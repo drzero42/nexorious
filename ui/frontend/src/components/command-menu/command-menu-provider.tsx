@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { forgetWantedGame, keepGameFocus } from '@/lib/game-list-focus';
+import { forgetWanted, keepListFocus } from '@/lib/list-focus';
 import { navigateToGameReturn } from '@/lib/game-return';
 import { isDialogOpen } from '@/lib/open-dialog';
 import { cn } from '@/lib/utils';
@@ -90,11 +90,11 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
     onCloseAutoFocus: focusOpenedFrom,
   };
 
-  const onList = listAt(location) !== undefined;
   const { pathname } = location;
+  const onList = listAt(location) !== undefined || /^\/pools\/?$/.test(pathname);
   useEffect(() => {
-    if (onList) return keepGameFocus();
-    forgetWantedGame();
+    if (onList) return keepListFocus();
+    forgetWanted();
   }, [onList, pathname]);
 
   const toggleLove = useToggleLove();

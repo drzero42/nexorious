@@ -71,9 +71,9 @@ Single keys take you around the app without opening the Command menu. Press **?*
 |---|---|
 | **G** then **D**, **L**, **W** or **A** | Go to the Dashboard, Library, Wishlist or Add Game |
 | **G** then **S**, **T**, **P**, **H** or **I** | Go to Sync, Tags, Planning, Library Health or Import / Export |
-| **J** / **K** | Next / previous game in the library, on the wishlist or in a pool |
-| Arrow keys | Move from the focused game by row and column |
-| **Enter** / **Esc** | Open the focused game / drop the focus |
+| **J** / **K** | Next / previous game in the library, on the wishlist or in a pool, or pool on the Planning page |
+| Arrow keys | Move from the focused game or pool by row and column |
+| **Enter** / **Esc** | Open the focused game or pool / drop the focus |
 | **S** / **P** / **T** | Set the play status / choose the pools / choose the tags of the game |
 | **L** | Love or unlove the game |
 | **E** | Edit the game |
@@ -83,7 +83,7 @@ Single keys take you around the app without opening the Command menu. Press **?*
 
 **S**, **P**, **T**, **L** and **E** act on the same game as [the Command menu](#acting-on-a-game): the one whose page is open, or the one with the keyboard focus in a list.
 
-**J** and **K** start at the first game and stop at the end of the page. In a pool they run through the queue, the candidates and the suggestions. When a change takes the focused game out of the list, the focus moves to the next one, and **Back** on a game's page returns you to that game in its list.
+**J** and **K** start at the first game or pool and stop at the end of the page. In a pool they run through the queue, the candidates and the suggestions. When a change takes the focused game out of the list, the focus moves to the next one, and **Back** on a game's page returns you to that game in its list, as the one on a pool's page does to that pool.
 
 The single keys do nothing while you're typing in a text field, while a dialog or menu is open, or together with Ctrl, Alt or ⌘. If they get in your way, for example with speech input, turn off **Keyboard shortcuts** in your [profile](#your-account). **Ctrl K**, **Ctrl Enter** and **Enter** keep working.
 

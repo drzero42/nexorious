@@ -147,7 +147,7 @@ export function GameCard({
             <Link
               to="/games/$id"
               params={{ id: game.id }}
-              data-game-link
+              data-list-link
               aria-label={game.is_loved ? t('card.favouriteName', { title }) : undefined}
               onClick={() => {
                 if (gameReturn) setGameReturn(gameReturn);

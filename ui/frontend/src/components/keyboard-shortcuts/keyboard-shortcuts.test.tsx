@@ -83,7 +83,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
  */
 function layOut(columns: number, sections: string[][]) {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const id = (this as HTMLElement).dataset?.userGameId;
+    const { userGameId, poolId } = (this as HTMLElement).dataset ?? {};
+    const id = userGameId ?? poolId;
     let row = 0;
     for (const section of sections) {
       const at = id ? section.indexOf(id) : -1;
@@ -400,6 +401,43 @@ describe('moving through a list', () => {
   });
 });
 
+describe('the pools on the Planning page', () => {
+  const pool = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}`) });
+  const expectPool = async (name: string) => {
+    const button = await pool(name);
+    await waitFor(() => expect(button).toHaveFocus());
+  };
+
+  it('are moved through, opened, and returned to with Back', async () => {
+    layOut(1, [['p1', 'p2']]);
+    const { path } = await open('/pools');
+    await pool('Weekend');
+    await user.keyboard('j');
+    await expectPool('Up next');
+    await user.keyboard('j');
+    await expectPool('Weekend');
+    await user.keyboard('{ArrowUp}');
+    await expectPool('Up next');
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(path()).toBe('/pools/p2'));
+    await user.click(await screen.findByRole('button', { name: /^Back/ }));
+    await expectPool('Weekend');
+    await user.keyboard('{Escape}');
+    expect(document.body).toHaveFocus();
+  });
+
+  it('are no current game: its keys do nothing', async () => {
+    const { path, state } = await open('/pools');
+    await pool('Weekend');
+    await user.keyboard('jsptle');
+    await settle();
+    await expectPool('Up next');
+    expect(path()).toBe('/pools');
+    expect(state.writes).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('the focus', () => {
   const remove = async () => {
     await user.keyboard('{Control>}k{/Control}');
@@ -495,7 +533,7 @@ describe('the overlay', () => {
     await focusOn('Abzu');
     await user.keyboard('{Shift>}?{/Shift}');
     const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
-    for (const what of ['Dashboard', 'Import / Export', 'Next game', 'Love or unlove']) {
+    for (const what of ['Dashboard', 'Import / Export', 'Next game or pool', 'Love or unlove']) {
       expect(within(dialog).getByText(what)).toBeInTheDocument();
     }
     await user.keyboard('{Escape}');

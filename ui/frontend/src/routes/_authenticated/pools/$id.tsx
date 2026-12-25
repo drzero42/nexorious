@@ -36,6 +36,7 @@ import { PoolSortControl } from '@/components/pools/pool-sort-control';
 import { PoolFilterEditor } from '@/components/pools/pool-filter-editor';
 import { promoteToQueue, reorderQueue } from '@/lib/pool-queue';
 import type { GameReturn } from '@/lib/game-return';
+import { focusInList } from '@/lib/list-focus';
 import { useDocumentTitleOverride } from '@/lib/document-title';
 import { resolveZone, planTransition, type PoolZone } from '@/lib/pool-dnd';
 import {
@@ -326,7 +327,14 @@ function PoolDetailPage() {
     <div className="space-y-6">
       <PageHeader
         back={
-          <Button variant="ghost" size="sm" onClick={() => navigate({ to: '/pools' })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              focusInList(id);
+              void navigate({ to: '/pools' });
+            }}
+          >
             <ArrowLeft className="h-4 w-4" />
             {t('poolDetail.back')}
           </Button>

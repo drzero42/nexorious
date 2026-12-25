@@ -1,33 +1,35 @@
 import { isDialogOpen } from './open-dialog';
 
 /**
- * The keyboard focus in a list of games: the Library, the Wishlist or a Pool.
- * It is the browser's own focus, on a game's link (`data-game-link`) in its
- * card or row (`data-user-game-id`). The games are read from the page, in the
+ * The keyboard focus in a list: the games of the Library, the Wishlist or a
+ * Pool, or the pools of the Planning page. It is the browser's own focus, on
+ * what opens a game or pool (`data-list-link`) in its card or row
+ * (`data-user-game-id`, `data-pool-id`). They are read from the page, in the
  * order it shows them, so a Pool's sections make one list.
  */
 
-const CARD = '[data-user-game-id]';
+const CARD = '[data-user-game-id], [data-pool-id]';
 /** What opens over the list and gives the focus back to it. */
 const OVERLAY = '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]';
 
 export type Direction = 'next' | 'previous' | 'up' | 'down' | 'left' | 'right';
 
-/** The game with the focus, and the list around it when it was last seen. */
+/** What has the focus, and the list around it when it was last seen. */
 let held: { id: string; order: string[] } | null = null;
-/** The game to focus once the list shows it. */
+/** What to focus once the list shows it. */
 let wanted: string | null = null;
 
-function gameLinks(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(`${CARD} a[data-game-link]`)];
+function listLinks(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-list-link]')];
 }
 
 function cardOf(element: Element): HTMLElement | null {
   return element.closest<HTMLElement>(CARD);
 }
 
-function idOf(link: Element): string {
-  return cardOf(link)?.dataset.userGameId ?? '';
+function idOf(element: Element): string {
+  const { userGameId, poolId } = cardOf(element)?.dataset ?? {};
+  return userGameId ?? poolId ?? '';
 }
 
 function focusLink(link: HTMLElement, reveal = true): void {
@@ -90,13 +92,13 @@ function linkBeside(
 }
 
 /**
- * Moves the focus to another game. `next` and `previous` start at the first
- * game when none has the focus; the others need the focus on a game's link.
+ * Moves the focus to another game or pool. `next` and `previous` start at the
+ * first when none has the focus; the others need the focus on one's link.
  * Returns whether the key was used: one that leads nowhere in the layout is
  * left to scroll the page.
  */
-export function moveGameFocus(direction: Direction): boolean {
-  const links = gameLinks();
+export function moveListFocus(direction: Direction): boolean {
+  const links = listLinks();
   const focused = document.activeElement;
 
   if (direction === 'next' || direction === 'previous') {
@@ -113,8 +115,8 @@ export function moveGameFocus(direction: Direction): boolean {
   return !!link;
 }
 
-/** Takes the focus off the focused game, if there is one. */
-export function dropGameFocus(): boolean {
+/** Takes the focus off the focused game or pool, if there is one. */
+export function dropListFocus(): boolean {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement) || !cardOf(focused)) return false;
   held = null;
@@ -122,15 +124,15 @@ export function dropGameFocus(): boolean {
   return true;
 }
 
-/** Focuses a game once the list being returned to shows it. */
-export function focusGameInList(userGameId: string): void {
-  wanted = userGameId;
+/** Focuses a game or pool once the list being returned to shows it. */
+export function focusInList(id: string): void {
+  wanted = id;
 }
 
-/** Gives a wanted game the focus, or the focus a game lost to its neighbour. */
+/** Gives what is wanted the focus, or the focus a game or pool lost to its neighbour. */
 function settleFocus(): void {
   if (!wanted && !held) return;
-  const links = gameLinks();
+  const links = listLinks();
 
   const arrived = wanted && links.find((link) => idOf(link) === wanted);
   if (arrived) {
@@ -159,15 +161,15 @@ function settleFocus(): void {
 }
 
 /**
- * Looks after the focus while a list of games is open: a game returned to gets
- * it, and when the game that has it leaves the list, the next one does, or the
+ * Looks after the focus while a list is open: the game or pool returned to gets
+ * it, and when the one that has it leaves the list, the next one does, or the
  * one before it if it was the last. Returns what stops it.
  */
-export function keepGameFocus(): () => void {
+export function keepListFocus(): () => void {
   const onFocusIn = ({ target }: Event) => {
     if (!(target instanceof Element)) return;
-    const id = cardOf(target)?.dataset.userGameId;
-    if (id) held = { id, order: gameLinks().map(idOf) };
+    const id = idOf(target);
+    if (id) held = { id, order: listLinks().map(idOf) };
     else if (target.closest(OVERLAY)) return;
     else held = null;
     wanted = null;
@@ -192,7 +194,7 @@ export function keepGameFocus(): () => void {
   };
 }
 
-/** Forgets the game to focus: the user went elsewhere than to its list. */
-export function forgetWantedGame(): void {
+/** Forgets what to focus: the user went elsewhere than to its list. */
+export function forgetWanted(): void {
   wanted = null;
 }
