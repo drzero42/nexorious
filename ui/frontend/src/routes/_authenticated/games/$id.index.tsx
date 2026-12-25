@@ -692,7 +692,7 @@ export function GameDetailPage() {
                   <span className="sr-only">{t('detail.hoursPlayed')}</span>
                 </div>
                 {game.achievement_progress && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex min-w-0 items-center gap-1">
                     <Trophy className="h-4 w-4 text-foreground/85" aria-hidden="true" />
                     <span className="font-medium tabular-nums">
                       <AchievementCountText progress={game.achievement_progress} />
@@ -702,7 +702,7 @@ export function GameDetailPage() {
                         percent: achievementPercent(game.achievement_progress),
                       })}
                     </span>
-                    <AchievementBar progress={game.achievement_progress} className="ml-1" />
+                    <AchievementBar progress={game.achievement_progress} className="ml-1 shrink" />
                   </div>
                 )}
               </div>
