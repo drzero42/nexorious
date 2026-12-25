@@ -13,7 +13,7 @@ A Game that adds to another Game, its parent game: one IGDB types as DLC or Expa
 _Avoid_: add-on for a cosmetic pack; DLC for a port or a mod
 
 **Owned extra**:
-An item a Storefront lists as bought for a Game, its parent game: an expansion, a costume, an unlock key. It is DLC only when IGDB has it as DLC of that parent game, or of the game the parent game is a Version of; only then is it imported, as a DLC in the library. The others are never shown.
+An item a Storefront lists as bought for a Game, its parent game: an expansion, a costume, an unlock key. It is DLC only when IGDB has it as DLC: its Store ID names one DLC there, or its title matches a DLC of that parent game or of the game the parent game is a Version of. Only then is it imported, as a DLC in the library. The others are never shown.
 _Avoid_: DLC or add-on for an Owned extra not known to be DLC
 
 **Version**:
@@ -108,7 +108,7 @@ The storefront's own identifier for an External game, such as a Steam appid. A s
 _Avoid_: external game id (the External game's own id)
 
 **Store ID**:
-The ID IGDB keeps for an External game's product in its store records, such as a Steam appid or a PlayStation Store concept. It is the External id for most storefronts; a PlayStation Store game's External id is its title ID, and one concept can be the Store ID of several of the user's games.
+The ID IGDB keeps for the product of an External game or an Owned extra in its store records, such as a Steam appid or a PlayStation Store concept. It is the External id for most storefronts; a PlayStation Store game's External id is its title ID, and one concept can be the Store ID of several of the user's games.
 _Avoid_: IGDB store ID, concept ID (outside the PlayStation Store)
 
 **Store link**:

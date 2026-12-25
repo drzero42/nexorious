@@ -114,8 +114,10 @@ func (c *Client) GetOwnedExtras(ctx context.Context, accessToken string) ([]stor
 		if !ok {
 			continue
 		}
+		id := strconv.FormatInt(p.ID, 10)
 		extras = append(extras, storefrontadapter.OwnedExtra{
-			ExternalID:       strconv.FormatInt(p.ID, 10),
+			ExternalID:       id,
+			IGDBStoreID:      id,
 			Title:            p.Title,
 			Platforms:        platformSlugs(p.Compat.Windows, p.Compat.OSX, p.Compat.Linux),
 			ParentExternalID: strconv.FormatInt(parent.ID, 10),

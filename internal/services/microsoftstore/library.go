@@ -543,7 +543,9 @@ func (c *Client) extrasWithParents(ctx context.Context, extras ownedExtras) ([]s
 			platforms = parent.platforms().slugs()
 		}
 		out = append(out, storefrontadapter.OwnedExtra{
-			ExternalID:       a.product.ProductID,
+			ExternalID: a.product.ProductID,
+			// In upper case, as a game's (GetLibrary).
+			IGDBStoreID:      strings.ToUpper(a.product.ProductID),
 			Title:            a.product.title(),
 			Platforms:        platforms,
 			OwnershipStatus:  a.ownership,

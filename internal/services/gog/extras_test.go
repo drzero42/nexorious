@@ -141,7 +141,7 @@ func TestGetOwnedExtras_DLCUnderTheGameThatListsIt(t *testing.T) {
 		t.Fatalf("GetOwnedExtras: %v", err)
 	}
 	want := []storefrontadapter.OwnedExtra{{
-		ExternalID: "11", Title: "Cyberpunk 2077: Phantom Liberty",
+		ExternalID: "11", IGDBStoreID: "11", Title: "Cyberpunk 2077: Phantom Liberty",
 		Platforms:        []string{"pc-windows"},
 		ParentExternalID: "10", ParentTitle: "Cyberpunk 2077",
 	}}
@@ -236,7 +236,7 @@ func TestGetOwnedExtras_UnlistedDLCGetsItsRequiredGame(t *testing.T) {
 		t.Fatalf("GetOwnedExtras: %v", err)
 	}
 	want := []storefrontadapter.OwnedExtra{{
-		ExternalID: "11", Title: "Phantom Liberty",
+		ExternalID: "11", IGDBStoreID: "11", Title: "Phantom Liberty",
 		Platforms:        []string{"pc-windows"},
 		ParentExternalID: "40", ParentTitle: "Cyberpunk 2077",
 	}}

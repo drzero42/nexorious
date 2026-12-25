@@ -272,6 +272,7 @@ type OwnedExtra struct {
 	UserID           string               `bun:"user_id,pk"`
 	Storefront       string               `bun:"storefront,pk"`
 	ExternalID       string               `bun:"external_id,pk"`
+	IGDBStoreID      string               `bun:"igdb_store_id,notnull"`
 	Title            string               `bun:"title,notnull"`
 	Platforms        []string             `bun:"platforms,array,notnull"`
 	OwnershipStatus  enum.OwnershipStatus `bun:"ownership_status,notnull"`
