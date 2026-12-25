@@ -61,7 +61,7 @@ On a game's page, the menu starts with actions on that game. In the library, on 
 - **Edit** — opens the game's edit page.
 - **Remove** — asks first, then removes the game from your collection.
 
-**Esc** in a list of statuses, pools or tags goes back to the menu. The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
+**Esc** in a list of statuses, pools or tags goes back to the menu, or closes it if you opened the list with [its own shortcut](#keyboard-shortcuts). The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
 
 ### Keyboard shortcuts
 

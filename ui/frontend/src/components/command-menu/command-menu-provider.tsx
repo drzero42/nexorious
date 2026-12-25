@@ -44,6 +44,8 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   // the dialogs it opens keep to it, also when it leaves the list behind them.
   const [current, setCurrent] = useState<CurrentGame | null>(null);
   const [step, setStep] = useState<GameStepName | null>(null);
+  // The step was opened by its own shortcut, not from the menu: Esc closes it.
+  const [openedAtStep, setOpenedAtStep] = useState(false);
   const [lastStep, setLastStep] = useState<GameStepName | null>(null);
   const [gameDialog, setGameDialog] = useState<GameDialog | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
@@ -59,6 +61,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
       returnFocus.current = true;
       setCurrent(findCurrentGame(location, document.activeElement, queryClient));
       setStep(firstStep);
+      setOpenedAtStep(firstStep !== null);
       setLastStep(null);
       setOpen(true);
     },
@@ -72,6 +75,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   };
   const leaveStep = () => {
     setLastStep(step);
+    setOpenedAtStep(false);
     setStep(null);
   };
   const focusOpenedFrom = (e: Event) => {
@@ -136,7 +140,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
             else e.preventDefault();
           }}
           onEscapeKeyDown={(e) => {
-            if (!step) return;
+            if (!step || openedAtStep) return;
             e.preventDefault();
             leaveStep();
           }}

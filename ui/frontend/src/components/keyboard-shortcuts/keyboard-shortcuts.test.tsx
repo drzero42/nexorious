@@ -244,6 +244,23 @@ describe('the current game', () => {
     expect(within(dialog).getByRole('combobox')).toHaveValue('');
   });
 
+  it('Esc closes a step opened with its key, and goes back to the menu from any other', async () => {
+    await open('/games');
+    await focusOn('Braid');
+    await user.keyboard('t');
+    await screen.findByRole('dialog', { name: 'Tags' });
+    await user.keyboard('{Escape}');
+    await noDialog();
+    await expectFocus('Braid');
+
+    await user.keyboard('t');
+    await user.click(await screen.findByRole('button', { name: 'Back to the menu' }));
+    await user.click(await screen.findByRole('option', { name: /^Pools…/ }));
+    await screen.findByRole('dialog', { name: 'Pools' });
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('option', { name: /^Dashboard/ })).toBeInTheDocument();
+  });
+
   it('L loves it, and unloves it when pressed again at once', async () => {
     const { state } = await open('/games');
     const held = heldResponse();
