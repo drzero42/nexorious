@@ -7,6 +7,7 @@ import (
 
 	"github.com/drzero42/nexorious/internal/externalgame"
 	"github.com/drzero42/nexorious/internal/externalgame/egtest"
+	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 // storeSays is a storefront entry of userID matched to matchedID whose stored
@@ -182,5 +183,93 @@ func TestIgnoreOfAGameCheckRefusesStorefrontEntries(t *testing.T) {
 	_, err := Ignore(context.Background(), testDB, userID, orphanGameCheck, Targets{ExternalGameIDs: []string{"x"}})
 	if !errors.Is(err, ErrNotPerStorefrontEntry) {
 		t.Fatalf("err = %v, want ErrNotPerStorefrontEntry", err)
+	}
+}
+
+// versionEntry is a storefront entry named storeTitle, with the title name and
+// product name a PlayStation Store sync stores (empty for none), matched to
+// game 1, matchedTitle, whose stored original is game original (0 for none).
+// Its Store ID names game 2, storeGame, which gets no games row.
+func versionEntry(t *testing.T, userID, storeTitle, titleName, productName, matchedTitle string, original int32, storeGame string) string {
+	t.Helper()
+	if _, err := testDB.NewRaw(`UPDATE games SET title = ?, igdb_original_game_id = NULLIF(?, 0) WHERE id = 1`,
+		matchedTitle, original).Exec(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var meta map[string]string
+	if titleName != "" || productName != "" {
+		meta = map[string]string{
+			storefrontadapter.MetaTitleName:   titleName,
+			storefrontadapter.MetaProductName: productName,
+		}
+	}
+	return egtest.Insert(t, testDB, egtest.Game{
+		UserID: userID, Storefront: "playstation-store", Title: storeTitle, SourceMetadata: meta,
+		ResolvedIGDBID: 1, IGDBStoreID: "concept",
+		StoreIDResult: "one", StoreIDIGDBID: 2, StoreIDIGDBTitle: storeGame,
+	})
+}
+
+// A Store ID often names a game's original although the product is a Version of
+// it. The entry is right when the store's own names say so (#2149).
+func TestDetectStoreDisagreesLeavesOutTheVersionTheStoreNames(t *testing.T) {
+	tests := []struct {
+		name                               string
+		storeTitle, titleName, productName string
+		matchedTitle                       string
+		original                           int32
+		storeGame                          string
+		flagged                            bool
+	}{
+		{name: "library title names the version", storeTitle: "Borderlands GOTY",
+			matchedTitle: "Borderlands: Game of the Year Edition", original: 2, storeGame: "Borderlands"},
+		{name: "title name names the version", storeTitle: "Claire", titleName: "Claire: Extended Cut", productName: "Claire",
+			matchedTitle: "Claire: Extended Cut", original: 2, storeGame: "Claire"},
+		{name: "matched title adds no word", storeTitle: "Jamestown",
+			matchedTitle: "Jamestown+", original: 2, storeGame: "Jamestown: Legend of the Lost Colony", flagged: true},
+		{name: "matched title adds only edition", storeTitle: "Bastion Edition",
+			matchedTitle: "Bastion Edition", original: 2, storeGame: "Bastion", flagged: true},
+		{name: "no store name has the added words", storeTitle: "Control", titleName: "Control", productName: "Control",
+			matchedTitle: "Control: Ultimate Edition", original: 2, storeGame: "Control", flagged: true},
+		{name: "added words are spread over two names", storeTitle: "Claire Extended", titleName: "Claire Cut",
+			matchedTitle: "Claire: Extended Cut", original: 2, storeGame: "Claire", flagged: true},
+		{name: "matched to the original of the named version", storeTitle: "Control Ultimate Edition",
+			matchedTitle: "Control", storeGame: "Control: Ultimate Edition", flagged: true},
+		{name: "matched to another game", storeTitle: "Moss", titleName: "Where Moss Grows",
+			matchedTitle: "Where Moss Grows", storeGame: "Moss", flagged: true},
+		{name: "matched to a version of another original", storeTitle: "Nioh 2: The Complete Edition",
+			matchedTitle: "Nioh 2: The Complete Edition", original: 3, storeGame: "Nioh", flagged: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			truncateAllTables(t)
+			userID := seedUser(t)
+			seedUserGame(t, userID, 1)
+			id := versionEntry(t, userID, tt.storeTitle, tt.titleName, tt.productName, tt.matchedTitle, tt.original, tt.storeGame)
+			if _, flagged := flaggedEntries(t, userID)[id]; flagged != tt.flagged {
+				t.Errorf("flagged = %v, want %v", flagged, tt.flagged)
+			}
+		})
+	}
+}
+
+func TestIgnoreByUserGameSkipsTheVersionTheStoreNames(t *testing.T) {
+	truncateAllTables(t)
+	userID := seedUser(t)
+	game := seedUserGame(t, userID, 1)
+	named := versionEntry(t, userID, "Borderlands GOTY", "", "", "Borderlands: Game of the Year Edition", 2, "Borderlands")
+	flagged := storeSays(t, userID, "steam", 1, 2, "Borderlands")
+
+	n, err := Ignore(context.Background(), testDB, userID, storeDisagreesWithMatchCheck,
+		Targets{UserGameIDs: []string{game}, ExternalGameIDs: []string{named}})
+	if err != nil || n != 1 {
+		t.Fatalf("ignore: %d, %v; want 1, the flagged entry alone", n, err)
+	}
+	ignored, err := ListIgnored(context.Background(), testDB, userID, storeDisagreesWithMatchCheck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ignored) != 1 || *ignored[0].ExternalGameID != flagged {
+		t.Errorf("ignored = %+v, want the steam entry alone", ignored)
 	}
 }
