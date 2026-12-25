@@ -14,7 +14,8 @@
 // A check must not infer a terminal status from play time: the removed
 // beat-but-not-marked check (hours_played ≥ howlongtobeat_main → completed)
 // misfired on co-op, replayed and idle-inflated games, and its fix took them
-// out of pools (#1145).
+// out of pools (#1145). Every achievement unlocked is a strong enough signal
+// (achievements-complete-not-dominated, #1930).
 package librarysmells
 
 import (
@@ -105,6 +106,7 @@ func Registry() []Check {
 		invalidStorefrontCheck,
 		playedButNotStartedCheck,
 		inProgressUntouchedCheck,
+		achievementsCompleteCheck,
 		unratedAfterBeatingCheck,
 		unfinishedDLCCheck,
 		storeDisagreesWithMatchCheck,

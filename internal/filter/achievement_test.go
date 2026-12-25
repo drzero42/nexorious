@@ -71,7 +71,7 @@ func TestAchievementProgressSQLMatchesTheRule(t *testing.T) {
 		}
 	}
 	fb := NewFilterBuilder()
-	fb.AddJoin(achievementAlias, joinAchievementProgress)
+	fb.AddJoin(achievementAlias, JoinAchievementProgress)
 	var rows []struct {
 		ID       string `bun:"id"`
 		Unlocked *int   `bun:"unlocked"`
