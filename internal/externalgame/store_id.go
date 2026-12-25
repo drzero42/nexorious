@@ -225,6 +225,33 @@ func titleWords(title string) map[string]bool {
 	return words
 }
 
+// NamesVersion reports whether a store's names for a copy, an External game's
+// title and source metadata, say that it is the Version titled version rather
+// than its original (#2149): one name has every word the version's title adds
+// to the original's. "Borderlands GOTY" names "Borderlands: Game of the Year
+// Edition". The word "edition" is not counted: names often leave it out, and
+// it tells no Version from another. A title that adds no other word is never
+// named: nothing in a name could tell it from the original.
+func NamesVersion(title string, sourceMetadata json.RawMessage, version, original string) bool {
+	added := titleWords(version)
+	delete(added, "edition")
+	for w := range titleWords(original) {
+		delete(added, w)
+	}
+	if len(added) == 0 {
+		return false
+	}
+	return slices.ContainsFunc(storeNames(title, sourceMetadata), func(name string) bool {
+		words := titleWords(name)
+		for w := range added {
+			if !words[w] {
+				return false
+			}
+		}
+		return true
+	})
+}
+
 // seasonsOf returns games with each Episode replaced by its parent game,
 // distinct by IGDB id: two Episodes of one season name one game. An Episode
 // without a parent is left out, so a game is never matched to an Episode.

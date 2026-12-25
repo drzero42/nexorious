@@ -51,6 +51,10 @@ func Ignore(ctx context.Context, db bun.IDB, userID string, check Check, t Targe
 		err error
 	)
 	if check.PerStorefrontEntry {
+		named, namedErr := namedVersions(ctx, db, userID)
+		if namedErr != nil {
+			return 0, namedErr
+		}
 		res, err = db.NewRaw(
 			`INSERT INTO smell_ignores (id, user_id, user_game_id, check_id, external_game_id, store_igdb_id)
 			 SELECT gen_random_uuid()::text, ?, d.user_game_id, ?, d.external_game_id, d.store_igdb_id
@@ -60,7 +64,7 @@ func Ignore(ctx context.Context, db bun.IDB, userID string, check Check, t Targe
 			 DO UPDATE SET store_igdb_id = EXCLUDED.store_igdb_id, user_game_id = EXCLUDED.user_game_id,
 			               created_at = now()
 			 WHERE smell_ignores.store_igdb_id IS DISTINCT FROM EXCLUDED.store_igdb_id`,
-			userID, check.ID, userID, idArray(t.ExternalGameIDs), idArray(t.UserGameIDs),
+			userID, check.ID, userID, idArray(named), idArray(t.ExternalGameIDs), idArray(t.UserGameIDs),
 		).Exec(ctx)
 	} else {
 		if len(t.ExternalGameIDs) > 0 {
