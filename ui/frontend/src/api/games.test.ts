@@ -936,6 +936,20 @@ describe('games.ts', () => {
 
       expect(result.platform).toBe('playstation-5');
     });
+
+    it('sends only what changes, so the hours and availability stay as they are', async () => {
+      let body: unknown;
+      server.use(
+        http.put(`${API_URL}/user-games/user-game-123/platforms/ugp-1`, async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json(mockUserGamePlatformApi);
+        }),
+      );
+
+      await updatePlatformAssociation('user-game-123', 'ugp-1', { acquiredDate: '' });
+
+      expect(body).toEqual({ acquired_date: '' });
+    });
   });
 
   describe('removePlatformFromUserGame', () => {

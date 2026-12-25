@@ -20,7 +20,7 @@ import { setGameReturn, setReturnToGame } from '@/lib/game-return';
 import type { UserGame } from '@/types';
 import { userGameIdOf, type CurrentGame } from './current-game';
 import { FoundGameRow } from './found-game-row';
-import type { GameStepName } from './game-step';
+import type { GameStepName } from './step-props';
 import { labelMatches } from './label-matches';
 import { useCommandEntries, type CommandEntry } from './use-command-entries';
 import { useGameEntries, type GameDialog } from './use-game-entries';

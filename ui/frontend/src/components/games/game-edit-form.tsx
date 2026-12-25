@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -21,13 +21,13 @@ import {
   useAllPlatforms,
   useAllTags,
   useCreateTag,
-  useSyncConfig,
+  useHoursSynced,
 } from '@/hooks';
-import { SyncStorefront, SyncFrequency } from '@/types/sync';
 import { useSaveShortcut } from '@/hooks/use-save-shortcut';
 import { commandKey } from '@/lib/command-key';
 import { formatHoursPlayed, toDateInputValue } from '@/lib/game-utils';
 import { storedIgdbPlatformIds } from '@/lib/igdb-platforms';
+import { NOTES_HASH } from '@/lib/notes-hash';
 import { planPlatformChanges, type PlatformDetailState } from './platform-reconcile';
 import { PlatformDetailFields } from './platform-detail-fields';
 import { PlayStatusSelectItems } from '@/components/status-select-items';
@@ -43,6 +43,7 @@ export interface GameEditFormProps {
 export function GameEditForm({ game }: GameEditFormProps) {
   const { t } = useTranslation('games');
   const navigate = useNavigate();
+  const startInNotes = useRouterState({ select: (s) => s.location.hash === NOTES_HASH });
 
   // Form state
   const [playStatus, setPlayStatus] = useState<PlayStatus>(game.play_status);
@@ -89,11 +90,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
   // Data fetching
   const { data: platforms = [], isLoading: platformsLoading } = useAllPlatforms();
   const { data: tags = [], isLoading: tagsLoading } = useAllTags();
-  const { data: steamSyncConfig } = useSyncConfig(SyncStorefront.STEAM);
-
-  // Check if Steam sync is enabled (non-manual frequency when configured)
-  const isSteamSyncEnabled =
-    steamSyncConfig?.connected && steamSyncConfig?.frequency !== SyncFrequency.MANUAL;
+  const isHoursSynced = useHoursSynced();
 
   // Mutations
   const updateGame = useUpdateUserGame();
@@ -366,7 +363,6 @@ export function GameEditForm({ game }: GameEditFormProps) {
               {activeSelections.length > 0 && (
                 <div className="space-y-4 pt-4 border-t">
                   {activeSelections.map((s) => {
-                    const isSteamSynced = isSteamSyncEnabled && s.storefront === 'steam';
                     const platform = platforms.find((pp) => pp.name === s.platform);
                     const storefront = platform?.storefronts?.find(
                       (sf) => sf.name === s.storefront,
@@ -386,7 +382,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
                         key={s.key}
                         label={label}
                         value={detail}
-                        hoursSynced={isSteamSynced}
+                        hoursSynced={isHoursSynced(s.storefront)}
                         onChange={(next) => {
                           setPlatformOwnership((prev) => ({
                             ...prev,
@@ -440,6 +436,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
           <NotesEditor
             value={personalNotes}
             onChange={setPersonalNotes}
+            autoFocus={startInNotes}
             placeholder={t('edit.notesPlaceholder')}
           />
         </CardContent>
