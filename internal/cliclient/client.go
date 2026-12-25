@@ -109,35 +109,55 @@ func httpError(resp *http.Response) error {
 	return &HTTPError{Status: resp.StatusCode}
 }
 
-// Login posts credentials and returns the raw session_id cookie value. The value
-// is read straight off the response (not via a cookie jar) so a Secure-flagged
-// cookie issued over http://localhost is still usable for the follow-up calls.
-func (c *Client) Login(ctx context.Context, username, password string) (string, error) {
-	payload, err := json.Marshal(map[string]string{"username": username, "password": password})
+// Login posts credentials and returns the raw session_id cookie value or, for a
+// user with Two-factor sign-in, no session but the pending login that LoginCode
+// finishes.
+func (c *Client) Login(ctx context.Context, username, password string) (sessionID, pendingToken string, err error) {
+	return c.postLogin(ctx, "/api/auth/login", map[string]string{"username": username, "password": password})
+}
+
+// LoginCode finishes a pending login with an Authenticator code or a Recovery
+// code and returns the raw session_id cookie value.
+func (c *Client) LoginCode(ctx context.Context, pendingToken, code string) (string, error) {
+	sessionID, _, err := c.postLogin(ctx, "/api/auth/login/code", map[string]string{"pending_token": pendingToken, "code": code})
+	return sessionID, err
+}
+
+// postLogin posts one step of a sign-in. The cookie's value is read straight
+// off the response (not via a cookie jar) so a Secure-flagged cookie issued
+// over http://localhost is still usable for the follow-up calls.
+func (c *Client) postLogin(ctx context.Context, path string, body map[string]string) (sessionID, pendingToken string, err error) {
+	payload, err := json.Marshal(body)
 	if err != nil {
-		return "", fmt.Errorf("marshal login: %w", err)
+		return "", "", fmt.Errorf("marshal login: %w", err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/auth/login", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(payload))
 	if err != nil {
-		return "", fmt.Errorf("build login request: %w", err)
+		return "", "", fmt.Errorf("build login request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("login request: %w", err)
+		return "", "", fmt.Errorf("login request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", httpError(resp)
+		return "", "", httpError(resp)
 	}
 	for _, ck := range resp.Cookies() {
 		if ck.Name == sessionCookieName {
-			return ck.Value, nil
+			return ck.Value, "", nil
 		}
 	}
-	return "", fmt.Errorf("login succeeded but no %s cookie was returned", sessionCookieName)
+	var pending struct {
+		PendingToken string `json:"pending_token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&pending); err == nil && pending.PendingToken != "" {
+		return "", pending.PendingToken, nil
+	}
+	return "", "", fmt.Errorf("login succeeded but no %s cookie was returned", sessionCookieName)
 }
 
 type createAPIKeyResp struct {
