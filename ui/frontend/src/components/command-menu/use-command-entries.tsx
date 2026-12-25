@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { FileJson, FileSpreadsheet, Plus, RefreshCw, User } from 'lucide-react';
+import { FileJson, FileSpreadsheet, Keyboard, Plus, RefreshCw, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
+import { OVERLAY_SHORTCUT, pageShortcut } from '@/components/keyboard-shortcuts/shortcuts';
 import { useNavItems } from '@/components/navigation/nav-items';
 import { connectionState } from '@/components/sync/connection/connection-state';
 import { useExportCollection } from '@/hooks/use-import-export';
@@ -20,6 +21,8 @@ export interface CommandEntry {
   id: string;
   label: string;
   icon: ReactNode;
+  /** The keys that do the same, pressed one after the other. */
+  shortcut?: string[];
   /** Unavailable now, as its button on its own page is. */
   disabled?: boolean;
   /**
@@ -36,7 +39,10 @@ export interface CommandEntry {
  * navigation, the profile and each connected storefront's sync page, then the
  * things to do.
  */
-export function useCommandEntries(): { pages: CommandEntry[]; actions: CommandEntry[] } {
+export function useCommandEntries(openShortcuts: () => void): {
+  pages: CommandEntry[];
+  actions: CommandEntry[];
+} {
   const { t } = useTranslation(['shell', 'sync']);
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -95,6 +101,7 @@ export function useCommandEntries(): { pages: CommandEntry[]; actions: CommandEn
       id: `page:${item.href}`,
       label: item.label,
       icon: item.icon,
+      shortcut: pageShortcut(item.href),
       run: () => {
         if (item.fullPage) window.open(item.href, helpLinkProps.target, helpLinkProps.rel);
         else void navigate({ to: item.href });
@@ -119,6 +126,7 @@ export function useCommandEntries(): { pages: CommandEntry[]; actions: CommandEn
       id: 'do:add',
       label: addGame?.label ?? t('nav.addGame'),
       icon: <Plus />,
+      shortcut: pageShortcut('/games/add'),
       run: () => void navigate({ to: '/games/add' }),
     },
     ...connected.map((config, i) => ({
@@ -135,6 +143,13 @@ export function useCommandEntries(): { pages: CommandEntry[]; actions: CommandEn
       disabled: importOrExportRuns,
       run: () => void startExport(format),
     })),
+    {
+      id: 'do:shortcuts',
+      label: t('shortcuts.title'),
+      icon: <Keyboard />,
+      shortcut: [OVERLAY_SHORTCUT],
+      run: openShortcuts,
+    },
   ];
 
   return { pages, actions };

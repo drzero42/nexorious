@@ -87,6 +87,22 @@
       "stepFailed": "Loading failed. Go back and try again."
     }
   },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "on": "They don't work while you type or while a dialog is open. Turn them off in your <profile>profile</profile>.",
+    "off": "Turned off, except {{keys}} and Enter. Turn them on in your <profile>profile</profile>.",
+    "then": "then",
+    "lists": "In the library, the wishlist and a pool",
+    "next": "Next game",
+    "previous": "Previous game",
+    "move": "Move by row and column",
+    "open": "Open the focused game",
+    "dropFocus": "Drop the focus",
+    "currentGame": "With the open or focused game",
+    "love": "Love or unlove",
+    "general": "Anywhere",
+    "search": "Go to the page's search box"
+  },
   "supportLinks": {
     "helpAndFeedback": "Help & feedback",
     "reportProblem": "Report a problem",

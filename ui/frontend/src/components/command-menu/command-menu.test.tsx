@@ -294,6 +294,7 @@ describe('the empty Command menu', () => {
       'Sync Steam',
       'Export as JSON',
       'Export as CSV',
+      'Keyboard shortcuts',
     ]);
   });
 

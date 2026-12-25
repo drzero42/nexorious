@@ -26,4 +26,6 @@ export interface Settings {
   language: string;
   /** As saved; `dashboardSections` gives the sections to show. */
   dashboardSections: DashboardSectionState[];
+  /** Whether the keyboard shortcuts work, the Command menu's aside. */
+  keyboardShortcuts: boolean;
 }

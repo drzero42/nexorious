@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useSettings, useThemePreference, useUpdateSettings } from '@/hooks';
 import { LANGUAGES } from '@/i18n/languages';
 import { resolveSavedLanguage } from '@/i18n/resolve';
@@ -109,6 +110,18 @@ export function PreferencesSection() {
               ))}
             </SelectContent>
           </Select>
+        </div>
+        <div>
+          <Label htmlFor="keyboardShortcuts">{t('preferences.keyboardShortcuts.label')}</Label>
+          <p id="keyboardShortcutsHelp" className="mb-2 text-sm text-muted-foreground">
+            {t('preferences.keyboardShortcuts.help')}
+          </p>
+          <Switch
+            id="keyboardShortcuts"
+            aria-describedby="keyboardShortcutsHelp"
+            checked={settings?.keyboardShortcuts ?? true}
+            onCheckedChange={(keyboardShortcuts) => updateSettings.mutate({ keyboardShortcuts })}
+          />
         </div>
       </CardContent>
     </Card>

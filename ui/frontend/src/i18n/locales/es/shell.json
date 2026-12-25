@@ -88,6 +88,22 @@
       "stepFailed": "No se pudo cargar. Vuelve atrás e inténtalo de nuevo."
     }
   },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "on": "No funcionan mientras escribes ni con un cuadro de diálogo abierto. Desactívalos en tu <profile>perfil</profile>.",
+    "off": "Desactivados, excepto {{keys}} e Intro. Actívalos en tu <profile>perfil</profile>.",
+    "then": "y luego",
+    "lists": "En la biblioteca, la lista de deseos y un grupo",
+    "next": "Juego siguiente",
+    "previous": "Juego anterior",
+    "move": "Moverse por filas y columnas",
+    "open": "Abrir el juego enfocado",
+    "dropFocus": "Quitar el foco",
+    "currentGame": "Con el juego abierto o enfocado",
+    "love": "Marcar como favorito o quitar de favoritos",
+    "general": "En cualquier lugar",
+    "search": "Ir al cuadro de búsqueda de la página"
+  },
   "supportLinks": {
     "helpAndFeedback": "Ayuda y comentarios",
     "reportProblem": "Informar de un problema",

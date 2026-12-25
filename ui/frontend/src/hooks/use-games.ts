@@ -1,4 +1,12 @@
-import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  MutationObserver,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import * as gamesApi from '@/api/games';
 import type {
   GetUserGamesParams,
@@ -203,11 +211,9 @@ export const changeUserGameKey = (id: string) => ['changeUserGame', id] as const
  * Changes a game from the Command menu. All its changes to a game run one after
  * another, so a late answer never puts older data in the cache.
  */
-export function useChangeUserGame(id: string) {
-  const queryClient = useQueryClient();
+function changeUserGameOptions(queryClient: QueryClient, id: string) {
   const mutationKey = changeUserGameKey(id);
-
-  return useMutation<UserGame, Error, UserGameUpdateData>({
+  return mutationOptions<UserGame, Error, UserGameUpdateData>({
     mutationKey,
     scope: { id: mutationKey.join(':') },
     mutationFn: (data) => gamesApi.updateUserGame(id, data),
@@ -215,6 +221,24 @@ export function useChangeUserGame(id: string) {
       markLibraryChanged(queryClient);
       queryClient.setQueryData(gameKeys.detail(id), updatedGame);
     },
+  });
+}
+
+export function useChangeUserGame(id: string) {
+  return useMutation(changeUserGameOptions(useQueryClient(), id));
+}
+
+/** Loves a game, or unloves it, as `useChangeUserGame` does: for one known only by now. */
+export function toggleLoved(queryClient: QueryClient, game: UserGame): Promise<UserGame> {
+  // What the changes still being saved make it.
+  const pending = queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: changeUserGameKey(game.id), status: 'pending' })
+    .map((m) => (m.state.variables as UserGameUpdateData | undefined)?.isLoved)
+    .filter((isLoved) => isLoved !== undefined)
+    .at(-1);
+  return new MutationObserver(queryClient, changeUserGameOptions(queryClient, game.id)).mutate({
+    isLoved: !(pending ?? game.is_loved),
   });
 }
 

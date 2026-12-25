@@ -1,5 +1,6 @@
 import type { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { focusGameInList } from './game-list-focus';
 
 /**
  * Labeled referrer for game detail/edit "Back" navigation.
@@ -138,7 +139,8 @@ export function getGameReturn(currentGameId?: string): GameReturn {
 /**
  * Navigate to the stored referrer (or the games list when none is set), from
  * the page of currentGameId when on a game's page. Returning to a game stores
- * that game's own referrer, so its back button works in turn.
+ * that game's own referrer, so its back button works in turn; returning to a
+ * list gives the focus to the game left.
  */
 export function navigateToGameReturn(
   navigate: ReturnType<typeof useNavigate>,
@@ -148,6 +150,8 @@ export function navigateToGameReturn(
   if (target.label === 'game') {
     if (target.previous) setGameReturn(target.previous);
     else clearGameReturn();
+  } else if (currentGameId) {
+    focusGameInList(currentGameId);
   }
   const { to, params, search } = target;
   const arg: Record<string, unknown> = { to };

@@ -260,6 +260,7 @@ export function GameFilters({
         <div className="basis-full sm:min-w-48 sm:flex-1 sm:basis-auto">
           <Input
             type="search"
+            data-page-search
             clearable
             placeholder={t('filters.searchPlaceholder')}
             value={filters.search}

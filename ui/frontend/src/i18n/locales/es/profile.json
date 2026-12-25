@@ -19,6 +19,10 @@
     "theme": {
       "label": "Tema",
       "help": "Sistema usa el ajuste claro/oscuro de tu sistema operativo."
+    },
+    "keyboardShortcuts": {
+      "label": "Atajos de teclado",
+      "help": "Teclas sueltas para ir a páginas, moverte por las listas y actuar sobre un juego. Pulsa ? para verlas todas. El atajo del menú de comandos funciona siempre."
     }
   },
   "dealRegions": {

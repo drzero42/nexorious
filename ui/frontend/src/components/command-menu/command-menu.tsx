@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ListChecks, Plus } from 'lucide-react';
 import type { FoundGame, FoundPool } from '@/api/search';
+import { ShortcutKeys } from '@/components/keyboard-shortcuts/shortcut-keys';
+import { useShortcutsEnabled } from '@/components/keyboard-shortcuts/use-shortcuts';
 import {
   Command,
   CommandGroup,
@@ -37,6 +39,8 @@ interface CommandMenuProps {
   onPick: (returnFocus: boolean) => void;
   onStep: (step: GameStepName) => void;
   onDialog: (dialog: GameDialog) => void;
+  /** Opens the overlay that lists the keyboard shortcuts. */
+  onShortcuts: () => void;
 }
 
 /** The Command menu's search box and list. Mounted anew each time it is shown. */
@@ -47,12 +51,14 @@ export function CommandMenu({
   onPick,
   onStep,
   onDialog,
+  onShortcuts,
 }: CommandMenuProps) {
   const { t } = useTranslation('shell');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { pages, actions } = useCommandEntries();
+  const { pages, actions } = useCommandEntries(onShortcuts);
+  const shortcutsEnabled = useShortcutsEnabled();
   const { title: gameTitle, entries: gameEntries } = useGameEntries(current, onStep, onDialog);
 
   const [input, setInput] = useState('');
@@ -105,6 +111,11 @@ export function CommandMenu({
           <CommandItem key={e.id} value={e.id} disabled={e.disabled} onSelect={pick(e.run, e.then)}>
             {e.icon}
             {e.label}
+            {shortcutsEnabled && e.shortcut && (
+              <span aria-hidden="true" className="ml-auto">
+                <ShortcutKeys keys={e.shortcut} />
+              </span>
+            )}
           </CommandItem>
         ))}
       </CommandGroup>
