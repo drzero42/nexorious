@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.2.0...browser-helper-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* hand over the Steam store sign-in with the Browser helper ([#2145](https://github.com/drzero42/nexorious/issues/2145)) ([9ee4a7f](https://github.com/drzero42/nexorious/commit/9ee4a7f23189e82a6a9e79011aa29abb3d1445d5))
+
 ## [0.2.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.1.0...browser-helper-v0.2.0) (2026-12-19)
 
 ### Summary
