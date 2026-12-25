@@ -426,6 +426,30 @@ describe('the pools on the Planning page', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('are reordered from the handle, which keeps the keys until the pool is dropped', async () => {
+    layOut(1, [['p1', 'p2']]);
+    await open('/pools');
+    let order: unknown;
+    server.use(
+      http.post(`${API}/pools/reorder`, async ({ request }) => {
+        order = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await pool('Weekend');
+    const handle = screen.getAllByRole('button', { name: 'Drag to reorder' })[0];
+    handle.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(handle).toHaveAttribute('aria-pressed', 'true'));
+    await settle();
+    await user.keyboard('j{ArrowDown}');
+    await settle();
+    expect(handle).toHaveFocus();
+    expect(order).toBeUndefined();
+    await user.keyboard(' ');
+    await waitFor(() => expect(order).toEqual({ ids: ['p2', 'p1'] }));
+  });
+
   it('are no current game: its keys do nothing', async () => {
     const { path, state } = await open('/pools');
     await pool('Weekend');
