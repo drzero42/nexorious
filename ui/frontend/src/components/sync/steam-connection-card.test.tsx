@@ -9,10 +9,17 @@ import { toast } from 'sonner';
 
 // Mock hooks
 const mockVerifyMutateAsync = vi.fn();
+const mockAddStoreSignIn = vi.fn();
+const mockRemoveStoreSignIn = vi.fn();
 
 vi.mock('@/hooks', () => ({
   useConnectSteam: vi.fn(() => ({
     mutateAsync: mockVerifyMutateAsync,
+    isPending: false,
+  })),
+  useAddSteamStoreSignIn: vi.fn(() => ({ mutateAsync: mockAddStoreSignIn, isPending: false })),
+  useRemoveSteamStoreSignIn: vi.fn(() => ({
+    mutateAsync: mockRemoveStoreSignIn,
     isPending: false,
   })),
   useDisconnect: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
@@ -290,11 +297,106 @@ describe('SteamConnectionCard', () => {
   });
 });
 
+describe('SteamConnectionCard store sign-in', () => {
+  const connected = { ...cardProps({ connected: true, account: 'Ana' }) };
+  const field = () => screen.getByLabelText('Store sign-in');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAddStoreSignIn.mockResolvedValue(undefined);
+    mockRemoveStoreSignIn.mockResolvedValue(undefined);
+  });
+
+  it('is offered only once Steam is connected', () => {
+    render(<SteamConnectionCard {...cardProps()} />);
+    expect(screen.queryByLabelText('Store sign-in')).not.toBeInTheDocument();
+  });
+
+  it('warns what the sign-in gives access to, and adds the one pasted', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<SteamConnectionCard {...connected} />);
+
+    expect(screen.getByText(/close to full access to your Steam account/)).toBeInTheDocument();
+    await user.type(field(), '  steamRefresh_steam=abc  ');
+    await user.click(screen.getByRole('button', { name: 'Add store sign-in' }));
+
+    await waitFor(() => expect(mockAddStoreSignIn).toHaveBeenCalledWith('steamRefresh_steam=abc'));
+    expect(toast.success).toHaveBeenCalledWith(
+      'Store sign-in added. The next sync brings in your DLC.',
+    );
+  });
+
+  it('shows a refusal on the field', async () => {
+    const user = userEvent.setup({ delay: null });
+    mockAddStoreSignIn.mockRejectedValue(
+      new ApiErrorException('server text', 400, undefined, 'steam_store_sign_in_other_account'),
+    );
+    render(<SteamConnectionCard {...connected} />);
+
+    await user.type(field(), 'abc');
+    await user.click(screen.getByRole('button', { name: 'Add store sign-in' }));
+
+    expect(
+      await screen.findByText(/belongs to another Steam account than the one connected/),
+    ).toBeInTheDocument();
+  });
+
+  it('replaces a stored one', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<SteamConnectionCard {...connected} storeSignIn="stored" />);
+
+    expect(screen.queryByLabelText('Store sign-in')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Replace' }));
+    await user.type(field(), 'new');
+    await user.click(screen.getByRole('button', { name: 'Replace store sign-in' }));
+
+    await waitFor(() => expect(mockAddStoreSignIn).toHaveBeenCalledWith('new'));
+    await waitFor(() => expect(screen.queryByLabelText('Store sign-in')).not.toBeInTheDocument());
+  });
+
+  it('removes a stored one after asking', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<SteamConnectionCard {...connected} storeSignIn="stored" />);
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(mockRemoveStoreSignIn).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Remove store sign-in' }));
+
+    await waitFor(() => expect(mockRemoveStoreSignIn).toHaveBeenCalled());
+  });
+
+  it('asks for the store sign-in again, not the key, when Steam refused it', () => {
+    render(
+      <SteamConnectionCard
+        {...cardProps({ connected: true, credentialsError: true, account: 'Ana' })}
+        storeSignIn="refused"
+      />,
+    );
+
+    expect(screen.getByText('Steam no longer accepts your store sign-in')).toBeInTheDocument();
+    expect(field()).toBeInTheDocument();
+    expect(screen.getByText('Connected as Ana')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Steam Web API Key')).not.toBeInTheDocument();
+  });
+
+  it('asks for the key when the key was refused', () => {
+    render(
+      <SteamConnectionCard
+        {...cardProps({ connected: true, credentialsError: true, account: 'Ana' })}
+        storeSignIn="stored"
+      />,
+    );
+
+    expect(screen.getByLabelText('Steam Web API Key')).toBeInTheDocument();
+    expect(screen.queryByText(/no longer accepts your store sign-in/)).not.toBeInTheDocument();
+  });
+});
+
 describe('SteamConnectionCard with the Browser helper', () => {
   let helper: ReturnType<typeof fakeBrowserHelper>;
   afterEach(() => helper.restore());
 
-  it('never offers a Handoff, even when the helper supports Steam', async () => {
+  it('offers no Handoff for the Web API key, even when the helper supports Steam', async () => {
     helper = fakeBrowserHelper({ storefronts: ['steam'] });
     render(<SteamConnectionCard {...cardProps()} />);
 
@@ -302,5 +404,17 @@ describe('SteamConnectionCard with the Browser helper', () => {
     expect(
       screen.queryByRole('button', { name: 'Get sign-in from this browser' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('adds the store sign-in the helper hands over', async () => {
+    mockAddStoreSignIn.mockResolvedValue(undefined);
+    const user = userEvent.setup({ delay: null });
+    helper = fakeBrowserHelper({ storefronts: ['steam'] });
+    render(<SteamConnectionCard {...cardProps({ connected: true, account: 'Ana' })} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Get sign-in from this browser' }));
+    helper.value('handed-over');
+
+    await waitFor(() => expect(mockAddStoreSignIn).toHaveBeenCalledWith('handed-over'));
   });
 });

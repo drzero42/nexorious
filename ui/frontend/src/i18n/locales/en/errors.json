@@ -45,6 +45,8 @@
   "humble_unreachable": "Humble Bundle could not be reached. Try again later.",
   "invalid_steam_id": "Steam profile not found. Please check the profile address.",
   "invalid_steam_api_key": "Steam did not accept that API key. Please check and try again.",
+  "invalid_steam_store_sign_in": "Steam did not accept that store sign-in. Sign in to Steam again with \"Remember me\" ticked and copy a new one.",
+  "steam_store_sign_in_other_account": "That store sign-in belongs to another Steam account than the one connected.",
   "steam_private_profile": "Your Steam profile or game details are set to private. Please make them public and try again.",
   "steam_rate_limited": "Steam API rate limit reached. Please try again in a few minutes.",
   "steam_unreachable": "Could not connect to Steam. Please try again.",

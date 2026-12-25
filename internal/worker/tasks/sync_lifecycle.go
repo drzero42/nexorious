@@ -203,11 +203,7 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 			return err
 		}
 		if subscribed {
-			return emitAll(ctx, db, notify.EmitParams{
-				Type: notify.TypeSyncAuthExpired, Scope: notify.ScopeUser, ActorUserID: job.UserID,
-				Payload:  notify.SyncAuthExpiredPayload{Storefront: job.Source},
-				DedupKey: job.ID + ":" + notify.TypeSyncAuthExpired,
-			})
+			return emitAll(ctx, db, authExpiredEvent(job.UserID, job.Source, job.ID))
 		}
 		// Not subscribed to the actionable event: sync.failed, so nobody is
 		// left silent.
@@ -222,6 +218,16 @@ func syncFailedEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		return nil
 	}
 	return emitAll(ctx, db, syncFailedEvent(job, jobFailure(job)))
+}
+
+// authExpiredEvent tells the user the storefront refused a sign-in and it must
+// be entered again.
+func authExpiredEvent(userID, storefront, jobID string) notify.EmitParams {
+	return notify.EmitParams{
+		Type: notify.TypeSyncAuthExpired, Scope: notify.ScopeUser, ActorUserID: userID,
+		Payload:  notify.SyncAuthExpiredPayload{Storefront: storefront},
+		DedupKey: jobID + ":" + notify.TypeSyncAuthExpired,
+	}
 }
 
 func syncFailedEvent(job *models.Job, f storedFailure) notify.EmitParams {

@@ -54,6 +54,8 @@ export {
   useTriggerSync,
   useConnection,
   useConnectSteam,
+  useAddSteamStoreSignIn,
+  useRemoveSteamStoreSignIn,
   useConnectPlaystationStore,
   useConnectEpicGamesStore,
   useConnectGOG,

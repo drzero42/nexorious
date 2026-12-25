@@ -22,12 +22,19 @@ type Adapter struct {
 	client  *Client
 	apiKey  string
 	steamID string
+	// refreshToken is the store sign-in; empty when the user added none.
+	refreshToken string
+	// library is the owned games of the last GetLibrary, by app ID; nil
+	// before one completed.
+	library map[int]string
 }
 
 // Adapter returns a storefrontadapter.Adapter for the Steam library of
-// steamID, read with apiKey through c and its rate limit.
-func (c *Client) Adapter(apiKey, steamID string) storefrontadapter.Adapter {
-	return &Adapter{client: c, apiKey: apiKey, steamID: steamID}
+// steamID, read with apiKey through c and its rate limit. refreshToken is the
+// optional store sign-in its Owned extras are read with (ParseStoreSignIn);
+// with an empty one it lists none.
+func (c *Client) Adapter(apiKey, steamID, refreshToken string) storefrontadapter.Adapter {
+	return &Adapter{client: c, apiKey: apiKey, steamID: steamID, refreshToken: refreshToken}
 }
 
 // GetLibrary fetches the user's Steam library and streams results in batches of batchSize.
@@ -116,6 +123,10 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 		}
 	}
 
+	a.library = make(map[int]string, len(owned))
+	for _, og := range owned {
+		a.library[og.AppID] = og.Title
+	}
 	slog.DebugContext(ctx, "steam: library fetch complete",
 		"total_owned", len(owned),
 		"processed", processedCount,

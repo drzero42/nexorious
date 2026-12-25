@@ -122,6 +122,10 @@ type connectionResponse struct {
 	Account string `json:"account"`
 	// Disabled: this server cannot sign in to or sync the storefront.
 	Disabled bool `json:"disabled"`
+	// StoreSignIn is Steam's optional store sign-in: "stored", or "refused"
+	// when CredentialsError is about it and not the Web API key. Absent when
+	// none is stored, and for every other storefront.
+	StoreSignIn storefront.StoreSignIn `json:"store_sign_in,omitempty"`
 }
 
 // connectedResponse is the answer to a successful connect.
@@ -170,6 +174,8 @@ func (h *SyncHandler) RegisterRoutes(g *echo.Group) {
 	g.PUT("/steam/connection", h.HandleSteamConnect)
 	g.GET("/steam/connection", h.getConnection("steam"))
 	g.DELETE("/steam/connection", h.disconnect("steam"))
+	g.PUT("/steam/connection/store-sign-in", h.HandleSteamStoreSignInAdd)
+	g.DELETE("/steam/connection/store-sign-in", h.HandleSteamStoreSignInRemove)
 	g.PUT("/playstation-store/connection", h.HandlePlaystationStoreConnect)
 	g.GET("/playstation-store/connection", h.getConnection("playstation-store"))
 	g.DELETE("/playstation-store/connection", h.disconnect("playstation-store"))
@@ -262,6 +268,7 @@ func (h *SyncHandler) getConnection(sf string) echo.HandlerFunc {
 			CredentialsError: st.CredentialsError,
 			Account:          st.Account,
 			Disabled:         st.Disabled,
+			StoreSignIn:      st.StoreSignIn,
 		})
 	}
 }
@@ -514,6 +521,49 @@ func (h *SyncHandler) HandleSteamConnect(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist Steam connection")
 	}
 	return c.JSON(http.StatusOK, connectedResponse(name))
+}
+
+// HandleSteamStoreSignInAdd is PUT /sync/steam/connection/store-sign-in: it
+// verifies the store sign-in with Steam and adds it to the connected Steam,
+// replacing the one stored, and answers 204.
+func (h *SyncHandler) HandleSteamStoreSignInAdd(c *echo.Context) error {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidBody)
+	}
+	ctx := c.Request().Context()
+	err := h.connections.AddSteamStoreSignIn(ctx, auth.UserIDFromContext(c), req.RefreshToken)
+	switch {
+	case errors.Is(err, storefront.ErrNotConnected):
+		return apierror.New(apierror.StorefrontNotConnected)
+	case errors.Is(err, storefront.ErrInvalidSteamStoreSignIn):
+		return apierror.New(apierror.InvalidSteamStoreSignIn)
+	case errors.Is(err, storefront.ErrSteamStoreSignInOtherAccount):
+		return apierror.New(apierror.SteamStoreSignInOtherAccount)
+	case errors.Is(err, storefront.ErrSteamRateLimited):
+		return apierror.New(apierror.SteamRateLimited)
+	case errors.Is(err, storefront.ErrSteamUnavailable):
+		slog.WarnContext(ctx, "steam: verify store sign-in failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryExternalAPI))
+		return apierror.New(apierror.SteamUnreachable)
+	case err != nil:
+		slog.ErrorContext(ctx, "sync: persist steam store sign-in failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to persist the Steam store sign-in")
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+// HandleSteamStoreSignInRemove is DELETE /sync/steam/connection/store-sign-in:
+// it forgets the store sign-in, keeps the rest of the Connection, and answers
+// 204, also when there was none.
+func (h *SyncHandler) HandleSteamStoreSignInRemove(c *echo.Context) error {
+	ctx := c.Request().Context()
+	if err := h.connections.RemoveSteamStoreSignIn(context.WithoutCancel(ctx), auth.UserIDFromContext(c)); err != nil {
+		slog.ErrorContext(ctx, "sync: remove steam store sign-in failed", logging.KeyErr, err, logging.KeySource, "steam", logging.Cat(logging.CategoryDB))
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to remove the Steam store sign-in")
+	}
+	return c.NoContent(http.StatusNoContent)
 }
 
 func (h *SyncHandler) HandlePlaystationStoreConnect(c *echo.Context) error {

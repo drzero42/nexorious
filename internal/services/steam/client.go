@@ -33,6 +33,7 @@ type Client struct {
 	achievementsLimiter ratelimit.Limiter
 	ownedGamesBase      string
 	appDetailsBase      string
+	loginBase           string
 	retryWait           time.Duration // how long an Adapter waits after a 429
 }
 
@@ -46,9 +47,10 @@ type Options struct {
 	Limiter, AchievementsLimiter ratelimit.Limiter
 	// HTTPClient sends the requests. Nil: one on the instrumented transport.
 	HTTPClient *http.Client
-	// WebAPIBase replaces https://api.steampowered.com and StoreBase
-	// https://store.steampowered.com.
-	WebAPIBase, StoreBase string
+	// WebAPIBase replaces https://api.steampowered.com, StoreBase
+	// https://store.steampowered.com and LoginBase
+	// https://login.steampowered.com.
+	WebAPIBase, StoreBase, LoginBase string
 	// RateLimitRetryWait is how long the client's Adapters wait before
 	// retrying a game Steam answered 429 for. Zero: 10 seconds.
 	RateLimitRetryWait time.Duration
@@ -62,6 +64,7 @@ func NewClient(opts Options) *Client {
 		achievementsLimiter: opts.AchievementsLimiter,
 		ownedGamesBase:      cmp.Or(opts.WebAPIBase, "https://api.steampowered.com"),
 		appDetailsBase:      cmp.Or(opts.StoreBase, "https://store.steampowered.com"),
+		loginBase:           cmp.Or(opts.LoginBase, "https://login.steampowered.com"),
 		retryWait:           cmp.Or(opts.RateLimitRetryWait, defaultRateLimitRetryWait),
 	}
 	if c.http == nil {

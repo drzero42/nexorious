@@ -184,7 +184,11 @@ func steamAdapter(s *signIn) (storefrontadapter.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.clients.Steam.Adapter(creds.WebAPIKey, creds.SteamID), nil
+	return &steamLibrary{
+		inner: s.clients.Steam.Adapter(creds.WebAPIKey, creds.SteamID, creds.StoreRefreshToken),
+		creds: creds,
+		save:  s.save,
+	}, nil
 }
 
 func playStationStoreAdapter(s *signIn) (storefrontadapter.Adapter, error) {

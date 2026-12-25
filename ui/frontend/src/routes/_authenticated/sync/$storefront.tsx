@@ -471,7 +471,9 @@ function SyncDetailPage() {
       {/* Connection cards: open while the store needs attention, or as the user chose by hand */}
       <Collapsible open={connectionSectionOpen} onOpenChange={setChosenConnectionOpen}>
         <CollapsibleContent className="space-y-4">
-          {storefront === SyncStorefront.STEAM && <SteamConnectionCard {...cardProps} />}
+          {storefront === SyncStorefront.STEAM && (
+            <SteamConnectionCard {...cardProps} storeSignIn={connection?.storeSignIn} />
+          )}
           {storefront === SyncStorefront.EPIC_GAMES_STORE && (
             <EpicGamesStoreConnectionCard {...cardProps} />
           )}
