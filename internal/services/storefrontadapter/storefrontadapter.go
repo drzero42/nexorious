@@ -99,6 +99,18 @@ type ExtraLister interface {
 // expired, or cannot be decrypted. DispatchSyncWorker marks the job failed on this error.
 var ErrCredentials = errors.New("credentials error")
 
+// ErrExtrasCredentials is wrapped by GetOwnedExtras when the storefront reads
+// the Owned extras with a sign-in of their own (Steam's store sign-in) and
+// refused it. The games are read with another sign-in, so the sync of them
+// goes on; the user is asked for the refused one again.
+var ErrExtrasCredentials = errors.New("the sign-in for the owned extras was refused")
+
+// ErrOtherSignIn is wrapped, beside ErrCredentials or ErrExtrasCredentials, by
+// the adapter of a storefront with two sign-ins when the refused one is not the
+// one its last credentials error was about: the user is told of it, though the
+// store is flagged already.
+var ErrOtherSignIn = errors.New("not the sign-in refused before")
+
 // ErrSiteChanged is wrapped by an adapter that reads a storefront's website
 // rather than an API, when the site answers in a shape the adapter does not
 // know: the storefront changed its site, and a sync cannot work until the

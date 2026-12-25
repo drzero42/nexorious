@@ -22,6 +22,7 @@ import (
 	"github.com/drzero42/nexorious/internal/jobfailure"
 	"github.com/drzero42/nexorious/internal/joblifecycle"
 	"github.com/drzero42/nexorious/internal/logging"
+	"github.com/drzero42/nexorious/internal/notify"
 	igdbsvc "github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/matching"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
@@ -338,7 +339,7 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 	// The Owned extras come after the games: the stored list is what the DLC
 	// checks read, and an imported DLC still owned is no game of the fetch, so
 	// it counts as fetched for the sweep.
-	extraChecks, extrasKnown := w.ownedExtras(ctx, p, adapter, fetchedIDs)
+	extraChecks, extrasKnown, refused := w.ownedExtras(ctx, p, adapter, fetchedIDs)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -363,10 +364,18 @@ func (w *DispatchSyncWorker) Work(ctx context.Context, rj *river.Job[DispatchSyn
 		Insert: append([]river.JobArgs{StoreLinkRefreshDispatchArgs{UserID: p.UserID, Storefront: p.Storefront}}, extraChecks...),
 		Own: func(ctx context.Context, tx bun.Tx) error {
 			endedOutage, err := storefront.RecordFetch(ctx, tx, p.UserID, p.Storefront, p.JobID, time.Now().UTC())
-			if err != nil || !endedOutage {
+			if err != nil {
 				return err
 			}
-			return emitSyncRecovered(ctx, tx, p)
+			if endedOutage {
+				if err := emitSyncRecovered(ctx, tx, p); err != nil {
+					return err
+				}
+			}
+			if refused == nil {
+				return nil
+			}
+			return recordRefusedExtras(ctx, tx, p, cfg.CredentialsError, refused)
 		},
 	}))
 }
@@ -417,13 +426,21 @@ func (w *DispatchSyncWorker) lookUpStoreIDs(ctx context.Context, p DispatchSyncA
 // usual. It adds the ids of the Owned extras to fetchedIDs, so the sweep keeps
 // an imported DLC that is still owned, and returns a DLC check of each parent
 // game to queue with the dispatch. known is false when it could not tell which
-// extras are owned; the sweep must not run then.
-func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs, adapter StorefrontAdapter, fetchedIDs map[string]struct{}) (checks []river.JobArgs, known bool) {
+// extras are owned; the sweep must not run then. refused is the error of a
+// storefront that refused the sign-in only the extras are read with.
+func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs, adapter StorefrontAdapter, fetchedIDs map[string]struct{}) (checks []river.JobArgs, known bool, refused error) {
 	lister, ok := adapter.(storefrontadapter.ExtraLister)
 	if !ok {
-		return nil, true
+		return nil, true, nil
 	}
 	extras, err := lister.GetOwnedExtras(ctx)
+	if errors.Is(err, storefrontadapter.ErrExtrasCredentials) {
+		refused = err
+	}
+	category := logging.CategoryExternalAPI
+	if refused != nil {
+		category = logging.CategoryAuth
+	}
 	if err == nil {
 		err = dlcimport.Store(ctx, w.DB, p.UserID, p.Storefront, extras)
 	}
@@ -434,14 +451,14 @@ func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs
 		}
 	} else {
 		if ctx.Err() != nil {
-			return nil, false
+			return nil, false, nil
 		}
 		slog.WarnContext(ctx, "dispatch_sync: owned extras not read; keeping the stored ones",
-			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(category))
 		if ids, err = dlcimport.StoredIDs(ctx, w.DB, p.UserID, p.Storefront); err != nil {
 			slog.WarnContext(ctx, "dispatch_sync: stored owned extras not read; skipping the sweep",
 				logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-			return nil, false
+			return nil, false, refused
 		}
 	}
 	for _, id := range ids {
@@ -451,13 +468,27 @@ func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs
 	if err != nil {
 		slog.WarnContext(ctx, "dispatch_sync: owned extra parents not read; no DLC checks queued",
 			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
-		return nil, true
+		return nil, true, refused
 	}
 	checks = make([]river.JobArgs, len(parents))
 	for i, c := range parents {
 		checks[i] = c
 	}
-	return checks, true
+	return checks, true, refused
+}
+
+// recordRefusedExtras flags the store's sign-in as a credentials failure does
+// (failCredentials) for a sync whose games were read: only the Owned extras'
+// own sign-in was refused, so the sync does not fail.
+func recordRefusedExtras(ctx context.Context, tx bun.Tx, p DispatchSyncArgs, priorErr bool, cause error) error {
+	tell, err := flagCredentials(ctx, tx, p, priorErr, cause)
+	if err != nil || !tell {
+		return err
+	}
+	if err := notify.EmitTx(ctx, tx, authExpiredEvent(p.UserID, p.Storefront, p.JobID)); err != nil {
+		return fmt.Errorf("emit %s: %w", notify.TypeSyncAuthExpired, err)
+	}
+	return nil
 }
 
 // sweep runs after a full, uninterrupted fetch: it removes platform rows no
@@ -545,18 +576,29 @@ func fetchFailure(storefront string, err error) jobfailure.Reason {
 // failCredentials fails the sync for a credentials failure. The
 // credentials flag is set in Fail's transaction, so a refused Fail
 // leaves it alone. A failure bound to one stored sign-in (#1347) sets it only
-// while that sign-in is still stored; the effect notifies only when this
-// failure set the flag on a store that was healthy (priorErr false).
+// while that sign-in is still stored; the effect notifies when flagCredentials
+// says to.
 func (w *DispatchSyncWorker) failCredentials(ctx context.Context, rj *river.Job[DispatchSyncArgs], priorErr bool, cause error) error {
-	var bound *CredentialsErrorFor
-	errors.As(cause, &bound)
 	return w.fail(ctx, rj, jobfailure.StorefrontCredentialsRejected, func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-		flagged, err := storefront.RecordCredentialsFailure(ctx, tx, rj.Args.UserID, rj.Args.Storefront, bound)
+		tell, err := flagCredentials(ctx, tx, rj.Args, priorErr, cause)
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(syncFailure{Credentials: true, Notify: flagged && !priorErr})
+		return json.Marshal(syncFailure{Credentials: true, Notify: tell})
 	})
+}
+
+// flagCredentials sets the store's credentials flag for cause and reports
+// whether to tell the user: it did set it, and the store was healthy (priorErr
+// false) or flagged for another of its sign-ins (ErrOtherSignIn).
+func flagCredentials(ctx context.Context, tx bun.Tx, p DispatchSyncArgs, priorErr bool, cause error) (tell bool, err error) {
+	var bound *CredentialsErrorFor
+	errors.As(cause, &bound)
+	flagged, err := storefront.RecordCredentialsFailure(ctx, tx, p.UserID, p.Storefront, bound)
+	if err != nil {
+		return false, err
+	}
+	return flagged && (!priorErr || errors.Is(cause, storefrontadapter.ErrOtherSignIn)), nil
 }
 
 // ── IGDBMatchWorker — Stage 2 ─────────────────────────────────────────────────

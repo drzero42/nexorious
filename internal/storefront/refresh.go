@@ -108,12 +108,18 @@ func (a credentialsBoundAdapter) GetLibrary(ctx context.Context, batchSize int, 
 }
 
 // credentialsBoundExtraLister is the bound adapter of a storefront that lists
-// Owned extras: it keeps GetOwnedExtras, which the sync looks for.
+// Owned extras: it keeps GetOwnedExtras, which the sync looks for, and binds
+// the refusal of a sign-in only the extras are read with as GetLibrary's.
 type credentialsBoundExtraLister struct {
 	credentialsBoundAdapter
 	lister storefrontadapter.ExtraLister
 }
 
 func (a credentialsBoundExtraLister) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.OwnedExtra, error) {
-	return a.lister.GetOwnedExtras(ctx)
+	extras, err := a.lister.GetOwnedExtras(ctx)
+	if errors.Is(err, storefrontadapter.ErrExtrasCredentials) {
+		ciphertext := a.w.ciphertext()
+		return nil, &storefrontadapter.CredentialsErrorFor{Credentials: &ciphertext, Err: err}
+	}
+	return extras, err
 }

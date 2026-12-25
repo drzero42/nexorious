@@ -7,6 +7,7 @@ import type {
   ManualSyncResponse,
   SyncFrequency,
   StorefrontConnection,
+  StoreSignIn,
   AmazonGamesLoginResponse,
   ItchIOLoginResponse,
   NintendoEShopLoginResponse,
@@ -164,6 +165,7 @@ interface ConnectionApiResponse {
   credentials_error: boolean;
   account: string;
   disabled: boolean;
+  store_sign_in?: StoreSignIn;
 }
 
 function transformConnection(response: ConnectionApiResponse): StorefrontConnection {
@@ -172,6 +174,7 @@ function transformConnection(response: ConnectionApiResponse): StorefrontConnect
     credentialsError: response.credentials_error,
     account: response.account,
     disabled: response.disabled,
+    ...(response.store_sign_in ? { storeSignIn: response.store_sign_in } : {}),
   };
 }
 
@@ -206,6 +209,16 @@ export async function disconnect(storefront: SyncStorefront): Promise<void> {
  */
 export function connectSteam(steamId: string, webApiKey: string): Promise<StorefrontConnection> {
   return connect(SyncStorefront.STEAM, { steam_id: steamId, web_api_key: webApiKey });
+}
+
+/** Add or replace the store sign-in of a connected Steam. */
+export async function addSteamStoreSignIn(refreshToken: string): Promise<void> {
+  await api.put('/sync/steam/connection/store-sign-in', { refresh_token: refreshToken });
+}
+
+/** Remove Steam's store sign-in; the Web API key stays. */
+export async function removeSteamStoreSignIn(): Promise<void> {
+  await api.delete('/sync/steam/connection/store-sign-in');
 }
 
 /** Connect PlayStation Store with an NPSSO token. */

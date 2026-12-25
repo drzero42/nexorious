@@ -6,18 +6,22 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/uptrace/bun"
+
 	steamsvc "github.com/drzero42/nexorious/internal/services/steam"
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
 )
 
 // SteamClient is the Steam Web API calls connecting resolves a custom URL
-// name and verifies a key and id with, and the library adapter a sync reads
+// name and verifies a key and id with, the store call the store sign-in is
+// verified with, and the library adapter a sync reads
 // through. *steamsvc.Client implements it; the server passes one, so every
 // Steam sync shares its rate limit.
 type SteamClient interface {
 	ResolveVanityURL(ctx context.Context, apiKey, name string) (string, error)
 	GetPlayerSummaries(ctx context.Context, apiKey, steamID string) (*steamsvc.SteamPlayerSummary, error)
-	Adapter(apiKey, steamID string) storefrontadapter.Adapter
+	RenewStoreSession(ctx context.Context, refreshToken string) (string, error)
+	Adapter(apiKey, steamID, refreshToken string) storefrontadapter.Adapter
 }
 
 // The ways ConnectSteam rejects a sign-in. Nothing is stored after any of them.
@@ -49,7 +53,8 @@ const steamCommunityVisibilityPublic = 3
 
 // ConnectSteam verifies a Steam profile and Web API key against Steam and
 // stores them as the user's Steam Connection. It returns the profile's
-// display name.
+// display name. A store sign-in already stored is kept when the Steam account
+// is the same, and removed when it is not.
 //
 // The profile is a SteamID64, a steamcommunity.com/profiles/<SteamID64> or
 // steamcommunity.com/id/<name> address, or a bare custom URL name. A name is
@@ -87,7 +92,17 @@ func (c *Connections) ConnectSteam(ctx context.Context, userID, profile, webAPIK
 	creds := SteamCredentials{WebAPIKey: webAPIKey, SteamID: steamID, DisplayName: summary.PersonaName}
 	// Steam accepted the sign-in; storing it does not depend on the caller
 	// still waiting.
-	if err := c.Store(context.WithoutCancel(ctx), userID, "steam", creds); err != nil {
+	ctx = context.WithoutCancel(ctx)
+	if err := c.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		old, err := c.lockSteam(ctx, tx, userID)
+		if err != nil && !errors.Is(err, ErrNotConnected) {
+			return err
+		}
+		if old.SteamID == steamID {
+			creds.StoreRefreshToken = old.StoreRefreshToken
+		}
+		return c.storeIn(ctx, tx, userID, "steam", creds)
+	}); err != nil {
 		return "", err
 	}
 	return summary.PersonaName, nil

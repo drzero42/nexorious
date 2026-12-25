@@ -303,9 +303,9 @@ Additionally, a manually added row has no `external_game_id` because it was not 
 
 The DLC a storefront says the user owns is imported outside the three stages (`internal/dlcimport`, #2076). A storefront lists Owned extras, expansions and cosmetics alike; IGDB decides which are DLC.
 
-1. **Fetch.** After the library fetch, the dispatch reads the adapter's Owned extras, if it lists them (`ExtraLister`), and replaces the stored list (`owned_extras`) with them. Their ids count as fetched, so the sweep marks an imported DLC no longer owned unavailable, as a game. A failed read is logged only: the stored list stays, and so do the imported DLC. With the dispatch done, one `dlc_import_check` River job is queued per parent game.
+1. **Fetch.** After the library fetch, the dispatch reads the adapter's Owned extras, if it lists them (`ExtraLister`), and replaces the stored list (`owned_extras`) with them. Their ids count as fetched, so the sweep marks an imported DLC no longer owned unavailable, as a game. A failed read never fails the sync: the stored list stays, and so do the imported DLC. It is logged, and when the storefront refused a sign-in only the extras are read with (Steam's store sign-in), it is a [credentials error](#credential-errors) too. With the dispatch done, one `dlc_import_check` River job is queued per parent game.
 2. **Parent.** The check takes the parent's IGDB game from its External game when the user owns the game at the storefront: none while that game waits for a match or is skipped. Otherwise (a disc copy, a free game, another release's title ID) it searches IGDB by the parent's title and takes a confident match (`matching.Decide`).
-3. **Match.** It lists the parent's DLC on IGDB (`ListDLC` with `enum.DLCGameTypes`) and matches each Owned extra against that list only (`matching.DecideDLC`, which also compares the titles with the parent's name taken off their front). An extra that matches none is left alone: never an External game, never Unmatched.
+3. **Match.** It lists the parent's DLC on IGDB (`ListDLC` with `enum.DLCGameTypes`) and matches each Owned extra against that list only (`matching.DecideDLC`, which compares what follows the parent's name when both titles start with it, and never matches titles with different numbers). An extra that matches none is left alone: never an External game, never Unmatched.
 4. **Import.** A matched extra becomes its own External game keyed by its own id (`externalgame.Seen`), matched to the DLC unless the user decided it (`externalgame.MatchDLC`, which takes no same-title precedent), and is written to the library (`externalgame.WriteMatched`), then the DLC's metadata fetch is queued. A skipped one stays skipped. The imported DLC is not listed in the sync's Diff.
 
 Besides the dispatch, the match worker queues the check of a game it has just matched (by search or precedent), and Match and Unskip queue the check of the user's games matched to the chosen IGDB game, so a parent matched after the dispatch still gets its DLC.
@@ -397,7 +397,7 @@ All storefronts expose credential problems through a unified `credentials_error`
 
 | Storefront | Detection mechanism |
 |---|---|
-| **Steam** | Decryption failure of `storefront_credentials`, or API key rejected by the Steam API |
+| **Steam** | Decryption failure of `storefront_credentials`, API key rejected by the Steam API, or the optional store sign-in refused or run out, which does not fail the sync |
 | **PSN** | Authentication failure when exchanging the NPSSO token for an access token (token expires approximately every 2 months) |
 | **GOG** | OAuth2 refresh token failure (refresh token expired or revoked) |
 | **Epic** | Decryption failure of `storefront_credentials`, the stored sign-in's `user.json` has no refresh token, or Legendary CLI reports that Epic refused the stored sign-in |
@@ -409,7 +409,9 @@ All storefronts expose credential problems through a unified `credentials_error`
 
 When a credential error occurs mid-sync, the job is marked `failed` and all pending job_items are cancelled.
 
-The flag does not hold syncs back: a storefront with `credentials_error` is still synced by schedule, under the backoff in [Scheduled Sync](#scheduled-sync), and the user can still sync it by hand. A successful fetch clears the flag. Reconnecting is how the user normally fixes a credentials error, but it is not a precondition for syncing.
+Steam's store sign-in is the exception. Only the Owned extras are read with it, so when Steam refuses it the games are synced and the job completes, and the flag and the expiry notification are written as the dispatch is marked done, by the same rules as below. The stored Connection records that the error is about the store sign-in, so the connection status answers `store_sign_in: "refused"` and the card asks for that one, not the API key. Replacing or removing it clears the flag. While Steam cannot be asked, a refused store sign-in stays refused. A refusal of the other of the two sign-ins notifies even when the flag is already set.
+
+The flag does not hold syncs back: a storefront with `credentials_error` is still synced by schedule, under the backoff in [Scheduled Sync](#scheduled-sync), and the user can still sync it by hand. A successful fetch clears the flag, unless Steam refused the store sign-in in it. Reconnecting is how the user normally fixes a credentials error, but it is not a precondition for syncing.
 
 A credentials error belongs to the stored sign-in the sync read or last wrote. `credentials_error` is set, and the expiry notification sent, only when that sign-in is still stored, checked in the same `UPDATE` that sets the flag (by a SHA-256 hash of the stored ciphertext, which the database computes), so reconnecting while a sync runs never gets the new sign-in marked expired. This holds for every storefront, both for a failure while building the adapter (no stored sign-in, or one that does not decrypt) and for a failure during the fetch. The flag and its notification are saved in one transaction, so neither is left without the other, and both are written before the job is marked failed, so a page that refreshes the connection when it sees the job end already finds it. The other way round holds too: a GOG token, Epic sign-in or Amazon Games user data the sync refreshed is saved only while the stored sign-in is still the one the sync read or last wrote, so a reconnect is never overwritten by the older sign-in.
 
@@ -489,13 +491,14 @@ All adapters implement the same interface. The differences below are the only pl
 
 ### Steam
 
-- **Auth:** API key + Steam ID; static credentials, no refresh needed
+- **Auth:** API key + Steam ID; static credentials, no refresh needed. Optionally a store sign-in too, a refresh token that lasts about 200 days and is not replaced on use, for the Owned extras alone
 - **Library fetch:** A single API call returns the full library. The adapter then makes one AppDetails API call per game to resolve platform availability, and chunks the enriched results into batches of ≤10 before yielding them via the callback. The batching is adapter-side; the Steam API itself is not paginated
 - **Rate limiting:** A token bucket enforces a minimum delay between AppDetails calls. On a 429 response, the adapter backs off and retries. Rate limiting is handled consistently with the shared library's backoff interface
 - **Platforms:** `pc-windows`, `mac`, `pc-linux` as reported by AppDetails; all supported platforms are recorded as separate `external_game_platforms` rows
 - **Playtime:** Provided as a single total across all platforms. The adapter assigns this value to the `hours_played` of the highest-priority platform row in the order `pc-windows` → `mac` → `pc-linux`; all other platform rows for the same game receive 0
 - **Achievements:** For games with playtime > 0 the adapter fetches per-game achievement stats and records `achievements_unlocked` and `achievements_total` on the `user_game_platforms` row; games with no playtime or no achievement schema leave both fields null
 - **Store link:** `store_link` is the appid (the same value as `external_id`); enrichment copies it directly, no API call
+- **Owned extras:** none without the store sign-in. With it, each sync gets a new store session (`POST login.steampowered.com/jwt/finalizelogin`, then the store's `login/settoken`), reads every owned app ID from the store's `dynamicstore/userdata/`, and asks `IStoreBrowseService/GetItems` (100 apps a call, no sign-in) about those the library fetch did not list. An extra is one with a `parent_appid`, its parent; an app the store has no record of is not. A list with none of the library's games is a failed read, since a dead session answers with an empty one. Research: [docs/research/steam-library-sync.md](research/steam-library-sync.md#rules-for-the-steam-owned-extras)
 
 ### PSN
 

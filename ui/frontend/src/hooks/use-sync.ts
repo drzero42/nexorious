@@ -197,6 +197,16 @@ export function useConnectSteam() {
   );
 }
 
+export function useAddSteamStoreSignIn() {
+  return useConnectionMutation(SyncStorefront.STEAM, (refreshToken: string) =>
+    syncApi.addSteamStoreSignIn(refreshToken),
+  );
+}
+
+export function useRemoveSteamStoreSignIn() {
+  return useConnectionMutation(SyncStorefront.STEAM, () => syncApi.removeSteamStoreSignIn());
+}
+
 export function useConnectPlaystationStore() {
   return useConnectionMutation(SyncStorefront.PLAYSTATION_STORE, (npssoToken: string) =>
     syncApi.connectPlaystationStore(npssoToken),

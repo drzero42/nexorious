@@ -48,6 +48,7 @@ type PageServer = {
   status: { is_syncing: boolean; active_job_id: string | null };
   configRequests: number;
   connectionRequests: string[];
+  storeSignIn?: 'stored' | 'refused';
 };
 
 // Serves the storefront page from the state in the returned object, which a
@@ -92,6 +93,7 @@ function servePage(): PageServer {
         credentials_error: false,
         account: 'ana',
         disabled: false,
+        store_sign_in: state.storeSignIn,
       });
     }),
     http.get(`${API_URL}/settings`, () => HttpResponse.json({})),
@@ -219,6 +221,52 @@ describe('SyncDetailPage connection section', () => {
       'aria-expanded',
       'true',
     );
+  });
+});
+
+// The DLC sign-in sits in the closed connection section of a connected Steam,
+// so the page's panel says DLC is not synced and leads to it.
+describe('SyncDetailPage Steam DLC hint', () => {
+  it('opens the connection section at the DLC sign-in', async () => {
+    routeParams.storefront = 'steam';
+    const state = servePage();
+    state.credentialsError = false;
+    render(<Page />);
+
+    expect(await screen.findByText('DLC is not synced.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connected' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Set up DLC sync' }));
+
+    expect(screen.getByRole('button', { name: 'Connected' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('heading', { name: 'DLC (optional)' })).toHaveFocus();
+  });
+
+  it.each([
+    ['a store sign-in is stored', 'steam', false, 'stored'],
+    ['Steam refused the API key', 'steam', true, undefined],
+    ['the store is not Steam', 'gog', false, undefined],
+  ] as const)('is not shown when %s', async (_case, storefront, credentialsError, storeSignIn) => {
+    routeParams.storefront = storefront;
+    const state = servePage();
+    state.credentialsError = credentialsError;
+    state.storeSignIn = storeSignIn;
+    render(<Page />);
+
+    const toggle = await screen.findByRole('button', { name: /^(Connected|Sign-in error)$/ });
+    // The account name shows that the connection has loaded.
+    if (!credentialsError) {
+      await userEvent.click(toggle);
+      expect(await screen.findByText(/ana/)).toBeInTheDocument();
+    } else {
+      await waitFor(() => expect(state.connectionRequests).not.toHaveLength(0));
+    }
+    expect(screen.queryByText('DLC is not synced.')).not.toBeInTheDocument();
   });
 });
 

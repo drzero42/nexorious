@@ -14,6 +14,12 @@ type SteamCredentials struct {
 	WebAPIKey   string `json:"web_api_key"`
 	SteamID     string `json:"steam_id"`
 	DisplayName string `json:"display_name"`
+	// StoreRefreshToken is the optional store sign-in, which only the Owned
+	// extras are read with; empty without one.
+	StoreRefreshToken string `json:"store_refresh_token,omitempty"`
+	// StoreSignInRefused: the last sign-in a sync found refused is the store
+	// sign-in, not the key. It tells which one credentials_error is about.
+	StoreSignInRefused bool `json:"store_sign_in_refused,omitempty"`
 }
 
 // PlayStationStoreCredentials is a stored PlayStation Store Connection. Older

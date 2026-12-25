@@ -49,6 +49,11 @@ func NewConnections(db *bun.DB, encrypter *crypto.Encrypter, clients Clients) *C
 // credentials (SteamCredentials, ...), or for Epic and Amazon the opaque value
 // their service package returned.
 func (c *Connections) Store(ctx context.Context, userID, storefront string, creds any) error {
+	return c.storeIn(ctx, c.db, userID, storefront, creds)
+}
+
+// storeIn is Store on db, which may be a transaction.
+func (c *Connections) storeIn(ctx context.Context, db bun.IDB, userID, storefront string, creds any) error {
 	credsJSON, err := json.Marshal(creds)
 	if err != nil {
 		return fmt.Errorf("store %s connection: marshal: %w", storefront, err)
@@ -68,7 +73,7 @@ func (c *Connections) Store(ctx context.Context, userID, storefront string, cred
 		UpdatedAt:             now,
 	}
 	// A reconnect heals a sign-in a sync flagged (health.go).
-	_, err = c.db.NewInsert().Model(row).
+	_, err = db.NewInsert().Model(row).
 		On("CONFLICT (user_id, storefront) DO UPDATE SET storefront_credentials = EXCLUDED.storefront_credentials, credentials_error = false, updated_at = EXCLUDED.updated_at").
 		Exec(ctx)
 	if err != nil {
@@ -172,6 +177,9 @@ type Status struct {
 	// Account is the account's display name, where the storefront stores
 	// one; empty otherwise.
 	Account string
+	// StoreSignIn is Steam's optional store sign-in; empty when none is
+	// stored, and for every other storefront.
+	StoreSignIn StoreSignIn
 	// Disabled: this server cannot sign in to or sync the storefront.
 	// Connected still reports a stored sign-in, so it can be removed;
 	// nothing else is set.
@@ -212,6 +220,11 @@ func (c *Connections) Status(ctx context.Context, userID, storefront string) (St
 	st := Status{Connected: true, CredentialsError: loaded.CredentialsError}
 	if def.account != nil {
 		if st.Account, err = def.account(loaded.Plaintext); err != nil {
+			return Status{}, fmt.Errorf("%s status: %w: %w", storefront, ErrUndecodable, err)
+		}
+	}
+	if storefront == "steam" {
+		if st.StoreSignIn, err = steamStoreSignIn(loaded.Plaintext); err != nil {
 			return Status{}, fmt.Errorf("%s status: %w: %w", storefront, ErrUndecodable, err)
 		}
 	}

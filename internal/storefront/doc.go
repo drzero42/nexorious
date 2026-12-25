@@ -62,6 +62,14 @@
 // disk, and DisconnectAmazonGames signs the removed sign-in's device out of
 // Amazon in the background.
 //
+// Steam's Connection may hold a second, optional sign-in, the store sign-in
+// (steam_store.go, #2081): the refresh token its Owned extras are read with.
+// AddSteamStoreSignIn verifies it, requires the connected Steam account, and
+// adds it; RemoveSteamStoreSignIn removes it alone; reconnecting the same
+// account keeps it. A sync that finds it refused sets credentials_error like
+// any refused sign-in, though its games were read, and SteamCredentials
+// records that the error is about it, so Status can say which one to replace.
+//
 // Amazon's sign-in takes two requests. The values nile needs to finish it
 // never reach the browser in the clear: they travel in the attempt id,
 // encrypted with the server's key, marked as an Amazon sign-in attempt, bound

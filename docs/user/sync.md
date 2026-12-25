@@ -13,7 +13,7 @@ The **Sync** page shows a card for each supported storefront — **Steam**, **Ep
 
 Open a storefront to connect it. For every store except Steam, itch.io, the Microsoft Store and the Nintendo eShop, the [Browser helper](browser-helper.md) can do this for you: sign in at the store and it hands the sign-in to Nexorious. Without it, what you provide depends on the store:
 
-- **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each.
+- **Steam** — your Steam profile address (or SteamID64) and a Steam Web API key. The page links to where you get each. To bring in your DLC too, add a [store sign-in](#what-a-steam-connection-stores) once Steam is connected.
 - **PlayStation Store** — an NPSSO token from your signed-in PSN session; the page links to instructions for retrieving it.
 - **GOG** and **Epic Games Store** — open the login page Nexorious gives you, sign in at the store, then paste the authorization code (or the redirect URL you land on) back into Nexorious.
 - **Humble Bundle** — sign in to bring across your Humble purchases.
@@ -32,7 +32,16 @@ Steam and itch.io offer official APIs, and Nexorious uses them: you give it a St
 
 ### What a Steam connection stores
 
-A Steam connection stores your SteamID, your Steam display name and your Steam Web API key, encrypted. For each game you own on Steam, a sync stores its title, your hours played, the platforms it supports and, once you have played it, your achievement counts (unlocked and total). All of it stays on your own Nexorious server.
+A Steam connection stores your SteamID, your Steam display name, your Steam Web API key and, if you add one, your store sign-in, encrypted. For each game you own on Steam, a sync stores its title, your hours played, the platforms it supports and, once you have played it, your achievement counts (unlocked and total). All of it stays on your own Nexorious server.
+
+The **store sign-in** is optional and brings in the DLC and expansions you own. Steam does not list DLC to a Web API key, only to someone signed in to its store. Decide whether that is worth it to you:
+
+- **It is close to full access to your Steam account**, where the Web API key can only read. Nexorious uses it only to list what you own, but anyone who got hold of it could do much more.
+- **To get it**, sign in at Steam's store in your browser with **Remember me** ticked, then follow the steps on the Steam connection to copy the cookie. It must belong to the Steam account you connected.
+- **It lasts about 200 days.** When Steam stops accepting it, your games keep syncing and the DLC already brought in stays; the Steam connection asks you for a new one.
+- **You can remove it on its own.** The next sync then marks the DLC it brought in as no longer owned, and your games keep syncing. Disconnecting Steam removes it too.
+
+DLC is brought in as a PlayStation Store sync does: only what IGDB lists as DLC of its game, so soundtracks and item packs are left out and never listed as **Unmatched**. DLC IGDB does not list, and DLC Steam no longer has a store page for, is left out; add it yourself. DLC of an Unmatched game is brought in once you match the game.
 
 ### What an itch.io sync brings in
 
@@ -121,7 +130,7 @@ One edition stays separate only while it has a match or a skip of its own. A cop
 
 ## When credentials expire
 
-Store sessions don't last forever. When a storefront's credentials stop working, its card shows a credentials error and you'll need to reconnect it — re-enter the token or run the sign-in flow again, or, with the [Browser helper](browser-helper.md), choose **Get sign-in from this browser** and sign in at the store. You can also have Nexorious notify you when this happens (see below).
+Store sessions don't last forever. When a storefront's credentials stop working, its card shows a credentials error and you'll need to reconnect it — re-enter the token or run the sign-in flow again (for Steam, the card says whether it is the Web API key or the store sign-in), or, with the [Browser helper](browser-helper.md), choose **Get sign-in from this browser** and sign in at the store. You can also have Nexorious notify you when this happens (see below).
 
 ## Why sync and import take a while
 

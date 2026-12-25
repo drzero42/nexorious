@@ -7,7 +7,7 @@ sidebar:
 
 You install the Browser helper in Firefox (on the desktop or on Android) or Chrome, and it connects a storefront for you: instead of copying a token, code or address from the store into Nexorious, you sign in at the store in a tab the helper opens, and it hands the sign-in to Nexorious. Each time it does this is a **Handoff**.
 
-It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG**, **Amazon Games** and the **Nintendo eShop**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over.
+It covers **Humble Bundle**, **PlayStation Store**, **Epic Games Store**, **GOG**, **Amazon Games** and the **Nintendo eShop**. Steam stays manual: its Web API key is a one-time value from a Valve page you visit yourself, so there is no sign-in for the helper to hand over. The helper does not get Steam's optional store sign-in yet.
 
 ## Installing it
 

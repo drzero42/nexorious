@@ -45,6 +45,8 @@
   "humble_unreachable": "No se pudo conectar con Humble Bundle. Inténtalo más tarde.",
   "invalid_steam_id": "No se encontró el perfil de Steam. Comprueba la dirección del perfil.",
   "invalid_steam_api_key": "Steam no aceptó esa clave de API. Revísala e inténtalo de nuevo.",
+  "invalid_steam_store_sign_in": "Steam no aceptó ese inicio de sesión de la tienda. Vuelve a iniciar sesión en Steam con \"Recordarme\" marcado y copia uno nuevo.",
+  "steam_store_sign_in_other_account": "Ese inicio de sesión de la tienda es de otra cuenta de Steam, no de la conectada.",
   "steam_private_profile": "Tu perfil de Steam o los detalles de tus juegos son privados. Hazlos públicos e inténtalo de nuevo.",
   "steam_rate_limited": "Se alcanzó el límite de solicitudes de la API de Steam. Inténtalo de nuevo en unos minutos.",
   "steam_unreachable": "No se pudo conectar con Steam. Inténtalo de nuevo.",

@@ -20,23 +20,23 @@ Markers used below:
   **[measured]**
 - **A signed-in store session can.** `https://store.steampowered.com/dynamicstore/userdata/`
   lists the ID of every app the account owns, DLC included, in `rgOwnedApps`. **[measured]** It
-  answers only to the store's session cookie, a sign-in Nexorious does not store today.
+  answers only to the store's session cookie, a sign-in Nexorious stores only when the user adds one (#2081).
 - **What an app is, and its base game, need no sign-in.**
   `IStoreBrowseService/GetItems` on `api.steampowered.com` answers for 100 apps a call, with no
   key: each app's type, name, platforms and `related_items.parent_appid`. **[measured]**
 
 So importing owned Steam DLC is possible, at the price of a second Steam sign-in: a stored
 refresh token the server renews the store cookie from. That renewal is measured below and
-works. What #2081 weighs is no longer whether it works, but whether to store a credential close
-to full account access for it.
+works. The credential is close to full account access, so #2081 made it optional: the Web API
+key stays the sign-in, and the user may add the refresh token for DLC.
 
 ## The sign-ins
 
 | Sign-in | Stored today | Reads |
 |---|---|---|
 | Web API key + SteamID | Yes; never expires | The games the account owns, with playtime. No DLC. |
-| Store session cookie (`steamLoginSecure` on `store.steampowered.com`) | No | Every owned app ID, DLC included. Lasts ~24 h. |
-| Refresh token (`steamRefresh_steam` on `login.steampowered.com`) | No | Mints a store cookie on demand; lasts ~200 days. |
+| Store session cookie (`steamLoginSecure` on `store.steampowered.com`) | No; made for each sync | Every owned app ID, DLC included. Lasts ~24 h. |
+| Refresh token (`steamRefresh_steam` on `login.steampowered.com`) | Yes, when the user adds one | Mints a store cookie on demand; lasts ~200 days. |
 | None | n/a | Any app's type, name, platforms and parent. |
 
 The Browser helper research left Steam on the manual key because the key never expires and a
@@ -75,7 +75,7 @@ Measured 2026-12-25 against the account's own refresh token:
 The refresh token is set only when the sign-in chose to stay signed in, and it is `HttpOnly`,
 so it is read from a request's `Cookie` header, not from the page's scripts. **[measured]**
 Storing it is storing a credential close to full account access, where the Web API key is
-read-only: that is the cost #2081 weighs, not whether renewal works.
+read-only: that is why it is optional.
 
 ## Owned games: the Web API key
 
@@ -150,7 +150,9 @@ key and no session. **[measured]** The request names the apps and what to return
 }
 ```
 
-It returns one `store_items` entry per app asked for. The fields that matter: **[measured]**
+It returns one `store_items` entry per app asked for. `id` is always the app asked for; `appid`
+is the same for an app with a record, but `0` for most without one. The other fields that
+matter: **[measured]**
 
 | Field | On a game | On a DLC |
 |---|---|---|
@@ -204,7 +206,7 @@ lists. **[measured]** The parent's title is then already in the library answer. 
 account does not own (none here) would need its title from one more `GetItems` call.
 **[inferred]**
 
-## Rules for the Steam Owned extras, if the store session is stored
+## Rules for the Steam Owned extras
 
 - An Owned extra is an app in `rgOwnedApps` that `GetOwnedGames` does not list and that the
   store answers for with a `parent_appid`. Its type is not checked: IGDB decides what is DLC, so
@@ -215,7 +217,7 @@ account does not own (none here) would need its title from one more `GetItems` c
 - Its platforms come from its `platforms`.
 - A sync costs one `userdata` call and one `GetItems` call per 100 owned apps the key does not
   list. Neither grows with the number of games.
-- An `rgOwnedApps` that lacks the library's games is a failed call, not an empty list. Any
+- An `rgOwnedApps` with none of the library's games is a failed call, not an empty list. Any
   failed call fails the whole list: the sync removes an Owned extra that is missing from it.
 
 ## Not measured

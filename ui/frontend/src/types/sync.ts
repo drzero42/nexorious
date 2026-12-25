@@ -62,7 +62,15 @@ export interface StorefrontConnection {
   account: string;
   /** This server cannot sign in to or sync the storefront. */
   disabled: boolean;
+  /** Steam's optional store sign-in; undefined when none is stored, and for every other storefront. */
+  storeSignIn?: StoreSignIn;
 }
+
+/**
+ * Steam's store sign-in, which its DLC is read with: stored, or refused by
+ * Steam, when the credentials error is about it and not the Web API key.
+ */
+export type StoreSignIn = 'stored' | 'refused';
 
 export interface SyncConfigUpdateData {
   frequency?: SyncFrequency;
