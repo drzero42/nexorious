@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useUserGame } from '@/hooks';
+import { useIsChangingUserGame } from '@/hooks/use-games';
 import { GameEditForm } from '@/components/games/game-edit-form';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,8 +22,10 @@ export function GameEditPage() {
   const navigate = useNavigate();
 
   const { data: game, isLoading, error } = useUserGame(gameId);
+  // The form starts from the game as it is, and saving it would undo these.
+  const isChanging = useIsChangingUserGame(gameId);
 
-  if (isLoading) {
+  if (isLoading || isChanging) {
     return <GameEditSkeleton />;
   }
 

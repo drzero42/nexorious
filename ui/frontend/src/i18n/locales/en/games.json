@@ -323,7 +323,8 @@
     "hoursPlayed": "Hours Played",
     "tags": "Tags",
     "personalNotes": "Personal Notes",
-    "about": "About"
+    "about": "About",
+    "removeFailed": "Failed to remove the game."
   },
   "confirm": {
     "main": "Main:",

@@ -225,6 +225,7 @@ function GameCard({
 }) {
   return (
     <div
+      data-user-game-id={game.id}
       className={cn(
         'relative flex gap-3 rounded-lg border bg-card p-3 cursor-pointer transition-colors hover:bg-accent has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
         isSelected && 'border-primary bg-accent',
@@ -338,6 +339,7 @@ function GameTable({
             return (
               <TableRow
                 key={game.id}
+                data-user-game-id={game.id}
                 className={cn(
                   'relative cursor-pointer has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring',
                   isSelected && 'bg-accent',

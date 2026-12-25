@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { MoveToLibraryDialog } from '@/components/games/move-to-library-dialog';
+import { RemoveGameDialog } from '@/components/games/remove-game-dialog';
 import {
   Dialog,
   DialogContent,
@@ -8,10 +12,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { navigateToGameReturn } from '@/lib/game-return';
 import { cn } from '@/lib/utils';
 import { CommandMenu } from './command-menu';
 import { OpenCommandMenuContext } from './context';
+import { findCurrentGame, type CurrentGame } from './current-game';
+import { GameStep, type GameStepName } from './game-step';
 import { isCommandMenuShortcut } from './shortcut';
+import { stepEntryId, type GameDialog } from './use-game-entries';
 
 /**
  * Whether a dialog is open. A popover has the dialog role too, but it is not a
@@ -33,15 +41,49 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation('shell');
   const [open, setOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 767px)');
-  // Where the focus was when the menu opened, and goes back to when it closes;
-  // the dialog has no trigger to return to. Nowhere once an item was picked:
-  // the page it opens decides.
-  const returnFocusTo = useRef<Element | null>(null);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const location = useRouterState({ select: (s) => s.location });
+  // The game that was current when the menu opened: the menu, its steps and
+  // the dialogs it opens keep to it, also when it leaves the list behind them.
+  const [current, setCurrent] = useState<CurrentGame | null>(null);
+  const [step, setStep] = useState<GameStepName | null>(null);
+  const [lastStep, setLastStep] = useState<GameStepName | null>(null);
+  const [gameDialog, setGameDialog] = useState<GameDialog | null>(null);
+  // Where the focus was when the menu opened, and goes back to when the menu,
+  // or a dialog opened from it, closes: neither has a trigger to return to.
+  const openedFrom = useRef<Element | null>(null);
+  // Not once an item was picked that opens something: that decides.
+  const returnFocus = useRef(true);
 
   const openMenu = useCallback(() => {
-    returnFocusTo.current = document.activeElement;
+    openedFrom.current = document.activeElement;
+    returnFocus.current = true;
+    setCurrent(findCurrentGame(location, document.activeElement, queryClient));
+    setStep(null);
+    setLastStep(null);
     setOpen(true);
-  }, []);
+  }, [location, queryClient]);
+
+  const closeMenu = (withFocusReturned: boolean) => {
+    returnFocus.current = withFocusReturned;
+    setOpen(false);
+  };
+  const leaveStep = () => {
+    setLastStep(step);
+    setStep(null);
+  };
+  const focusOpenedFrom = (e: Event) => {
+    e.preventDefault();
+    if (openedFrom.current instanceof HTMLElement) openedFrom.current.focus();
+  };
+  const dialogProps = {
+    open: true,
+    onOpenChange: (isOpen: boolean) => {
+      if (!isOpen) setGameDialog(null);
+    },
+    onCloseAutoFocus: focusOpenedFrom,
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -62,8 +104,13 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           onCloseAutoFocus={(e) => {
+            if (returnFocus.current) focusOpenedFrom(e);
+            else e.preventDefault();
+          }}
+          onEscapeKeyDown={(e) => {
+            if (!step) return;
             e.preventDefault();
-            if (returnFocusTo.current instanceof HTMLElement) returnFocusTo.current.focus();
+            leaveStep();
           }}
           className={cn(
             'flex flex-col gap-0 overflow-hidden p-0 md:h-[min(30rem,calc(100dvh-4rem))] md:max-w-xl',
@@ -72,23 +119,49 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
             'max-md:[&>button]:top-[calc(1rem+env(safe-area-inset-top))]',
           )}
         >
-          <DialogHeader className="px-4 pt-4 pb-2 text-left md:sr-only">
-            <DialogTitle>
-              {isMobile ? t('commandMenu.mobileTitle') : t('commandMenu.title')}
-            </DialogTitle>
-            <DialogDescription>
-              {isMobile ? t('commandMenu.mobileDescription') : t('commandMenu.placeholder')}
-            </DialogDescription>
-          </DialogHeader>
-          <CommandMenu
-            findFirst={isMobile}
-            onPick={() => {
-              returnFocusTo.current = null;
-              setOpen(false);
-            }}
-          />
+          {step && current ? (
+            <GameStep
+              step={step}
+              current={current}
+              onBack={leaveStep}
+              onDone={() => closeMenu(true)}
+            />
+          ) : (
+            <>
+              <DialogHeader className="px-4 pt-4 pb-2 text-left md:sr-only">
+                <DialogTitle>
+                  {isMobile ? t('commandMenu.mobileTitle') : t('commandMenu.title')}
+                </DialogTitle>
+                <DialogDescription>
+                  {isMobile ? t('commandMenu.mobileDescription') : t('commandMenu.placeholder')}
+                </DialogDescription>
+              </DialogHeader>
+              <CommandMenu
+                findFirst={isMobile}
+                current={current}
+                initialItem={lastStep && stepEntryId(lastStep)}
+                onPick={closeMenu}
+                onStep={setStep}
+                onDialog={setGameDialog}
+              />
+            </>
+          )}
         </DialogContent>
       </Dialog>
+      {current && gameDialog?.kind === 'move' && (
+        <MoveToLibraryDialog userGameId={current.id} {...dialogProps} />
+      )}
+      {current && gameDialog?.kind === 'remove' && (
+        <RemoveGameDialog
+          userGameId={current.id}
+          title={gameDialog.title}
+          onRemoved={() => {
+            // On its own page, as that page's Remove; in a list, the user stays.
+            if (!current.list) navigateToGameReturn(navigate, current.id);
+          }}
+          {...dialogProps}
+        />
+      )}
     </OpenCommandMenuContext.Provider>
   );
 }

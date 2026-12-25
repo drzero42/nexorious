@@ -247,7 +247,6 @@ describe('GameEditForm', () => {
     render(<GameEditForm game={mockGame} />);
 
     await user.click(screen.getByRole('button', { name: /add platform/i }));
-    await user.click(screen.getByRole('combobox', { name: /select platform/i }));
     await user.click(screen.getByRole('option', { name: /^PC$/ }));
     await user.click(screen.getAllByRole('button', { name: /save changes/i })[0]);
 

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as gamesApi from '@/api/games';
 import type {
   GetUserGamesParams,
@@ -194,6 +194,33 @@ export function useUpdateUserGame() {
       queryClient.setQueryData(gameKeys.detail(id), updatedGame);
     },
   });
+}
+
+/** The key of the changes the Command menu makes to a game. */
+export const changeUserGameKey = (id: string) => ['changeUserGame', id] as const;
+
+/**
+ * Changes a game from the Command menu. All its changes to a game run one after
+ * another, so a late answer never puts older data in the cache.
+ */
+export function useChangeUserGame(id: string) {
+  const queryClient = useQueryClient();
+  const mutationKey = changeUserGameKey(id);
+
+  return useMutation<UserGame, Error, UserGameUpdateData>({
+    mutationKey,
+    scope: { id: mutationKey.join(':') },
+    mutationFn: (data) => gamesApi.updateUserGame(id, data),
+    onSuccess: (updatedGame) => {
+      markLibraryChanged(queryClient);
+      queryClient.setQueryData(gameKeys.detail(id), updatedGame);
+    },
+  });
+}
+
+/** Whether changes made to a game from the Command menu are still being saved. */
+export function useIsChangingUserGame(id: string): boolean {
+  return useIsMutating({ mutationKey: changeUserGameKey(id) }) > 0;
 }
 
 export function useDeleteUserGame() {

@@ -201,6 +201,8 @@ interface PlatformRowEditorProps {
   availablePlatforms: Platform[];
   placeholder: string;
   disabled: boolean;
+  /** The row was just added: its platforms are listed right away. */
+  justAdded: boolean;
   onPlatformChange: (key: string, platformName: string) => void;
   onStorefrontChange: (key: string, storefront: string | undefined) => void;
   onRemove: (key: string) => void;
@@ -212,12 +214,13 @@ function PlatformRowEditor({
   availablePlatforms,
   placeholder,
   disabled,
+  justAdded,
   onPlatformChange,
   onStorefrontChange,
   onRemove,
 }: PlatformRowEditorProps) {
   const { t } = useTranslation('shell');
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(justAdded);
   const [searchQuery, setSearchQuery] = React.useState('');
 
   const platform = availablePlatforms.find((p) => p.name === selection.platform);
@@ -340,12 +343,12 @@ export function PlatformSelector({
   id,
 }: PlatformSelectorProps) {
   const { t } = useTranslation('shell');
+  const [addedKey, setAddedKey] = React.useState<string>();
   const handleAddRow = () => {
     if (disabled) return;
-    onChange([
-      ...selectedPlatforms,
-      { key: newSelectionKey(), platform: '', storefront: undefined },
-    ]);
+    const key = newSelectionKey();
+    setAddedKey(key);
+    onChange([...selectedPlatforms, { key, platform: '', storefront: undefined }]);
   };
 
   const handlePlatformChange = (key: string, platformName: string) => {
@@ -386,6 +389,7 @@ export function PlatformSelector({
               availablePlatforms={availablePlatforms}
               placeholder={placeholder ?? t('platformSelector.selectPlatform')}
               disabled={disabled}
+              justAdded={selection.key === addedKey}
               onPlatformChange={handlePlatformChange}
               onStorefrontChange={handleStorefrontChange}
               onRemove={handleRemove}

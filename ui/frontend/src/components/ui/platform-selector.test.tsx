@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
@@ -211,6 +212,31 @@ describe('PlatformSelector', () => {
     expect(handleChange).toHaveBeenCalledWith([
       { key: 'k-1', platform: 'pc', storefront: 'steam' },
     ]);
+  });
+
+  it('adds a platform from the keyboard, in the row it adds', async () => {
+    const user = userEvent.setup();
+    function Form() {
+      const [selections, setSelections] = useState([sel('pc', 'steam')]);
+      return (
+        <PlatformSelector
+          selectedPlatforms={selections}
+          availablePlatforms={mockPlatforms}
+          onChange={setSelections}
+        />
+      );
+    }
+    render(<Form />);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    screen.getByRole('button', { name: 'Add platform' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByPlaceholderText('Search platforms...')).toHaveFocus();
+    await user.keyboard('swi{Enter}');
+    expect(
+      screen.getByRole('combobox', { name: 'Change platform: Nintendo Switch' }),
+    ).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Change platform: PC' })).toBeInTheDocument();
   });
 
   it('disables the Add platform button when disabled', () => {
