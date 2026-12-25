@@ -32,7 +32,8 @@ func Store(ctx context.Context, db bun.IDB, userID, storefront string, extras []
 		}
 		ids = append(ids, e.ExternalID)
 		rows = append(rows, models.OwnedExtra{
-			UserID: userID, Storefront: storefront, ExternalID: e.ExternalID, Title: e.Title,
+			UserID: userID, Storefront: storefront, ExternalID: e.ExternalID,
+			IGDBStoreID: e.IGDBStoreID, Title: e.Title,
 			Platforms: platforms, OwnershipStatus: ownership,
 			ParentExternalID: e.ParentExternalID, ParentTitle: e.ParentTitle,
 		})
@@ -51,6 +52,7 @@ func Store(ctx context.Context, db bun.IDB, userID, storefront string, extras []
 		}
 		if _, err := tx.NewInsert().Model(&rows).
 			On("CONFLICT (user_id, storefront, external_id) DO UPDATE").
+			Set("igdb_store_id = EXCLUDED.igdb_store_id").
 			Set("title = EXCLUDED.title").
 			Set("platforms = EXCLUDED.platforms").
 			Set("ownership_status = EXCLUDED.ownership_status").

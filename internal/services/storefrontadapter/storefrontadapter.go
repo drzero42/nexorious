@@ -67,11 +67,15 @@ type Adapter interface {
 
 // OwnedExtra is an item the storefront lists as bought for a game, its parent
 // game: an expansion, a costume, an unlock key (GLOSSARY: Owned extra). The
-// sync imports it only when IGDB has it as DLC of that parent game.
+// sync imports it only when IGDB has it as DLC.
 type OwnedExtra struct {
 	// ExternalID is the extra's own id at the storefront, never its parent's.
 	ExternalID string
-	Title      string
+	// IGDBStoreID is the ID IGDB keeps for the extra in its store records, as
+	// ExternalGameEntry.IGDBStoreID is for a game; empty for a storefront
+	// whose extras IGDB keeps no records of.
+	IGDBStoreID string
+	Title       string
 	// Platforms are canonical platforms.name slugs, as for a game.
 	Platforms []string
 	// OwnershipStatus is owned when empty, as for a game.

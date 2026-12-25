@@ -19,6 +19,7 @@ import (
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/services/igdb"
 	"github.com/drzero42/nexorious/internal/services/matching"
+	"github.com/drzero42/nexorious/internal/storefront"
 )
 
 // IGDB is what the check asks IGDB; *igdb.Client is one.
@@ -27,6 +28,7 @@ type IGDB interface {
 	SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]igdb.GameMetadata, error)
 	ListDLC(ctx context.Context, parentID int, types []int16) ([]igdb.GameMetadata, error)
 	OriginalOf(ctx context.Context, id int) (int, error)
+	LookupStoreIDs(ctx context.Context, source int, uids []string) (map[string][]igdb.StoreGame, error)
 }
 
 // CheckArgs is the River job args type for "dlc_import_check": the check of
@@ -45,8 +47,9 @@ func (CheckArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 3, Priority: 2}
 }
 
-// CheckWorker imports a parent game's Owned extras that IGDB has as its DLC,
-// or as DLC of the game it is a Version of.
+// CheckWorker imports a parent game's Owned extras that IGDB has as DLC: the
+// DLC an extra's Store ID names, or else the one its title matches among the
+// DLC of the parent game and of the game the parent is a Version of.
 type CheckWorker struct {
 	river.WorkerDefaults[CheckArgs]
 	DB   *bun.DB
@@ -72,9 +75,29 @@ func (w *CheckWorker) Work(ctx context.Context, job *river.Job[CheckArgs]) error
 	if len(extras) == 0 || !w.IGDB.Configured() {
 		return nil
 	}
-	parentID, parentTitles, ok, err := w.parent(ctx, a, extras[0].ParentTitle)
-	if err != nil || !ok {
+	eg, owned, err := w.parentGame(ctx, a)
+	if err != nil {
 		return err
+	}
+	// The user owns the game here: its extras wait for its match, and a
+	// skipped game's extras are not wanted either.
+	if owned && (eg.IsSkipped || eg.ResolvedIGDBID == nil) {
+		return nil
+	}
+	extras, err = w.importByStoreID(ctx, a.Storefront, extras)
+	if err != nil || len(extras) == 0 {
+		return err
+	}
+	parentTitle := extras[0].ParentTitle
+	var parentID int
+	parentTitles := []string{parentTitle}
+	if owned {
+		parentID, parentTitles = int(*eg.ResolvedIGDBID), append(parentTitles, eg.Title)
+	} else {
+		var ok bool
+		if parentID, ok, err = w.searchParent(ctx, parentTitle); err != nil || !ok {
+			return err
+		}
 	}
 	// IGDB lists a game's DLC under the original, so a parent that is a
 	// Version is checked against its original's DLC too.
@@ -115,35 +138,74 @@ func (w *CheckWorker) Work(ctx context.Context, job *river.Job[CheckArgs]) error
 	return nil
 }
 
-// parent returns the parent game's IGDB id and the titles it goes by, and
-// whether the extras can be checked now.
-func (w *CheckWorker) parent(ctx context.Context, a CheckArgs, title string) (id int, titles []string, ok bool, err error) {
-	var eg models.ExternalGame
+// parentGame returns the parent game's External game at the storefront, and
+// whether the user owns the game there.
+func (w *CheckWorker) parentGame(ctx context.Context, a CheckArgs) (eg models.ExternalGame, owned bool, err error) {
 	err = w.DB.NewSelect().Model(&eg).
 		Where("user_id = ? AND storefront = ? AND external_id = ?", a.UserID, a.Storefront, a.ParentExternalID).
 		Scan(ctx)
-	switch {
-	case err == nil && eg.IsAvailable:
-		// The user owns the game here: its extras wait for its match, and a
-		// skipped game's extras are not wanted either.
-		if eg.IsSkipped || eg.ResolvedIGDBID == nil {
-			return 0, nil, false, nil
-		}
-		return int(*eg.ResolvedIGDBID), []string{title, eg.Title}, true, nil
-	case err != nil && !errors.Is(err, sql.ErrNoRows):
-		return 0, nil, false, fmt.Errorf("dlc_import_check: read parent game: %w", err)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return eg, false, fmt.Errorf("dlc_import_check: read parent game: %w", err)
 	}
+	return eg, err == nil && eg.IsAvailable, nil
+}
+
+// importByStoreID imports each of extras whose Store ID names exactly one
+// game in IGDB's store records, when that game is DLC, as that DLC. The game
+// IGDB lists the DLC under is not compared with the extra's parent game. It
+// returns the extras left to the title match: all of them when the lookup
+// fails, which is logged only.
+func (w *CheckWorker) importByStoreID(ctx context.Context, slug string, extras []models.OwnedExtra) ([]models.OwnedExtra, error) {
+	source, ok := storefront.IGDBSource(slug)
+	if !ok {
+		return extras, nil
+	}
+	var uids []string
+	for _, e := range extras {
+		if e.IGDBStoreID != "" {
+			uids = append(uids, e.IGDBStoreID)
+		}
+	}
+	if len(uids) == 0 {
+		return extras, nil
+	}
+	found, err := w.IGDB.LookupStoreIDs(ctx, source, uids)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		slog.WarnContext(ctx, "dlc_import_check: store ID lookup failed; matching by title",
+			logging.KeySource, slug, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+		return extras, nil
+	}
+	var rest []models.OwnedExtra
+	for _, e := range extras {
+		games := found[e.IGDBStoreID]
+		if e.IGDBStoreID == "" || len(games) != 1 || !slices.Contains(enum.DLCGameTypes, games[0].GameType) {
+			rest = append(rest, e)
+			continue
+		}
+		if err := w.importDLC(ctx, e, int32(games[0].IGDBID), games[0].Title); err != nil { //nolint:gosec // IGDB game IDs are positive and fit within int32 (games.id is int32)
+			return nil, err
+		}
+	}
+	return rest, nil
+}
+
+// searchParent returns the IGDB game a confident search finds by the name of
+// a parent game the user does not own at the storefront.
+func (w *CheckWorker) searchParent(ctx context.Context, title string) (id int, ok bool, err error) {
 	found, err := w.IGDB.SearchGames(ctx, title, parentSearchLimit, nil, enum.IGDBSearchShowAll)
 	if err != nil {
-		return 0, nil, false, fmt.Errorf("dlc_import_check: search IGDB for parent %q: %w", title, err)
+		return 0, false, fmt.Errorf("dlc_import_check: search IGDB for parent %q: %w", title, err)
 	}
 	d := matching.Decide(title, candidates(found))
 	if !d.Confident {
 		slog.DebugContext(ctx, "dlc_import_check: no confident IGDB game for a parent not in the library",
 			"parent_title", title, "best_score", d.BestScore)
-		return 0, nil, false, nil
+		return 0, false, nil
 	}
-	return int(d.ResolvedID), []string{title}, true, nil
+	return int(d.ResolvedID), true, nil
 }
 
 // importDLC writes the Owned extra e as its own External game, matched to the

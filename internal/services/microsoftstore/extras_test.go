@@ -143,6 +143,10 @@ func TestGetLibraryListsOwnedExtras(t *testing.T) {
 			t.Errorf("extra %s missing", id)
 			continue
 		}
+		// Its Store ID is its product ID.
+		if g.IGDBStoreID != id {
+			t.Errorf("extra %s has Store ID %q, want %q", id, g.IGDBStoreID, id)
+		}
 		if g.Title != w.Title || g.OwnershipStatus != w.OwnershipStatus || g.ParentExternalID != w.ParentExternalID ||
 			g.ParentTitle != w.ParentTitle || !slices.Equal(g.Platforms, w.Platforms) {
 			t.Errorf("extra %s = %+v, want %+v", id, g, w)
