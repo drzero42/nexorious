@@ -245,6 +245,30 @@ account above; the card connected in both **[tested]**.
   helper works with, so the Nintendo eShop is added once the helper release with its rule is
   published. That accepts the store-complaint risk under Risks.
 
+## Owned add-ons: not readable (2026-12-25)
+
+Can a sync tell which add-ons (DLC) an account owns, as asked in
+[#2080](https://github.com/drzero42/nexorious/issues/2080)? **No query found that works with the
+stored sign-in names them.** Tested with the sync's own session token and API key, on an account
+with one card that holds a game and add-on content and two that hold add-on content only.
+
+- **The cards carry only flags** **[tested]**. `hasReleasedAddOnContents` and its `Nx` and `Ounce`
+  forms say that a card holds add-on content, not which or how much.
+- **The portal knows no more** **[tested]**. Opening a card sends
+  `vgcViewV2(idToken, vgcViewId, language)`, which returns the same `VgcView` type as the list,
+  with the same fields. The card's page shows only "Downloadable content".
+- **The list of owned titles is refused** **[tested]**.
+  `account.rights.titleIds(idToken, limit, offset) { titleIds offsetInfo { total } }` looks like
+  the title IDs an account has rights to **[inferred]**. It answers `FORBIDDEN` (5203, "You cannot
+  consume this service") with the portal's API key. No other key was tried: that would be working
+  around a refusal, with an account that holds the user's purchases.
+- **The shop catalog says what exists, not what is owned.** It lists a game's DLC with title IDs
+  ([nsuid-mapper](https://github.com/maixiang-sh/nsuid-mapper/blob/594c7de8e437a84942dedf98f856be9382b0d305/src/upstreams/savanna.ts))
+  **[code]**. No field for ownership was found on a DLC **[tested]**.
+
+The GraphQL refuses introspection and blanks its error messages, so field names were guessed and
+checked by the position of the errors **[tested]**. A field nobody guessed cannot be ruled out.
+
 ## Which code to build on
 
 | Project | State | As a dependency |
