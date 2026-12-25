@@ -285,6 +285,9 @@
       "verifyAndConnect": "Verify & Connect",
       "verifying": "Verifying...",
       "store": {
+        "notSynced": "DLC is not synced.",
+        "setUp": "Set up",
+        "setUpLabel": "Set up DLC sync",
         "title": "DLC (optional)",
         "intro": "Your Web API key cannot list the DLC you own. Add a Steam store sign-in and each sync brings in your DLC too.",
         "warning": "<strong>Think before you add it:</strong> unlike the Web API key, which can only read, a store sign-in is close to full access to your Steam account. Nexorious stores it encrypted and uses it only to list what you own. It lasts about 200 days.",

@@ -1,5 +1,6 @@
 export { SyncServiceCard } from './sync-service-card';
 export { SteamConnectionCard } from './steam-connection-card';
+export { SteamDlcHint } from './steam-store-sign-in';
 export { EpicGamesStoreConnectionCard } from './epic-games-store-connection-card';
 export { GOGConnectionCard } from './gog-connection-card';
 export { PlaystationStoreConnectionCard } from './playstation-store-connection-card';

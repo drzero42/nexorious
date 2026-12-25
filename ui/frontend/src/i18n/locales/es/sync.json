@@ -297,6 +297,9 @@
       "verifyAndConnect": "Verificar y conectar",
       "verifying": "Verificando...",
       "store": {
+        "notSynced": "Los DLC no se sincronizan.",
+        "setUp": "Configurar",
+        "setUpLabel": "Configurar la sincronización de DLC",
         "title": "DLC (opcional)",
         "intro": "Tu clave de API web no puede mostrar los DLC que tienes. Añade un inicio de sesión de la tienda de Steam y cada sincronización traerá también tus DLC.",
         "warning": "<strong>Piénsalo antes de añadirlo:</strong> a diferencia de la clave de API web, que solo permite leer, un inicio de sesión de la tienda da casi acceso completo a tu cuenta de Steam. Nexorious lo guarda cifrado y solo lo usa para ver lo que tienes. Dura unos 200 días.",

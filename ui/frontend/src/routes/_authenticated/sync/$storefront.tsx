@@ -18,6 +18,7 @@ import {
 } from '@/hooks';
 import {
   SteamConnectionCard,
+  SteamDlcHint,
   EpicGamesStoreConnectionCard,
   GOGConnectionCard,
   PlaystationStoreConnectionCard,
@@ -233,6 +234,14 @@ function SyncDetailPage() {
   const connectionSectionOpen =
     chosenConnectionOpen ?? (configLoaded && storeConnection.needsAttention);
 
+  // Only once the connection has loaded, so the hint does not flash by for a
+  // user who has a store sign-in.
+  const steamWithoutDlc =
+    storefront === SyncStorefront.STEAM &&
+    storeConnection.status === 'connected' &&
+    connection !== undefined &&
+    !connection.storeSignIn;
+
   const handleUpdateConfig = async (data: SyncConfigUpdateData) => {
     try {
       await updateConfig({ storefront, data });
@@ -431,13 +440,16 @@ function SyncDetailPage() {
                 />
               )}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <CardDescription className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 {t('serviceCard.lastSynced', {
                   time: formatRelativeTime(config.lastSyncedAt, t('serviceCard.never')),
                 })}
               </CardDescription>
+              {steamWithoutDlc && (
+                <SteamDlcHint onOpenConnection={() => setChosenConnectionOpen(true)} />
+              )}
             </div>
             <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
               <ConnectionToggle

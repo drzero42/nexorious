@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -41,6 +42,40 @@ const storeSignInSchema = z.object({
 });
 
 type StoreSignInForm = z.infer<typeof storeSignInSchema>;
+
+const TITLE_ID = 'steam-store-sign-in-title';
+
+/**
+ * Says that a connected Steam syncs without DLC, and leads to the store
+ * sign-in in the connection section, which is closed while Steam is connected.
+ */
+export function SteamDlcHint({ onOpenConnection }: { onOpenConnection: () => void }) {
+  const { t } = useTranslation('sync');
+
+  const setUp = () => {
+    // The section has to be on the page before it can be scrolled to.
+    flushSync(onOpenConnection);
+    const title = document.getElementById(TITLE_ID);
+    title?.scrollIntoView();
+    title?.focus({ preventScroll: true });
+  };
+
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {t('cards.steam.store.notSynced')}
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto p-0"
+        aria-label={t('cards.steam.store.setUpLabel')}
+        onClick={setUp}
+      >
+        {t('cards.steam.store.setUp')}
+      </Button>
+    </p>
+  );
+}
 
 /**
  * The optional second sign-in of a connected Steam, which its DLC is read
@@ -128,9 +163,9 @@ export function SteamStoreSignIn({ storeSignIn }: { storeSignIn?: StoreSignIn })
   );
 
   return (
-    <section aria-labelledby="steam-store-sign-in-title" className="space-y-4 border-t pt-4">
+    <section aria-labelledby={TITLE_ID} className="space-y-4 border-t pt-4">
       <div className="space-y-1">
-        <h3 id="steam-store-sign-in-title" className="text-heading-md">
+        <h3 id={TITLE_ID} tabIndex={-1} className="scroll-mt-20 text-heading-md outline-none">
           {t('cards.steam.store.title')}
         </h3>
         <p className="text-sm text-muted-foreground">
