@@ -201,9 +201,9 @@ type ExternalGame struct {
 	// ResolvedIGDBID (#2101): one of the ExternalGameState values.
 	State ExternalGameState `bun:"state,scanonly" json:"-"`
 	// IGDBStoreID is the ID IGDB keeps for the product in its store records
-	// (#2121): for Steam, GOG and Microsoft Store the store ID, for the
-	// PlayStation Store the game's concept (#2122), for Epic Games Store the
-	// game's offer ID. Nil for a storefront IGDB has no store records of,
+	// (#2121): for Steam, GOG, Microsoft Store and itch.io the store ID, for
+	// the PlayStation Store the game's concept (#2122), for Epic Games Store
+	// the game's offer ID. Nil for a storefront IGDB has no store records of,
 	// and for a game the sync found none for.
 	IGDBStoreID *string `bun:"igdb_store_id" json:"-"`
 	// StoreIDResult is what IGDB's store records said of IGDBStoreID at the
