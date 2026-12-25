@@ -31,30 +31,29 @@ func CodeAt(secret string, t time.Time) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("twofactor: decode secret: %w", err)
 	}
-	return codeAtStep(key, stepAt(t)), nil
-}
-
-func codeAtStep(key []byte, n int64) string {
 	mac := hmac.New(sha1.New, key)
 	var counter [8]byte
-	binary.BigEndian.PutUint64(counter[:], uint64(n)) //nolint:gosec // a step since 1970 is never negative
+	binary.BigEndian.PutUint64(counter[:], uint64(stepAt(t))) //nolint:gosec // a step since 1970 is never negative
 	mac.Write(counter[:])
 	sum := mac.Sum(nil)
 	offset := sum[len(sum)-1] & 0xf
 	value := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
-	return fmt.Sprintf("%06d", value%1_000_000)
+	return fmt.Sprintf("%06d", value%1_000_000), nil
 }
 
 // matchStep returns the step whose code is code, out of the current one, the
 // previous and the next, when it is later than lastUsed.
-func matchStep(key []byte, code string, now time.Time, lastUsed int64) (int64, bool) {
-	current := stepAt(now)
-	for n := current - 1; n <= current+1; n++ {
-		if n > lastUsed && subtle.ConstantTimeCompare([]byte(codeAtStep(key, n)), []byte(code)) == 1 {
-			return n, true
+func matchStep(secret, code string, now time.Time, lastUsed int64) (n int64, ok bool, err error) {
+	for _, t := range []time.Time{now.Add(-step), now, now.Add(step)} {
+		want, err := CodeAt(secret, t)
+		if err != nil {
+			return 0, false, err
+		}
+		if n := stepAt(t); n > lastUsed && subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			return n, true, nil
 		}
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 // setupURI is what the QR code holds, in the format authenticator apps read.

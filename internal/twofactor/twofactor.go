@@ -262,10 +262,11 @@ func (s *Service) checkCode(ctx context.Context, tx bun.Tx, userID, code string)
 
 	usedStep, ok := st.LastUsedStep, false
 	if code = normalize(code); isAuthenticatorCode(code) {
-		if key, err := s.decryptSecret(st.EncryptedSecret); err != nil {
+		n, match, err := s.matchEncrypted(st.EncryptedSecret, code, st.LastUsedStep)
+		if err != nil {
 			slog.ErrorContext(ctx, "two-factor: the secret cannot be decrypted; Authenticator codes fail until it is reset",
 				logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
-		} else if n, match := matchStep(key, code, s.now(), st.LastUsedStep); match {
+		} else if match {
 			usedStep, ok = n, true
 		}
 	} else {
@@ -307,12 +308,13 @@ func isAuthenticatorCode(code string) bool {
 	return len(code) == 6 && strings.Trim(code, "0123456789") == ""
 }
 
-func (s *Service) decryptSecret(encrypted string) ([]byte, error) {
+// matchEncrypted is matchStep for a stored secret, now.
+func (s *Service) matchEncrypted(encrypted, code string, lastUsed int64) (int64, bool, error) {
 	secret, err := s.enc.Decrypt(encrypted)
 	if err != nil {
-		return nil, err
+		return 0, false, fmt.Errorf("twofactor: decrypt secret: %w", err)
 	}
-	return secretEncoding.DecodeString(string(secret))
+	return matchStep(string(secret), code, s.now(), lastUsed)
 }
 
 // Setup is what an authenticator app needs: the secret, and the URI holding it
@@ -370,11 +372,10 @@ func (s *Service) Confirm(ctx context.Context, userID, code string, also func(ct
 		if err != nil {
 			return nil, fmt.Errorf("twofactor: load setup: %w", err)
 		}
-		key, err := s.decryptSecret(encrypted)
+		used, ok, err := s.matchEncrypted(encrypted, normalize(code), 0)
 		if err != nil {
-			return nil, fmt.Errorf("twofactor: decrypt secret: %w", err)
+			return nil, err
 		}
-		used, ok := matchStep(key, normalize(code), s.now(), 0)
 		if !ok {
 			return ErrWrongCode, nil
 		}
