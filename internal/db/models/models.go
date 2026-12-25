@@ -303,6 +303,7 @@ type UserSettings struct {
 	DateFormat               string    `bun:"date_format,notnull"            json:"date_format"`
 	Theme                    string    `bun:"theme,notnull"                  json:"theme"`
 	Language                 string    `bun:"language,notnull"               json:"language"`
+	HiddenDashboardSections  []string  `bun:"hidden_dashboard_sections,array,notnull" json:"hidden_dashboard_sections"`
 	LastSeenChangelogVersion *string   `bun:"last_seen_changelog_version"    json:"last_seen_changelog_version,omitempty"`
 	CreatedAt                time.Time `bun:"created_at,nullzero,notnull"             json:"created_at"`
 	UpdatedAt                time.Time `bun:"updated_at,nullzero,notnull"             json:"updated_at"`

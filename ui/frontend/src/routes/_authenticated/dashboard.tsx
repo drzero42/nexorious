@@ -3,7 +3,11 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
 import { useCollectionStats } from '@/hooks';
-import { ProgressStatistics, CurrentlyPlayingSection } from '@/components/dashboard';
+import {
+  ProgressStatistics,
+  CurrentlyPlayingSection,
+  DashboardShelf,
+} from '@/components/dashboard';
 import { Gamepad2 } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { PageHeader } from '@/components/layout/page-header';
@@ -190,8 +194,11 @@ function DashboardPage() {
       {stats && stats.totalGames > 0 && (
         <>
           <CurrentlyPlayingSection />
+          <DashboardShelf shelf="almost_there" />
 
-          <ProgressStatistics stats={stats} className="mb-6" />
+          <ProgressStatistics stats={stats} className="mb-8" />
+          <DashboardShelf shelf="achievements_complete" />
+          <DashboardShelf shelf="loved" />
           <div className="grid gap-6 lg:grid-cols-2">
             <TopGenres genreStats={stats.genreStats} />
             <PersonalStats stats={stats} />

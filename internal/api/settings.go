@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -37,6 +38,10 @@ var validThemes = map[string]bool{"system": true, "light": true, "dark": true}
 // of languages differ.
 var validLanguage = regexp.MustCompile(`^(auto|[a-z]{2,3}(-[A-Z]{2})?)$`)
 
+// hideableDashboardSections is the closed set accepted in
+// hidden_dashboard_sections by PATCH /api/settings.
+var hideableDashboardSections = map[string]bool{"almost_there": true, "achievements_complete": true, "loved": true}
+
 // SettingsHandler handles /api/settings endpoints.
 type SettingsHandler struct {
 	db *bun.DB
@@ -52,6 +57,9 @@ type settingsResponse struct {
 	DateFormat string `json:"date_format"`
 	Theme      string `json:"theme"`
 	Language   string `json:"language"`
+	// The dashboard sections the user hides, so a section added later shows
+	// until the user hides it.
+	HiddenDashboardSections []string `json:"hidden_dashboard_sections"`
 }
 
 // defaultUserSettings is a new settings row for userID: every preference at its
@@ -59,19 +67,20 @@ type settingsResponse struct {
 // gets its default in one place rather than the zero value Bun would insert.
 func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 	return models.UserSettings{
-		UserID:     userID,
-		DealRegion: defaultDealRegion,
-		DateFormat: defaultDateFormat,
-		Theme:      defaultTheme,
-		Language:   defaultLanguage,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		UserID:                  userID,
+		DealRegion:              defaultDealRegion,
+		DateFormat:              defaultDateFormat,
+		Theme:                   defaultTheme,
+		Language:                defaultLanguage,
+		HiddenDashboardSections: []string{},
+		CreatedAt:               now,
+		UpdatedAt:               now,
 	}
 }
 
 // toSettingsResponse maps a settings row to its API shape.
 func toSettingsResponse(s models.UserSettings) settingsResponse {
-	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language}
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, HiddenDashboardSections: s.HiddenDashboardSections}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -96,6 +105,8 @@ type updateSettingsRequest struct {
 	DateFormat *string `json:"date_format"`
 	Theme      *string `json:"theme"`
 	Language   *string `json:"language"`
+	// Replaces the stored list.
+	HiddenDashboardSections *[]string `json:"hidden_dashboard_sections"`
 }
 
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
@@ -151,12 +162,26 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.Language = *req.Language
 	}
 
+	if req.HiddenDashboardSections != nil {
+		hidden := []string{}
+		for _, section := range *req.HiddenDashboardSections {
+			if !hideableDashboardSections[section] {
+				return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid hidden_dashboard_sections")
+			}
+			if !slices.Contains(hidden, section) {
+				hidden = append(hidden, section)
+			}
+		}
+		s.HiddenDashboardSections = hidden
+	}
+
 	_, err = h.db.NewInsert().Model(&s).
 		On("CONFLICT (user_id) DO UPDATE").
 		Set("deal_region = EXCLUDED.deal_region").
 		Set("date_format = EXCLUDED.date_format").
 		Set("theme = EXCLUDED.theme").
 		Set("language = EXCLUDED.language").
+		Set("hidden_dashboard_sections = EXCLUDED.hidden_dashboard_sections").
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {

@@ -212,6 +212,12 @@
     "averageHoursPerGame": "Average Hours per Game",
     "averageCompletionTime": "Average Completion Time",
     "currentlyPlaying": "Currently Playing",
+    "showAll": "Show all ({{total}})",
+    "shelf": {
+      "almost_there": "Almost there",
+      "achievements_complete": "100% achievements",
+      "loved": "Loved"
+    },
     "pageTitle": "Dashboard | Nexorious",
     "title": "Dashboard",
     "subtitle": "Your gaming statistics and insights",

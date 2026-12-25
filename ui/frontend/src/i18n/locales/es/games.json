@@ -225,6 +225,12 @@
     "averageHoursPerGame": "Media de horas por juego",
     "averageCompletionTime": "Tiempo medio para completar",
     "currentlyPlaying": "Jugando ahora",
+    "showAll": "Ver todos ({{total}})",
+    "shelf": {
+      "almost_there": "Casi completo",
+      "achievements_complete": "100 % de logros",
+      "loved": "Favoritos"
+    },
     "pageTitle": "Panel | Nexorious",
     "title": "Panel",
     "subtitle": "Tus estadísticas y datos de juego",

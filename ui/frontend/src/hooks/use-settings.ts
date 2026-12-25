@@ -17,6 +17,9 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation<Settings, Error, Partial<Settings>, number>({
     mutationFn: settingsApi.updateSettings,
+    // One save at a time: the server reads the row and writes it back, so two at
+    // once could undo each other.
+    scope: { id: 'settings' },
     onMutate: currentSession,
     onSuccess: (updated, _patch, session) => {
       if (!isCurrentSession(session)) return;

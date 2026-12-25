@@ -294,3 +294,65 @@ func TestSettings_LanguageDefaultForChangelogRow(t *testing.T) {
 		t.Fatalf("GET settings want language auto, got %s", rec.Body.String())
 	}
 }
+
+func TestSettings_HiddenDashboardSections(t *testing.T) {
+	truncateAllTables(t)
+	userID := "u-settings-dash-user"
+	insertAuthTestUser(t, testDB, userID, "settings-dash-user", "pass123", true, false)
+
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+
+	do := func(t *testing.T, method, bodyJSON string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(bodyJSON))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		return rec
+	}
+	// wantSaved checks the list a GET returns, as raw JSON so that null and []
+	// differ.
+	wantSaved := func(t *testing.T, want string) {
+		t.Helper()
+		rec := do(t, http.MethodGet, "")
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+			t.Fatalf("unmarshal settings response: %v", err)
+		}
+		if got := string(m["hidden_dashboard_sections"]); got != want {
+			t.Fatalf("hidden_dashboard_sections want %s, got %s", want, got)
+		}
+	}
+	patch := func(t *testing.T, bodyJSON string, wantCode int) {
+		t.Helper()
+		if rec := do(t, http.MethodPatch, bodyJSON); rec.Code != wantCode {
+			t.Fatalf("PATCH %s want %d, got %d: %s", bodyJSON, wantCode, rec.Code, rec.Body.String())
+		}
+	}
+
+	// No settings row, then a row created by saving another setting.
+	wantSaved(t, `[]`)
+	patch(t, `{"theme":"dark"}`, http.StatusOK)
+	wantSaved(t, `[]`)
+
+	patch(t, `{"hidden_dashboard_sections":["almost_there","achievements_complete","loved"]}`, http.StatusOK)
+	wantSaved(t, `["almost_there","achievements_complete","loved"]`)
+
+	// A PATCH replaces the list, and storing a section twice says nothing more.
+	patch(t, `{"hidden_dashboard_sections":["loved","loved"]}`, http.StatusOK)
+	wantSaved(t, `["loved"]`)
+
+	// Saving another setting, or null, leaves the list alone.
+	patch(t, `{"deal_region":"gb"}`, http.StatusOK)
+	patch(t, `{"hidden_dashboard_sections":null}`, http.StatusOK)
+	wantSaved(t, `["loved"]`)
+
+	// One unknown value refuses the whole list.
+	patch(t, `{"hidden_dashboard_sections":["almost_there","top_genres"]}`, http.StatusUnprocessableEntity)
+	wantSaved(t, `["loved"]`)
+
+	patch(t, `{"hidden_dashboard_sections":[]}`, http.StatusOK)
+	wantSaved(t, `[]`)
+}
