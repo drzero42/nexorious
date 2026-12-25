@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, User, ChevronDown, ExternalLink, PanelLeftOpen } from 'lucide-react';
+import { LogOut, User, ChevronDown, ExternalLink, PanelLeftOpen, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -15,13 +15,15 @@ import { useSupportLinks } from './use-support-links';
 import { VersionFooter } from './version-footer';
 import { NavDrawer } from './nav-drawer';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { commandMenuKeys, useOpenCommandMenu } from '@/components/command-menu';
 
 export function Sidebar() {
   const { t } = useTranslation('shell');
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
   const supportLinks = useSupportLinks();
+  const openCommandMenu = useOpenCommandMenu();
   return (
     // The rail is violet in daylight and night in the night theme (its
     // tokens, globals.css). `dark` gives everything inside it light text;
@@ -44,8 +46,31 @@ export function Sidebar() {
         <NavDrawer icon={PanelLeftOpen} />
       </div>
 
-      {/* Navigation */}
       <TooltipProvider delayDuration={200}>
+        {/* The Command menu; the rail has room for its icon only */}
+        <div className="px-3 pb-3 md:max-lg:flex md:max-lg:justify-center md:max-lg:px-0">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={openCommandMenu}
+                aria-keyshortcuts={commandMenuKeys.aria}
+                className="flex h-9 w-full items-center gap-2.5 rounded-md bg-sidebar-accent/50 px-3 text-sm text-sidebar-muted-foreground transition-colors hover:bg-sidebar-accent md:max-lg:w-9 md:max-lg:justify-center md:max-lg:px-0"
+              >
+                <Search className="h-4 w-4 shrink-0" />
+                <span className="truncate md:max-lg:sr-only">{t('commandMenu.open')}</span>
+                <kbd aria-hidden="true" className="ml-auto shrink-0 text-xs md:max-lg:hidden">
+                  {commandMenuKeys.label}
+                </kbd>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="hidden md:max-lg:block" aria-hidden="true">
+              {t('commandMenu.open')} {commandMenuKeys.label}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+
+        {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 pb-4 md:max-lg:px-2">
           {/* Main navigation items */}
           <ul className="space-y-0.5">

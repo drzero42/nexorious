@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useSearchIGDB } from '@/hooks/use-games';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n';
@@ -186,7 +187,7 @@ export function IGDBSearch({
   const showId = React.useId();
   const [query, setQuery] = React.useState(initialQuery);
   const [show, setShow] = React.useState<IGDBSearchShow>(initialShow);
-  const debouncedQuery = useDebounce(query, 300);
+  const debouncedQuery = useDebouncedValue(query, 300);
 
   const changeShow = (next: IGDBSearchShow) => {
     setShow(next);
@@ -318,29 +319,6 @@ export function IGDBSearch({
       </Command>
     </div>
   );
-}
-
-// ============================================================================
-// Hooks
-// ============================================================================
-
-/**
- * Debounce hook to delay value updates.
- */
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = React.useState(value);
-
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [value, delay]);
-
-  return debouncedValue;
 }
 
 // ============================================================================

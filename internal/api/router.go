@@ -478,6 +478,9 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		poolsGroup.DELETE("/:id/games/:userGameId", poolsHandler.HandleRemovePoolGame)
 		poolsGroup.PUT("/:id/queue", poolsHandler.HandleSetQueue)
 
+		// The Command menu's search (#2153)
+		e.GET("/api/search", NewSearchHandler(db).HandleSearch, auth.AuthMiddleware(db))
+
 		// Library Smells routes (#1144). Static "" before "/:checkID"; the
 		// /apply, /ignore, /ignored segments are children of :checkID.
 		smellsHandler := NewLibrarySmellsHandler(db)

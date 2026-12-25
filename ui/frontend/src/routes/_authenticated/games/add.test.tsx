@@ -16,6 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => () => ({}),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   useNavigate: () => mockNavigate,
+  useSearch: () => ({}),
 }));
 
 // Mock IGDBSearch to expose its onSelect callback and the showLibraryStatus prop

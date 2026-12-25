@@ -66,7 +66,7 @@ Nexorious is as much about working through your backlog as cataloguing it. The m
 
 ## Finding games in your library
 
-The **Library** page is built for digging through a large collection. At the top you have a search box (by title), a sort control with a direction toggle, and a switch between grid and list views.
+The **Library** page is built for digging through a large collection. At the top you have a [search box](#searching-by-title), a sort control with a direction toggle, and a switch between grid and list views.
 
 You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, tags, and [pools](planning.md#seeing-pools-from-the-library). Combine as many as you like; a clear-filters control resets them. Large collections are paged, and you can choose how many games to show at once.
 
@@ -79,6 +79,14 @@ The **Achievements** filters find games by their achievement counts: **Games wit
 Games marked *Not Interested* are hidden until you pick that status in the play status filter; pick it alone to see only those games, or alongside other statuses to see them together.
 
 Selecting several games at once lets you act on them together — change their play status or remove them in bulk — which saves a lot of clicking when tidying up.
+
+### Searching by title
+
+The search box finds games by title. It ignores case, accents, punctuation and spaces, and takes your words in any order: "pokemon" finds *Pokémon*, "spider man" and "spiderman" both find *Spider-Man*, and "baldurs gate" finds *Baldur's Gate*. Special letters are found by their plain spelling: *ø* by "o", *æ* by "ae", *ł* by "l" and *ß* by "ss". Numbers and Roman numerals find each other from 2 to 20: "baldurs gate 3" finds *Baldur's Gate III*. Every word has to be in the title.
+
+It also finds games by your notes. There, what you type has to appear exactly as one phrase, though capitals don't matter.
+
+Titles match the same way in a [pool's filter](planning.md), in the [Command menu](getting-started.md#the-command-menu), in `nexctl`, and for an [AI agent](ai-chats.md).
 
 ## Library health
 

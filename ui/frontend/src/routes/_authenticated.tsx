@@ -5,6 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { ThemeSync } from '@/components/theme/theme-sync';
 import { LanguageSync } from '@/i18n/language-sync';
+import { CommandMenuProvider } from '@/components/command-menu';
 import { Sidebar, MobileNav } from '@/components/navigation';
 import { useHealthStatus } from '@/hooks/use-health-status';
 import { useAdminHealthWarnings } from '@/hooks/use-admin-health-warnings';
@@ -59,67 +60,69 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
     <RouteGuard>
       <ThemeSync />
       <LanguageSync />
-      <div className="flex h-dvh flex-col md:flex-row">
-        <MobileNav />
-        <Sidebar />
-        <div className="flex-1 flex flex-col md:ml-[calc(72px+env(safe-area-inset-left))] lg:ml-[calc(16rem+env(safe-area-inset-left))] min-h-0 min-w-0">
-          {health?.igdb_status === 'not_configured' && (
-            <ShellBanner>
-              <Trans t={t} i18nKey="banners.igdbNotConfigured" components={bannerMarkup} />
-            </ShellBanner>
-          )}
-          {health?.igdb_status === 'invalid_credentials' && (
-            <ShellBanner>
-              <Trans t={t} i18nKey="banners.igdbInvalidCredentials" components={bannerMarkup} />
-            </ShellBanner>
-          )}
-          {privilegedDbRole && (
-            <ShellBanner>
-              <Trans
-                t={t}
-                i18nKey="banners.dbRolePrivileged"
-                values={{ role: privilegedDbRole.role }}
-                components={{
-                  ...bannerMarkup,
-                  fix: (
-                    <a
-                      href={helpLinks.databaseRoleWarning}
-                      {...helpLinkProps}
-                      className="underline"
-                    />
-                  ),
-                }}
-              />
-            </ShellBanner>
-          )}
-          {pgClientUnavailable && (
-            <ShellBanner>
-              <Trans
-                t={t}
-                i18nKey="banners.pgClientUnavailable"
-                values={{
-                  server: pgClientUnavailable.server_version,
-                  needed: pgClientUnavailable.needed,
-                  found: pgClientUnavailable.found,
-                }}
-                components={{
-                  ...bannerMarkup,
-                  fix: (
-                    <a
-                      href={helpLinks.postgresqlVersions}
-                      {...helpLinkProps}
-                      className="underline"
-                    />
-                  ),
-                }}
-              />
-            </ShellBanner>
-          )}
-          <main className="flex-1 overflow-auto min-h-0 min-w-0 pt-6 pr-[calc(1.5rem+env(safe-area-inset-right))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1.5rem+env(safe-area-inset-left))] md:pl-6">
-            {children ?? <Outlet />}
-          </main>
+      <CommandMenuProvider>
+        <div className="flex h-dvh flex-col md:flex-row">
+          <MobileNav />
+          <Sidebar />
+          <div className="flex-1 flex flex-col md:ml-[calc(72px+env(safe-area-inset-left))] lg:ml-[calc(16rem+env(safe-area-inset-left))] min-h-0 min-w-0">
+            {health?.igdb_status === 'not_configured' && (
+              <ShellBanner>
+                <Trans t={t} i18nKey="banners.igdbNotConfigured" components={bannerMarkup} />
+              </ShellBanner>
+            )}
+            {health?.igdb_status === 'invalid_credentials' && (
+              <ShellBanner>
+                <Trans t={t} i18nKey="banners.igdbInvalidCredentials" components={bannerMarkup} />
+              </ShellBanner>
+            )}
+            {privilegedDbRole && (
+              <ShellBanner>
+                <Trans
+                  t={t}
+                  i18nKey="banners.dbRolePrivileged"
+                  values={{ role: privilegedDbRole.role }}
+                  components={{
+                    ...bannerMarkup,
+                    fix: (
+                      <a
+                        href={helpLinks.databaseRoleWarning}
+                        {...helpLinkProps}
+                        className="underline"
+                      />
+                    ),
+                  }}
+                />
+              </ShellBanner>
+            )}
+            {pgClientUnavailable && (
+              <ShellBanner>
+                <Trans
+                  t={t}
+                  i18nKey="banners.pgClientUnavailable"
+                  values={{
+                    server: pgClientUnavailable.server_version,
+                    needed: pgClientUnavailable.needed,
+                    found: pgClientUnavailable.found,
+                  }}
+                  components={{
+                    ...bannerMarkup,
+                    fix: (
+                      <a
+                        href={helpLinks.postgresqlVersions}
+                        {...helpLinkProps}
+                        className="underline"
+                      />
+                    ),
+                  }}
+                />
+              </ShellBanner>
+            )}
+            <main className="flex-1 overflow-auto min-h-0 min-w-0 pt-6 pr-[calc(1.5rem+env(safe-area-inset-right))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1.5rem+env(safe-area-inset-left))] md:pl-6">
+              {children ?? <Outlet />}
+            </main>
+          </div>
         </div>
-      </div>
+      </CommandMenuProvider>
     </RouteGuard>
   );
 }

@@ -34,6 +34,19 @@ Your username sits at the top, with links to your **Profile** and to log out.
 
 If you ever see a banner saying IGDB isn't configured or its credentials are invalid, search and metadata enrichment won't work until whoever runs the server fixes it — that's an admin task, covered in the Admin Guide.
 
+### The Command menu
+
+The Command menu takes you to any page, finds any game or pool, and starts a sync or an export, without leaving the keyboard. Press **Ctrl K** (**⌘ K** on a Mac) on any page, also while you're typing in a text field, or click **Search or go to…** at the top of the sidebar. On a phone, tap the search icon in the top bar: handy in a shop, when you wonder whether you already own a game, and on what. The shortcut does nothing while another dialog is open.
+
+Move with the arrow keys, press **Enter** to pick, and **Esc** to close. Opened empty, the menu lists:
+
+- **Go to** — every page in the sidebar, your profile, and the sync page of each storefront you've connected.
+- **Do** — **Add Game**, **Sync** for each connected storefront, and **Export as JSON** or **CSV**. A sync or an export starts at once, and an export opens the Import / Export page, where you download the file. One that can't start right now, for example because it is already running, is greyed out.
+
+Type to find games in your library and wishlist by title, DLC and every version included, and pools by name. A game shows its play status and the platforms you have it on, or that it's on your wishlist. Titles match [as they do in the library](library.md#searching-by-title), except that your notes aren't searched. Titles that start with what you typed come first, and at most 20 games are shown. When you go back from a game you opened this way, you return to the game whose page you were on, or else to your library.
+
+The last item, **Add '…'**, opens Add Game with what you typed already filled in.
+
 ### The dashboard
 
 The dashboard shows the games you're playing now, your totals, how your games are spread over the play statuses, your top genres and a few personal stats. It also has three shelves of games from your library:

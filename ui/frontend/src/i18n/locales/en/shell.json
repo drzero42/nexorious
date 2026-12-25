@@ -48,6 +48,27 @@
   "navDrawer": {
     "open": "Open menu"
   },
+  "commandMenu": {
+    "open": "Search or go to…",
+    "openMobile": "Find a game",
+    "title": "Command menu",
+    "mobileTitle": "Find a game",
+    "mobileDescription": "Do I already own this, and on what?",
+    "placeholder": "Find a game or pool, or go to a page…",
+    "goTo": "Go to",
+    "do": "Do",
+    "games": "Games",
+    "pools": "Pools",
+    "storefrontPage": "{{storefront}} sync page",
+    "syncStorefront": "Sync {{storefront}}",
+    "exportAs": "Export as {{format}}",
+    "addQuery": "Add '{{query}}'…",
+    "searching": "Searching…",
+    "noGames": "No game in your library or wishlist matches.",
+    "searchFailed": "The search failed.",
+    "moreGames_one": "Only the first game is shown. Type more of the title to narrow it down.",
+    "moreGames_other": "Only the first {{count}} games are shown. Type more of the title to narrow it down."
+  },
   "supportLinks": {
     "helpAndFeedback": "Help & feedback",
     "reportProblem": "Report a problem",
