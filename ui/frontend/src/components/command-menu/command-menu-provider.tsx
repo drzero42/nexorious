@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { MoveToLibraryDialog } from '@/components/games/move-to-library-dialog';
 import { RemoveGameDialog } from '@/components/games/remove-game-dialog';
 import type { GameShortcut } from '@/components/keyboard-shortcuts/shortcuts';
@@ -15,9 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { toggleLoved } from '@/hooks/use-games';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { errorText } from '@/api/error-text';
 import { forgetWantedGame, keepGameFocus } from '@/lib/game-list-focus';
 import { navigateToGameReturn } from '@/lib/game-return';
 import { isDialogOpen } from '@/lib/open-dialog';
@@ -27,7 +24,7 @@ import { OpenCommandMenuContext } from './context';
 import { findCurrentGame, findFetched, listAt, type CurrentGame } from './current-game';
 import { GameStep, type GameStepName } from './game-step';
 import { isCommandMenuShortcut } from './shortcut';
-import { openEditPage, stepEntryId, type GameDialog } from './use-game-entries';
+import { openEditPage, stepEntryId, useToggleLove, type GameDialog } from './use-game-entries';
 
 /**
  * The Command menu around the signed-in app: its shortcut works on every page,
@@ -37,7 +34,7 @@ import { openEditPage, stepEntryId, type GameDialog } from './use-game-entries';
  * on the same current game.
  */
 export function CommandMenuProvider({ children }: { children: ReactNode }) {
-  const { t } = useTranslation(['shell', 'games']);
+  const { t } = useTranslation('shell');
   const [open, setOpen] = useState(false);
   const isMobile = useMediaQuery('(max-width: 767px)');
   const queryClient = useQueryClient();
@@ -96,16 +93,14 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
     forgetWantedGame();
   }, [onList, pathname]);
 
+  const toggleLove = useToggleLove();
   const actOnGame = (action: GameShortcut): boolean => {
     const acted = findCurrentGame(location, document.activeElement, queryClient);
     const game = acted && findFetched(queryClient, acted.id);
     if (!game) return false;
     if (action === 'edit') openEditPage(navigate, acted);
-    else if (action === 'love') {
-      toggleLoved(queryClient, game).catch((err: unknown) =>
-        toast.error(errorText(err, t('edit.updateFailed', { ns: 'games' }))),
-      );
-    } else openMenuAt(action);
+    else if (action === 'love') toggleLove(game);
+    else openMenuAt(action);
     return true;
   };
   useShortcuts({

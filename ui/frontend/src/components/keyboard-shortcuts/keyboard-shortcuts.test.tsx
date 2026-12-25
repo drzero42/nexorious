@@ -183,6 +183,22 @@ describe('where the shortcuts do not act', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('on the star rating, for the keys it uses itself', async () => {
+    await open('/games/g1/edit');
+    const rating = await screen.findByRole('radiogroup', { name: /^Rate from 1 to 5/ });
+    rating.focus();
+    const chosen = (stars: string) =>
+      expect(within(rating).getByRole('button', { name: stars })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
+    chosen('3 stars');
+    await user.keyboard('5');
+    chosen('5 stars');
+    expect(rating).toHaveFocus();
+  });
+
   it('with Ctrl, Alt or ⌘', async () => {
     const { path } = await open('/games');
     await focusOn('Abzu');

@@ -4,7 +4,7 @@ import { CircleDashed, Edit, Heart, HeartOff, Library, ListPlus, Tag, Trash2 } f
 import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
 import { GAME_SHORTCUTS } from '@/components/keyboard-shortcuts/shortcuts';
-import { useChangeUserGame } from '@/hooks/use-games';
+import { useToggleLoved } from '@/hooks/use-games';
 import { setGameReturn } from '@/lib/game-return';
 import type { UserGame } from '@/types';
 import { useCurrentGame, type CurrentGame } from './current-game';
@@ -15,6 +15,15 @@ import type { CommandEntry } from './use-command-entries';
 export interface GameDialog {
   kind: 'move' | 'remove';
   game: UserGame;
+}
+
+/** Loves or unloves a game, and says so when that fails. */
+export function useToggleLove(): (game: UserGame) => void {
+  const { t } = useTranslation('games');
+  const toggleLoved = useToggleLoved();
+  return (game) => {
+    toggleLoved(game).catch((err: unknown) => toast.error(errorText(err, t('edit.updateFailed'))));
+  };
 }
 
 /** Opens the current game's Edit page. */
@@ -38,18 +47,10 @@ export function useGameEntries(
   const { t } = useTranslation(['shell', 'games', 'common']);
   const navigate = useNavigate();
   const { data: game } = useCurrentGame(current);
-  const { mutateAsync: changeGame } = useChangeUserGame(current?.id ?? '');
+  const toggleLove = useToggleLove();
 
   if (!current || !game) return { title: '', entries: [] };
   const { title } = game.game;
-
-  const setLoved = async (isLoved: boolean) => {
-    try {
-      await changeGame({ isLoved });
-    } catch (err) {
-      toast.error(errorText(err, t('edit.updateFailed', { ns: 'games' })));
-    }
-  };
 
   const entries: CommandEntry[] = [
     {
@@ -66,7 +67,7 @@ export function useGameEntries(
       icon: game.is_loved ? <HeartOff /> : <Heart />,
       shortcut: [GAME_SHORTCUTS.love],
       then: 'return',
-      run: () => void setLoved(!game.is_loved),
+      run: () => toggleLove(game),
     },
     {
       id: stepEntryId('pools'),
