@@ -287,7 +287,8 @@ func ApplyWishlist(fb *FilterBuilder, onlyWishlisted bool) {
 	})
 }
 
-// ApplySearch filters by title or personal notes (ILIKE match).
+// ApplySearch filters by title (TitleMatches) or by a phrase in the personal
+// notes.
 func ApplySearch(fb *FilterBuilder, query string) {
 	if query == "" {
 		return
@@ -298,16 +299,17 @@ func ApplySearch(fb *FilterBuilder, query string) {
 	})
 }
 
-// whereTitleOrNotesMatch adds an ILIKE match of query against the game title
-// or the personal notes. Notes are HTML (internal/notehtml), which stores
-// `&`, `<` and `>` escaped, so the notes are also matched against the query
-// escaped the same way; the query as typed still finds a note stored as plain
-// text before notes were cleaned.
+// whereTitleOrNotesMatch adds the condition that the game's title matches query
+// (TitleMatches) or that the personal notes contain it as one phrase (ILIKE).
+// Notes are HTML (internal/notehtml), which stores `&`, `<` and `>` escaped, so
+// the notes are also matched against the query escaped the same way; the query
+// as typed still finds a note stored as plain text before notes were cleaned.
 func whereTitleOrNotesMatch(q *bun.SelectQuery, query string) *bun.SelectQuery {
 	pattern := dbutil.LikeContains(query)
 	escaped := dbutil.LikeContains(notehtml.EscapeText(query))
+	title, args := TitleMatches("g.title", query)
 	return q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
-		q = q.WhereOr("g.title ILIKE ?", pattern)
+		q = q.WhereOr(title, args...)
 		q = q.WhereOr("ug.personal_notes IS NOT NULL AND (ug.personal_notes ILIKE ? OR ug.personal_notes ILIKE ?)", pattern, escaped)
 		return q
 	})

@@ -96,7 +96,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
 - `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); the login handler counts each attempt before checking the password.
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
-- `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules live.
+- `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules and the title-matching rule (`TitleMatches`, for every search of the Collection) live.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).
 - `internal/backup/` — backup and restore. Every operation runs under the service lock, and a restore always ends by restarting the process.
 - `internal/notify/` — notification events: the event-type registry, emitting events and delivering them to subscribed channels. An event that must commit with a change is emitted inside the caller's transaction.

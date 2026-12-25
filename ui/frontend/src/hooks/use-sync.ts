@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import * as syncApi from '@/api/sync';
@@ -53,8 +59,8 @@ export function useSyncConfig(platform: SyncStorefront) {
   });
 }
 
-export function useSyncStatus(platform: SyncStorefront) {
-  return useQuery({
+export function syncStatusQueryOptions(platform: SyncStorefront) {
+  return queryOptions({
     queryKey: syncKeys.status(platform),
     queryFn: () => syncApi.getSyncStatus(platform),
     refetchInterval: (query) => {
@@ -64,6 +70,10 @@ export function useSyncStatus(platform: SyncStorefront) {
       return data?.isSyncing ? 5000 : 30000;
     },
   });
+}
+
+export function useSyncStatus(platform: SyncStorefront) {
+  return useQuery(syncStatusQueryOptions(platform));
 }
 
 /**

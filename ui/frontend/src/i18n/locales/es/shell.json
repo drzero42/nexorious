@@ -48,6 +48,28 @@
   "navDrawer": {
     "open": "Abrir menú"
   },
+  "commandMenu": {
+    "open": "Buscar o ir a…",
+    "openMobile": "Buscar un juego",
+    "title": "Menú de comandos",
+    "mobileTitle": "Buscar un juego",
+    "mobileDescription": "¿Ya tengo este juego? ¿En qué plataforma?",
+    "placeholder": "Busca un juego o un grupo, o ve a una página…",
+    "goTo": "Ir a",
+    "do": "Hacer",
+    "games": "Juegos",
+    "pools": "Grupos",
+    "storefrontPage": "Página de sincronización de {{storefront}}",
+    "syncStorefront": "Sincronizar {{storefront}}",
+    "exportAs": "Exportar como {{format}}",
+    "addQuery": "Añadir «{{query}}»…",
+    "searching": "Buscando…",
+    "noGames": "Ningún juego de tu biblioteca o lista de deseos coincide.",
+    "searchFailed": "La búsqueda ha fallado.",
+    "moreGames_one": "Solo se muestra el primer juego. Escribe más del título para acotar la búsqueda.",
+    "moreGames_many": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda.",
+    "moreGames_other": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda."
+  },
   "supportLinks": {
     "helpAndFeedback": "Ayuda y comentarios",
     "reportProblem": "Informar de un problema",
