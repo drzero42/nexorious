@@ -86,6 +86,10 @@ func TestGetLibrary(t *testing.T) {
 		if g.ExternalID != w.ExternalID || g.Title != w.Title || g.StoreLink != w.StoreLink || !slices.Equal(g.Platforms, w.Platforms) {
 			t.Errorf("entry %d = %+v, want %+v", i, g, w)
 		}
+		// The game ID is the uid of IGDB's itch.io store records.
+		if g.IGDBStoreID != w.ExternalID {
+			t.Errorf("entry %d Store ID = %q, want %q", i, g.IGDBStoreID, w.ExternalID)
+		}
 		if g.OwnershipStatus != "owned" {
 			t.Errorf("entry %d ownership = %q, want owned", i, g.OwnershipStatus)
 		}

@@ -19,6 +19,11 @@ const (
 	// PlayStation Store concept IDs.
 	SourcePlayStationStoreUS = 36
 	SourceEpicGamesStore     = 26
+	// SourceAmazonGames is IGDB's "Amazon ADG": its uids are Amazon Games
+	// product IDs (amzn1.adg.product.<uuid>).
+	SourceAmazonGames = 23
+	// SourceItchIO is IGDB's "Itchio": its uids are itch.io's numeric game IDs.
+	SourceItchIO = 30
 )
 
 // StoreGame is an IGDB game a store record names.
@@ -74,9 +79,8 @@ type igdbExternalGame struct {
 }
 
 // LookupStoreIDs looks up uids in IGDB's store records (its external_games)
-// of the external game source source (SourceSteam, SourceGOG,
-// SourceMicrosoftStore, SourcePlayStationStoreUS, SourceEpicGamesStore), many
-// IDs per request. It returns, per ID, the distinct IGDB games its records
+// of the external game source source (one of the Source constants), many IDs
+// per request. It returns, per ID, the distinct IGDB games its records
 // name: several records naming one game count as one. An ID absent from the
 // map names no game. Any failed request fails the whole lookup.
 func (c *Client) LookupStoreIDs(ctx context.Context, source int, uids []string) (map[string][]StoreGame, error) {

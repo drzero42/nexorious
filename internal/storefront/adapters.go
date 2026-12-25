@@ -82,8 +82,8 @@ var definitions = []definition{
 	{slug: "epic-games-store", adapter: epicGamesStoreAdapter, account: epicGamesStoreAccount, storeLinks: &storeLinks{url: epicGamesStoreURL, search: epicGamesStoreSearchURL, resolver: epicGamesStoreResolver}, reachable: (*Connections).EpicGamesStoreConfigured, unreachable: ErrEpicGamesStoreNotConfigured, igdbSource: igdb.SourceEpicGamesStore},
 	{slug: "gog", adapter: gogAdapter, account: gogAccount, storeLinks: &storeLinks{url: gogStoreURL, resolver: gogResolver}, igdbSource: igdb.SourceGOG},
 	{slug: "humble-bundle", adapter: humbleBundleAdapter},
-	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled},
-	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}},
+	{slug: "amazon-games", adapter: amazonGamesAdapter, account: amazonGamesAccount, reachable: (*Connections).AmazonGamesConfigured, unreachable: ErrAmazonGamesNotInstalled, igdbSource: igdb.SourceAmazonGames},
+	{slug: "itch-io", adapter: itchIOAdapter, account: itchIOAccount, storeLinks: &storeLinks{url: itchIOStoreURL}, igdbSource: igdb.SourceItchIO},
 	{slug: "microsoft-store", adapter: microsoftStoreAdapter, account: microsoftStoreAccount, storeLinks: &storeLinks{url: microsoftStoreURL}, igdbSource: igdb.SourceMicrosoftStore},
 	{slug: "nintendo-eshop", adapter: nintendoEShopAdapter},
 }

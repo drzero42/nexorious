@@ -183,12 +183,14 @@ func entry(g *goitchio.Game) storefrontadapter.ExternalGameEntry {
 		platforms = append(platforms, PlatformWebBrowser)
 	}
 	link, _ := PageURL(g.URL)
+	id := strconv.FormatInt(g.ID, 10)
 	return storefrontadapter.ExternalGameEntry{
-		ExternalID:      strconv.FormatInt(g.ID, 10),
+		ExternalID:      id,
 		Title:           g.Title,
 		Platforms:       platforms,
 		OwnershipStatus: enum.OwnershipOwned,
 		StoreLink:       link,
+		IGDBStoreID:     id,
 	}
 }
 

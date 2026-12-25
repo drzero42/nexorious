@@ -98,6 +98,8 @@ func TestAdapter_MapsEntitlement(t *testing.T) {
 	want := storefrontadapter.ExternalGameEntry{
 		ExternalID: "amzn1.adg.product.9", Title: "Some Game",
 		Platforms: []string{"pc-windows"}, OwnershipStatus: "owned",
+		// The product ID is the uid of IGDB's Amazon ADG store records.
+		IGDBStoreID: "amzn1.adg.product.9",
 	}
 	if len(batches) != 1 || len(batches[0]) != 1 || !reflect.DeepEqual(batches[0][0], want) {
 		t.Errorf("batches = %+v, want [[%+v]]", batches, want)
