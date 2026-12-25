@@ -3,7 +3,8 @@
 Research for [#2081](https://github.com/drzero42/nexorious/issues/2081): what the Steam sign-in
 the Connection stores can read, which call lists the DLC an account owns, and what links a DLC
 to its base game. Checked 2026-12-25 against one real account, with the Web API key and SteamID
-its Steam Connection stores, and with a list saved from a browser signed in to the store.
+its Steam Connection stores, with a list saved from a browser signed in to the store, and with
+the account's own refresh token.
 
 Markers used below:
 
@@ -24,16 +25,18 @@ Markers used below:
   `IStoreBrowseService/GetItems` on `api.steampowered.com` answers for 100 apps a call, with no
   key: each app's type, name, platforms and `related_items.parent_appid`. **[measured]**
 
-So importing owned Steam DLC is possible, at the price of a second Steam sign-in: the store
-session. How long that session lasts unused, and how it would be captured and renewed, is not
-measured here. That is the decision #2081 waits on.
+So importing owned Steam DLC is possible, at the price of a second Steam sign-in: a stored
+refresh token the server renews the store cookie from. That renewal is measured below and
+works. What #2081 weighs is no longer whether it works, but whether to store a credential close
+to full account access for it.
 
 ## The sign-ins
 
 | Sign-in | Stored today | Reads |
 |---|---|---|
 | Web API key + SteamID | Yes; never expires | The games the account owns, with playtime. No DLC. |
-| Store session cookie (`steamLoginSecure` on `store.steampowered.com`) | No | Every owned app ID, DLC included. |
+| Store session cookie (`steamLoginSecure` on `store.steampowered.com`) | No | Every owned app ID, DLC included. Lasts ~24 h. |
+| Refresh token (`steamRefresh_steam` on `login.steampowered.com`) | No | Mints a store cookie on demand; lasts ~200 days. |
 | None | n/a | Any app's type, name, platforms and parent. |
 
 The Browser helper research left Steam on the manual key because the key never expires and a
@@ -41,10 +44,38 @@ captured sign-in gained nothing
 ([browser-extension-sign-ins.md](browser-extension-sign-ins.md)). Owned DLC is the first thing
 only the store session reads.
 
-The session's lifetime is **[not measured]**. The cookie is reported to hold a short-lived
-token the browser renews from a longer-lived one. **[reported]** A sync that runs unattended
-needs to know how long a stored session keeps working without a browser, and whether it can
-renew it itself, before this sign-in is worth storing.
+## Renewing the store session
+
+The store cookie (`steamLoginSecure`) lasts about 24 hours, so a sync cannot rely on a stored
+one. It is minted from a longer-lived refresh token, the `steamRefresh_steam` cookie
+`login.steampowered.com` sets at sign-in. On the account checked the refresh token's own
+`rt_exp` was 211 days out; other projects report about 200. **[measured]** **[reported]**
+
+A server mints a fresh store cookie from the refresh token in two requests, with no browser and
+no password: **[measured]**
+
+1. `POST https://login.steampowered.com/jwt/finalizelogin`, multipart, with `nonce` the refresh
+   token's JWT (the part after `<steamid>||`), a fresh `sessionid`, and a `redir`. It answers a
+   `steamID` and a `transfer_info` list, one entry per Steam domain.
+2. `POST` the `store.steampowered.com` entry's `url` with its `nonce`, `auth` and the `steamID`.
+   The reply sets a fresh `steamLoginSecure`, good for about 24 hours.
+
+Measured 2026-12-25 against the account's own refresh token:
+
+- **It works from a server**, with no browser: the minted cookie read the account's 914 owned
+  apps. **[measured]**
+- **The token is not tied to the address it was issued on.** A token issued on one network
+  minted a working cookie from another. **[measured]**
+- **The token does not rotate on this path.** The same refresh token minted a cookie twice in a
+  row; `finalizelogin` handed back no new one. So a sync stores the token once and reuses it
+  until it expires. **[measured]**
+- **The nonce is the JWT alone** (the part after `<steamid>||`); sending the whole cookie value
+  is refused with `AccessDenied`. **[measured]**
+
+The refresh token is set only when the sign-in chose to stay signed in, and it is `HttpOnly`,
+so it is read from a request's `Cookie` header, not from the page's scripts. **[measured]**
+Storing it is storing a credential close to full account access, where the Web API key is
+read-only: that is the cost #2081 weighs, not whether renewal works.
 
 ## Owned games: the Web API key
 
@@ -189,8 +220,6 @@ account does not own (none here) would need its title from one more `GetItems` c
 
 ## Not measured
 
-- How long a stored store session works unused, and whether a server can renew it.
-- Whether the session's token works on `api.steampowered.com` (for `GetDLCForApps` or others).
-- How stale `userdata` can be after a purchase.
+- How stale `userdata` can be after a purchase. Steam is **[reported]** to cache it.
 - Whether `GetItems`' `platforms` equal what the sync reads from `appdetails` today, one call a
   game. If they do, the library's platforms could come from the batched call too. **[inferred]**
