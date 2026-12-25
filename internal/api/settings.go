@@ -68,6 +68,8 @@ type settingsResponse struct {
 	// The dashboard's sections in the user's order; empty is the default. A
 	// section it lacks, such as one added later, is shown.
 	DashboardSections []models.DashboardSection `json:"dashboard_sections"`
+	// Whether the SPA's keyboard shortcuts work, the Command menu's aside.
+	KeyboardShortcuts bool `json:"keyboard_shortcuts"`
 }
 
 // defaultUserSettings is a new settings row for userID: every preference at its
@@ -81,6 +83,7 @@ func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 		Theme:             defaultTheme,
 		Language:          defaultLanguage,
 		DashboardSections: []models.DashboardSection{},
+		KeyboardShortcuts: true,
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
@@ -88,7 +91,7 @@ func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 
 // toSettingsResponse maps a settings row to its API shape.
 func toSettingsResponse(s models.UserSettings) settingsResponse {
-	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, DashboardSections: s.DashboardSections}
+	return settingsResponse{DealRegion: s.DealRegion, DateFormat: s.DateFormat, Theme: s.Theme, Language: s.Language, DashboardSections: s.DashboardSections, KeyboardShortcuts: s.KeyboardShortcuts}
 }
 
 // HandleGet handles GET /api/settings, returning defaults when no row exists.
@@ -115,6 +118,7 @@ type updateSettingsRequest struct {
 	Language   *string `json:"language"`
 	// Replaces the stored list.
 	DashboardSections *[]models.DashboardSection `json:"dashboard_sections"`
+	KeyboardShortcuts *bool                      `json:"keyboard_shortcuts"`
 }
 
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
@@ -181,6 +185,10 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.DashboardSections = *req.DashboardSections
 	}
 
+	if req.KeyboardShortcuts != nil {
+		s.KeyboardShortcuts = *req.KeyboardShortcuts
+	}
+
 	_, err = h.db.NewInsert().Model(&s).
 		On("CONFLICT (user_id) DO UPDATE").
 		Set("deal_region = EXCLUDED.deal_region").
@@ -188,6 +196,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		Set("theme = EXCLUDED.theme").
 		Set("language = EXCLUDED.language").
 		Set("dashboard_sections = EXCLUDED.dashboard_sections").
+		Set("keyboard_shortcuts = EXCLUDED.keyboard_shortcuts").
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(context.WithoutCancel(ctx))
 	if err != nil {

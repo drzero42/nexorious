@@ -4,6 +4,9 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { MoveToLibraryDialog } from '@/components/games/move-to-library-dialog';
 import { RemoveGameDialog } from '@/components/games/remove-game-dialog';
+import type { GameShortcut } from '@/components/keyboard-shortcuts/shortcuts';
+import { ShortcutsDialog } from '@/components/keyboard-shortcuts/shortcuts-dialog';
+import { useShortcuts } from '@/components/keyboard-shortcuts/use-shortcuts';
 import {
   Dialog,
   DialogContent,
@@ -12,30 +15,23 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { forgetWanted, keepListFocus } from '@/lib/list-focus';
 import { navigateToGameReturn } from '@/lib/game-return';
+import { isDialogOpen } from '@/lib/open-dialog';
 import { cn } from '@/lib/utils';
 import { CommandMenu } from './command-menu';
 import { OpenCommandMenuContext } from './context';
-import { findCurrentGame, type CurrentGame } from './current-game';
+import { findCurrentGame, findFetched, listAt, type CurrentGame } from './current-game';
 import { GameStep, type GameStepName } from './game-step';
 import { isCommandMenuShortcut } from './shortcut';
-import { stepEntryId, type GameDialog } from './use-game-entries';
-
-/**
- * Whether a dialog is open. A popover has the dialog role too, but it is not a
- * dialog to the user: the menu opens over it, and it closes.
- */
-function isDialogOpen(): boolean {
-  const dialogs = document.querySelectorAll(
-    ':is([role="dialog"], [role="alertdialog"])[data-state="open"]',
-  );
-  return [...dialogs].some((d) => !d.closest('[data-radix-popper-content-wrapper]'));
-}
+import { openEditPage, stepEntryId, useToggleLove, type GameDialog } from './use-game-entries';
 
 /**
  * The Command menu around the signed-in app: its shortcut works on every page,
  * also while typing in a text field, and does nothing while another dialog is
- * open. Below md the menu fills the screen, presented as finding a game.
+ * open. Below md the menu fills the screen, presented as finding a game. The
+ * single-key shortcuts and the overlay that lists them are here too: they act
+ * on the same current game.
  */
 export function CommandMenuProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation('shell');
@@ -48,22 +44,30 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   // the dialogs it opens keep to it, also when it leaves the list behind them.
   const [current, setCurrent] = useState<CurrentGame | null>(null);
   const [step, setStep] = useState<GameStepName | null>(null);
+  // The step was opened by its own shortcut, not from the menu: Esc closes it.
+  const [openedAtStep, setOpenedAtStep] = useState(false);
   const [lastStep, setLastStep] = useState<GameStepName | null>(null);
   const [gameDialog, setGameDialog] = useState<GameDialog | null>(null);
+  const [overlayOpen, setOverlayOpen] = useState(false);
   // Where the focus was when the menu opened, and goes back to when the menu,
   // or a dialog opened from it, closes: neither has a trigger to return to.
   const openedFrom = useRef<Element | null>(null);
   // Not once an item was picked that opens something: that decides.
   const returnFocus = useRef(true);
 
-  const openMenu = useCallback(() => {
-    openedFrom.current = document.activeElement;
-    returnFocus.current = true;
-    setCurrent(findCurrentGame(location, document.activeElement, queryClient));
-    setStep(null);
-    setLastStep(null);
-    setOpen(true);
-  }, [location, queryClient]);
+  const openMenuAt = useCallback(
+    (firstStep: GameStepName | null) => {
+      openedFrom.current = document.activeElement;
+      returnFocus.current = true;
+      setCurrent(findCurrentGame(location, document.activeElement, queryClient));
+      setStep(firstStep);
+      setOpenedAtStep(firstStep !== null);
+      setLastStep(null);
+      setOpen(true);
+    },
+    [location, queryClient],
+  );
+  const openMenu = useCallback(() => openMenuAt(null), [openMenuAt]);
 
   const closeMenu = (withFocusReturned: boolean) => {
     returnFocus.current = withFocusReturned;
@@ -71,6 +75,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   };
   const leaveStep = () => {
     setLastStep(step);
+    setOpenedAtStep(false);
     setStep(null);
   };
   const focusOpenedFrom = (e: Event) => {
@@ -84,6 +89,33 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
     },
     onCloseAutoFocus: focusOpenedFrom,
   };
+
+  const { pathname } = location;
+  const onList = listAt(location) !== undefined || /^\/pools\/?$/.test(pathname);
+  useEffect(() => {
+    if (onList) return keepListFocus();
+    forgetWanted();
+  }, [onList, pathname]);
+
+  const toggleLove = useToggleLove();
+  const actOnGame = (action: GameShortcut): boolean => {
+    const acted = findCurrentGame(location, document.activeElement, queryClient);
+    const game = acted && findFetched(queryClient, acted.id);
+    if (!game) return false;
+    if (action === 'edit') openEditPage(navigate, acted);
+    else if (action === 'love') toggleLove(game);
+    else openMenuAt(action);
+    return true;
+  };
+  useShortcuts({
+    onList,
+    goTo: (path) => void navigate({ to: path }),
+    actOnGame,
+    openOverlay: () => {
+      openedFrom.current = document.activeElement;
+      setOverlayOpen(true);
+    },
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -108,7 +140,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
             else e.preventDefault();
           }}
           onEscapeKeyDown={(e) => {
-            if (!step) return;
+            if (!step || openedAtStep) return;
             e.preventDefault();
             leaveStep();
           }}
@@ -143,11 +175,17 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
                 onPick={closeMenu}
                 onStep={setStep}
                 onDialog={setGameDialog}
+                onShortcuts={() => setOverlayOpen(true)}
               />
             </>
           )}
         </DialogContent>
       </Dialog>
+      <ShortcutsDialog
+        open={overlayOpen}
+        onOpenChange={setOverlayOpen}
+        onCloseAutoFocus={focusOpenedFrom}
+      />
       {gameDialog?.kind === 'move' && (
         <MoveToLibraryDialog game={gameDialog.game} {...dialogProps} />
       )}

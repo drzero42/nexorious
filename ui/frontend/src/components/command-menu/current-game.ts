@@ -31,7 +31,7 @@ export function userGameIdOf(pathname: string): string | undefined {
 }
 
 /** The Library, the Wishlist or a Pool, when a location is one, to return to. */
-function listAt({ pathname, search }: Location): GameReturn | undefined {
+export function listAt({ pathname, search }: Location): GameReturn | undefined {
   const path = pathname.replace(/\/$/, '');
   if (path === '/games') {
     return { to: path, search: search as Record<string, string>, label: 'games' };
@@ -43,17 +43,28 @@ function listAt({ pathname, search }: Location): GameReturn | undefined {
   return poolId ? { to: '/pools/$id', params: { id: poolId }, label: 'pool' } : undefined;
 }
 
-/** A game as any list fetched so far has it. */
-function findListed(queryClient: QueryClient, id: string): UserGame | undefined {
-  const pages = [gameKeys.lists(), [...poolKeys.all, 'suggestions']].flatMap((queryKey) =>
-    queryClient.getQueriesData<UserGamesListResponse>({ queryKey }),
-  );
-  const pools = queryClient.getQueriesData<PoolDetail>({ queryKey: poolKeys.details() });
+/** A game as last fetched, by itself or in any list. */
+export function findFetched(queryClient: QueryClient, id: string): UserGame | undefined {
+  const cache = queryClient.getQueryCache();
+  const fetched = <T>(queryKey: readonly unknown[], games: (data: T) => UserGame[]) =>
+    cache.findAll({ queryKey }).flatMap(({ state }) =>
+      state.data
+        ? games(state.data as T)
+            .filter((game) => game.id === id)
+            .map((game) => ({ game, at: state.dataUpdatedAt }))
+        : [],
+    );
+  // The ids of a "select all" are under the lists too, without items.
+  const items = (page: UserGamesListResponse) => page.items ?? [];
   return [
-    // The ids of a "select all" are under the lists too, without items.
-    ...pages.flatMap(([, page]) => page?.items ?? []),
-    ...pools.flatMap(([, pool]) => (pool ? [...pool.queue, ...pool.candidates] : [])),
-  ].find((game) => game.id === id);
+    ...fetched<UserGame>(gameKeys.detail(id), (game) => [game]),
+    ...fetched(gameKeys.lists(), items),
+    ...fetched([...poolKeys.all, 'suggestions'], items),
+    ...fetched<PoolDetail>(poolKeys.details(), (pool) => [...pool.queue, ...pool.candidates]),
+  ].reduce<{ game: UserGame; at: number } | undefined>(
+    (latest, found) => (latest && latest.at >= found.at ? latest : found),
+    undefined,
+  )?.game;
 }
 
 /**
@@ -71,7 +82,7 @@ export function findCurrentGame(
 
   const list = listAt(location);
   const id = focused?.closest<HTMLElement>('[data-user-game-id]')?.dataset.userGameId;
-  return list && id ? { id, list, listed: findListed(queryClient, id) } : null;
+  return list && id ? { id, list, listed: findFetched(queryClient, id) } : null;
 }
 
 /** The current game's data, fetched anew when the menu opens. */

@@ -57,6 +57,7 @@ export function AddGamePage() {
       initialQuery={q}
       onSelect={handleGameSelect}
       autoFocus
+      pageSearch
       placeholder={t('add.searchPlaceholder')}
       disabled={igdbUnavailable}
       showLibraryStatus

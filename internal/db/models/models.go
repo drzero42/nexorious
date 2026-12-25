@@ -311,6 +311,7 @@ type UserSettings struct {
 	Theme                    string             `bun:"theme,notnull"                  json:"theme"`
 	Language                 string             `bun:"language,notnull"               json:"language"`
 	DashboardSections        []DashboardSection `bun:"dashboard_sections,type:jsonb,notnull" json:"dashboard_sections"`
+	KeyboardShortcuts        bool               `bun:"keyboard_shortcuts,notnull"     json:"keyboard_shortcuts"`
 	LastSeenChangelogVersion *string            `bun:"last_seen_changelog_version"    json:"last_seen_changelog_version,omitempty"`
 	CreatedAt                time.Time          `bun:"created_at,nullzero,notnull"             json:"created_at"`
 	UpdatedAt                time.Time          `bun:"updated_at,nullzero,notnull"             json:"updated_at"`

@@ -11,6 +11,7 @@ import { useHealthStatus } from '@/hooks/use-health-status';
 import { useAdminHealthWarnings } from '@/hooks/use-admin-health-warnings';
 import { useAuth } from '@/providers';
 import { useJobEndedWatch } from '@/hooks';
+import { useSubmitShortcut } from '@/hooks/use-save-shortcut';
 import { helpLinkProps, helpLinks } from '@/lib/help-links';
 import { JobType } from '@/types';
 
@@ -50,6 +51,7 @@ function ShellBanner({ children }: { children: ReactNode }) {
 export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
   const { t } = useTranslation('shell');
   useWatchLibraryJobs();
+  useSubmitShortcut();
   const { data: health } = useHealthStatus();
   const { user } = useAuth();
   const { data: adminWarnings } = useAdminHealthWarnings(!!user?.isAdmin);

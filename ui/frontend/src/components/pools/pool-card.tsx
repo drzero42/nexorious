@@ -21,8 +21,9 @@ export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
   return (
     <div
       ref={setNodeRef}
+      data-pool-id={pool.id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex items-center justify-between gap-3 border-b py-3 ${
+      className={`flex scroll-m-4 items-center justify-between gap-3 border-b py-3 ${
         isDragging ? 'opacity-50' : ''
       }`}
     >
@@ -37,6 +38,7 @@ export function PoolCard({ pool, onOpen, onEdit, onDelete }: PoolCardProps) {
       </button>
       <button
         type="button"
+        data-list-link
         className="flex flex-1 items-center gap-3 text-left"
         onClick={() => onOpen(pool.id)}
       >

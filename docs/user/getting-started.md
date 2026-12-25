@@ -42,7 +42,9 @@ Move with the arrow keys, press **Enter** to pick, and **Esc** to close. Opened 
 
 - **The current game** — what you can do with it, under its title (see [below](#acting-on-a-game)).
 - **Go to** — every page in the sidebar, your profile, and the sync page of each storefront you've connected.
-- **Do** — **Add Game**, **Sync** for each connected storefront, and **Export as JSON** or **CSV**. A sync or an export starts at once, and an export opens the Import / Export page, where you download the file. One that can't start right now, for example because it is already running, is greyed out.
+- **Do** — **Add Game**, **Sync** for each connected storefront, and **Export as JSON** or **CSV**. A sync or an export starts at once, and an export opens the Import / Export page, where you download the file. One that can't start right now, for example because it is already running, is greyed out. **Keyboard shortcuts** lists [every shortcut](#keyboard-shortcuts).
+
+An item that has a shortcut of its own shows it.
 
 Type to find games in your library and wishlist by title, DLC and every version included, and pools by name. A game shows its play status and the platforms you have it on, or that it's on your wishlist. Titles match [as they do in the library](library.md#searching-by-title), except that your notes aren't searched. Titles that start with what you typed come first, and at most 20 games are shown. When you go back from a game you opened this way, you return to the game whose page you were on, or else to your library.
 
@@ -50,7 +52,7 @@ The last item, **Add '…'**, opens Add Game with what you typed already filled 
 
 #### Acting on a game
 
-On a game's page, the menu starts with actions on that game. In the library, on the wishlist and in a pool, it does so for the game that has the keyboard focus: move to one with **Tab**, then open the menu.
+On a game's page, the menu starts with actions on that game. In the library, on the wishlist and in a pool, it does so for the game that has the keyboard focus: move to one with **Tab** or [**J** and **K**](#keyboard-shortcuts), then open the menu.
 
 - **Set play status…** — pick a [status](library.md#tracking-your-progress), and the menu closes. A status that finishes the game [takes it out of its pools](planning.md#when-you-finish-a-game).
 - **Love** or **Unlove**.
@@ -59,7 +61,32 @@ On a game's page, the menu starts with actions on that game. In the library, on 
 - **Edit** — opens the game's edit page.
 - **Remove** — asks first, then removes the game from your collection.
 
-**Esc** in a list of statuses, pools or tags goes back to the menu. The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
+**Esc** in a list of statuses, pools or tags goes back to the menu, or closes it if you opened the list with [its own shortcut](#keyboard-shortcuts). The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
+
+### Keyboard shortcuts
+
+Single keys take you around the app without opening the Command menu. Press **?** on any page to see them all.
+
+| Keys | What they do |
+|---|---|
+| **G** then **D**, **L**, **W** or **A** | Go to the Dashboard, Library, Wishlist or Add Game |
+| **G** then **S**, **T**, **P**, **H** or **I** | Go to Sync, Tags, Planning, Library Health or Import / Export |
+| **J** / **K** | Next / previous game in the library, on the wishlist or in a pool, or pool on the Planning page |
+| Arrow keys | Move from the focused game or pool by row and column |
+| **Enter** / **Esc** | Open the focused game or pool / drop the focus |
+| **Space** | On the drag handle of a pool, or of a game in a pool: pick it up, and drop it again. The arrow keys move it, **Esc** puts it back. **Shift Tab** goes from a pool or game to its handle |
+| **S** / **P** / **T** | Set the play status / choose the pools / choose the tags of the game |
+| **L** | Love or unlove the game |
+| **E** | Edit the game |
+| **/** | Go to the search box on the Library, Tags, Add Game and User Management pages |
+| **?** | Show every shortcut |
+| **Ctrl Enter** (**⌘ Enter** on a Mac) | Save a game's edit page, also from the notes, or submit the form you're in. In the notes, **Shift Enter** starts a new line within a paragraph |
+
+**S**, **P**, **T**, **L** and **E** act on the same game as [the Command menu](#acting-on-a-game): the one whose page is open, or the one with the keyboard focus in a list.
+
+**J** and **K** start at the first game or pool and stop at the end of the page. In a pool they run through the queue, the candidates and the suggestions. When a change takes the focused game out of the list, the focus moves to the next one, and **Back** on a game's page returns you to that game in its list, as the one on a pool's page does to that pool.
+
+The single keys do nothing while you're typing in a text field, while a dialog or menu is open, or together with Ctrl, Alt or ⌘. If they get in your way, for example with speech input, turn off **Keyboard shortcuts** in your [profile](#your-account). **Ctrl K**, **Ctrl Enter**, **Enter** and **Space** keep working.
 
 ### The dashboard
 
@@ -89,6 +116,7 @@ Open **Profile** from the user menu to manage your own account.
 - **Password** — change it by entering your current password and a new one (at least 8 characters). A strength indicator gives you a rough sense of how good the new password is. Changing your password also signs you out. Your API keys keep working unless you tick **Also revoke all my API keys**: tick it when someone else may have had access to your account, since anyone who got into it could have created a key. Scripts and tools that use a revoked key stop working until you give them a new one.
 - **Language** — the language of the interface. **Browser default** follows your browser's language (English when your browser's language has no translation); choosing a language keeps it on every device you sign in on. The interface is available in English and Spanish (Español). The sign-in screen always follows your browser. Notifications sent to your notification channels use the language chosen here, and English when it is **Browser default**; the Activity page and test notifications follow the interface. The reason given inside a failure notification is still in English.
 - **Deal region** — sets the region used for the price and deal links shown on wishlisted games, so the prices you see match where you actually buy.
+- **Keyboard shortcuts** — turns the [single-key shortcuts](#keyboard-shortcuts) on or off, on every device you sign in on. They are on to begin with.
 - **API keys** — create keys here if you want to talk to Nexorious from a script or the command-line tool. Each key has a name, a scope, and an optional expiry. A **read** key can only read your data — any attempt to create, change, or delete is rejected — which makes it safe to hand to a script or third-party tool that only needs to look. (It can still search IGDB, which only reads, and connect an [AI agent](ai-chats.md) that gets only the read tools.) A **write** key has full access. A key's full value is shown only once when you create it, so copy it then. You can revoke a key at any time.
 - **Notifications** — set up where you want to be notified and what about (see [Notifications](notifications.md)).
 

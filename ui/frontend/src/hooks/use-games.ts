@@ -1,4 +1,12 @@
-import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  MutationObserver,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import * as gamesApi from '@/api/games';
 import type {
   GetUserGamesParams,
@@ -196,18 +204,12 @@ export function useUpdateUserGame() {
   });
 }
 
-/** The key of the changes the Command menu makes to a game. */
+/** The key of the changes the Command menu and the shortcuts make to a game. */
 export const changeUserGameKey = (id: string) => ['changeUserGame', id] as const;
 
-/**
- * Changes a game from the Command menu. All its changes to a game run one after
- * another, so a late answer never puts older data in the cache.
- */
-export function useChangeUserGame(id: string) {
-  const queryClient = useQueryClient();
+function changeUserGameOptions(queryClient: QueryClient, id: string) {
   const mutationKey = changeUserGameKey(id);
-
-  return useMutation<UserGame, Error, UserGameUpdateData>({
+  return mutationOptions<UserGame, Error, UserGameUpdateData>({
     mutationKey,
     scope: { id: mutationKey.join(':') },
     mutationFn: (data) => gamesApi.updateUserGame(id, data),
@@ -218,7 +220,31 @@ export function useChangeUserGame(id: string) {
   });
 }
 
-/** Whether changes made to a game from the Command menu are still being saved. */
+/**
+ * Changes a game from the Command menu. All its changes to a game run one after
+ * another, so a late answer never puts older data in the cache.
+ */
+export function useChangeUserGame(id: string) {
+  return useMutation(changeUserGameOptions(useQueryClient(), id));
+}
+
+/** Loves a game, or unloves it: a change as `useChangeUserGame` makes, to any game. */
+export function useToggleLoved(): (game: UserGame) => Promise<UserGame> {
+  const queryClient = useQueryClient();
+  return (game) => {
+    // What the changes still being saved make it.
+    const pending = queryClient
+      .getMutationCache()
+      .findAll({ mutationKey: changeUserGameKey(game.id), status: 'pending' })
+      .map((m) => (m.state.variables as UserGameUpdateData | undefined)?.isLoved)
+      .filter((isLoved) => isLoved !== undefined)
+      .at(-1);
+    const change = new MutationObserver(queryClient, changeUserGameOptions(queryClient, game.id));
+    return change.mutate({ isLoved: !(pending ?? game.is_loved) });
+  };
+}
+
+/** Whether changes made to a game from the Command menu or by shortcut are still being saved. */
 export function useIsChangingUserGame(id: string): boolean {
   return useIsMutating({ mutationKey: changeUserGameKey(id) }) > 0;
 }

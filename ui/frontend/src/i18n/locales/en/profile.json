@@ -19,6 +19,10 @@
     "theme": {
       "label": "Theme",
       "help": "System follows your operating system's light/dark setting."
+    },
+    "keyboardShortcuts": {
+      "label": "Keyboard shortcuts",
+      "help": "Single keys that go to pages, move through lists and act on a game. Press ? to see them all. The Command menu's shortcut always works."
     }
   },
   "dealRegions": {

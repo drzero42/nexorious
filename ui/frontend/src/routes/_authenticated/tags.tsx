@@ -365,6 +365,7 @@ function TagsPage() {
               <Search className="absolute z-10 left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
+                data-page-search
                 clearable
                 placeholder={t('tags.searchPlaceholder')}
                 value={searchQuery}
@@ -498,34 +499,42 @@ function TagsPage() {
               {isEditing ? t('tags.editDialog.description') : t('tags.createDialog.description')}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="tag-name">{t('tags.name')}</Label>
-              <Input
-                id="tag-name"
-                value={formData.name}
-                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder={t('tags.namePlaceholder')}
-                maxLength={100}
-              />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void (isEditing ? handleUpdate() : handleCreate());
+            }}
+            className="grid gap-4"
+          >
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="tag-name">{t('tags.name')}</Label>
+                <Input
+                  id="tag-name"
+                  value={formData.name}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                  placeholder={t('tags.namePlaceholder')}
+                  maxLength={100}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>{t('tags.color')}</Label>
+                <ColorPicker
+                  value={formData.color}
+                  onChange={(color) => setFormData((prev) => ({ ...prev, color }))}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>{t('tags.color')}</Label>
-              <ColorPicker
-                value={formData.color}
-                onChange={(color) => setFormData((prev) => ({ ...prev, color }))}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowTagDialog(false)}>
-              {t('cancel', { ns: 'common' })}
-            </Button>
-            <Button onClick={isEditing ? handleUpdate : handleCreate} disabled={isSavingTag}>
-              {isSavingTag && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? t('tags.editDialog.submit') : t('tags.createDialog.submit')}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowTagDialog(false)}>
+                {t('cancel', { ns: 'common' })}
+              </Button>
+              <Button type="submit" disabled={isSavingTag}>
+                {isSavingTag && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isEditing ? t('tags.editDialog.submit') : t('tags.createDialog.submit')}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

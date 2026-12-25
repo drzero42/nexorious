@@ -9,6 +9,7 @@ interface SettingsApiResponse {
   theme: ThemePref;
   language: string;
   dashboard_sections: DashboardSectionState[];
+  keyboard_shortcuts: boolean;
 }
 
 function transform(r: SettingsApiResponse): Settings {
@@ -18,6 +19,7 @@ function transform(r: SettingsApiResponse): Settings {
     theme: r.theme,
     language: r.language,
     dashboardSections: r.dashboard_sections,
+    keyboardShortcuts: r.keyboard_shortcuts,
   };
 }
 
@@ -32,5 +34,6 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   if (patch.theme !== undefined) body.theme = patch.theme;
   if (patch.language !== undefined) body.language = patch.language;
   if (patch.dashboardSections !== undefined) body.dashboard_sections = patch.dashboardSections;
+  if (patch.keyboardShortcuts !== undefined) body.keyboard_shortcuts = patch.keyboardShortcuts;
   return transform(await api.patch<SettingsApiResponse>('/settings', body));
 }

@@ -73,7 +73,10 @@ export function GameCard({
   return (
     <div
       data-user-game-id={game.id}
-      className={cn('group relative flex min-w-0 flex-col gap-2 cursor-pointer', className)}
+      className={cn(
+        'group relative flex min-w-0 scroll-m-4 flex-col gap-2 cursor-pointer',
+        className,
+      )}
     >
       {/* Cover, with the play-status spine on its left edge */}
       <div
@@ -144,6 +147,7 @@ export function GameCard({
             <Link
               to="/games/$id"
               params={{ id: game.id }}
+              data-list-link
               aria-label={game.is_loved ? t('card.favouriteName', { title }) : undefined}
               onClick={() => {
                 if (gameReturn) setGameReturn(gameReturn);

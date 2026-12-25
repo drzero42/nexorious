@@ -87,6 +87,25 @@
       "stepFailed": "Loading failed. Go back and try again."
     }
   },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "on": "The single keys don't work while you type or while a dialog is open. Turn them off in your <profile>profile</profile>.",
+    "off": "The single keys are turned off, except Enter and Space. Turn them on in your <profile>profile</profile>.",
+    "then": "then",
+    "lists": "In the library, the wishlist, planning and a pool",
+    "next": "Next game or pool",
+    "previous": "Previous game or pool",
+    "move": "Move by row and column",
+    "open": "Open the focused game or pool",
+    "dropFocus": "Drop the focus",
+    "currentGame": "With the open or focused game",
+    "love": "Love or unlove",
+    "general": "Anywhere",
+    "search": "Go to the page's search box",
+    "save": "Save or submit",
+    "drag": "Pick up or drop, on a drag handle",
+    "space": "Space"
+  },
   "supportLinks": {
     "helpAndFeedback": "Help & feedback",
     "reportProblem": "Report a problem",

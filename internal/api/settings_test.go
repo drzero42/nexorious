@@ -359,3 +359,50 @@ func TestSettings_DashboardSections(t *testing.T) {
 	patch(t, `{"dashboard_sections":[]}`, http.StatusOK)
 	wantSaved(t, `[]`)
 }
+
+func TestSettings_KeyboardShortcuts(t *testing.T) {
+	truncateAllTables(t)
+	userID := "u-settings-keys-user"
+	insertAuthTestUser(t, testDB, userID, "settings-keys-user", "pass123", true, false)
+
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+
+	// want checks the setting in the answer to a request.
+	want := func(t *testing.T, method, bodyJSON string, want bool) {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(bodyJSON))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		var got struct {
+			KeyboardShortcuts *bool `json:"keyboard_shortcuts"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("unmarshal settings response: %v", err)
+		}
+		if rec.Code != http.StatusOK || got.KeyboardShortcuts == nil || *got.KeyboardShortcuts != want {
+			t.Fatalf("%s %s: want 200 with keyboard_shortcuts %t, got %d: %s", method, bodyJSON, want, rec.Code, rec.Body.String())
+		}
+	}
+
+	// On without a settings row, and in a row created by saving another setting.
+	want(t, http.MethodGet, "", true)
+	want(t, http.MethodPatch, `{"theme":"dark"}`, true)
+
+	// Turned off, it stays off when another setting is saved.
+	want(t, http.MethodPatch, `{"keyboard_shortcuts":false}`, false)
+	want(t, http.MethodPatch, `{"deal_region":"gb"}`, false)
+	want(t, http.MethodGet, "", false)
+
+	want(t, http.MethodPatch, `{"keyboard_shortcuts":true}`, true)
+	want(t, http.MethodGet, "", true)
+
+	// A row from before the setting existed.
+	if _, err := testDB.ExecContext(context.Background(), "DELETE FROM user_settings"); err != nil {
+		t.Fatalf("clear settings: %v", err)
+	}
+	insertUserSettings(t, userID, "0.17.1")
+	want(t, http.MethodGet, "", true)
+}

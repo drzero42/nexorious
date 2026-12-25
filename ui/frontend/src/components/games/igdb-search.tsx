@@ -36,6 +36,8 @@ export interface IGDBSearchProps {
   className?: string;
   /** Auto-focus the input on mount */
   autoFocus?: boolean;
+  /** Whether it is the page's own search box, which the `/` shortcut focuses. */
+  pageSearch?: boolean;
   /** Pre-fill the search field with this query */
   initialQuery?: string;
   /**
@@ -177,6 +179,7 @@ export function IGDBSearch({
   placeholder,
   className,
   autoFocus = false,
+  pageSearch = false,
   initialQuery = '',
   externalGameId,
   showLibraryStatus = false,
@@ -247,6 +250,7 @@ export function IGDBSearch({
           onValueChange={setQuery}
           disabled={disabled}
           autoFocus={autoFocus}
+          data-page-search={pageSearch || undefined}
         />
         <CommandList>
           {/* Loading State */}

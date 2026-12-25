@@ -9,7 +9,7 @@ A library tells you what you *have*; the **Planning** page helps you decide what
 
 How you organise them is up to you. Keep one running "up next" list, or split your plans into as many pools as suit you — one per play partner ("co-op with Sam"), one per mood or genre ("RPGs," "quick shooters"), whatever fits how you decide. The same game can sit in several pools at once, and a pool can hold games you don't own yet alongside ones you do, so a pool is as much a plan for what to buy and play as for what to play next.
 
-Create a pool from the Planning page — give it a name and, if you like, a colour — and drag your pools there to set the order they're listed in.
+Create a pool from the Planning page — give it a name and, if you like, a colour — and drag your pools there to set the order they're listed in. From the keyboard, press Space on a pool's handle, move it with the arrow keys, and press Space again to drop it.
 
 ## A pool, and its queue
 
