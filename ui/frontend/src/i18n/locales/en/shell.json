@@ -89,8 +89,8 @@
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
-    "on": "They don't work while you type or while a dialog is open. Turn them off in your <profile>profile</profile>.",
-    "off": "Turned off, except {{keys}} and Enter. Turn them on in your <profile>profile</profile>.",
+    "on": "The single keys don't work while you type or while a dialog is open. Turn them off in your <profile>profile</profile>.",
+    "off": "The single keys are turned off, except Enter. Turn them on in your <profile>profile</profile>.",
     "then": "then",
     "lists": "In the library, the wishlist and a pool",
     "next": "Next game",
@@ -101,7 +101,8 @@
     "currentGame": "With the open or focused game",
     "love": "Love or unlove",
     "general": "Anywhere",
-    "search": "Go to the page's search box"
+    "search": "Go to the page's search box",
+    "save": "Save on a game's edit page"
   },
   "supportLinks": {
     "helpAndFeedback": "Help & feedback",

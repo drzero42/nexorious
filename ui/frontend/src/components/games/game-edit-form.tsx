@@ -24,6 +24,8 @@ import {
   useSyncConfig,
 } from '@/hooks';
 import { SyncStorefront, SyncFrequency } from '@/types/sync';
+import { useSaveShortcut } from '@/hooks/use-save-shortcut';
+import { commandKey } from '@/lib/command-key';
 import { formatHoursPlayed, toDateInputValue } from '@/lib/game-utils';
 import { storedIgdbPlatformIds } from '@/lib/igdb-platforms';
 import { planPlatformChanges, type PlatformDetailState } from './platform-reconcile';
@@ -223,6 +225,8 @@ export function GameEditForm({ game }: GameEditFormProps) {
     }
   };
 
+  useSaveShortcut(() => void handleSave(), isSaving);
+
   const handleCreateTag = async (name: string) => {
     try {
       const created = await createTag.mutateAsync({ name });
@@ -251,7 +255,11 @@ export function GameEditForm({ game }: GameEditFormProps) {
           </Button>
         }
         actions={
-          <Button onClick={handleSave} disabled={isSaving}>
+          <Button
+            onClick={handleSave}
+            disabled={isSaving}
+            aria-keyshortcuts={`${commandKey.aria}+Enter`}
+          >
             {isSaving ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -442,7 +450,11 @@ export function GameEditForm({ game }: GameEditFormProps) {
         <Button variant="outline" onClick={handleCancel}>
           {t('cancel', { ns: 'common' })}
         </Button>
-        <Button onClick={handleSave} disabled={isSaving}>
+        <Button
+          onClick={handleSave}
+          disabled={isSaving}
+          aria-keyshortcuts={`${commandKey.aria}+Enter`}
+        >
           {isSaving ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (

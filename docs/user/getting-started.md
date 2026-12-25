@@ -79,12 +79,13 @@ Single keys take you around the app without opening the Command menu. Press **?*
 | **E** | Edit the game |
 | **/** | Go to the search box on the Library, Tags, Add Game and User Management pages |
 | **?** | Show every shortcut |
+| **Ctrl Enter** (**⌘ Enter** on a Mac) | Save on a game's edit page, also from the notes; **Shift Enter** starts a new line within a paragraph there |
 
 **S**, **P**, **T**, **L** and **E** act on the same game as [the Command menu](#acting-on-a-game): the one whose page is open, or the one with the keyboard focus in a list.
 
 **J** and **K** start at the first game and stop at the end of the page. In a pool they run through the queue, the candidates and the suggestions. When a change takes the focused game out of the list, the focus moves to the next one, and **Back** on a game's page returns you to that game in its list.
 
-The shortcuts do nothing while you're typing in a text field, while a dialog or menu is open, or together with Ctrl, Alt or ⌘. If they get in your way, for example with speech input, turn off **Keyboard shortcuts** in your [profile](#your-account). **Ctrl K** (**⌘ K**) and **Enter** keep working.
+The single keys do nothing while you're typing in a text field, while a dialog or menu is open, or together with Ctrl, Alt or ⌘. If they get in your way, for example with speech input, turn off **Keyboard shortcuts** in your [profile](#your-account). **Ctrl K**, **Ctrl Enter** and **Enter** keep working.
 
 ### The dashboard
 

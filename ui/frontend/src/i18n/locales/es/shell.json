@@ -90,8 +90,8 @@
   },
   "shortcuts": {
     "title": "Atajos de teclado",
-    "on": "No funcionan mientras escribes ni con un cuadro de diálogo abierto. Desactívalos en tu <profile>perfil</profile>.",
-    "off": "Desactivados, excepto {{keys}} e Intro. Actívalos en tu <profile>perfil</profile>.",
+    "on": "Las teclas sueltas no funcionan mientras escribes ni con un cuadro de diálogo abierto. Desactívalas en tu <profile>perfil</profile>.",
+    "off": "Las teclas sueltas están desactivadas, excepto Intro. Actívalas en tu <profile>perfil</profile>.",
     "then": "y luego",
     "lists": "En la biblioteca, la lista de deseos y un grupo",
     "next": "Juego siguiente",
@@ -102,7 +102,8 @@
     "currentGame": "Con el juego abierto o enfocado",
     "love": "Marcar como favorito o quitar de favoritos",
     "general": "En cualquier lugar",
-    "search": "Ir al cuadro de búsqueda de la página"
+    "search": "Ir al cuadro de búsqueda de la página",
+    "save": "Guardar en la página de edición de un juego"
   },
   "supportLinks": {
     "helpAndFeedback": "Ayuda y comentarios",

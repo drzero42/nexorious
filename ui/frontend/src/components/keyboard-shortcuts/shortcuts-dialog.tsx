@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Trans, useTranslation } from 'react-i18next';
 import { commandMenuKeys } from '@/components/command-menu/shortcut';
+import { commandKey } from '@/lib/command-key';
 import { useNavItems } from '@/components/navigation/nav-items';
 import {
   Dialog,
@@ -65,6 +66,7 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
       heading: t('shortcuts.general'),
       rows: [
         { label: t('commandMenu.title'), keys: commandMenuKeys.label.split(' ') },
+        { label: t('shortcuts.save'), keys: [commandKey.label, 'Enter'] },
         { label: t('shortcuts.search'), keys: ['/'] },
         { label: t('shortcuts.title'), keys: [OVERLAY_SHORTCUT] },
       ],
@@ -80,7 +82,6 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
             <Trans
               t={t}
               i18nKey={enabled ? 'shortcuts.on' : 'shortcuts.off'}
-              values={{ keys: commandMenuKeys.label }}
               components={{
                 profile: (
                   <Link

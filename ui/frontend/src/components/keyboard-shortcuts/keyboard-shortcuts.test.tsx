@@ -525,6 +525,53 @@ describe('the overlay', () => {
   });
 });
 
+describe('saving on the Edit page', () => {
+  it('works from the notes, without adding a line, with the shortcuts turned off too', async () => {
+    const { path, state } = await open(
+      '/games/g1/edit',
+      [userGame('g1', 'Abzu', { personal_notes: '<p>Lovely fish</p>' })],
+      { on: false },
+    );
+    await screen.findByText('Lovely fish');
+    const editor = document.querySelector<HTMLElement>('.ProseMirror')!;
+    editor.focus();
+    fireEvent.keyDown(editor, { key: 'Enter', code: 'Enter', keyCode: 13, ctrlKey: true });
+    await waitFor(() => expect(path()).toBe('/games/g1'));
+    expect(state.writes).toEqual(['PUT /api/user-games/g1', 'PUT /api/user-games/g1/tags']);
+    expect(state.games[0].personal_notes).toBe('<p>Lovely fish</p>');
+  });
+
+  it('waits for an open dropdown, and saves once', async () => {
+    const { path, state } = await open('/games/g1/edit');
+    const held = heldResponse();
+    server.use(
+      http.put(
+        `${API}/user-games/:id`,
+        async () => {
+          await held.released;
+        },
+        { once: true },
+      ),
+    );
+    const dropdown = (await screen.findAllByRole('combobox'))[0];
+    dropdown.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('listbox');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await settle();
+    expect(state.writes).toEqual([]);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    held.release();
+    await waitFor(() => expect(path()).toBe('/games/g1'));
+    expect(state.writes).toEqual(['PUT /api/user-games/g1', 'PUT /api/user-games/g1/tags']);
+  });
+});
+
 describe('the setting', () => {
   it('turns the shortcuts off and on, on the profile page', async () => {
     const { state } = await open('/profile');
