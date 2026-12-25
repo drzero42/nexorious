@@ -4,7 +4,7 @@ import * as tagsApi from '@/api/tags';
 import type { TagCreateData, TagUpdateData } from '@/api/tags';
 import type { Tag, UserGame } from '@/types';
 import { markLibraryChanged } from './stale-views';
-import { gameKeys } from './use-games';
+import { changeUserGameKey, gameKeys } from './use-games';
 
 // Query Keys
 export const tagKeys = {
@@ -80,11 +80,12 @@ export interface TagChange {
  */
 export function useChangeUserGameTag(userGameId: string) {
   const queryClient = useQueryClient();
-  const mutationKey = ['changeUserGameTag', userGameId];
+  const changeKey = changeUserGameKey(userGameId);
+  const mutationKey = [...changeKey, 'tag'];
 
   const { mutateAsync: changeTag } = useMutation<UserGame, Error, TagChange>({
     mutationKey,
-    scope: { id: mutationKey.join(':') },
+    scope: { id: changeKey.join(':') },
     mutationFn: async ({ name, tagged }) => {
       const { tags = [] } = await getUserGame(userGameId);
       const others = tags

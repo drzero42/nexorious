@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/command';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DEFAULT_TAG_COLOR } from '@/components/ui/tag-selector';
-import { useUpdateUserGame } from '@/hooks/use-games';
+import { useChangeUserGame } from '@/hooks/use-games';
 import {
   useChangeGamePool,
   useCreatePool,
@@ -54,7 +54,9 @@ interface StepListProps<T extends StepItem> {
   /** Undefined while they load. */
   items: T[] | undefined;
   failed?: boolean;
-  /** What a checklist without any item says; without it, one item is picked. */
+  /** Any number of items can be checked, rather than one picked. */
+  checklist?: boolean;
+  /** What it says without any item. */
   emptyNote?: string;
   render: (item: T) => ReactNode;
   onPick: (item: T) => void;
@@ -69,6 +71,7 @@ function StepList<T extends StepItem>({
   placeholder,
   items,
   failed = false,
+  checklist = false,
   emptyNote,
   render,
   onPick,
@@ -122,7 +125,7 @@ function StepList<T extends StepItem>({
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="min-w-0">
-          <DialogTitle className="truncate text-sm font-medium">{title}</DialogTitle>
+          <DialogTitle className="truncate text-heading-md">{title}</DialogTitle>
           <DialogDescription className="truncate text-body-sm">{gameTitle}</DialogDescription>
         </div>
       </div>
@@ -155,7 +158,7 @@ function StepList<T extends StepItem>({
                   aria-checked={item.checked}
                   onSelect={() => onPick(item)}
                 >
-                  {emptyNote !== undefined && (
+                  {checklist && (
                     <span
                       className={cn(
                         'flex size-4 shrink-0 items-center justify-center rounded-sm border',
@@ -168,7 +171,7 @@ function StepList<T extends StepItem>({
                     </span>
                   )}
                   {render(item)}
-                  {emptyNote === undefined && item.checked && <Check className="ml-auto" />}
+                  {!checklist && item.checked && <Check className="ml-auto" />}
                 </CommandItem>
               ))}
               {canCreate && (
@@ -205,11 +208,11 @@ function StatusStep({ current, onBack, onDone }: StepProps) {
   const { t } = useTranslation(['shell', 'games']);
   const { playStatusLabel } = useStatusLabels();
   const { data: game, isError } = useCurrentGame(current);
-  const { mutateAsync: updateGame } = useUpdateUserGame();
+  const { mutateAsync: changeGame } = useChangeUserGame(current.id);
 
   const setStatus = async (playStatus: PlayStatus) => {
     try {
-      await updateGame({ id: current.id, data: { playStatus } });
+      await changeGame({ playStatus });
     } catch (err) {
       toast.error(errorText(err, t('edit.updateFailed', { ns: 'games' })));
     }
@@ -288,6 +291,7 @@ function PoolsStep({ current, onBack }: StepProps) {
         }))
       }
       failed={(poolsFailed && !pools) || (membershipsFailed && !memberships)}
+      checklist
       emptyNote={t('commandMenu.game.noPools')}
       render={({ label, color }) => (
         <>
@@ -340,6 +344,7 @@ function TagsStep({ current, onBack }: StepProps) {
       placeholder={t('commandMenu.game.tagsPlaceholder')}
       items={game && !isPlaceholderData && allTags ? [...items.values()] : undefined}
       failed={(gameFailed && !game) || (tagsFailed && !allTags)}
+      checklist
       emptyNote={t('commandMenu.game.noTags')}
       render={({ label, color }) => (
         <>

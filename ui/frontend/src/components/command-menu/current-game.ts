@@ -19,10 +19,15 @@ interface Location {
   search: object;
 }
 
+/** The user game a path is the page of, or the Edit page, if any. */
+function gamePageAt(pathname: string): { id: string; editing: boolean } | undefined {
+  const [, id, edit] = /^\/games\/([^/]+)(\/edit)?\/?$/.exec(pathname) ?? [];
+  return id && id !== 'add' ? { id, editing: edit !== undefined } : undefined;
+}
+
 /** The user game whose page or Edit page a path is, if any. */
 export function userGameIdOf(pathname: string): string | undefined {
-  const id = /^\/games\/([^/]+)(?:\/edit)?\/?$/.exec(pathname)?.[1];
-  return id === 'add' ? undefined : id;
+  return gamePageAt(pathname)?.id;
 }
 
 /** The Library, the Wishlist or a Pool, when a location is one, to return to. */
@@ -61,8 +66,8 @@ export function findCurrentGame(
   focused: Element | null,
   queryClient: QueryClient,
 ): CurrentGame | null {
-  const openId = userGameIdOf(location.pathname);
-  if (openId) return location.pathname.includes('/edit') ? null : { id: openId };
+  const page = gamePageAt(location.pathname);
+  if (page) return page.editing ? null : { id: page.id };
 
   const list = listAt(location);
   const id = focused?.closest<HTMLElement>('[data-user-game-id]')?.dataset.userGameId;

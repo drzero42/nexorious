@@ -534,9 +534,68 @@ describe('moving to the library', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Hades' })).toHaveFocus());
     expect(state.writes).toEqual([]);
   });
+
+  it('keeps the dialog open while it saves, so that it can show an error', async () => {
+    serve([userGame('g1', 'Hades', { is_wishlisted: true })]);
+    const held = heldResponse();
+    server.use(
+      http.post(`${API}/user-games/:id/move-to-library`, async () => {
+        await held.released;
+        return HttpResponse.json({ message: 'the server is on fire' }, { status: 500 });
+      }),
+    );
+    renderApp('/wishlist');
+    await openOn('Hades');
+    await user.click(await option('Move to library'));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to library' });
+    const add = within(dialog).getByRole('button', { name: 'Add platform' });
+    await waitFor(() => expect(add).toBeEnabled());
+    await user.click(add);
+    await user.click(within(dialog).getByRole('combobox', { name: 'Select platform...' }));
+    await user.click(await option('PC'));
+    await user.click(within(dialog).getByRole('button', { name: 'Move to library' }));
+    await user.keyboard('{Escape}{Escape}');
+    held.release();
+    expect(await within(dialog).findByText('the server is on fire')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });
 
 describe('editing', () => {
+  it('waits for the changes made through the menu, which the form would undo', async () => {
+    const state = serve([userGame('g1', 'Hades')]);
+    const held = heldResponse();
+    server.use(
+      http.put(
+        `${API}/user-games/:id/tags`,
+        async () => {
+          await held.released;
+        },
+        { once: true },
+      ),
+    );
+    const router = renderApp('/games/g1');
+    await screen.findByRole('heading', { name: 'Hades' });
+    await pressShortcut();
+    await user.click(await option('Tags…'));
+    await user.click(await option('Co-op'));
+    await user.click(await option('Cozy'));
+    await user.keyboard('{Escape}');
+    await user.click(await option('Love'));
+    await pressShortcut();
+    await user.click(await option('Edit'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/games/g1/edit'));
+    await menuClosed();
+    expect(screen.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
+
+    held.release();
+    await user.click((await screen.findAllByRole('button', { name: 'Save Changes' }))[0]);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/games/g1'));
+    expect(state.games[0].tags.map((t) => t.name)).toEqual(['Co-op', 'Cozy']);
+    expect(state.games[0].is_loved).toBe(true);
+  });
+
   it("opens the Edit page, from which the game's page leads back to the list", async () => {
     sessionStorage.setItem('game_return', JSON.stringify({ to: '/pools', label: 'pool' }));
     serve([userGame('g1', 'Hades')]);

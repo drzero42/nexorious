@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CircleDashed, Edit, Heart, HeartOff, Library, ListPlus, Tag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
-import { useUpdateUserGame } from '@/hooks/use-games';
+import { useChangeUserGame } from '@/hooks/use-games';
 import { setGameReturn } from '@/lib/game-return';
 import { useCurrentGame, type CurrentGame } from './current-game';
 import type { GameStepName } from './game-step';
@@ -29,14 +29,14 @@ export function useGameEntries(
   const { t } = useTranslation(['shell', 'games', 'common']);
   const navigate = useNavigate();
   const { data: game } = useCurrentGame(current);
-  const { mutateAsync: updateGame } = useUpdateUserGame();
+  const { mutateAsync: changeGame } = useChangeUserGame(current?.id ?? '');
 
   if (!current || !game) return { title: '', entries: [] };
   const { title } = game.game;
 
   const setLoved = async (isLoved: boolean) => {
     try {
-      await updateGame({ id: game.id, data: { isLoved } });
+      await changeGame({ isLoved });
     } catch (err) {
       toast.error(errorText(err, t('edit.updateFailed', { ns: 'games' })));
     }

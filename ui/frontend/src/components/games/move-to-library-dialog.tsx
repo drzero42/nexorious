@@ -71,6 +71,11 @@ export function MoveToLibraryDialog({
     }
   };
 
+  // Kept open while it saves: a failure shows here.
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!moveToLibrary.isPending) onOpenChange(isOpen);
+  };
+
   const firstSelection = selections[0];
   const firstPlatform = firstSelection
     ? allPlatforms.find((p) => p.name === firstSelection.platform)
@@ -83,7 +88,7 @@ export function MoveToLibraryDialog({
         : t('detail.move.platform');
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{t('detail.move.title')}</DialogTitle>
