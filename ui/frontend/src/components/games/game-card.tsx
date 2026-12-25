@@ -71,7 +71,10 @@ export function GameCard({
   // whole tile so a click anywhere opens the game. The checkbox, the handle and
   // the action row sit above it (z-10) as its siblings, never inside it.
   return (
-    <div className={cn('group relative flex min-w-0 flex-col gap-2 cursor-pointer', className)}>
+    <div
+      data-user-game-id={game.id}
+      className={cn('group relative flex min-w-0 flex-col gap-2 cursor-pointer', className)}
+    >
       {/* Cover, with the play-status spine on its left edge */}
       <div
         className={cn(

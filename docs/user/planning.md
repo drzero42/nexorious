@@ -21,7 +21,7 @@ Open a pool and you get three stacked sections:
 
 ## Filling a pool
 
-You can add a game to a pool from three places: the **Add** button in a pool's Suggestions list, the **Add to pool** action on a game's own page, and the bulk **Add to pool** control on the [Library](library.md#finding-games-in-your-library) page once you've selected several games at once. The first is for working through what a pool's filter turns up; the other two are for dropping in a specific game wherever you happen to be looking.
+You can add a game to a pool from four places: the **Add** button in a pool's Suggestions list, the **Add to pool** action on a game's own page, **Pools…** in the [Command menu](getting-started.md#acting-on-a-game), and the bulk **Add to pool** control on the [Library](library.md#finding-games-in-your-library) page once you've selected several games at once. The first is for working through what a pool's filter turns up; the others are for dropping in a specific game wherever you happen to be looking.
 
 ## Seeing pools from the library
 

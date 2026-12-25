@@ -67,7 +67,25 @@
     "noGames": "No game in your library or wishlist matches.",
     "searchFailed": "The search failed.",
     "moreGames_one": "Only the first game is shown. Type more of the title to narrow it down.",
-    "moreGames_other": "Only the first {{count}} games are shown. Type more of the title to narrow it down."
+    "moreGames_other": "Only the first {{count}} games are shown. Type more of the title to narrow it down.",
+    "game": {
+      "back": "Back to the menu",
+      "setStatus": "Set play status…",
+      "love": "Love",
+      "unlove": "Unlove",
+      "poolsStep": "Pools…",
+      "tagsStep": "Tags…",
+      "statusTitle": "Set play status",
+      "tagsTitle": "Tags",
+      "statusPlaceholder": "Find a play status…",
+      "poolsPlaceholder": "Find a pool, or type a new one…",
+      "tagsPlaceholder": "Find a tag, or type a new one…",
+      "create": "Create '{{name}}'",
+      "noMatch": "Nothing matches.",
+      "noPools": "No pools yet. Type a name to create one.",
+      "noTags": "No tags yet. Type a name to create one.",
+      "stepFailed": "Loading failed. Go back and try again."
+    }
   },
   "supportLinks": {
     "helpAndFeedback": "Help & feedback",

@@ -15,13 +15,19 @@ import { helpLinkProps } from '@/lib/help-links';
 import { useAuth } from '@/providers';
 import { ExportFormat, JobType, type SyncStorefront } from '@/types';
 
-/** A page to go to or a thing to do. */
+/** A page to go to or a thing to do, with the app or with the current game. */
 export interface CommandEntry {
   id: string;
   label: string;
   icon: ReactNode;
   /** Unavailable now, as its button on its own page is. */
   disabled?: boolean;
+  /**
+   * What the menu does when it is picked: `stay` open, or close and `return`
+   * the focus to where it was. By default it closes and leaves the focus to
+   * what opens.
+   */
+  then?: 'stay' | 'return';
   run: () => void;
 }
 

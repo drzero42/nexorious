@@ -32,6 +32,10 @@ vi.mock('@/components/navigation', () => ({
   MobileNav: () => null,
 }));
 
+vi.mock('@/components/command-menu', () => ({
+  CommandMenuProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 vi.mock('@/hooks', () => ({
   useJobEndedWatch: () => {},
   useSettings: () => ({ data: undefined }),

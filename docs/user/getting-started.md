@@ -36,16 +36,30 @@ If you ever see a banner saying IGDB isn't configured or its credentials are inv
 
 ### The Command menu
 
-The Command menu takes you to any page, finds any game or pool, and starts a sync or an export, without leaving the keyboard. Press **Ctrl K** (**⌘ K** on a Mac) on any page, also while you're typing in a text field, or click **Search or go to…** at the top of the sidebar. On a phone, tap the search icon in the top bar: handy in a shop, when you wonder whether you already own a game, and on what. The shortcut does nothing while another dialog is open.
+The Command menu takes you to any page, finds any game or pool, changes the game you're looking at, and starts a sync or an export, without leaving the keyboard. Press **Ctrl K** (**⌘ K** on a Mac) on any page, also while you're typing in a text field, or click **Search or go to…** at the top of the sidebar. On a phone, tap the search icon in the top bar: handy in a shop, when you wonder whether you already own a game, and on what. The shortcut does nothing while another dialog is open.
 
 Move with the arrow keys, press **Enter** to pick, and **Esc** to close. Opened empty, the menu lists:
 
+- **The current game** — what you can do with it, under its title (see [below](#acting-on-a-game)).
 - **Go to** — every page in the sidebar, your profile, and the sync page of each storefront you've connected.
 - **Do** — **Add Game**, **Sync** for each connected storefront, and **Export as JSON** or **CSV**. A sync or an export starts at once, and an export opens the Import / Export page, where you download the file. One that can't start right now, for example because it is already running, is greyed out.
 
 Type to find games in your library and wishlist by title, DLC and every version included, and pools by name. A game shows its play status and the platforms you have it on, or that it's on your wishlist. Titles match [as they do in the library](library.md#searching-by-title), except that your notes aren't searched. Titles that start with what you typed come first, and at most 20 games are shown. When you go back from a game you opened this way, you return to the game whose page you were on, or else to your library.
 
 The last item, **Add '…'**, opens Add Game with what you typed already filled in.
+
+#### Acting on a game
+
+On a game's page, the menu starts with actions on that game. In the library, on the wishlist and in a pool, it does so for the game that has the keyboard focus: move to one with **Tab**, then open the menu.
+
+- **Set play status…** — pick a [status](library.md#tracking-your-progress), and the menu closes. A status that finishes the game [takes it out of its pools](planning.md#when-you-finish-a-game).
+- **Love** or **Unlove**.
+- **Pools…** and **Tags…** — a checklist of your pools or tags. Check one to add it, uncheck it to remove it; each change is saved at once, and the list stays open for more. Type a name that doesn't exist yet to create it.
+- **Move to library**, for a game on your wishlist — asks which platforms you got it on.
+- **Edit** — opens the game's edit page.
+- **Remove** — asks first, then removes the game from your collection.
+
+**Esc** in a list of statuses, pools or tags goes back to the menu. The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
 
 ### The dashboard
 

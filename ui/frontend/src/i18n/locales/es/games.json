@@ -339,7 +339,8 @@
     "hoursPlayed": "Horas jugadas",
     "tags": "Etiquetas",
     "personalNotes": "Notas personales",
-    "about": "Acerca del juego"
+    "about": "Acerca del juego",
+    "removeFailed": "No se pudo quitar el juego."
   },
   "confirm": {
     "main": "Principal:",

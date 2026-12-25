@@ -68,7 +68,25 @@
     "searchFailed": "La búsqueda ha fallado.",
     "moreGames_one": "Solo se muestra el primer juego. Escribe más del título para acotar la búsqueda.",
     "moreGames_many": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda.",
-    "moreGames_other": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda."
+    "moreGames_other": "Solo se muestran los primeros {{count}} juegos. Escribe más del título para acotar la búsqueda.",
+    "game": {
+      "back": "Volver al menú",
+      "setStatus": "Cambiar el estado de juego…",
+      "love": "Marcar como favorito",
+      "unlove": "Quitar de favoritos",
+      "poolsStep": "Grupos…",
+      "tagsStep": "Etiquetas…",
+      "statusTitle": "Cambiar el estado de juego",
+      "tagsTitle": "Etiquetas",
+      "statusPlaceholder": "Busca un estado de juego…",
+      "poolsPlaceholder": "Busca un grupo o escribe uno nuevo…",
+      "tagsPlaceholder": "Busca una etiqueta o escribe una nueva…",
+      "create": "Crear «{{name}}»",
+      "noMatch": "Nada coincide.",
+      "noPools": "Aún no hay grupos. Escribe un nombre para crear uno.",
+      "noTags": "Aún no hay etiquetas. Escribe un nombre para crear una.",
+      "stepFailed": "No se pudo cargar. Vuelve atrás e inténtalo de nuevo."
+    }
   },
   "supportLinks": {
     "helpAndFeedback": "Ayuda y comentarios",

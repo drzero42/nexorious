@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
 import * as poolsApi from '@/api/pools';
 import { getPoolSuggestions, type PoolSuggestionsParams } from '@/api/games';
 import type { PoolListItem, PoolDetail, PoolMembership } from '@/types';
@@ -106,17 +106,25 @@ export function useReorderPools() {
 // Membership + queue mutations all invalidate the affected pool detail, its
 // suggestions, and any open per-game membership query. The components layer
 // optimistic queue ordering on top via setQueryData before calling these.
+function invalidateMembership(
+  qc: ReturnType<typeof useQueryClient>,
+  poolId: string,
+  userGameId: string,
+) {
+  qc.invalidateQueries({ queryKey: poolKeys.detail(poolId) });
+  qc.invalidateQueries({ queryKey: poolKeys.suggestions(poolId) });
+  qc.invalidateQueries({ queryKey: poolKeys.memberships(userGameId) });
+  qc.invalidateQueries({ queryKey: poolKeys.lists() });
+  invalidateLibrary(qc);
+}
+
 export function useAddPoolGame() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ poolId, userGameId }: { poolId: string; userGameId: string }) =>
       poolsApi.addPoolGame(poolId, userGameId),
     onSuccess: (_r, { poolId, userGameId }) => {
-      qc.invalidateQueries({ queryKey: poolKeys.detail(poolId) });
-      qc.invalidateQueries({ queryKey: poolKeys.suggestions(poolId) });
-      qc.invalidateQueries({ queryKey: poolKeys.memberships(userGameId) });
-      qc.invalidateQueries({ queryKey: poolKeys.lists() });
-      invalidateLibrary(qc);
+      invalidateMembership(qc, poolId, userGameId);
     },
   });
 }
@@ -145,11 +153,7 @@ export function useRemovePoolGame() {
     mutationFn: ({ poolId, userGameId }: { poolId: string; userGameId: string }) =>
       poolsApi.removePoolGame(poolId, userGameId),
     onSuccess: (_r, { poolId, userGameId }) => {
-      qc.invalidateQueries({ queryKey: poolKeys.detail(poolId) });
-      qc.invalidateQueries({ queryKey: poolKeys.suggestions(poolId) });
-      qc.invalidateQueries({ queryKey: poolKeys.memberships(userGameId) });
-      qc.invalidateQueries({ queryKey: poolKeys.lists() });
-      invalidateLibrary(qc);
+      invalidateMembership(qc, poolId, userGameId);
     },
   });
 }
@@ -165,4 +169,45 @@ export function useSetQueue() {
       invalidateLibrary(qc);
     },
   });
+}
+
+/** A game added to a pool or taken out of it. */
+export interface PoolChange {
+  poolId: string;
+  member: boolean;
+}
+
+/**
+ * Changes which pools a game is in. The changes to a game run one after
+ * another, so the last one made to a pool is the one that stays. `pending`
+ * holds the changes not saved yet, oldest first.
+ */
+export function useChangeGamePool(userGameId: string) {
+  const qc = useQueryClient();
+  const mutationKey = ['changeGamePool', userGameId];
+
+  const { mutateAsync: changePool } = useMutation<void, Error, PoolChange>({
+    mutationKey,
+    scope: { id: mutationKey.join(':') },
+    mutationFn: ({ poolId, member }) =>
+      member
+        ? poolsApi.addPoolGame(poolId, userGameId)
+        : poolsApi.removePoolGame(poolId, userGameId),
+    onSuccess: (_r, { poolId, member }) => {
+      invalidateMembership(qc, poolId, userGameId);
+      qc.setQueryData<PoolMembership[]>(poolKeys.memberships(userGameId), (old) => {
+        const others = old?.filter((m) => m.pool_id !== poolId);
+        return member ? others?.concat({ pool_id: poolId, position: null }) : others;
+      });
+    },
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: poolKeys.memberships(userGameId) });
+    },
+  });
+  const pending = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (mutation) => mutation.state.variables as PoolChange,
+  });
+
+  return { changePool, pending };
 }

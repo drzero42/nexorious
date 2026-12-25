@@ -16,53 +16,46 @@ import { gameKeys } from '@/hooks/use-games';
 import { useCommandMenuSearch } from '@/hooks/use-command-menu-search';
 import { setGameReturn, setReturnToGame } from '@/lib/game-return';
 import type { UserGame } from '@/types';
+import { userGameIdOf, type CurrentGame } from './current-game';
 import { FoundGameRow } from './found-game-row';
+import type { GameStepName } from './game-step';
+import { labelMatches } from './label-matches';
 import { useCommandEntries, type CommandEntry } from './use-command-entries';
+import { useGameEntries, type GameDialog } from './use-game-entries';
+import { useItemSelection } from './use-item-selection';
 
 const ADD_QUERY = 'add-query';
-
-// Lower case, without accents, split into words.
-function wordsOf(text: string): string[] {
-  return text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-}
-
-/** Whether every word typed starts a word of the label. */
-function labelMatches(label: string, query: string): boolean {
-  const typed = wordsOf(query);
-  const words = wordsOf(label);
-  return typed.length > 0 && typed.every((w) => words.some((l) => l.startsWith(w)));
-}
-
-/** The user game whose page or Edit page a path is, if any. */
-function userGameIdOf(pathname: string): string | undefined {
-  const id = /^\/games\/([^/]+)(?:\/edit)?\/?$/.exec(pathname)?.[1];
-  return id === 'add' ? undefined : id;
-}
 
 interface CommandMenuProps {
   /** List what was found before the pages and the things to do. */
   findFirst: boolean;
-  /** An item was picked; the menu closes. */
-  onPick: () => void;
+  /** The game to act on, if any. */
+  current: CurrentGame | null;
+  /** The item selected to start with, when it is listed; else the first. */
+  initialItem: string | null;
+  /** An item was picked and the menu closes, giving the focus back or not. */
+  onPick: (returnFocus: boolean) => void;
+  onStep: (step: GameStepName) => void;
+  onDialog: (dialog: GameDialog) => void;
 }
 
-/** The Command menu's search box and list. Mounted anew each time it opens. */
-export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
+/** The Command menu's search box and list. Mounted anew each time it is shown. */
+export function CommandMenu({
+  findFirst,
+  current,
+  initialItem,
+  onPick,
+  onStep,
+  onDialog,
+}: CommandMenuProps) {
   const { t } = useTranslation('shell');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { pages, actions } = useCommandEntries();
+  const { title: gameTitle, entries: gameEntries } = useGameEntries(current, onStep, onDialog);
 
   const [input, setInput] = useState('');
-  // The item the user moved to; null follows the first one, so results that
-  // arrive above it take the selection.
-  const [movedTo, setMovedTo] = useState<string | null>(null);
 
   const query = input.trim();
   const searched = useDebouncedValue(query, 150);
@@ -71,20 +64,26 @@ export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
 
   const shown = (entries: CommandEntry[]) =>
     query === '' ? entries : entries.filter((e) => labelMatches(e.label, query));
+  const shownGameEntries = shown(gameEntries);
   const shownPages = shown(pages);
   const shownActions = shown(actions);
   const games = query === '' ? [] : (data?.games ?? []);
   const pools = query === '' ? [] : (data?.pools ?? []);
 
-  const commandIds = [...shownPages, ...shownActions].filter((e) => !e.disabled).map((e) => e.id);
+  const commandIds = [...shownGameEntries, ...shownPages, ...shownActions]
+    .filter((e) => !e.disabled)
+    .map((e) => e.id);
   const foundIds = [...games, ...pools].map((found) => found.id);
-  const ids = findFirst ? [...foundIds, ...commandIds] : [...commandIds, ...foundIds];
-  const first = ids[0] ?? (query === '' ? '' : ADD_QUERY);
-  const selected =
-    movedTo !== null && (movedTo === ADD_QUERY || ids.includes(movedTo)) ? movedTo : first;
+  const { first, selected, select, selectFirst } = useItemSelection(
+    [
+      ...(findFirst ? [...foundIds, ...commandIds] : [...commandIds, ...foundIds]),
+      ...(query === '' ? [] : [ADD_QUERY]),
+    ],
+    initialItem,
+  );
 
-  const pick = (run: () => void) => () => {
-    onPick();
+  const pick = (run: () => void, then?: CommandEntry['then']) => () => {
+    if (then !== 'stay') onPick(then === 'return');
     run();
   };
 
@@ -103,7 +102,7 @@ export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
     entries.length > 0 && (
       <CommandGroup heading={heading}>
         {entries.map((e) => (
-          <CommandItem key={e.id} value={e.id} disabled={e.disabled} onSelect={pick(e.run)}>
+          <CommandItem key={e.id} value={e.id} disabled={e.disabled} onSelect={pick(e.run, e.then)}>
             {e.icon}
             {e.label}
           </CommandItem>
@@ -113,6 +112,7 @@ export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
 
   const commands = (
     <>
+      {commandGroup(gameTitle, shownGameEntries)}
       {commandGroup(t('commandMenu.goTo'), shownPages)}
       {commandGroup(t('commandMenu.do'), shownActions)}
     </>
@@ -165,14 +165,15 @@ export function CommandMenu({ findFirst, onPick }: CommandMenuProps) {
       label={t('commandMenu.title')}
       shouldFilter={false}
       value={selected}
-      onValueChange={(id) => setMovedTo(id === first ? null : id)}
+      onValueChange={select}
       className="min-h-0 flex-1 rounded-none"
     >
       <CommandInput
+        autoFocus
         value={input}
         onValueChange={(value) => {
           setInput(value);
-          setMovedTo(null);
+          selectFirst();
         }}
         onKeyDown={(e) => {
           // The first item is about to change: Enter must not open a game found
