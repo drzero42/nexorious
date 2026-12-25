@@ -21,6 +21,16 @@ vi.mock('./nav-items', () => ({
 }));
 vi.mock('./nav-link', () => ({ NavLink: () => null }));
 vi.mock('./nav-section', () => ({ NavSectionCollapsible: () => null }));
+vi.mock('./use-support-links', () => ({
+  useSupportLinks: () => [
+    {
+      label: 'Report a problem',
+      icon: () => null,
+      external: true,
+      anchor: { href: 'https://example.com/report', target: '_blank', rel: 'noopener' },
+    },
+  ],
+}));
 vi.mock('./version-footer', () => ({
   VersionFooter: () => <div>version footer</div>,
 }));
@@ -40,6 +50,16 @@ describe('NavDrawer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
 
     expect(screen.getByRole('dialog')).toHaveTextContent('version footer');
+  });
+
+  // Phones have no user menu, so the drawer is their only way to these.
+  it('has the support links', async () => {
+    render(<NavDrawer icon={Menu} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(screen.getByRole('link', { name: 'Report a problem' })).toHaveAttribute(
+      'href',
+      'https://example.com/report',
+    );
   });
 
   it('has no dot when the footer has no news', () => {

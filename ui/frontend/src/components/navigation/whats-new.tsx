@@ -53,7 +53,7 @@ export function WhatsNew({ hasUnseen }: WhatsNewProps) {
       <button
         type="button"
         onClick={openDialog}
-        className="inline-flex items-center gap-1 underline hover:text-foreground"
+        className="inline-flex min-h-6 shrink-0 items-center gap-1 text-sidebar-foreground hover:underline"
       >
         {t('whatsNew.title')}
         {hasUnseen && (

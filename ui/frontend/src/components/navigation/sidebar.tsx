@@ -1,15 +1,17 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, User, ChevronDown, PanelLeftOpen } from 'lucide-react';
+import { LogOut, User, ChevronDown, ExternalLink, PanelLeftOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/providers';
 import { useNavItems, NavLink, NavSectionCollapsible } from './index';
+import { useSupportLinks } from './use-support-links';
 import { VersionFooter } from './version-footer';
 import { NavDrawer } from './nav-drawer';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
@@ -19,6 +21,7 @@ export function Sidebar() {
   const { t } = useTranslation('shell');
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
+  const supportLinks = useSupportLinks();
   return (
     // The rail is violet in daylight and night in the night theme (its
     // tokens, globals.css). `dark` gives everything inside it light text;
@@ -84,6 +87,17 @@ export function Sidebar() {
                 <span>{t('account.profile')}</span>
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {supportLinks.map(({ label, icon: Icon, external, anchor }) => (
+              <DropdownMenuItem key={anchor.href} asChild className="cursor-pointer">
+                <a {...anchor}>
+                  <Icon className="mr-2 h-4 w-4" />
+                  <span>{label}</span>
+                  {external && <ExternalLink className="ml-auto size-3! opacity-50" />}
+                </a>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void logout()} className="cursor-pointer">
               <LogOut className="mr-2 h-4 w-4" />
               <span>{t('account.signOut')}</span>
