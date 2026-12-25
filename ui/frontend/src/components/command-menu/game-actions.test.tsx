@@ -551,7 +551,6 @@ describe('moving to the library', () => {
     const add = within(dialog).getByRole('button', { name: 'Add platform' });
     await waitFor(() => expect(add).toBeEnabled());
     await user.click(add);
-    await user.click(within(dialog).getByRole('combobox', { name: 'Select platform...' }));
     await user.click(await option('PC'));
     await user.click(within(dialog).getByRole('button', { name: 'Move to library' }));
     await user.keyboard('{Escape}{Escape}');
