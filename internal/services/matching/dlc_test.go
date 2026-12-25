@@ -2,8 +2,8 @@ package matching
 
 import "testing"
 
-// The storefront titles below are as the PlayStation Store (#2076) and the
-// Epic Games Store (#2077) named them on real accounts; the DLC titles are
+// The storefront titles below are as the PlayStation Store (#2076), the Epic
+// Games Store (#2077) and Steam (#2081) named them on real accounts; the DLC titles are
 // IGDB's.
 func TestDecideDLC(t *testing.T) {
 	borderlands := []Candidate{
@@ -47,6 +47,17 @@ func TestDecideDLC(t *testing.T) {
 		{ID: 164408, Title: "Sid Meier's Civilization VI: Vietnam & Kublai Khan Pack"},
 		{ID: 341802, Title: "Sid Meier's Civilization VI: Aztec Civilization Pack"},
 	}
+	// Steam names every DLC with its game's name in front, as IGDB does.
+	ets2 := []Candidate{
+		{ID: 51, Title: "Euro Truck Simulator 2: DAF XD"},
+		{ID: 52, Title: "Euro Truck Simulator 2: Scandinavia"},
+		{ID: 53, Title: "Euro Truck Simulator 2: Going East"},
+	}
+	jurassic := []Candidate{
+		{ID: 61, Title: "Jurassic World Evolution: Herbivore Dinosaur Pack"},
+		{ID: 62, Title: "Jurassic World Evolution: Secrets of Dr. Wu"},
+	}
+	passes := []Candidate{{ID: 71, Title: "Borderlands 3: Season Pass 2"}}
 
 	tests := []struct {
 		name    string
@@ -68,6 +79,12 @@ func TestDecideDLC(t *testing.T) {
 		{"shortened game name", "Civilization VI : Gathering Storm", []string{"Sid Meier's Civilization VI"}, civ6, 113374},
 		{"shortened game name, sibling packs", "Civilization VI : Nubia Civilization & Scenario Pack", []string{"Sid Meier's Civilization VI"}, civ6, 164403},
 		{"a trailing DLC alone is no DLC's name", "Civilization VI : DLC", []string{"Sid Meier's Civilization VI"}, civ6, 0},
+		{"only the shared game name is alike", "Euro Truck Simulator 2 - MAN TGX", []string{"Euro Truck Simulator 2"}, ets2, 0},
+		{"a truck is no map", "Euro Truck Simulator 2 - Scania S BEV", []string{"Euro Truck Simulator 2"}, ets2, 0},
+		{"both prefixed, near the same name", "Euro Truck Simulator 2 - Going East!", []string{"Euro Truck Simulator 2"}, ets2, 53},
+		{"another pack of the same game", "Jurassic World Evolution - Deluxe Dinosaur Pack", []string{"Jurassic World Evolution"}, jurassic, 0},
+		{"a season pass is not the second one", "Borderlands 3: Season Pass", []string{"Borderlands 3"}, passes, 0},
+		{"the second season pass", "Borderlands 3: Season Pass 2", []string{"Borderlands 3"}, passes, 71},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
