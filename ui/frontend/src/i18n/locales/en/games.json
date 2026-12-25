@@ -283,14 +283,10 @@
     "pageTitle": "Game Details | Nexorious",
     "move": {
       "failed": "Failed to move game to library.",
-      "platform": "Platform",
       "title": "Move to library",
       "description": "Choose at least one platform to add this game to your library.",
-      "platformPlaceholder": "Select platform...",
       "moving": "Moving…",
-      "confirm": "Move to library",
-      "detailLabelMany_one": "Ownership & playtime (applies to all {{count}} selected)",
-      "detailLabelMany_other": "Ownership & playtime (applies to all {{count}} selected)"
+      "confirm": "Move to library"
     },
     "addToPool": "Add to pool",
     "removeTitle": "Remove from collection?",
@@ -332,8 +328,6 @@
     "completionist": "100%:",
     "selectPlatforms": "Select Your Platforms",
     "selectPlatformsHint": "Choose which platforms you own this game on (optional)",
-    "noPlatforms": "No platforms available",
-    "availableOn": "Available on these platforms",
     "detailsTitle": "Ownership & playtime (optional)",
     "detailsHint": "Set ownership, acquired date, and hours per platform. You can also do this later from the game's edit page.",
     "loadFailedTitle": "Unable to load game",

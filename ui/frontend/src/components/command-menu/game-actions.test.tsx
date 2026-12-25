@@ -535,6 +535,30 @@ describe('moving to the library', () => {
     expect(state.writes).toEqual([]);
   });
 
+  it('offers the platforms IGDB lists for the game first', async () => {
+    const hades = userGame('g1', 'Hades', { is_wishlisted: true });
+    Object.assign(hades.game, { igdb_platform_ids: '[167]' });
+    serve([hades]);
+    server.use(
+      http.get(`${API}/platforms`, () =>
+        HttpResponse.json({
+          platforms: [
+            { name: 'android', display_name: 'Android', igdb_platform_id: 34 },
+            { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_id: 167 },
+          ],
+        }),
+      ),
+    );
+    renderApp('/wishlist');
+    await openOn('Hades');
+    await user.click(await option('Move to library'));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to library' });
+    expect(
+      await within(dialog).findByRole('checkbox', { name: 'PlayStation 5' }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Android' })).not.toBeInTheDocument();
+  });
+
   it('keeps the dialog open while it saves, so that it can show an error', async () => {
     serve([userGame('g1', 'Hades', { is_wishlisted: true })]);
     const held = heldResponse();
@@ -548,10 +572,7 @@ describe('moving to the library', () => {
     await openOn('Hades');
     await user.click(await option('Move to library'));
     const dialog = await screen.findByRole('dialog', { name: 'Move to library' });
-    const add = within(dialog).getByRole('button', { name: 'Add platform' });
-    await waitFor(() => expect(add).toBeEnabled());
-    await user.click(add);
-    await user.click(await option('PC'));
+    await user.click((await within(dialog).findAllByRole('checkbox'))[0]);
     await user.click(within(dialog).getByRole('button', { name: 'Move to library' }));
     await user.keyboard('{Escape}{Escape}');
     held.release();

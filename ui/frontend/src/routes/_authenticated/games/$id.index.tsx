@@ -290,7 +290,7 @@ export function GameDetailPage() {
         {/* Move-to-library dialog — remounts on each open so state is always fresh */}
         <MoveToLibraryDialog
           key={String(moveDialogOpen)}
-          userGameId={game.id}
+          game={game}
           open={moveDialogOpen}
           onOpenChange={setMoveDialogOpen}
         />

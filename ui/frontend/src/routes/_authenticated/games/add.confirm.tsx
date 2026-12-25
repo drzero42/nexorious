@@ -18,12 +18,8 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlatformSelectorCompact } from '@/components/ui/platform-selector';
 import type { PlatformSelection } from '@/components/ui/platform-selector';
-import {
-  PlatformDetailFields,
-  type PlatformDetail,
-} from '@/components/games/platform-detail-fields';
+import { CopyDetailsSection, PlatformCheckboxes } from '@/components/games/copy-picker';
 import {
   useImportFromIGDB,
   useCreateUserGame,
@@ -33,9 +29,10 @@ import {
 import { useDateFormat } from '@/hooks';
 import { useAllPlatforms } from '@/hooks/use-platforms';
 import type { IGDBGameCandidate } from '@/types';
-import type { Platform } from '@/types/platform';
-import { OwnershipStatus, toGameId } from '@/types';
+import { toGameId } from '@/types';
 import { setGameReturn, setReturnToGame } from '@/lib/game-return';
+import { splitByIgdb } from '@/lib/igdb-platforms';
+import { copiesToSave, type CopyDetails } from '@/lib/new-copies';
 import { copiesFromParent } from '@/lib/parent-copies';
 import { SELECTED_GAME_STORAGE_KEY } from './add';
 import { errorText } from '@/api/error-text';
@@ -48,10 +45,6 @@ export const Route = createFileRoute('/_authenticated/games/add/confirm')({
 // ============================================================================
 // Types
 // ============================================================================
-
-// Disclosure arrows: decorative glyphs, not text.
-const EXPANDED = '\u25BC';
-const COLLAPSED = '\u25B6';
 
 interface GamePreviewProps {
   game: IGDBGameCandidate;
@@ -70,47 +63,6 @@ function formatPlaytime(hours?: number): string | null {
     return i18n.t('confirm.minutes', { ns: 'games', count: Math.round(hours * 60) });
   }
   return i18n.t('confirm.hours', { ns: 'games', count: Math.round(hours) });
-}
-
-/**
- * Check if a platform matches any of the IGDB platforms for a game.
- * Prefers numeric igdb_platform_id matching; falls back to case-insensitive
- * name comparison for platforms that have no IGDB ID assigned.
- */
-function isPlatformInIGDB(
-  platform: Platform,
-  igdbPlatforms: string[],
-  igdbPlatformIds?: number[],
-): boolean {
-  if (platform.igdb_platform_id != null && igdbPlatformIds && igdbPlatformIds.length > 0) {
-    return igdbPlatformIds.includes(platform.igdb_platform_id);
-  }
-  if (!igdbPlatforms || igdbPlatforms.length === 0) return false;
-  return igdbPlatforms.some(
-    (igdbPlatform) =>
-      igdbPlatform.toLowerCase() === platform.display_name.toLowerCase() ||
-      igdbPlatform.toLowerCase() === platform.name.toLowerCase(),
-  );
-}
-
-function getIGDBPlatforms(
-  platforms: Platform[],
-  igdbPlatforms: string[],
-  igdbPlatformIds?: number[],
-): Platform[] {
-  if (!igdbPlatforms || igdbPlatforms.length === 0) return [];
-  return platforms.filter((platform) => isPlatformInIGDB(platform, igdbPlatforms, igdbPlatformIds));
-}
-
-function getOtherPlatforms(
-  platforms: Platform[],
-  igdbPlatforms: string[],
-  igdbPlatformIds?: number[],
-): Platform[] {
-  if (!igdbPlatforms || igdbPlatforms.length === 0) return platforms;
-  return platforms.filter(
-    (platform) => !isPlatformInIGDB(platform, igdbPlatforms, igdbPlatformIds),
-  );
 }
 
 // ============================================================================
@@ -199,202 +151,6 @@ function GamePreviewCard({ game }: GamePreviewProps) {
           </div>
         </div>
       </CardContent>
-    </Card>
-  );
-}
-
-interface PlatformSelectionSectionProps {
-  platforms: Platform[];
-  igdbPlatformNames: string[];
-  igdbPlatformIds?: number[];
-  selectedPlatforms: PlatformSelection[];
-  onChange: (selections: PlatformSelection[]) => void;
-  disabled?: boolean;
-}
-
-function PlatformSelectionSection({
-  platforms,
-  igdbPlatformNames,
-  igdbPlatformIds,
-  selectedPlatforms,
-  onChange,
-  disabled = false,
-}: PlatformSelectionSectionProps) {
-  const { t } = useTranslation('games');
-  const [showOtherPlatforms, setShowOtherPlatforms] = React.useState(false);
-
-  // Filter platforms based on IGDB data
-  const igdbPlatforms = React.useMemo(
-    () => getIGDBPlatforms(platforms, igdbPlatformNames, igdbPlatformIds),
-    [platforms, igdbPlatformNames, igdbPlatformIds],
-  );
-  const otherPlatforms = React.useMemo(
-    () => getOtherPlatforms(platforms, igdbPlatformNames, igdbPlatformIds),
-    [platforms, igdbPlatformNames, igdbPlatformIds],
-  );
-
-  const hasIGDBPlatforms = igdbPlatforms.length > 0;
-  const hasOtherPlatforms = otherPlatforms.length > 0;
-
-  // If no IGDB platforms found, show all platforms
-  if (!hasIGDBPlatforms) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Monitor className="h-5 w-5" />
-            {t('confirm.selectPlatforms')}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">{t('confirm.selectPlatformsHint')}</p>
-        </CardHeader>
-        <CardContent>
-          {platforms.length > 0 ? (
-            <PlatformSelectorCompact
-              selectedPlatforms={selectedPlatforms}
-              availablePlatforms={platforms}
-              onChange={onChange}
-              disabled={disabled}
-            />
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              <Monitor className="w-12 h-12 mx-auto mb-4 text-muted-foreground/50" />
-              <p className="text-sm">{t('confirm.noPlatforms')}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <Monitor className="h-5 w-5" />
-          {t('confirm.selectPlatforms')}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">{t('confirm.selectPlatformsHint')}</p>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* IGDB Platforms - Available for this game */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-success">
-            <Gamepad2 className="h-4 w-4" />
-            <span>{t('confirm.availableOn')}</span>
-          </div>
-          <PlatformSelectorCompact
-            selectedPlatforms={selectedPlatforms}
-            availablePlatforms={igdbPlatforms}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        </div>
-
-        {/* Other Platforms - Collapsible */}
-        {hasOtherPlatforms && (
-          <div className="space-y-3 pt-2 border-t">
-            <button
-              type="button"
-              onClick={() => setShowOtherPlatforms(!showOtherPlatforms)}
-              className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors w-full"
-            >
-              <Monitor className="h-4 w-4" />
-              <span>{t('confirm.otherPlatforms', { count: otherPlatforms.length })}</span>
-              <span className="ml-auto text-xs">{showOtherPlatforms ? EXPANDED : COLLAPSED}</span>
-            </button>
-            {showOtherPlatforms && (
-              <PlatformSelectorCompact
-                selectedPlatforms={selectedPlatforms}
-                availablePlatforms={otherPlatforms}
-                onChange={onChange}
-                disabled={disabled}
-              />
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-const DEFAULT_PLATFORM_DETAIL: PlatformDetail = {
-  ownershipStatus: OwnershipStatus.OWNED,
-  acquiredDate: '',
-  hoursPlayed: 0,
-};
-
-/** Human label for a selected row, e.g. "Steam / Windows". */
-function selectionLabel(platforms: Platform[], selection: PlatformSelection): string {
-  const platform = platforms.find((p) => p.name === selection.platform);
-  if (!platform) return selection.platform;
-  const storefront = platform.storefronts?.find((sf) => sf.name === selection.storefront);
-  return storefront
-    ? i18n.t('platformSlashStorefront', {
-        ns: 'games',
-        platform: platform.display_name,
-        storefront: storefront.display_name,
-      })
-    : platform.display_name;
-}
-
-interface PlatformDetailsSectionProps {
-  platforms: Platform[];
-  selectedPlatforms: PlatformSelection[];
-  details: Record<string, PlatformDetail>;
-  onChange: (key: string, detail: PlatformDetail) => void;
-  disabled?: boolean;
-}
-
-/**
- * Collapsed-by-default section letting the user set ownership/acquired/hours for
- * each platform chosen above. Reuses the edit page's per-platform detail card so
- * the two flows stay consistent. Hidden until at least one platform is selected.
- */
-function PlatformDetailsSection({
-  platforms,
-  selectedPlatforms,
-  details,
-  onChange,
-  disabled = false,
-}: PlatformDetailsSectionProps) {
-  const { t } = useTranslation('games');
-  const [open, setOpen] = React.useState(false);
-  const active = selectedPlatforms.filter((s) => s.platform);
-
-  if (active.length === 0) return null;
-
-  return (
-    <Card>
-      <CardHeader>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          disabled={disabled}
-          className="flex items-center gap-2 text-left w-full"
-        >
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            {t('confirm.detailsTitle')}
-          </CardTitle>
-          <span className="ml-auto text-xs text-muted-foreground">
-            {open ? EXPANDED : COLLAPSED}
-          </span>
-        </button>
-        <p className="text-sm text-muted-foreground">{t('confirm.detailsHint')}</p>
-      </CardHeader>
-      {open && (
-        <CardContent className="space-y-4">
-          {active.map((s) => (
-            <PlatformDetailFields
-              key={s.key}
-              label={selectionLabel(platforms, s)}
-              value={details[s.key] ?? DEFAULT_PLATFORM_DETAIL}
-              onChange={(next) => onChange(s.key, next)}
-              disabled={disabled}
-            />
-          ))}
-        </CardContent>
-      )}
     </Card>
   );
 }
@@ -507,7 +263,7 @@ function GameConfirmPage() {
   // it: a DLC starts with its game's copies until then.
   const [chosenPlatforms, setSelectedPlatforms] = React.useState<PlatformSelection[] | null>(null);
   // Optional per-platform ownership/acquired/hours, keyed by the selection row key.
-  const [platformDetails, setPlatformDetails] = React.useState<Record<string, PlatformDetail>>({});
+  const [platformDetails, setPlatformDetails] = React.useState<CopyDetails>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   // Read game data from sessionStorage on first render — lazy initializer avoids an effect.
@@ -555,7 +311,7 @@ function GameConfirmPage() {
       parentGame && resolvedGame && platforms
         ? copiesFromParent(
             parentGame.platforms,
-            getIGDBPlatforms(platforms, resolvedGame.platforms, resolvedGame.platform_ids),
+            splitByIgdb(platforms, resolvedGame.platform_ids).listed,
             platforms,
           )
         : { owned: [], selected: [] },
@@ -607,16 +363,7 @@ function GameConfirmPage() {
         // Library path: existing behavior unchanged
         const userGame = await createUserGame.mutateAsync({
           gameId: importedGame.id,
-          platforms: selectedPlatforms.map((p) => {
-            const detail = platformDetails[p.key];
-            return {
-              platform: p.platform,
-              storefront: p.storefront,
-              ownershipStatus: detail?.ownershipStatus,
-              acquiredDate: detail?.acquiredDate || undefined,
-              hoursPlayed: detail?.hoursPlayed || undefined,
-            };
-          }),
+          platforms: copiesToSave(selectedPlatforms, platformDetails),
         });
 
         toast.success(t('confirm.addedToLibrary', { title: resolvedGame.title }));
@@ -710,23 +457,39 @@ function GameConfirmPage() {
           )}
 
           {/* Platform Selection */}
-          <PlatformSelectionSection
-            platforms={platforms ?? []}
-            igdbPlatformNames={resolvedGame.platforms}
-            igdbPlatformIds={resolvedGame.platform_ids}
-            selectedPlatforms={selectedPlatforms}
-            onChange={setSelectedPlatforms}
-            disabled={isSubmitting}
-          />
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Monitor className="h-5 w-5" />
+                {t('confirm.selectPlatforms')}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">{t('confirm.selectPlatformsHint')}</p>
+            </CardHeader>
+            <CardContent>
+              <PlatformCheckboxes
+                platforms={platforms ?? []}
+                igdbPlatformIds={resolvedGame.platform_ids}
+                selectedPlatforms={selectedPlatforms}
+                onChange={setSelectedPlatforms}
+                disabled={isSubmitting}
+              />
+            </CardContent>
+          </Card>
 
-          {/* Optional per-platform ownership/playtime details */}
-          <PlatformDetailsSection
-            platforms={platforms ?? []}
-            selectedPlatforms={selectedPlatforms}
-            details={platformDetails}
-            onChange={(key, detail) => setPlatformDetails((prev) => ({ ...prev, [key]: detail }))}
-            disabled={isSubmitting}
-          />
+          {/* Optional ownership/playtime details per Copy */}
+          {selectedPlatforms.length > 0 && (
+            <Card>
+              <CardContent className="p-6">
+                <CopyDetailsSection
+                  platforms={platforms ?? []}
+                  selectedPlatforms={selectedPlatforms}
+                  details={platformDetails}
+                  onChange={setPlatformDetails}
+                  disabled={isSubmitting}
+                />
+              </CardContent>
+            </Card>
+          )}
         </>
       ) : (
         <p className="text-sm text-muted-foreground">{t('confirm.wishlistHint')}</p>

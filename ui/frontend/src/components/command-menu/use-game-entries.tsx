@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
 import { useChangeUserGame } from '@/hooks/use-games';
 import { setGameReturn } from '@/lib/game-return';
+import type { UserGame } from '@/types';
 import { useCurrentGame, type CurrentGame } from './current-game';
 import type { GameStepName } from './game-step';
 import type { CommandEntry } from './use-command-entries';
@@ -12,7 +13,7 @@ import type { CommandEntry } from './use-command-entries';
 /** A dialog the menu gives way to. */
 export interface GameDialog {
   kind: 'move' | 'remove';
-  title: string;
+  game: UserGame;
 }
 
 /** The id of the item that opens a step. */
@@ -77,7 +78,7 @@ export function useGameEntries(
             id: 'game:move',
             label: t('detail.moveToLibrary', { ns: 'games' }),
             icon: <Library />,
-            run: () => onDialog({ kind: 'move', title }),
+            run: () => onDialog({ kind: 'move', game }),
           },
         ]
       : []),
@@ -95,7 +96,7 @@ export function useGameEntries(
       id: 'game:remove',
       label: t('remove', { ns: 'common' }),
       icon: <Trash2 />,
-      run: () => onDialog({ kind: 'remove', title }),
+      run: () => onDialog({ kind: 'remove', game }),
     },
   ];
   return { title, entries };
