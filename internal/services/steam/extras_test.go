@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
 
@@ -107,7 +106,8 @@ func (f *fakeSteam) serve(t *testing.T) *httptest.Server {
 				}
 				record, ok := f.apps[id.AppID]
 				if !ok {
-					record = fmt.Sprintf(`{"appid":%d,"success":15}`, id.AppID)
+					// As Steam does: the app asked for is only in id.
+					record = fmt.Sprintf(`{"id":%d,"appid":0,"success":15}`, id.AppID)
 				}
 				items = append(items, json.RawMessage(record))
 			}
@@ -128,9 +128,9 @@ func borderlands() *fakeSteam {
 		library: `{"appid":397540,"name":"Borderlands 3","playtime_forever":0}`,
 		owned:   []int{397540, 1361211, 999, 500},
 		apps: map[int]string{
-			1361211: `{"appid":1361211,"success":1,"type":4,"name":"Borderlands 3: Guns, Love, and Tentacles",
+			1361211: `{"id":1361211,"appid":1361211,"success":1,"type":4,"name":"Borderlands 3: Guns, Love, and Tentacles",
 				"related_items":{"parent_appid":397540},"platforms":{"windows":true,"mac":true}}`,
-			500: `{"appid":500,"success":1,"type":0,"name":"Left 4 Dead","platforms":{"windows":true}}`,
+			500: `{"id":500,"appid":500,"success":1,"type":0,"name":"Left 4 Dead","platforms":{"windows":true}}`,
 		},
 	}
 }
@@ -169,8 +169,8 @@ func TestGetOwnedExtras_ListsOwnedAppsWithAParentThatAreNotInTheLibrary(t *testi
 func TestGetOwnedExtras_ParentNotInTheLibraryIsNamedByTheStore(t *testing.T) {
 	f := borderlands()
 	f.owned = append(f.owned, 601)
-	f.apps[601] = `{"appid":601,"success":1,"name":"Some DLC","related_items":{"parent_appid":600}}`
-	f.apps[600] = `{"appid":600,"success":1,"name":"A Game Owned Elsewhere"}`
+	f.apps[601] = `{"id":601,"appid":601,"success":1,"name":"Some DLC","related_items":{"parent_appid":600}}`
+	f.apps[600] = `{"id":600,"appid":600,"success":1,"name":"A Game Owned Elsewhere"}`
 	got, err := ownedExtras(t, f, validRefreshToken())
 	if err != nil {
 		t.Fatalf("GetOwnedExtras: %v", err)
@@ -185,7 +185,7 @@ func TestGetOwnedExtras_AsksTheStoreAHundredAppsAtATime(t *testing.T) {
 	f := borderlands()
 	for id := 10_000; id < 10_249; id++ {
 		f.owned = append(f.owned, id)
-		f.apps[id] = fmt.Sprintf(`{"appid":%d,"success":1,"name":"DLC %s","related_items":{"parent_appid":397540}}`, id, strconv.Itoa(id))
+		f.apps[id] = fmt.Sprintf(`{"id":%[1]d,"appid":%[1]d,"success":1,"name":"DLC %[1]d","related_items":{"parent_appid":397540}}`, id)
 	}
 	got, err := ownedExtras(t, f, validRefreshToken())
 	if err != nil {
@@ -229,7 +229,7 @@ func TestGetOwnedExtras_Failures(t *testing.T) {
 		{"none of the library's games are listed", func(f *fakeSteam) { f.owned = []int{1361211} }, "", false},
 		{"the app records fail", func(f *fakeSteam) { f.fail = "/IStoreBrowseService/GetItems/v1/" }, "", false},
 		{"an app is missing from the records", func(f *fakeSteam) { f.leaveOut = 1361211 }, "", false},
-		{"an app is answered with another code", func(f *fakeSteam) { f.apps[1361211] = `{"appid":1361211,"success":2}` }, "", false},
+		{"an app is answered with another code", func(f *fakeSteam) { f.apps[1361211] = `{"id":1361211,"appid":1361211,"success":2}` }, "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

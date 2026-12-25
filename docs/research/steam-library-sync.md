@@ -150,7 +150,9 @@ key and no session. **[measured]** The request names the apps and what to return
 }
 ```
 
-It returns one `store_items` entry per app asked for. The fields that matter: **[measured]**
+It returns one `store_items` entry per app asked for. `id` is always the app asked for; `appid`
+is the same for an app with a record, but `0` for most without one. The other fields that
+matter: **[measured]**
 
 | Field | On a game | On a DLC |
 |---|---|---|

@@ -218,9 +218,10 @@ func (c *Client) ownedApps(ctx context.Context, session string) ([]int, error) {
 	return body.OwnedApps, nil
 }
 
-// storeItem is an app's store record.
+// storeItem is an app's store record. ID is the app asked for; Steam's own
+// "appid" field is 0 for most apps it has no record of.
 type storeItem struct {
-	AppID   int    `json:"appid"`
+	ID      int    `json:"id"`
 	Success int    `json:"success"`
 	Name    string `json:"name"`
 	Related struct {
@@ -271,12 +272,12 @@ func (c *Client) storeItems(ctx context.Context, appIDs []int) (map[int]storeIte
 		for _, item := range body.Response.Items {
 			switch item.Success {
 			case resultOK:
-				records[item.AppID] = item
+				records[item.ID] = item
 			case resultAccessDenied:
 			default:
-				return nil, fmt.Errorf("steam: app records: app %d answered with code %d", item.AppID, item.Success)
+				return nil, fmt.Errorf("steam: app records: app %d answered with code %d", item.ID, item.Success)
 			}
-			answered[item.AppID] = true
+			answered[item.ID] = true
 		}
 		for _, id := range chunk {
 			if !answered[id] {
