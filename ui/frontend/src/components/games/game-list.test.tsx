@@ -193,6 +193,24 @@ describe('GameList', () => {
       expect(rows[1]).not.toHaveTextContent(/\d+\/\d+/);
     });
 
+    it('makes 100% stand out, without a trophy', () => {
+      render(
+        <GameList
+          games={[
+            createMockGame({ achievement_progress: { unlocked: 40, total: 40 } }),
+            createMockGame({
+              id: 'other' as UserGameId,
+              achievement_progress: { unlocked: 199, total: 200 },
+            }),
+          ]}
+        />,
+      );
+      const complete = screen.getByText('40/40').parentElement;
+      expect(complete).toHaveClass('text-success', 'font-medium');
+      expect(complete?.querySelector('svg')).toBeNull();
+      expect(screen.getByText('199/200').parentElement).not.toHaveClass('text-success');
+    });
+
     it('sorts by percentage unlocked from its header, nearest 100% first', async () => {
       const user = userEvent.setup();
       const onSortByChange = vi.fn();
@@ -983,6 +1001,15 @@ describe('GameList', () => {
       render(<GameList games={[{ ...base, game: { ...base.game, igdb_game_type: 1 } }]} />);
 
       expect(screen.getByText('DLC')).toBeInTheDocument();
+    });
+
+    it('makes 100% achievements stand out', () => {
+      render(
+        <GameList
+          games={[createMockGame({ achievement_progress: { unlocked: 40, total: 40 } })]}
+        />,
+      );
+      expect(screen.getByText('40/40').parentElement).toHaveClass('text-success', 'font-medium');
     });
 
     it('renders cards instead of a table on narrow viewports', () => {

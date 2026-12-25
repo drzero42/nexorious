@@ -90,6 +90,14 @@ export function formatAchievementProgress(p: AchievementProgress): string {
   return `${p.unlocked}/${p.total}`;
 }
 
+/**
+ * The whole percentage unlocked, rounded down: 199 of 200 is 99, and 100 means
+ * every achievement.
+ */
+export function achievementPercent(p: AchievementProgress): number {
+  return Math.floor((p.unlocked * 100) / p.total);
+}
+
 export type AchievementSortField = 'achievement_pct' | 'achievements_missing';
 
 function sortValue(p: AchievementProgress, field: AchievementSortField): number {

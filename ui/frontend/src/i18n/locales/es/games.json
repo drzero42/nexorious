@@ -63,6 +63,13 @@
     }
   },
   "ttb": "{{main}} / {{extra}} / {{completionist}}",
+  "achievementProgress": {
+    "label": "Progreso de logros",
+    "count_one": "{{unlocked}} de {{count}} logro",
+    "count_many": "{{unlocked}} de {{count}} logros",
+    "count_other": "{{unlocked}} de {{count}} logros",
+    "percent": "{{percent}} %"
+  },
   "pagination": {
     "perPage": "Por página"
   },
@@ -304,7 +311,6 @@
     "pspricesLabel": "Buscar ofertas de {{title}} en PSprices (se abre en una pestaña nueva)",
     "consoleDeals": "Ofertas para consola",
     "copies": "Copias",
-    "achievements": "{{unlocked}}/{{total}}",
     "howLongToBeat": "Tiempo para completarlo",
     "mainStory": "Historia principal",
     "mainExtra": "Principal + extras",

@@ -50,6 +50,12 @@ import {
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
 import { AddDlcButton, GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
 import { GameVersionsSection, RemakeOfLink } from '@/components/games/game-versions-section';
+import {
+  AchievementBar,
+  AchievementCount,
+  AchievementCountText,
+} from '@/components/games/achievement-progress';
+import { achievementPercent } from '@/lib/achievements';
 import { StarRating } from '@/components/ui/star-rating';
 import { StorefrontLabel } from '@/components/storefront-link';
 import { PlatformIcon } from '@/components/ui/platform-icon';
@@ -500,47 +506,51 @@ export function GameDetailPage() {
       </CardHeader>
       <CardContent>
         <ul className="divide-y divide-border">
-          {game.platforms.map((p) => (
-            <li
-              key={p.id}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  {p.platform_details && (
-                    <PlatformIcon platform={p.platform_details} size="sm" decorative />
+          {game.platforms.map((p) => {
+            const achievements = p.achievements_total
+              ? { unlocked: p.achievements_unlocked ?? 0, total: p.achievements_total }
+              : null;
+            return (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    {p.platform_details && (
+                      <PlatformIcon platform={p.platform_details} size="sm" decorative />
+                    )}
+                    {p.platform_details?.display_name ||
+                      p.platform ||
+                      t('unknown', { ns: 'common' })}
+                  </span>
+                  {p.storefront_details && (
+                    <StorefrontLabel
+                      storefront={p.storefront_details}
+                      storeUrl={p.store_url}
+                      storeSearchUrl={p.store_search_url}
+                    />
                   )}
-                  {p.platform_details?.display_name || p.platform || t('unknown', { ns: 'common' })}
-                </span>
-                {p.storefront_details && (
-                  <StorefrontLabel
-                    storefront={p.storefront_details}
-                    storeUrl={p.store_url}
-                    storeSearchUrl={p.store_search_url}
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {p.achievements_total != null && p.achievements_total > 0 && (
-                  <span className="flex items-center gap-1 text-caption text-muted-foreground tabular-nums">
-                    <Trophy className="h-3 w-3" aria-hidden="true" />
-                    {t('detail.achievements', {
-                      unlocked: p.achievements_unlocked ?? 0,
-                      total: p.achievements_total,
-                    })}
-                  </span>
-                )}
-                <Badge variant="outline">
-                  {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
-                </Badge>
-                {p.acquired_date && (
-                  <span className="text-caption text-muted-foreground">
-                    {formatDate(p.acquired_date)}
-                  </span>
-                )}
-              </div>
-            </li>
-          ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {achievements && (
+                    <div className="flex items-center gap-2 text-caption text-muted-foreground tabular-nums">
+                      <AchievementCount progress={achievements} />
+                      <AchievementBar progress={achievements} />
+                    </div>
+                  )}
+                  <Badge variant="outline">
+                    {ownershipStatusLabel(p.ownership_status ?? OwnershipStatus.OWNED)}
+                  </Badge>
+                  {p.acquired_date && (
+                    <span className="text-caption text-muted-foreground">
+                      {formatDate(p.acquired_date)}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </CardContent>
     </Card>
@@ -681,6 +691,20 @@ export function GameDetailPage() {
                   </span>
                   <span className="sr-only">{t('detail.hoursPlayed')}</span>
                 </div>
+                {game.achievement_progress && (
+                  <div className="flex min-w-0 items-center gap-1">
+                    <Trophy className="h-4 w-4 text-foreground/85" aria-hidden="true" />
+                    <span className="font-medium tabular-nums">
+                      <AchievementCountText progress={game.achievement_progress} />
+                    </span>
+                    <span className="text-foreground/85 tabular-nums">
+                      {t('achievementProgress.percent', {
+                        percent: achievementPercent(game.achievement_progress),
+                      })}
+                    </span>
+                    <AchievementBar progress={game.achievement_progress} className="ml-1 shrink" />
+                  </div>
+                )}
               </div>
             </div>
           </div>

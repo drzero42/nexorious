@@ -13,10 +13,10 @@ import type { UserGame } from '@/types';
 import { Link } from '@tanstack/react-router';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { cn } from '@/lib/utils';
-import { ArrowDown, ArrowUp, Timer, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowUp, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SortField, SortOrder } from '@/lib/sort-options';
-import { formatAchievementProgress } from '@/lib/achievements';
+import { AchievementCount } from '@/components/games/achievement-progress';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
@@ -197,12 +197,7 @@ function GameStatRow({ game }: { game: UserGame }) {
         <Timer className="h-3 w-3" />
         {formatHoursPlayed(game.hours_played)}
       </span>
-      {game.achievement_progress && (
-        <span className="flex items-center gap-1">
-          <Trophy className="h-3 w-3" aria-hidden="true" />
-          {formatAchievementProgress(game.achievement_progress)}
-        </span>
-      )}
+      {game.achievement_progress && <AchievementCount progress={game.achievement_progress} />}
       {game.personal_rating ? (
         <span className="flex items-center gap-1">
           <span className="text-star" aria-hidden="true">
@@ -376,7 +371,7 @@ function GameTable({
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {game.achievement_progress ? (
-                    formatAchievementProgress(game.achievement_progress)
+                    <AchievementCount progress={game.achievement_progress} showTrophy={false} />
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}

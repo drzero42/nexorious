@@ -578,6 +578,27 @@ describe('GameCard', () => {
       expect(screen.queryByText('25/50')).not.toBeInTheDocument();
     });
 
+    it('makes 100% stand out, and nothing below it', () => {
+      const { rerender } = render(
+        <GameCard game={createMockGame({ achievement_progress: { unlocked: 200, total: 200 } })} />,
+      );
+      expect(screen.getByText('200/200').parentElement).toHaveClass('text-success', 'font-medium');
+
+      rerender(
+        <GameCard game={createMockGame({ achievement_progress: { unlocked: 199, total: 200 } })} />,
+      );
+      expect(screen.getByText('199/200').parentElement).not.toHaveClass('text-success');
+      expect(screen.getByText('199/200').parentElement).not.toHaveClass('font-medium');
+    });
+
+    it('tells screen readers the count is achievements', () => {
+      render(
+        <GameCard game={createMockGame({ achievement_progress: { unlocked: 5, total: 10 } })} />,
+      );
+      expect(screen.getByText('5/10')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('5 of 10 achievements')).toHaveClass('sr-only');
+    });
+
     it('hides the achievement badge when the game has no Achievement progress', () => {
       const game = createMockGame({ achievement_progress: null });
       render(<GameCard game={game} />);
