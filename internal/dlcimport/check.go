@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -25,6 +26,7 @@ type IGDB interface {
 	Configured() bool
 	SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]igdb.GameMetadata, error)
 	ListDLC(ctx context.Context, parentID int, types []int16) ([]igdb.GameMetadata, error)
+	OriginalOf(ctx context.Context, id int) (int, error)
 }
 
 // CheckArgs is the River job args type for "dlc_import_check": the check of
@@ -43,7 +45,8 @@ func (CheckArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 3, Priority: 2}
 }
 
-// CheckWorker imports a parent game's Owned extras that IGDB has as its DLC.
+// CheckWorker imports a parent game's Owned extras that IGDB has as its DLC,
+// or as DLC of the game it is a Version of.
 type CheckWorker struct {
 	river.WorkerDefaults[CheckArgs]
 	DB   *bun.DB
@@ -73,9 +76,19 @@ func (w *CheckWorker) Work(ctx context.Context, job *river.Job[CheckArgs]) error
 	if err != nil || !ok {
 		return err
 	}
-	list, err := w.IGDB.ListDLC(ctx, parentID, enum.DLCGameTypes)
+	// IGDB lists a game's DLC under the original, so a parent that is a
+	// Version is checked against its original's DLC too.
+	original, err := w.IGDB.OriginalOf(ctx, parentID)
 	if err != nil {
-		return fmt.Errorf("dlc_import_check: list DLC of IGDB game %d: %w", parentID, err)
+		return fmt.Errorf("dlc_import_check: find the original of IGDB game %d: %w", parentID, err)
+	}
+	var list []igdb.GameMetadata
+	for _, id := range slices.Compact([]int{parentID, original}) {
+		dlc, err := w.IGDB.ListDLC(ctx, id, enum.DLCGameTypes)
+		if err != nil {
+			return fmt.Errorf("dlc_import_check: list DLC of IGDB game %d: %w", id, err)
+		}
+		list = append(list, dlc...)
 	}
 	if len(list) == 0 {
 		return nil

@@ -13,7 +13,7 @@ A Game that adds to another Game, its parent game: one IGDB types as DLC or Expa
 _Avoid_: add-on for a cosmetic pack; DLC for a port or a mod
 
 **Owned extra**:
-An item a Storefront lists as bought for a Game, its parent game: an expansion, a costume, an unlock key. It is DLC only when IGDB has it as DLC of that parent game; only then is it imported, as a DLC in the library. The others are never shown.
+An item a Storefront lists as bought for a Game, its parent game: an expansion, a costume, an unlock key. It is DLC only when IGDB has it as DLC of that parent game, or of the game the parent game is a Version of; only then is it imported, as a DLC in the library. The others are never shown.
 _Avoid_: DLC or add-on for an Owned extra not known to be DLC
 
 **Version**:

@@ -378,20 +378,30 @@ func (c *Client) resolveVersions(ctx context.Context, md *GameMetadata) {
 	if md.GameType == nil || !enum.IsRemakeGameType(*md.GameType) || md.ParentGameID == nil {
 		return
 	}
-	parent, err := c.versionStepOf(ctx, *md.ParentGameID)
-	if errors.Is(err, ErrGameNotFound) {
-		md.RemakeOfGameID = md.ParentGameID
+	remakeOf, err := c.OriginalOf(ctx, *md.ParentGameID)
+	if err == nil {
+		md.RemakeOfGameID = &remakeOf
 		return
 	}
-	if err == nil {
-		var remakeOf int
-		remakeOf, _, err = c.resolveOriginal(ctx, *md.ParentGameID, parent)
-		if err == nil {
-			md.RemakeOfGameID = &remakeOf
-			return
-		}
-	}
 	slog.WarnContext(ctx, "igdb: following a remake's original failed", "game_id", md.IgdbID, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+}
+
+// OriginalOf returns the game that game id is a version of, found by
+// following its steps; id itself when it is no version, or IGDB does not have
+// it.
+func (c *Client) OriginalOf(ctx context.Context, id int) (int, error) {
+	if !c.Configured() {
+		return 0, ErrIGDBNotConfigured
+	}
+	step, err := c.versionStepOf(ctx, id)
+	if errors.Is(err, ErrGameNotFound) {
+		return id, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	original, _, err := c.resolveOriginal(ctx, id, step)
+	return original, err
 }
 
 // resolveOriginal follows the steps from game id, whose own step is start,

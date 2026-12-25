@@ -18,7 +18,10 @@ const psn = "playstation-store"
 // fakeIGDB answers a parent's DLC and a parent search from fixed lists, and
 // records what was asked.
 type fakeIGDB struct {
-	dlc      map[int][]igdb.GameMetadata
+	dlc map[int][]igdb.GameMetadata
+	// original is the original of each game that is a version; a game not in
+	// it is its own original.
+	original map[int]int
 	search   map[string][]igdb.GameMetadata
 	searched []string
 	listed   []int
@@ -37,6 +40,13 @@ func (f *fakeIGDB) ListDLC(_ context.Context, parentID int, types []int16) ([]ig
 	}
 	f.listed = append(f.listed, parentID)
 	return f.dlc[parentID], nil
+}
+
+func (f *fakeIGDB) OriginalOf(_ context.Context, id int) (int, error) {
+	if o, ok := f.original[id]; ok {
+		return o, nil
+	}
+	return id, nil
 }
 
 func dlc(id int, title, parent string) igdb.GameMetadata {
@@ -131,6 +141,68 @@ func TestCheck_DigitalParentImportsItsDLCOnly(t *testing.T) {
 	}
 	if len(ig.searched) != 0 {
 		t.Errorf("searched IGDB for %v; a matched parent needs no search", ig.searched)
+	}
+	if !reflect.DeepEqual(ig.listed, []int{100}) {
+		t.Errorf("asked IGDB for the DLC of %v, want only the parent's own (100)", ig.listed)
+	}
+}
+
+// IGDB lists a game's DLC under the original, so a parent matched to a version
+// is checked against its original's DLC too (#2118). The parent's games row
+// holds no original here, as on a first sync. The parent is the issue's: IGDB
+// has The Witcher 3: Wild Hunt Remastered as an update, which is a Version.
+func TestCheck_VersionParentImportsItsOriginalsDLC(t *testing.T) {
+	truncateAllTables(t)
+	insertUser(t, "u1")
+	insertGame(t, 415005, "The Witcher 3: Wild Hunt Remastered")
+	egtest.Insert(t, testDB, egtest.Game{UserID: "u1", Storefront: psn, ExternalID: "W3",
+		Title: "The Witcher 3: Wild Hunt Remastered", ResolvedIGDBID: 415005, Platforms: []string{"playstation-5"}})
+	extra := func(id, title string) storefrontadapter.OwnedExtra {
+		return storefrontadapter.OwnedExtra{ExternalID: id, Title: title,
+			Platforms: []string{"playstation-5"}, OwnershipStatus: enum.OwnershipOwned,
+			ParentExternalID: "W3", ParentTitle: "The Witcher 3: Wild Hunt Remastered"}
+	}
+	store(t, "u1", extra("W3-HOS", "Hearts of Stone"), extra("W3-RT", "Ray Tracing Pack"))
+	ig := &fakeIGDB{
+		original: map[int]int{415005: 1942},
+		dlc: map[int][]igdb.GameMetadata{
+			1942:   {dlc(12503, "The Witcher 3: Wild Hunt - Hearts of Stone", "The Witcher 3: Wild Hunt")},
+			415005: {dlc(77, "The Witcher 3: Wild Hunt Remastered - Ray Tracing Pack", "The Witcher 3: Wild Hunt Remastered")},
+		},
+	}
+
+	check(t, &CheckWorker{DB: testDB, IGDB: ig}, "u1", "W3")
+
+	if got := importedAs(t, "u1", "W3-HOS").IGDBID; got != 12503 {
+		t.Errorf("Hearts of Stone imported as IGDB game %d, want 12503 from the original's DLC", got)
+	}
+	if got := importedAs(t, "u1", "W3-RT").IGDBID; got != 77 {
+		t.Errorf("Ray Tracing Pack imported as IGDB game %d, want 77 from the version's own DLC", got)
+	}
+}
+
+func TestCheck_DiscParentFoundAsAVersionImportsItsOriginalsDLC(t *testing.T) {
+	truncateAllTables(t)
+	insertUser(t, "u1")
+	store(t, "u1", storefrontadapter.OwnedExtra{
+		ExternalID: "W3-BAW", Title: "Blood and Wine",
+		Platforms: []string{"playstation-5"}, OwnershipStatus: enum.OwnershipOwned,
+		ParentExternalID: "W3", ParentTitle: "The Witcher 3: Wild Hunt Remastered",
+	})
+	ig := &fakeIGDB{
+		search: map[string][]igdb.GameMetadata{"The Witcher 3: Wild Hunt Remastered": {
+			{IgdbID: 415005, Title: "The Witcher 3: Wild Hunt Remastered"},
+		}},
+		original: map[int]int{415005: 1942},
+		dlc: map[int][]igdb.GameMetadata{
+			1942: {dlc(13166, "The Witcher 3: Wild Hunt - Blood and Wine", "The Witcher 3: Wild Hunt")},
+		},
+	}
+
+	check(t, &CheckWorker{DB: testDB, IGDB: ig}, "u1", "W3")
+
+	if got := importedAs(t, "u1", "W3-BAW").IGDBID; got != 13166 {
+		t.Errorf("Blood and Wine imported as IGDB game %d, want 13166", got)
 	}
 }
 
