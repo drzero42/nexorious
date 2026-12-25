@@ -175,7 +175,11 @@
     "hint": "Busca por título o ID de IGDB",
     "searching": "Buscando en IGDB...",
     "minChars": "Escribe al menos 3 caracteres para buscar",
-    "noResults": "No se encontraron juegos para \"{{query}}\"",
+    "noResults": {
+      "games": "No se encontraron juegos para \"{{query}}\"",
+      "dlc": "No se encontraron DLC para \"{{query}}\"",
+      "all": "No se encontró nada para \"{{query}}\""
+    },
     "tryDifferent": "Prueba con otro término de búsqueda",
     "showAllResults": "Mostrar todos los resultados",
     "showLabel": "Mostrar",

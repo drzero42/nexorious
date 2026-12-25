@@ -77,6 +77,8 @@ type igdbGameResponse struct {
 	ParentGame         *igdbParentGame `json:"parent_game"`
 	DLCs               []int           `json:"dlcs"`
 	Expansions         []int           `json:"expansions"`
+	// AlternativeNames is asked for only by a WithAlternativeNames search.
+	AlternativeNames []igdbNamedItem `json:"alternative_names"`
 }
 
 // igdbParentGame is a game's parent_game, expanded to its id and name.

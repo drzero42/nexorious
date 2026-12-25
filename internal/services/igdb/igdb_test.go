@@ -187,7 +187,7 @@ func TestClient_SearchGames(t *testing.T) {
 		configured: true,
 	}
 
-	results, err := client.SearchGames(context.Background(), "The Witcher 3", 10, nil, enum.IGDBSearchShowAll)
+	results, err := client.SearchGames(context.Background(), "The Witcher 3", 10, nil, enum.IGDBSearchShowAll, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -285,7 +285,7 @@ func TestClient_SearchGames_EmptyPlatformIDs_NoClause(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	_, err := client.SearchGames(context.Background(), "x", 10, nil, enum.IGDBSearchShowAll)
+	_, err := client.SearchGames(context.Background(), "x", 10, nil, enum.IGDBSearchShowAll, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -316,7 +316,7 @@ func TestClient_SearchGames_NonEmptyPlatformIDs_AppendsClause(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	_, err := client.SearchGames(context.Background(), "x", 10, []int{6, 14, 3}, enum.IGDBSearchShowAll)
+	_, err := client.SearchGames(context.Background(), "x", 10, []int{6, 14, 3}, enum.IGDBSearchShowAll, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -352,7 +352,7 @@ func TestClient_SearchGames_EmptyFilteredResult_FallsBackUnfiltered(t *testing.T
 
 	client := testIGDBClient(t, srv)
 
-	results, err := client.SearchGames(context.Background(), "fallback hit", 10, []int{6}, enum.IGDBSearchShowAll)
+	results, err := client.SearchGames(context.Background(), "fallback hit", 10, []int{6}, enum.IGDBSearchShowAll, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -401,7 +401,7 @@ func TestClient_SearchGames_PostFiltersWrongPlatformCandidates(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	results, err := client.SearchGames(context.Background(), "GRID", 10, []int{6}, enum.IGDBSearchShowAll)
+	results, err := client.SearchGames(context.Background(), "GRID", 10, []int{6}, enum.IGDBSearchShowAll, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -437,7 +437,7 @@ func TestClient_SearchGames_KeepsCandidatesWithEmptyPlatforms(t *testing.T) {
 
 	client := testIGDBClient(t, srv)
 
-	results, err := client.SearchGames(context.Background(), "Title Without Platforms", 10, []int{6}, enum.IGDBSearchShowAll)
+	results, err := client.SearchGames(context.Background(), "Title Without Platforms", 10, []int{6}, enum.IGDBSearchShowAll, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -523,7 +523,7 @@ func TestClient_SearchGames_VariantSearchErrors(t *testing.T) {
 			srv := variantSearchServer(t, tt.failTitle, tt.failExact, tt.failFuzzy)
 			defer srv.Close()
 
-			results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil, enum.IGDBSearchShowAll)
+			results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil, enum.IGDBSearchShowAll, TitlesOnly)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("expected an error, got nil and %d candidates", len(results))
@@ -572,7 +572,7 @@ func TestClient_SearchGames_ShowFilter(t *testing.T) {
 
 			// "Halo: Reach" expands to "Halo Reach", so the search runs the
 			// original's fuzzy and exact queries and the variant's two.
-			if _, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil, tt.show); err != nil {
+			if _, err := testIGDBClient(t, srv).SearchGames(context.Background(), "Halo: Reach", 10, nil, tt.show, TitlesOnly); err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
 			var search, exact int
@@ -620,7 +620,7 @@ func TestClient_SearchGames_PlatformFallbackKeepsShowFilter(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "fallback hit", 10, []int{6}, enum.IGDBSearchShowDLC)
+	results, err := testIGDBClient(t, srv).SearchGames(context.Background(), "fallback hit", 10, []int{6}, enum.IGDBSearchShowDLC, TitlesOnly)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -672,6 +672,65 @@ func TestExpandQueries_StoreAbbreviations(t *testing.T) {
 			}
 			if !slices.Contains(got, tt.want) {
 				t.Errorf("expandQueries(%q) = %q, want it to contain %q", tt.query, got, tt.want)
+			}
+		})
+	}
+}
+
+// gtaSearchServer answers every query with Grand Theft Auto VI, with its
+// alternative names only when the query asks for them, as IGDB does. A query
+// scoped to a platform finds nothing.
+func gtaSearchServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(string(body), "platforms = ("):
+			_, _ = io.WriteString(w, `[]`)
+		case strings.Contains(string(body), "alternative_names.name"):
+			_, _ = io.WriteString(w, `[
+				{"id": 1, "name": "GTA 5 Trainer"},
+				{"id": 52189, "name": "Grand Theft Auto VI", "alternative_names": [{"id": 1, "name": "Project Americas"}, {"id": 2, "name": "GTA 6"}]}
+			]`)
+		default:
+			_, _ = io.WriteString(w, `[{"id": 52189, "name": "Grand Theft Auto VI"}]`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestClient_SearchGames_AlternativeNames checks that alternative names count
+// only for a caller that asks for them (#2161).
+func TestClient_SearchGames_AlternativeNames(t *testing.T) {
+	tests := []struct {
+		name        string
+		query       string
+		platformIDs []int
+		names       SearchNames
+		wantFirst   int // 0 when nothing is found
+	}{
+		{name: "an exact alternative name ranks first", query: "gta 6", names: WithAlternativeNames, wantFirst: 52189},
+		{name: "the title still counts", query: "grand theft auto vi", names: WithAlternativeNames, wantFirst: 52189},
+		{name: "the platform retry keeps alternative names", query: "gta 6", platformIDs: []int{6}, names: WithAlternativeNames, wantFirst: 52189},
+		{name: "titles only finds nothing", query: "gta 6", names: TitlesOnly},
+		{name: "the platform retry keeps titles only", query: "gta 6", platformIDs: []int{6}, names: TitlesOnly},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			results, err := testIGDBClient(t, gtaSearchServer(t)).SearchGames(context.Background(), tt.query, 10, tt.platformIDs, enum.IGDBSearchShowGames, tt.names)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if tt.wantFirst == 0 {
+				if len(results) != 0 {
+					t.Fatalf("expected no results, got %+v", results)
+				}
+				return
+			}
+			if len(results) == 0 || results[0].IgdbID != tt.wantFirst {
+				t.Fatalf("expected game %d first, got %+v", tt.wantFirst, results)
 			}
 		})
 	}

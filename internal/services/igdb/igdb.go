@@ -126,18 +126,35 @@ const (
 	igdbGameFields = `name,slug,summary,first_release_date,cover.image_id,genres.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,platforms.id,platforms.name,total_rating,total_rating_count,game_modes.name,themes.name,player_perspectives.name,game_type,version_parent,parent_game.name,parent_game.slug,dlcs,expansions`
 )
 
+// SearchNames is which of a game's names SearchGames compares the query with.
+type SearchNames int
+
+const (
+	// TitlesOnly compares the title. Automatic matching uses it: an
+	// alternative name could make it pick the wrong game (#2161).
+	TitlesOnly SearchNames = iota
+	// WithAlternativeNames also compares IGDB's alternative names, and the
+	// best match counts. It is for a search the user types, such as "gta 6".
+	WithAlternativeNames
+)
+
 // SearchGames implements the full IGDB search pipeline. When platformIDs is
 // non-empty, every IGDB query is scoped to those platforms; if the filtered
 // search returns zero candidates, SearchGames retries once without them (IGDB's
 // platform tagging is incomplete and some legitimate titles lack PC tags).
 // Every query, the retry's too, keeps to the game types show asks for (#2097);
-// enum.IGDBSearchShowAll asks for every type.
-func (c *Client) SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]GameMetadata, error) {
+// enum.IGDBSearchShowAll asks for every type. names, which the retry keeps too,
+// is which names a result is scored by.
+func (c *Client) SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow, names SearchNames) ([]GameMetadata, error) {
 	if !c.configured {
 		return nil, ErrIGDBNotConfigured
 	}
 
 	whereSuffix, searchTail := buildFilterClause(platformIDs, show)
+	fields := igdbGameFields
+	if names == WithAlternativeNames {
+		fields += ",alternative_names.name"
+	}
 
 	queries := expandQueries(query)
 	original := queries[0]
@@ -150,13 +167,13 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 
 	g.Go(func() error {
 		var err error
-		fuzzyResults, err = c.searchIGDB(gctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(original), igdbGameFields, limit, searchTail))
+		fuzzyResults, err = c.searchIGDB(gctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(original), fields, limit, searchTail))
 		return err
 	})
 
 	g.Go(func() error {
 		var err error
-		exactResults, err = c.searchIGDB(gctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, igdbGameFields, escapeIGDB(original), whereSuffix, limit))
+		exactResults, err = c.searchIGDB(gctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, fields, escapeIGDB(original), whereSuffix, limit))
 		return err
 	})
 
@@ -188,7 +205,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 	for _, expandedQuery := range queries[1:] {
 		// A failed variant search fails the whole search: dropping it would
 		// return fewer candidates as a successful result (#1981).
-		exactExp, err := c.searchIGDB(ctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, igdbGameFields, escapeIGDB(expandedQuery), whereSuffix, limit))
+		exactExp, err := c.searchIGDB(ctx, fmt.Sprintf(`fields %s; where name ~ "%s"%s; limit %d;`, fields, escapeIGDB(expandedQuery), whereSuffix, limit))
 		if err != nil {
 			return nil, fmt.Errorf("exact search for variant %q: %w", expandedQuery, err)
 		}
@@ -198,7 +215,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 				merged = append(merged, game)
 			}
 		}
-		fuzzyExp, err := c.searchIGDB(ctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(expandedQuery), igdbGameFields, limit, searchTail))
+		fuzzyExp, err := c.searchIGDB(ctx, fmt.Sprintf(`search "%s"; fields %s; limit %d;%s`, escapeIGDB(expandedQuery), fields, limit, searchTail))
 		if err != nil {
 			return nil, fmt.Errorf("fuzzy search for variant %q: %w", expandedQuery, err)
 		}
@@ -216,8 +233,12 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 
 	for _, game := range merged {
 		md := convertToGameMetadata(game)
-		normalizedTitle := matching.NormalizeTitle(md.Title)
-		score := matching.FuzzyConfidence(normalizedQuery, normalizedTitle)
+		score := matching.FuzzyConfidence(normalizedQuery, matching.NormalizeTitle(md.Title))
+		if names == WithAlternativeNames {
+			for _, alt := range game.AlternativeNames {
+				score = max(score, matching.FuzzyConfidence(normalizedQuery, matching.NormalizeTitle(alt.Name)))
+			}
+		}
 		if score >= fuzzySearchThreshold {
 			candidates = append(candidates, scoredCandidate{metadata: md, score: score})
 		}
@@ -277,7 +298,7 @@ func (c *Client) SearchGames(ctx context.Context, query string, limit int, platf
 	if len(results) == 0 && len(platformIDs) > 0 {
 		slog.DebugContext(ctx, "igdb: platform-filtered search returned 0 candidates, retrying unfiltered",
 			"query", query, "platform_ids", platformIDs)
-		return c.SearchGames(ctx, query, limit, nil, show)
+		return c.SearchGames(ctx, query, limit, nil, show, names)
 	}
 
 	return results, nil

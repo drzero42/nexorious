@@ -40,13 +40,11 @@ vi.mock('@/components/games/igdb-search', () => ({
     disabled,
     showLibraryStatus,
     initialShow,
-    onShowChange,
     onSelect,
   }: {
     disabled?: boolean;
     showLibraryStatus?: boolean;
     initialShow?: string;
-    onShowChange?: (show: 'games' | 'dlc' | 'all') => void;
     onSelect: (game: IGDBGameCandidate) => void;
   }) => {
     lastShowLibraryStatus = showLibraryStatus;
@@ -55,7 +53,6 @@ vi.mock('@/components/games/igdb-search', () => ({
       <div data-testid="igdb-search" data-disabled={String(disabled ?? false)}>
         <button onClick={() => onSelect(ownedGame)}>select-owned</button>
         <button onClick={() => onSelect(newGame)}>select-new</button>
-        <button onClick={() => onShowChange?.('dlc')}>show-dlc</button>
       </div>
     );
   },
@@ -120,43 +117,21 @@ describe('AddGamePage selection routing (#856)', () => {
   });
 });
 
-describe('AddGamePage Games · DLC · All choice (#2097)', () => {
-  // The shared localStorage mock stores nothing; back it with a Map here so
-  // the choice round-trips as it does in a browser.
-  const store = new Map<string, string>();
+describe('AddGamePage Games · DLC · All choice (#2161)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    store.clear();
-    localStorageMock.getItem.mockImplementation((key: string) => store.get(key) ?? null);
-    localStorageMock.setItem.mockImplementation((key: string, value: string) => {
-      store.set(key, value);
-    });
     lastInitialShow = undefined;
     mockUseHealthStatus.mockReturnValue({ data: { igdb_status: 'ok' } });
   });
 
   afterEach(() => {
     localStorageMock.getItem.mockReset();
-    localStorageMock.setItem.mockReset();
   });
 
-  it('starts on Games the first time', () => {
-    render(<AddGamePage />);
-    expect(lastInitialShow).toBe('games');
-  });
-
-  it('starts on the choice last made on Add Game', async () => {
-    const user = userEvent.setup();
-    const { unmount } = render(<AddGamePage />);
-    await user.click(screen.getByText('show-dlc'));
-    unmount();
-
-    render(<AddGamePage />);
-    expect(lastInitialShow).toBe('dlc');
-  });
-
-  it('ignores a stored value that is not a choice', () => {
-    store.set('nexorious:add-game-show:v1', 'mods');
+  it('starts on Games even when an earlier version stored another choice', () => {
+    localStorageMock.getItem.mockImplementation((key: string) =>
+      key === 'nexorious:add-game-show:v1' ? 'dlc' : null,
+    );
     render(<AddGamePage />);
     expect(lastInitialShow).toBe('games');
   });

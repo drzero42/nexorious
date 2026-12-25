@@ -25,7 +25,7 @@ import (
 // IGDB is what the check asks IGDB; *igdb.Client is one.
 type IGDB interface {
 	Configured() bool
-	SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow) ([]igdb.GameMetadata, error)
+	SearchGames(ctx context.Context, query string, limit int, platformIDs []int, show enum.IGDBSearchShow, names igdb.SearchNames) ([]igdb.GameMetadata, error)
 	ListDLC(ctx context.Context, parentID int, types []int16) ([]igdb.GameMetadata, error)
 	OriginalOf(ctx context.Context, id int) (int, error)
 	LookupStoreIDs(ctx context.Context, source int, uids []string) (map[string][]igdb.StoreGame, error)
@@ -195,7 +195,7 @@ func (w *CheckWorker) importByStoreID(ctx context.Context, slug string, extras [
 // searchParent returns the IGDB game a confident search finds by the name of
 // a parent game the user does not own at the storefront.
 func (w *CheckWorker) searchParent(ctx context.Context, title string) (id int, ok bool, err error) {
-	found, err := w.IGDB.SearchGames(ctx, title, parentSearchLimit, nil, enum.IGDBSearchShowAll)
+	found, err := w.IGDB.SearchGames(ctx, title, parentSearchLimit, nil, enum.IGDBSearchShowAll, igdb.TitlesOnly)
 	if err != nil {
 		return 0, false, fmt.Errorf("dlc_import_check: search IGDB for parent %q: %w", title, err)
 	}

@@ -86,7 +86,7 @@ func (w *ImportMatchWorker) Work(ctx context.Context, job *river.Job[ImportMatch
 		return toReview(nil, nil)
 	}
 
-	candidates, err := w.IGDBClient.SearchGames(ctx, item.SourceTitle, 10, nil, enum.IGDBSearchShowAll)
+	candidates, err := w.IGDBClient.SearchGames(ctx, item.SourceTitle, 10, nil, enum.IGDBSearchShowAll, igdb.TitlesOnly)
 	if err != nil {
 		// Checked first: a search cut off by a shutdown or a Cancel is
 		// neither an IGDB failure nor a reason to ask the user.
