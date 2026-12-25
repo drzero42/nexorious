@@ -3,6 +3,12 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import {
   login,
+  loginWithCode,
+  getTwoFactorStatus,
+  startTwoFactorSetup,
+  confirmTwoFactor,
+  disableTwoFactor,
+  createRecoveryCodes,
   logout,
   getMe,
   changeUsername,
@@ -35,10 +41,51 @@ describe('auth.ts', () => {
       const result = await login('testuser', 'password123');
 
       expect(result).toEqual({
+        user: { id: 'user-123', username: 'testuser', isAdmin: false },
+      });
+    });
+
+    it('returns the pending login of a user with Two-factor sign-in, and finishes it', async () => {
+      server.use(
+        http.post(`${API_URL}/auth/login`, () =>
+          HttpResponse.json({ two_factor_required: true, pending_token: 'pending-1' }),
+        ),
+        http.post(`${API_URL}/auth/login/code`, async ({ request }) => {
+          expect(await request.json()).toEqual({ pending_token: 'pending-1', code: '123456' });
+          return HttpResponse.json({ id: 'user-123', username: 'testuser', is_admin: false });
+        }),
+      );
+
+      expect(await login('testuser', 'password123')).toEqual({ pendingToken: 'pending-1' });
+      expect(await loginWithCode('pending-1', '123456')).toEqual({
         id: 'user-123',
         username: 'testuser',
         isAdmin: false,
       });
+    });
+
+    it('calls the Two-factor sign-in routes', async () => {
+      const calls: [string, unknown][] = [];
+      server.use(
+        http.get(`${API_URL}/auth/two-factor`, () => HttpResponse.json({ enabled: true })),
+        http.post(`${API_URL}/auth/two-factor/:op`, async ({ request, params }) => {
+          calls.push([params.op as string, await request.json()]);
+          if (params.op === 'disable') return new HttpResponse(null, { status: 204 });
+          return HttpResponse.json({ secret: 'S', uri: 'otpauth://x', recovery_codes: ['A'] });
+        }),
+      );
+
+      expect(await getTwoFactorStatus()).toEqual({ enabled: true });
+      expect((await startTwoFactorSetup('pw')).secret).toBe('S');
+      expect(await confirmTwoFactor('1', true)).toEqual(['A']);
+      expect(await createRecoveryCodes('pw', '2')).toEqual(['A']);
+      await disableTwoFactor('pw', '3');
+      expect(calls).toEqual([
+        ['setup', { current_password: 'pw' }],
+        ['confirm', { code: '1', revoke_api_keys: true }],
+        ['recovery-codes', { current_password: 'pw', code: '2' }],
+        ['disable', { current_password: 'pw', code: '3' }],
+      ]);
     });
 
     it('throws error on invalid credentials', async () => {

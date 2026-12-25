@@ -51,6 +51,7 @@ function UserStatusBadges({ user }: { user: AdminUser }) {
       ) : !user.isAdmin ? (
         <Badge variant="outline">{t('role.user')}</Badge>
       ) : null}
+      {user.twoFactorEnabled && <Badge variant="outline">{t('twoFactorOn')}</Badge>}
     </div>
   );
 }

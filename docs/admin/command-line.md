@@ -18,7 +18,8 @@ These run on the server host. A `--config` flag on every command points at a `.e
 | `nexorious migrate status` | Show how many migrations are pending and the current schema version, without changing anything. |
 | `nexorious ensure-db-role` | Connect as a PostgreSQL superuser (`DB_ADMIN_USER` / `DB_ADMIN_PASSWORD`) and make the role in `DATABASE_URL` a non-superuser that owns the database. Safe to run on every start; the Compose file and Helm chart run it for you (see [Database role](database-role.md)). |
 | `nexctl setup admin` | Create the first admin user against a running server — good for headless installs. Supports `--username` and reading the password from stdin (`--password-stdin`), runs pending migrations first, and can store an API key for you with `--login`. `nexctl` is available in the container image. |
-| `nexorious reset-password <username>` | Reset a user's password by talking to the database directly. Your recovery path if an admin is locked out and no other admin can help. |
+| `nexorious reset-password <username>` | Reset a user's password by talking to the database directly. Your recovery path if an admin is locked out and no other admin can help. Two-factor sign-in stays on. |
+| `nexorious reset-2fa <username>` | Turn off a user's [Two-factor sign-in](admin-section.md#two-factor-sign-in) by talking to the database directly, and sign them out everywhere. The way back in for a sole admin who lost both the authenticator app and the Recovery codes. |
 | `nexorious version` | Print version information. |
 
 ## `nexctl`, the API client
@@ -29,7 +30,7 @@ Two command groups are operator-only and require an **admin** user's key — not
 
 | Command | What it does |
 |---|---|
-| `nexctl admin user list \| show \| create \| enable \| disable \| set-admin \| passwd \| rm` | Manage users from the terminal — the same operations as the [User Management](admin-section.md#user-management) page. `user passwd --revoke-api-keys` also revokes the user's API keys. `user rm` shows the deletion impact before confirming. |
+| `nexctl admin user list \| show \| create \| enable \| disable \| set-admin \| passwd \| reset-2fa \| rm` | Manage users from the terminal — the same operations as the [User Management](admin-section.md#user-management) page. `user passwd --revoke-api-keys` also revokes the user's API keys. `user show` tells whether Two-factor sign-in is on, and `user reset-2fa` turns it off for another user. `user rm` shows the deletion impact before confirming. |
 | `nexctl admin reset` | The instance [database reset](admin-section.md#database-reset). The loudest confirmation in the client; mirrors the danger-zone action in the UI. |
 | `nexctl backup list \| create \| rm \| download \| restore \| schedule set` | Manage [backups](backups.md): create one synchronously (`create --download [--out PATH\|-]` also downloads it), download or remove backups, restore from a backup id or an uploaded file (a loud destructive confirm), and set the backup schedule. |
 

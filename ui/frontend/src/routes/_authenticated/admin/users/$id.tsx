@@ -29,6 +29,7 @@ import {
   useDateFormat,
   useDeleteAdminUser,
   useResetUserPassword,
+  useResetUserTwoFactor,
   useUpdateAdminUser,
   useUserDeletionImpact,
 } from '@/hooks';
@@ -54,6 +55,7 @@ type PageError =
         | 'editUser.loadFailed'
         | 'editUser.updateFailed'
         | 'editUser.passwordResetFailed'
+        | 'editUser.twoFactor.resetFailed'
         | 'editUser.deleteFailed';
     };
 
@@ -94,6 +96,7 @@ function UserStatusBadges({ user }: { user: AdminUser }) {
       ) : !user.isAdmin ? (
         <Badge variant="outline">{t('role.user')}</Badge>
       ) : null}
+      {user.twoFactorEnabled && <Badge variant="outline">{t('twoFactorOn')}</Badge>}
     </div>
   );
 }
@@ -151,7 +154,12 @@ function EditUserForm({
   const updateUser = useUpdateAdminUser();
   const resetPassword = useResetUserPassword();
   const deleteUser = useDeleteAdminUser();
-  const isSaving = updateUser.isPending || resetPassword.isPending || deleteUser.isPending;
+  const resetTwoFactor = useResetUserTwoFactor();
+  const isSaving =
+    updateUser.isPending ||
+    resetPassword.isPending ||
+    resetTwoFactor.isPending ||
+    deleteUser.isPending;
 
   const [error, setError] = useState<PageError | null>(
     loadError ? { kind: 'failed', err: loadError, fallback: 'editUser.loadFailed' } : null,
@@ -166,6 +174,8 @@ function EditUserForm({
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [revokeApiKeys, setRevokeApiKeys] = useState(false);
+
+  const [showTwoFactorDialog, setShowTwoFactorDialog] = useState(false);
 
   // Delete state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -260,6 +270,19 @@ function EditUserForm({
       setTimeout(() => setSuccessKey(null), 5000);
     } catch (err) {
       setError({ kind: 'failed', err, fallback: 'editUser.passwordResetFailed' });
+    }
+  };
+
+  const handleTwoFactorReset = async () => {
+    if (!user) return;
+    try {
+      setError(null);
+      await resetTwoFactor.mutateAsync(user.id);
+      toast.success(t('editUser.twoFactor.resetDone'));
+    } catch (err) {
+      setError({ kind: 'failed', err, fallback: 'editUser.twoFactor.resetFailed' });
+    } finally {
+      setShowTwoFactorDialog(false);
     }
   };
 
@@ -514,6 +537,28 @@ function EditUserForm({
                 )}
               </div>
 
+              {/* Two-factor sign-in */}
+              <div className="border rounded-lg p-4">
+                <h2 className="font-medium mb-2">{t('editUser.twoFactor.title')}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {!user.twoFactorEnabled
+                    ? t('editUser.twoFactor.off')
+                    : isEditingSelf
+                      ? t('editUser.twoFactor.onSelf')
+                      : t('editUser.twoFactor.on')}
+                </p>
+                {user.twoFactorEnabled && !isEditingSelf && (
+                  <Button
+                    variant="secondary"
+                    className="mt-4"
+                    onClick={() => setShowTwoFactorDialog(true)}
+                    disabled={isSaving}
+                  >
+                    {t('editUser.twoFactor.reset')}
+                  </Button>
+                )}
+              </div>
+
               {/* Delete User */}
               {!isEditingSelf && (
                 <div className="border border-destructive/50 rounded-lg p-4">
@@ -546,6 +591,33 @@ function EditUserForm({
           </CardContent>
         </Card>
       )}
+
+      <AlertDialog open={showTwoFactorDialog} onOpenChange={setShowTwoFactorDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('editUser.twoFactor.confirmTitle', { username: user?.username })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('editUser.twoFactor.confirmDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('cancel', { ns: 'common' })}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void handleTwoFactorReset();
+              }}
+              disabled={resetTwoFactor.isPending}
+              variant="destructive-solid"
+            >
+              {resetTwoFactor.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t('editUser.twoFactor.reset')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

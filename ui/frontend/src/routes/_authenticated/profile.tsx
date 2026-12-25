@@ -29,6 +29,7 @@ import * as authApi from '@/api/auth';
 import * as gamesApi from '@/api/games';
 import { NotificationsSection } from '@/components/notifications/notifications-section';
 import { ApiKeysSection } from '@/components/api-keys/api-keys-section';
+import { TwoFactorSection } from '@/components/profile/two-factor-section';
 import { PreferencesSection } from '@/components/profile/preferences-section';
 import { errorText } from '@/api/error-text';
 import { MIN_PASSWORD_LENGTH } from '@/lib/password';
@@ -498,6 +499,9 @@ function ProfilePage() {
               </form>
             </CardContent>
           </Card>
+
+          {/* Two-factor Sign-in Section */}
+          <TwoFactorSection />
 
           {/* Preferences Section */}
           <PreferencesSection />

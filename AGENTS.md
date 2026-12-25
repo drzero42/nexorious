@@ -95,6 +95,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/librarysmells/` — library health: the Checks and their fixes, which go through `internal/usergame`.
 - `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
 - `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); the login handler counts each attempt before checking the password.
+- `internal/twofactor/` — Two-factor sign-in: the **only** writer of `user_two_factor`, `recovery_codes` and `pending_logins` (`guard_test.go`). Whatever changes a password or disables a user calls its `VoidPendingLogins` in the same transaction.
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
 - `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules and the title-matching rule (`TitleMatches`, for every search of the Collection) live.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).

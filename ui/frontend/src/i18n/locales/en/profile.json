@@ -204,6 +204,42 @@
       "unchanged": "New password must be different from current password"
     }
   },
+  "twoFactor": {
+    "title": "Two-factor sign-in",
+    "description": "Ask for a code from an authenticator app after your password. API keys are not affected.",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "loadFailed": "Failed to load Two-factor sign-in",
+    "failed": "Something went wrong. Try again.",
+    "password": "Current password",
+    "code": "Authenticator code",
+    "anyCode": "Authenticator code or Recovery code",
+    "setup": {
+      "title": "Turn on Two-factor sign-in",
+      "passwordDescription": "Confirm that it is you.",
+      "continue": "Continue",
+      "scanDescription": "Scan the QR code with your authenticator app, then enter the code it shows. This signs out your other sessions.",
+      "qrLabel": "QR code for your authenticator app",
+      "secretHint": "Cannot scan it? Enter this secret in the app instead:"
+    },
+    "codes": {
+      "title": "Your Recovery codes",
+      "description": "Each one stands in for an Authenticator code once, when you have lost your authenticator app.",
+      "warning": "Save them now, somewhere other than your phone. They are not shown again.",
+      "copy": "Copy",
+      "copied": "Recovery codes copied to clipboard",
+      "copyFailed": "Could not copy. Select the codes and copy them yourself.",
+      "done": "I have saved them"
+    },
+    "newCodes": "New Recovery codes",
+    "newCodesDescription": "You get 10 new Recovery codes, and the old ones stop working.",
+    "newCodesSubmit": "Create new codes",
+    "turnOffTitle": "Turn off Two-factor sign-in?",
+    "turnOffDescription": "Your password alone will then be enough to sign in, and your Recovery codes stop working.",
+    "turnedOff": "Two-factor sign-in is off"
+  },
   "requirements": {
     "usernameLength": "3-100 characters long",
     "usernameCharacters": "Letters, numbers, underscore only",

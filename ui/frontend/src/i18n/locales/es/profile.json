@@ -206,6 +206,42 @@
       "unchanged": "La nueva contraseña debe ser distinta de la actual"
     }
   },
+  "twoFactor": {
+    "title": "Verificación en dos pasos",
+    "description": "Pide un código de una aplicación de autenticación después de tu contraseña. No afecta a las claves de API.",
+    "on": "Activada",
+    "off": "Desactivada",
+    "turnOn": "Activar",
+    "turnOff": "Desactivar",
+    "loadFailed": "No se pudo cargar la verificación en dos pasos",
+    "failed": "Algo ha fallado. Vuelve a intentarlo.",
+    "password": "Contraseña actual",
+    "code": "Código de autenticación",
+    "anyCode": "Código de autenticación o de recuperación",
+    "setup": {
+      "title": "Activar la verificación en dos pasos",
+      "passwordDescription": "Confirma que eres tú.",
+      "continue": "Continuar",
+      "scanDescription": "Escanea el código QR con tu aplicación de autenticación e introduce el código que muestra. Esto cierra tus otras sesiones.",
+      "qrLabel": "Código QR para tu aplicación de autenticación",
+      "secretHint": "¿No puedes escanearlo? Introduce este secreto en la aplicación:"
+    },
+    "codes": {
+      "title": "Tus códigos de recuperación",
+      "description": "Cada uno sustituye una vez a un código de autenticación, cuando has perdido tu aplicación de autenticación.",
+      "warning": "Guárdalos ahora, en un lugar que no sea tu teléfono. No se volverán a mostrar.",
+      "copy": "Copiar",
+      "copied": "Códigos de recuperación copiados al portapapeles",
+      "copyFailed": "No se pudieron copiar. Selecciona los códigos y cópialos tú.",
+      "done": "Los he guardado"
+    },
+    "newCodes": "Nuevos códigos de recuperación",
+    "newCodesDescription": "Recibes 10 códigos de recuperación nuevos y los anteriores dejan de funcionar.",
+    "newCodesSubmit": "Crear códigos nuevos",
+    "turnOffTitle": "¿Desactivar la verificación en dos pasos?",
+    "turnOffDescription": "A partir de entonces bastará tu contraseña para iniciar sesión, y tus códigos de recuperación dejarán de funcionar.",
+    "turnedOff": "La verificación en dos pasos está desactivada"
+  },
   "requirements": {
     "usernameLength": "Entre 3 y 100 caracteres",
     "usernameCharacters": "Solo letras, números y guion bajo",

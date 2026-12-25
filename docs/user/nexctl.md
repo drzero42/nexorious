@@ -19,7 +19,7 @@ Authenticate once and `nexctl` remembers it:
 nexctl account login
 ```
 
-It prompts for your server URL, username, and password, then stores an API key locally (under `~/.config/nexorious/`, or `$XDG_CONFIG_HOME`). After that, commands just work. The key can change your data; add `--scope read` for a profile that can only look. `nexctl account whoami` shows who you're signed in as, and `nexctl account logout` clears the stored key.
+It prompts for your server URL, username, and password, and for a code when you have [Two-factor sign-in](getting-started.md#two-factor-sign-in) on (a Recovery code works too), then stores an API key locally (under `~/.config/nexorious/`, or `$XDG_CONFIG_HOME`). After that, commands just work. The key can change your data; add `--scope read` for a profile that can only look. `nexctl account whoami` shows who you're signed in as, and `nexctl account logout` clears the stored key.
 
 If you'd rather not log in interactively — for a script, a cron job, or a third-party tool — create an **API key** instead, either from your [Profile](getting-started.md#your-account) in the web UI or with `nexctl account api-key generate`. A **read** key is safe to hand to something that only needs to look at your data; a **write** key can change it too. List and revoke keys with `nexctl account api-key list` / `revoke`.
 

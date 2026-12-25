@@ -18,7 +18,7 @@ The rest of this guide is reference detail — read the parts you need when you 
 
 ## Signing in and getting around
 
-Open your Nexorious server in a browser and sign in with the username and password you were given (or that you created when first setting up the server). Sessions last a while, so you usually won't have to sign in again every visit.
+Open your Nexorious server in a browser and sign in with the username and password you were given (or that you created when first setting up the server). Sessions last a while, so you usually won't have to sign in again every visit. If you have turned on [Two-factor sign-in](#two-factor-sign-in), you are also asked for a code after your password.
 
 Once you're in, everything is reachable from the sidebar on the left (it collapses into a menu on narrow screens):
 
@@ -123,6 +123,7 @@ Open **Profile** from the user menu to manage your own account.
 
 - **Username** — you can change it. The page checks as you type whether the new name is free. Changing it signs you out, so you'll log back in with the new name.
 - **Password** — change it by entering your current password and a new one (at least 8 characters). A strength indicator gives you a rough sense of how good the new password is. Changing your password also signs you out. Your API keys keep working unless you tick **Also revoke all my API keys**: tick it when someone else may have had access to your account, since anyone who got into it could have created a key. Scripts and tools that use a revoked key stop working until you give them a new one.
+- **Two-factor sign-in** — asks for a code from an authenticator app after your password (see [below](#two-factor-sign-in)).
 - **Language** — the language of the interface. **Browser default** follows your browser's language (English when your browser's language has no translation); choosing a language keeps it on every device you sign in on. The interface is available in English and Spanish (Español). The sign-in screen always follows your browser. Notifications sent to your notification channels use the language chosen here, and English when it is **Browser default**; the Activity page and test notifications follow the interface. The reason given inside a failure notification is still in English.
 - **Deal region** — sets the region used for the price and deal links shown on wishlisted games, so the prices you see match where you actually buy.
 - **Keyboard shortcuts** — turns the [single-key shortcuts](#keyboard-shortcuts) on or off, on every device you sign in on. They are on to begin with.
@@ -130,3 +131,19 @@ Open **Profile** from the user menu to manage your own account.
 - **Notifications** — set up where you want to be notified and what about (see [Notifications](notifications.md)).
 
 At the bottom is a **Clear Library** action. It removes every game from your collection in one go and can't be undone, so it asks you to type a confirmation first. It clears your games — it doesn't delete your account.
+
+### Two-factor sign-in
+
+With Two-factor sign-in on, your password alone is no longer enough to sign in: you also enter a 6-digit code from an authenticator app on your phone, such as Aegis, Google Authenticator or the one in your password manager. It is worth turning on when your server can be reached from the internet.
+
+**To turn it on**, press **Turn on** in the **Two-factor sign-in** section of your profile and enter your password. Scan the QR code with your authenticator app, or type in the secret shown below it, then enter the code the app shows. Nothing changes until that code is accepted. Your other sessions are then signed out, and you can choose to revoke your API keys too.
+
+**Save your Recovery codes.** You get 10 of them, and they are shown only once. Each one works once in place of a code from the app, for when you have lost your phone, so keep them somewhere else than on it. Press **New Recovery codes** to replace them; the old ones stop working.
+
+**When you sign in**, enter your password, then the code. You are asked once per session, on every device. After 5 wrong codes in a row, no code is accepted for 15 minutes.
+
+**To turn it off**, press **Turn off** and enter your password and a code from the app or a Recovery code. To move to a new authenticator app, turn it off and on again.
+
+If you have lost both your authenticator app and your Recovery codes, ask an admin to turn it off for you.
+
+API keys are not affected: scripts, `nexctl` once it is logged in, and AI agents never need a code.

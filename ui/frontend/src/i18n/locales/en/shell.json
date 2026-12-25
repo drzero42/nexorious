@@ -10,7 +10,11 @@
     "passwordPlaceholder": "Enter your password",
     "submit": "Sign in",
     "submitting": "Signing in...",
-    "failed": "Login failed"
+    "failed": "Login failed",
+    "codeDescription": "Two-factor sign-in is on for your account",
+    "code": "Authenticator code",
+    "codeHint": "The 6-digit code from your authenticator app, or one of your Recovery codes.",
+    "back": "Back"
   },
   "routeGuard": {
     "loading": "Loading"

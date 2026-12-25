@@ -10,7 +10,11 @@
     "passwordPlaceholder": "Introduce tu contraseña",
     "submit": "Iniciar sesión",
     "submitting": "Iniciando sesión...",
-    "failed": "No se pudo iniciar sesión"
+    "failed": "No se pudo iniciar sesión",
+    "codeDescription": "Tu cuenta tiene activada la verificación en dos pasos",
+    "code": "Código de autenticación",
+    "codeHint": "El código de 6 dígitos de tu aplicación de autenticación o uno de tus códigos de recuperación.",
+    "back": "Volver"
   },
   "routeGuard": {
     "loading": "Cargando"
