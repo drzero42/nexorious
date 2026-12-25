@@ -53,7 +53,7 @@ export function PlatformCheckboxes({
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-success">
+        <div className="flex items-center gap-2 text-sm font-medium">
           <Gamepad2 className="h-4 w-4" />
           <span>{t('platformSelector.availableOn', { ns: 'shell' })}</span>
         </div>
@@ -66,7 +66,7 @@ export function PlatformCheckboxes({
             type="button"
             onClick={() => setShowOthers(!showOthers)}
             aria-expanded={showOthers}
-            className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors w-full"
+            className="flex min-h-6 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors w-full"
           >
             <Monitor className="h-4 w-4" />
             <span>{t('confirm.otherPlatforms', { count: others.length })}</span>
@@ -119,7 +119,7 @@ export function CopyDetailsSection({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           disabled={disabled}
-          className="flex items-center gap-2 text-left text-heading-md w-full"
+          className="flex min-h-6 items-center gap-2 text-left text-heading-md w-full"
         >
           <Clock className="h-5 w-5" />
           {t('confirm.detailsTitle')}
