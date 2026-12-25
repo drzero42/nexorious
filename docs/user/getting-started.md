@@ -86,6 +86,8 @@ Single keys take you around the app without opening the Command menu. Press **?*
 
 **J** and **K** start at the first game or pool and stop at the end of the page. In a pool they run through the queue, the candidates and the suggestions. When a change takes the focused game out of the list, the focus moves to the next one, and **Back** on a game's page returns you to that game in its list, as the one on a pool's page does to that pool.
 
+On a storefront's sync page, **J**, **K** and the arrow keys move through the Unmatched games, **M** finds a match and **X** skips: see [Reviewing matches](sync.md#reviewing-matches).
+
 The single keys do nothing while you're typing in a text field, while a dialog or menu is open, or together with Ctrl, Alt or ⌘. If they get in your way, for example with speech input, turn off **Keyboard shortcuts** in your [profile](#your-account). **Ctrl K**, **Ctrl Enter**, **Enter** and **Space** keep working.
 
 ### The dashboard

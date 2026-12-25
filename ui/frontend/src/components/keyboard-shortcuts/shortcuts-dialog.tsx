@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ShortcutKeys } from './shortcut-keys';
-import { GAME_SHORTCUTS, OVERLAY_SHORTCUT, pageShortcut } from './shortcuts';
+import { GAME_SHORTCUTS, OVERLAY_SHORTCUT, pageShortcut, REVIEW_SHORTCUTS } from './shortcuts';
 import { useShortcutsEnabled } from './use-shortcuts';
 
 interface Row {
@@ -33,6 +33,7 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
   const { mainItems } = useNavItems();
   const enabled = useShortcutsEnabled();
   const then = t('shortcuts.then');
+  const or = t('shortcuts.or');
 
   const groups: { heading: string; rows: Row[] }[] = [
     {
@@ -61,6 +62,15 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
         { label: t('commandMenu.game.tagsTitle'), keys: [GAME_SHORTCUTS.tags] },
         { label: t('shortcuts.love'), keys: [GAME_SHORTCUTS.love] },
         { label: t('edit', { ns: 'common' }), keys: [GAME_SHORTCUTS.edit] },
+      ],
+    },
+    {
+      heading: t('shortcuts.review'),
+      rows: [
+        { label: t('shortcuts.nextUnmatched'), keys: ['J', '↓'], between: or },
+        { label: t('shortcuts.previousUnmatched'), keys: ['K', '↑'], between: or },
+        { label: t('shortcuts.findMatch'), keys: [REVIEW_SHORTCUTS.match, 'Enter'], between: or },
+        { label: t('shortcuts.skip'), keys: [REVIEW_SHORTCUTS.skip] },
       ],
     },
     {

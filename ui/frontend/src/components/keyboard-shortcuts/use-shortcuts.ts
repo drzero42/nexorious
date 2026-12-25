@@ -2,7 +2,14 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { useSettings } from '@/hooks/use-settings';
 import { dropListFocus, moveListFocus, type Direction } from '@/lib/list-focus';
 import { isDialogOpen } from '@/lib/open-dialog';
-import { GAME_SHORTCUTS, OVERLAY_SHORTCUT, PAGE_SHORTCUTS, type GameShortcut } from './shortcuts';
+import {
+  GAME_SHORTCUTS,
+  OVERLAY_SHORTCUT,
+  PAGE_SHORTCUTS,
+  REVIEW_SHORTCUTS,
+  type GameShortcut,
+  type ReviewShortcut,
+} from './shortcuts';
 
 const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'];
 
@@ -36,6 +43,15 @@ function isDragging(): boolean {
 
 function entryOf<K extends string>(keys: Record<K, string>, key: string): K | undefined {
   return (Object.keys(keys) as K[]).find((name) => keys[name] === key);
+}
+
+/** Presses the focused Unmatched game's button for it; returns false without one. */
+function reviewUnmatched(action: ReviewShortcut): boolean {
+  const button = document.activeElement
+    ?.closest('[data-unmatched-ids]')
+    ?.querySelector<HTMLElement>(`[data-review="${action}"]`);
+  button?.click();
+  return !!button;
 }
 
 interface ShortcutActions {
@@ -86,6 +102,8 @@ export function useShortcuts({ onList, goTo, actOnGame, openOverlay }: ShortcutA
     if (onList && key in MOVES) return moveListFocus(MOVES[key]);
     if (e.repeat) return false;
     if (key === 'Escape') return onList && dropListFocus();
+    const review = entryOf(REVIEW_SHORTCUTS, key);
+    if (review) return reviewUnmatched(review);
     const action = entryOf(GAME_SHORTCUTS, key);
     return !!action && actOnGame(action);
   };

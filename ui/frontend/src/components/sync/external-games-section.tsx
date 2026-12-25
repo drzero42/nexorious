@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { useRouterState } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
@@ -156,33 +156,58 @@ function GameTitle({ game, sameTitle = false }: { game: ExternalGame; sameTitle?
   );
 }
 
-/** A game waiting for a match: its title, and the Find match and Skip buttons. */
+/**
+ * An Unmatched game: its title, and the Find match and Skip buttons. It is a row
+ * of a list that keeps the focus (list-focus), on Find match. While a decision
+ * is saved the buttons do nothing but are not disabled, which would lose it.
+ */
 function FindMatchRow({
   game,
   sameTitle,
   onFindMatch,
   onSkip,
-  findMatchDisabled,
-  skipDisabled,
+  isSaving,
 }: {
   game: ExternalGame;
   sameTitle: boolean;
   onFindMatch: () => void;
   onSkip: () => void;
-  findMatchDisabled: boolean;
-  skipDisabled: boolean;
+  isSaving: boolean;
 }) {
   const { t } = useTranslation('sync');
+  const findMatch = useRef<HTMLButtonElement>(null);
+  const press = (decide: () => void) => {
+    if (isSaving) return;
+    // A click on Skip focuses Skip, and in Safari a click focuses nothing.
+    findMatch.current?.focus({ preventScroll: true });
+    decide();
+  };
   return (
-    <TableRow>
+    <TableRow data-unmatched-ids={game.editions.map((e) => e.id).join(' ')}>
       <TableCell>
         <GameTitle game={game} sameTitle={sameTitle} />
       </TableCell>
       <TableCell className="text-right space-x-2">
-        <Button size="sm" variant="outline" onClick={onFindMatch} disabled={findMatchDisabled}>
+        <Button
+          ref={findMatch}
+          size="sm"
+          variant="outline"
+          className="aria-disabled:opacity-50"
+          onClick={() => press(onFindMatch)}
+          aria-disabled={isSaving}
+          data-list-link
+          data-review="match"
+        >
           {t('externalGames.findMatch')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onSkip} disabled={skipDisabled}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="aria-disabled:opacity-50"
+          onClick={() => press(onSkip)}
+          aria-disabled={isSaving}
+          data-review="skip"
+        >
           {t('externalGames.skip')}
         </Button>
       </TableCell>
@@ -434,8 +459,7 @@ export function ExternalGamesSection({ storefront, isSyncing = false }: External
                       sameTitle={sameTitle(game)}
                       onFindMatch={() => setMatching({ game, editionId: null })}
                       onSkip={() => handleSkip(game)}
-                      findMatchDisabled={isMatching}
-                      skipDisabled={isSkipping}
+                      isSaving={isMatching || isSkipping}
                     />
                   ))}
                 </TableBody>

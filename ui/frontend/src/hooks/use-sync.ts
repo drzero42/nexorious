@@ -357,7 +357,19 @@ export function useExternalGames(platform: SyncStorefront, options?: { refetchIn
 }
 
 /**
- * Names the decision on success (stale-views).
+ * Waits until the External games on screen are refetched after a decision, so
+ * its mutation is pending for as long as the list still shows the old state.
+ * Joins the refetch the decision already started.
+ */
+function externalGamesRefetched(queryClient: QueryClient): Promise<void> {
+  return queryClient.refetchQueries(
+    { queryKey: [...syncKeys.all, 'external-games'], type: 'active' },
+    { cancelRefetch: false },
+  );
+}
+
+/**
+ * Names the decision on success (stale-views). Pending until the list shows it.
  */
 export function useSkipExternalGame() {
   const { t } = useTranslation('sync');
@@ -367,6 +379,7 @@ export function useSkipExternalGame() {
       syncApi.skipExternalGame(id, onlyThisEdition),
     onSuccess: () => {
       markDecisionChanged(queryClient, 'skip');
+      return externalGamesRefetched(queryClient);
     },
     onError: (err: Error) => {
       toast.error(errorText(err, t('actions.skipFailed')));
@@ -491,7 +504,7 @@ export function useRetryExternalGame() {
 }
 
 /**
- * Names the decision on success (stale-views).
+ * Names the decision on success (stale-views). Pending until the list shows it.
  */
 export function useMatchExternalGame() {
   const { t } = useTranslation('sync');
@@ -510,6 +523,7 @@ export function useMatchExternalGame() {
     }) => syncApi.matchExternalGame(id, igdbId, orphanAction, onlyThisEdition),
     onSuccess: () => {
       markDecisionChanged(queryClient, 'match');
+      return externalGamesRefetched(queryClient);
     },
     onError: (err: Error) => {
       // The caller asks keep or remove and repeats the request.
