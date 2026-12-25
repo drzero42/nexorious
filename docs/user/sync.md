@@ -114,6 +114,17 @@ When you have found the matches you care about, **Skip the rest** at the top of 
 
 To take many skips back, **Unskip all** at the top of the Skipped list unskips every game in it, each as if you had unskipped it on its own: a game you skipped with all its editions gets them all back, and an edition you skipped alone comes back alone. It asks first, with the number of games, how many of them go into your library straight away because they already had a match, and how many appear under **Unmatched** instead, for the next sync to try to match. A game you skip after you click is left alone. If some games could not be unskipped, Nexorious says how many; they stay in the Skipped list. A long list is unskipped 200 games at a time: if that stops with an error, the games unskipped before it stay unskipped, and you can click **Unskip all** again for the others.
 
+You can go through the Unmatched list from the keyboard:
+
+| Keys | What they do |
+|---|---|
+| **J** / **K**, or the down and up arrow keys | Next / previous Unmatched game. **J** starts at the first |
+| **M** or **Enter** | Find a match for the game |
+| **X** | Skip the game |
+| **Esc** | Drop the focus |
+
+After a match or a skip, also one made with the mouse, the focus moves to the next game, or to the one before it if that was the last. If you decide [one edition](#games-with-more-than-one-edition) alone and the rest is still Unmatched, it stays on that game. **Enter** on a game's title opens its store page, if it has one. While a match or a skip is being saved, **M**, **Enter** and **X** do nothing. The keys follow the **Keyboard shortcuts** setting in your [profile](getting-started.md#your-account), except **Enter**, which always works.
+
 Each sync tells you once about the games it newly left Unmatched, if you switched that notification on (see [Notifications](notifications.md)); a game that stays Unmatched is not reported again.
 
 ### Games with more than one edition

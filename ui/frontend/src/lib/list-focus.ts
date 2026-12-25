@@ -2,13 +2,14 @@ import { isDialogOpen } from './open-dialog';
 
 /**
  * The keyboard focus in a list: the games of the Library, the Wishlist or a
- * Pool, or the pools of the Planning page. It is the browser's own focus, on
- * what opens a game or pool (`data-list-link`) in its card or row
- * (`data-user-game-id`, `data-pool-id`). They are read from the page, in the
+ * Pool, the pools of the Planning page, or a Storefront's Unmatched games. It is
+ * the browser's own focus, on what opens a game or pool (`data-list-link`; an
+ * Unmatched game's Find match) in its card or row (`data-user-game-id`,
+ * `data-pool-id`, `data-unmatched-ids`). They are read from the page, in the
  * order it shows them, so a Pool's sections make one list.
  */
 
-const CARD = '[data-user-game-id], [data-pool-id]';
+const CARD = '[data-user-game-id], [data-pool-id], [data-unmatched-ids]';
 /** What opens over the list and gives the focus back to it. */
 const OVERLAY = '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]';
 
@@ -28,14 +29,25 @@ function cardOf(element: Element): HTMLElement | null {
 }
 
 function idOf(element: Element): string {
-  const { userGameId, poolId } = cardOf(element)?.dataset ?? {};
-  return userGameId ?? poolId ?? '';
+  const { userGameId, poolId, unmatchedIds } = cardOf(element)?.dataset ?? {};
+  return userGameId ?? poolId ?? unmatchedIds ?? '';
 }
 
-function focusLink(link: HTMLElement, reveal = true): void {
+/**
+ * Where a card is among others. An Unmatched game goes by the ids of all its
+ * Editions: once one is decided alone, the rest is still the same game.
+ */
+function indexIn(ids: string[], id: string): number {
+  const parts = id.split(' ');
+  return ids.findIndex((other) => other.split(' ').some((part) => parts.includes(part)));
+}
+
+function focusLink(link: HTMLElement, revealAlways = true): void {
   // Focusing alone reveals the link, which is only the title of a cover.
   link.focus({ preventScroll: true });
-  if (reveal) cardOf(link)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Only the focused link can match, so this comes after focusing it.
+  if (revealAlways || link.matches(':focus-visible'))
+    cardOf(link)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Where a card's middle is, across. */
@@ -145,19 +157,20 @@ function settleFocus(): void {
   const focused = document.activeElement;
   if ((focused && focused !== document.body) || isDialogOpen()) {
     // The focus is not lost: keep up with what the list shows around the game.
-    if (ids.includes(held.id)) held.order = ids;
+    const at = indexIn(ids, held.id);
+    if (at !== -1) held = { id: ids[at], order: ids };
     return;
   }
   // A game that only moved, such as from a Pool's suggestions to its
   // candidates, keeps the focus.
-  let link = links[ids.indexOf(held.id)];
+  let link = links[indexIn(ids, held.id)];
   if (!link) {
     const before = held.order.slice(0, held.order.indexOf(held.id)).reverse();
-    const previous = before.find((id) => ids.includes(id));
-    link = links[previous === undefined ? 0 : ids.indexOf(previous) + 1] ?? links.at(-1)!;
+    const previous = before.find((id) => indexIn(ids, id) !== -1);
+    link = links[previous === undefined ? 0 : indexIn(ids, previous) + 1] ?? links.at(-1)!;
   }
   // After a click the focus doesn't show, so the page doesn't move for it.
-  focusLink(link, link.matches(':focus-visible'));
+  focusLink(link, false);
 }
 
 /**

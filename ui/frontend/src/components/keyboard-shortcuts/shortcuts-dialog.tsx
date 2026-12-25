@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ShortcutKeys } from './shortcut-keys';
-import { GAME_SHORTCUTS, OVERLAY_SHORTCUT, pageShortcut } from './shortcuts';
+import { GAME_SHORTCUTS, OVERLAY_SHORTCUT, pageShortcut, REVIEW_SHORTCUTS } from './shortcuts';
 import { useShortcutsEnabled } from './use-shortcuts';
 
 interface Row {
@@ -29,10 +29,11 @@ interface ShortcutsDialogProps {
 
 /** The overlay that lists every keyboard shortcut. */
 export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: ShortcutsDialogProps) {
-  const { t } = useTranslation(['shell', 'common']);
+  const { t } = useTranslation(['shell', 'common', 'sync']);
   const { mainItems } = useNavItems();
   const enabled = useShortcutsEnabled();
   const then = t('shortcuts.then');
+  const or = t('shortcuts.or');
 
   const groups: { heading: string; rows: Row[] }[] = [
     {
@@ -61,6 +62,19 @@ export function ShortcutsDialog({ open, onOpenChange, onCloseAutoFocus }: Shortc
         { label: t('commandMenu.game.tagsTitle'), keys: [GAME_SHORTCUTS.tags] },
         { label: t('shortcuts.love'), keys: [GAME_SHORTCUTS.love] },
         { label: t('edit', { ns: 'common' }), keys: [GAME_SHORTCUTS.edit] },
+      ],
+    },
+    {
+      heading: t('shortcuts.review'),
+      rows: [
+        { label: t('shortcuts.nextUnmatched'), keys: ['J', '↓'], between: or },
+        { label: t('shortcuts.previousUnmatched'), keys: ['K', '↑'], between: or },
+        {
+          label: t('externalGames.findMatch', { ns: 'sync' }),
+          keys: [REVIEW_SHORTCUTS.match, 'Enter'],
+          between: or,
+        },
+        { label: t('externalGames.skip', { ns: 'sync' }), keys: [REVIEW_SHORTCUTS.skip] },
       ],
     },
     {

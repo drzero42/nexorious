@@ -22,6 +22,14 @@ export const GAME_SHORTCUTS: Record<GameShortcut, string> = {
   edit: 'E',
 };
 
+/** What a key does to the focused Unmatched game. */
+export type ReviewShortcut = 'match' | 'skip';
+
+export const REVIEW_SHORTCUTS: Record<ReviewShortcut, string> = {
+  match: 'M',
+  skip: 'X',
+};
+
 export const OVERLAY_SHORTCUT = '?';
 
 /** The keys that go to a page, pressed one after the other; undefined if none do. */

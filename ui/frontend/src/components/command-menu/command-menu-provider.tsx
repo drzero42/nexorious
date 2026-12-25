@@ -91,7 +91,7 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   };
 
   const { pathname } = location;
-  const onList = listAt(location) !== undefined || /^\/pools\/?$/.test(pathname);
+  const onList = listAt(location) !== undefined || /^\/(pools|sync\/[^/]+)\/?$/.test(pathname);
   useEffect(() => {
     if (onList) return keepListFocus();
     forgetWanted();
