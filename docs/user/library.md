@@ -108,7 +108,7 @@ The checks come in two tiers:
 | Matched to another game than its store | Inconsistency | A storefront entry matched to another game than the one its store's ID names, another version of it included | — |
 | Played but "not started" | Smell | A game marked **Not Started** that has playtime | Sets it to **In Progress** |
 | In progress but never touched | Smell | A game marked **In Progress** with no playtime | Sets it to **Not Started** |
-| 100% achievements but not Dominated | Smell | A game with every achievement unlocked that is marked **Not Started**, **In Progress**, **Completed**, **Mastered** or **Shelved**. A game without achievement counts is never flagged | Sets it to **Dominated**, which also takes it out of its [pools](planning.md) |
+| 100% achievements but not Dominated | Smell | A game with every achievement unlocked that is marked **Not Started**, **In Progress**, **Completed**, **Mastered** or **Shelved**. A game without achievement counts is never flagged | Sets it to **Dominated**, which also takes it out of its [pools](planning.md), unless it was **Completed** or **Mastered**: those left their pools already, and one you added back stays |
 | Unrated after beating | Smell | A game you beat (**Completed**, **Mastered** or **Dominated**) that has no rating | — |
 | Unfinished DLC | Smell | A game you beat with DLC in your library that you haven't finished (**Not Started**, **In Progress**, **Shelved** or **Replaying**). DLC you **Dropped** or are **Not Interested** in, DLC on your wishlist and DLC you haven't added never count | — |
 

@@ -11,7 +11,8 @@
 // A Game's Achievement progress is defined here, once: the counts of its
 // Copy with a total above 0 that has the highest share unlocked, then the
 // fewest missing, never summed across Copies and never depending on the
-// Storefront. The filters and the sort read it as a subquery joined as ap;
+// Storefront. The filters, the sort and internal/librarysmells read it as a
+// subquery joined as ap (JoinAchievementProgress);
 // BestAchievementProgress is the same rule for a game already loaded, which
 // the API's responses use. AchievementFilter is its facets, shared by the list
 // params (ParseAchievementFilter) and a pool card; ValidateAchievements refuses an
