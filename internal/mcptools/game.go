@@ -83,7 +83,7 @@ func detailOf(u *cliclient.UserGame) gameDetail {
 }
 
 type gameListInput struct {
-	Q                      string   `json:"q,omitempty" jsonschema:"words from the title in any order, ignoring case, accents, punctuation and spaces; also finds a phrase in the personal notes"`
+	Q                      string   `json:"q,omitempty" jsonschema:"words from the title in any order, ignoring case, accents, punctuation and spaces, and a number also finds its Roman numeral and the reverse; also finds a phrase in the personal notes"`
 	PlayStatus             string   `json:"play_status,omitempty" jsonschema:"filter by play status: not_started, in_progress, completed, mastered, dominated, shelved, dropped, not_interested, replay"`
 	OwnershipStatus        string   `json:"ownership_status,omitempty" jsonschema:"filter by ownership status"`
 	Wishlist               *bool    `json:"wishlist,omitempty" jsonschema:"true = only wishlisted, false = only library"`

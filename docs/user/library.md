@@ -82,7 +82,7 @@ Selecting several games at once lets you act on them together — change their p
 
 ### Searching by title
 
-The search box finds games by title. It ignores case, accents, punctuation and spaces, and takes your words in any order: "pokemon" finds *Pokémon*, "spider man" and "spiderman" both find *Spider-Man*, and "baldurs gate" finds *Baldur's Gate*. Special letters are found by their plain spelling: *ø* by "o", *æ* by "ae", *ł* by "l" and *ß* by "ss". Every word has to be in the title.
+The search box finds games by title. It ignores case, accents, punctuation and spaces, and takes your words in any order: "pokemon" finds *Pokémon*, "spider man" and "spiderman" both find *Spider-Man*, and "baldurs gate" finds *Baldur's Gate*. Special letters are found by their plain spelling: *ø* by "o", *æ* by "ae", *ł* by "l" and *ß* by "ss". Numbers and Roman numerals find each other from 2 to 20: "baldurs gate 3" finds *Baldur's Gate III*. Every word has to be in the title.
 
 It also finds games by your notes. There, what you type has to appear exactly as one phrase, though capitals don't matter.
 

@@ -104,6 +104,7 @@ func TestSearch_TitleMatching(t *testing.T) {
 	names := []string{
 		"Pokémon Red", "Marvel's Spider-Man 2", "Baldur's Gate", "Brütal Legend", "Øresund Æon",
 		"Łódź Straße", "ØRE ÆTHER", "Alien³", "ゼルダの伝説", "Ведьмак", "100% Orange_Juice", `Back\slash`, "Half-Life 2",
+		"Civilization V", "Civilization VII", "Fallout III", "I Have No Mouth", "Portal 3 Vivid",
 	}
 	addTitles(t, userID, names...)
 	for i, name := range names {
@@ -136,6 +137,15 @@ func TestSearch_TitleMatching(t *testing.T) {
 		{"halflife", []string{"Half-Life 2"}},
 		{"orange juice", []string{"100% Orange_Juice"}},
 		{"baldurs life", []string{}},
+		// A number finds its Roman numeral and the reverse, as a whole word.
+		{"fallout 3", []string{"Fallout III"}},
+		{"(3) fallout", []string{"Fallout III"}},
+		{"portal iii", []string{"Portal 3 Vivid"}},
+		{"3", []string{"Alien³", "Fallout III", "Portal 3 Vivid"}},
+		{"5", []string{"Civilization V"}},
+		{"civilization 7", []string{"Civilization VII"}},
+		// "I" is a word more often than a numeral.
+		{"1 mouth", []string{}},
 		// Never wildcards, and a query with no letter or digit finds no title.
 		{"b%gate", []string{}},
 		{"p_kemon", []string{}},
@@ -215,19 +225,23 @@ func TestSearch_TitlesStartingWithTheQueryFirstAndAtMost20(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
 	userID, token := loginNewUser(t, e, "searchorder", false)
-	addTitles(t, userID, "A Dark Souls Story", "Dark Souls III", "Dark Souls")
+	addTitles(t, userID, "A Dark Souls Story", "Dark Souls III", "Dark Souls", "A Dark Souls 3 Story")
 	insertPool(t, testDB, "pool-a", userID, "My dark souls", 0)
 	insertPool(t, testDB, "pool-b", userID, "Dark souls runs", 1)
 
 	got := commandMenuSearch(t, e, token, "dark souls")
-	if want := []string{"Dark Souls", "Dark Souls III", "A Dark Souls Story"}; !slices.Equal(got.titles(), want) {
+	if want := []string{"Dark Souls", "Dark Souls III", "A Dark Souls 3 Story", "A Dark Souls Story"}; !slices.Equal(got.titles(), want) {
 		t.Errorf("games = %q, want %q", got.titles(), want)
 	}
 	if want := []string{"Dark souls runs", "My dark souls"}; !slices.Equal(got.poolNames(), want) {
 		t.Errorf("pools = %q, want %q", got.poolNames(), want)
 	}
 	if got.MoreGames {
-		t.Error("more_games with 3 games")
+		t.Error("more_games with 4 games")
+	}
+	got = commandMenuSearch(t, e, token, "dark souls 3")
+	if want := []string{"Dark Souls III", "A Dark Souls 3 Story"}; !slices.Equal(got.titles(), want) {
+		t.Errorf("numeral: games = %q, want %q", got.titles(), want)
 	}
 
 	other, otherToken := loginNewUser(t, e, "searchmany", false)

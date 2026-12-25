@@ -14,6 +14,7 @@ func TestTitleMatchesUnderTheCLocale(t *testing.T) {
 		"POKÉMON Ǽ":       "pokemon ae",
 		"ゼルダの伝説":          "ゼルダ",
 		"ＦＩＮＡＬ Fantasy Ⅶ": "final fantasy vii",
+		"Fantasy Ⅷ":       "fantasy 8",
 	} {
 		cond, args := TitleMatches(`(v.t COLLATE "C")`, query)
 		var got bool
