@@ -18,7 +18,8 @@
 // code resets the count, and so does the end of a block. Codes entered to
 // confirm a setup do not count, since nothing is on yet.
 //
-// Every operation locks the user's row first, so the count, the used codes and
+// Every operation that checks a code or changes the user's state locks the
+// user's row first, so the count, the used codes and
 // the pending logins hold under simultaneous attempts and across server
 // instances. The caller's session is written in the same transaction: when it
 // fails, no code is used up.
@@ -83,7 +84,8 @@ func (e *BlockedError) Error() string {
 	return fmt.Sprintf("twofactor: blocked for %s", e.Wait)
 }
 
-// Service runs the operations that need the encryption key.
+// Service runs a user's own operations: signing in and the settings. Reset and
+// the other package functions need no encryption key.
 type Service struct {
 	db  *bun.DB
 	enc *crypto.Encrypter

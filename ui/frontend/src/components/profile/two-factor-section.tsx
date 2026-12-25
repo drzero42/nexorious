@@ -67,7 +67,7 @@ export function TwoFactorSection() {
                 <Button variant="outline" onClick={() => setStep({ name: 'newCodes' })}>
                   {t('twoFactor.newCodes')}
                 </Button>
-                <Button variant="destructive" onClick={() => setStep({ name: 'turnOff' })}>
+                <Button variant="outline" onClick={() => setStep({ name: 'turnOff' })}>
                   {t('twoFactor.turnOff')}
                 </Button>
               </>
@@ -100,7 +100,6 @@ function StepForm({
   title,
   description,
   submitLabel,
-  destructive = false,
   canSubmit,
   onSubmit,
   setStep,
@@ -109,7 +108,6 @@ function StepForm({
   title: string;
   description: string;
   submitLabel: string;
-  destructive?: boolean;
   canSubmit: boolean;
   onSubmit: () => Promise<void>;
   setStep: SetStep;
@@ -150,11 +148,7 @@ function StepForm({
         <Button type="button" variant="outline" onClick={() => setStep(null)}>
           {t('cancel', { ns: 'common' })}
         </Button>
-        <Button
-          type="submit"
-          variant={destructive ? 'destructive-solid' : 'default'}
-          disabled={!canSubmit || isPending}
-        >
+        <Button type="submit" disabled={!canSubmit || isPending}>
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {submitLabel}
         </Button>
@@ -342,7 +336,6 @@ function TurnOffStep({ setStep }: { setStep: SetStep }) {
       title={t('twoFactor.turnOffTitle')}
       description={t('twoFactor.turnOffDescription')}
       submitLabel={t('twoFactor.turnOff')}
-      destructive
       canSubmit={password !== '' && code.trim() !== ''}
       onSubmit={async () => {
         await disable.mutateAsync({ currentPassword: password, code });

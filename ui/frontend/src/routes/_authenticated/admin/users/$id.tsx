@@ -549,7 +549,7 @@ function EditUserForm({
                 </p>
                 {user.twoFactorEnabled && !isEditingSelf && (
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     className="mt-4"
                     onClick={() => setShowTwoFactorDialog(true)}
                     disabled={isSaving}
@@ -610,7 +610,6 @@ function EditUserForm({
                 void handleTwoFactorReset();
               }}
               disabled={resetTwoFactor.isPending}
-              variant="destructive-solid"
             >
               {resetTwoFactor.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t('editUser.twoFactor.reset')}

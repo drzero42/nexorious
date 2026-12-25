@@ -369,10 +369,7 @@ func (h *AuthHandler) HandleChangePassword(c *echo.Context) error {
 	}
 
 	currentHash, _ := c.Get("session_hash").(string)
-	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
-		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
-		userID, currentHash,
-	); err != nil {
+	if err := deleteOtherSessions(context.WithoutCancel(c.Request().Context()), h.db, userID, currentHash); err != nil {
 		slog.ErrorContext(c.Request().Context(), "change password: invalidate sessions", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	}
 
@@ -397,6 +394,17 @@ func (h *AuthHandler) checkCurrentPassword(c *echo.Context, userID, password str
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(password)); err != nil {
 		return apierror.New(apierror.CurrentPasswordIncorrect)
+	}
+	return nil
+}
+
+// deleteOtherSessions signs userID out everywhere but in the session whose hash
+// is currentHash.
+func deleteOtherSessions(ctx context.Context, db bun.IDB, userID, currentHash string) error {
+	if _, err := db.NewRaw(
+		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?", userID, currentHash,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("delete other sessions: %w", err)
 	}
 	return nil
 }
@@ -583,10 +591,7 @@ func (h *AuthHandler) HandleRevokeAllOtherSessions(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	currentHash, _ := c.Get("session_hash").(string)
 
-	if _, err := h.db.ExecContext(context.WithoutCancel(c.Request().Context()),
-		"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?",
-		userID, currentHash,
-	); err != nil {
+	if err := deleteOtherSessions(context.WithoutCancel(c.Request().Context()), h.db, userID, currentHash); err != nil {
 		slog.ErrorContext(c.Request().Context(), "revoke other sessions: delete", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 		return apierror.New(apierror.InternalError)
 	}

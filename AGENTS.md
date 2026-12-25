@@ -94,7 +94,7 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/gameversion/` — a game's Versions as the user sees them: listing each game once, and a game's page's versions, remakes and remasters, read from the database alone. Which steps lead from a version to its original is `enum.NextVersionStep`; the IGDB fetch follows them and stores the original.
 - `internal/librarysmells/` — library health: the Checks and their fixes, which go through `internal/usergame`.
 - `internal/auth/` — session + API-key auth. A read-scoped key may only use non-mutating methods; the exemptions are the lists in `scope.go` (`TestScopeAllowsRequest`).
-- `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); the login handler counts each attempt before checking the password.
+- `internal/loginlimit/` — the failed-login attempt limit: the **only** writer of `login_failures` (`guard_test.go`); both steps of signing in count each attempt before checking the password or code.
 - `internal/twofactor/` — Two-factor sign-in: the **only** writer of `user_two_factor`, `recovery_codes` and `pending_logins` (`guard_test.go`). Whatever changes a password or disables a user calls its `VoidPendingLogins` in the same transaction.
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
 - `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules and the title-matching rule (`TitleMatches`, for every search of the Collection) live.

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -34,7 +33,7 @@ func twoFactorError(c *echo.Context, op string, err error) error {
 	case errors.Is(err, twofactor.ErrNoSetup):
 		return apierror.New(apierror.TwoFactorNoSetup)
 	}
-	slog.ErrorContext(c.Request().Context(), op, logging.KeyErr, err, logging.Cat(logging.CategoryAuth))
+	slog.ErrorContext(c.Request().Context(), op, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 	return apierror.New(apierror.InternalError)
 }
 
@@ -99,10 +98,8 @@ func (h *AuthHandler) HandleTwoFactorConfirm(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	currentHash, _ := c.Get("session_hash").(string)
 	codes, err := h.tf.Confirm(c.Request().Context(), userID, req.Code, func(ctx context.Context, tx bun.Tx) error {
-		if _, err := tx.NewRaw(
-			"DELETE FROM user_sessions WHERE user_id = ? AND session_id_hash != ?", userID, currentHash,
-		).Exec(ctx); err != nil {
-			return fmt.Errorf("sign out other sessions: %w", err)
+		if err := deleteOtherSessions(ctx, tx, userID, currentHash); err != nil {
+			return err
 		}
 		if req.RevokeAPIKeys {
 			return revokeAllAPIKeys(ctx, tx, userID)
