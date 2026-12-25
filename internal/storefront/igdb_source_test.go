@@ -12,11 +12,13 @@ func TestIGDBSource(t *testing.T) {
 		{"steam", 1},
 		{"gog", 5},
 		{"microsoft-store", 11},
-		{"amazon-games", 23},
 		{"epic-games-store", 26},
 		{"itch-io", 30},
 		{"playstation-store", 36},
 		{"humble-bundle", 0},
+		// IGDB's Amazon records are not known to hold a library's product IDs
+		// (docs/research/amazon-games-library-sync.md).
+		{"amazon-games", 0},
 		{"nintendo-eshop", 0},
 	} {
 		source, ok := IGDBSource(tc.storefront)

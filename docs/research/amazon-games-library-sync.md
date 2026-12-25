@@ -29,9 +29,10 @@ Markers used below:
 - **Whether a game in an Amazon Games library has the same product ID as its record in source
   23 is not known.** No publicly known library ID was found in IGDB, but the sample is far too
   small to say either way.
-- Since #2126 a sync looks an Amazon game's product ID up under source 23. If the IDs differ,
-  the lookup names no game and the game is matched by title, as before. A wrong match would
-  need two different products to share one UUID, which does not happen **[inferred]**.
+- **Outcome of #2126: Amazon Games stays on title matching.** The storefront was not given
+  source 23, because nothing shows the lookup would ever find a library game. Looking the IDs
+  up would not match a game wrongly: that would need two different products to share one
+  UUID **[inferred]**. It would only be a lookup with no known use.
 
 ## IGDB's Amazon sources
 
@@ -70,8 +71,7 @@ not found out.
 
 ## Does a library's product ID match?
 
-The adapter stores each entitlement's `product.id` as the External id, and since #2126 sends it
-as the Store ID too **[code]**
+The adapter stores each entitlement's `product.id` as the External id **[code]**
 ([internal/services/amazongames/adapter.go](../../internal/services/amazongames/adapter.go)).
 Library IDs have the same shape as source 23's: public nile and Heroic issues show
 `amzn1.adg.product.<uuid>` for installed games **[reported]**
@@ -89,24 +89,24 @@ What was checked:
   whether the IDs would agree.
 - No game was found that is known both by a library product ID and by a source 23 record.
 
-So the question is open. The lookup is safe either way (see [Summary](#summary)); what is
-unknown is whether it ever finds anything for a library game.
+So the question is open, and Amazon Games has no IGDB source until it is answered.
 
 ## What would settle it
 
 With a connected Amazon Games library:
 
-1. After a sync, count the games whose Store ID named one IGDB game:
-   `SELECT store_id_result, count(*) FROM external_games WHERE storefront = 'amazon-games' GROUP BY 1`.
-   Any game with the result `one` shows the IDs agree for that game.
-2. For a game in the library that is also on Luna (*Devil May Cry 5*, *Mortal Shell*,
+1. For a game in the library that is also on Luna (*Devil May Cry 5*, *Mortal Shell*,
    *Blasphemous*, *Iconoclasts* and *Yoku's Island Express* have source 23 records), compare
    its `external_id` with the record's uid.
-3. Where a Store ID names a game and the title match disagrees, note which side is right, as
+2. Look every `external_id` of the library up under source 23
+   (`where external_game_source = 23 & uid = ("<id>", …)` on `external_games`) and count those
+   that name a game.
+3. Where an ID names a game and the title match disagrees, note which side is right, as
    #2120 did for Steam and GOG.
 
-If no library game is ever named, the source gives Amazon Games nothing and can be taken off
-the storefront again; nothing stored would have to change.
+If the IDs agree for enough of a library, giving the storefront its source is two lines: the
+definition's `igdbSource` in `internal/storefront` and `IGDBStoreID` on the adapter's entries,
+as #2126 did for itch.io.
 
 ## Sources
 

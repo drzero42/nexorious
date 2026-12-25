@@ -114,7 +114,6 @@ func toEntries(entitlements []Entitlement) ([]storefrontadapter.ExternalGameEntr
 			Title:           title,
 			Platforms:       []string{"pc-windows"},
 			OwnershipStatus: enum.OwnershipOwned,
-			IGDBStoreID:     e.ProductID,
 		})
 	}
 	return out, nil

@@ -19,9 +19,6 @@ const (
 	// PlayStation Store concept IDs.
 	SourcePlayStationStoreUS = 36
 	SourceEpicGamesStore     = 26
-	// SourceAmazonGames is IGDB's "Amazon ADG": its uids are Amazon Games
-	// product IDs (amzn1.adg.product.<uuid>).
-	SourceAmazonGames = 23
 	// SourceItchIO is IGDB's "Itchio": its uids are itch.io's numeric game IDs.
 	SourceItchIO = 30
 )
