@@ -555,7 +555,7 @@ All adapters implement the same interface. The differences below are the only pl
 - **Token refresh:** nile refreshes an expired access token itself. The adapter persists the user data nile leaves behind before delivering any batch, even when the fetch then fails, and only onto the connection the sync loaded: if the user reconnected meanwhile, the new sign-in wins
 - **Platforms:** All entries are `pc-windows`
 - **Playtime:** Not provided; always 0
-- **Store ID:** the Amazon product id, the External id, looked up under IGDB's source 23 ("Amazon ADG"). A game whose Store ID names no game goes on to precedent and the title search
+- **Store ID:** the Amazon product id, the External id, looked up under IGDB's source 23 ("Amazon ADG"). IGDB's records there link to Luna, and it is not known whether a library's product ids are among them; a game whose Store ID names no game goes on to precedent and the title search. Research: [docs/research/amazon-games-library-sync.md](research/amazon-games-library-sync.md)
 - **Store link:** none; `store_link` stays null
 
 ### itch.io
@@ -568,7 +568,7 @@ All adapters implement the same interface. The differences below are the only pl
 - **Not games:** only entries whose `classification` is `game`; tools, comics, books, soundtracks and asset packs are left out
 - **Platforms:** Windows → `pc-windows`, macOS → `mac`, Linux → `pc-linux`, from the download platforms itch.io reports; a game of `type` `html` also gets `web-browser`. One with neither gets the default, `pc-windows`
 - **Playtime and achievements:** none; itch.io has neither
-- **Store ID:** itch.io's game id, the External id, looked up under IGDB's source 30 ("Itchio"). Many itch.io games are not in IGDB: one whose Store ID names no game goes on to precedent and the title search, and can only be skipped when that finds nothing
+- **Store ID:** itch.io's game id, the External id, looked up under IGDB's source 30 ("Itchio"). Many itch.io games are not in IGDB: one whose Store ID names no game goes on to precedent and the title search, and can only be skipped when that finds nothing. Research: [docs/research/itchio-library-sync.md](research/itchio-library-sync.md#igdbs-itchio-records-2026-12-25)
 - **Store link:** the game's page URL from the API (`https://<developer>.itch.io/<game>`), stored by the sync (see [Ownership](#ownership-enrichment-writes-resolved-links-itchios-sync-writes-its-own))
 
 ### Microsoft Store (Xbox)
