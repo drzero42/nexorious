@@ -205,7 +205,7 @@ func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query stri
 			default:
 				return nil, lookupErr
 			}
-			nameResults, err := h.igdb.SearchGames(ctx, query, limit, platformIDs, show)
+			nameResults, err := h.igdb.SearchGames(ctx, query, limit, platformIDs, show, igdb.WithAlternativeNames)
 			if err != nil {
 				return nil, err
 			}
@@ -214,7 +214,7 @@ func (h *GamesHandler) searchIGDBWithIDInference(ctx context.Context, query stri
 		// Numeric but overflows int — fall through to a plain name search.
 	}
 
-	return h.igdb.SearchGames(ctx, query, limit, platformIDs, show)
+	return h.igdb.SearchGames(ctx, query, limit, platformIDs, show, igdb.WithAlternativeNames)
 }
 
 // mergeIGDBByID prepends an ID-lookup match (if any) to name-search results,

@@ -764,7 +764,7 @@ func (w *IGDBMatchWorker) search(ctx context.Context, rj *river.Job[IGDBMatchArg
 			logging.KeyJobItemID, item.ID, logging.KeyExternalGameID, eg.ID, logging.KeyErr, perErr)
 		platformIDs = nil
 	}
-	candidates, err := w.IGDBClient.SearchGames(ctx, eg.Title, 10, platformIDs, enum.IGDBSearchShowAll)
+	candidates, err := w.IGDBClient.SearchGames(ctx, eg.Title, 10, platformIDs, enum.IGDBSearchShowAll, igdbsvc.TitlesOnly)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

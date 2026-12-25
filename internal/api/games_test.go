@@ -694,6 +694,31 @@ func TestSearchIGDB_BareNumber_IDNotFound_NameOnly(t *testing.T) {
 	}
 }
 
+// TestSearchIGDB_AlternativeName verifies a typed search finds a game by an
+// alternative name its title is nothing like (#2161).
+func TestSearchIGDB_AlternativeName(t *testing.T) {
+	truncateAllTables(t)
+	srv, _ := newIGDBInferenceServer(t, nil, []map[string]any{{
+		"id": 52189, "name": "Grand Theft Auto VI", "slug": "grand-theft-auto-vi",
+		"alternative_names": []map[string]any{{"id": 1, "name": "GTA 6"}},
+	}})
+	e := newTestEchoWithLiveIGDB(t, testDB, srv.URL)
+	insertAuthTestUser(t, testDB, "u-alt-1", "altuser1", "pass123", true, false)
+	token := loginAndGetToken(t, e, "altuser1", "pass123")
+
+	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(`{"query": "gta 6", "limit": 10}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp api.IGDBSearchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(resp.Games) != 1 || resp.Games[0].Title != "Grand Theft Auto VI" {
+		t.Fatalf("expected Grand Theft Auto VI, got %+v", resp.Games)
+	}
+}
+
 // The game-type clauses the IGDB client adds for show=games and show=dlc.
 const (
 	gamesTypeClause = "(game_type = null | game_type != (1,2,5,13,14))"

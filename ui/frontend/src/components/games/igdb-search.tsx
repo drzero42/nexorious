@@ -57,8 +57,6 @@ export interface IGDBSearchProps {
   externalGameId?: string;
   /** The Games · DLC · All choice the search starts on (#2097). */
   initialShow?: IGDBSearchShow;
-  /** Called when the user changes the Games · DLC · All choice. */
-  onShowChange?: (show: IGDBSearchShow) => void;
 }
 
 // ============================================================================
@@ -184,18 +182,12 @@ export function IGDBSearch({
   externalGameId,
   showLibraryStatus = false,
   initialShow = 'games',
-  onShowChange,
 }: IGDBSearchProps) {
   const { t } = useTranslation('games');
   const showId = React.useId();
   const [query, setQuery] = React.useState(initialQuery);
   const [show, setShow] = React.useState<IGDBSearchShow>(initialShow);
   const debouncedQuery = useDebouncedValue(query, 300);
-
-  const changeShow = (next: IGDBSearchShow) => {
-    setShow(next);
-    onShowChange?.(next);
-  };
 
   const {
     data: results,
@@ -229,7 +221,7 @@ export function IGDBSearch({
         <RadioGroup
           aria-label={t('igdbSearch.showLabel')}
           value={show}
-          onValueChange={(v) => changeShow(v as IGDBSearchShow)}
+          onValueChange={(v) => setShow(v as IGDBSearchShow)}
           className="flex gap-3"
           disabled={disabled}
         >
@@ -277,7 +269,7 @@ export function IGDBSearch({
               <div className="flex flex-col items-center justify-center py-6">
                 <Gamepad2 className="h-8 w-8 mb-2 text-muted-foreground/50" />
                 <p className="text-sm text-muted-foreground">
-                  {t('igdbSearch.noResults', { query: debouncedQuery })}
+                  {t(`igdbSearch.noResults.${show}`, { query: debouncedQuery })}
                 </p>
                 {show === 'all' ? (
                   <p className="text-xs text-muted-foreground mt-1">
@@ -288,7 +280,7 @@ export function IGDBSearch({
                     variant="link"
                     size="sm"
                     className="mt-1 h-auto p-0 text-xs"
-                    onClick={() => changeShow('all')}
+                    onClick={() => setShow('all')}
                   >
                     {t('igdbSearch.showAllResults')}
                   </Button>
