@@ -385,6 +385,7 @@ function ProfilePage() {
                   <div className="mt-1">
                     <PasswordInput
                       id="currentPassword"
+                      autoComplete="current-password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder={t('password.currentPlaceholder')}
@@ -398,6 +399,7 @@ function ProfilePage() {
                   <div className="mt-1">
                     <PasswordInput
                       id="newPassword"
+                      autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder={t('password.newPlaceholder')}
@@ -439,6 +441,7 @@ function ProfilePage() {
                   <div className="mt-1">
                     <PasswordInput
                       id="confirmPassword"
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={t('password.confirmPlaceholder')}

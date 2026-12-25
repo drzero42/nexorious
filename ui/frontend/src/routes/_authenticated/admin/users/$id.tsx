@@ -485,6 +485,7 @@ function EditUserForm({
                       <div className="mt-1">
                         <PasswordInput
                           id="newPassword"
+                          autoComplete="new-password"
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder={t('editUser.newPasswordPlaceholder')}
