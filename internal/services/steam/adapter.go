@@ -78,20 +78,9 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 				return err
 			}
 
-			var platforms []string
-			if pl.Windows {
-				platforms = append(platforms, "pc-windows")
-			}
-			if pl.Mac {
-				platforms = append(platforms, "mac")
-			}
-			if pl.Linux {
-				platforms = append(platforms, "pc-linux")
-			}
-			if len(platforms) == 0 {
+			if pl == (Platforms{}) {
 				slog.DebugContext(ctx, "steam: appdetails returned no platforms (delisted/removed), defaulting to pc-windows",
 					"appid", og.AppID, "title", og.Title, "game_index", gameIdx)
-				platforms = []string{"pc-windows"}
 			}
 
 			unlocked, total := a.fetchAchievements(ctx, og)
@@ -101,7 +90,7 @@ func (a *Adapter) GetLibrary(ctx context.Context, batchSize int, onBatch func([]
 				IGDBStoreID:          fmt.Sprintf("%d", og.AppID),
 				Title:                og.Title,
 				PlaytimeHours:        og.PlaytimeHours,
-				Platforms:            platforms,
+				Platforms:            pl.slugs(),
 				OwnershipStatus:      enum.OwnershipOwned,
 				AchievementsUnlocked: unlocked,
 				AchievementsTotal:    total,

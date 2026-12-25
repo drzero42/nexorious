@@ -105,6 +105,12 @@ var ErrCredentials = errors.New("credentials error")
 // goes on; the user is asked for the refused one again.
 var ErrExtrasCredentials = errors.New("the sign-in for the owned extras was refused")
 
+// ErrOtherSignIn is wrapped, beside ErrCredentials or ErrExtrasCredentials, by
+// the adapter of a storefront with two sign-ins when the refused one is not the
+// one its last credentials error was about: the user is told of it, though the
+// store is flagged already.
+var ErrOtherSignIn = errors.New("not the sign-in refused before")
+
 // ErrSiteChanged is wrapped by an adapter that reads a storefront's website
 // rather than an API, when the site answers in a shape the adapter does not
 // know: the storefront changed its site, and a sync cannot work until the

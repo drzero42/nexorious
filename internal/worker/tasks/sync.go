@@ -437,6 +437,10 @@ func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs
 	if errors.Is(err, storefrontadapter.ErrExtrasCredentials) {
 		refused = err
 	}
+	category := logging.CategoryExternalAPI
+	if refused != nil {
+		category = logging.CategoryAuth
+	}
 	if err == nil {
 		err = dlcimport.Store(ctx, w.DB, p.UserID, p.Storefront, extras)
 	}
@@ -450,7 +454,7 @@ func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs
 			return nil, false, nil
 		}
 		slog.WarnContext(ctx, "dispatch_sync: owned extras not read; keeping the stored ones",
-			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryExternalAPI))
+			logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(category))
 		if ids, err = dlcimport.StoredIDs(ctx, w.DB, p.UserID, p.Storefront); err != nil {
 			slog.WarnContext(ctx, "dispatch_sync: stored owned extras not read; skipping the sweep",
 				logging.KeySource, p.Storefront, logging.KeyErr, err, logging.Cat(logging.CategoryDB))
@@ -475,13 +479,10 @@ func (w *DispatchSyncWorker) ownedExtras(ctx context.Context, p DispatchSyncArgs
 
 // recordRefusedExtras flags the store's sign-in as a credentials failure does
 // (failCredentials) for a sync whose games were read: only the Owned extras'
-// own sign-in was refused, so the sync does not fail. The user is notified
-// when this set the flag on a store that was healthy (priorErr false).
+// own sign-in was refused, so the sync does not fail.
 func recordRefusedExtras(ctx context.Context, tx bun.Tx, p DispatchSyncArgs, priorErr bool, cause error) error {
-	var bound *CredentialsErrorFor
-	errors.As(cause, &bound)
-	flagged, err := storefront.RecordCredentialsFailure(ctx, tx, p.UserID, p.Storefront, bound)
-	if err != nil || !flagged || priorErr {
+	tell, err := flagCredentials(ctx, tx, p, priorErr, cause)
+	if err != nil || !tell {
 		return err
 	}
 	if err := notify.EmitTx(ctx, tx, authExpiredEvent(p.UserID, p.Storefront, p.JobID)); err != nil {
@@ -575,18 +576,29 @@ func fetchFailure(storefront string, err error) jobfailure.Reason {
 // failCredentials fails the sync for a credentials failure. The
 // credentials flag is set in Fail's transaction, so a refused Fail
 // leaves it alone. A failure bound to one stored sign-in (#1347) sets it only
-// while that sign-in is still stored; the effect notifies only when this
-// failure set the flag on a store that was healthy (priorErr false).
+// while that sign-in is still stored; the effect notifies when flagCredentials
+// says to.
 func (w *DispatchSyncWorker) failCredentials(ctx context.Context, rj *river.Job[DispatchSyncArgs], priorErr bool, cause error) error {
-	var bound *CredentialsErrorFor
-	errors.As(cause, &bound)
 	return w.fail(ctx, rj, jobfailure.StorefrontCredentialsRejected, func(ctx context.Context, tx bun.Tx) (json.RawMessage, error) {
-		flagged, err := storefront.RecordCredentialsFailure(ctx, tx, rj.Args.UserID, rj.Args.Storefront, bound)
+		tell, err := flagCredentials(ctx, tx, rj.Args, priorErr, cause)
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(syncFailure{Credentials: true, Notify: flagged && !priorErr})
+		return json.Marshal(syncFailure{Credentials: true, Notify: tell})
 	})
+}
+
+// flagCredentials sets the store's credentials flag for cause and reports
+// whether to tell the user: it did set it, and the store was healthy (priorErr
+// false) or flagged for another of its sign-ins (ErrOtherSignIn).
+func flagCredentials(ctx context.Context, tx bun.Tx, p DispatchSyncArgs, priorErr bool, cause error) (tell bool, err error) {
+	var bound *CredentialsErrorFor
+	errors.As(cause, &bound)
+	flagged, err := storefront.RecordCredentialsFailure(ctx, tx, p.UserID, p.Storefront, bound)
+	if err != nil {
+		return false, err
+	}
+	return flagged && (!priorErr || errors.Is(cause, storefrontadapter.ErrOtherSignIn)), nil
 }
 
 // ── IGDBMatchWorker — Stage 2 ─────────────────────────────────────────────────

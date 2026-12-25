@@ -43,8 +43,8 @@ var (
 )
 
 func steamStoreSignIn(plain []byte) (StoreSignIn, error) {
-	var creds SteamCredentials
-	if err := json.Unmarshal(plain, &creds); err != nil {
+	creds, err := decode[SteamCredentials](plain)
+	if err != nil {
 		return "", err
 	}
 	switch {
@@ -84,7 +84,7 @@ func (c *Connections) AddSteamStoreSignIn(ctx context.Context, userID, input str
 	case err != nil:
 		return fmt.Errorf("%w: %w", ErrSteamUnavailable, err)
 	}
-	return c.changeSteam(context.WithoutCancel(ctx), userID, func(creds *SteamCredentials) error {
+	return c.changeSteamStoreSignIn(context.WithoutCancel(ctx), userID, func(creds *SteamCredentials) error {
 		if creds.SteamID != steamID { // reconnected meanwhile
 			return ErrSteamStoreSignInOtherAccount
 		}
@@ -96,7 +96,7 @@ func (c *Connections) AddSteamStoreSignIn(ctx context.Context, userID, input str
 // RemoveSteamStoreSignIn removes the store sign-in from the user's Steam
 // Connection and keeps the rest. Removing an absent one is a no-op.
 func (c *Connections) RemoveSteamStoreSignIn(ctx context.Context, userID string) error {
-	err := c.changeSteam(ctx, userID, func(creds *SteamCredentials) error {
+	err := c.changeSteamStoreSignIn(ctx, userID, func(creds *SteamCredentials) error {
 		creds.StoreRefreshToken = ""
 		return nil
 	})
@@ -106,10 +106,10 @@ func (c *Connections) RemoveSteamStoreSignIn(ctx context.Context, userID string)
 	return err
 }
 
-// changeSteam applies change to the store sign-in of the user's stored Steam
+// changeSteamStoreSignIn applies change to the store sign-in of the user's stored Steam
 // Connection. It clears a credentials error that is about the store sign-in,
 // and leaves one that is about the key.
-func (c *Connections) changeSteam(ctx context.Context, userID string, change func(*SteamCredentials) error) error {
+func (c *Connections) changeSteamStoreSignIn(ctx context.Context, userID string, change func(*SteamCredentials) error) error {
 	return c.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		creds, err := c.lockSteam(ctx, tx, userID)
 		if err != nil {
@@ -162,7 +162,8 @@ func (c *Connections) lockSteam(ctx context.Context, tx bun.Tx, userID string) (
 }
 
 // steamLibrary is the Steam adapter of a sync. It keeps StoreSignInRefused
-// saying which of the two sign-ins Steam refused last.
+// saying which of the two sign-ins Steam refused last, and marks a refusal of
+// the other one storefrontadapter.ErrOtherSignIn.
 type steamLibrary struct {
 	inner storefrontadapter.Adapter
 	creds SteamCredentials
@@ -172,12 +173,14 @@ type steamLibrary struct {
 func (l *steamLibrary) GetLibrary(ctx context.Context, batchSize int, onBatch func([]storefrontadapter.ExternalGameEntry) error) error {
 	err := l.inner.GetLibrary(ctx, batchSize, onBatch)
 	if errors.Is(err, storefrontadapter.ErrCredentials) {
-		l.setRefused(ctx, false)
+		return l.refused(ctx, false, err)
 	}
 	return err
 }
 
-// GetOwnedExtras implements storefrontadapter.ExtraLister.
+// GetOwnedExtras implements storefrontadapter.ExtraLister. A store sign-in
+// refused before stays refused while Steam cannot be asked, so a sync that read
+// only the games does not clear its error.
 func (l *steamLibrary) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.OwnedExtra, error) {
 	lister, ok := l.inner.(storefrontadapter.ExtraLister)
 	if !ok {
@@ -186,19 +189,28 @@ func (l *steamLibrary) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.
 	extras, err := lister.GetOwnedExtras(ctx)
 	switch {
 	case errors.Is(err, storefrontadapter.ErrExtrasCredentials):
-		l.setRefused(ctx, true)
-	case err == nil:
-		l.setRefused(ctx, false)
+		return nil, l.refused(ctx, true, err)
+	case err != nil && l.creds.StoreSignInRefused:
+		return nil, fmt.Errorf("%w before, and could not be tried again: %w", storefrontadapter.ErrExtrasCredentials, err)
+	case err == nil && l.creds.StoreSignInRefused:
+		l.setStoreRefused(ctx, false)
 	}
 	return extras, err
 }
 
-// setRefused saves StoreSignInRefused when it changed, best effort: without
-// it the Connection still shows its credentials error, but not whose it is.
-func (l *steamLibrary) setRefused(ctx context.Context, refused bool) {
-	if l.creds.StoreSignInRefused == refused {
-		return
+// refused records whether err refused the store sign-in or the key, and
+// returns err, marked when the last refusal was of the other one.
+func (l *steamLibrary) refused(ctx context.Context, store bool, err error) error {
+	if l.creds.StoreSignInRefused == store {
+		return err
 	}
+	l.setStoreRefused(ctx, store)
+	return fmt.Errorf("%w: %w", storefrontadapter.ErrOtherSignIn, err)
+}
+
+// setStoreRefused saves StoreSignInRefused, best effort: without it the
+// Connection still shows its credentials error, but not whose it is.
+func (l *steamLibrary) setStoreRefused(ctx context.Context, refused bool) {
 	l.creds.StoreSignInRefused = refused
 	plain, err := json.Marshal(l.creds) //nolint:gosec // marshaled only to be encrypted before storage; never logged or returned
 	if err == nil {

@@ -134,7 +134,7 @@ func (c *Client) RenewStoreSession(ctx context.Context, refreshToken string) (st
 	}
 	// Only the store's transfer is followed, so the sign-in goes nowhere else.
 	for _, transfer := range login.Transfers {
-		if !strings.HasPrefix(transfer.URL, c.appDetailsBase+"/") {
+		if !strings.HasPrefix(transfer.URL, c.storeBase+"/") {
 			continue
 		}
 		cookies, err := c.postForm(ctx, transfer.URL, map[string]string{
@@ -204,7 +204,7 @@ func (c *Client) do(req *http.Request, out any) ([]*http.Cookie, error) {
 // ownedApps returns the ID of every app the store session's account owns, DLC
 // included. A session that is no longer signed in gives an empty list.
 func (c *Client) ownedApps(ctx context.Context, session string) ([]int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.appDetailsBase+"/dynamicstore/userdata/", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.storeBase+"/dynamicstore/userdata/", nil)
 	if err != nil {
 		return nil, fmt.Errorf("steam: owned apps: %w", err)
 	}
@@ -233,23 +233,6 @@ type storeItem struct {
 	} `json:"platforms"`
 }
 
-func (i storeItem) platforms() []string {
-	var platforms []string
-	if i.Platforms.Windows {
-		platforms = append(platforms, "pc-windows")
-	}
-	if i.Platforms.Mac {
-		platforms = append(platforms, "mac")
-	}
-	if i.Platforms.Linux {
-		platforms = append(platforms, "pc-linux")
-	}
-	if len(platforms) == 0 {
-		platforms = []string{"pc-windows"} // as for a game
-	}
-	return platforms
-}
-
 // storeItems returns the store records of appIDs, by app ID. An app the store
 // has no record of (delisted, hidden) is left out; an app missing from the
 // answer, or answered with an unknown code, is an error.
@@ -272,7 +255,7 @@ func (c *Client) storeItems(ctx context.Context, appIDs []int) (map[int]storeIte
 			return nil, fmt.Errorf("steam: app records: %w", err)
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-			c.ownedGamesBase+"/IStoreBrowseService/GetItems/v1/?input_json="+url.QueryEscape(string(input)), nil)
+			c.webAPIBase+"/IStoreBrowseService/GetItems/v1/?input_json="+url.QueryEscape(string(input)), nil)
 		if err != nil {
 			return nil, fmt.Errorf("steam: app records: %w", err)
 		}
@@ -380,7 +363,7 @@ func (a *Adapter) GetOwnedExtras(ctx context.Context) ([]storefrontadapter.Owned
 			ExternalID:       strconv.Itoa(id),
 			IGDBStoreID:      strconv.Itoa(id),
 			Title:            item.Name,
-			Platforms:        item.platforms(),
+			Platforms:        Platforms(item.Platforms).slugs(),
 			ParentExternalID: strconv.Itoa(item.Related.ParentAppID),
 			ParentTitle:      parents[item.Related.ParentAppID],
 		})

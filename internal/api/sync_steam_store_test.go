@@ -110,8 +110,8 @@ func (f *steamStoreFixture) status() (storeSignIn string, credentialsError bool)
 }
 
 // sync builds the adapter a sync would, reads the library and the Owned
-// extras, and flags a refusal, as the sync worker does.
-func (f *steamStoreFixture) sync() {
+// extras, and flags a refusal, as the sync worker does. It returns the refusal.
+func (f *steamStoreFixture) sync() error {
 	f.t.Helper()
 	ctx := context.Background()
 	var cfg models.UserSyncConfig
@@ -133,6 +133,7 @@ func (f *steamStoreFixture) sync() {
 			f.t.Fatal(err)
 		}
 	}
+	return err
 }
 
 func TestSteamStoreSignIn_AddReplaceRemove(t *testing.T) {
@@ -146,7 +147,7 @@ func TestSteamStoreSignIn_AddReplaceRemove(t *testing.T) {
 		if got, _ := f.status(); got != "stored" {
 			t.Errorf("store_sign_in = %q, want stored", got)
 		}
-		f.sync()
+		_ = f.sync()
 		if want := [3]string{steamTestKey, steamTestID, token}; f.steam.builtWith != want {
 			t.Errorf("the sync did not get the key and the sign-in just added")
 		}
@@ -158,7 +159,7 @@ func TestSteamStoreSignIn_AddReplaceRemove(t *testing.T) {
 	if got, _ := f.status(); got != "" {
 		t.Errorf("store_sign_in = %q after removing it", got)
 	}
-	f.sync()
+	_ = f.sync()
 	if want := [3]string{steamTestKey, steamTestID, ""}; f.steam.builtWith != want {
 		t.Errorf("after removing it a sync must have the key and no store sign-in")
 	}
@@ -225,7 +226,7 @@ func TestSteamStoreSignIn_RefusedByASync(t *testing.T) {
 		f := newSteamStoreFixture(t, "store-refused")
 		f.add(steamStoreToken(steamTestID, "1"))
 		f.steam.extrasErr = storefrontadapter.ErrExtrasCredentials
-		f.sync()
+		_ = f.sync()
 		if got, credentialsError := f.status(); got != "refused" || !credentialsError {
 			t.Fatalf("store_sign_in = %q, credentials_error = %v; want refused, true", got, credentialsError)
 		}
@@ -245,10 +246,37 @@ func TestSteamStoreSignIn_RefusedByASync(t *testing.T) {
 			t.Errorf("store_sign_in = %q, credentials_error = %v; want none, false", got, credentialsError)
 		}
 	})
+	// A sync that cannot ask Steam knows nothing new: the games it read must
+	// not clear the error, or the next refusal would notify again.
+	t.Run("then Steam cannot be asked", func(t *testing.T) {
+		f := refuse(t)
+		f.steam.extrasErr = errors.New("HTTP 503")
+		if err := f.sync(); !errors.Is(err, storefrontadapter.ErrExtrasCredentials) {
+			t.Errorf("err = %v, want the refusal to stand", err)
+		}
+		if got, _ := f.status(); got != "refused" {
+			t.Errorf("store_sign_in = %q, want refused", got)
+		}
+	})
+	t.Run("is new only once", func(t *testing.T) {
+		f := newSteamStoreFixture(t, "store-new")
+		f.add(steamStoreToken(steamTestID, "1"))
+		f.steam.extrasErr = storefrontadapter.ErrExtrasCredentials
+		if err := f.sync(); !errors.Is(err, storefrontadapter.ErrOtherSignIn) {
+			t.Errorf("first refusal: err = %v, want it new", err)
+		}
+		if err := f.sync(); errors.Is(err, storefrontadapter.ErrOtherSignIn) {
+			t.Errorf("second refusal: err = %v, want it known", err)
+		}
+		f.steam.libraryErr = storefrontadapter.ErrCredentials
+		if err := f.sync(); !errors.Is(err, storefrontadapter.ErrOtherSignIn) {
+			t.Errorf("the key refused after the store sign-in: err = %v, want it new", err)
+		}
+	})
 	t.Run("then the key is refused", func(t *testing.T) {
 		f := refuse(t)
 		f.steam.libraryErr = storefrontadapter.ErrCredentials
-		f.sync()
+		_ = f.sync()
 		if got, credentialsError := f.status(); got != "stored" || !credentialsError {
 			t.Errorf("store_sign_in = %q, credentials_error = %v; want the key blamed", got, credentialsError)
 		}

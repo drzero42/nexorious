@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -129,7 +130,7 @@ export function SteamStoreSignIn({ storeSignIn }: { storeSignIn?: StoreSignIn })
   return (
     <section aria-labelledby="steam-store-sign-in-title" className="space-y-4 border-t pt-4">
       <div className="space-y-1">
-        <h3 id="steam-store-sign-in-title" className="font-medium">
+        <h3 id="steam-store-sign-in-title" className="text-heading-md">
           {t('cards.steam.store.title')}
         </h3>
         <p className="text-sm text-muted-foreground">
@@ -146,9 +147,11 @@ export function SteamStoreSignIn({ storeSignIn }: { storeSignIn?: StoreSignIn })
 
       {showForm ? (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="rounded-md border border-warning/40 bg-warning-muted p-3 text-sm text-foreground">
-            <Trans t={t} i18nKey="cards.steam.store.warning" components={markup} />
-          </div>
+          <Alert variant="warning">
+            <AlertDescription>
+              <Trans t={t} i18nKey="cards.steam.store.warning" components={markup} />
+            </AlertDescription>
+          </Alert>
 
           <HandoffControls handoff={handoff} onStart={startHandoff} disabled={isAdding} />
 

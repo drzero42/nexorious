@@ -224,3 +224,45 @@ func TestDispatchSync_RefusedExtrasSignInSparesAReplacedOne(t *testing.T) {
 		t.Errorf("credentials_error=%v events=%d, want neither", flag, events)
 	}
 }
+
+// credentialsAdapter fails the library with err.
+type credentialsAdapter struct{ err error }
+
+func (a credentialsAdapter) GetLibrary(context.Context, int, func([]tasks.ExternalGameEntry) error) error {
+	return a.err
+}
+
+// A store already flagged for one sign-in notifies when Steam refuses the
+// other one: a store sign-in the user ignores must not hide a refused key,
+// which stops the sync.
+func TestDispatchSync_AlreadyFlaggedStoreNotifiesOnlyForAnotherSignIn(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		err        error
+		wantEvents int
+	}{
+		{"the same sign-in", tasks.ErrCredentials, 0},
+		{"another sign-in", errors.Join(storefrontadapter.ErrOtherSignIn, tasks.ErrCredentials), 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateAllTables(t)
+			ctx := context.Background()
+			loaded := "loaded-ct"
+			userID, jobID := seedBoundSync(t, "steam", &loaded)
+			if _, err := testDB.ExecContext(ctx, `UPDATE user_sync_configs SET credentials_error = true WHERE user_id = ?`, userID); err != nil {
+				t.Fatal(err)
+			}
+			w := &tasks.DispatchSyncWorker{DB: testDB, LC: newTestLC(t),
+				Adapter: adapterFactory(credentialsAdapter{&tasks.CredentialsErrorFor{Credentials: &loaded, Err: tc.err}})}
+			if err := w.Work(ctx, syncDispatchJob(t, tasks.DispatchSyncArgs{JobID: jobID, UserID: userID, Storefront: "steam"})); err != nil {
+				t.Fatalf("dispatch: %v", err)
+			}
+			if err := runEffects(t, w.LC); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, _, events := boundSyncOutcome(t, userID, jobID, "steam"); events != tc.wantEvents {
+				t.Errorf("notices = %d, want %d", events, tc.wantEvents)
+			}
+		})
+	}
+}
