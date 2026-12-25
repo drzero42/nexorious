@@ -101,7 +101,7 @@ describe('TwoFactorSection', () => {
     vi.mocked(authApi.disableTwoFactor).mockResolvedValue(undefined);
     const user = await open(true, 'Turn off');
     await user.type(screen.getByLabelText('Current password'), 'pw');
-    await user.type(screen.getByLabelText('Authenticator code or Recovery code'), codes[0]);
+    await user.type(screen.getByLabelText('Authenticator code'), codes[0]);
     vi.mocked(authApi.getTwoFactorStatus).mockResolvedValue({ enabled: false });
     await user.click(screen.getByRole('button', { name: 'Turn off' }));
     expect(authApi.disableTwoFactor).toHaveBeenCalledWith('pw', codes[0]);
@@ -113,7 +113,7 @@ describe('TwoFactorSection', () => {
     vi.mocked(authApi.createRecoveryCodes).mockResolvedValue(codes);
     const user = await open(true, 'New Recovery codes');
     await user.type(screen.getByLabelText('Current password'), 'pw');
-    await user.type(screen.getByLabelText('Authenticator code or Recovery code'), '123456');
+    await user.type(screen.getByLabelText('Authenticator code'), '123456');
     const submit = screen.getByRole('button', { name: 'Create new codes' });
     await user.click(submit);
     expect(

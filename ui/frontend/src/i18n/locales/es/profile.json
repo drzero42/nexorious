@@ -217,7 +217,7 @@
     "failed": "Algo ha fallado. Vuelve a intentarlo.",
     "password": "Contraseña actual",
     "code": "Código de autenticación",
-    "anyCode": "Código de autenticación o de recuperación",
+    "codeHint": "El código de 6 dígitos de tu aplicación de autenticación o uno de tus códigos de recuperación.",
     "setup": {
       "title": "Activar la verificación en dos pasos",
       "passwordDescription": "Confirma que eres tú.",

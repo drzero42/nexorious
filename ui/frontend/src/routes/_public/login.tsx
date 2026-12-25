@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/providers';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
+import { OneTimeCodeField } from '@/components/one-time-code-field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
@@ -113,25 +114,16 @@ function LoginPage() {
         )}
         {pendingToken ? (
           <form onSubmit={handleCodeSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="code">{t('login.code')}</Label>
-              <Input
-                id="code"
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-                autoComplete="one-time-code"
-                autoCapitalize="none"
-                spellCheck={false}
-                autoFocus
-                aria-describedby="code-hint"
-                disabled={isSubmitting}
-              />
-              <p id="code-hint" className="text-caption text-muted-foreground">
-                {t('login.codeHint')}
-              </p>
-            </div>
+            <OneTimeCodeField
+              id="code"
+              label={t('login.code')}
+              hint={t('login.codeHint')}
+              value={code}
+              onChange={setCode}
+              required
+              autoFocus
+              disabled={isSubmitting}
+            />
 
             <Button type="submit" className="w-full" disabled={isSubmitting || !code.trim()}>
               {isSubmitting ? t('login.submitting') : t('login.submit')}

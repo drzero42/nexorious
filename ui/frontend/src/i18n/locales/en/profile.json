@@ -215,7 +215,7 @@
     "failed": "Something went wrong. Try again.",
     "password": "Current password",
     "code": "Authenticator code",
-    "anyCode": "Authenticator code or Recovery code",
+    "codeHint": "The 6-digit code from your authenticator app, or one of your Recovery codes.",
     "setup": {
       "title": "Turn on Two-factor sign-in",
       "passwordDescription": "Confirm that it is you.",

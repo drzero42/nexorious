@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 import { AlertTriangle, Copy, Loader2, ShieldCheck } from 'lucide-react';
+import { OneTimeCodeField } from '@/components/one-time-code-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -173,30 +173,6 @@ function PasswordField({ value, onChange }: { value: string; onChange: (v: strin
   );
 }
 
-function CodeField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor="two-factor-code">{label}</Label>
-      <Input
-        id="two-factor-code"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoComplete="one-time-code"
-        autoCapitalize="none"
-        spellCheck={false}
-      />
-    </div>
-  );
-}
-
 function PasswordStep({ setStep }: { setStep: SetStep }) {
   const { t } = useTranslation('profile');
   const [password, setPassword] = useState('');
@@ -248,7 +224,12 @@ function ScanStep({ setup, setStep }: { setup: authApi.TwoFactorSetup; setStep: 
           {setup.secret}
         </code>
       </div>
-      <CodeField label={t('twoFactor.code')} value={code} onChange={setCode} />
+      <OneTimeCodeField
+        id="two-factor-code"
+        label={t('twoFactor.code')}
+        value={code}
+        onChange={setCode}
+      />
       <div className="flex items-start space-x-3">
         <Checkbox
           id="two-factor-revoke-keys"
@@ -322,7 +303,13 @@ function NewCodesStep({ setStep }: { setStep: SetStep }) {
       setStep={setStep}
     >
       <PasswordField value={password} onChange={setPassword} />
-      <CodeField label={t('twoFactor.anyCode')} value={code} onChange={setCode} />
+      <OneTimeCodeField
+        id="two-factor-code"
+        label={t('twoFactor.code')}
+        hint={t('twoFactor.codeHint')}
+        value={code}
+        onChange={setCode}
+      />
     </StepForm>
   );
 }
@@ -346,7 +333,13 @@ function TurnOffStep({ setStep }: { setStep: SetStep }) {
       setStep={setStep}
     >
       <PasswordField value={password} onChange={setPassword} />
-      <CodeField label={t('twoFactor.anyCode')} value={code} onChange={setCode} />
+      <OneTimeCodeField
+        id="two-factor-code"
+        label={t('twoFactor.code')}
+        hint={t('twoFactor.codeHint')}
+        value={code}
+        onChange={setCode}
+      />
     </StepForm>
   );
 }
