@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.118.0 (2026-12-25)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### ⚠ Breaking changes
+* feat(sync): store each External game's state by @drzero42 in https://github.com/drzero42/nexorious/pull/2110
+* feat(sync): leave games a sync cannot match Unmatched and show them in one list by @drzero42 in https://github.com/drzero42/nexorious/pull/2111
+### Features
+* feat: filter and sort games by Achievement progress in the API, nexctl and MCP by @drzero42 in https://github.com/drzero42/nexorious/pull/2089
+* feat(frontend): filter and sort the library and pools by Achievement progress by @drzero42 in https://github.com/drzero42/nexorious/pull/2090
+* feat: add hours played from Nintendo play history to the Nintendo eShop sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2091
+* feat(sync): import PlayStation trophy progress by @drzero42 in https://github.com/drzero42/nexorious/pull/2092
+* feat(sync): import Xbox achievement progress from the Microsoft Store by @drzero42 in https://github.com/drzero42/nexorious/pull/2093
+* feat(sync): import owned PlayStation DLC that IGDB lists for its game by @drzero42 in https://github.com/drzero42/nexorious/pull/2094
+* feat: choose between games, DLC or all in the IGDB search by @drzero42 in https://github.com/drzero42/nexorious/pull/2098
+* feat(sync): mark lapsed PS Plus titles as no longer owned by @drzero42 in https://github.com/drzero42/nexorious/pull/2114
+* feat(sync): import owned Epic Games Store DLC in the Epic sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2115
+* feat(sync): import owned Microsoft Store add-ons (DLC) in the Microsoft Store sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2117
+* feat(sync): import owned GOG DLC in the GOG sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2119
+* feat(sync): match Steam, GOG and Microsoft Store games by their store ID before searching by title by @drzero42 in https://github.com/drzero42/nexorious/pull/2127
+* feat(sync): match PlayStation Store games by their store concept by @drzero42 in https://github.com/drzero42/nexorious/pull/2129
+* feat(sync): match Epic Games Store games by their store offer ID before searching by title by @drzero42 in https://github.com/drzero42/nexorious/pull/2130
+* feat(library-health): flag storefront entries matched to another game than their store names by @drzero42 in https://github.com/drzero42/nexorious/pull/2133
+* feat(sync): import owned DLC by its store ID by @drzero42 in https://github.com/drzero42/nexorious/pull/2137
+* feat(sync): match itch.io games by their store ID by @drzero42 in https://github.com/drzero42/nexorious/pull/2140
+* feat(sync): import owned Steam DLC with an optional store sign-in by @drzero42 in https://github.com/drzero42/nexorious/pull/2144
+* feat: hand over the Steam store sign-in with the Browser helper by @drzero42 in https://github.com/drzero42/nexorious/pull/2145
+### Bug fixes
+* fix(frontend): move the each-game-once toggle below the library filters by @drzero42 in https://github.com/drzero42/nexorious/pull/2086
+* fix(frontend): right-align the pool icon on game cards by @drzero42 in https://github.com/drzero42/nexorious/pull/2088
+* fix(sync): auto-match store titles with abbreviations and joined numbers by @drzero42 in https://github.com/drzero42/nexorious/pull/2102
+* fix(sync): import PS Plus titles as subscriptions and correct those stored as owned by @drzero42 in https://github.com/drzero42/nexorious/pull/2105
+* fix(sync): leave out or skip PlayStation and Microsoft Store extras and media apps by @drzero42 in https://github.com/drzero42/nexorious/pull/2109
+* fix(sync): leave apps and digital extras out of the Epic Games Store sync by @drzero42 in https://github.com/drzero42/nexorious/pull/2116
+* fix(sync): count a PlayStation Store concept's game only when the store's names for the copy name it by @drzero42 in https://github.com/drzero42/nexorious/pull/2134
+* fix(sync): import owned DLC whose parent game is matched to a version by @drzero42 in https://github.com/drzero42/nexorious/pull/2136
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.117.0...v0.118.0
+
 ## 0.117.0 (2026-12-20)
 
 ### Summary
