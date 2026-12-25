@@ -4,11 +4,11 @@ import type { UserGame } from '@/types';
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { Timer, Gamepad2, Trophy, Heart } from 'lucide-react';
+import { Timer, Gamepad2, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ttbTimes, formatIgdbRating, formatHoursPlayed, getCoverUrl } from '@/lib/game-utils';
 import { StatusLabel } from '@/components/games/status-label';
-import { formatAchievementProgress } from '@/lib/achievements';
+import { AchievementCount } from '@/components/games/achievement-progress';
 import { statusColor } from '@/lib/play-status';
 import { setGameReturn, type GameReturn } from '@/lib/game-return';
 import { PoolIndicator } from '@/components/games/pool-indicator';
@@ -212,12 +212,7 @@ export function GameCard({
               <span>{t('ttb', ttb)}</span>
             </span>
           )}
-          {achievements && (
-            <span className="flex items-center gap-1">
-              <Trophy className="h-3 w-3" aria-hidden="true" />
-              <span>{formatAchievementProgress(achievements)}</span>
-            </span>
-          )}
+          {achievements && <AchievementCount progress={achievements} />}
         </div>
 
         {/* Actions slot (e.g. promote / remove buttons) */}

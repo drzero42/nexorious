@@ -59,6 +59,12 @@
     }
   },
   "ttb": "{{main}} / {{extra}} / {{completionist}}",
+  "achievementProgress": {
+    "label": "Achievement progress",
+    "count_one": "{{unlocked}} of {{count}} achievement",
+    "count_other": "{{unlocked}} of {{count}} achievements",
+    "percent": "{{percent}}%"
+  },
   "pagination": {
     "perPage": "Per page"
   },
@@ -289,7 +295,6 @@
     "pspricesLabel": "Search PSprices for {{title}} deals (opens in new tab)",
     "consoleDeals": "Console deals",
     "copies": "Copies",
-    "achievements": "{{unlocked}}/{{total}}",
     "howLongToBeat": "How Long to Beat",
     "mainStory": "Main Story",
     "mainExtra": "Main + Extra",

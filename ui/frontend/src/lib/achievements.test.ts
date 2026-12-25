@@ -3,6 +3,7 @@ import { i18n } from '@/i18n';
 import {
   ACHIEVEMENT_PRESETS,
   achievementFilterLabel,
+  achievementPercent,
   achievementFacetsFromSearch,
   achievementFacetsToSearch,
   achievementFacetsActive,
@@ -53,6 +54,16 @@ describe('sortByAchievements', () => {
       'done',
       'none',
     ]);
+  });
+});
+
+describe('achievementPercent', () => {
+  it('rounds down, so only a game with every achievement is at 100%', () => {
+    expect(achievementPercent({ unlocked: 199, total: 200 })).toBe(99);
+    expect(achievementPercent({ unlocked: 200, total: 200 })).toBe(100);
+    expect(achievementPercent({ unlocked: 0, total: 12 })).toBe(0);
+    // 0.29 * 100 is 28.999… in floating point.
+    expect(achievementPercent({ unlocked: 29, total: 100 })).toBe(29);
   });
 });
 
