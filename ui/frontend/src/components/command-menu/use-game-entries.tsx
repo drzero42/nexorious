@@ -1,36 +1,59 @@
+import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { CircleDashed, Edit, Heart, HeartOff, Library, ListPlus, Tag, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { errorText } from '@/api/error-text';
+import {
+  Calendar,
+  CircleDashed,
+  Clock,
+  Edit,
+  Heart,
+  HeartOff,
+  KeyRound,
+  Library,
+  ListPlus,
+  MonitorUp,
+  MonitorX,
+  NotebookPen,
+  Star,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import { GAME_SHORTCUTS } from '@/components/keyboard-shortcuts/shortcuts';
-import { useToggleLoved } from '@/hooks/use-games';
+import { useHoursSynced } from '@/hooks/use-hours-synced';
+import { useChangeUserGameCopies, useToggleLoved } from '@/hooks/use-games';
 import { setGameReturn } from '@/lib/game-return';
-import type { UserGame } from '@/types';
+import { NOTES_HASH } from '@/lib/notes-hash';
+import type { UserGame, UserGamePlatform } from '@/types';
 import { useCurrentGame, type CurrentGame } from './current-game';
-import type { GameStepName } from './game-step';
+import type { GameStepName } from './step-props';
 import type { CommandEntry } from './use-command-entries';
+import { useShowFailure } from './use-show-failure';
 
 /** A dialog the menu gives way to. */
-export interface GameDialog {
-  kind: 'move' | 'remove';
-  game: UserGame;
-}
+export type GameDialog =
+  | { kind: 'move' | 'remove'; game: UserGame }
+  | { kind: 'removeCopy'; game: UserGame; copy: UserGamePlatform };
 
 /** Loves or unloves a game, and says so when that fails. */
 export function useToggleLove(): (game: UserGame) => void {
-  const { t } = useTranslation('games');
+  const showFailure = useShowFailure();
   const toggleLoved = useToggleLoved();
-  return (game) => {
-    toggleLoved(game).catch((err: unknown) => toast.error(errorText(err, t('edit.updateFailed'))));
-  };
+  return (game) => showFailure(toggleLoved(game));
 }
 
-/** Opens the current game's Edit page. */
-export function openEditPage(navigate: ReturnType<typeof useNavigate>, current: CurrentGame) {
+/** Opens the current game's Edit page, with the cursor in the notes if asked. */
+export function openEditPage(
+  navigate: ReturnType<typeof useNavigate>,
+  current: CurrentGame,
+  inNotes = false,
+) {
   // The Edit page leads to the game's page, and that one's Back here.
   if (current.list) setGameReturn(current.list);
-  void navigate({ to: '/games/$id/edit', params: { id: current.id } });
+  void navigate({
+    to: '/games/$id/edit',
+    params: { id: current.id },
+    hash: inNotes ? NOTES_HASH : undefined,
+  });
 }
 
 /** The id of the item that opens a step. */
@@ -48,19 +71,50 @@ export function useGameEntries(
   const navigate = useNavigate();
   const { data: game } = useCurrentGame(current);
   const toggleLove = useToggleLove();
+  const isHoursSynced = useHoursSynced();
+  const { adding } = useChangeUserGameCopies(current?.id ?? '');
 
   if (!current || !game) return { title: '', entries: [] };
   const { title } = game.game;
 
+  const stepEntry = (
+    step: GameStepName,
+    label: string,
+    icon: ReactNode,
+    shortcut?: string,
+  ): CommandEntry => ({
+    id: stepEntryId(step),
+    label,
+    icon,
+    shortcut: shortcut ? [shortcut] : undefined,
+    then: 'stay',
+    run: () => onStep(step),
+  });
+  const copies = game.platforms;
+  const [onlyCopy] = copies.length === 1 && adding.length === 0 ? copies : [];
+
+  // A Wishlist game has no Copies; Move to library gives it its first.
+  const copyEntries: CommandEntry[] = [];
+  if (!game.is_wishlisted) {
+    copyEntries.push(stepEntry('addCopy', t('commandMenu.game.addCopy'), <MonitorUp />));
+  }
+  if (!game.is_wishlisted && copies.length > 0) {
+    copyEntries.push(stepEntry('ownership', t('commandMenu.game.setOwnership'), <KeyRound />));
+    if (copies.some((copy) => !isHoursSynced(copy.storefront))) {
+      copyEntries.push(stepEntry('hours', t('commandMenu.game.setHours'), <Clock />));
+    }
+    copyEntries.push(stepEntry('acquired', t('commandMenu.game.setAcquired'), <Calendar />), {
+      ...stepEntry('removeCopy', t('commandMenu.game.removeCopy'), <MonitorX />),
+      ...(onlyCopy && {
+        then: undefined,
+        run: () => onDialog({ kind: 'removeCopy', game, copy: onlyCopy }),
+      }),
+    });
+  }
+
   const entries: CommandEntry[] = [
-    {
-      id: stepEntryId('status'),
-      label: t('commandMenu.game.setStatus'),
-      icon: <CircleDashed />,
-      shortcut: [GAME_SHORTCUTS.status],
-      then: 'stay',
-      run: () => onStep('status'),
-    },
+    stepEntry('status', t('commandMenu.game.setStatus'), <CircleDashed />, GAME_SHORTCUTS.status),
+    stepEntry('rating', t('commandMenu.game.setRating'), <Star />),
     {
       id: 'game:love',
       label: game.is_loved ? t('commandMenu.game.unlove') : t('commandMenu.game.love'),
@@ -69,22 +123,9 @@ export function useGameEntries(
       then: 'return',
       run: () => toggleLove(game),
     },
-    {
-      id: stepEntryId('pools'),
-      label: t('commandMenu.game.poolsStep'),
-      icon: <ListPlus />,
-      shortcut: [GAME_SHORTCUTS.pools],
-      then: 'stay',
-      run: () => onStep('pools'),
-    },
-    {
-      id: stepEntryId('tags'),
-      label: t('commandMenu.game.tagsStep'),
-      icon: <Tag />,
-      shortcut: [GAME_SHORTCUTS.tags],
-      then: 'stay',
-      run: () => onStep('tags'),
-    },
+    stepEntry('pools', t('commandMenu.game.poolsStep'), <ListPlus />, GAME_SHORTCUTS.pools),
+    stepEntry('tags', t('commandMenu.game.tagsStep'), <Tag />, GAME_SHORTCUTS.tags),
+    ...copyEntries,
     ...(game.is_wishlisted
       ? [
           {
@@ -101,6 +142,12 @@ export function useGameEntries(
       icon: <Edit />,
       shortcut: [GAME_SHORTCUTS.edit],
       run: () => openEditPage(navigate, current),
+    },
+    {
+      id: 'game:notes',
+      label: t('commandMenu.game.editNotes'),
+      icon: <NotebookPen />,
+      run: () => openEditPage(navigate, current, true),
     },
     {
       id: 'game:remove',

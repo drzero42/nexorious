@@ -10,6 +10,8 @@ export function tag(id: string, name: string) {
   return { id, user_id: 'u', name, color: null, created_at: '', updated_at: '' };
 }
 
+type Copy = ReturnType<typeof copy>;
+
 export function userGame(id: string, title: string, overrides: object = {}) {
   return {
     id,
@@ -20,7 +22,7 @@ export function userGame(id: string, title: string, overrides: object = {}) {
     is_wishlisted: false,
     hours_played: 0,
     personal_notes: null,
-    platforms: [] as object[],
+    platforms: [] as Copy[],
     tags: [] as ReturnType<typeof tag>[],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
@@ -29,6 +31,54 @@ export function userGame(id: string, title: string, overrides: object = {}) {
 }
 
 type Game = ReturnType<typeof userGame>;
+
+/** A platform with its storefronts, each a `[name, display name]`. */
+export function platform(
+  [name, display_name]: [string, string],
+  storefronts: [string, string][] = [],
+  overrides: object = {},
+) {
+  return {
+    name,
+    display_name,
+    icon_url: `/logos/${name}.svg`,
+    storefronts: storefronts.map(([name, display_name]) => ({
+      name,
+      display_name,
+      icon_url: `/logos/${name}.svg`,
+    })),
+    ...overrides,
+  };
+}
+
+const platforms = [
+  platform(['android', 'Android']),
+  platform(
+    ['pc-windows', 'PC (Windows)'],
+    [
+      ['steam', 'Steam'],
+      ['gog', 'GOG'],
+    ],
+  ),
+  platform(['playstation-5', 'PlayStation 5'], [['psn', 'PlayStation Store']]),
+];
+
+/** A Copy as the server answers it, with the platform and storefront it names. */
+export function copy(id: string, on: string, storefront: string | null, overrides: object = {}) {
+  const platform_details = platforms.find((p) => p.name === on);
+  return {
+    id,
+    platform: on,
+    storefront,
+    platform_details,
+    storefront_details: platform_details?.storefronts.find((s) => s.name === storefront),
+    is_available: true,
+    hours_played: 0,
+    ownership_status: 'owned',
+    acquired_date: null as string | null,
+    ...overrides,
+  };
+}
 
 const finished = ['completed', 'mastered', 'dominated', 'dropped', 'not_interested'];
 
@@ -126,6 +176,34 @@ export function serve(initial: Game[]) {
     }),
     http.delete(`${API}/user-games/:id`, ({ params }) => {
       state.games = state.games.filter((g) => g.id !== params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get(`${API}/platforms`, () => HttpResponse.json({ platforms })),
+    http.post(`${API}/user-games/:id/platforms`, async ({ params, request }) => {
+      const { platform, storefront, ...rest } = (await request.json()) as Copy;
+      const game = find(params.id)!;
+      const id = `c${game.platforms.length + 1}`;
+      const added = copy(id, platform, storefront ?? null, rest);
+      game.platforms = [...game.platforms, added];
+      return HttpResponse.json(added, { status: 201 });
+    }),
+    // Changes what is sent. Raised hours start a game that was Not Started.
+    http.put(`${API}/user-games/:id/platforms/:copy`, async ({ params, request }) => {
+      const change = (await request.json()) as Partial<Copy>;
+      const game = find(params.id)!;
+      const old = game.platforms.find((c) => c.id === params.copy);
+      if (!old) return notFound();
+      const changed = { ...old, ...change };
+      if (change.acquired_date === '') changed.acquired_date = null;
+      if (changed.hours_played > old.hours_played && game.play_status === 'not_started') {
+        game.play_status = 'in_progress';
+      }
+      game.platforms = game.platforms.map((c) => (c === old ? changed : c));
+      return HttpResponse.json(changed);
+    }),
+    http.delete(`${API}/user-games/:id/platforms/:copy`, ({ params }) => {
+      const game = find(params.id)!;
+      game.platforms = game.platforms.filter((c) => c.id !== params.copy);
       return new HttpResponse(null, { status: 204 });
     }),
     http.post(`${API}/user-games/:id/move-to-library`, ({ params }) => {

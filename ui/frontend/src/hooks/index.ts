@@ -175,3 +175,5 @@ export {
   useIgnoreSmell,
   useRestoreSmell,
 } from './use-library-health';
+
+export { useHoursSynced } from './use-hours-synced';

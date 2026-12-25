@@ -55,13 +55,20 @@ The last item, **Add '…'**, opens Add Game with what you typed already filled 
 On a game's page, the menu starts with actions on that game. In the library, on the wishlist and in a pool, it does so for the game that has the keyboard focus: move to one with **Tab** or [**J** and **K**](#keyboard-shortcuts), then open the menu.
 
 - **Set play status…** — pick a [status](library.md#tracking-your-progress), and the menu closes. A status that finishes the game [takes it out of its pools](planning.md#when-you-finish-a-game).
+- **Set rating…** — pick 1 to 5 stars, or no rating.
 - **Love** or **Unlove**.
 - **Pools…** and **Tags…** — a checklist of your pools or tags. Check one to add it, uncheck it to remove it; each change is saved at once, and the list stays open for more. Type a name that doesn't exist yet to create it.
+- **Add platform…**, for a game in your library — pick the platform, then the storefront or **No storefront**. The platforms IGDB lists for the game come first, and what you already have isn't offered. The new copy is marked as owned, with no hours or acquired date.
+- **Set ownership…**, **Set hours played…** and **Set acquired date…**, for a game you have on a platform — change that one thing about a copy and leave the rest as it is. Type the hours or the date and press **Enter**; **Clear** removes the date. Hours that a Steam sync keeps up to date can't be set, as on the edit page.
+- **Remove platform…** — asks first, then removes a copy with its hours and acquired date. The game stays in your library, even without any copy left.
 - **Move to library**, for a game on your wishlist — asks [which platforms you got it on](library.md#wishlist).
 - **Edit** — opens the game's edit page.
+- **Edit notes** — opens it with the cursor in your notes.
 - **Remove** — asks first, then removes the game from your collection.
 
-**Esc** in a list of statuses, pools or tags goes back to the menu, or closes it if you opened the list with [its own shortcut](#keyboard-shortcuts). The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
+If you have several copies of the game, an action on a copy asks which one first.
+
+**Esc** goes back one step, and from the first step to the menu, or closes it if you opened the step with [its own shortcut](#keyboard-shortcuts). The menu keeps to the game you opened it on, even if a change takes that game out of the list behind it. The actions aren't offered while you're on a game's edit page, and they never act on the games you've ticked in the library.
 
 ### Keyboard shortcuts
 

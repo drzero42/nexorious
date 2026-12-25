@@ -1,18 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
 import { StatusLabel } from '@/components/games/status-label';
-import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { StarRating } from '@/components/ui/star-rating';
 import { DEFAULT_TAG_COLOR } from '@/components/ui/tag-selector';
 import { useChangeUserGame } from '@/hooks/use-games';
 import {
@@ -24,175 +15,11 @@ import {
 import { useStatusLabels } from '@/hooks/use-status-labels';
 import { useAllTags, useChangeUserGameTag } from '@/hooks/use-tags';
 import { PLAY_STATUSES } from '@/lib/play-status';
-import { cn } from '@/lib/utils';
-import type { PlayStatus } from '@/types';
-import { useCurrentGame, type CurrentGame } from './current-game';
-import { labelMatches } from './label-matches';
-import { useItemSelection } from './use-item-selection';
-
-export type GameStepName = 'status' | 'pools' | 'tags';
-
-const CREATE = 'create';
-
-interface StepItem {
-  id: string;
-  label: string;
-  checked: boolean;
-}
-
-interface StepProps {
-  current: CurrentGame;
-  onBack: () => void;
-  /** The step's choice is made; the menu closes. */
-  onDone: () => void;
-}
-
-interface StepListProps<T extends StepItem> {
-  title: string;
-  gameTitle: string;
-  placeholder: string;
-  /** Undefined while they load. */
-  items: T[] | undefined;
-  failed?: boolean;
-  /** Any number of items can be checked, rather than one picked. */
-  checklist?: boolean;
-  /** What it says without any item. */
-  emptyNote?: string;
-  render: (item: T) => ReactNode;
-  onPick: (item: T) => void;
-  onCreate?: (name: string) => void;
-  onBack: () => void;
-}
-
-/** A step of the Command menu: a way back, a search box and the choices. */
-function StepList<T extends StepItem>({
-  title,
-  gameTitle,
-  placeholder,
-  items,
-  failed = false,
-  checklist = false,
-  emptyNote,
-  render,
-  onPick,
-  onCreate,
-  onBack,
-}: StepListProps<T>) {
-  const { t } = useTranslation(['shell', 'common']);
-  const [input, setInput] = useState('');
-  const query = input.trim();
-  const lowerQuery = query.toLowerCase();
-
-  const ready = !failed && items ? items : [];
-  const shown =
-    query === ''
-      ? ready
-      : ready.filter(
-          ({ label }) => labelMatches(label, query) || label.toLowerCase().includes(lowerQuery),
-        );
-  const canCreate =
-    !!onCreate &&
-    !failed &&
-    !!items &&
-    query !== '' &&
-    !items.some((item) => item.label.toLowerCase() === lowerQuery);
-
-  const { selected, select, selectFirst } = useItemSelection([
-    ...shown.map((item) => item.id),
-    ...(canCreate ? [CREATE] : []),
-  ]);
-  const changeInput = (value: string) => {
-    setInput(value);
-    selectFirst();
-  };
-
-  let note: string | undefined;
-  if (failed) note = t('commandMenu.game.stepFailed');
-  else if (!items) note = t('loading', { ns: 'common' });
-  else if (query === '' && items.length === 0) note = emptyNote;
-  else if (shown.length === 0 && !canCreate) note = t('commandMenu.game.noMatch');
-
-  return (
-    <>
-      <div className="flex items-center gap-2 pt-3 pr-12 pl-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0"
-          aria-label={t('commandMenu.game.back')}
-          onClick={onBack}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div className="min-w-0">
-          <DialogTitle className="truncate text-heading-md">{title}</DialogTitle>
-          <DialogDescription className="truncate text-body-sm">{gameTitle}</DialogDescription>
-        </div>
-      </div>
-      <Command
-        label={title}
-        shouldFilter={false}
-        value={selected}
-        onValueChange={select}
-        className="min-h-0 flex-1 rounded-none"
-      >
-        <CommandInput
-          autoFocus
-          value={input}
-          onValueChange={changeInput}
-          placeholder={placeholder}
-          className="text-base md:text-sm"
-        />
-        <CommandList className="max-h-none flex-1">
-          {note && (
-            <p role="status" className="px-3 py-2 text-body-sm text-muted-foreground">
-              {note}
-            </p>
-          )}
-          {(shown.length > 0 || canCreate) && (
-            <CommandGroup>
-              {shown.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  value={item.id}
-                  aria-checked={item.checked}
-                  onSelect={() => onPick(item)}
-                >
-                  {checklist && (
-                    <span
-                      className={cn(
-                        'flex size-4 shrink-0 items-center justify-center rounded-sm border',
-                        item.checked
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-input',
-                      )}
-                    >
-                      {item.checked && <Check className="size-3!" />}
-                    </span>
-                  )}
-                  {render(item)}
-                  {!checklist && item.checked && <Check className="ml-auto" />}
-                </CommandItem>
-              ))}
-              {canCreate && (
-                <CommandItem
-                  value={CREATE}
-                  onSelect={() => {
-                    changeInput('');
-                    onCreate(query);
-                  }}
-                >
-                  <Plus />
-                  {t('commandMenu.game.create', { name: query })}
-                </CommandItem>
-              )}
-            </CommandGroup>
-          )}
-        </CommandList>
-      </Command>
-    </>
-  );
-}
+import { AcquiredStep, AddCopyStep, HoursStep, OwnershipStep, RemoveCopyStep } from './copy-steps';
+import { useCurrentGame } from './current-game';
+import { StepList, type StepItem } from './step-list';
+import type { GameStepName, StepProps } from './step-props';
+import { useShowFailure } from './use-show-failure';
 
 function ColorDot({ color }: { color: string | null }) {
   return (
@@ -205,23 +32,16 @@ function ColorDot({ color }: { color: string | null }) {
 }
 
 function StatusStep({ current, onBack, onDone }: StepProps) {
-  const { t } = useTranslation(['shell', 'games']);
+  const { t } = useTranslation('shell');
+  const showFailure = useShowFailure();
   const { playStatusLabel } = useStatusLabels();
   const { data: game, isError } = useCurrentGame(current);
   const { mutateAsync: changeGame } = useChangeUserGame(current.id);
 
-  const setStatus = async (playStatus: PlayStatus) => {
-    try {
-      await changeGame({ playStatus });
-    } catch (err) {
-      toast.error(errorText(err, t('edit.updateFailed', { ns: 'games' })));
-    }
-  };
-
   return (
     <StepList
       title={t('commandMenu.game.statusTitle')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.statusPlaceholder')}
       items={
         game &&
@@ -236,7 +56,47 @@ function StatusStep({ current, onBack, onDone }: StepProps) {
       render={({ status }) => <StatusLabel status={status} />}
       onPick={({ status }) => {
         onDone();
-        void setStatus(status);
+        showFailure(changeGame({ playStatus: status }));
+      }}
+      onBack={onBack}
+    />
+  );
+}
+
+function RatingStep({ current, onBack, onDone }: StepProps) {
+  const { t } = useTranslation('shell');
+  const showFailure = useShowFailure();
+  const { data: game, isError } = useCurrentGame(current);
+  const { mutateAsync: changeGame } = useChangeUserGame(current.id);
+
+  return (
+    <StepList
+      title={t('commandMenu.game.ratingTitle')}
+      subtitle={game?.game.title ?? ''}
+      placeholder={t('commandMenu.game.ratingPlaceholder')}
+      items={
+        game &&
+        [1, 2, 3, 4, 5, null].map((rating) => ({
+          id: `rating:${rating}`,
+          rating,
+          label: rating ? t('starRating.star', { count: rating }) : t('commandMenu.game.noRating'),
+          checked: rating === (game.personal_rating ?? null),
+        }))
+      }
+      failed={isError && !game}
+      render={({ rating, label }) => (
+        <>
+          {rating && (
+            <span aria-hidden="true">
+              <StarRating value={rating} readonly size="sm" />
+            </span>
+          )}
+          {label}
+        </>
+      )}
+      onPick={({ rating }) => {
+        onDone();
+        showFailure(changeGame({ personalRating: rating }));
       }}
       onBack={onBack}
     />
@@ -279,7 +139,7 @@ function PoolsStep({ current, onBack }: StepProps) {
   return (
     <StepList
       title={t('commandMenu.pools')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.poolsPlaceholder')}
       items={
         memberships &&
@@ -307,7 +167,8 @@ function PoolsStep({ current, onBack }: StepProps) {
 }
 
 function TagsStep({ current, onBack }: StepProps) {
-  const { t } = useTranslation(['shell', 'games']);
+  const { t } = useTranslation('shell');
+  const showFailure = useShowFailure();
   // The list behind the menu may be older than the game's own data.
   const { data: game, isPlaceholderData, isError: gameFailed } = useCurrentGame(current);
   const { data: allTags, isError: tagsFailed } = useAllTags();
@@ -329,18 +190,12 @@ function TagsStep({ current, onBack }: StepProps) {
     else if (tagged) items.set(id, { id, label: name, color: null, checked: true });
   }
 
-  const change = async (name: string, tagged: boolean) => {
-    try {
-      await changeTag({ name, tagged });
-    } catch (err) {
-      toast.error(errorText(err, t('edit.updateFailed', { ns: 'games' })));
-    }
-  };
+  const change = (name: string, tagged: boolean) => showFailure(changeTag({ name, tagged }));
 
   return (
     <StepList
       title={t('commandMenu.game.tagsTitle')}
-      gameTitle={game?.game.title ?? ''}
+      subtitle={game?.game.title ?? ''}
       placeholder={t('commandMenu.game.tagsPlaceholder')}
       items={game && !isPlaceholderData && allTags ? [...items.values()] : undefined}
       failed={(gameFailed && !game) || (tagsFailed && !allTags)}
@@ -352,14 +207,24 @@ function TagsStep({ current, onBack }: StepProps) {
           <span className="truncate">{label}</span>
         </>
       )}
-      onPick={({ label, checked }) => void change(label, !checked)}
-      onCreate={(name) => void change(name, true)}
+      onPick={({ label, checked }) => change(label, !checked)}
+      onCreate={(name) => change(name, true)}
       onBack={onBack}
     />
   );
 }
 
-const steps = { status: StatusStep, pools: PoolsStep, tags: TagsStep };
+const steps: Record<GameStepName, (props: StepProps) => ReactNode> = {
+  status: StatusStep,
+  rating: RatingStep,
+  pools: PoolsStep,
+  tags: TagsStep,
+  addCopy: AddCopyStep,
+  ownership: OwnershipStep,
+  hours: HoursStep,
+  acquired: AcquiredStep,
+  removeCopy: RemoveCopyStep,
+};
 
 /** The step of the Command menu that changes one thing of the current game. */
 export function GameStep({ step, ...props }: StepProps & { step: GameStepName }) {

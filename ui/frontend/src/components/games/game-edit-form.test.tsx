@@ -47,7 +47,7 @@ vi.mock('@/hooks', () => ({
   useAllPlatforms: () => ({ data: state.platforms, isLoading: false }),
   useAllTags: () => ({ data: state.tags, isLoading: false }),
   useCreateTag: () => ({ mutateAsync: hooks.createTag }),
-  useSyncConfig: () => ({ data: null }),
+  useHoursSynced: () => () => false,
 }));
 
 const mockGame: UserGame = {

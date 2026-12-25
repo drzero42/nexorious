@@ -472,18 +472,19 @@ export async function moveToLibrary(
 }
 
 /**
- * Update a platform association on a user game.
+ * Update a platform association on a user game. What `data` leaves out stays
+ * as it is; an empty storefront or acquired date clears it.
  */
 export async function updatePlatformAssociation(
   userGameId: string,
   platformAssociationId: string,
-  data: UserGamePlatformData,
+  data: Partial<UserGamePlatformData>,
 ): Promise<UserGamePlatform> {
   const requestBody = {
     platform: data.platform,
     storefront: data.storefront,
-    is_available: data.isAvailable ?? true,
-    hours_played: data.hoursPlayed ?? 0,
+    is_available: data.isAvailable,
+    hours_played: data.hoursPlayed,
     ownership_status: data.ownershipStatus,
     acquired_date: data.acquiredDate,
   };

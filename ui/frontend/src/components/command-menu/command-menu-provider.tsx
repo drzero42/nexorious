@@ -22,8 +22,10 @@ import { cn } from '@/lib/utils';
 import { CommandMenu } from './command-menu';
 import { OpenCommandMenuContext } from './context';
 import { findCurrentGame, findFetched, listAt, type CurrentGame } from './current-game';
-import { GameStep, type GameStepName } from './game-step';
+import { GameStep } from './game-step';
+import { RemoveCopyDialog } from './remove-copy-dialog';
 import { isCommandMenuShortcut } from './shortcut';
+import type { GameStepAt, GameStepName } from './step-props';
 import { openEditPage, stepEntryId, useToggleLove, type GameDialog } from './use-game-entries';
 
 /**
@@ -43,10 +45,13 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
   // The game that was current when the menu opened: the menu, its steps and
   // the dialogs it opens keep to it, also when it leaves the list behind them.
   const [current, setCurrent] = useState<CurrentGame | null>(null);
-  const [step, setStep] = useState<GameStepName | null>(null);
+  // The steps the user is in, the open one last; none while the menu itself shows.
+  const [steps, setSteps] = useState<GameStepAt[]>([]);
+  const step = steps.at(-1);
   // The step was opened by its own shortcut, not from the menu: Esc closes it.
   const [openedAtStep, setOpenedAtStep] = useState(false);
-  const [lastStep, setLastStep] = useState<GameStepName | null>(null);
+  // The item that opened the step the user came back from.
+  const [cameFrom, setCameFrom] = useState<string | null>(null);
   const [gameDialog, setGameDialog] = useState<GameDialog | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   // Where the focus was when the menu opened, and goes back to when the menu,
@@ -60,9 +65,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
       openedFrom.current = document.activeElement;
       returnFocus.current = true;
       setCurrent(findCurrentGame(location, document.activeElement, queryClient));
-      setStep(firstStep);
+      setSteps(firstStep ? [{ name: firstStep }] : []);
       setOpenedAtStep(firstStep !== null);
-      setLastStep(null);
+      setCameFrom(null);
       setOpen(true);
     },
     [location, queryClient],
@@ -74,9 +79,14 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
     setOpen(false);
   };
   const leaveStep = () => {
-    setLastStep(step);
+    if (!step) return;
+    setCameFrom(step.picked ?? stepEntryId(step.name));
     setOpenedAtStep(false);
-    setStep(null);
+    setSteps(steps.slice(0, -1));
+  };
+  const openStep = (next: GameStepAt) => {
+    setCameFrom(null);
+    setSteps([...steps, next]);
   };
   const focusOpenedFrom = (e: Event) => {
     e.preventDefault();
@@ -153,10 +163,18 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
         >
           {step && current ? (
             <GameStep
-              step={step}
+              key={steps.length}
+              step={step.name}
+              picked={step.picked}
+              initialItem={cameFrom}
+              onNext={(picked) => openStep({ name: step.name, picked })}
               current={current}
               onBack={leaveStep}
               onDone={() => closeMenu(true)}
+              onDialog={(dialog) => {
+                closeMenu(false);
+                setGameDialog(dialog);
+              }}
             />
           ) : (
             <>
@@ -171,9 +189,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
               <CommandMenu
                 findFirst={isMobile}
                 current={current}
-                initialItem={lastStep && stepEntryId(lastStep)}
+                initialItem={cameFrom}
                 onPick={closeMenu}
-                onStep={setStep}
+                onStep={(name) => openStep({ name })}
                 onDialog={setGameDialog}
                 onShortcuts={() => setOverlayOpen(true)}
               />
@@ -188,6 +206,9 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
       />
       {gameDialog?.kind === 'move' && (
         <MoveToLibraryDialog game={gameDialog.game} {...dialogProps} />
+      )}
+      {gameDialog?.kind === 'removeCopy' && (
+        <RemoveCopyDialog game={gameDialog.game} copy={gameDialog.copy} {...dialogProps} />
       )}
       {current && gameDialog?.kind === 'remove' && (
         <RemoveGameDialog

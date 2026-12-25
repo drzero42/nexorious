@@ -3,6 +3,7 @@ import {
   MutationObserver,
   useIsMutating,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -247,6 +248,54 @@ export function useToggleLoved(): (game: UserGame) => Promise<UserGame> {
 /** Whether changes made to a game from the Command menu or by shortcut are still being saved. */
 export function useIsChangingUserGame(id: string): boolean {
   return useIsMutating({ mutationKey: changeUserGameKey(id) }) > 0;
+}
+
+/** A change to a game's Copies: one added, one removed, or some of what one has. */
+export type CopyChange =
+  | { add: gamesApi.UserGamePlatformData }
+  | { remove: string }
+  | { copyId: string; set: Partial<gamesApi.UserGamePlatformData> };
+
+/**
+ * Changes a game's Copies from the Command menu, in turn with its other
+ * changes to the game. A change lasts until the game is fetched anew: the
+ * server may change its play status with the hours, and the Edit form must not
+ * start from the old one. `adding` holds the Copies not saved yet.
+ */
+export function useChangeUserGameCopies(userGameId: string) {
+  const queryClient = useQueryClient();
+  const changeKey = changeUserGameKey(userGameId);
+  const mutationKey = [...changeKey, 'copy'];
+  const refetchGame = () =>
+    queryClient.invalidateQueries({
+      queryKey: gameKeys.detail(userGameId),
+      refetchType: 'all',
+    });
+
+  const { mutateAsync: changeCopies } = useMutation<unknown, Error, CopyChange>({
+    mutationKey,
+    scope: { id: changeKey.join(':') },
+    mutationFn: (change) => {
+      if ('add' in change) return gamesApi.addPlatformToUserGame(userGameId, change.add);
+      if ('remove' in change) {
+        return gamesApi.removePlatformFromUserGame(userGameId, change.remove);
+      }
+      return gamesApi.updatePlatformAssociation(userGameId, change.copyId, change.set);
+    },
+    onSuccess: () => {
+      markLibraryChanged(queryClient);
+      return refetchGame();
+    },
+    onError: () => {
+      void refetchGame();
+    },
+  });
+  const adding = useMutationState({
+    filters: { mutationKey, status: 'pending' },
+    select: (mutation) => mutation.state.variables as CopyChange,
+  }).flatMap((change) => ('add' in change ? [change.add] : []));
+
+  return { changeCopies, adding };
 }
 
 export function useDeleteUserGame() {
