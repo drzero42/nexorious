@@ -79,7 +79,7 @@ Single keys take you around the app without opening the Command menu. Press **?*
 | **E** | Edit the game |
 | **/** | Go to the search box on the Library, Tags, Add Game and User Management pages |
 | **?** | Show every shortcut |
-| **Ctrl Enter** (**⌘ Enter** on a Mac) | Save on a game's edit page, also from the notes; **Shift Enter** starts a new line within a paragraph there |
+| **Ctrl Enter** (**⌘ Enter** on a Mac) | Save a game's edit page, also from the notes, or submit the form you're in. In the notes, **Shift Enter** starts a new line within a paragraph |
 
 **S**, **P**, **T**, **L** and **E** act on the same game as [the Command menu](#acting-on-a-game): the one whose page is open, or the one with the keyboard focus in a list.
 

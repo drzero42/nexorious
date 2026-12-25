@@ -610,6 +610,49 @@ describe('saving on the Edit page', () => {
   });
 });
 
+describe('submitting a dialog', () => {
+  const created = (state: { writes: string[] }, write: string) =>
+    waitFor(() => expect(state.writes).toEqual([write]));
+
+  it('creates a pool with Enter in its name', async () => {
+    const { state } = await open('/pools');
+    await user.click(await screen.findByRole('button', { name: 'Create Pool' }));
+    // Nothing to create yet.
+    await user.type(await screen.findByLabelText('Name *'), '{Enter}');
+    expect(state.writes).toEqual([]);
+    await user.keyboard('Holidays{Enter}');
+    await created(state, 'POST /api/pools');
+    await noDialog();
+    expect(state.pools.at(-1)?.name).toBe('Holidays');
+  });
+
+  it('creates a pool with Ctrl Enter from any control in it', async () => {
+    const { state } = await open('/pools');
+    await user.click(await screen.findByRole('button', { name: 'Create Pool' }));
+    await user.type(await screen.findByLabelText('Name *'), 'Holidays');
+    screen.getByRole('button', { name: 'Cancel' }).focus();
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await created(state, 'POST /api/pools');
+    expect(state.pools.at(-1)?.name).toBe('Holidays');
+  });
+
+  it('creates a tag with Enter in its name', async () => {
+    const { state } = await open('/tags');
+    await user.click((await screen.findAllByRole('button', { name: 'Create Tag' }))[0]);
+    await user.type(await screen.findByLabelText('Name *'), 'Cozy{Enter}');
+    await created(state, 'POST /api/tags');
+  });
+
+  it("creates a pool with Enter from a game's page, once", async () => {
+    const { state } = await open('/games/g1');
+    await user.click(await screen.findByRole('button', { name: 'Add to pool' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), 'Holidays{Enter}{Enter}');
+    await waitFor(() => expect(state.members.p3).toEqual(['g1']));
+    expect(state.writes).toEqual(['POST /api/pools', 'POST /api/pools/p3/games']);
+  });
+});
+
 describe('the setting', () => {
   it('turns the shortcuts off and on, on the profile page', async () => {
     const { state } = await open('/profile');
