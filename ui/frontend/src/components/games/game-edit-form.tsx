@@ -25,6 +25,7 @@ import {
 } from '@/hooks';
 import { SyncStorefront, SyncFrequency } from '@/types/sync';
 import { formatHoursPlayed, toDateInputValue } from '@/lib/game-utils';
+import { storedIgdbPlatformIds } from '@/lib/igdb-platforms';
 import { planPlatformChanges, type PlatformDetailState } from './platform-reconcile';
 import { PlatformDetailFields } from './platform-detail-fields';
 import { PlayStatusSelectItems } from '@/components/status-select-items';
@@ -106,6 +107,11 @@ export function GameEditForm({ game }: GameEditFormProps) {
     removePlatform.isPending ||
     updatePlatformAssoc.isPending ||
     replaceTags.isPending;
+
+  const igdbPlatformIds = useMemo(
+    () => storedIgdbPlatformIds(game.game.igdb_platform_ids),
+    [game.game.igdb_platform_ids],
+  );
 
   // Selections that have a platform chosen (blank rows from "Add platform" are
   // ignored until the user picks a platform).
@@ -344,6 +350,7 @@ export function GameEditForm({ game }: GameEditFormProps) {
               <PlatformSelector
                 selectedPlatforms={selectedPlatforms}
                 availablePlatforms={platforms}
+                igdbPlatformIds={igdbPlatformIds}
                 onChange={setSelectedPlatforms}
               />
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@/test/test-utils';
+import { render, screen, waitFor, within } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import { GameEditForm } from './game-edit-form';
 import { PlayStatus, OwnershipStatus } from '@/types';
@@ -265,6 +265,69 @@ describe('GameEditForm', () => {
     );
     // The existing Steam row is untouched.
     expect(hooks.removePlatform).not.toHaveBeenCalled();
+  });
+
+  describe("a Copy's platform list", () => {
+    const PLATFORMS = [
+      { name: 'android', display_name: 'Android', igdb_platform_id: 34, storefronts: [] },
+      { name: 'pc', display_name: 'PC', igdb_platform_id: 6, storefronts: [] },
+      { name: 'playstation-4', display_name: 'PlayStation 4', igdb_platform_id: 48 },
+      { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_id: 167 },
+      { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_id: 169 },
+    ];
+    const LISTED = 'Available on these platforms';
+    const OTHERS = 'Other platforms';
+
+    /** Opens the list of the game's one Copy. */
+    async function openList(igdb_platform_ids?: string) {
+      const user = userEvent.setup();
+      state.platforms = PLATFORMS;
+      render(
+        <GameEditForm game={{ ...mockGame, game: { ...mockGame.game, igdb_platform_ids } }} />,
+      );
+      await user.click(screen.getByRole('combobox', { name: 'Change platform: PC' }));
+      return user;
+    }
+    // Without a logo, a platform's first letter is shown before its name.
+    const options = (list: HTMLElement) =>
+      within(list)
+        .getAllByRole('option')
+        .map((o) => o.querySelector(':scope > span:last-child')!.textContent);
+    const group = (name: string) => screen.getByRole('group', { name });
+
+    it('shows the platforms IGDB lists first, and then the others', async () => {
+      await openList('[169,167]');
+      expect(options(group(LISTED))).toEqual(['PlayStation 5', 'Xbox Series X/S']);
+      expect(options(group(OTHERS))).toEqual(['Android', 'PC', 'PlayStation 4']);
+      expect(options(screen.getByRole('listbox'))[0]).toBe('PlayStation 5');
+    });
+
+    it('searches all platforms, in the same order', async () => {
+      const user = await openList('[169,167]');
+      await user.type(screen.getByPlaceholderText('Search platforms...'), 'playstation');
+      expect(options(screen.getByRole('listbox'))).toEqual(['PlayStation 5', 'PlayStation 4']);
+    });
+
+    it.each([
+      ['xbox', LISTED, OTHERS],
+      ['android', OTHERS, LISTED],
+    ])('shows no empty heading when %s matches one group', async (query, shown, hidden) => {
+      const user = await openList('[169,167]');
+      await user.type(screen.getByPlaceholderText('Search platforms...'), query);
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    });
+
+    it.each([undefined, '[9999]', '167,169'])(
+      'is the full list, without headings, for stored platforms %s',
+      async (stored) => {
+        await openList(stored);
+        expect(options(screen.getByRole('listbox'))).toEqual(PLATFORMS.map((p) => p.display_name));
+        for (const heading of [LISTED, OTHERS, 'Platforms']) {
+          expect(screen.queryByText(heading)).not.toBeInTheDocument();
+        }
+      },
+    );
   });
 
   it('saves the selected tags as names via replace-set on save (#1054)', async () => {

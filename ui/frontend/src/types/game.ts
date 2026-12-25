@@ -66,6 +66,8 @@ export interface Game {
   howlongtobeat_extra?: number;
   howlongtobeat_completionist?: number;
   igdb_slug?: string;
+  /** The IDs of the platforms IGDB lists: read with storedIgdbPlatformIds. */
+  igdb_platform_ids?: string | null;
   igdb_platform_names?: string;
   game_modes?: string;
   themes?: string;

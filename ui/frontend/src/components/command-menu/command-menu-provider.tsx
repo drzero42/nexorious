@@ -148,13 +148,13 @@ export function CommandMenuProvider({ children }: { children: ReactNode }) {
           )}
         </DialogContent>
       </Dialog>
-      {current && gameDialog?.kind === 'move' && (
-        <MoveToLibraryDialog userGameId={current.id} {...dialogProps} />
+      {gameDialog?.kind === 'move' && (
+        <MoveToLibraryDialog game={gameDialog.game} {...dialogProps} />
       )}
       {current && gameDialog?.kind === 'remove' && (
         <RemoveGameDialog
           userGameId={current.id}
-          title={gameDialog.title}
+          title={gameDialog.game.game.title}
           onRemoved={() => {
             // On its own page, as that page's Remove; in a list, the user stays.
             if (!current.list) navigateToGameReturn(navigate, current.id);

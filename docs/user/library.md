@@ -30,7 +30,7 @@ Press **Edit** to change your own details:
 - **Play status** — where you are with the game (see below).
 - **Rating** — your personal score, one to five stars.
 - **Loved** — mark a game as a favourite.
-- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
+- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. When you choose a platform, the ones IGDB lists for the game come first. Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
 - **Tags** — attach your own labels, creating new ones inline as you go.
 - **Notes** — free-form notes, with basic formatting.
 
@@ -123,7 +123,7 @@ The same works from the command line with [`nexctl doctor`](nexctl.md#the-everyd
 
 The **Wishlist** holds games you want but don't own. Add a game to it the same way you add to your library — just choose "wishlist" as the destination on the add screen.
 
-A wishlisted game's page shows price-and-deal links (for PC and for console) based on the deal region set in your profile, so you can check current prices at a glance. When you do buy it, open the game and use **Move to library**, pick the platform(s) you got it on, and it moves across. Games also leave your wishlist automatically if they turn up in a storefront sync — once you own it, it's no longer something to want.
+A wishlisted game's page shows price-and-deal links (for PC and for console) based on the deal region set in your profile, so you can check current prices at a glance. When you do buy it, open the game and use **Move to library**. Tick the platform(s) you got it on: the ones IGDB lists for the game come first, with the rest under **Other platforms**, and a game IGDB lists no platforms for shows them all. As when adding a game, you can note the storefront of each copy, and under **Ownership & playtime** how you own it, when you got it and your hours played. Confirm, and the game moves across. Games also leave your wishlist automatically if they turn up in a storefront sync — once you own it, it's no longer something to want.
 
 ## Tags
 

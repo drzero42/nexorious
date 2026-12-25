@@ -55,7 +55,7 @@ On a game's page, the menu starts with actions on that game. In the library, on 
 - **Set play status…** — pick a [status](library.md#tracking-your-progress), and the menu closes. A status that finishes the game [takes it out of its pools](planning.md#when-you-finish-a-game).
 - **Love** or **Unlove**.
 - **Pools…** and **Tags…** — a checklist of your pools or tags. Check one to add it, uncheck it to remove it; each change is saved at once, and the list stays open for more. Type a name that doesn't exist yet to create it.
-- **Move to library**, for a game on your wishlist — asks which platforms you got it on.
+- **Move to library**, for a game on your wishlist — asks [which platforms you got it on](library.md#wishlist).
 - **Edit** — opens the game's edit page.
 - **Remove** — asks first, then removes the game from your collection.
 

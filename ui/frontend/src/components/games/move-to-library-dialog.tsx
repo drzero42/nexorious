@@ -1,11 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '@/api/error-text';
-import type { UserGamePlatformData } from '@/api/games';
-import {
-  PlatformDetailFields,
-  type PlatformDetail,
-} from '@/components/games/platform-detail-fields';
+import { CopyDetailsSection, PlatformCheckboxes } from '@/components/games/copy-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,12 +11,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { PlatformSelector, type PlatformSelection } from '@/components/ui/platform-selector';
+import type { PlatformSelection } from '@/components/ui/platform-selector';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAllPlatforms, useMoveToLibrary } from '@/hooks';
-import { OwnershipStatus } from '@/types';
+import { storedIgdbPlatformIds } from '@/lib/igdb-platforms';
+import { copiesToSave, type CopyDetails } from '@/lib/new-copies';
+import type { UserGame } from '@/types';
 
 interface MoveToLibraryDialogProps {
-  userGameId: string;
+  game: UserGame;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where the focus goes when the dialog closes. */
@@ -29,42 +28,33 @@ interface MoveToLibraryDialogProps {
 
 /** Asks for the copies of a Wishlist game and moves it to the library. */
 export function MoveToLibraryDialog({
-  userGameId,
+  game,
   open,
   onOpenChange,
   onCloseAutoFocus,
 }: MoveToLibraryDialogProps) {
   const { t } = useTranslation('games');
-  const { data: allPlatforms = [] } = useAllPlatforms();
+  const { data: platforms = [], isLoading } = useAllPlatforms();
   const moveToLibrary = useMoveToLibrary();
+  const igdbPlatformIds = useMemo(
+    () => storedIgdbPlatformIds(game.game.igdb_platform_ids),
+    [game.game.igdb_platform_ids],
+  );
 
   const [selections, setSelections] = useState<PlatformSelection[]>([]);
-  const [detail, setDetail] = useState<PlatformDetail>({
-    ownershipStatus: OwnershipStatus.OWNED,
-    acquiredDate: '',
-    hoursPlayed: 0,
-  });
+  const [details, setDetails] = useState<CopyDetails>({});
   const [failure, setFailure] = useState<unknown>(null);
 
-  const canConfirm =
-    selections.length > 0 && selections.every((s) => s.platform !== '') && !moveToLibrary.isPending;
+  const canConfirm = selections.length > 0 && !moveToLibrary.isPending;
 
   const handleConfirm = async () => {
     if (!canConfirm) return;
     setFailure(null);
-
-    // Build platforms array — one PlatformDetailFields drives shared ownership/hours/acquired
-    // for all selected rows; each row contributes its own platform + storefront.
-    const platforms: UserGamePlatformData[] = selections.map((s) => ({
-      platform: s.platform,
-      storefront: s.storefront,
-      ownershipStatus: detail.ownershipStatus,
-      hoursPlayed: detail.hoursPlayed > 0 ? detail.hoursPlayed : undefined,
-      acquiredDate: detail.acquiredDate !== '' ? detail.acquiredDate : undefined,
-    }));
-
     try {
-      await moveToLibrary.mutateAsync({ userGameId, platforms });
+      await moveToLibrary.mutateAsync({
+        userGameId: game.id,
+        platforms: copiesToSave(selections, details),
+      });
       onOpenChange(false);
     } catch (err) {
       setFailure(err);
@@ -76,52 +66,45 @@ export function MoveToLibraryDialog({
     if (!moveToLibrary.isPending) onOpenChange(isOpen);
   };
 
-  const firstSelection = selections[0];
-  const firstPlatform = firstSelection
-    ? allPlatforms.find((p) => p.name === firstSelection.platform)
-    : undefined;
-  const detailLabel =
-    selections.length > 1
-      ? t('detail.move.detailLabelMany', { count: selections.length })
-      : firstSelection?.platform !== ''
-        ? (firstPlatform?.display_name ?? firstSelection?.platform ?? t('detail.move.platform'))
-        : t('detail.move.platform');
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
+      {/* Only the platforms scroll: the buttons stay in view below them. */}
+      <DialogContent
+        className="flex flex-col overflow-hidden sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>{t('detail.move.title')}</DialogTitle>
           <DialogDescription>{t('detail.move.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <div>
-            <p className="text-sm font-medium mb-2">{t('detail.move.platform')}</p>
-            <PlatformSelector
+        <div className="-mx-6 min-h-0 space-y-6 overflow-y-auto px-6 py-2">
+          {isLoading ? (
+            <Skeleton className="h-14 w-full" />
+          ) : (
+            <PlatformCheckboxes
+              platforms={platforms}
+              igdbPlatformIds={igdbPlatformIds}
               selectedPlatforms={selections}
-              availablePlatforms={allPlatforms}
               onChange={setSelections}
               disabled={moveToLibrary.isPending}
-              placeholder={t('detail.move.platformPlaceholder')}
             />
-          </div>
+          )}
 
-          {selections.length > 0 && selections[0].platform !== '' && (
-            <PlatformDetailFields
-              label={detailLabel}
-              value={detail}
-              onChange={setDetail}
+          {selections.length > 0 && (
+            <CopyDetailsSection
+              platforms={platforms}
+              selectedPlatforms={selections}
+              details={details}
+              onChange={setDetails}
               disabled={moveToLibrary.isPending}
             />
           )}
-
-          {failure != null && (
-            <p className="text-sm text-destructive">
-              {errorText(failure, t('detail.move.failed'))}
-            </p>
-          )}
         </div>
+
+        {failure != null && (
+          <p className="text-sm text-destructive">{errorText(failure, t('detail.move.failed'))}</p>
+        )}
 
         <DialogFooter>
           <Button

@@ -298,15 +298,10 @@
     "pageTitle": "Detalles del juego | Nexorious",
     "move": {
       "failed": "No se pudo mover el juego a la biblioteca.",
-      "platform": "Plataforma",
       "title": "Mover a la biblioteca",
       "description": "Elige al menos una plataforma para añadir este juego a tu biblioteca.",
-      "platformPlaceholder": "Seleccionar plataforma...",
       "moving": "Moviendo…",
-      "confirm": "Mover a la biblioteca",
-      "detailLabelMany_one": "Propiedad y tiempo de juego (se aplica a la {{count}} seleccionada)",
-      "detailLabelMany_many": "Propiedad y tiempo de juego (se aplica a las {{count}} seleccionadas)",
-      "detailLabelMany_other": "Propiedad y tiempo de juego (se aplica a las {{count}} seleccionadas)"
+      "confirm": "Mover a la biblioteca"
     },
     "addToPool": "Añadir al grupo",
     "removeTitle": "¿Quitar de la colección?",
@@ -348,8 +343,6 @@
     "completionist": "100 %:",
     "selectPlatforms": "Selecciona tus plataformas",
     "selectPlatformsHint": "Elige en qué plataformas tienes este juego (opcional)",
-    "noPlatforms": "No hay plataformas disponibles",
-    "availableOn": "Disponible en estas plataformas",
     "detailsTitle": "Propiedad y tiempo de juego (opcional)",
     "detailsHint": "Indica la propiedad, la fecha de adquisición y las horas por plataforma. También puedes hacerlo más tarde desde la página de edición del juego.",
     "loadFailedTitle": "No se pudo cargar el juego",
