@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.2.0...browser-helper-v0.3.0) (2026-12-25)
+
+### Summary
+
+This release teaches the helper about Steam. It is a slightly different case from the other stores: you still connect Steam to Nexorious with a Web API key, but that key can't show which DLC you own. For that, Nexorious 0.118.0 can use a second, optional sign-in to the Steam store, and getting it by hand means digging a cookie out of the browser's developer tools. The helper now does that part for you.
+
+Whether you want it is worth a moment's thought, because this sign-in gives close to full access to your Steam account. The helper hands it only to your own Nexorious, only when you allow it, and keeps no copy. If you don't need your Steam DLC in Nexorious, you can leave it out, and nothing changes for the stores you already use.
+
+* **To use it,** connect Steam in Nexorious first, then choose **Get sign-in from this browser** under **DLC (optional)**.
+* **Sign in to Steam with Remember me ticked.** Without it, there is nothing for the helper to hand over. If you are already signed in without it, sign out of Steam first.
+* **The first time,** your browser asks you to give the helper access to `login.steampowered.com`.
+
+
+### Features
+
+* hand over the Steam store sign-in with the Browser helper ([#2145](https://github.com/drzero42/nexorious/issues/2145)) ([9ee4a7f](https://github.com/drzero42/nexorious/commit/9ee4a7f23189e82a6a9e79011aa29abb3d1445d5))
+
 ## [0.2.0](https://github.com/drzero42/nexorious/compare/browser-helper-v0.1.0...browser-helper-v0.2.0) (2026-12-19)
 
 ### Summary
