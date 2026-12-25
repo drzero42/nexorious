@@ -251,8 +251,12 @@ _Avoid_: completion (Completed is a play status), progress (a play status synony
 How the user has a Copy: owned, borrowed, rented, through a subscription, or no longer owned.
 
 **Acquire**:
-Recording that the user got a Game, by adding one or more Copies, whether by hand, through a sync or through an import. An Acquired Game leaves the Wishlist and joins the Library.
-_Avoid_: move to library, promote (a Candidate entering a Queue), buy
+Recording that the user got a Game, by adding one or more Copies, whether by hand, through a sync or through an import. An Acquired Game is in the Library, and leaves the Wishlist if it was there.
+_Avoid_: promote (a Candidate entering a Queue), buy
+
+**Move to library**:
+The user's action of Acquiring a Game on their Wishlist by hand, choosing its Copies. `nexctl` and MCP call it `acquire`.
+_Avoid_: add to library (for a Game not yet in the Collection), mark as owned
 
 **Remove**:
 Taking a Game out of the Collection, with its Copies. The IGDB game is untouched.

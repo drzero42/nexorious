@@ -14,7 +14,7 @@ func newGameAcquireCmd() *cobra.Command {
 	var platform, storefront, ownership string
 	cmd := &cobra.Command{
 		Use:   "acquire <ref>",
-		Short: "Acquire a wishlisted game: move it into the library with a copy",
+		Short: "Move a wishlisted game to the library, with a copy on the given platform",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
