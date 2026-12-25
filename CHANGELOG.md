@@ -2,6 +2,24 @@
 
 ## 0.118.0 (2026-12-25)
 
+### Summary
+
+Nexorious is only useful if you can trust it to know what you own, and until now a sync only got you part of the way. It brought in your games but not the expansions you had bought for them, it treated PS Plus games as if they were yours to keep, and one title it couldn't recognise was enough to stop a store from syncing until you stepped in. This release sets out to close that gap, so that your library matches what is really on your accounts and stays that way without you looking after it.
+
+Much of the work went into understanding the stores better. Nexorious used to guess which game a store meant from its title. Now it goes by the store's own ID wherever it can, so it is right more often and leaves less for you to sort out. When it still can't place a game, it sets that game aside for you and carries on. And because more stores now also report how far you have got, the library is a better place to decide what to play next, whether that is the game you are a couple of trophies from finishing or the one you started and forgot.
+
+* **DLC** you own on Steam, PlayStation, Epic, GOG and the Microsoft Store is brought in and shown on its game's page. Only what IGDB lists as DLC of the game is included.
+* **Steam DLC** needs an optional [store sign-in](https://nexorious.org/user/sync/#what-a-steam-connection-stores). It gives close to full access to your Steam account, so read about it first.
+* **Unmatched** replaces Pending Review for syncs, as one list per store.
+* **Library health** shows where a store disagrees with a match you already have. Nothing is rematched unless you choose to.
+* **Progress:** PlayStation trophies, Xbox achievements and Nintendo hours played are synced, and you can filter and sort by achievement progress.
+
+### Upgrading
+
+* **Don't roll back past this release.** Older versions can't sync on the upgraded database. If you have to go back, [restore the pre-migration backup](https://nexorious.org/admin/upgrading/#going-back-to-the-previous-release) that Nexorious takes before it migrates.
+* **Your first syncs may report a lot of changes.** PS Plus games go from owned to subscription, or to no longer owned if you have lost access to them. Apps from Epic, and Microsoft Store add-on bundles that were synced as games, are listed as removed once; the DLC in those bundles comes in instead.
+* **If you use the API:** a game's `sync_status` is now `unmatched` where it used to be `needs_review`.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
