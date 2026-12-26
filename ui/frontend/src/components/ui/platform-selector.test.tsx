@@ -243,7 +243,7 @@ describe('PlatformSelector', () => {
     expect(screen.getByRole('combobox', { name: 'Change platform: PC' })).toBeInTheDocument();
   });
 
-  it('offers no platform that is off, and links to the choice even when nothing is found', async () => {
+  it('offers no platform that is off, and leads to the choice even when nothing is found', async () => {
     const user = userEvent.setup();
     render(
       <PlatformSelector
@@ -258,7 +258,7 @@ describe('PlatformSelector', () => {
     await user.type(screen.getByPlaceholderText('Search platforms...'), 'xbox');
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Choose which platforms you see' }),
+      screen.getByRole('button', { name: 'Choose which platforms you see' }),
     ).toBeInTheDocument();
   });
 

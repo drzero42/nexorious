@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clock, Gamepad2, Monitor } from 'lucide-react';
-import { ChoosePlatformsLink } from '@/components/choose-platforms-link';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
 import { PlatformDetailFields } from '@/components/games/platform-detail-fields';
 import { PlatformSelectorCompact, type PlatformSelection } from '@/components/ui/platform-selector';
 import { splitByIgdb } from '@/lib/igdb-platforms';
@@ -61,7 +61,7 @@ export function PlatformCheckboxes({
     return (
       <div className="space-y-3">
         <PlatformSelectorCompact availablePlatforms={others} {...shared} />
-        <ChoosePlatformsLink />
+        <ChoosePlatformsButton />
       </div>
     );
 
@@ -90,7 +90,7 @@ export function PlatformCheckboxes({
           {showOthers && <PlatformSelectorCompact availablePlatforms={others} {...shared} />}
         </div>
       )}
-      <ChoosePlatformsLink />
+      <ChoosePlatformsButton />
     </div>
   );
 }

@@ -250,7 +250,7 @@ describe('adding a platform', () => {
     expect(optionNames()).toEqual(['PlayStation 5', 'Android']);
   });
 
-  it('leaves out a platform that is off, and ends with the link to the choice', async () => {
+  it('leaves out a platform that is off, and comes back from the choice to the same step', async () => {
     serve([userGame('g1', 'Hades')]);
     server.use(
       http.get(`${API}/platforms`, () =>
@@ -267,10 +267,15 @@ describe('adding a platform', () => {
     await user.click(await option('Add platform…'));
     await option('Android');
     expect(optionNames()).toEqual(['Android']);
-    expect(screen.getByRole('link', { name: 'Choose which platforms you see' })).toHaveAttribute(
-      'href',
-      '/profile#platforms',
+    const choose = screen.getByRole('button', { name: 'Choose which platforms you see' });
+    await user.click(choose);
+    await screen.findByRole('dialog', { name: 'Platforms' });
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Platforms' })).not.toBeInTheDocument(),
     );
+    expect(choose).toHaveFocus();
+    expect(optionNames()).toEqual(['Android']);
   });
 
   it('leaves out what the Game has already, also while that is being saved', async () => {

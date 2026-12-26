@@ -195,7 +195,7 @@ export function StepList<T extends StepItem>({
           )}
         </CommandList>
       </Command>
-      {/* Outside Command, which would take a link's Enter. */}
+      {/* Outside Command, which would take a button's Enter. */}
       {footer && <div className="border-t px-3 py-2">{footer}</div>}
     </>
   );

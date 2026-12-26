@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Monitor, Plus, X } from 'lucide-react';
-import { ChoosePlatformsLink } from '@/components/choose-platforms-link';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
 import { splitByIgdb } from '@/lib/igdb-platforms';
 import { offeredPlatforms } from '@/lib/offered-platforms';
 import { cn } from '@/lib/utils';
@@ -320,9 +320,9 @@ function PlatformRowEditor({
               ))}
             </CommandList>
           </Command>
-          {/* Outside Command, which would take the link's Enter. */}
+          {/* Outside Command, which would take the button's Enter. */}
           <div className="border-t px-3 py-2">
-            <ChoosePlatformsLink />
+            <ChoosePlatformsButton />
           </div>
         </PopoverContent>
       </Popover>
@@ -393,7 +393,7 @@ export function PlatformSelector({
     onChange(selectedPlatforms.filter((s) => s.key !== key));
   };
 
-  // Of all platforms, so that a row's list, which links to the Platforms card,
+  // Of all platforms, so that a row's list, which leads to the platform choices,
   // can still be opened when the ones offered are used up.
   const allExhausted =
     availablePlatforms.length > 0 &&

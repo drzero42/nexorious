@@ -141,7 +141,7 @@ A platform you have games on is ticked and can't be turned off. If you turned a 
 
 Turning a platform off only shortens the lists. It changes nothing about your games, and syncs, imports, your stats, [`nexctl`](nexctl.md) and [AI agents](ai-chats.md) still work with every platform.
 
-Every list for choosing a platform ends with **Choose which platforms you see**, which opens this section in a new tab. When you come back, the list is up to date and what you had filled in is still there.
+Every list for choosing a platform ends with **Choose which platforms you see**, which opens the same choices on top of what you're doing. When you close them, the list is up to date and what you had filled in is still there.
 
 ### Two-factor sign-in
 

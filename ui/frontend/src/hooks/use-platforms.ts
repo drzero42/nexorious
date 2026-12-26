@@ -21,9 +21,10 @@ export const storefrontKeys = {
  * All platforms, those that are off for the user too: names and icons are
  * looked up here. A picker or a filter offers `offeredPlatforms` of them.
  *
- * The platforms rarely change, so they never go stale by themselves. The user
- * can turn them on and off in another tab, so coming back to this one refetches
- * them; a change to the library does too (stale-views.ts).
+ * The platforms rarely change, so they never go stale by themselves. Which are
+ * on can change outside this tab (on another device, or by a copy nexctl adds),
+ * so coming back to it refetches them; a change to the library does too
+ * (stale-views.ts).
  */
 export function useAllPlatforms() {
   return useQuery<Platform[], Error>({

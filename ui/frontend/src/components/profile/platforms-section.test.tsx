@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { useRouterState } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@/test/test-utils';
 import { server } from '@/test/mocks/server';
 import type { Platform } from '@/types/platform';
@@ -130,14 +129,5 @@ describe('PlatformsSection', () => {
 
     await user.click(box);
     await waitFor(() => expect(box).toBeChecked());
-  });
-
-  it('scrolls to itself once loaded when the page was opened at it', async () => {
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
-    vi.mocked(useRouterState).mockImplementation(((opts: { select: (s: unknown) => unknown }) =>
-      opts.select({ location: { hash: 'platforms' } })) as never);
-    render(<PlatformsSection />);
-    await groupBox('Nintendo');
-    expect((scroll.mock.contexts[0] as Element).id).toBe('platforms');
   });
 });

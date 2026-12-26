@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChoosePlatformsLink } from '@/components/choose-platforms-link';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
 import { PlatformIcon, StorefrontIcon } from '@/components/ui/platform-icon';
 import {
   availableStorefronts,
@@ -121,7 +121,7 @@ export function AddCopyStep({ current, picked, onNext, initialItem, onBack, onDo
         if (platform.storefronts?.length) onNext(platform.name);
         else add(platform.name);
       }}
-      footer={<ChoosePlatformsLink />}
+      footer={<ChoosePlatformsButton />}
     />
   );
 }

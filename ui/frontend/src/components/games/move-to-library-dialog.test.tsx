@@ -79,41 +79,60 @@ describe('MoveToLibraryDialog', () => {
     expect(screen.queryByText('Available on these platforms')).not.toBeInTheDocument();
   });
 
-  it('leaves out a platform that is off, also when IGDB lists it, and links to the choice', async () => {
+  it('leaves out a platform that is off, also when IGDB lists it, and leads to the choice', async () => {
     open('[169,167]');
     serveWithout('xbox-series');
 
     expect(await checkbox('PlayStation 5')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Xbox Series X/S' })).not.toBeInTheDocument();
-    const link = screen.getByRole('link', { name: 'Choose which platforms you see' });
-    expect(link).toHaveAttribute('href', '/profile#platforms');
-    expect(link).toHaveAttribute('target', '_blank');
+    expect(
+      screen.getByRole('button', { name: 'Choose which platforms you see' }),
+    ).toBeInTheDocument();
   });
 
-  it('links to the choice when every platform is off', async () => {
+  it('leads to the choice when every platform is off', async () => {
     open('[167]');
     serveWithout('android', 'playstation-5', 'xbox-series');
 
     expect(await screen.findByText('No platforms available')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Choose which platforms you see' }),
+      screen.getByRole('button', { name: 'Choose which platforms you see' }),
     ).toBeInTheDocument();
   });
 
-  it('picks up what was turned on and off in another tab, and keeps what is filled in', async () => {
+  it('offers a platform turned on from here, and keeps what is filled in', async () => {
     const user = userEvent.setup();
-    open(null);
-    serveWithout('android');
+    const { onOpenChange } = open(null);
+    let platforms = PLATFORMS.map((p) => ({
+      ...p,
+      group: p.name === 'android' ? 'pc_mobile' : 'playstation',
+      enabled: p.name !== 'android',
+      locked: false,
+    }));
+    server.use(
+      http.get(`${API}/platforms`, () => HttpResponse.json({ platforms })),
+      http.patch(`${API}/platforms/choices`, async ({ request }) => {
+        const body = (await request.json()) as { platforms: Record<string, boolean> };
+        platforms = platforms.map((p) => ({ ...p, enabled: body.platforms[p.name] ?? p.enabled }));
+        return HttpResponse.json({ platforms });
+      }),
+    );
     await user.click(await checkbox('PlayStation 5'));
     await user.click(screen.getByRole('button', { name: /Ownership & playtime/ }));
     fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '12' } });
 
-    serveWithout('playstation-5');
-    window.dispatchEvent(new Event('visibilitychange'));
+    await user.click(screen.getByRole('button', { name: 'Choose which platforms you see' }));
+    const choices = await screen.findByRole('dialog', { name: 'Platforms' });
+    await user.click(within(choices).getByRole('checkbox', { name: 'All of PC & mobile' }));
+    // Turned off while it is ticked in the form, which keeps it.
+    await user.click(within(choices).getByRole('checkbox', { name: 'All of PlayStation' }));
+    await user.click(within(choices).getAllByRole('button', { name: 'Close' })[0]);
 
     expect(await checkbox('Android')).not.toBeChecked();
     expect(await checkbox('PlayStation 5')).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Xbox Series X/S' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Hours')).toHaveValue(12);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('moves two Copies, each with its own ownership status, date and hours', async () => {
