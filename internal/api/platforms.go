@@ -76,8 +76,8 @@ type platformResponse struct {
 	Name              string               `json:"name"`
 	DisplayName       string               `json:"display_name"`
 	Icon              *string              `json:"icon"`
-	IgdbPlatformID    *int32               `json:"igdb_platform_id"`  // the main one
-	IgdbPlatformIDs   []int32              `json:"igdb_platform_ids"` // every one it covers, ascending
+	IgdbPlatformID    *int32               `json:"igdb_platform_id"`            // the main one
+	IgdbPlatformIDs   []int32              `json:"igdb_platform_ids,omitempty"` // every one it covers, ascending; only from the platforms endpoints
 	DefaultStorefront *string              `json:"default_storefront"`
 	Storefronts       []storefrontResponse `json:"storefronts,omitempty"`
 	IconURL           *string              `json:"icon_url"`
@@ -111,12 +111,11 @@ func toPlatformResponse(p models.Platform) platformResponse {
 		DisplayName:       p.DisplayName,
 		Icon:              p.Icon,
 		IgdbPlatformID:    p.IgdbPlatformID,
-		IgdbPlatformIDs:   make([]int32, len(p.IgdbIDs)),
 		DefaultStorefront: p.DefaultStorefront,
 		IconURL:           iconURL("platforms", p.Name, p.Icon),
 	}
-	for i, id := range p.IgdbIDs {
-		resp.IgdbPlatformIDs[i] = id.IgdbPlatformID
+	for _, id := range p.IgdbIDs {
+		resp.IgdbPlatformIDs = append(resp.IgdbPlatformIDs, id.IgdbPlatformID)
 	}
 	for _, sf := range p.Storefronts {
 		resp.Storefronts = append(resp.Storefronts, toStorefrontResponse(sf))

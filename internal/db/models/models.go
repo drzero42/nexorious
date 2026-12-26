@@ -118,7 +118,7 @@ type Platform struct {
 	Name              string           `bun:"name,pk"               json:"name"`
 	DisplayName       string           `bun:"display_name,notnull"  json:"display_name"`
 	Icon              *string          `bun:"icon"                  json:"icon"`
-	IgdbPlatformID    *int32           `bun:"igdb_platform_id"      json:"igdb_platform_id"`
+	IgdbPlatformID    *int32           `bun:"igdb_platform_id"      json:"igdb_platform_id"` // the main one; IgdbIDs has all
 	DefaultStorefront *string          `bun:"default_storefront"    json:"default_storefront"`
 	Storefronts       []Storefront     `bun:"m2m:platform_storefronts,join:Platform=Storefront" json:"storefronts,omitempty"`
 	IgdbIDs           []PlatformIgdbID `bun:"rel:has-many,join:name=platform" json:"-"`

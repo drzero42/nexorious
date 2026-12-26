@@ -97,8 +97,8 @@ slugs (`PC (Microsoft Windows)` → `pc-windows`, `PlayStation 4` →
 Platform covers, so a headset or regional variant lands on the Platform it belongs
 to: `PlayStation VR` → `playstation-4`, `Super Famicom` → `nintendo-snes`. A game on
 both `PlayStation 4` and `PlayStation VR` gets one Copy. A Copy on any other
-platform is left out. Grouvee's platform objects carry no
-storefront or purchase date, so imported platforms have neither.
+platform is left out. Grouvee's platform objects carry no storefront or purchase
+date, so imported platforms have neither.
 
 ## Merge semantics
 

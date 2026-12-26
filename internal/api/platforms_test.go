@@ -471,3 +471,35 @@ func TestPlatforms_IGDBIDs(t *testing.T) {
 		t.Errorf("meta-quest storefronts = %v, want [itch-io meta-horizon-store]", stores)
 	}
 }
+
+// A Copy's platform details are read without the IGDB IDs, so they must leave
+// the field out: an empty list would say the Platform covers none.
+func TestPlatforms_IGDBIDsLeftOutOfACopy(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	insertAuthTestUser(t, testDB, "u-copy-ids", "copyidsuser", "pass123", true, false)
+	token := loginAndGetToken(t, e, "copyidsuser", "pass123")
+	gameID := insertTestGame(t, testDB, "Copy Game")
+	insertTestUserGame(t, testDB, "ug-copy-ids", "u-copy-ids", int(gameID))
+	platform, storefront := "playstation-4", "playstation-store"
+	insertTestUserGamePlatform(t, testDB, "ugp-copy-ids", "ug-copy-ids", &platform, &storefront)
+
+	rec := sessionRequest(t, e, http.MethodGet, "/api/user-games/ug-copy-ids", token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Platforms []struct {
+			PlatformDetails map[string]any `json:"platform_details"`
+		} `json:"platforms"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(resp.Platforms) != 1 || resp.Platforms[0].PlatformDetails["name"] != platform {
+		t.Fatalf("expected one Copy on %s, got %s", platform, rec.Body.String())
+	}
+	if ids, ok := resp.Platforms[0].PlatformDetails["igdb_platform_ids"]; ok {
+		t.Errorf("igdb_platform_ids = %v, want it left out", ids)
+	}
+}

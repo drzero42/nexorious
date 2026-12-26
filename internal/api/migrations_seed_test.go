@@ -10,8 +10,9 @@ import (
 
 // TestPlatformsSeed_IGDBPlatformIDsPopulated verifies the baseline migration
 // seeds platforms.igdb_platform_id for every known platform. This is the data
-// half of the IGDB platform-filter feature (issue #615) — if these values are
-// NULL, the filter silently does nothing for affected platforms.
+// half of the IGDB platform-filter feature (issue #615): the filter reads
+// platform_igdb_ids, which is seeded from these values, and silently does
+// nothing for a platform without one.
 func TestPlatformsSeed_IGDBPlatformIDsPopulated(t *testing.T) {
 	tests := []struct {
 		name       string
