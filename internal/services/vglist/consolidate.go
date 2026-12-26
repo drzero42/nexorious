@@ -222,6 +222,12 @@ var pcPlatforms = []string{"pc-windows", "pc-linux", "mac"}
 // itchPlatforms is where itch.io sells games: PC and two handhelds.
 var itchPlatforms = []string{"pc-windows", "pc-linux", "mac", "playdate", "arduboy"}
 
+// applePlatforms is where Apple's App Store sells games.
+var applePlatforms = []string{"ios", "mac", "visionos"}
+
+// microsoftPlatforms is where the Microsoft Store sells games.
+var microsoftPlatforms = []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}
+
 // battleNetPlatforms is where Battle.net runs: Windows and Mac, not Linux.
 var battleNetPlatforms = []string{"pc-windows", "mac"}
 
@@ -253,8 +259,8 @@ var storeTable = map[string]storeMapping{
 	"blizzard":            {storefront: "battle-net", defaultPlatform: "pc-windows", compatible: battleNetPlatforms},
 	"google play":         {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
 	"google play store":   {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
-	"app store":           {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac", "visionos"}},
-	"apple app store":     {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac", "visionos"}},
+	"app store":           {storefront: "apple-app-store", defaultPlatform: "ios", compatible: applePlatforms},
+	"apple app store":     {storefront: "apple-app-store", defaultPlatform: "ios", compatible: applePlatforms},
 
 	// Console stores: no default platform — attach only to a compatible game
 	// platform, else preserve as a note.
@@ -263,9 +269,9 @@ var storeTable = map[string]storeMapping{
 	"psn":                 {storefront: "playstation-store", compatible: []string{"playstation-3", "playstation-4", "playstation-5", "playstation-vita", "playstation-psp"}},
 	"nintendo eshop":      {storefront: "nintendo-eshop", compatible: []string{"nintendo-switch", "nintendo-switch-2", "nintendo-wii-u", "nintendo-3ds"}},
 	"eshop":               {storefront: "nintendo-eshop", compatible: []string{"nintendo-switch", "nintendo-switch-2", "nintendo-wii-u", "nintendo-3ds"}},
-	"microsoft store":     {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}},
-	"xbox store":          {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}},
-	"xbox games store":    {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}},
+	"microsoft store":     {storefront: "microsoft-store", compatible: microsoftPlatforms},
+	"xbox store":          {storefront: "microsoft-store", compatible: microsoftPlatforms},
+	"xbox games store":    {storefront: "microsoft-store", compatible: microsoftPlatforms},
 }
 
 // normalizeKey lowercases and trims a label for case-insensitive table lookup.
