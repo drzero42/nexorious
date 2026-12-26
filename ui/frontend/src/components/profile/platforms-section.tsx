@@ -37,12 +37,15 @@ function GroupRow({ group, platforms, onChoose }: GroupRowProps) {
   return (
     <Collapsible className="py-1">
       <div className="flex items-center gap-3">
-        <Checkbox
-          checked={allOn || (on > 0 && 'indeterminate')}
-          onCheckedChange={chooseAll}
-          disabled={platforms.every((p) => p.locked)}
-          aria-label={t('platforms.all', { group: name })}
-        />
+        {/* The label makes the touch target larger than the box. */}
+        <label className="-m-2 flex cursor-pointer p-2 has-disabled:cursor-default">
+          <Checkbox
+            checked={allOn || (on > 0 && 'indeterminate')}
+            onCheckedChange={chooseAll}
+            disabled={platforms.every((p) => p.locked)}
+            aria-label={t('platforms.all', { group: name })}
+          />
+        </label>
         <CollapsibleTrigger className="group flex min-h-9 flex-1 items-center gap-2 text-left text-sm font-medium">
           <ChevronRight
             className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
@@ -57,10 +60,10 @@ function GroupRow({ group, platforms, onChoose }: GroupRowProps) {
       <CollapsibleContent>
         <ul className="pb-2 pl-7">
           {platforms.map((p) => (
-            <li key={p.name} className="flex min-h-9 flex-wrap items-center gap-x-3">
+            <li key={p.name} className="flex flex-wrap items-center gap-x-3">
               <label
                 htmlFor={`${id}-${p.name}`}
-                className="flex cursor-pointer items-center gap-3 text-sm has-disabled:cursor-default"
+                className="flex min-h-9 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-default"
               >
                 <Checkbox
                   id={`${id}-${p.name}`}
