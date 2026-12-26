@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.119.0 (2026-12-26)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: show achievement progress clearly on game cards, the games list and the game page by @drzero42 in https://github.com/drzero42/nexorious/pull/2148
+* feat: customizable dashboard with shelves for achievement progress and loved games by @drzero42 in https://github.com/drzero42/nexorious/pull/2151
+* feat: tidier sidebar footer, with help links in the user menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2152
+* feat: Command menu to go to any page, find a game or pool, and start a sync or export by @drzero42 in https://github.com/drzero42/nexorious/pull/2158
+* feat: act on the current game from the Command menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2159
+* feat: show the platforms IGDB lists for a game first when moving it to the library and editing it by @drzero42 in https://github.com/drzero42/nexorious/pull/2164
+* feat: keyboard shortcuts for pages, lists and the current game by @drzero42 in https://github.com/drzero42/nexorious/pull/2165
+* feat: review a storefront's Unmatched games from the keyboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2166
+* feat: rate a game and change its copies and notes from the Command menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2167
+* feat: flag games at 100% achievements that aren't Dominated in Library health by @drzero42 in https://github.com/drzero42/nexorious/pull/2169
+* feat: two-factor sign-in with an authenticator app by @drzero42 in https://github.com/drzero42/nexorious/pull/2170
+* feat: count VR headsets and regional variants as their platform, and add Meta Quest by @drzero42 in https://github.com/drzero42/nexorious/pull/2175
+* feat: let users choose which platforms they are offered by @drzero42 in https://github.com/drzero42/nexorious/pull/2178
+* feat: add 80 retro and less common platforms, off by default by @drzero42 in https://github.com/drzero42/nexorious/pull/2179
+### Bug fixes
+* fix(library): don't flag a version its store names as matched to another game by @drzero42 in https://github.com/drzero42/nexorious/pull/2150
+* fix: find games by alternative names in the IGDB search and always start Add Game on Games by @drzero42 in https://github.com/drzero42/nexorious/pull/2168
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.118.0...v0.119.0
+
 ## 0.118.0 (2026-12-25)
 
 ### Summary
