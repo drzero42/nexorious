@@ -250,6 +250,29 @@ describe('adding a platform', () => {
     expect(optionNames()).toEqual(['PlayStation 5', 'Android']);
   });
 
+  it('leaves out a platform that is off, and ends with the link to the choice', async () => {
+    serve([userGame('g1', 'Hades')]);
+    server.use(
+      http.get(`${API}/platforms`, () =>
+        HttpResponse.json({
+          platforms: [
+            platform(['android', 'Android'], [], { enabled: true }),
+            platform(['playstation-5', 'PlayStation 5'], [], { enabled: false }),
+          ],
+        }),
+      ),
+    );
+    renderApp('/games');
+    await openOn('Hades');
+    await user.click(await option('Add platform…'));
+    await option('Android');
+    expect(optionNames()).toEqual(['Android']);
+    expect(screen.getByRole('link', { name: 'Choose which platforms you see' })).toHaveAttribute(
+      'href',
+      '/profile#platforms',
+    );
+  });
+
   it('leaves out what the Game has already, also while that is being saved', async () => {
     serve([userGame('g1', 'Hades', { platforms: [copy('c1', 'android', null)] })]);
     const held = heldResponse();

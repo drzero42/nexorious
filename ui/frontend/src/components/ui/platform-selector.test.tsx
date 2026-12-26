@@ -68,6 +68,10 @@ const mockPlatforms: Platform[] = [
   },
 ];
 
+// The platforms an open list offers, without the letter an icon falls back to.
+const optionNames = () =>
+  screen.getAllByRole('option').map((o) => o.querySelector('.truncate')?.textContent);
+
 // A blank row, as produced by the "Add platform" button before a platform is chosen.
 const blank = (key: string): PlatformSelection => ({ key, platform: '', storefront: undefined });
 
@@ -237,6 +241,49 @@ describe('PlatformSelector', () => {
       screen.getByRole('combobox', { name: 'Change platform: Nintendo Switch' }),
     ).toHaveFocus();
     expect(screen.getByRole('combobox', { name: 'Change platform: PC' })).toBeInTheDocument();
+  });
+
+  it('offers no platform that is off, and links to the choice even when nothing is found', async () => {
+    const user = userEvent.setup();
+    render(
+      <PlatformSelector
+        selectedPlatforms={[blank('b1')]}
+        availablePlatforms={mockPlatforms.map((p) => ({ ...p, enabled: p.name !== 'xbox' }))}
+        onChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('combobox'));
+    expect(optionNames()).toEqual(['PC', 'PlayStation 5', 'Nintendo Switch']);
+
+    await user.type(screen.getByPlaceholderText('Search platforms...'), 'xbox');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Choose which platforms you see' }),
+    ).toBeInTheDocument();
+  });
+
+  it("still names and offers the row's own platform when it is off", async () => {
+    const user = userEvent.setup();
+    render(
+      <PlatformSelector
+        selectedPlatforms={[sel('xbox')]}
+        availablePlatforms={mockPlatforms.map((p) => ({ ...p, enabled: p.name === 'pc' }))}
+        onChange={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Change platform: Xbox Series X|S' }));
+    expect(optionNames()).toEqual(['PC', 'Xbox Series X|S']);
+  });
+
+  it('can add a row when only platforms that are off are left', () => {
+    render(
+      <PlatformSelector
+        selectedPlatforms={[sel('switch')]}
+        availablePlatforms={mockPlatforms.map((p) => ({ ...p, enabled: p.name === 'switch' }))}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Add platform' })).toBeEnabled();
   });
 
   it('disables the Add platform button when disabled', () => {

@@ -17,6 +17,7 @@ vi.mock('@/hooks', () => ({
 
 // Mock lucide-react icons
 vi.mock('lucide-react', () => ({
+  Minus: () => null,
   Trash2: ({ className }: { className?: string }) => (
     <div data-testid="trash2-icon" className={className}>
       Trash2

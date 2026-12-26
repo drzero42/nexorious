@@ -15,6 +15,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { JobType } from '@/types';
 import { gameKeys } from './use-games';
+import { platformKeys } from './use-platforms';
 import { poolKeys } from './use-pools';
 import { tagKeys } from './use-tags';
 import { smellKeys } from './use-library-health';
@@ -23,9 +24,10 @@ import { jobsKeys } from './use-jobs';
 
 // What a change to the Library makes stale: game lists, details, stats, active
 // games and filter options (all under gameKeys.all), pools (lists,
-// details, suggestions, memberships), tag lists and Library health.
+// details, suggestions, memberships), tag lists, Library health and the
+// platforms, as one with a Copy on it is on and locked.
 function libraryViews(): QueryKey[] {
-  return [gameKeys.all, poolKeys.all, tagKeys.lists(), smellKeys.all];
+  return [gameKeys.all, poolKeys.all, tagKeys.lists(), smellKeys.all, platformKeys.all];
 }
 
 // The sync queries and the review badge.

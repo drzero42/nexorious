@@ -195,7 +195,8 @@
     "addPlatform": "Add platform",
     "noPlatformsAvailable": "No platforms available",
     "storefrontLabel": "Storefront:",
-    "addStorefront": "Add another storefront"
+    "addStorefront": "Add another storefront",
+    "choosePlatforms": "Choose which platforms you see"
   },
   "tagSelector": {
     "removeTag": "Remove tag {{name}}",

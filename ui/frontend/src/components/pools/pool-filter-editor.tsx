@@ -23,6 +23,7 @@ import {
   useFilterOptions,
   useAllTags,
 } from '@/hooks';
+import { offeredPlatforms } from '@/lib/offered-platforms';
 import { sanitizeFilter, isValidFilter } from '@/lib/pool-filter';
 import { invalidAchievementFacet, withoutAchievementFacets } from '@/lib/achievements';
 import { AchievementFilterSection } from '@/components/achievement-filter-section';
@@ -68,10 +69,11 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
     setCards((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
   };
 
-  const platformOpts = (platforms ?? []).map((p) => ({
-    value: p.name,
-    label: p.display_name ?? p.name,
-  }));
+  const platformOpts = (selected?: string[]) =>
+    offeredPlatforms(platforms ?? [], selected).map((p) => ({
+      value: p.name,
+      label: p.display_name ?? p.name,
+    }));
   const storefrontOpts = (storefronts ?? []).map((s) => ({
     value: s.name,
     label: s.display_name ?? s.name,
@@ -151,7 +153,7 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
               />
               <MultiSelectFilter
                 label={t('poolFilter.facet.platform')}
-                options={platformOpts}
+                options={platformOpts(card.platform)}
                 selected={card.platform ?? []}
                 onChange={(v) => updateCard(idx, { platform: v })}
               />

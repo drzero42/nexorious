@@ -1767,7 +1767,7 @@ func TestCollectionStats(t *testing.T) {
 
 		// Game 1: platform hours = 50.5
 		_, _ = testDB.ExecContext(context.Background(),
-			`INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING`)
+			`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc', 'PC', 'pc_mobile') ON CONFLICT DO NOTHING`)
 		pc := "pc"
 		steam := "steam"
 		insertTestUserGamePlatform(t, testDB, "ugp-hours-1", "ug-hours-1", &pc, &steam)
@@ -1930,7 +1930,7 @@ func TestListUserGamesSortByHours(t *testing.T) {
 	userID, token := loginNewUser(t, e, "sorthours", false)
 
 	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO platforms (name, display_name) VALUES ('pc','PC') ON CONFLICT DO NOTHING`)
+		`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc','PC','pc_mobile') ON CONFLICT DO NOTHING`)
 	pc := "pc"
 
 	gLow := insertTestGame(t, testDB, "Low Hours")
@@ -2068,7 +2068,7 @@ func TestUserGameCalculatedHours(t *testing.T) {
 
 	// Two platforms on one game: 10 + 25.5 = 35.5
 	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO platforms (name, display_name) VALUES ('pc','PC'),('ps5','PS5') ON CONFLICT DO NOTHING`)
+		`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc','PC','pc_mobile'),('ps5','PS5','playstation') ON CONFLICT DO NOTHING`)
 	g1 := insertTestGame(t, testDB, "Calc Hours Game")
 	insertTestUserGame(t, testDB, "ug-calc-1", userID, int(g1))
 	pc, ps5 := "pc", "ps5"
@@ -2275,7 +2275,7 @@ func TestManualPlatformHoursReflectedInSum(t *testing.T) {
 	userID, token := loginNewUser(t, e, "manualhours", false)
 
 	_, _ = testDB.ExecContext(context.Background(),
-		`INSERT INTO platforms (name, display_name) VALUES ('pc','PC') ON CONFLICT DO NOTHING`)
+		`INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc','PC','pc_mobile') ON CONFLICT DO NOTHING`)
 	g := insertTestGame(t, testDB, "Manual Hours Game")
 	insertTestUserGame(t, testDB, "ug-mh-1", userID, int(g))
 	pc := "pc"

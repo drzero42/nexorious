@@ -21,6 +21,7 @@ vi.mock('@/components/notifications/notifications-section', () => ({
 }));
 vi.mock('@/components/api-keys/api-keys-section', () => ({ ApiKeysSection: () => null }));
 vi.mock('@/components/profile/two-factor-section', () => ({ TwoFactorSection: () => null }));
+vi.mock('@/components/profile/platforms-section', () => ({ PlatformsSection: () => null }));
 vi.mock('@/components/profile/preferences-section', () => ({ PreferencesSection: () => null }));
 
 describe('change password form', () => {

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { JobType } from '@/types';
 import { gameKeys } from './use-games';
+import { platformKeys } from './use-platforms';
 import { poolKeys } from './use-pools';
 import { tagKeys } from './use-tags';
 import { smellKeys } from './use-library-health';
@@ -28,6 +29,7 @@ const views = {
   poolMemberships: poolKeys.memberships('ug-1'),
   tagList: tagKeys.lists(),
   smells: smellKeys.summary(),
+  platforms: platformKeys.lists(),
   externalGames: syncKeys.externalGames(SyncStorefront.STEAM),
   reviewBadge: jobsKeys.pendingReviewCount(),
   jobDetail: jobsKeys.detail('job-1'),
@@ -48,6 +50,7 @@ const library: View[] = [
   'poolMemberships',
   'tagList',
   'smells',
+  'platforms',
 ];
 const decision: View[] = ['externalGames', 'reviewBadge'];
 const jobs: View[] = ['reviewBadge', 'jobDetail', 'typeStatus'];

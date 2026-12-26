@@ -197,7 +197,8 @@
     "addPlatform": "Añadir plataforma",
     "noPlatformsAvailable": "No hay plataformas disponibles",
     "storefrontLabel": "Tienda:",
-    "addStorefront": "Añadir otra tienda"
+    "addStorefront": "Añadir otra tienda",
+    "choosePlatforms": "Elige qué plataformas ves"
   },
   "tagSelector": {
     "removeTag": "Quitar etiqueta {{name}}",

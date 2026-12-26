@@ -59,7 +59,7 @@ func TestIGDBPlatformIDs_NullIDsAreSkipped(t *testing.T) {
 	egID := egtest.Insert(t, testDB, egtest.Game{UserID: seedUser(t), Storefront: "physical", Title: "Old Game"})
 	// Insert a synthetic platform with no IGDB ID, attach the game to it.
 	if _, err := testDB.NewRaw(
-		`INSERT INTO platforms (name, display_name, igdb_platform_id, default_storefront) VALUES ('test-null-platform', 'Test Null', NULL, 'physical') ON CONFLICT DO NOTHING`,
+		`INSERT INTO platforms (name, display_name, platform_group, igdb_platform_id, default_storefront) VALUES ('test-null-platform', 'Test Null', 'other_consoles', NULL, 'physical') ON CONFLICT DO NOTHING`,
 	).Exec(context.Background()); err != nil {
 		t.Fatalf("insert null-id platform: %v", err)
 	}

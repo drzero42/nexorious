@@ -30,7 +30,7 @@ Press **Edit** to change your own details:
 - **Play status** — where you are with the game (see below).
 - **Rating** — your personal score, one to five stars.
 - **Loved** — mark a game as a favourite.
-- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. When you choose a platform, the ones IGDB lists for the game come first. A headset counts as the platform it belongs to, so a PlayStation VR game goes on PlayStation 4. Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
+- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. When you choose a platform, the ones IGDB lists for the game come first. A headset counts as the platform it belongs to, so a PlayStation VR game goes on PlayStation 4. You're offered [the platforms you choose to see](getting-started.md#platforms). Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
 - **Tags** — attach your own labels, creating new ones inline as you go.
 - **Notes** — free-form notes, with basic formatting.
 
@@ -68,7 +68,7 @@ Nexorious is as much about working through your backlog as cataloguing it. The m
 
 The **Library** page is built for digging through a large collection. At the top you have a [search box](#searching-by-title), a sort control with a direction toggle, and a switch between grid and list views.
 
-You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, tags, and [pools](planning.md#seeing-pools-from-the-library). Combine as many as you like; a clear-filters control resets them. Large collections are paged, and you can choose how many games to show at once.
+You can filter by play status, ownership status, platform, and whether a game is loved, and open a "more filters" section for storefront, genre, game mode, theme, player perspective, tags, and [pools](planning.md#seeing-pools-from-the-library). Combine as many as you like; a clear-filters control resets them. The platform filter lists [the platforms you choose to see](getting-started.md#platforms). Large collections are paged, and you can choose how many games to show at once.
 
 The library shows only games until you change the games and DLC filter: pick **DLC only** to see your DLC, or **Games and DLC** to see both. The DLC you've added still shows on its game's page.
 

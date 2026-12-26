@@ -454,6 +454,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		ph := NewPlatformsHandler(db)
 		platformsGroup := e.Group("/api/platforms", auth.AuthMiddleware(db))
 		platformsGroup.GET("", ph.HandleListPlatforms)
+		platformsGroup.PATCH("/choices", ph.HandlePatchChoices)
 		platformsGroup.GET("/simple-list", ph.HandleSimpleList)
 		platformsGroup.GET("/storefronts/simple-list", ph.HandleStorefrontSimpleList)
 		platformsGroup.GET("/storefronts", ph.HandleListStorefronts)

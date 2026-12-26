@@ -42,6 +42,17 @@ function open(igdb_platform_ids: string | null) {
   return { moved, onOpenChange };
 }
 
+/** Answers with the platforms, those named turned off. */
+function serveWithout(...off: string[]) {
+  server.use(
+    http.get(`${API}/platforms`, () =>
+      HttpResponse.json({
+        platforms: PLATFORMS.map((p) => ({ ...p, enabled: !off.includes(p.name) })),
+      }),
+    ),
+  );
+}
+
 const checkbox = (name: string) => screen.findByRole('checkbox', { name });
 const confirm = () => screen.getByRole('button', { name: 'Move to library' });
 
@@ -66,6 +77,43 @@ describe('MoveToLibraryDialog', () => {
     expect(await checkbox('Android')).toBeInTheDocument();
     expect(screen.getAllByRole('checkbox')).toHaveLength(3);
     expect(screen.queryByText('Available on these platforms')).not.toBeInTheDocument();
+  });
+
+  it('leaves out a platform that is off, also when IGDB lists it, and links to the choice', async () => {
+    open('[169,167]');
+    serveWithout('xbox-series');
+
+    expect(await checkbox('PlayStation 5')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Xbox Series X/S' })).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Choose which platforms you see' });
+    expect(link).toHaveAttribute('href', '/profile#platforms');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('links to the choice when every platform is off', async () => {
+    open('[167]');
+    serveWithout('android', 'playstation-5', 'xbox-series');
+
+    expect(await screen.findByText('No platforms available')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Choose which platforms you see' }),
+    ).toBeInTheDocument();
+  });
+
+  it('picks up what was turned on and off in another tab, and keeps what is filled in', async () => {
+    const user = userEvent.setup();
+    open(null);
+    serveWithout('android');
+    await user.click(await checkbox('PlayStation 5'));
+    await user.click(screen.getByRole('button', { name: /Ownership & playtime/ }));
+    fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '12' } });
+
+    serveWithout('playstation-5');
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await checkbox('Android')).not.toBeChecked();
+    expect(await checkbox('PlayStation 5')).toBeChecked();
+    expect(screen.getByLabelText('Hours')).toHaveValue(12);
   });
 
   it('moves two Copies, each with its own ownership status, date and hours', async () => {

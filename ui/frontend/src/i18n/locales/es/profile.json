@@ -25,6 +25,27 @@
       "help": "Teclas sueltas para ir a páginas, moverte por las listas y actuar sobre un juego. Pulsa ? para verlas todas. El atajo del menú de comandos funciona siempre."
     }
   },
+  "platforms": {
+    "title": "Plataformas",
+    "description": "Qué plataformas se te ofrecen al añadir un juego o filtrar tu biblioteca. Desactivar una no cambia nada en tus juegos.",
+    "all": "Todo {{group}}",
+    "onOfTotal": "{{on}} de {{total}}",
+    "locked": "Tienes juegos en esta plataforma",
+    "saveFailed": "No se pudieron guardar tus plataformas.",
+    "loadFailed": "No se pudieron cargar las plataformas.",
+    "groups": {
+      "pc_mobile": "PC y móvil",
+      "playstation": "PlayStation",
+      "xbox": "Xbox",
+      "nintendo": "Nintendo",
+      "sega": "Sega",
+      "atari": "Atari",
+      "vr": "RV",
+      "home_computers": "Ordenadores domésticos",
+      "other_consoles": "Otras consolas",
+      "other_handhelds": "Otras portátiles"
+    }
+  },
   "dealRegions": {
     "us": "Estados Unidos",
     "gb": "Reino Unido",

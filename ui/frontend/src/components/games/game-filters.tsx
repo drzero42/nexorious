@@ -20,6 +20,7 @@ import {
   usePools,
 } from '@/hooks';
 import { OwnershipStatus, type LibraryKind } from '@/types';
+import { offeredPlatforms } from '@/lib/offered-platforms';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
@@ -101,11 +102,11 @@ export function GameFilters({
   // Convert data to MultiSelectFilter options
   // Add "Unknown" option and sort alphabetically
   const platformOptions: MultiSelectOption[] = [
-    ...(platforms?.map((p) => ({
+    ...offeredPlatforms(platforms ?? [], filters.platforms).map((p) => ({
       value: p.name,
       label: p.display_name,
       icon: <PlatformIcon platform={p} size="sm" decorative />,
-    })) ?? []),
+    })),
     { value: 'unknown', label: t('unknown', { ns: 'common' }) },
   ].sort((a, b) => a.label.localeCompare(b.label));
 

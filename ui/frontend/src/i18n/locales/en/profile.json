@@ -25,6 +25,27 @@
       "help": "Single keys that go to pages, move through lists and act on a game. Press ? to see them all. The Command menu's shortcut always works."
     }
   },
+  "platforms": {
+    "title": "Platforms",
+    "description": "Which platforms you are offered when you add a game or filter your library. Turning one off changes nothing about your games.",
+    "all": "All of {{group}}",
+    "onOfTotal": "{{on}} of {{total}}",
+    "locked": "You have games on this",
+    "saveFailed": "Your platforms couldn't be saved.",
+    "loadFailed": "The platforms couldn't be loaded.",
+    "groups": {
+      "pc_mobile": "PC & mobile",
+      "playstation": "PlayStation",
+      "xbox": "Xbox",
+      "nintendo": "Nintendo",
+      "sega": "Sega",
+      "atari": "Atari",
+      "vr": "VR",
+      "home_computers": "Home computers",
+      "other_consoles": "Other consoles",
+      "other_handhelds": "Other handhelds"
+    }
+  },
   "dealRegions": {
     "us": "United States",
     "gb": "United Kingdom",

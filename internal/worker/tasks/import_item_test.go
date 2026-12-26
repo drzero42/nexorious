@@ -137,7 +137,7 @@ func TestImportItem_PromotesToInProgressWhenPlayed(t *testing.T) {
 	insertTestJob(t, testDB, jobID, userID, 1)
 
 	if _, err := testDB.ExecContext(ctx,
-		"INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING",
+		"INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc', 'PC', 'pc_mobile') ON CONFLICT DO NOTHING",
 	); err != nil {
 		t.Fatalf("insert platform: %v", err)
 	}
@@ -309,7 +309,7 @@ func TestImportItem_WithPlatformsAndTags(t *testing.T) {
 
 	// Seed platform and storefront.
 	_, err := testDB.ExecContext(ctx,
-		"INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING",
+		"INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc', 'PC', 'pc_mobile') ON CONFLICT DO NOTHING",
 	)
 	if err != nil {
 		t.Fatalf("insert platform: %v", err)
@@ -466,7 +466,7 @@ func TestImportItem_ReimportDedup(t *testing.T) {
 			},
 			betweenImports: func(t *testing.T, ctx context.Context) {
 				if _, err := testDB.ExecContext(ctx,
-					"INSERT INTO platforms (name, display_name) VALUES ('pc', 'PC') ON CONFLICT DO NOTHING",
+					"INSERT INTO platforms (name, display_name, platform_group) VALUES ('pc', 'PC', 'pc_mobile') ON CONFLICT DO NOTHING",
 				); err != nil {
 					t.Fatalf("insert platform: %v", err)
 				}

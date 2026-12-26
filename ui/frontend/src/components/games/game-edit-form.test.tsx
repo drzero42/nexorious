@@ -19,6 +19,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
       const state = { location: { pathname: '/', search: '', hash: '' } };
       return opts?.select ? opts.select(state) : state;
     }),
+    Link: () => null,
   };
 });
 
