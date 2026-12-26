@@ -70,6 +70,8 @@ interface StepListProps<T extends StepItem> extends StepHeaderProps {
   onCreate?: (name: string) => void;
   /** The item selected to start with, when it is listed; else the first. */
   initialItem?: string | null;
+  /** Shown below the list, whatever the search finds. */
+  footer?: ReactNode;
 }
 
 /** A step of the Command menu: a way back, a search box and the choices. */
@@ -87,6 +89,7 @@ export function StepList<T extends StepItem>({
   onBack,
   backLabel,
   initialItem,
+  footer,
 }: StepListProps<T>) {
   const { t } = useTranslation(['shell', 'common']);
   const [input, setInput] = useState('');
@@ -192,6 +195,8 @@ export function StepList<T extends StepItem>({
           )}
         </CommandList>
       </Command>
+      {/* Outside Command, which would take a button's Enter. */}
+      {footer && <div className="border-t px-3 py-2">{footer}</div>}
     </>
   );
 }

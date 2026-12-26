@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
 import { PlatformIcon, StorefrontIcon } from '@/components/ui/platform-icon';
 import {
   availableStorefronts,
@@ -13,6 +14,7 @@ import { useAllPlatforms } from '@/hooks/use-platforms';
 import { useStatusLabels } from '@/hooks/use-status-labels';
 import { formatPlatformLabel, toDateInputValue } from '@/lib/game-utils';
 import { splitByIgdb, storedIgdbPlatformIds } from '@/lib/igdb-platforms';
+import { offeredPlatforms } from '@/lib/offered-platforms';
 import { OWNERSHIP_STATUSES } from '@/lib/play-status';
 import { OwnershipStatus, type Storefront, type UserGame, type UserGamePlatform } from '@/types';
 import { useCurrentGame } from './current-game';
@@ -84,7 +86,7 @@ export function AddCopyStep({ current, picked, onNext, initialItem, onBack, onDo
   }
 
   const { listed, others } = splitByIgdb(
-    platforms ?? [],
+    offeredPlatforms(platforms ?? []),
     storedIgdbPlatformIds(game?.game.igdb_platform_ids),
   );
   const othersHeading = listed.length > 0 ? t('platformSelector.otherPlatforms') : undefined;
@@ -119,6 +121,7 @@ export function AddCopyStep({ current, picked, onNext, initialItem, onBack, onDo
         if (platform.storefronts?.length) onNext(platform.name);
         else add(platform.name);
       }}
+      footer={<ChoosePlatformsButton />}
     />
   );
 }

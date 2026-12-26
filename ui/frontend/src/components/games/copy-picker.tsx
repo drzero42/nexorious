@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clock, Gamepad2, Monitor } from 'lucide-react';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
 import { PlatformDetailFields } from '@/components/games/platform-detail-fields';
 import { PlatformSelectorCompact, type PlatformSelection } from '@/components/ui/platform-selector';
 import { splitByIgdb } from '@/lib/igdb-platforms';
 import { DEFAULT_COPY_DETAIL, type CopyDetails } from '@/lib/new-copies';
+import { offeredPlatforms } from '@/lib/offered-platforms';
 import type { Platform } from '@/types/platform';
 
 // Disclosure arrows: decorative glyphs, not text.
@@ -20,6 +22,7 @@ function DisclosureArrow({ open }: { open: boolean }) {
 }
 
 interface PlatformCheckboxesProps {
+  /** All of them; it offers those that are on for the user. */
   platforms: Platform[];
   /** The platforms IGDB lists for the game; the others are folded away. */
   igdbPlatformIds?: number[];
@@ -42,13 +45,25 @@ export function PlatformCheckboxes({
   const { t } = useTranslation(['games', 'shell']);
   const [showOthers, setShowOthers] = useState(false);
   const { listed, others } = useMemo(
-    () => splitByIgdb(platforms, igdbPlatformIds),
-    [platforms, igdbPlatformIds],
+    () =>
+      splitByIgdb(
+        offeredPlatforms(
+          platforms,
+          selectedPlatforms.map((s) => s.platform),
+        ),
+        igdbPlatformIds,
+      ),
+    [platforms, selectedPlatforms, igdbPlatformIds],
   );
   const shared = { selectedPlatforms, onChange, disabled };
 
   if (listed.length === 0)
-    return <PlatformSelectorCompact availablePlatforms={others} {...shared} />;
+    return (
+      <div className="space-y-3">
+        <PlatformSelectorCompact availablePlatforms={others} {...shared} />
+        <ChoosePlatformsButton />
+      </div>
+    );
 
   return (
     <div className="space-y-6">
@@ -75,6 +90,7 @@ export function PlatformCheckboxes({
           {showOthers && <PlatformSelectorCompact availablePlatforms={others} {...shared} />}
         </div>
       )}
+      <ChoosePlatformsButton />
     </div>
   );
 }

@@ -250,6 +250,34 @@ describe('adding a platform', () => {
     expect(optionNames()).toEqual(['PlayStation 5', 'Android']);
   });
 
+  it('leaves out a platform that is off, and comes back from the choice to the same step', async () => {
+    serve([userGame('g1', 'Hades')]);
+    server.use(
+      http.get(`${API}/platforms`, () =>
+        HttpResponse.json({
+          platforms: [
+            platform(['android', 'Android'], [], { enabled: true }),
+            platform(['playstation-5', 'PlayStation 5'], [], { enabled: false }),
+          ],
+        }),
+      ),
+    );
+    renderApp('/games');
+    await openOn('Hades');
+    await user.click(await option('Add platform…'));
+    await option('Android');
+    expect(optionNames()).toEqual(['Android']);
+    const choose = screen.getByRole('button', { name: 'Choose which platforms you see' });
+    await user.click(choose);
+    await screen.findByRole('dialog', { name: 'Platforms' });
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Platforms' })).not.toBeInTheDocument(),
+    );
+    expect(choose).toHaveFocus();
+    expect(optionNames()).toEqual(['Android']);
+  });
+
   it('leaves out what the Game has already, also while that is being saved', async () => {
     serve([userGame('g1', 'Hades', { platforms: [copy('c1', 'android', null)] })]);
     const held = heldResponse();

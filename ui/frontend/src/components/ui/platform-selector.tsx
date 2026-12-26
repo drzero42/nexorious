@@ -2,7 +2,9 @@ import * as React from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Monitor, Plus, X } from 'lucide-react';
+import { ChoosePlatformsButton } from '@/components/choose-platforms-button';
 import { splitByIgdb } from '@/lib/igdb-platforms';
+import { offeredPlatforms } from '@/lib/offered-platforms';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -182,7 +184,7 @@ function StorefrontSelector({
 export interface PlatformSelectorProps {
   /** Currently selected platforms with optional storefronts */
   selectedPlatforms: PlatformSelection[];
-  /** Available platforms to choose from */
+  /** All platforms; a row's list offers those that are on for the user */
   availablePlatforms: Platform[];
   /** The platforms IGDB lists for the game, which a row's list shows first */
   igdbPlatformIds?: number[];
@@ -237,7 +239,10 @@ function PlatformRowEditor({
     const query = searchQuery.trim().toLowerCase();
     const matches = (p: Platform) =>
       p.display_name.toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
-    const { listed, others } = splitByIgdb(availablePlatforms, igdbPlatformIds);
+    const { listed, others } = splitByIgdb(
+      offeredPlatforms(availablePlatforms, [selection.platform]),
+      igdbPlatformIds,
+    );
     return [
       { heading: t('platformSelector.availableOn'), platforms: listed.filter(matches) },
       {
@@ -245,7 +250,7 @@ function PlatformRowEditor({
         platforms: others.filter(matches),
       },
     ].filter((group) => group.platforms.length > 0);
-  }, [availablePlatforms, igdbPlatformIds, searchQuery, t]);
+  }, [availablePlatforms, selection.platform, igdbPlatformIds, searchQuery, t]);
 
   const hasStorefronts = (platform?.storefronts?.length ?? 0) > 0;
 
@@ -315,6 +320,10 @@ function PlatformRowEditor({
               ))}
             </CommandList>
           </Command>
+          {/* Outside Command, which would take the button's Enter. */}
+          <div className="border-t px-3 py-2">
+            <ChoosePlatformsButton />
+          </div>
         </PopoverContent>
       </Popover>
 
@@ -384,6 +393,8 @@ export function PlatformSelector({
     onChange(selectedPlatforms.filter((s) => s.key !== key));
   };
 
+  // Of all platforms, so that a row's list, which leads to the platform choices,
+  // can still be opened when the ones offered are used up.
   const allExhausted =
     availablePlatforms.length > 0 &&
     availablePlatforms.every((p) => isPlatformExhausted(p, selectedPlatforms));

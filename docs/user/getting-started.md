@@ -58,7 +58,7 @@ On a game's page, the menu starts with actions on that game. In the library, on 
 - **Set rating…** — pick 1 to 5 stars, or no rating.
 - **Love** or **Unlove**.
 - **Pools…** and **Tags…** — a checklist of your pools or tags. Check one to add it, uncheck it to remove it; each change is saved at once, and the list stays open for more. Type a name that doesn't exist yet to create it.
-- **Add platform…**, for a game in your library — pick the platform, then the storefront or **No storefront**. The platforms IGDB lists for the game come first, and what you already have isn't offered. The new copy is marked as owned, with no hours or acquired date.
+- **Add platform…**, for a game in your library — pick the platform, then the storefront or **No storefront**. The platforms IGDB lists for the game come first, and what you already have isn't offered, nor are platforms you've [turned off](#platforms). The new copy is marked as owned, with no hours or acquired date.
 - **Set ownership…**, **Set hours played…** and **Set acquired date…**, for a game you have on a platform — change that one thing about a copy and leave the rest as it is. Type the hours or the date and press **Enter**; **Clear** removes the date. Hours that a Steam sync keeps up to date can't be set, as on the edit page.
 - **Remove platform…** — asks first, then removes a copy with its hours and acquired date. The game stays in your library, even without any copy left.
 - **Move to library**, for a game on your wishlist — asks [which platforms you got it on](library.md#wishlist).
@@ -126,11 +126,22 @@ Open **Profile** from the user menu to manage your own account.
 - **Two-factor sign-in** — asks for a code from an authenticator app after your password (see [below](#two-factor-sign-in)).
 - **Language** — the language of the interface. **Browser default** follows your browser's language (English when your browser's language has no translation); choosing a language keeps it on every device you sign in on. The interface is available in English and Spanish (Español). The sign-in screen always follows your browser. Notifications sent to your notification channels use the language chosen here, and English when it is **Browser default**; the Activity page and test notifications follow the interface. The reason given inside a failure notification is still in English.
 - **Deal region** — sets the region used for the price and deal links shown on wishlisted games, so the prices you see match where you actually buy.
+- **Platforms** — which platforms you're offered when you choose one (see [below](#platforms)).
 - **Keyboard shortcuts** — turns the [single-key shortcuts](#keyboard-shortcuts) on or off, on every device you sign in on. They are on to begin with.
 - **API keys** — create keys here if you want to talk to Nexorious from a script or the command-line tool. Each key has a name, a scope, and an optional expiry. A **read** key can only read your data — any attempt to create, change, or delete is rejected — which makes it safe to hand to a script or third-party tool that only needs to look. (It can still search IGDB, which only reads, and connect an [AI agent](ai-chats.md) that gets only the read tools.) A **write** key has full access. A key's full value is shown only once when you create it, so copy it then. You can revoke a key at any time.
 - **Notifications** — set up where you want to be notified and what about (see [Notifications](notifications.md)).
 
 At the bottom is a **Clear Library** action. It removes every game from your collection in one go and can't be undone, so it asks you to type a confirmation first. It clears your games — it doesn't delete your account.
+
+### Platforms
+
+The **Platforms** section of your profile decides which platforms you're offered: when you add a game, move one to your library or give it another copy, and in the platform filter of your library and pools. The platforms are in groups, such as PlayStation or Nintendo. Untick a platform to stop seeing it, or untick a group for all of its platforms at once. Every change is saved right away and applies on every device you sign in on.
+
+A platform you have games on is ticked and can't be turned off. If you turned a platform off and a sync or an import then adds a game on it, it's on for as long as you have a game there. Games on your wishlist don't count, as they have no platform yet.
+
+Turning a platform off only shortens the lists. It changes nothing about your games, and syncs, imports, your stats, [`nexctl`](nexctl.md) and [AI agents](ai-chats.md) still work with every platform.
+
+Every list for choosing a platform ends with **Choose which platforms you see**, which opens the same choices on top of what you're doing. When you close them, the list is up to date and what you had filled in is still there.
 
 ### Two-factor sign-in
 

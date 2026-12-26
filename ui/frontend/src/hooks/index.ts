@@ -27,6 +27,7 @@ export {
   platformKeys,
   storefrontKeys,
   useAllPlatforms,
+  useChoosePlatforms,
   useAllStorefronts,
   useStorefront,
 } from './use-platforms';

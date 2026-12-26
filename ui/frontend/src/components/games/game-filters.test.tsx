@@ -43,6 +43,7 @@ vi.mock('lucide-react', () => ({
       ▲
     </div>
   ),
+  Minus: () => null,
   Check: ({ className }: { className?: string }) => (
     <div data-testid="check-icon" className={className}>
       ✓
@@ -410,6 +411,23 @@ describe('GameFilters', () => {
       expect(screen.getByText('PC')).toBeInTheDocument();
       expect(screen.getByText('PlayStation 5')).toBeInTheDocument();
       expect(screen.getByText('Xbox Series X')).toBeInTheDocument();
+    });
+
+    it('leaves out platforms that are off, but one that is selected', async () => {
+      const user = userEvent.setup();
+      const { useAllPlatforms } = vi.mocked(await import('@/hooks'));
+      useAllPlatforms.mockReturnValue({
+        data: mockPlatforms.map((p) => ({ ...p, enabled: p.name === 'pc' })),
+      } as unknown as ReturnType<typeof useAllPlatforms>);
+      render(
+        <GameFilters {...defaultProps} filters={{ ...defaultProps.filters, platforms: ['ps5'] }} />,
+      );
+      await user.click(screen.getByRole('button', { name: /filters/i }));
+      await user.click(screen.getByRole('combobox', { name: /platform/i }));
+
+      expect(screen.getByRole('checkbox', { name: 'PC' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'PlayStation 5' })).toBeChecked();
+      expect(screen.queryByRole('checkbox', { name: 'Xbox Series X' })).not.toBeInTheDocument();
     });
 
     it('handles empty platforms list (still shows Unknown option)', async () => {
