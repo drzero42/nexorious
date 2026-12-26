@@ -95,7 +95,8 @@ Grouvee platform names are IGDB platform names. They map to Nexorious platform
 slugs (`PC (Microsoft Windows)` → `pc-windows`, `PlayStation 4` →
 `playstation-4`, …). The map holds the name of every IGDB platform a Nexorious
 Platform covers, so a headset or regional variant lands on the Platform it belongs
-to: `PlayStation VR` → `playstation-4`, `Super Famicom` → `nintendo-snes`. A game on
+to: `PlayStation VR` → `playstation-4`, `Super Famicom` → `nintendo-snes`,
+`PocketStation` → `playstation`. A game on
 both `PlayStation 4` and `PlayStation VR` gets one Copy. A Copy on any other
 platform is left out. Grouvee's platform objects carry no storefront or purchase
 date, so imported platforms have neither.

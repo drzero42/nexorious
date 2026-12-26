@@ -50,32 +50,74 @@ func choosePlatforms(t *testing.T, h http.Handler, token string, choices map[str
 		map[string]any{"platforms": choices}))
 }
 
-func TestPlatformsAreInTheirGroups(t *testing.T) {
+// platformsOnByDefault are the Platforms a user who made no choice is offered.
+var platformsOnByDefault = map[string][]string{
+	"pc_mobile":   {"android", "ios", "mac", "pc-linux", "pc-windows", "web-browser"},
+	"playstation": {"playstation", "playstation-2", "playstation-3", "playstation-4", "playstation-5", "playstation-psp", "playstation-vita"},
+	"xbox":        {"xbox", "xbox-360", "xbox-one", "xbox-series"},
+	"nintendo": {
+		"nintendo-3ds", "nintendo-64", "nintendo-ds", "nintendo-game-boy", "nintendo-game-boy-advance",
+		"nintendo-game-boy-color", "nintendo-gamecube", "nintendo-nes", "nintendo-snes", "nintendo-switch",
+		"nintendo-switch-2", "nintendo-wii", "nintendo-wii-u",
+	},
+	"sega": {"sega-dreamcast", "sega-genesis"},
+	"vr":   {"meta-quest"},
+}
+
+// platformsOffByDefault are the retro and less common Platforms.
+var platformsOffByDefault = map[string][]string{
+	"pc_mobile": {"blackberry-os", "palm-os", "windows-mobile", "windows-phone"},
+	"nintendo":  {"nintendo-game-and-watch", "nintendo-pokemon-mini", "nintendo-virtual-boy"},
+	"sega": {
+		"sega-32x", "sega-cd", "sega-game-gear", "sega-master-system", "sega-pico", "sega-saturn", "sega-sg-1000",
+	},
+	"atari": {"atari-2600", "atari-5200", "atari-7800", "atari-jaguar", "atari-lynx"},
+	"vr":    {"oculus-go", "visionos"},
+	"home_computers": {
+		"acorn-archimedes", "acorn-electron", "amiga", "amstrad-cpc", "amstrad-pcw", "apple-ii", "apple-iigs",
+		"atari-8-bit", "atari-st", "bbc-micro", "commodore-16", "commodore-64", "commodore-pet",
+		"commodore-vic-20", "dos", "dragon-32-64", "fm-7", "fm-towns", "msx", "pc-60", "pc-88", "pc-98",
+		"sharp-x1", "sharp-x68000", "ti-99", "trs-80", "trs-80-color-computer", "zx-spectrum", "zx81",
+	},
+	"other_consoles": {
+		"3do", "apple-pippin", "arcade", "bally-astrocade", "cd-i", "channel-f", "colecovision", "google-stadia",
+		"intellivision", "neo-geo", "nuon", "odyssey", "odyssey-2", "ouya", "pc-fx", "turbografx-16",
+		"vectrex", "zeebo",
+	},
+	"other_handhelds": {
+		"arduboy", "evercade", "gamate", "game-com", "gizmondo", "mega-duck", "n-gage", "neo-geo-pocket",
+		"playdate", "supervision", "wonderswan", "zodiac",
+	},
+}
+
+// Every Platform is in its group, and a user who made no choice is offered
+// only those that are on by default.
+func TestPlatformGroupsAndDefaults(t *testing.T) {
 	truncateAllTables(t)
 	e := newTestEcho(t, testDB, testCfg())
 	_, token := loginNewUser(t, e, "groups", false)
 
-	got := map[string][]string{}
+	on, off := map[string][]string{}, map[string][]string{}
 	for name, p := range listPlatforms(t, e, token) {
-		got[p.Group] = append(got[p.Group], name)
+		if p.Locked {
+			t.Errorf("%s is locked without a Copy", name)
+		}
+		byGroup := off
+		if p.Enabled {
+			byGroup = on
+		}
+		byGroup[p.Group] = append(byGroup[p.Group], name)
 	}
-	want := map[string][]string{
-		"pc_mobile":   {"android", "ios", "mac", "pc-linux", "pc-windows", "web-browser"},
-		"playstation": {"playstation", "playstation-2", "playstation-3", "playstation-4", "playstation-5", "playstation-psp", "playstation-vita"},
-		"xbox":        {"xbox", "xbox-360", "xbox-one", "xbox-series"},
-		"nintendo": {
-			"nintendo-3ds", "nintendo-64", "nintendo-ds", "nintendo-game-boy", "nintendo-game-boy-advance",
-			"nintendo-game-boy-color", "nintendo-gamecube", "nintendo-nes", "nintendo-snes", "nintendo-switch",
-			"nintendo-switch-2", "nintendo-wii", "nintendo-wii-u",
-		},
-		"sega": {"sega-dreamcast", "sega-genesis"},
-		"vr":   {"meta-quest"},
-	}
-	for _, names := range got {
-		slices.Sort(names)
-	}
-	if !maps.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("groups = %v\nwant %v", got, want)
+	for _, tt := range []struct {
+		name      string
+		got, want map[string][]string
+	}{{"on", on, platformsOnByDefault}, {"off", off, platformsOffByDefault}} {
+		for _, names := range tt.got {
+			slices.Sort(names)
+		}
+		if !maps.EqualFunc(tt.got, tt.want, slices.Equal) {
+			t.Errorf("%s by default = %v\nwant %v", tt.name, tt.got, tt.want)
+		}
 	}
 }
 
@@ -84,12 +126,6 @@ func TestPlatformChoices(t *testing.T) {
 	e := newTestEcho(t, testDB, testCfg())
 	_, token := loginNewUser(t, e, "chooser", false)
 	_, otherToken := loginNewUser(t, e, "other", false)
-
-	for name, p := range listPlatforms(t, e, token) {
-		if !p.Enabled || p.Locked {
-			t.Errorf("%s before any choice: enabled=%v locked=%v, want on and unlocked", name, p.Enabled, p.Locked)
-		}
-	}
 
 	got := choosePlatforms(t, e, token, map[string]bool{"nintendo-64": false, "xbox": false})
 	if got["nintendo-64"].Enabled || got["xbox"].Enabled || !got["nintendo-wii"].Enabled {
@@ -115,7 +151,7 @@ func TestPlatformChoiceFollowsTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := testDB.Exec(`UPDATE platforms SET on_by_default = true`); err != nil {
+		if _, err := testDB.Exec(`UPDATE platforms SET on_by_default = true WHERE name IN ('sega-genesis', 'sega-dreamcast')`); err != nil {
 			t.Error(err)
 		}
 	})

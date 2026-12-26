@@ -443,6 +443,29 @@ func TestPlatforms_IGDBIDs(t *testing.T) {
 		"android":                   {34, 164, 388},
 		"meta-quest":                {384, 386, 471},
 		"mac":                       {14},
+		"playstation":               {7, 441},
+		"sega-dreamcast":            {23, 440},
+
+		"dos": {13}, "commodore-64": {15}, "commodore-16": {93, 94}, "commodore-vic-20": {71},
+		"commodore-pet": {90}, "amiga": {16, 114, 158}, "zx-spectrum": {26}, "zx81": {373},
+		"amstrad-cpc": {25, 506}, "amstrad-pcw": {154}, "atari-st": {63}, "atari-8-bit": {65},
+		"apple-ii": {75}, "apple-iigs": {115}, "msx": {27, 53}, "bbc-micro": {69}, "acorn-electron": {134},
+		"acorn-archimedes": {116}, "pc-60": {157}, "pc-88": {125}, "pc-98": {149}, "sharp-x1": {77},
+		"sharp-x68000": {121}, "fm-7": {152}, "fm-towns": {118}, "ti-99": {129}, "trs-80": {126},
+		"trs-80-color-computer": {151}, "dragon-32-64": {153},
+		"sega-saturn": {32}, "sega-master-system": {64}, "sega-game-gear": {35}, "sega-cd": {78, 482},
+		"sega-32x": {30}, "sega-sg-1000": {84}, "sega-pico": {339},
+		"atari-2600": {59}, "atari-5200": {66}, "atari-7800": {60}, "atari-lynx": {61}, "atari-jaguar": {62, 410},
+		"nintendo-virtual-boy": {87}, "nintendo-game-and-watch": {307}, "nintendo-pokemon-mini": {166},
+		"arcade": {52}, "turbografx-16": {86, 128, 150}, "neo-geo": {79, 80, 136}, "3do": {50}, "cd-i": {117},
+		"colecovision": {68}, "intellivision": {67}, "vectrex": {70}, "odyssey": {88}, "odyssey-2": {133},
+		"channel-f": {127}, "bally-astrocade": {91}, "pc-fx": {274}, "apple-pippin": {476}, "nuon": {122},
+		"zeebo": {240}, "ouya": {72}, "google-stadia": {170},
+		"playdate": {381}, "evercade": {309}, "n-gage": {42}, "wonderswan": {57, 123},
+		"neo-geo-pocket": {119, 120}, "game-com": {379}, "gizmondo": {474}, "zodiac": {44},
+		"supervision": {415}, "gamate": {378}, "mega-duck": {408}, "arduboy": {438},
+		"windows-phone": {74}, "windows-mobile": {405}, "blackberry-os": {73}, "palm-os": {417},
+		"oculus-go": {387}, "visionos": {472},
 	}
 	for name, ids := range want {
 		if got := listed[name].IgdbPlatformIDs; !slices.Equal(got, ids) {
@@ -459,16 +482,48 @@ func TestPlatforms_IGDBIDs(t *testing.T) {
 		t.Errorf("igdb_platform_id = %v, want the main ID 48", ps4.IgdbPlatformID)
 	}
 
-	quest := listed["meta-quest"]
-	if quest.DefaultStorefront == nil || *quest.DefaultStorefront != "meta-horizon-store" {
-		t.Errorf("meta-quest default_storefront = %v, want meta-horizon-store", quest.DefaultStorefront)
+	// The main ID is not always the lowest.
+	for name, id := range map[string]int32{"neo-geo": 80, "turbografx-16": 86, "amiga": 16, "commodore-16": 93} {
+		if got := listed[name].IgdbPlatformID; got == nil || *got != id {
+			t.Errorf("%s: igdb_platform_id = %v, want the main ID %d", name, got, id)
+		}
 	}
-	var stores []string
-	for _, sf := range quest.Storefronts {
-		stores = append(stores, sf.Name)
+
+	// The default storefront first, then the others by name.
+	storefronts := map[string][]string{
+		"meta-quest":    {"meta-horizon-store", "itch-io"},
+		"visionos":      {"apple-app-store"},
+		"oculus-go":     {"meta-horizon-store"},
+		"windows-phone": {"microsoft-store"},
+		"playdate":      {"playdate-catalog", "itch-io"},
+		"arduboy":       {"itch-io", "physical"},
+		"google-stadia": {"stadia-store"},
+		"ouya":          {"ouya-store"},
+		"blackberry-os": {"blackberry-world"},
+		"zeebo":         {"zeebo"},
 	}
-	if !slices.Equal(stores, []string{"itch-io", "meta-horizon-store"}) {
-		t.Errorf("meta-quest storefronts = %v, want [itch-io meta-horizon-store]", stores)
+	for _, names := range platformsOffByDefault {
+		for _, name := range names {
+			if _, ok := storefronts[name]; !ok {
+				storefronts[name] = []string{"physical"}
+			}
+		}
+	}
+	for name, want := range storefronts {
+		p := listed[name]
+		if p.DefaultStorefront == nil {
+			t.Errorf("%s has no default storefront, want %s", name, want[0])
+			continue
+		}
+		got := []string{*p.DefaultStorefront}
+		for _, sf := range p.Storefronts {
+			if sf.Name != *p.DefaultStorefront {
+				got = append(got, sf.Name)
+			}
+		}
+		if !slices.Equal(got, want) || len(p.Storefronts) != len(want) {
+			t.Errorf("%s: default and other storefronts = %v of %d linked, want %v", name, got, len(p.Storefronts), want)
+		}
 	}
 }
 

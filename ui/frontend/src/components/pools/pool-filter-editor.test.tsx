@@ -37,4 +37,42 @@ describe('PoolFilterEditor', () => {
     await user.click(xbox);
     expect(screen.queryByRole('checkbox', { name: 'Xbox' })).not.toBeInTheDocument();
   });
+
+  it('leaves out storefronts whose platforms are off, but one the filter has until it is deselected', async () => {
+    const user = userEvent.setup();
+    const steam = { name: 'steam', display_name: 'Steam' };
+    const stadia = { name: 'stadia-store', display_name: 'Stadia Store' };
+    const ouya = { name: 'ouya-store', display_name: 'Ouya Store' };
+    server.use(
+      http.get('/api/platforms', () =>
+        HttpResponse.json({
+          platforms: [
+            { name: 'pc-windows', display_name: 'PC', enabled: true, storefronts: [steam] },
+            { name: 'google-stadia', display_name: 'S', enabled: false, storefronts: [stadia] },
+            { name: 'ouya', display_name: 'Ouya', enabled: false, storefronts: [ouya] },
+          ],
+        }),
+      ),
+      http.get('/api/platforms/storefronts', () =>
+        HttpResponse.json({ storefronts: [ouya, stadia, steam] }),
+      ),
+    );
+    render(
+      <PoolFilterEditor
+        poolId="p1"
+        initialFilter={{ filters: [{ storefront: ['stadia-store'] }] }}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    await user.click(await screen.findByRole('combobox', { name: /^Storefront/ }));
+
+    expect(await screen.findByRole('checkbox', { name: 'Steam' })).toBeInTheDocument();
+    const selected = screen.getByRole('checkbox', { name: 'Stadia Store' });
+    expect(selected).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Ouya Store' })).not.toBeInTheDocument();
+
+    await user.click(selected);
+    expect(screen.queryByRole('checkbox', { name: 'Stadia Store' })).not.toBeInTheDocument();
+  });
 });

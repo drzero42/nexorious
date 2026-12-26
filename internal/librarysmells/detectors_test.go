@@ -115,6 +115,17 @@ func TestDetectInvalidStorefront(t *testing.T) {
 	seedPlatform(t, quest, "meta-quest", "meta-horizon-store")
 	questItch := seedUserGame(t, userID, 5)
 	seedPlatform(t, questItch, "meta-quest", "itch-io")
+	listed := map[string]string{} // user game → its Copy
+	for i, c := range [][2]string{
+		{"visionos", "apple-app-store"}, {"oculus-go", "meta-horizon-store"}, {"windows-phone", "microsoft-store"},
+		{"playdate", "playdate-catalog"}, {"playdate", "itch-io"}, {"arduboy", "itch-io"}, {"arduboy", "physical"},
+		{"google-stadia", "stadia-store"}, {"ouya", "ouya-store"}, {"blackberry-os", "blackberry-world"},
+		{"zeebo", "zeebo"}, {"sega-saturn", "physical"},
+	} {
+		ug := seedUserGame(t, userID, int32(10+i))
+		seedPlatform(t, ug, c[0], c[1])
+		listed[ug] = c[0] + " from " + c[1]
+	}
 	nullRow := seedUserGame(t, userID, 3)
 	seedPlatform(t, nullRow, "pc-windows", "") // NULL storefront → NOT this check's concern
 
@@ -128,6 +139,11 @@ func TestDetectInvalidStorefront(t *testing.T) {
 	}
 	if got[clean] {
 		t.Error("valid pair must not flag")
+	}
+	for ug, c := range listed {
+		if got[ug] {
+			t.Errorf("%s must not flag", c)
+		}
 	}
 	if got[quest] || got[questItch] {
 		t.Error("Meta Quest's storefronts must not flag")

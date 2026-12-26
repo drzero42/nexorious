@@ -23,7 +23,7 @@ import {
   useFilterOptions,
   useAllTags,
 } from '@/hooks';
-import { offeredPlatforms } from '@/lib/offered-platforms';
+import { offeredPlatforms, offeredStorefronts } from '@/lib/offered-platforms';
 import { sanitizeFilter, isValidFilter } from '@/lib/pool-filter';
 import { invalidAchievementFacet, withoutAchievementFacets } from '@/lib/achievements';
 import { AchievementFilterSection } from '@/components/achievement-filter-section';
@@ -74,10 +74,11 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
       value: p.name,
       label: p.display_name ?? p.name,
     }));
-  const storefrontOpts = (storefronts ?? []).map((s) => ({
-    value: s.name,
-    label: s.display_name ?? s.name,
-  }));
+  const storefrontOpts = (selected?: string[]) =>
+    offeredStorefronts(storefronts ?? [], platforms ?? [], selected).map((s) => ({
+      value: s.name,
+      label: s.display_name ?? s.name,
+    }));
   const genreOpts = (options?.genres ?? []).map((g) => ({ value: g, label: g }));
   const themeOpts = (options?.themes ?? []).map((th) => ({ value: th, label: th }));
   const modeOpts = (options?.gameModes ?? []).map((m) => ({ value: m, label: m }));
@@ -159,7 +160,7 @@ function PoolFilterBody({ poolId, initialFilter, onOpenChange }: PoolFilterBodyP
               />
               <MultiSelectFilter
                 label={t('poolFilter.facet.storefront')}
-                options={storefrontOpts}
+                options={storefrontOpts(card.storefront)}
                 selected={card.storefront ?? []}
                 onChange={(v) => updateCard(idx, { storefront: v })}
               />

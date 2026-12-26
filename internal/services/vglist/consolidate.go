@@ -10,7 +10,7 @@ import (
 
 // platformTable maps a normalized vglist platform label (a free-form Wikidata
 // English label) to a Nexorious platform slug. vglist has no fixed platform
-// list, so this covers the common families and unmapped labels are preserved as
+// list, so this covers most platforms Nexorious has and unmapped labels are preserved as
 // provenance notes (never dropped). Keys are lowercased; see normalizeKey.
 var platformTable = map[string]string{
 	"microsoft windows": "pc-windows",
@@ -68,6 +68,143 @@ var platformTable = map[string]string{
 	"genesis":         "sega-genesis",
 	"dreamcast":       "sega-dreamcast",
 	"sega dreamcast":  "sega-dreamcast",
+
+	// Retro and less common platforms: Wikidata's label, then its other names
+	"dos":                        "dos",
+	"ms-dos":                     "dos",
+	"ibm pc dos":                 "dos",
+	"commodore 64":               "commodore-64",
+	"commodore 128":              "commodore-64",
+	"commodore 16":               "commodore-16",
+	"commodore plus/4":           "commodore-16",
+	"commodore vic-20":           "commodore-vic-20",
+	"vic-20":                     "commodore-vic-20",
+	"commodore pet":              "commodore-pet",
+	"commodore amiga":            "amiga",
+	"amiga":                      "amiga",
+	"amiga cd32":                 "amiga",
+	"cdtv":                       "amiga",
+	"commodore cdtv":             "amiga",
+	"zx spectrum":                "zx-spectrum",
+	"sinclair zx81":              "zx81",
+	"zx81":                       "zx81",
+	"amstrad cpc":                "amstrad-cpc",
+	"amstrad gx4000":             "amstrad-cpc",
+	"amstrad pcw":                "amstrad-pcw",
+	"atari st":                   "atari-st",
+	"atari 8-bit family":         "atari-8-bit",
+	"atari 8-bit":                "atari-8-bit",
+	"apple ii series":            "apple-ii",
+	"apple ii":                   "apple-ii",
+	"apple iigs":                 "apple-iigs",
+	"msx":                        "msx",
+	"msx 2":                      "msx",
+	"msx2":                       "msx",
+	"bbc micro":                  "bbc-micro",
+	"acorn electron":             "acorn-electron",
+	"acorn archimedes":           "acorn-archimedes",
+	"pc-6000 series":             "pc-60",
+	"pc-6001":                    "pc-60",
+	"nec pc-8800 series":         "pc-88",
+	"pc-8800":                    "pc-88",
+	"pc-8801":                    "pc-88",
+	"nec pc-9800 series":         "pc-98",
+	"pc-9800":                    "pc-98",
+	"pc-98":                      "pc-98",
+	"sharp x1":                   "sharp-x1",
+	"sharp x68000":               "sharp-x68000",
+	"x68000":                     "sharp-x68000",
+	"fm-7":                       "fm-7",
+	"fm towns":                   "fm-towns",
+	"texas instruments ti-99/4a": "ti-99",
+	"ti-99/4a":                   "ti-99",
+	"trs-80":                     "trs-80",
+	"trs-80 color computer":      "trs-80-color-computer",
+	"dragon 32/64":               "dragon-32-64",
+	"dragon 32":                  "dragon-32-64",
+
+	"sega saturn":        "sega-saturn",
+	"sega master system": "sega-master-system",
+	"master system":      "sega-master-system",
+	"game gear":          "sega-game-gear",
+	"sega game gear":     "sega-game-gear",
+	"sega cd/mega cd":    "sega-cd",
+	"sega cd":            "sega-cd",
+	"mega-cd":            "sega-cd",
+	"sega mega-cd":       "sega-cd",
+	"sega 32x":           "sega-32x",
+	"32x":                "sega-32x",
+	"sg-1000":            "sega-sg-1000",
+	"sega pico":          "sega-pico",
+
+	"atari 2600":      "atari-2600",
+	"atari 5200":      "atari-5200",
+	"atari 7800":      "atari-7800",
+	"atari lynx":      "atari-lynx",
+	"atari jaguar":    "atari-jaguar",
+	"atari jaguar cd": "atari-jaguar",
+
+	"virtual boy":         "nintendo-virtual-boy",
+	"game & watch series": "nintendo-game-and-watch",
+	"game & watch":        "nintendo-game-and-watch",
+	"pokémon mini":        "nintendo-pokemon-mini",
+
+	"arcade video game machine": "arcade",
+	"arcade game":               "arcade",
+	"arcade cabinet":            "arcade",
+	"turbografx-16":             "turbografx-16",
+	"pc engine":                 "turbografx-16",
+	"turbografx-cd":             "turbografx-16",
+	"pc engine supergrafx":      "turbografx-16",
+	"supergrafx":                "turbografx-16",
+	"neo geo":                   "neo-geo",
+	"neo geo aes":               "neo-geo",
+	"neo geo mvs":               "neo-geo",
+	"neo geo cd":                "neo-geo",
+	"3do":                       "3do",
+	"philips cd-i":              "cd-i",
+	"cd-i":                      "cd-i",
+	"colecovision":              "colecovision",
+	"intellivision":             "intellivision",
+	"vectrex":                   "vectrex",
+	"odyssey":                   "odyssey",
+	"magnavox odyssey":          "odyssey",
+	"magnavox odyssey 2":        "odyssey-2",
+	"videopac":                  "odyssey-2",
+	"fairchild channel f":       "channel-f",
+	"bally astrocade":           "bally-astrocade",
+	"pc-fx":                     "pc-fx",
+	"apple pippin":              "apple-pippin",
+	"apple bandai pippin":       "apple-pippin",
+	"nuon":                      "nuon",
+	"zeebo":                     "zeebo",
+	"ouya":                      "ouya",
+	"google stadia":             "google-stadia",
+	"stadia":                    "google-stadia",
+
+	"playdate":             "playdate",
+	"evercade":             "evercade",
+	"n-gage":               "n-gage",
+	"wonderswan":           "wonderswan",
+	"wonderswan color":     "wonderswan",
+	"neo geo pocket":       "neo-geo-pocket",
+	"neo geo pocket color": "neo-geo-pocket",
+	"game.com":             "game-com",
+	"gizmondo":             "gizmondo",
+	"tapwave zodiac":       "zodiac",
+	"watara supervision":   "supervision",
+	"gamate":               "gamate",
+	"mega duck":            "mega-duck",
+	"arduboy":              "arduboy",
+
+	"windows phone":    "windows-phone",
+	"windows mobile":   "windows-mobile",
+	"pocket pc":        "windows-mobile",
+	"blackberry os":    "blackberry-os",
+	"palm os":          "palm-os",
+	"oculus go":        "oculus-go",
+	"visionos":         "visionos",
+	"apple vision pro": "visionos",
 }
 
 // storeMapping is a Nexorious storefront slug plus how it attaches to a platform.
@@ -81,6 +218,9 @@ type storeMapping struct {
 }
 
 var pcPlatforms = []string{"pc-windows", "pc-linux", "mac"}
+
+// itchPlatforms is where itch.io sells games: PC and two handhelds.
+var itchPlatforms = []string{"pc-windows", "pc-linux", "mac", "playdate", "arduboy"}
 
 // battleNetPlatforms is where Battle.net runs: Windows and Mac, not Linux.
 var battleNetPlatforms = []string{"pc-windows", "mac"}
@@ -98,8 +238,8 @@ var storeTable = map[string]storeMapping{
 	"humble":              {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
 	"humble store":        {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
 	"humble bundle":       {storefront: "humble-bundle", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"itch.io":             {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: pcPlatforms},
-	"itch":                {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: pcPlatforms},
+	"itch.io":             {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: itchPlatforms},
+	"itch":                {storefront: "itch-io", defaultPlatform: "pc-windows", compatible: itchPlatforms},
 	"origin":              {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
 	"ea app":              {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
 	"ea desktop":          {storefront: "origin-ea-app", defaultPlatform: "pc-windows", compatible: []string{"pc-windows"}},
@@ -113,8 +253,8 @@ var storeTable = map[string]storeMapping{
 	"blizzard":            {storefront: "battle-net", defaultPlatform: "pc-windows", compatible: battleNetPlatforms},
 	"google play":         {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
 	"google play store":   {storefront: "google-play-store", defaultPlatform: "android", compatible: []string{"android"}},
-	"app store":           {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac"}},
-	"apple app store":     {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac"}},
+	"app store":           {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac", "visionos"}},
+	"apple app store":     {storefront: "apple-app-store", defaultPlatform: "ios", compatible: []string{"ios", "mac", "visionos"}},
 
 	// Console stores: no default platform — attach only to a compatible game
 	// platform, else preserve as a note.
@@ -123,9 +263,9 @@ var storeTable = map[string]storeMapping{
 	"psn":                 {storefront: "playstation-store", compatible: []string{"playstation-3", "playstation-4", "playstation-5", "playstation-vita", "playstation-psp"}},
 	"nintendo eshop":      {storefront: "nintendo-eshop", compatible: []string{"nintendo-switch", "nintendo-switch-2", "nintendo-wii-u", "nintendo-3ds"}},
 	"eshop":               {storefront: "nintendo-eshop", compatible: []string{"nintendo-switch", "nintendo-switch-2", "nintendo-wii-u", "nintendo-3ds"}},
-	"microsoft store":     {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows"}},
-	"xbox store":          {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows"}},
-	"xbox games store":    {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows"}},
+	"microsoft store":     {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}},
+	"xbox store":          {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}},
+	"xbox games store":    {storefront: "microsoft-store", compatible: []string{"xbox-360", "xbox-one", "xbox-series", "pc-windows", "windows-phone"}},
 }
 
 // normalizeKey lowercases and trims a label for case-insensitive table lookup.

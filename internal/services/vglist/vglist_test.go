@@ -215,29 +215,45 @@ func TestParse_NullCompletionAndRatingAndHours(t *testing.T) {
 }
 
 func TestPlatform_UnmappedGoesToNote(t *testing.T) {
-	g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Sega Saturn"}],"stores":[]}`)
+	g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"Sinclair QL"}],"stores":[]}`)
 	if len(g.Platforms) != 0 {
 		t.Errorf("platforms = %+v, want none", g.Platforms)
 	}
-	if g.PersonalNotes == nil || !strings.Contains(*g.PersonalNotes, "Sega Saturn") {
+	if g.PersonalNotes == nil || !strings.Contains(*g.PersonalNotes, "Sinclair QL") {
 		t.Errorf("unmapped platform not in notes: %v", g.PersonalNotes)
 	}
 }
 
 func TestPlatform_AliasesMapToSlugs(t *testing.T) {
 	cases := map[string]string{
-		"Microsoft Windows": "pc-windows",
-		"Windows":           "pc-windows",
-		"PC":                "pc-windows",
-		"Linux":             "pc-linux",
-		"macOS":             "mac",
-		"Mac OS X":          "mac",
-		"PlayStation 4":     "playstation-4",
-		"PlayStation Vita":  "playstation-vita",
-		"Nintendo Switch":   "nintendo-switch",
-		"Xbox 360":          "xbox-360",
-		"Android":           "android",
-		"iOS":               "ios",
+		"Microsoft Windows":         "pc-windows",
+		"Windows":                   "pc-windows",
+		"PC":                        "pc-windows",
+		"Linux":                     "pc-linux",
+		"macOS":                     "mac",
+		"Mac OS X":                  "mac",
+		"PlayStation 4":             "playstation-4",
+		"PlayStation Vita":          "playstation-vita",
+		"Nintendo Switch":           "nintendo-switch",
+		"Xbox 360":                  "xbox-360",
+		"Android":                   "android",
+		"iOS":                       "ios",
+		"Sega Saturn":               "sega-saturn",
+		"Sega Master System":        "sega-master-system",
+		"Sega CD/Mega CD":           "sega-cd",
+		"Commodore Amiga":           "amiga",
+		"Amiga CD32":                "amiga",
+		"CDTV":                      "amiga",
+		"MSX 2":                     "msx",
+		"MS-DOS":                    "dos",
+		"Commodore Plus/4":          "commodore-16",
+		"NEC PC-8800 series":        "pc-88",
+		"arcade video game machine": "arcade",
+		"Neo Geo MVS":               "neo-geo",
+		"PC Engine SuperGrafx":      "turbografx-16",
+		"Pokémon Mini":              "nintendo-pokemon-mini",
+		"Philips CD-i":              "cd-i",
+		"WonderSwan Color":          "wonderswan",
 	}
 	for name, slug := range cases {
 		g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"`+name+`"}],"stores":[]}`)
@@ -289,6 +305,23 @@ func TestStore_ConsoleStorePairsToCompatibleGamePlatform(t *testing.T) {
 	m := platMap(g)
 	if sf, ok := m["playstation-4"]; !ok || sf == nil || *sf != "playstation-store" {
 		t.Errorf("ps4 storefront = %v, want playstation-store", sf)
+	}
+}
+
+// A store goes on the retro or less common platform it sells for, instead of
+// adding a Copy on its default platform that the user doesn't have.
+func TestStore_GoesOnTheLessCommonPlatformItSellsFor(t *testing.T) {
+	for _, tt := range []struct{ platform, store, slug, storefront string }{
+		{"visionOS", "App Store", "visionos", "apple-app-store"},
+		{"Windows Phone", "Microsoft Store", "windows-phone", "microsoft-store"},
+		{"Playdate", "itch.io", "playdate", "itch-io"},
+		{"Arduboy", "itch.io", "arduboy", "itch-io"},
+	} {
+		g := parseOne(t, `{"game":{"name":"X"},"comments":"","platforms":[{"name":"`+tt.platform+`"}],"stores":[{"name":"`+tt.store+`"}]}`)
+		if len(g.Platforms) != 1 || g.Platforms[0].Platform != tt.slug ||
+			g.Platforms[0].Storefront == nil || *g.Platforms[0].Storefront != tt.storefront {
+			t.Errorf("%s from %s = %+v, want one Copy on %s from %s", tt.platform, tt.store, g.Platforms, tt.slug, tt.storefront)
+		}
 	}
 }
 
