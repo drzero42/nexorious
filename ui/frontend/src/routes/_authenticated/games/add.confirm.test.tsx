@@ -19,15 +19,20 @@ const API = '/api';
 
 const STEAM = { name: 'steam', display_name: 'Steam' };
 const PLATFORMS = [
-  { name: 'android', display_name: 'Android', igdb_platform_id: 34, storefronts: [] },
+  { name: 'android', display_name: 'Android', igdb_platform_ids: [34], storefronts: [] },
   {
     name: 'pc-windows',
     display_name: 'PC (Windows)',
-    igdb_platform_id: 6,
+    igdb_platform_ids: [6],
     default_storefront: 'steam',
     storefronts: [STEAM],
   },
-  { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_id: 169, storefronts: [] },
+  {
+    name: 'xbox-series',
+    display_name: 'Xbox Series X/S',
+    igdb_platform_ids: [169],
+    storefronts: [],
+  },
 ];
 
 /** Opens Add Game's confirm page for a game IGDB lists on some platforms. */

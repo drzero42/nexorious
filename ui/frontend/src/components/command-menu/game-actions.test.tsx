@@ -236,8 +236,8 @@ describe('adding a platform', () => {
       http.get(`${API}/platforms`, () =>
         HttpResponse.json({
           platforms: [
-            platform(['android', 'Android'], [], { igdb_platform_id: 34 }),
-            platform(['playstation-5', 'PlayStation 5'], [], { igdb_platform_id: 167 }),
+            platform(['android', 'Android'], [], { igdb_platform_ids: [34] }),
+            platform(['playstation-5', 'PlayStation 5'], [], { igdb_platform_ids: [167] }),
           ],
         }),
       ),
@@ -733,8 +733,8 @@ describe('moving to the library', () => {
       http.get(`${API}/platforms`, () =>
         HttpResponse.json({
           platforms: [
-            { name: 'android', display_name: 'Android', igdb_platform_id: 34 },
-            { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_id: 167 },
+            { name: 'android', display_name: 'Android', igdb_platform_ids: [34] },
+            { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_ids: [167] },
           ],
         }),
       ),

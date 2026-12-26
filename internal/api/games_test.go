@@ -960,25 +960,25 @@ func TestSearchIGDB_ExternalGameID_OwnedPassesPlatformIDs(t *testing.T) {
 	insertAuthTestUser(t, testDB, "u-caller-3", "caller3", "pass123", true, false)
 	token := loginAndGetToken(t, e, "caller3", "pass123")
 	egID := egtest.Insert(t, testDB, egtest.Game{UserID: "u-caller-3", Storefront: "steam", Title: "Owned Title"})
-	egtest.InsertPlatform(t, testDB, egID, "pc-windows", 0)
+	egtest.InsertPlatform(t, testDB, egID, "playstation-4", 0)
 
 	body := fmt.Sprintf(`{"query": "x", "limit": 10, "external_game_id": %q}`, egID)
 	rec := sessionRequest(t, e, http.MethodPost, "/api/games/search/igdb", token, json.RawMessage(body))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	// At least one captured IGDB request body must contain the platform clause for pc-windows (igdb_platform_id=6).
+	// At least one captured IGDB request body must contain the platform clause for PlayStation 4 and PlayStation VR.
 	mu.Lock()
 	defer mu.Unlock()
 	found := false
 	for _, b := range capturedBodies {
-		if strings.Contains(b, "platforms = (6)") {
+		if strings.Contains(b, "platforms = (48,165)") {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Fatalf("expected at least one IGDB request body to contain 'platforms = (6)'; got %v", capturedBodies)
+		t.Fatalf("expected at least one IGDB request body to contain 'platforms = (48,165)'; got %v", capturedBodies)
 	}
 }
 

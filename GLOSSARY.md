@@ -232,7 +232,7 @@ One way a user has a Game, as in a Copy of Celeste: one Platform and, optionally
 _Avoid_: platform (the hardware a Copy runs on), platform row, platform entry, ownership
 
 **Platform**:
-What a user has a Game on, such as PC (Windows) or PlayStation 5. One Platform can have several Copies of a Game, from different Storefronts, such as Steam, GOG and Epic on PC (Windows).
+What a user has a Game on, such as PC (Windows) or PlayStation 5. One Platform can have several Copies of a Game, from different Storefronts, such as Steam, GOG and Epic on PC (Windows). A headset or regional variant IGDB lists on its own counts as the Platform it belongs to: PlayStation VR as PlayStation 4, Super Famicom as Super Nintendo (SNES).
 _Avoid_: storefront (where a Copy came from), system, console
 
 **Storefront**:

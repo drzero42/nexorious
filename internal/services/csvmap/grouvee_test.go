@@ -2,6 +2,7 @@ package csvmap
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -85,4 +86,77 @@ func TestGrouvee_SignatureRejectsUnrelated(t *testing.T) {
 	if err == nil {
 		t.Fatal("want signature rejection for a non-Grouvee header")
 	}
+}
+
+// Grouvee names its platforms as IGDB does, so a headset or regional variant is
+// a name of its own that has to land on the Platform covering it.
+func TestGrouvee_MapsIGDBPlatformNames(t *testing.T) {
+	tests := map[string]string{
+		"PlayStation VR":                      "playstation-4",
+		"PlayStation VR2":                     "playstation-5",
+		"SteamVR":                             "pc-windows",
+		"Oculus Rift":                         "pc-windows",
+		"Oculus VR":                           "pc-windows",
+		"Windows Mixed Reality":               "pc-windows",
+		"Family Computer":                     "nintendo-nes",
+		"Family Computer Disk System":         "nintendo-nes",
+		"Super Famicom":                       "nintendo-snes",
+		"Satellaview":                         "nintendo-snes",
+		"64DD":                                "nintendo-64",
+		"e-Reader / Card-e Reader":            "nintendo-game-boy-advance",
+		"Nintendo DSi":                        "nintendo-ds",
+		"New Nintendo 3DS":                    "nintendo-3ds",
+		"Gear VR":                             "android",
+		"Daydream":                            "android",
+		"Oculus Quest":                        "meta-quest",
+		"Meta Quest 2":                        "meta-quest",
+		"Meta Quest 3":                        "meta-quest",
+		"Nintendo Entertainment System":       "nintendo-nes",
+		"Super Nintendo Entertainment System": "nintendo-snes",
+		"Game Boy":                            "nintendo-game-boy",
+		"Game Boy Color":                      "nintendo-game-boy-color",
+		"Game Boy Advance":                    "nintendo-game-boy-advance",
+		"PlayStation Portable":                "playstation-psp",
+		"Dreamcast":                           "sega-dreamcast",
+		"Sega Mega Drive/Genesis":             "sega-genesis",
+		"Web browser":                         "web-browser",
+	}
+	for name, want := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := grouveePlatforms(t, name)
+			if len(got) != 1 || got[0] != want {
+				t.Errorf("platforms = %v, want [%s]", got, want)
+			}
+		})
+	}
+}
+
+func TestGrouvee_PlatformAndItsHeadsetAreOneCopy(t *testing.T) {
+	if got := grouveePlatforms(t, "PlayStation 4", "PlayStation VR"); len(got) != 1 || got[0] != "playstation-4" {
+		t.Errorf("platforms = %v, want [playstation-4]", got)
+	}
+}
+
+// grouveePlatforms parses a Grouvee row on the named platforms and returns the
+// platform slugs of its Copies.
+func grouveePlatforms(t *testing.T, names ...string) []string {
+	t.Helper()
+	keys := make([]string, len(names))
+	for i, n := range names {
+		keys[i] = `""` + n + `"": {}`
+	}
+	csv := "name,shelves,platforms,date_added_to_collection,review_platform,giantbomb_id,igdb_id\n" +
+		`Astro Bot,{},"{` + strings.Join(keys, ", ") + `}",,,,1` + "\n"
+	games, err := Parse([]byte(csv), Grouvee())
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(games) != 1 {
+		t.Fatalf("want 1 game, got %d", len(games))
+	}
+	var slugs []string
+	for _, p := range games[0].Platforms {
+		slugs = append(slugs, p.Platform)
+	}
+	return slugs
 }

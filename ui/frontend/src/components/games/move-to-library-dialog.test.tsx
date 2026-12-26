@@ -9,9 +9,19 @@ import { MoveToLibraryDialog } from './move-to-library-dialog';
 const API = '/api';
 
 const PLATFORMS = [
-  { name: 'android', display_name: 'Android', igdb_platform_id: 34, storefronts: [] },
-  { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_id: 167, storefronts: [] },
-  { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_id: 169, storefronts: [] },
+  { name: 'android', display_name: 'Android', igdb_platform_ids: [34], storefronts: [] },
+  {
+    name: 'playstation-5',
+    display_name: 'PlayStation 5',
+    igdb_platform_ids: [167],
+    storefronts: [],
+  },
+  {
+    name: 'xbox-series',
+    display_name: 'Xbox Series X/S',
+    igdb_platform_ids: [169],
+    storefronts: [],
+  },
 ];
 
 /** Opens the dialog for a game with the given stored IGDB platforms. */

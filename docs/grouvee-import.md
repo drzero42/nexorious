@@ -93,9 +93,12 @@ From the `dates` array:
 
 Grouvee platform names are IGDB platform names. They map to Nexorious platform
 slugs (`PC (Microsoft Windows)` → `pc-windows`, `PlayStation 4` →
-`playstation-4`, …). The map is **fixture-derived and extensible**; an unrecognized
-platform name passes through unchanged. Grouvee's platform objects carry no
-storefront or purchase date, so imported platforms have neither.
+`playstation-4`, …). The map holds the name of every IGDB platform a Nexorious
+Platform covers, so a headset or regional variant lands on the Platform it belongs
+to: `PlayStation VR` → `playstation-4`, `Super Famicom` → `nintendo-snes`. A game on
+both `PlayStation 4` and `PlayStation VR` gets one Copy. A Copy on any other
+platform is left out. Grouvee's platform objects carry no storefront or purchase
+date, so imported platforms have neither.
 
 ## Merge semantics
 
@@ -113,5 +116,5 @@ existing ones are not duplicated.
 - **Custom shelves** map to `not_started`.
 - **Play-session dates and the `statuses` column are not imported** — Nexorious
   has no model for them.
-- **Platform vocabulary is fixture-derived** — unseen IGDB platform names pass
-  through unmapped.
+- **Copies on platforms Nexorious doesn't have are left out** — the game itself is
+  still imported.

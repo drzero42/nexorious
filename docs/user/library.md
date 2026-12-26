@@ -30,7 +30,7 @@ Press **Edit** to change your own details:
 - **Play status** — where you are with the game (see below).
 - **Rating** — your personal score, one to five stars.
 - **Loved** — mark a game as a favourite.
-- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. When you choose a platform, the ones IGDB lists for the game come first. Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
+- **Copies** — add or remove copies of the game. Each copy is one platform, and optionally the storefront you got it from; for each one set how you own it (owned, borrowed, rented, via a subscription, or no longer owned), the date you acquired it, and hours played. When you choose a platform, the ones IGDB lists for the game come first. A headset counts as the platform it belongs to, so a PlayStation VR game goes on PlayStation 4. Hours for a synced Steam game are filled in from Steam and can't be edited by hand.
 - **Tags** — attach your own labels, creating new ones inline as you go.
 - **Notes** — free-form notes, with basic formatting.
 

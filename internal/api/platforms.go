@@ -36,6 +36,7 @@ func (h *PlatformsHandler) HandleListPlatforms(c *echo.Context) error {
 		Relation("Storefronts", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.OrderExpr("lower(display_name) ASC")
 		}).
+		Relation("IgdbIDs", orderIgdbIDs).
 		OrderExpr("lower(\"platform\".display_name) ASC").
 		Scan(c.Request().Context())
 	if err != nil {
@@ -75,7 +76,8 @@ type platformResponse struct {
 	Name              string               `json:"name"`
 	DisplayName       string               `json:"display_name"`
 	Icon              *string              `json:"icon"`
-	IgdbPlatformID    *int32               `json:"igdb_platform_id"`
+	IgdbPlatformID    *int32               `json:"igdb_platform_id"`            // the main one
+	IgdbPlatformIDs   []int32              `json:"igdb_platform_ids,omitempty"` // every one it covers, ascending; only from the platforms endpoints
 	DefaultStorefront *string              `json:"default_storefront"`
 	Storefronts       []storefrontResponse `json:"storefronts,omitempty"`
 	IconURL           *string              `json:"icon_url"`
@@ -112,10 +114,18 @@ func toPlatformResponse(p models.Platform) platformResponse {
 		DefaultStorefront: p.DefaultStorefront,
 		IconURL:           iconURL("platforms", p.Name, p.Icon),
 	}
+	for _, id := range p.IgdbIDs {
+		resp.IgdbPlatformIDs = append(resp.IgdbPlatformIDs, id.IgdbPlatformID)
+	}
 	for _, sf := range p.Storefronts {
 		resp.Storefronts = append(resp.Storefronts, toStorefrontResponse(sf))
 	}
 	return resp
+}
+
+// orderIgdbIDs sorts a platform's IGDB IDs, so the response is stable.
+func orderIgdbIDs(q *bun.SelectQuery) *bun.SelectQuery {
+	return q.OrderExpr("igdb_platform_id ASC")
 }
 
 // HandleSimpleList handles GET /api/platforms/simple-list.
@@ -142,6 +152,7 @@ func (h *PlatformsHandler) HandleGetPlatform(c *echo.Context) error {
 		Model(&platform).
 		Where("\"platform\".name = ?", name).
 		Relation("Storefronts").
+		Relation("IgdbIDs", orderIgdbIDs).
 		Scan(c.Request().Context())
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
