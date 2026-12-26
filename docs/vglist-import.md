@@ -159,7 +159,7 @@ Every entry is identified by title, so the upload is refused up front with a cle
 
 This is the only non-trivial part of the vglist mapper, because vglist gives two **unpaired** sets (`platforms` and `stores`) and Nexorious models ownership as `(platform, storefront)` entries. The mapper consolidates them as follows.
 
-**Platform name mapping.** Each `platforms[].name` (a Wikidata label) is mapped to a Nexorious platform slug via a case-insensitive table with aliases (e.g. `"Microsoft Windows"`/`"Windows"`/`"PC"` → `pc-windows`; `"macOS"`/`"Mac OS X"`/`"OS X"` → `mac`; `"PlayStation Portable"` → `playstation-psp`). A label absent from the table is **preserved as a provenance note** (`Owned on <label> (no Nexorious platform mapping).`), never dropped and never a failure — the same rule as Darkadia. Because vglist platform names are free-form Wikidata labels with no fixed list, the table covers the common families and the note is the safety net for the long tail.
+**Platform name mapping.** Each `platforms[].name` (a Wikidata label) is mapped to a Nexorious platform slug via a case-insensitive table with aliases (e.g. `"Microsoft Windows"`/`"Windows"`/`"PC"` → `pc-windows`; `"macOS"`/`"Mac OS X"`/`"OS X"` → `mac`; `"PlayStation Portable"` → `playstation-psp`; `"Sega Saturn"` → `sega-saturn`; `"Commodore Amiga"`/`"Amiga CD32"` → `amiga`). A label absent from the table is **preserved as a provenance note** (`Owned on <label> (no Nexorious platform mapping).`), never dropped and never a failure — the same rule as Darkadia. Because vglist platform names are free-form Wikidata labels with no fixed list, the table covers most platforms Nexorious has, by Wikidata's label and other names in use, and the note is the safety net for the long tail.
 
 **Store name mapping.** Each `stores[].name` is mapped (case-insensitive, alias-tolerant) to a Nexorious storefront slug. Each store also carries a **default platform** and a **compatibility set** — the platforms that storefront can plausibly sit on:
 
@@ -169,16 +169,16 @@ This is the only non-trivial part of the vglist mapper, because vglist gives two
 | GOG / GOG.com | `gog` | `pc-windows` | pc-windows, pc-linux, mac |
 | Epic Games Store / Epic | `epic-games-store` | `pc-windows` | pc-windows, pc-linux, mac |
 | Humble (Store/Bundle) | `humble-bundle` | `pc-windows` | pc-windows, pc-linux, mac |
-| itch.io / itch | `itch-io` | `pc-windows` | pc-windows, pc-linux, mac |
+| itch.io / itch | `itch-io` | `pc-windows` | pc-windows, pc-linux, mac, playdate, arduboy |
 | Origin / EA App | `origin-ea-app` | `pc-windows` | pc-windows |
 | Uplay / Ubisoft Connect / Ubisoft Store | `uplay` | `pc-windows` | pc-windows |
 | GamersGate | `gamersgate` | `pc-windows` | pc-windows |
 | Battle.net / Battlenet / Blizzard Battle.net / Blizzard | `battle-net` | `pc-windows` | pc-windows, mac |
 | Google Play (Store) | `google-play-store` | `android` | android |
-| Apple App Store / App Store | `apple-app-store` | `ios` | ios, mac |
+| Apple App Store / App Store | `apple-app-store` | `ios` | ios, mac, visionos |
 | PlayStation Store / PlayStation Network / PSN | `playstation-store` | _(none)_ | playstation-3/4/5, playstation-vita, playstation-psp |
 | Nintendo eShop / eShop | `nintendo-eshop` | _(none)_ | nintendo-switch, nintendo-switch-2, nintendo-wii-u, nintendo-3ds |
-| Microsoft Store / Xbox (Games) Store | `microsoft-store` | _(none)_ | xbox-360, xbox-one, xbox-series, pc-windows |
+| Microsoft Store / Xbox (Games) Store | `microsoft-store` | _(none)_ | xbox-360, xbox-one, xbox-series, pc-windows, windows-phone |
 
 A store name absent from the table is **preserved as a provenance note** (`Store: <name> (no Nexorious storefront mapping).`).
 

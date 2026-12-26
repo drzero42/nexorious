@@ -135,7 +135,7 @@ At the bottom is a **Clear Library** action. It removes every game from your col
 
 ### Platforms
 
-The **Platforms** section of your profile decides which platforms you're offered: when you add a game, move one to your library or give it another copy, and in the platform filter of your library and pools. The platforms are in groups, such as PlayStation or Nintendo. Untick a platform to stop seeing it, or untick a group for all of its platforms at once. Every change is saved right away and applies on every device you sign in on.
+The **Platforms** section of your profile decides which platforms you're offered: when you add a game, move one to your library or give it another copy, and in the platform filter of your library and pools, whose storefront filter lists only the storefronts that go with those platforms. The platforms are in groups, such as PlayStation or Nintendo. Older and less common ones, such as Sega Saturn, Commodore 64 and Google Stadia, are off until you tick them. Untick a platform to stop seeing it, or untick a group for all of its platforms at once. Every change is saved right away and applies on every device you sign in on.
 
 A platform you have games on is ticked and can't be turned off. If you turned a platform off and a sync or an import then adds a game on it, it's on for as long as you have a game there. Games on your wishlist don't count, as they have no platform yet.
 

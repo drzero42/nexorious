@@ -20,7 +20,7 @@ import {
   usePools,
 } from '@/hooks';
 import { OwnershipStatus, type LibraryKind } from '@/types';
-import { offeredPlatforms } from '@/lib/offered-platforms';
+import { offeredPlatforms, offeredStorefronts } from '@/lib/offered-platforms';
 import { PLAY_STATUSES } from '@/lib/play-status';
 import { OwnershipStatusSelectItems } from '@/components/status-select-items';
 import {
@@ -111,11 +111,11 @@ export function GameFilters({
   ].sort((a, b) => a.label.localeCompare(b.label));
 
   const storefrontOptions: MultiSelectOption[] = [
-    ...(storefronts?.map((s) => ({
+    ...offeredStorefronts(storefronts ?? [], platforms ?? [], filters.storefronts).map((s) => ({
       value: s.name,
       label: s.display_name,
       icon: <StorefrontIcon storefront={s} size="sm" decorative />,
-    })) ?? []),
+    })),
     { value: 'unknown', label: t('unknown', { ns: 'common' }) },
   ].sort((a, b) => a.label.localeCompare(b.label));
   const genreOptions = filterOptions?.genres?.map((g) => ({ value: g, label: g })) ?? [];

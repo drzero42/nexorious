@@ -71,21 +71,6 @@ vi.mock('lucide-react', () => ({
   ),
 }));
 
-const mockPlatforms: Platform[] = [
-  {
-    name: 'pc',
-    display_name: 'PC',
-  },
-  {
-    name: 'ps5',
-    display_name: 'PlayStation 5',
-  },
-  {
-    name: 'xbox-series-x',
-    display_name: 'Xbox Series X',
-  },
-];
-
 const mockStorefronts: Storefront[] = [
   {
     name: 'steam',
@@ -94,6 +79,22 @@ const mockStorefronts: Storefront[] = [
   {
     name: 'epic-games-store',
     display_name: 'Epic Games Store',
+  },
+];
+
+const mockPlatforms: Platform[] = [
+  {
+    name: 'pc',
+    display_name: 'PC',
+    storefronts: mockStorefronts,
+  },
+  {
+    name: 'ps5',
+    display_name: 'PlayStation 5',
+  },
+  {
+    name: 'xbox-series-x',
+    display_name: 'Xbox Series X',
   },
 ];
 
@@ -428,6 +429,35 @@ describe('GameFilters', () => {
       expect(screen.getByRole('checkbox', { name: 'PC' })).toBeInTheDocument();
       expect(screen.getByRole('checkbox', { name: 'PlayStation 5' })).toBeChecked();
       expect(screen.queryByRole('checkbox', { name: 'Xbox Series X' })).not.toBeInTheDocument();
+    });
+
+    it('leaves out storefronts whose platforms are off, but one that is selected', async () => {
+      const user = userEvent.setup();
+      const { useAllPlatforms, useAllStorefronts } = vi.mocked(await import('@/hooks'));
+      const stadia = { name: 'stadia-store', display_name: 'Stadia Store' };
+      const ouya = { name: 'ouya-store', display_name: 'Ouya Store' };
+      useAllStorefronts.mockReturnValue({
+        data: [...mockStorefronts, stadia, ouya],
+      } as unknown as ReturnType<typeof useAllStorefronts>);
+      useAllPlatforms.mockReturnValue({
+        data: [
+          ...mockPlatforms,
+          { name: 'google-stadia', display_name: 'S', enabled: false, storefronts: [stadia] },
+          { name: 'ouya', display_name: 'O', enabled: false, storefronts: [ouya] },
+        ],
+      } as unknown as ReturnType<typeof useAllPlatforms>);
+      render(
+        <GameFilters
+          {...defaultProps}
+          filters={{ ...defaultProps.filters, storefronts: ['stadia-store'] }}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: /filters/i }));
+      await user.click(screen.getByRole('combobox', { name: /storefront/i }));
+
+      expect(screen.getByRole('checkbox', { name: 'Steam' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'Stadia Store' })).toBeChecked();
+      expect(screen.queryByRole('checkbox', { name: 'Ouya Store' })).not.toBeInTheDocument();
     });
 
     it('handles empty platforms list (still shows Unknown option)', async () => {
