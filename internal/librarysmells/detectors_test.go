@@ -111,6 +111,10 @@ func TestDetectInvalidStorefront(t *testing.T) {
 	seedPlatform(t, flagged, "pc-windows", "nintendo-eshop")
 	clean := seedUserGame(t, userID, 2)
 	seedPlatform(t, clean, "pc-windows", "steam") // valid pair
+	quest := seedUserGame(t, userID, 4)
+	seedPlatform(t, quest, "meta-quest", "meta-horizon-store")
+	questItch := seedUserGame(t, userID, 5)
+	seedPlatform(t, questItch, "meta-quest", "itch-io")
 	nullRow := seedUserGame(t, userID, 3)
 	seedPlatform(t, nullRow, "pc-windows", "") // NULL storefront → NOT this check's concern
 
@@ -124,6 +128,9 @@ func TestDetectInvalidStorefront(t *testing.T) {
 	}
 	if got[clean] {
 		t.Error("valid pair must not flag")
+	}
+	if got[quest] || got[questItch] {
+		t.Error("Meta Quest's storefronts must not flag")
 	}
 	if got[nullRow] {
 		t.Error("NULL storefront must not flag here (covered by storefront-less)")

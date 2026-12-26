@@ -115,12 +115,22 @@ type UserGamePlatform struct {
 type Platform struct {
 	bun.BaseModel `bun:"table:platforms"`
 
-	Name              string       `bun:"name,pk"               json:"name"`
-	DisplayName       string       `bun:"display_name,notnull"  json:"display_name"`
-	Icon              *string      `bun:"icon"                  json:"icon"`
-	IgdbPlatformID    *int32       `bun:"igdb_platform_id"      json:"igdb_platform_id"`
-	DefaultStorefront *string      `bun:"default_storefront"    json:"default_storefront"`
-	Storefronts       []Storefront `bun:"m2m:platform_storefronts,join:Platform=Storefront" json:"storefronts,omitempty"`
+	Name              string           `bun:"name,pk"               json:"name"`
+	DisplayName       string           `bun:"display_name,notnull"  json:"display_name"`
+	Icon              *string          `bun:"icon"                  json:"icon"`
+	IgdbPlatformID    *int32           `bun:"igdb_platform_id"      json:"igdb_platform_id"`
+	DefaultStorefront *string          `bun:"default_storefront"    json:"default_storefront"`
+	Storefronts       []Storefront     `bun:"m2m:platform_storefronts,join:Platform=Storefront" json:"storefronts,omitempty"`
+	IgdbIDs           []PlatformIgdbID `bun:"rel:has-many,join:name=platform" json:"-"`
+}
+
+// PlatformIgdbID is one IGDB platform a Platform covers. The main one is also
+// the Platform's IgdbPlatformID.
+type PlatformIgdbID struct {
+	bun.BaseModel `bun:"table:platform_igdb_ids"`
+
+	IgdbPlatformID int32  `bun:"igdb_platform_id,pk"`
+	Platform       string `bun:"platform,notnull"`
 }
 
 type Storefront struct {

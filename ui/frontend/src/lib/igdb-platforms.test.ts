@@ -3,9 +3,9 @@ import { splitByIgdb, storedIgdbPlatformIds } from './igdb-platforms';
 import type { Platform } from '@/types/platform';
 
 const PLATFORMS: Platform[] = [
-  { name: 'android', display_name: 'Android', igdb_platform_id: 34 },
-  { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_id: 167 },
-  { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_id: 169 },
+  { name: 'android', display_name: 'Android', igdb_platform_ids: [34] },
+  { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_ids: [167] },
+  { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_ids: [169] },
 ];
 
 const names = (platforms: Platform[]) => platforms.map((p) => p.name);
@@ -24,6 +24,20 @@ describe('splitByIgdb', () => {
   ])('lists no platform when %s', (_, ids) => {
     const { listed, others } = splitByIgdb(PLATFORMS, ids);
     expect(listed).toEqual([]);
+    expect(names(others)).toEqual(['android', 'playstation-5', 'xbox-series']);
+  });
+
+  it.each([
+    ['only on a headset the platform covers', [165]],
+    ['on both the platform and its headset', [48, 165]],
+  ])('lists a platform once for a game IGDB lists %s', (_, ids) => {
+    const ps4 = {
+      name: 'playstation-4',
+      display_name: 'PlayStation 4',
+      igdb_platform_ids: [48, 165],
+    };
+    const { listed, others } = splitByIgdb([...PLATFORMS, ps4], ids);
+    expect(names(listed)).toEqual(['playstation-4']);
     expect(names(others)).toEqual(['android', 'playstation-5', 'xbox-series']);
   });
 

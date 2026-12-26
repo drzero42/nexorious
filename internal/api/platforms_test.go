@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -389,5 +390,84 @@ func TestListStorefronts_HasIconURL(t *testing.T) {
 	want := "/logos/storefronts/steam/steam-icon-light.svg"
 	if iconURL != want {
 		t.Fatalf("expected icon_url=%q, got %q", want, iconURL)
+	}
+}
+
+// TestPlatforms_IGDBIDs covers the IDs the SPA matches a game's platforms on:
+// all a Platform covers, from the list and from the single read, with the main
+// one still in igdb_platform_id.
+func TestPlatforms_IGDBIDs(t *testing.T) {
+	truncateAllTables(t)
+	e := newTestEcho(t, testDB, testCfg())
+	_, token := loginNewUser(t, e, "igdbidsuser", false)
+
+	type platform struct {
+		Name              string  `json:"name"`
+		IgdbPlatformID    *int32  `json:"igdb_platform_id"`
+		IgdbPlatformIDs   []int32 `json:"igdb_platform_ids"`
+		DefaultStorefront *string `json:"default_storefront"`
+		Storefronts       []struct {
+			Name string `json:"name"`
+		} `json:"storefronts"`
+	}
+	get := func(path string, into any) {
+		t.Helper()
+		rec := sessionRequest(t, e, http.MethodGet, path, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: expected 200, got %d: %s", path, rec.Code, rec.Body.String())
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), into); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+	}
+
+	var list struct {
+		Platforms []platform `json:"platforms"`
+	}
+	get("/api/platforms", &list)
+	listed := map[string]platform{}
+	for _, p := range list.Platforms {
+		listed[p.Name] = p
+	}
+
+	want := map[string][]int32{
+		"playstation-4":             {48, 165},
+		"playstation-5":             {167, 390},
+		"pc-windows":                {6, 161, 162, 163, 385},
+		"nintendo-nes":              {18, 51, 99},
+		"nintendo-snes":             {19, 58, 306},
+		"nintendo-64":               {4, 416},
+		"nintendo-game-boy-advance": {24, 510},
+		"nintendo-ds":               {20, 159},
+		"nintendo-3ds":              {37, 137},
+		"android":                   {34, 164, 388},
+		"meta-quest":                {384, 386, 471},
+		"mac":                       {14},
+	}
+	for name, ids := range want {
+		if got := listed[name].IgdbPlatformIDs; !slices.Equal(got, ids) {
+			t.Errorf("%s: listed igdb_platform_ids = %v, want %v", name, got, ids)
+		}
+	}
+
+	var ps4 platform
+	get("/api/platforms/playstation-4", &ps4)
+	if !slices.Equal(ps4.IgdbPlatformIDs, want["playstation-4"]) {
+		t.Errorf("single read: igdb_platform_ids = %v, want %v", ps4.IgdbPlatformIDs, want["playstation-4"])
+	}
+	if ps4.IgdbPlatformID == nil || *ps4.IgdbPlatformID != 48 {
+		t.Errorf("igdb_platform_id = %v, want the main ID 48", ps4.IgdbPlatformID)
+	}
+
+	quest := listed["meta-quest"]
+	if quest.DefaultStorefront == nil || *quest.DefaultStorefront != "meta-horizon-store" {
+		t.Errorf("meta-quest default_storefront = %v, want meta-horizon-store", quest.DefaultStorefront)
+	}
+	var stores []string
+	for _, sf := range quest.Storefronts {
+		stores = append(stores, sf.Name)
+	}
+	if !slices.Equal(stores, []string{"itch-io", "meta-horizon-store"}) {
+		t.Errorf("meta-quest storefronts = %v, want [itch-io meta-horizon-store]", stores)
 	}
 }

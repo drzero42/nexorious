@@ -1943,8 +1943,8 @@ func TestSync_IGDBMatch_PassesPlatformIDsFromExternalGame(t *testing.T) {
 		jobID, userID,
 	)
 
-	// Attach two platforms; the baseline seeds them with igdb_platform_id 6 and 3.
-	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "999", Title: "Test Game", Platforms: []string{"pc-windows", "pc-linux"}})
+	// Attach two platforms; IGDB has them as 14 and 3.
+	egID := egtest.Insert(t, testDB, egtest.Game{UserID: userID, Storefront: "steam", ExternalID: "999", Title: "Test Game", Platforms: []string{"mac", "pc-linux"}})
 
 	itemID := uuid.NewString()
 	_, _ = testDB.ExecContext(ctx,
@@ -1960,7 +1960,7 @@ func TestSync_IGDBMatch_PassesPlatformIDsFromExternalGame(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// At least one request body must contain both IGDB platform IDs 6 and 3.
+	// At least one request body must contain both IGDB platform IDs 14 and 3.
 	mu.Lock()
 	bodies := capturedBodies
 	mu.Unlock()
@@ -1969,18 +1969,18 @@ func TestSync_IGDBMatch_PassesPlatformIDsFromExternalGame(t *testing.T) {
 		t.Fatal("no requests reached the IGDB mock server")
 	}
 
-	// With the resolver's ORDER BY p.igdb_platform_id, the clause is built as
-	// platforms = (3,6) (ascending). Assert on the exact clause to avoid
+	// The resolver sorts the IDs, so the clause is built as
+	// platforms = (3,14) (ascending). Assert on the exact clause to avoid
 	// substring collisions with e.g. `limit 6;`.
 	foundPlatformFilter := false
 	for _, b := range bodies {
-		if strings.Contains(b, "platforms = (3,6)") {
+		if strings.Contains(b, "platforms = (3,14)") {
 			foundPlatformFilter = true
 			break
 		}
 	}
 	if !foundPlatformFilter {
-		t.Errorf("expected at least one IGDB request body to contain 'platforms = (3,6)'; got bodies: %v", bodies)
+		t.Errorf("expected at least one IGDB request body to contain 'platforms = (3,14)'; got bodies: %v", bodies)
 	}
 }
 

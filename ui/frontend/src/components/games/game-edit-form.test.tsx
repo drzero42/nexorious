@@ -269,11 +269,11 @@ describe('GameEditForm', () => {
 
   describe("a Copy's platform list", () => {
     const PLATFORMS = [
-      { name: 'android', display_name: 'Android', igdb_platform_id: 34, storefronts: [] },
-      { name: 'pc', display_name: 'PC', igdb_platform_id: 6, storefronts: [] },
-      { name: 'playstation-4', display_name: 'PlayStation 4', igdb_platform_id: 48 },
-      { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_id: 167 },
-      { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_id: 169 },
+      { name: 'android', display_name: 'Android', igdb_platform_ids: [34], storefronts: [] },
+      { name: 'pc', display_name: 'PC', igdb_platform_ids: [6], storefronts: [] },
+      { name: 'playstation-4', display_name: 'PlayStation 4', igdb_platform_ids: [48] },
+      { name: 'playstation-5', display_name: 'PlayStation 5', igdb_platform_ids: [167] },
+      { name: 'xbox-series', display_name: 'Xbox Series X/S', igdb_platform_ids: [169] },
     ];
     const LISTED = 'Available on these platforms';
     const OTHERS = 'Other platforms';

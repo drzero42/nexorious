@@ -10,14 +10,14 @@ export interface IgdbPlatformSplit {
 /**
  * The one rule for which platforms IGDB lists for a game. It matches on IGDB's
  * platform IDs, as the names differ: IGDB's "Xbox Series X|S" is "Xbox Series
- * X/S" here.
+ * X/S" here. A platform is listed when IGDB lists any platform it covers.
  */
 export function splitByIgdb(
   platforms: Platform[],
   igdbPlatformIds: number[] = [],
 ): IgdbPlatformSplit {
   const ids = new Set(igdbPlatformIds);
-  const isListed = (p: Platform) => p.igdb_platform_id != null && ids.has(p.igdb_platform_id);
+  const isListed = (p: Platform) => (p.igdb_platform_ids ?? []).some((id) => ids.has(id));
   return {
     listed: platforms.filter(isListed),
     others: platforms.filter((p) => !isListed(p)),
