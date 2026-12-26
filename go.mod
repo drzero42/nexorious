@@ -15,7 +15,7 @@ require (
 	github.com/labstack/echo/v5 v5.5.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/nicholas-fedor/shoutrrr v0.27.0
+	github.com/nicholas-fedor/shoutrrr v0.28.0
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
 	github.com/paul-mannino/go-fuzzywuzzy v0.0.0-20241117160931-a1769aeb6b21
 	github.com/prometheus/client_golang v1.25.0
@@ -147,6 +147,7 @@ require (
 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
+	github.com/yuin/goldmark/v2 v2.2.1 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
