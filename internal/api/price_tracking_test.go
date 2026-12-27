@@ -267,7 +267,12 @@ func TestPriceTracking_Switch(t *testing.T) {
 	if got := p.ok(http.MethodGet, "/api/price-tracking", ""); got["enabled"] != false {
 		t.Errorf("enabled = %v, want false", got["enabled"])
 	}
+	var itemID string
+	if err := testDB.NewRaw(`SELECT id FROM job_items WHERE job_id = ?`, jobID).Scan(context.Background(), &itemID); err != nil {
+		t.Fatal(err)
+	}
 	for _, r := range [][2]string{
+		{http.MethodPost, "/api/jobs/" + jobID + "/retry-failed"}, {http.MethodPost, "/api/job-items/" + itemID + "/retry"},
 		{http.MethodGet, gamePath}, {http.MethodPost, gamePath}, {http.MethodPost, "/api/price-tracking/check"}, {http.MethodPut, "/api/price-tracking/defaults"},
 	} {
 		if status, out := p.do("owner", r[0], r[1], "{}"); status != 409 || out["code"] != "price_tracking_off" {

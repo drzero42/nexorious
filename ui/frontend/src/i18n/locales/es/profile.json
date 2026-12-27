@@ -374,7 +374,8 @@
   },
   "priceTracking": {
     "title": "Seguimiento de precios",
-    "description": "Con qué empiezas a seguir un juego de tu lista de deseos. Los cambios no afectan a los juegos que ya sigues.",
+    "description": "Con qué empiezas a seguir un juego de tu lista de deseos y cada cuánto se comprueban los precios. Una tienda, una plataforma o un descuento nuevos no cambian los juegos que ya sigues.",
+    "unconfirmed": "Recibe un aviso cuando un juego de tu lista de deseos esté rebajado en una tienda donde compras.",
     "frequency": "Comprobar precios",
     "save": "Guardar",
     "saved": "Ajustes del seguimiento de precios guardados.",

@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
-import { render, screen, waitFor } from '@/test/test-utils';
+import { render, screen, waitFor, within } from '@/test/test-utils';
 import { server } from '@/test/mocks/server';
 import { PriceTrackingSwitch } from '@/components/price-tracking/price-tracking-switch';
 import { NotificationsSection } from '@/components/notifications/notifications-section';
 import { PriceTrackingSection } from './price-tracking-section';
 
-const overview = (enabled: boolean) => ({
+const overview = (enabled: boolean, confirmed = true) => ({
   enabled,
   storefronts: ['steam', 'gog'],
   defaults: {
@@ -16,7 +16,7 @@ const overview = (enabled: boolean) => ({
     platforms: ['pc-windows'],
     min_discount: 50,
     frequency: 'daily',
-    confirmed: true,
+    confirmed,
   },
 });
 
@@ -58,6 +58,31 @@ describe('PriceTrackingSection', () => {
       min_discount: 50,
       frequency: 'weekly',
     });
+  });
+});
+
+describe('PriceTrackingSection, before the user has confirmed anything', () => {
+  it('asks for the deal region before the first defaults are saved', async () => {
+    const user = userEvent.setup();
+    let confirmed = false;
+    server.use(
+      http.get('/api/settings', () => HttpResponse.json({ deal_region: 'us', date_format: 'auto' })),
+      http.get('/api/price-tracking', () => HttpResponse.json(overview(true, confirmed))),
+      http.put('/api/price-tracking/defaults', () => {
+        confirmed = true;
+        return HttpResponse.json(overview(true, true));
+      }),
+    );
+    render(<PriceTrackingSection />);
+
+    await user.click(await screen.findByRole('button', { name: 'Set up price tracking' }));
+    expect(screen.queryByRole('combobox', { name: 'Check prices' })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('combobox', { name: 'Deal region' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('combobox', { name: 'Check prices' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

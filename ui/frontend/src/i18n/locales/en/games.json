@@ -395,7 +395,7 @@
     "failed": "Could not save the change.",
     "nothingSold": "None of your storefronts sells for the platforms you want this game on.",
     "notFound": "Not found on {{storefront}}",
-    "unanswered": "{{storefront}} did not answer. Use “Find a product” to try again.",
+    "unanswered": "Could not look for this game on {{storefront}}. Use “Find a product” to try again.",
     "chooseProduct": "Choose a product",
     "findProduct": "Find a product",
     "findProductOn": "Find a product on {{storefront}}",
@@ -459,7 +459,7 @@
     },
     "setup": {
       "title": "Set up price tracking",
-      "description": "Check these once. They apply to every game you track, and you can change them on your profile.",
+      "description": "Check these once. They apply to the games you track from now on, and you can change them on your profile.",
       "dealRegion": "Deal region",
       "dealRegionHint": "The country whose prices you see.",
       "confirm": "Save and track",

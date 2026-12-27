@@ -64,16 +64,23 @@ func (h *PriceTrackingHandler) RegisterRoutes(e *echo.Echo, adminGroup *echo.Gro
 // whileOn refuses the request while price tracking is switched off.
 func (h *PriceTrackingHandler) whileOn(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
-		ctx := c.Request().Context()
-		on, err := pricetracking.Enabled(ctx, h.db)
-		if err != nil {
-			return dbError(ctx, "price tracking: load switch", err)
-		}
-		if !on {
-			return apierror.New(apierror.PriceTrackingOff)
+		if err := refuseWhileOff(c.Request().Context(), h.db); err != nil {
+			return err
 		}
 		return next(c)
 	}
+}
+
+// refuseWhileOff returns the refusal while price tracking is switched off.
+func refuseWhileOff(ctx context.Context, db bun.IDB) error {
+	on, err := pricetracking.Enabled(ctx, db)
+	if err != nil {
+		return dbError(ctx, "price tracking: load switch", err)
+	}
+	if !on {
+		return apierror.New(apierror.PriceTrackingOff)
+	}
+	return nil
 }
 
 // priceTrackingError maps an error of internal/pricetracking to its response.

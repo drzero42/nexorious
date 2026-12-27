@@ -413,7 +413,7 @@
     "failed": "No se pudo guardar el cambio.",
     "nothingSold": "Ninguna de tus tiendas vende para las plataformas en las que quieres este juego.",
     "notFound": "No se encontró en {{storefront}}",
-    "unanswered": "{{storefront}} no respondió. Usa «Buscar un producto» para volver a intentarlo.",
+    "unanswered": "No se pudo buscar este juego en {{storefront}}. Usa «Buscar un producto» para volver a intentarlo.",
     "chooseProduct": "Elegir un producto",
     "findProduct": "Buscar un producto",
     "findProductOn": "Buscar un producto en {{storefront}}",
@@ -478,7 +478,7 @@
     },
     "setup": {
       "title": "Configurar el seguimiento de precios",
-      "description": "Revísalo una vez. Se aplica a todos los juegos que sigas, y puedes cambiarlo en tu perfil.",
+      "description": "Revísalo una vez. Se aplica a los juegos que sigas a partir de ahora, y puedes cambiarlo en tu perfil.",
       "dealRegion": "Región de ofertas",
       "dealRegionHint": "El país cuyos precios ves.",
       "confirm": "Guardar y seguir",

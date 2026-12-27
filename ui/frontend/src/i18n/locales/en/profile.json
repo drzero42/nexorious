@@ -371,7 +371,8 @@
   },
   "priceTracking": {
     "title": "Price tracking",
-    "description": "What you start tracking a wishlisted game with. Changes here don't affect games you already track.",
+    "description": "What you start tracking a wishlisted game with, and how often prices are checked. A new storefront, platform or discount doesn't change games you already track.",
+    "unconfirmed": "Get notified when a game on your wishlist is on sale at a store you buy from.",
     "frequency": "Check prices",
     "save": "Save",
     "saved": "Price tracking settings saved.",

@@ -152,6 +152,7 @@ function Panel({
         <SetupDialog
           tracking={tracking}
           dealRegion={settings.dealRegion}
+          confirmLabel={t('priceTracking.setup.confirm')}
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);
@@ -254,9 +255,9 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
         const storefront = storefrontOf(s);
         const name = nameOf(s);
         return (
-          <section key={s.seller} aria-label={name}>
-            <div className="flex items-center justify-between gap-2 border-b pb-1">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <section key={s.seller} aria-label={name} className="border-t pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-heading-md">
                 {storefront && <StorefrontIcon storefront={storefront} size="sm" decorative />}
                 {name}
               </h3>

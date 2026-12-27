@@ -21,14 +21,21 @@ import { DefaultFields } from './default-fields';
 interface SetupDialogProps {
   tracking: PriceTracking;
   dealRegion: string;
+  confirmLabel: string;
   onClose: () => void;
   /** The deal region and the defaults are saved. */
   onSaved: () => void;
 }
 
-/** Asked once, the first time a user tracks a game: a user who never chose a
+/** Asked once, before a user first tracks a game or saves defaults: a user who never chose a
  * deal region has the default one. Mount it to open it. */
-export function SetupDialog({ tracking, dealRegion, onClose, onSaved }: SetupDialogProps) {
+export function SetupDialog({
+  tracking,
+  dealRegion,
+  confirmLabel,
+  onClose,
+  onSaved,
+}: SetupDialogProps) {
   const { t } = useTranslation('games');
   const [region, setRegion] = useState(dealRegion);
   const [draft, setDraft] = useState(() => draftOf(tracking.defaults));
@@ -87,7 +94,7 @@ export function SetupDialog({ tracking, dealRegion, onClose, onSaved }: SetupDia
             {t('cancel', { ns: 'common' })}
           </Button>
           <Button onClick={() => void save()} disabled={!values || saving}>
-            {saving ? t('priceTracking.setup.saving') : t('priceTracking.setup.confirm')}
+            {saving ? t('priceTracking.setup.saving') : confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

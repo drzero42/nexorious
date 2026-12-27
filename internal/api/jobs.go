@@ -636,6 +636,11 @@ func (h *JobsHandler) HandleRetryFailed(c *echo.Context) error {
 		return dbError(c.Request().Context(), "jobs: get job", err)
 	}
 
+	if job.JobType == models.JobTypePriceCheck {
+		if err := refuseWhileOff(c.Request().Context(), h.db); err != nil {
+			return err
+		}
+	}
 	n, err := h.lc.Retry(context.WithoutCancel(c.Request().Context()), jobID, nil)
 	if err != nil {
 		return lifecycleHTTPError(c.Request().Context(), err, "retry failed items")
