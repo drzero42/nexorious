@@ -409,7 +409,7 @@
     "discount": "-{{percent}}%",
     "wasPrice": "Regular price: {{price}}",
     "onTarget": "On target",
-    "checkedAt": "Checked {{time}}",
+    "checkedAt": "Checked: {{time}}",
     "state": {
       "unchecked": "Not checked yet",
       "free": "Free",

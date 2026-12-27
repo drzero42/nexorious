@@ -427,7 +427,7 @@
     "discount": "-{{percent}} %",
     "wasPrice": "Precio habitual: {{price}}",
     "onTarget": "En tu precio",
-    "checkedAt": "Comprobado {{time}}",
+    "checkedAt": "Comprobado: {{time}}",
     "state": {
       "unchecked": "Aún sin comprobar",
       "free": "Gratis",
