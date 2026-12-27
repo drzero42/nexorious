@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/drzero42/nexorious/internal/services/storefrontadapter"
@@ -58,6 +59,7 @@ func newGoLegendary(t *testing.T, s *session, assets []fakeAsset) *goLegendary {
 	g := &goLegendary{t: t, dir: s.legendaryDir(), version: "0.21.1", assets: assets}
 	s.run = g.run
 	s.rateLimitWaits = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	s.batchInterval = 0
 	if err := os.MkdirAll(filepath.Join(g.dir, metadataDir), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -533,6 +535,110 @@ func TestIsRateLimited(t *testing.T) {
 	} {
 		if got := isRateLimited(tc.err); got != tc.want {
 			t.Errorf("isRateLimited(%v) = %v, want %v", tc.err, got, tc.want)
+		}
+	}
+}
+
+// Each run opens new connections to Epic, each with its DNS lookups, so runs
+// back to back used up a home DNS server's query limit (#2180).
+func TestListLibrary_SpacesOutBatches(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		games int
+		// limited, when set, has Epic block the second run once.
+		limited bool
+		want    []time.Duration // when each list run starts
+	}{
+		{"one batch does not wait", metadataBatchSize, false, []time.Duration{0}},
+		{"a run starts an interval after the one before", 60, false,
+			[]time.Duration{0, defaultBatchInterval, 2 * defaultBatchInterval}},
+		{"counted from a retry of the one before", 60, true,
+			[]time.Duration{0, defaultBatchInterval, defaultBatchInterval + time.Minute, 2*defaultBatchInterval + time.Minute}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := openTestSession(t)
+				g := newGoLegendary(t, s, library(tc.games))
+				s.batchInterval = defaultBatchInterval
+				s.rateLimitWaits = []time.Duration{time.Minute}
+				if tc.limited {
+					g.limited = func(run, _ int) bool { return run == 2 }
+				}
+				start := time.Now()
+				var got []time.Duration
+				s.run = func(ctx context.Context, subcommand string, args ...string) ([]byte, []byte, error) {
+					if subcommand == "list" {
+						got = append(got, time.Since(start))
+					}
+					return g.run(ctx, subcommand, args...)
+				}
+				if _, err := listAll(t, s); err != nil {
+					t.Fatalf("GetLibrary: %v", err)
+				}
+				if !slices.Equal(got, tc.want) {
+					t.Errorf("list runs started at %v, want %v", got, tc.want)
+				}
+			})
+		})
+	}
+}
+
+// How legendary's output ends when a host name of Epic's cannot be looked up:
+// a crash while it fetches metadata, and a failed login.
+const (
+	lookupCrash = "[Core] WARNING: Fetching metadata for Duck failed, retrying\nTraceback (most recent call last):\n  File \"core.py\", line 574\n" +
+		"requests.exceptions.ConnectionError: HTTPSConnectionPool(host='launcher.store.epicgames.com', port=443): Max retries exceeded with url: /graphql (Caused by NameResolutionError(\"HTTPSConnection(host='launcher.store.epicgames.com', port=443): Failed to resolve 'launcher.store.epicgames.com' ([Errno -3] Try again)\"))"
+	lookupLogin = `[Core] ERROR: HTTP request for login failed: ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'account-public-service-prod03.ol.epicgames.com\', port=443): Max retries exceeded with url: /account/api/oauth/token (Caused by NameResolutionError("HTTPSConnection(host=\'account-public-service-prod03.ol.epicgames.com\', port=443): Failed to resolve \'account-public-service-prod03.ol.epicgames.com\' ([Errno -3] Try again)"))')), please try again later.` +
+		"\n[cli] ERROR: Login failed, cannot continue!"
+)
+
+func TestListLibrary_NameLookupFails(t *testing.T) {
+	for _, tc := range []struct {
+		name, subcommand, stderr string
+		exitZero                 bool
+		wantHost                 string
+	}{
+		{"fetching metadata", "list", lookupCrash, false, "launcher.store.epicgames.com"},
+		{"signing in", "list", lookupLogin, false, "account-public-service-prod03.ol.epicgames.com"},
+		{"signing in for the asset list", "list-installed", lookupLogin, true, "account-public-service-prod03.ol.epicgames.com"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTestSession(t)
+			g := newGoLegendary(t, s, library(60))
+			s.run = func(ctx context.Context, subcommand string, args ...string) ([]byte, []byte, error) {
+				if subcommand != tc.subcommand || (subcommand == "list" && g.listRuns == 0) {
+					return g.run(ctx, subcommand, args...)
+				}
+				if tc.exitZero {
+					return []byte("[]"), []byte(tc.stderr), nil
+				}
+				return nil, nil, &legendaryExitError{subcommand: subcommand, stderr: tc.stderr}
+			}
+			_, err := listAll(t, s)
+			if !errors.Is(err, storefrontadapter.ErrNameLookup) {
+				t.Fatalf("err = %v, want ErrNameLookup", err)
+			}
+			// The message is shown to the user: the host, not legendary's output.
+			if msg := err.Error(); !strings.Contains(msg, tc.wantHost) || strings.Contains(msg, "HTTPSConnectionPool") {
+				t.Errorf("message = %q, want it to name %s without legendary's output", msg, tc.wantHost)
+			}
+			assertNoPlaceholders(t, s)
+		})
+	}
+}
+
+func TestNameLookupHost(t *testing.T) {
+	for _, tc := range []struct {
+		stderr, want string
+	}{
+		{lookupCrash, "launcher.store.epicgames.com"},
+		{lookupLogin, "account-public-service-prod03.ol.epicgames.com"},
+		// legendary got past the failed lookup; it ended for another reason.
+		{lookupCrash + "\nKeyError: 'elements'", ""},
+		{"requests.exceptions.ConnectionError: HTTPSConnectionPool(host='x', port=443): Connection refused", ""},
+	} {
+		if got := nameLookupHost(tc.stderr); got != tc.want {
+			t.Errorf("nameLookupHost(%q) = %q, want %q", tc.stderr, got, tc.want)
 		}
 	}
 }

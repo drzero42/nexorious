@@ -20,7 +20,11 @@
 // legendary fetches every game whose metadata it finds out of date in one
 // burst that Epic rate-limits, and has no option to bound it. So a sync lists
 // the library in runs of at most metadataBatchSize fetches, giving every
-// other game placeholder metadata for the run (batch.go). A placeholder lives
+// other game placeholder metadata for the run (batch.go). Every run opens its
+// connections anew, each with its DNS lookups, so the runs start
+// defaultBatchInterval apart to stay under a home DNS server's query limit
+// (#2180). A run that ends on a failed lookup fails the sync with
+// storefrontadapter.ErrNameLookup. A placeholder lives
 // only in the session directory: it is removed before the session is
 // captured, and a capture it could not be removed from is never stored,
 // neither its sign-in nor its cache. This
