@@ -31,15 +31,20 @@ func (m *Module) search(ctx context.Context, s registered, title, region string)
 }
 
 // Choices returns the products of a Seller to choose Listings from: those
-// IGDB named when tracking started, then what the Seller's search finds for
-// query, by default the game's title. A product that is Gone is left out.
+// IGDB named when it was last asked, then what the Seller's search finds for
+// query, by default the game's title. A product that is Gone or for none of
+// the wanted Platforms is left out.
 func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, query string) ([]Choice, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := minDiscount(ctx, m.db, userID, userGameID, false); err != nil {
+	target, err := loadTarget(ctx, m.db, userID, userGameID, false)
+	if err != nil {
 		return nil, err
+	}
+	if !overlap(s.facts.Platforms, target.Platforms) {
+		return nil, nil
 	}
 	var game struct {
 		Title    string   `bun:"title"`
@@ -90,7 +95,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 	var out []Choice
 	seen := map[string]bool{}
 	for _, q := range all {
-		if q.State == enum.ListingGone || seen[q.ID] {
+		if q.State == enum.ListingGone || seen[q.ID] || !overlap(q.Platforms, target.Platforms) {
 			continue
 		}
 		seen[q.ID] = true
@@ -100,14 +105,14 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 }
 
 // AddListings adds products of a Seller to the user's tracked game, with
-// their prices. A product that is Gone or unknown to the Seller is left out,
-// and one that is already listed stays as it is.
+// their prices. A product that is Gone, unknown to the Seller or for none of
+// the wanted Platforms is left out, and one that is already listed stays as it is.
 func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName string, productIDs []string) (Tracking, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
 		return Tracking{}, err
 	}
-	if _, err := minDiscount(ctx, m.db, userID, userGameID, false); err != nil {
+	if _, err := loadTarget(ctx, m.db, userID, userGameID, false); err != nil {
 		return Tracking{}, err
 	}
 	reg, err := region(ctx, m.db, userID)
@@ -119,7 +124,7 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		return Tracking{}, err
 	}
 	err = m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		percent, err := minDiscount(ctx, tx, userID, userGameID, true)
+		target, err := loadTarget(ctx, tx, userID, userGameID, true)
 		if err != nil {
 			return err
 		}
@@ -130,11 +135,11 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		added := false
 		for _, id := range productIDs {
 			q, ok := quotes[id]
-			if !ok || q.State == enum.ListingGone {
+			if !ok || q.State == enum.ListingGone || !overlap(q.Platforms, target.Platforms) {
 				continue
 			}
 			added = true
-			if err := insertListing(ctx, tx, userGameID, sellerName, q, percent, now == reg); err != nil {
+			if err := insertListing(ctx, tx, userGameID, sellerName, q, target.MinDiscount, now == reg); err != nil {
 				return err
 			}
 		}

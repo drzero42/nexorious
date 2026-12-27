@@ -41,6 +41,9 @@ func (l *listingRow) see(q quote, minDiscount int, quiet bool) {
 	wasGone := l.State != nil && *l.State == enum.ListingGone
 	l.State, l.CheckedAt = &q.State, &q.FetchedAt
 	l.Price, l.Regular, l.Currency = columns(q.Price)
+	if len(q.Platforms) > 0 { // unknown of a product that is gone
+		l.Platforms = q.Platforms
+	}
 	l.settle(minDiscount, quiet)
 	if q.State == enum.ListingGone && !wasGone && !quiet {
 		kind := NoticeGone

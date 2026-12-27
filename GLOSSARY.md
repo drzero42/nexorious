@@ -170,6 +170,10 @@ _Avoid_: Store link (which belongs to an External game), offer, deal
 What the user is willing to pay for a Game on the Wishlist: a minimum discount on the Game, and the maximum prices on its Listings. It is met when either holds on any Listing.
 _Avoid_: price alert, threshold
 
+**Wanted Platforms**:
+The Platforms a user wants a Game on the Wishlist on: those chosen for that Game or, until then, the user's default ones. Only products for one of them become Listings.
+_Avoid_: preferred platforms, target platforms
+
 **Price check**:
 A Job that looks up the current price of every Listing of one user.
 _Avoid_: price sync, price refresh

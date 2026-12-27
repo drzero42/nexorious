@@ -25,6 +25,8 @@ type Facts struct {
 	Name string
 	// Storefront is the slug of the Storefront its products redeem on.
 	Storefront string
+	// Platforms are the names of the Platforms it sells products for.
+	Platforms []string
 	// IGDBSource is IGDB's external game source for the Seller's product IDs;
 	// 0 when IGDB has none.
 	IGDBSource int
@@ -32,6 +34,11 @@ type Facts struct {
 	BatchSize int
 	Rate      Rate
 }
+
+// pcPlatforms is what every product of Steam and GOG counts for, whatever
+// systems its store page names: a Windows game also runs on Linux through
+// Proton (#2189).
+var pcPlatforms = []string{"pc-windows", "mac", "pc-linux"}
 
 // Rate is a Seller's rate limit, shared by every user on the server. At most
 // Burst + PerHour requests are made in any hour.
@@ -50,7 +57,10 @@ type Product struct {
 	// Title and URL are empty for a product the Seller doesn't know.
 	Title string
 	URL   string
-	State enum.ListingState
+	// Platforms are the names of the Platforms the product is for, all of them
+	// in Facts.Platforms. Empty for a product the Seller doesn't know.
+	Platforms []string
+	State     enum.ListingState
 	// Price is nil unless the product is priced, free, or not yet released
 	// with a pre-order price.
 	Price *Price

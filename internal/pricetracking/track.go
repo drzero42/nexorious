@@ -24,7 +24,8 @@ import (
 )
 
 // Outcome is what looking for a game's products at a Seller came to. Empty:
-// the Seller was not asked, as its Storefront is not one of the defaults.
+// the Seller was not asked, as its Storefront is not one of the defaults or it
+// sells nothing for the wanted Platforms.
 type Outcome string
 
 const (
@@ -84,6 +85,7 @@ type listingRow struct {
 	Price            *int64             `bun:"price"`
 	Regular          *int64             `bun:"regular_price"`
 	Currency         *string            `bun:"currency"`
+	Platforms        []string           `bun:"platforms,array"`
 	CheckedAt        *time.Time         `bun:"checked_at"`
 	MaxPrice         *int64             `bun:"max_price"`
 	MaxPriceCurrency *string            `bun:"max_price_currency"`
@@ -92,7 +94,7 @@ type listingRow struct {
 }
 
 const listingColumns = `l.id, l.user_game_id, l.seller, l.product_id, l.title, l.url, l.state, l.price, l.regular_price,
-	l.currency, l.checked_at, l.max_price, l.max_price_currency, l.notified_price, l.pending_notice`
+	l.currency, l.platforms, l.checked_at, l.max_price, l.max_price_currency, l.notified_price, l.pending_notice`
 
 func (l *listingRow) price() *seller.Price { return priceOf(l.Price, l.Regular, l.Currency) }
 
@@ -111,60 +113,67 @@ func (l *listingRow) listing(minDiscount int) Listing {
 	return out
 }
 
-// Track starts tracking a wishlisted game with the user's defaults. At each
-// default Storefront, the one product IGDB names that can be bought becomes a
+// Track starts tracking a wishlisted game with the user's defaults, for the
+// Platforms it is wanted on. At each default Storefront that sells for one of
+// them, the one product IGDB names for a Platform that can be bought becomes a
 // Listing; otherwise the Outcome says whether there is anything to choose
 // from. A game that is already tracked is left as it is.
 //
 // A Seller that doesn't answer fails neither the others nor Track.
 func (m *Module) Track(ctx context.Context, userID, userGameID string) (Tracking, error) {
-	game, err := wishlisted(ctx, m.db, userID, userGameID, false)
-	if err != nil {
+	if err := untilSettled(func() error { return m.track(ctx, userID, userGameID) }); err != nil {
 		return Tracking{}, err
 	}
-	if tr, err := m.Get(ctx, userID, userGameID); !errors.Is(err, ErrNotTracked) {
-		return tr, err
+	return m.Get(ctx, userID, userGameID)
+}
+
+func (m *Module) track(ctx context.Context, userID, userGameID string) error {
+	game, err := wishlisted(ctx, m.db, userID, userGameID, false)
+	if err != nil {
+		return err
+	}
+	if _, err := loadTarget(ctx, m.db, userID, userGameID, false); !errors.Is(err, ErrNotTracked) {
+		return err
 	}
 	defaults, err := m.Defaults(ctx, userID)
 	if err != nil {
-		return Tracking{}, err
+		return err
+	}
+	chosen, err := chosenPlatforms(ctx, m.db, userGameID)
+	if err != nil {
+		return err
+	}
+	platforms := chosen
+	if len(chosen) == 0 {
+		platforms = defaults.Platforms
 	}
 	reg, err := region(ctx, m.db, userID)
 	if err != nil {
-		return Tracking{}, err
+		return err
 	}
-	known, igdbAnswered := m.igdbProducts(ctx, game.GameID)
-
-	finds := make([]find, len(m.sellers))
+	lookFor := make([][]string, len(m.sellers))
 	for i, s := range m.sellers {
-		finds[i].igdbProducts = known[s.facts.IGDBSource]
-		if !slices.Contains(defaults.Storefronts, s.facts.Storefront) {
-			continue
+		if slices.Contains(defaults.Storefronts, s.facts.Storefront) {
+			lookFor[i] = platforms
 		}
-		f, err := m.find(ctx, s, game.Title, finds[i].igdbProducts, reg)
-		if ctx.Err() != nil {
-			return Tracking{}, ctx.Err()
-		}
-		if err != nil && !errors.Is(err, ErrNoAnswer) {
-			return Tracking{}, err
-		}
-		if err != nil {
-			slog.WarnContext(ctx, "price tracking: seller did not answer", logging.KeySource, s.facts.Name, logging.KeyErr, err,
-				logging.Cat(logging.CategoryExternalAPI))
-			f.outcome = OutcomeUnanswered
-		} else if f.outcome == OutcomeNotFound && !igdbAnswered {
-			f.outcome = OutcomeUnanswered
-		}
-		finds[i] = f
+	}
+	finds, err := m.findAll(ctx, game, lookFor, nil, reg)
+	if err != nil {
+		return err
 	}
 
-	err = m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+	return m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := wishlisted(ctx, tx, userID, userGameID, true); err != nil {
 			return err
 		}
+		if still, err := chosenPlatforms(ctx, tx, userGameID); err != nil {
+			return err
+		} else if !slices.Equal(still, chosen) {
+			return errOvertaken
+		}
 		res, err := tx.NewRaw(
-			`INSERT INTO price_targets (user_game_id, min_discount) VALUES (?, ?) ON CONFLICT (user_game_id) DO NOTHING`,
-			userGameID, defaults.MinDiscount,
+			`INSERT INTO price_targets (user_game_id, min_discount, platforms) VALUES (?, ?, ?) ON CONFLICT (user_game_id) DO NOTHING`,
+			userGameID, defaults.MinDiscount, pgdialect.Array(platforms),
 		).Exec(ctx)
 		if err != nil {
 			return fmt.Errorf("insert price target: %w", err)
@@ -177,38 +186,85 @@ func (m *Module) Track(ctx context.Context, userID, userGameID string) (Tracking
 			return err
 		}
 		for i, s := range m.sellers {
-			f := finds[i]
-			if _, err := tx.NewRaw(
-				`INSERT INTO price_target_sellers (user_game_id, seller, igdb_product_ids, outcome) VALUES (?, ?, ?, NULLIF(?, ''))`,
-				userGameID, s.facts.Name, pgdialect.Array(append([]string{}, f.igdbProducts...)), f.outcome,
-			).Exec(ctx); err != nil {
-				return fmt.Errorf("insert price target seller: %w", err)
-			}
-			if f.listing == nil {
-				continue
-			}
-			if err := insertListing(ctx, tx, userGameID, s.facts.Name, *f.listing, defaults.MinDiscount, now == reg); err != nil {
+			if err := finds[i].save(ctx, tx, userGameID, s.facts.Name, defaults.MinDiscount, now == reg); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	if err != nil {
-		return Tracking{}, err
-	}
-	return m.Get(ctx, userID, userGameID)
 }
 
 // find is what was found of a game at one Seller.
 type find struct {
 	igdbProducts []string
 	outcome      Outcome
-	// listing is the product to list without asking.
-	listing *quote
+	// listings are the products to list without asking.
+	listings []quote
 }
 
-// find looks for the products of the game title at s.
-func (m *Module) find(ctx context.Context, s registered, title string, igdbProducts []string, region string) (find, error) {
+// save stores what was found for a tracked game. inRegion: the prices are of
+// the user's deal region.
+func (f find) save(ctx context.Context, tx bun.Tx, userGameID, sellerName string, minDiscount int, inRegion bool) error {
+	if _, err := tx.NewRaw(
+		`INSERT INTO price_target_sellers (user_game_id, seller, igdb_product_ids, outcome) VALUES (?, ?, ?, NULLIF(?, ''))
+		 ON CONFLICT (user_game_id, seller) DO UPDATE SET igdb_product_ids = EXCLUDED.igdb_product_ids, outcome = EXCLUDED.outcome`,
+		userGameID, sellerName, pgdialect.Array(append([]string{}, f.igdbProducts...)), f.outcome,
+	).Exec(ctx); err != nil {
+		return fmt.Errorf("store price target seller: %w", err)
+	}
+	for _, q := range f.listings {
+		if err := insertListing(ctx, tx, userGameID, sellerName, q, minDiscount, inRegion); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// findAll looks for a game's products at each Seller, in their order, on the
+// Platforms in lookFor that it sells for; one with none of them isn't asked.
+// stored are the products known by the Seller's name, for where IGDB names
+// none now.
+func (m *Module) findAll(ctx context.Context, game wishlistedGame, lookFor [][]string, stored map[string][]string, region string) ([]find, error) {
+	finds := make([]find, len(m.sellers))
+	asking := false
+	for i, s := range m.sellers {
+		lookFor[i] = slices.DeleteFunc(slices.Clone(lookFor[i]), func(p string) bool { return !slices.Contains(s.facts.Platforms, p) })
+		asking = asking || len(lookFor[i]) > 0
+	}
+	if !asking {
+		return finds, nil
+	}
+	known, igdbAnswered := m.igdbProducts(ctx, game.GameID)
+	for i, s := range m.sellers {
+		products := known[s.facts.IGDBSource]
+		if len(products) == 0 {
+			products = stored[s.facts.Name]
+		}
+		if len(lookFor[i]) == 0 {
+			finds[i].igdbProducts = products
+			continue
+		}
+		f, err := m.find(ctx, s, game.Title, products, lookFor[i], region)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil && !errors.Is(err, ErrNoAnswer) {
+			return nil, err
+		}
+		if err != nil {
+			slog.WarnContext(ctx, "price tracking: seller did not answer", logging.KeySource, s.facts.Name, logging.KeyErr, err,
+				logging.Cat(logging.CategoryExternalAPI))
+			f.outcome = OutcomeUnanswered
+		} else if f.outcome == OutcomeNotFound && !igdbAnswered {
+			f.outcome = OutcomeUnanswered
+		}
+		finds[i] = f
+	}
+	return finds, nil
+}
+
+// find looks at s for the products of the game title on platforms.
+func (m *Module) find(ctx context.Context, s registered, title string, igdbProducts, platforms []string, region string) (find, error) {
 	f := find{igdbProducts: igdbProducts}
 	quotes, err := m.quotes(ctx, s, igdbProducts, region, nil)
 	if err != nil {
@@ -216,15 +272,13 @@ func (m *Module) find(ctx context.Context, s registered, title string, igdbProdu
 	}
 	var remaining []quote
 	for _, id := range igdbProducts {
-		if q, ok := quotes[id]; ok && q.State != enum.ListingGone {
+		if q, ok := quotes[id]; ok && q.State != enum.ListingGone && overlap(q.Platforms, platforms) {
 			remaining = append(remaining, q)
 		}
 	}
 	if len(remaining) > 0 {
 		f.outcome = OutcomeFound
-		if len(remaining) == 1 {
-			f.listing = &remaining[0]
-		}
+		f.listings = onlyOnes(remaining, platforms)
 		return f, nil
 	}
 	found, err := m.search(ctx, s, title, region)
@@ -233,11 +287,36 @@ func (m *Module) find(ctx context.Context, s registered, title string, igdbProdu
 	}
 	f.outcome = OutcomeNotFound
 	for _, q := range found {
-		if q.State != enum.ListingGone && titleMatches(q.Title, title) {
+		if q.State != enum.ListingGone && overlap(q.Platforms, platforms) && titleMatches(q.Title, title) {
 			f.outcome = OutcomeFound
 		}
 	}
 	return f, nil
+}
+
+// onlyOnes returns the products that are the only one for one of platforms,
+// each once.
+func onlyOnes(products []quote, platforms []string) []quote {
+	only := map[string]bool{}
+	for _, p := range platforms {
+		var ids []string
+		for _, q := range products {
+			if slices.Contains(q.Platforms, p) {
+				ids = append(ids, q.ID)
+			}
+		}
+		if len(ids) == 1 {
+			only[ids[0]] = true
+		}
+	}
+	var out []quote
+	for _, q := range products {
+		if only[q.ID] {
+			out = append(out, q)
+			delete(only, q.ID) // IGDB may name a product twice
+		}
+	}
+	return out
 }
 
 // igdbProducts returns the products IGDB names for a game, by source, and
@@ -310,15 +389,15 @@ func wishlisted(ctx context.Context, db bun.IDB, userID, userGameID string, lock
 // insertListing lists the product q. When it is not of the user's region any
 // more, as that changed meanwhile, the listing waits for its first price.
 func insertListing(ctx context.Context, tx bun.Tx, userGameID, sellerName string, q quote, minDiscount int, inRegion bool) error {
-	l := listingRow{ID: uuid.NewString(), UserGameID: userGameID, Seller: sellerName, ProductID: q.ID, Title: q.Title, URL: q.URL}
+	l := listingRow{ID: uuid.NewString(), UserGameID: userGameID, Seller: sellerName, ProductID: q.ID, Title: q.Title, URL: q.URL, Platforms: q.Platforms}
 	if inRegion {
 		l.see(q, minDiscount, true)
 	}
 	if _, err := tx.NewRaw(
-		`INSERT INTO price_listings (id, user_game_id, seller, product_id, title, url, state, price, regular_price, currency, checked_at, notified_price)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO price_listings (id, user_game_id, seller, product_id, title, url, state, price, regular_price, currency, platforms, checked_at, notified_price)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (user_game_id, seller, product_id) DO NOTHING`,
-		l.ID, l.UserGameID, l.Seller, l.ProductID, l.Title, l.URL, l.State, l.Price, l.Regular, l.Currency, l.CheckedAt, l.NotifiedPrice,
+		l.ID, l.UserGameID, l.Seller, l.ProductID, l.Title, l.URL, l.State, l.Price, l.Regular, l.Currency, pgdialect.Array(l.Platforms), l.CheckedAt, l.NotifiedPrice,
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("insert listing: %w", err)
 	}
@@ -328,10 +407,11 @@ func insertListing(ctx context.Context, tx bun.Tx, userGameID, sellerName string
 // Get returns a tracked game's Price target and Listings. It asks no Seller.
 func (m *Module) Get(ctx context.Context, userID, userGameID string) (Tracking, error) {
 	tr := Tracking{UserGameID: userGameID}
-	var err error
-	if tr.MinDiscount, err = minDiscount(ctx, m.db, userID, userGameID, false); err != nil {
+	target, err := loadTarget(ctx, m.db, userID, userGameID, false)
+	if err != nil {
 		return Tracking{}, err
 	}
+	tr.MinDiscount = target.MinDiscount
 	var outcomes []struct {
 		Seller  string  `bun:"seller"`
 		Outcome Outcome `bun:"outcome"`
@@ -364,43 +444,56 @@ func (m *Module) Get(ctx context.Context, userID, userGameID string) (Tracking, 
 	return tr, nil
 }
 
-// minDiscount returns the minimum discount of the user's tracked game, or
-// ErrNotTracked. With lock the target stays as it is until the transaction
-// ends.
-func minDiscount(ctx context.Context, db bun.IDB, userID, userGameID string, lock bool) (int, error) {
-	query := `SELECT t.min_discount FROM price_targets t JOIN user_games ug ON ug.id = t.user_game_id
+// target is the Price target of a tracked game, and the Platforms it is
+// tracked for.
+type target struct {
+	MinDiscount int      `bun:"min_discount"`
+	Platforms   []string `bun:"platforms,array"`
+}
+
+// loadTarget returns the target of the user's tracked game, or ErrNotTracked.
+// With lock it stays as it is until the transaction ends.
+func loadTarget(ctx context.Context, db bun.IDB, userID, userGameID string, lock bool) (target, error) {
+	query := `SELECT t.min_discount, t.platforms FROM price_targets t JOIN user_games ug ON ug.id = t.user_game_id
 		WHERE t.user_game_id = ? AND ug.user_id = ?`
 	if lock {
 		query += ` FOR UPDATE OF t`
 	}
-	var percent int
-	err := db.NewRaw(query, userGameID, userID).Scan(ctx, &percent)
+	var out target
+	err := db.NewRaw(query, userGameID, userID).Scan(ctx, &out)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrNotTracked
+		return target{}, ErrNotTracked
 	}
 	if err != nil {
-		return 0, fmt.Errorf("load price target: %w", err)
+		return target{}, fmt.Errorf("load price target: %w", err)
 	}
-	return percent, nil
+	return out, nil
 }
 
 // Stop ends the tracking of the user's game, dropping its Listings and Price
-// target.
+// target. The Platforms chosen for it stay.
 func (m *Module) Stop(ctx context.Context, userID, userGameID string) error {
 	return m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if _, err := minDiscount(ctx, tx, userID, userGameID, true); err != nil {
+		if _, err := loadTarget(ctx, tx, userID, userGameID, true); err != nil {
 			return err
 		}
-		return EndTracking(ctx, tx, userGameID)
+		return endTracking(ctx, tx, userGameID)
 	})
 }
 
-// EndTracking ends the tracking of games that leave the Wishlist, in the
-// caller's transaction. Games that are not tracked are left alone.
-func EndTracking(ctx context.Context, db bun.IDB, userGameIDs ...string) error {
+// LeaveWishlist drops everything kept of games that leave the Wishlist, in the
+// caller's transaction: their tracking and the Platforms they were wanted on.
+func LeaveWishlist(ctx context.Context, db bun.IDB, userGameIDs ...string) error {
 	if len(userGameIDs) == 0 {
 		return nil
 	}
+	if _, err := db.NewRaw(`DELETE FROM price_wanted_platforms WHERE user_game_id IN (?)`, bun.List(userGameIDs)).Exec(ctx); err != nil {
+		return fmt.Errorf("drop wanted platforms: %w", err)
+	}
+	return endTracking(ctx, db, userGameIDs...)
+}
+
+func endTracking(ctx context.Context, db bun.IDB, userGameIDs ...string) error {
 	if _, err := db.NewRaw(`DELETE FROM price_targets WHERE user_game_id IN (?)`, bun.List(userGameIDs)).Exec(ctx); err != nil {
 		return fmt.Errorf("end price tracking: %w", err)
 	}

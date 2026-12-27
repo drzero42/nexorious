@@ -67,8 +67,10 @@ type fakeSeller struct {
 	// alias are product IDs the Seller answers with another one.
 	alias map[string]string
 	down  bool
-	// asked are the product IDs of each Prices call.
-	asked [][]string
+	// asked are the product IDs of each Prices call, searches the titles of
+	// each Search.
+	asked    [][]string
+	searches []string
 	// during, when set, runs once while the Seller is being asked for prices.
 	during func()
 }
@@ -83,6 +85,7 @@ func (f *fakeSeller) in(region string) []seller.Product {
 }
 
 func (f *fakeSeller) Search(_ context.Context, _ *seller.Client, title, region string) ([]seller.Product, error) {
+	f.searches = append(f.searches, title)
 	if f.down {
 		return nil, errors.New("down")
 	}
@@ -130,8 +133,18 @@ func (f *fakeSeller) put(p seller.Product) {
 	f.shelf = append(slices.DeleteFunc(f.shelf, func(o seller.Product) bool { return o.ID == p.ID }), p)
 }
 
+// pcs are the Platforms the fake Sellers' products are for unless told
+// otherwise.
+var pcs = []string{"pc-windows", "mac", "pc-linux"}
+
+// on is p, but for platforms.
+func on(p seller.Product, platforms ...string) seller.Product {
+	p.Platforms = platforms
+	return p
+}
+
 func product(id, title string, state enum.ListingState, current, regular int64) seller.Product {
-	p := seller.Product{ID: id, Title: title, URL: "https://store.example/" + id, State: state}
+	p := seller.Product{ID: id, Title: title, URL: "https://store.example/" + id, Platforms: pcs, State: state}
 	if regular > 0 {
 		p.Price = &seller.Price{Current: current, Regular: regular, Currency: "EUR"}
 	}
@@ -174,7 +187,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatalf("empty tables: %v", err)
 	}
 	facts := func(name string, source int) seller.Facts {
-		return seller.Facts{Name: name, Storefront: name, IGDBSource: source, BatchSize: 2, Rate: seller.Rate{PerHour: 1, Burst: 1}}
+		return seller.Facts{Name: name, Storefront: name, Platforms: pcs, IGDBSource: source, BatchSize: 2, Rate: seller.Rate{PerHour: 1, Burst: 1}}
 	}
 	f := &fixture{
 		igdb:  &fakeIGDB{ids: map[int][]string{}},

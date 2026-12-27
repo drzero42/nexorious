@@ -7,8 +7,9 @@ import (
 	"github.com/uptrace/bun"
 )
 
-// TestLeavingTheWishlistEndsPriceTracking: acquiring or removing a tracked
-// game drops its Price target and Listings, whichever way it leaves.
+// TestLeavingTheWishlistEndsPriceTracking: acquiring or removing a game drops
+// its Price target, Listings and wanted Platforms, whichever way it leaves,
+// and the wanted Platforms also when it is not tracked.
 func TestLeavingTheWishlistEndsPriceTracking(t *testing.T) {
 	ctx := context.Background()
 	pc, steam := "pc-windows", "steam"
@@ -36,6 +37,25 @@ func TestLeavingTheWishlistEndsPriceTracking(t *testing.T) {
 		},
 	}
 	for name, leave := range ways {
+		t.Run(name+", untracked", func(t *testing.T) {
+			truncateAllTables(t)
+			userID := seedUser(t)
+			ugID, stays := seedUserGame(t, userID, 1), seedUserGame(t, userID, 2)
+			for _, id := range []string{ugID, stays} {
+				setWishlisted(t, id, true)
+				wantOnSwitch(t, id)
+			}
+			if err := leave(userID, ugID); err != nil {
+				t.Fatalf("leave: %v", err)
+			}
+			var wanted []string
+			if err := testDB.NewRaw(`SELECT user_game_id FROM price_wanted_platforms`).Scan(ctx, &wanted); err != nil {
+				t.Fatalf("read wanted platforms: %v", err)
+			}
+			if len(wanted) != 1 || wanted[0] != stays {
+				t.Errorf("wanted platforms of %v, want only the game that stays (%s)", wanted, stays)
+			}
+		})
 		t.Run(name, func(t *testing.T) {
 			truncateAllTables(t)
 			userID, other := seedUser(t), seedUser(t)
@@ -61,6 +81,16 @@ func TestLeavingTheWishlistEndsPriceTracking(t *testing.T) {
 				t.Errorf("tracked %v, listed %v, want only the two games that stay (%s, %s)", tracked, listed, stays, theirs)
 			}
 		})
+	}
+}
+
+// wantOnSwitch chooses the Platform a user game is wanted on.
+func wantOnSwitch(t *testing.T, ugID string) {
+	t.Helper()
+	if _, err := testDB.NewRaw(
+		`INSERT INTO price_wanted_platforms (user_game_id, platform) VALUES (?, 'nintendo-switch')`, ugID,
+	).Exec(context.Background()); err != nil {
+		t.Fatalf("want on switch: %v", err)
 	}
 }
 

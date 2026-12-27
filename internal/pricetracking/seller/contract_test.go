@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,6 +57,9 @@ func TestSellerContract(t *testing.T) {
 			if facts.Storefront == "" || facts.BatchSize < 1 || facts.Rate.PerHour < 1 || facts.Rate.Burst < 1 {
 				t.Errorf("facts = %+v, want a storefront, a batch size and a rate", facts)
 			}
+			if len(facts.Platforms) == 0 {
+				t.Error("the Seller sells for no Platform")
+			}
 			rec := replay(t, facts.Name)
 			c := NewClient(facts.Rate, noLimit{}, rec)
 
@@ -73,7 +77,7 @@ func TestSellerContract(t *testing.T) {
 				if p.State != want {
 					t.Errorf("%s: state = %q, want %q", id, p.State, want)
 				}
-				checkProduct(t, p, id == k.unknown)
+				checkProduct(t, facts, p, id == k.unknown)
 				// GOG answers for one product otherwise than for several.
 				if alone := pricesByID(t, s, c, []string{id}, k.region)[id]; alone.State != want {
 					t.Errorf("%s asked for alone: state = %q, want %q", id, alone.State, want)
@@ -99,7 +103,7 @@ func TestSellerContract(t *testing.T) {
 				}
 				seen[p.ID] = true
 				hit = hit || p.Title == k.title
-				checkProduct(t, p, false)
+				checkProduct(t, facts, p, false)
 			}
 			if !hit {
 				t.Errorf("search for %q does not find %q in %+v", k.search, k.title, found)
@@ -167,9 +171,18 @@ func pricesByID(t *testing.T, s Seller, c *Client, ids []string, region string) 
 	return out
 }
 
-// checkProduct checks that a product's price fits its state.
-func checkProduct(t *testing.T, p Product, unknown bool) {
+// checkProduct checks that a product's price fits its state, and its Platforms
+// what its Seller sells for.
+func checkProduct(t *testing.T, facts Facts, p Product, unknown bool) {
 	t.Helper()
+	if p.State != enum.ListingGone && len(p.Platforms) == 0 {
+		t.Errorf("%s: can be bought, but for no Platform", p.ID)
+	}
+	for _, platform := range p.Platforms {
+		if !slices.Contains(facts.Platforms, platform) {
+			t.Errorf("%s: for %s, which the Seller says it doesn't sell for", p.ID, platform)
+		}
+	}
 	if !unknown && (p.Title == "" || !strings.HasPrefix(p.URL, "https://")) {
 		t.Errorf("%s: title %q, URL %q, want both", p.ID, p.Title, p.URL)
 	}

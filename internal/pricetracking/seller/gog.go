@@ -42,7 +42,7 @@ func NewGOG() *GOG { return &GOG{} }
 // its products API; its games and catalogue APIs have no limit.
 func (g *GOG) Facts() Facts {
 	return Facts{
-		Name: "gog", Storefront: "gog", IGDBSource: igdb.SourceGOG,
+		Name: "gog", Storefront: "gog", Platforms: pcPlatforms, IGDBSource: igdb.SourceGOG,
 		BatchSize: 100, Rate: Rate{PerHour: 150, Burst: 50, PathPrefix: "/products/"},
 	}
 }
@@ -100,7 +100,7 @@ func (g *GOG) product(ctx context.Context, c *Client, id string) (Product, error
 	if answer.Embedded.Product.ID == 0 {
 		return Product{}, fmt.Errorf("gog: product %s: no product in the answer", id)
 	}
-	p := Product{ID: id, Title: answer.Embedded.Product.Title, URL: answer.Links.Store.Href, State: enum.ListingPriced}
+	p := Product{ID: id, Title: answer.Embedded.Product.Title, URL: answer.Links.Store.Href, Platforms: pcPlatforms, State: enum.ListingPriced}
 	switch {
 	case answer.ReleaseStatus == "unavailable":
 		p.State = enum.ListingGone
@@ -236,7 +236,7 @@ func (g *GOG) Search(ctx context.Context, c *Client, title, region string) ([]Pr
 	}
 	var out []Product
 	for _, found := range answer.Products {
-		p := Product{ID: found.ID, Title: found.Title, URL: found.URL, State: enum.ListingPriced}
+		p := Product{ID: found.ID, Title: found.Title, URL: found.URL, Platforms: pcPlatforms, State: enum.ListingPriced}
 		if found.State == "coming-soon" || found.State == "preorder" {
 			p.State = enum.ListingNotReleased
 		}
