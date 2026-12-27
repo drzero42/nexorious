@@ -77,6 +77,11 @@
       "completed": "Exportación completada",
       "failed": "Exportación fallida"
     },
+    "wishlist": {
+      "target_met": "Precio objetivo alcanzado",
+      "listing_gone": "Un producto requiere atención",
+      "seller_status": "Un vendedor no responde"
+    },
     "admin": {
       "backup": {
         "completed": "Copia de seguridad programada completada",
@@ -94,6 +99,7 @@
   "eventCategories": {
     "sync": "Sincronización",
     "import_export": "Importación / Exportación",
+    "wishlist": "Lista de deseos",
     "backups": "Copias de seguridad",
     "maintenance": "Mantenimiento",
     "updates": "Actualizaciones"

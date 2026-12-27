@@ -156,6 +156,7 @@
   "empty_library_fetch_one": "La tienda devolvió una biblioteca vacía mientras se conoce {{count}} juego, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
   "empty_library_fetch_many": "La tienda devolvió una biblioteca vacía mientras se conocen {{count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
   "empty_library_fetch_other": "La tienda devolvió una biblioteca vacía mientras se conocen {{count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
+  "seller_no_answer": "{{seller}} no respondió. La próxima comprobación de precios lo intentará de nuevo.",
   "external_game_removed": "El juego se eliminó mientras la sincronización estaba en curso.",
   "game_removed": "El juego se eliminó mientras se actualizaban sus metadatos.",
   "job_item_gave_up": "El trabajo de este elemento falló en todos los intentos.",

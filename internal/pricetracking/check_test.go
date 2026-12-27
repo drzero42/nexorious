@@ -39,7 +39,7 @@ func (f *fixture) notices(t *testing.T, user string) []Notice {
 	t.Helper()
 	var out []Notice
 	if err := testDB.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) (err error) {
-		out, err = f.TakeNotices(ctx, tx, user)
+		out, err = TakeNotices(ctx, tx, user)
 		return err
 	}); err != nil {
 		t.Fatalf("TakeNotices: %v", err)

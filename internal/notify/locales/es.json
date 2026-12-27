@@ -57,6 +57,26 @@
   "export_failed_title": "Exportación fallida",
   "export_failed_body": "Tu exportación falló",
 
+  "word_seller": "el vendedor",
+  "wishlist_target_met_title": "Precio objetivo alcanzado",
+  "wishlist_target_met_body_fallback": "Un juego de tu lista de deseos alcanzó su precio objetivo.",
+  "wishlist_listing": "{{.Game}} en {{.Seller}}",
+  "wishlist_listing_priced": "{{.Game}} en {{.Seller}}: {{.Price}}",
+  "wishlist_listing_discounted": "{{.Game}} en {{.Seller}}: {{.Price}} ({{.Discount}} % de descuento)",
+  "wishlist_listing_free": "{{.Game}} en {{.Seller}}: gratis",
+  "wishlist_more": {
+    "one": "y {{.Count}} más en tu lista de deseos",
+    "many": "y {{.Count}} más en tu lista de deseos",
+    "other": "y {{.Count}} más en tu lista de deseos"
+  },
+  "wishlist_listing_gone_title": "Ya no está a la venta",
+  "wishlist_listing_gone_body": "Sustitúyelo o quítalo en la página del juego:",
+  "wishlist_listing_gone_body_fallback": "Un producto que sigues ya no está a la venta. Sustitúyelo o quítalo en la página del juego.",
+  "wishlist_seller_not_answering_title": "{{.Seller}} no responde",
+  "wishlist_seller_not_answering_body": "Nexorious no pudo comprobar tus precios en {{.Seller}}. Se te avisará cuando vuelva a responder.",
+  "wishlist_seller_answering_title": "{{.Seller}} vuelve a responder",
+  "wishlist_seller_answering_body": "Tus precios en {{.Seller}} se están comprobando de nuevo.",
+
   "backup_completed_title": "Copia de seguridad completada",
   "backup_completed_body": "Una copia de seguridad programada se completó correctamente.",
   "backup_failed_title": "Copia de seguridad fallida",
@@ -85,6 +105,7 @@
     "many": "la tienda devolvió una biblioteca vacía mientras se conocen {{.count}} de juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala.",
     "other": "la tienda devolvió una biblioteca vacía mientras se conocen {{.count}} juegos, así que no se marcó nada como eliminado. Si la biblioteca está realmente vacía, restablece los datos de sincronización de esta tienda o desconéctala."
   },
+  "failure_seller_no_answer": "{{.seller}} no respondió.",
   "failure_external_game_removed": "el juego se eliminó mientras la sincronización estaba en curso.",
   "failure_game_removed": "el juego se eliminó mientras se actualizaban sus metadatos.",
   "failure_igdb_game_removed": "IGDB ya no incluye este juego, así que no se pudieron actualizar sus metadatos.",

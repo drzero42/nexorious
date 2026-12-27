@@ -34,6 +34,7 @@ func endingEffectsOnly(o joblifecycle.Outcome) bool {
 // module.
 func RegisterLifecycleKinds(m *joblifecycle.Module) {
 	m.Register(syncKind())
+	m.Register(priceCheckKind())
 	m.Register(&joblifecycle.Kind{
 		JobType: models.JobTypeMetadataRefresh,
 		// Shared game metadata: no line names a user, not even the admin

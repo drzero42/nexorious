@@ -32,6 +32,9 @@ const (
 	TypeImportFailed            = "import.failed"
 	TypeExportCompleted         = "export.completed"
 	TypeExportFailed            = "export.failed"
+	TypeWishlistTargetMet       = "wishlist.target_met"
+	TypeWishlistListingGone     = "wishlist.listing_gone"
+	TypeWishlistSellerStatus    = "wishlist.seller_status"
 	TypeAdminBackupCompleted    = "admin.backup.completed"
 	TypeAdminBackupFailed       = "admin.backup.failed"
 	TypeAdminMaintCompleted     = "admin.maintenance.completed"
@@ -44,6 +47,7 @@ const (
 const (
 	CategorySync         = "sync"
 	CategoryImportExport = "import_export"
+	CategoryWishlist     = "wishlist"
 	CategoryBackups      = "backups"
 	CategoryMaintenance  = "maintenance"
 	CategoryUpdates      = "updates"
@@ -53,6 +57,7 @@ const (
 var categoryNames = map[string]string{
 	CategorySync:         "Sync",
 	CategoryImportExport: "Import / Export",
+	CategoryWishlist:     "Wishlist",
 	CategoryBackups:      "Backups",
 	CategoryMaintenance:  "Maintenance",
 	CategoryUpdates:      "Updates",
@@ -96,6 +101,9 @@ var registry = []EventTypeMeta{
 	event(TypeImportFailed, ScopeUser, CategoryImportExport, "Import failed", true, jobLink),
 	event(TypeExportCompleted, ScopeUser, CategoryImportExport, "Export completed", false, jobLink),
 	event(TypeExportFailed, ScopeUser, CategoryImportExport, "Export failed", true, jobLink),
+	event(TypeWishlistTargetMet, ScopeUser, CategoryWishlist, "Price target met", true, fixedLink(wishlistPath)),
+	event(TypeWishlistListingGone, ScopeUser, CategoryWishlist, "Listing needs attention", true, fixedLink(wishlistPath)),
+	event(TypeWishlistSellerStatus, ScopeUser, CategoryWishlist, "Seller not answering", true, fixedLink(wishlistPath)),
 	event(TypeAdminBackupCompleted, ScopeAdmin, CategoryBackups, "Scheduled backup completed", false, fixedLink(adminBackupsPath)),
 	event(TypeAdminBackupFailed, ScopeAdmin, CategoryBackups, "Scheduled backup failed", true, fixedLink(adminBackupsPath)),
 	event(TypeAdminMaintCompleted, ScopeAdmin, CategoryMaintenance, "Maintenance tasks completed", false, fixedLink(adminMaintenancePath)),

@@ -54,6 +54,25 @@
   "export_failed_title": "Export failed",
   "export_failed_body": "Your export failed",
 
+  "word_seller": "the seller",
+  "wishlist_target_met_title": "Price target met",
+  "wishlist_target_met_body_fallback": "A game on your wishlist met its price target.",
+  "wishlist_listing": "{{.Game}} on {{.Seller}}",
+  "wishlist_listing_priced": "{{.Game}} on {{.Seller}}: {{.Price}}",
+  "wishlist_listing_discounted": "{{.Game}} on {{.Seller}}: {{.Price}} ({{.Discount}}% off)",
+  "wishlist_listing_free": "{{.Game}} on {{.Seller}}: free",
+  "wishlist_more": {
+    "one": "and {{.Count}} more on your wishlist",
+    "other": "and {{.Count}} more on your wishlist"
+  },
+  "wishlist_listing_gone_title": "No longer sold",
+  "wishlist_listing_gone_body": "Replace or remove on the game's page:",
+  "wishlist_listing_gone_body_fallback": "A product you track is no longer sold. Replace or remove it on the game's page.",
+  "wishlist_seller_not_answering_title": "{{.Seller}} isn't answering",
+  "wishlist_seller_not_answering_body": "Nexorious could not check your prices on {{.Seller}}. You will be told when it answers again.",
+  "wishlist_seller_answering_title": "{{.Seller}} is answering again",
+  "wishlist_seller_answering_body": "Your prices on {{.Seller}} are being checked again.",
+
   "backup_completed_title": "Backup completed",
   "backup_completed_body": "A scheduled backup completed successfully.",
   "backup_failed_title": "Backup failed",
@@ -81,6 +100,7 @@
     "one": "the storefront returned an empty library while {{.count}} game is known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
     "other": "the storefront returned an empty library while {{.count}} games are known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it."
   },
+  "failure_seller_no_answer": "{{.seller}} did not answer.",
   "failure_external_game_removed": "the game was removed while the sync was running.",
   "failure_game_removed": "the game was removed while its metadata was being refreshed.",
   "failure_igdb_game_removed": "IGDB no longer lists this game, so its metadata could not be refreshed.",

@@ -34,6 +34,8 @@ import (
 	"github.com/drzero42/nexorious/internal/migrate"
 	"github.com/drzero42/nexorious/internal/notify"
 	"github.com/drzero42/nexorious/internal/observability"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/pricetracking/seller"
 	"github.com/drzero42/nexorious/internal/ratelimit"
 	"github.com/drzero42/nexorious/internal/scheduler"
 	amazongamessvc "github.com/drzero42/nexorious/internal/services/amazongames"
@@ -302,6 +304,10 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	storeLinkDispatchWorker := &tasks.StoreLinkRefreshDispatchWorker{DB: db, LC: lifecycle, Storefronts: storefront.StoreLinkStorefronts()}
 	storeLinkItemWorker := &tasks.StoreLinkRefreshItemWorker{DB: db, LC: lifecycle, ResolverFor: connections.StoreLinkResolverFactory()}
 
+	prices := pricetracking.New(db, igdbClient, seller.All(), func(key string, rps float64, burst int) ratelimit.Limiter {
+		return newLimiter(cfg, db, key, rps, burst)
+	})
+
 	updateState := updatecheck.NewState()
 	updateClient := updatecheck.NewClient()
 
@@ -320,6 +326,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, metaDispatchWorker)
 	river.AddWorker(workers, storeLinkDispatchWorker)
 	river.AddWorker(workers, storeLinkItemWorker)
+	river.AddWorker(workers, &tasks.PriceCheckItemWorker{DB: db, LC: lifecycle, Prices: prices})
 	river.AddWorker(workers, &tasks.MetadataRefreshItemWorker{DB: db, LC: lifecycle, IGDBClient: igdbClient, StoragePath: cfg.StoragePath})
 	dlcCheckWorker := &dlcimport.CheckWorker{DB: db, IGDB: igdbClient}
 	river.AddWorker(workers, dlcCheckWorker)
@@ -330,6 +337,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	river.AddWorker(workers, &scheduler.CleanupExpiredSessionsWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CleanupDiffWorker{DB: db})
 	river.AddWorker(workers, &scheduler.CheckPendingSyncsWorker{DB: db, LC: lifecycle, Connections: connections})
+	river.AddWorker(workers, &scheduler.CheckPendingPriceChecksWorker{DB: db, LC: lifecycle})
 	river.AddWorker(workers, &scheduler.CheckScheduledBackupWorker{DB: db, BackupSvc: backupSvc})
 	river.AddWorker(workers, &notify.NotifyWorker{DB: db, Encrypter: encrypter, Sender: notifySender, PushSender: pushSender})
 	river.AddWorker(workers, &notify.PruneEventsWorker{DB: db})
@@ -519,6 +527,7 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 			river.QueueDefault:          {MaxWorkers: cfg.WorkerCount},
 			tasks.QueueMetadataRefresh:  {MaxWorkers: cfg.MetadataRefreshWorkers},
 			tasks.QueueStoreLinkRefresh: {MaxWorkers: 1},
+			tasks.QueuePriceCheck:       {MaxWorkers: priceCheckWorkers},
 		},
 		PeriodicJobs: scheduler.BuildPeriodicJobs(cfg),
 		Plugins: []rivertype.Plugin{
@@ -538,6 +547,10 @@ func newRiverConfig(cfg *config.Config, obs *observability.Providers, workers *r
 		RescueStuckJobsAfter: riverRescueStuckJobsAfter,
 	}
 }
+
+// priceCheckWorkers lets some checks wait for one Seller's rate limit while
+// others go on.
+const priceCheckWorkers = 4
 
 // riverRescueStuckJobsAfter is how long a River job may run before River's
 // rescuer retries or discards it.

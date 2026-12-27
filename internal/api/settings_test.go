@@ -406,3 +406,60 @@ func TestSettings_KeyboardShortcuts(t *testing.T) {
 	insertUserSettings(t, userID, "0.17.1")
 	want(t, http.MethodGet, "", true)
 }
+
+// A changed deal region clears the tracked prices and checks them again at
+// once, quietly; saving the same region leaves them alone.
+func TestSettings_DealRegionChecksPricesAgain(t *testing.T) {
+	truncateAllTables(t)
+	ctx := context.Background()
+	const userID = "u-settings-region"
+	insertAuthTestUser(t, testDB, userID, "settings-region", "pass123", true, false)
+	e := newTestEcho(t, testDB, testCfg())
+	sessionID := insertAuthTestSession(t, testDB, userID)
+	for _, q := range []string{
+		`INSERT INTO games (id, title, last_updated, created_at) VALUES (1, 'Hades', now(), now())`,
+		`INSERT INTO user_games (id, user_id, game_id, is_wishlisted, created_at, updated_at) VALUES ('ug', '` + userID + `', 1, true, now(), now())`,
+		`INSERT INTO price_targets (user_game_id, min_discount) VALUES ('ug', 50)`,
+		`INSERT INTO price_listings (id, user_game_id, seller, product_id, title, url, state, price, regular_price, currency, checked_at)
+			VALUES ('l', 'ug', 'steam', '1', 'Hades', '', 'priced', 1000, 2000, 'USD', now())`,
+	} {
+		if _, err := testDB.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cancelled := 0
+	for _, step := range []struct {
+		body        string
+		wantPrices  int
+		wantChecked int
+	}{
+		{`{"deal_region":"us"}`, 1, 0}, // the default the user already has
+		{`{"theme":"dark"}`, 1, 0},
+		{`{"deal_region":"dk"}`, 0, 1},
+		{`{"deal_region":"se"}`, 0, 1}, // corrected before the first check is done
+	} {
+		req := httptest.NewRequest(http.MethodPatch, "/api/settings", strings.NewReader(step.body))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "session_id", Value: sessionID})
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PATCH %s: %d %s", step.body, rec.Code, rec.Body.String())
+		}
+		var prices, checks int
+		if err := testDB.NewRaw(`SELECT (SELECT count(*) FROM price_listings WHERE price IS NOT NULL),
+			(SELECT count(*) FROM jobs WHERE job_type = 'price_check' AND source = 'manual' AND status <> 'cancelled' AND user_id = ?)`, userID).Scan(ctx, &prices, &checks); err != nil {
+			t.Fatal(err)
+		}
+		if prices != step.wantPrices || checks != step.wantChecked {
+			t.Errorf("after %s: %d prices and %d checks, want %d and %d", step.body, prices, checks, step.wantPrices, step.wantChecked)
+		}
+	}
+	// The check of the region that was left is replaced, not joined.
+	if err := testDB.NewRaw(`SELECT count(*) FROM jobs WHERE job_type = 'price_check' AND status = 'cancelled'`).Scan(ctx, &cancelled); err != nil {
+		t.Fatal(err)
+	}
+	if cancelled != 1 {
+		t.Errorf("%d cancelled checks, want the one of the first region", cancelled)
+	}
+}

@@ -27,11 +27,11 @@ One run of background work started by a user or the system (a sync, an import, a
 _Avoid_: task, run, River job (the queue's unit of execution, of which one Job may have many)
 
 **Job item**:
-One unit of work inside a Job: one external game in a sync, one game in an import, one game or one storefront in a refresh.
+One unit of work inside a Job: one external game in a sync, one game in an import, one game or one storefront in a refresh, one Seller in a Price check.
 _Avoid_: task, row, entry
 
 **Job kind**:
-The sort of a Job (sync, import from a given source, export, metadata refresh, store-link refresh), which decides how its items are worked and what happens when it ends.
+The sort of a Job (sync, import from a given source, export, metadata refresh, store-link refresh, Price check), which decides how its items are worked and what happens when it ends.
 _Avoid_: job type (one input to the kind, not the whole of it)
 
 **Dispatch**:

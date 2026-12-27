@@ -5,7 +5,8 @@
       "import": "Import",
       "export": "Export",
       "metadata_refresh": "Metadata Refresh",
-      "store_link_refresh": "Store Link Refresh"
+      "store_link_refresh": "Store Link Refresh",
+      "price_check": "Price Check"
     },
     "status": {
       "pending": "Pending",
