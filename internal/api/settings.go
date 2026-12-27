@@ -17,7 +17,6 @@ import (
 	"github.com/drzero42/nexorious/internal/dealregion"
 )
 
-const defaultDealRegion = "us"
 const defaultDateFormat = "auto"
 const defaultTheme = "system"
 const defaultLanguage = "auto"
@@ -78,7 +77,7 @@ type settingsResponse struct {
 func defaultUserSettings(userID string, now time.Time) models.UserSettings {
 	return models.UserSettings{
 		UserID:            userID,
-		DealRegion:        defaultDealRegion,
+		DealRegion:        dealregion.Default,
 		DateFormat:        defaultDateFormat,
 		Theme:             defaultTheme,
 		Language:          defaultLanguage,

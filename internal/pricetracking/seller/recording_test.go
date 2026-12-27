@@ -1,0 +1,142 @@
+package seller
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// recordEnv makes the tests ask the live Sellers and store their answers:
+//
+//	RECORD_SELLERS=1 go test ./internal/pricetracking/seller/
+//
+// Prices and states change, so the literals in the tests then need a look.
+const recordEnv = "RECORD_SELLERS"
+
+// exchange is one recorded request and its answer.
+type exchange struct {
+	URL    string          `json:"url"`
+	Status int             `json:"status"`
+	Body   json.RawMessage `json:"body"`
+}
+
+// recording answers a Seller's requests from testdata, or records them.
+type recording struct {
+	t         *testing.T
+	recording bool
+
+	mu        sync.Mutex
+	exchanges map[string]exchange
+	userAgent []string
+}
+
+// replay returns the recorded answers of the Seller named name.
+func replay(t *testing.T, name string) *recording {
+	t.Helper()
+	r := &recording{t: t, recording: os.Getenv(recordEnv) != "", exchanges: map[string]exchange{}}
+	path := "testdata/" + name + ".json"
+	b, err := os.ReadFile(path)
+	if err == nil {
+		var all []exchange
+		if err := json.Unmarshal(b, &all); err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		for _, e := range all {
+			r.exchanges[e.URL] = e
+		}
+	} else if !r.recording {
+		t.Fatalf("read recording: %v", err)
+	}
+	if r.recording {
+		t.Cleanup(func() { r.save(path) })
+	}
+	return r
+}
+
+func (r *recording) save(path string) {
+	all := make([]exchange, 0, len(r.exchanges))
+	for _, e := range r.exchanges {
+		all = append(all, e)
+	}
+	slices.SortFunc(all, func(a, b exchange) int { return strings.Compare(a.URL, b.URL) })
+	b, err := json.MarshalIndent(all, "", " ")
+	if err != nil {
+		r.t.Fatalf("encode recording: %v", err)
+	}
+	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+		r.t.Fatalf("write recording: %v", err)
+	}
+}
+
+func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.userAgent = append(r.userAgent, req.Header.Get("User-Agent"))
+	key := req.URL.String()
+	if r.recording {
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, err
+		}
+		r.exchanges[key] = exchange{URL: key, Status: resp.StatusCode, Body: trim(r.t, b)}
+	}
+	e, ok := r.exchanges[key]
+	if !ok {
+		r.t.Errorf("no recorded answer to %s", key)
+		return &http.Response{StatusCode: http.StatusTeapot, Body: http.NoBody, Request: req}, nil
+	}
+	return &http.Response{StatusCode: e.Status, Body: io.NopCloser(bytes.NewReader(e.Body)), Request: req}, nil
+}
+
+// bulky are the parts of an answer no Seller reads, left out of a recording.
+var bulky = []string{
+	"_links.self", "description", "overview", "featuresDescription", "copyrights", "screenshots", "videos",
+	"localizations", "supportedOperatingSystems", "bonuses", "tags", "features", "properties", "series",
+	"categories", "content_descriptorids", "included_appids", "active_discounts", "editions", "genres",
+	"developers", "publishers", "publisher", "pegiRating", "esrbRating", "image", "tiny_image", "additionalRequirements",
+	"coverHorizontal", "coverVertical", "operatingSystems", "filters", "ratings", "userPreferredLanguage", "technologies",
+}
+
+// trim removes the bulky parts of a recorded answer. An answer that is not
+// JSON is recorded as null.
+func trim(t *testing.T, b []byte) json.RawMessage {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return json.RawMessage("null")
+	}
+	var walk func(any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, child := range v {
+				if slices.Contains(bulky, k) {
+					delete(v, k)
+					continue
+				}
+				walk(child)
+			}
+		case []any:
+			for _, child := range v {
+				walk(child)
+			}
+		}
+	}
+	walk(v)
+	out, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("encode answer: %v", err)
+	}
+	return out
+}

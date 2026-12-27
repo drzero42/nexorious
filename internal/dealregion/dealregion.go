@@ -24,5 +24,8 @@ var codes = map[string]bool{
 	"us": true, "uy": true, "vn": true, "za": true,
 }
 
+// Default is the region of a user who never chose one.
+const Default = "us"
+
 // Valid reports whether code is a supported psprices region code.
 func Valid(code string) bool { return codes[code] }

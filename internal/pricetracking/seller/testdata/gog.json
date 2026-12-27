@@ -1,0 +1,714 @@
+[
+ {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1207658924",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "5950 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "900 DKK",
+         "lowestPrice": "900 DKK"
+        },
+        {
+         "basePrice": "799 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "119 EUR",
+         "lowestPrice": "119 EUR"
+        },
+        {
+         "basePrice": "875 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "129 USD",
+         "lowestPrice": "129 USD"
+        }
+       ],
+       "product": {
+        "id": 1207658924
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1207658924/prices?countryCode=DK"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1207658924"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1207658924%2C1441199941%2C1179418179",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "5950 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "900 DKK",
+         "lowestPrice": "900 DKK"
+        },
+        {
+         "basePrice": "799 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "119 EUR",
+         "lowestPrice": "119 EUR"
+        },
+        {
+         "basePrice": "875 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "129 USD",
+         "lowestPrice": "129 USD"
+        }
+       ],
+       "product": {
+        "id": 1207658924
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1207658924/prices?countryCode=DK"
+       }
+      }
+     },
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "0 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "0 DKK",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "0 EUR",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "0 USD",
+         "lowestPrice": null
+        }
+       ],
+       "product": {
+        "id": 1441199941
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1441199941/prices?countryCode=DK"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1207658924%2C1441199941%2C1179418179"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1640424747%2C1441199941%2C1179418179",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "29900 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "11950 DKK",
+         "lowestPrice": "11950 DKK"
+        },
+        {
+         "basePrice": "4009 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "1605 EUR",
+         "lowestPrice": "1605 EUR"
+        },
+        {
+         "basePrice": "4399 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "1759 USD",
+         "lowestPrice": "1759 USD"
+        }
+       ],
+       "product": {
+        "id": 1640424747
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1640424747/prices?countryCode=DK"
+       }
+      }
+     },
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "0 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "0 DKK",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "0 EUR",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "0 USD",
+         "lowestPrice": null
+        }
+       ],
+       "product": {
+        "id": 1441199941
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1441199941/prices?countryCode=DK"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1640424747%2C1441199941%2C1179418179"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://api.gog.com/products/prices?countryCode=JP\u0026ids=1207658924",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "99900 JPY",
+         "bonusWalletFunds": "0 JPY",
+         "currency": {
+          "code": "JPY"
+         },
+         "finalPrice": "15000 JPY",
+         "lowestPrice": "99900 JPY"
+        },
+        {
+         "basePrice": "629 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "95 USD",
+         "lowestPrice": "95 USD"
+        }
+       ],
+       "product": {
+        "id": 1207658924
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1207658924/prices?countryCode=JP"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=JP\u0026ids=1207658924"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://api.gog.com/v2/games/1",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "globalWishlist": {
+     "globalWishlistId": "51152851016229393"
+    },
+    "product": {
+     "_links": {
+      "checkout": {
+       "href": "https://www.gog.com/en/checkout/manual/1"
+      },
+      "prices": {
+       "href": "https://api.gog.com/products/1/prices?countryCode={country}",
+       "templated": true
+      }
+     },
+     "category": "GAME",
+     "globalReleaseDate": "1997-09-30T00:00:00+02:00",
+     "gogReleaseDate": "2008-07-14T23:00:00+02:00",
+     "hasDreamlistStories": true,
+     "hasFaqInformation": true,
+     "hasHowLongToBeatInformation": true,
+     "hasOpenCriticInformation": true,
+     "hasPatrons": false,
+     "hasProductCard": false,
+     "id": 1,
+     "isAvailableForSale": false,
+     "isInstallable": true,
+     "isPreorder": false,
+     "isSecret": false,
+     "isVisibleInAccount": true,
+     "isVisibleInCatalog": false,
+     "title": "Fallout Classic"
+    },
+    "productType": "GAME",
+    "uskRating": {
+     "ageRating": 16,
+     "category": {
+      "name": "Approved for children aged 16 and above"
+     }
+    }
+   },
+   "_links": {
+    "backgroundImage": {
+     "href": "https://images.gog-statics.com/c56bad8b70314d26f24c8c83c4e5cd868d01febac500f2401ad44ed2c9a597be.jpg"
+    },
+    "boxArtImage": {
+     "href": "https://images.gog-statics.com/bf18b1c621149cfdae8d4e50bae55cc35c4c7e43e406c1d04895f013e23e0746.jpg"
+    },
+    "forum": {
+     "href": "https://www.gog.com/forum/fallout_series"
+    },
+    "icon": {
+     "href": "https://images.gog-statics.com/0ee7426dcc9c0be3ab629f72e7f8cda0c46b876ca9ebfb931e3d5356b4ce28be.png"
+    },
+    "self": {
+     "href": "https://api.gog.com/v2/games/1?locale=en-US"
+    },
+    "store": {
+     "href": "https://www.gog.com/en/game/fallout_classic"
+    },
+    "support": {
+     "href": "https://www.gog.com/support/fallout_classic"
+    }
+   },
+   "inDevelopment": {
+    "active": false
+   },
+   "isUsingDosBox": false,
+   "releaseStatus": "unavailable",
+   "size": 502
+  }
+ },
+ {
+  "url": "https://api.gog.com/v2/games/1179418179",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "product": {
+     "_links": {
+      "checkout": {
+       "href": "https://www.gog.com/en/checkout/manual/1179418179"
+      },
+      "prices": {
+       "href": "https://api.gog.com/products/1179418179/prices?countryCode={country}",
+       "templated": true
+      }
+     },
+     "category": "PACK",
+     "hasDreamlistStories": true,
+     "hasFaqInformation": true,
+     "hasHowLongToBeatInformation": true,
+     "hasOpenCriticInformation": true,
+     "hasPatrons": false,
+     "hasProductCard": true,
+     "id": 1179418179,
+     "isAvailableForSale": false,
+     "isInstallable": true,
+     "isPreorder": false,
+     "isSecret": true,
+     "isVisibleInAccount": true,
+     "isVisibleInCatalog": true,
+     "title": "The Witcher 3: Wild Hunt — Songs of the Past"
+    },
+    "productType": "PACK"
+   },
+   "_links": {
+    "backgroundImage": {
+     "href": "https://images.gog-statics.com/d8657fc9df2405457052d4a0fe051b50bff36b0892a2509d9e72b58c0d0ee42e.jpg"
+    },
+    "boxArtImage": {
+     "href": "https://images.gog-statics.com/35f56400e4b4c997ed92c0f9eec28f4e8f06b3d59eed79bddfc410472ac2c365.jpg"
+    },
+    "forum": {
+     "href": "https://www.gog.com/forum/the_witcher_3_wild_hunt"
+    },
+    "galaxyBackgroundImage": {
+     "href": "https://images.gog-statics.com/23b53d85523f50f975bd368e4c7bbc7cbe544c819b449e9bb88d96dbd8b0b7a0.jpg"
+    },
+    "logo": {
+     "href": "https://images.gog-statics.com/e38b0f632949b1b3bef00f27f41bf4059826401ee961e25fc75578c81f18007d.png"
+    },
+    "requiresGames": [
+     {
+      "href": "https://api.gog.com/v2/games/1207664663?locale=en-US"
+     },
+     {
+      "href": "https://api.gog.com/v2/games/1640424747?locale=en-US"
+     }
+    ],
+    "self": {
+     "href": "https://api.gog.com/v2/games/1179418179?locale=en-US"
+    },
+    "store": {
+     "href": "https://www.gog.com/en/game/the_witcher_3_wild_hunt_songs_of_the_past"
+    },
+    "support": {
+     "href": "https://www.gog.com/support/the_witcher_3_wild_hunt_songs_of_the_past"
+    }
+   },
+   "inDevelopment": {
+    "active": false
+   },
+   "isUsingDosBox": false,
+   "releaseStatus": "coming-soon",
+   "size": 0
+  }
+ },
+ {
+  "url": "https://api.gog.com/v2/games/1207658924",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "gogRating": {
+     "ageRating": 18
+    },
+    "product": {
+     "_links": {
+      "checkout": {
+       "href": "https://www.gog.com/en/checkout/manual/1207658924"
+      },
+      "prices": {
+       "href": "https://api.gog.com/products/1207658924/prices?countryCode={country}",
+       "templated": true
+      }
+     },
+     "category": "GAME",
+     "globalReleaseDate": "2007-10-26T00:00:00+02:00",
+     "gogReleaseDate": "2011-05-09T23:00:00+02:00",
+     "hasDreamlistStories": true,
+     "hasFaqInformation": true,
+     "hasHowLongToBeatInformation": true,
+     "hasOpenCriticInformation": true,
+     "hasPatrons": true,
+     "hasProductCard": true,
+     "id": 1207658924,
+     "isAvailableForSale": true,
+     "isInstallable": true,
+     "isPreorder": false,
+     "isSecret": false,
+     "isVisibleInAccount": true,
+     "isVisibleInCatalog": true,
+     "title": "The Witcher: Enhanced Edition"
+    },
+    "productType": "GAME",
+    "uskRating": {
+     "ageRating": 18,
+     "category": {
+      "name": "Not approved for young persons aged under 18"
+     }
+    }
+   },
+   "_links": {
+    "backgroundImage": {
+     "href": "https://images.gog-statics.com/c73009d18e964448b9704ad9d69a7c68bab5f8a10df410254bb511f2f9198a3a.jpg"
+    },
+    "boxArtImage": {
+     "href": "https://images.gog-statics.com/32385c2c39b8715a9ccfb159ed481b55503b96526b00866f75a4af48461615a5.jpg"
+    },
+    "forum": {
+     "href": "https://www.gog.com/forum/the_witcher"
+    },
+    "galaxyBackgroundImage": {
+     "href": "https://images.gog-statics.com/46d5f76e789d0f335558b4ea79487ef7f1b2864ca67e77e127494882a3571751.jpg"
+    },
+    "icon": {
+     "href": "https://images.gog-statics.com/82ecfe17e7c3fa7fe3252664927ba9b0014ca17039d8ec1b46275677ab7a7898.png"
+    },
+    "isIncludedInGames": [
+     {
+      "href": "https://api.gog.com/v2/games/1207665493?locale=en-US",
+      "id": 1207665493,
+      "isSecret": false,
+      "releaseStatus": "unavailable"
+     }
+    ],
+    "logo": {
+     "href": "https://images.gog-statics.com/def9381ff2a8047fc343f023e3f976a65818f81381e616ac04094595cb1893a0.png"
+    },
+    "self": {
+     "href": "https://api.gog.com/v2/games/1207658924?locale=en-US"
+    },
+    "store": {
+     "href": "https://www.gog.com/en/game/the_witcher"
+    },
+    "support": {
+     "href": "https://www.gog.com/support/the_witcher"
+    }
+   },
+   "inDevelopment": {
+    "active": false
+   },
+   "isUsingDosBox": false,
+   "releaseStatus": "default",
+   "size": 9706
+  }
+ },
+ {
+  "url": "https://api.gog.com/v2/games/1441199941",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "product": {
+     "_links": {
+      "checkout": {
+       "href": "https://www.gog.com/en/checkout/manual/1441199941"
+      },
+      "prices": {
+       "href": "https://api.gog.com/products/1441199941/prices?countryCode={country}",
+       "templated": true
+      }
+     },
+     "category": "GAME",
+     "globalReleaseDate": "2024-05-21T00:00:00+02:00",
+     "gogReleaseDate": "2024-05-21T12:55:00+02:00",
+     "hasDreamlistStories": true,
+     "hasFaqInformation": true,
+     "hasHowLongToBeatInformation": true,
+     "hasOpenCriticInformation": true,
+     "hasPatrons": false,
+     "hasProductCard": true,
+     "id": 1441199941,
+     "isAvailableForSale": true,
+     "isInstallable": true,
+     "isPreorder": false,
+     "isSecret": true,
+     "isVisibleInAccount": true,
+     "isVisibleInCatalog": true,
+     "title": "The Witcher 3 REDkit"
+    },
+    "productType": "GAME"
+   },
+   "_links": {
+    "backgroundImage": {
+     "href": "https://images.gog-statics.com/a388622b661b4a738ae79ec49bcda56d735171329bcf082b764c0b640ffba749.jpg"
+    },
+    "boxArtImage": {
+     "href": "https://images.gog-statics.com/1da93b20a0389c37d3da140a7b320489030f8d3df31cf9ae11869ebdcabc5e94.jpg"
+    },
+    "forum": {
+     "href": "https://www.gog.com/forum/the_witcher_3_redkit"
+    },
+    "galaxyBackgroundImage": {
+     "href": "https://images.gog-statics.com/f0b4b9b6a1a187e8d190bc915fd16f144cf263a706e199001ecff44ab334199c.jpg"
+    },
+    "icon": {
+     "href": "https://images.gog-statics.com/c7c473b8c3dec46af86ad7914633b6a6284c0e6a23be60beb23939f2e10adbdc.png"
+    },
+    "iconSquare": {
+     "href": "https://images.gog-statics.com/cc10fd60a17c7cbacb0e3b742afeb305bcf8667443b759987b55af6036c87f86.png"
+    },
+    "logo": {
+     "href": "https://images.gog-statics.com/b5e57d8aaf25f8bf73d445839e54373f7bd17c04cf45f3cb1f3faf64201467a1.png"
+    },
+    "requiresGames": [
+     {
+      "href": "https://api.gog.com/v2/games/2021941787?locale=en-US"
+     }
+    ],
+    "self": {
+     "href": "https://api.gog.com/v2/games/1441199941?locale=en-US"
+    },
+    "store": {
+     "href": "https://www.gog.com/en/game/the_witcher_3_redkit"
+    },
+    "support": {
+     "href": "https://www.gog.com/support/the_witcher_3_redkit"
+    }
+   },
+   "inDevelopment": {
+    "active": false
+   },
+   "isUsingDosBox": false,
+   "releaseStatus": "default",
+   "size": 44023
+  }
+ },
+ {
+  "url": "https://api.gog.com/v2/games/99999999999",
+  "status": 404,
+  "body": {
+   "_links": {
+    "href": {
+     "href": "/v2/games/99999999999"
+    }
+   },
+   "message": "Product 99999999999 not found"
+  }
+ },
+ {
+  "url": "https://catalog.gog.com/v1/catalog?countryCode=DK\u0026limit=20\u0026locale=en-US\u0026query=like%3AThe+Witcher+3",
+  "status": 200,
+  "body": {
+   "currentlyShownProductCount": 3,
+   "dreamlistGames": [],
+   "pages": 1,
+   "productCount": 3,
+   "products": [
+    {
+     "galaxyBackgroundImage": "https://images.gog-statics.com/445643f95f77b7c7e65bcede9be2330080a58bf25bfd7870a026bd8524b0b6a4.jpg",
+     "id": "1640424747",
+     "logo": "https://images.gog-statics.com/b9be38f099a07136a703675087d153e358a3c17e3b90824c2608b3fb999fa18b.png",
+     "price": {
+      "base": "$43.99",
+      "baseMoney": {
+       "amount": "43.99",
+       "currency": "USD"
+      },
+      "discount": "-60%",
+      "final": "$17.59",
+      "finalMoney": {
+       "amount": "17.59",
+       "currency": "USD",
+       "discount": "26.40"
+      }
+     },
+     "productState": "default",
+     "productType": "pack",
+     "releaseDate": "2016.08.30",
+     "reviewsCount": 14402,
+     "reviewsRating": 48,
+     "slug": "the_witcher_3_wild_hunt_game_of_the_year_edition",
+     "storeLink": "https://www.gog.com/en/game/the_witcher_3_wild_hunt_game_of_the_year_edition",
+     "storeReleaseDate": "2016.08.29",
+     "title": "The Witcher 3: Wild Hunt — Remastered"
+    },
+    {
+     "galaxyBackgroundImage": "https://images.gog-statics.com/f0b4b9b6a1a187e8d190bc915fd16f144cf263a706e199001ecff44ab334199c.jpg",
+     "id": "1441199941",
+     "logo": "https://images.gog-statics.com/b5e57d8aaf25f8bf73d445839e54373f7bd17c04cf45f3cb1f3faf64201467a1.png",
+     "price": {
+      "base": "$0.00",
+      "baseMoney": {
+       "amount": "0.00",
+       "currency": "USD"
+      },
+      "discount": null,
+      "final": "$0.00",
+      "finalMoney": {
+       "amount": "0.00",
+       "currency": "USD",
+       "discount": "0.00"
+      }
+     },
+     "productState": "default",
+     "productType": "game",
+     "releaseDate": "2024.05.21",
+     "reviewsCount": 116,
+     "reviewsRating": 38,
+     "slug": "the_witcher_3_redkit",
+     "storeLink": "https://www.gog.com/en/game/the_witcher_3_redkit",
+     "storeReleaseDate": "2024.05.21",
+     "title": "The Witcher 3 REDkit"
+    },
+    {
+     "galaxyBackgroundImage": "https://images.gog-statics.com/23b53d85523f50f975bd368e4c7bbc7cbe544c819b449e9bb88d96dbd8b0b7a0.jpg",
+     "id": "1179418179",
+     "logo": "https://images.gog-statics.com/e38b0f632949b1b3bef00f27f41bf4059826401ee961e25fc75578c81f18007d.png",
+     "price": null,
+     "productState": "coming-soon",
+     "productType": "pack",
+     "releaseDate": null,
+     "reviewsCount": 0,
+     "reviewsRating": 0,
+     "slug": "the_witcher_3_wild_hunt_songs_of_the_past",
+     "storeLink": "https://www.gog.com/en/game/the_witcher_3_wild_hunt_songs_of_the_past",
+     "storeReleaseDate": null,
+     "title": "The Witcher 3: Wild Hunt — Songs of the Past"
+    }
+   ],
+   "searchAlgo": "default"
+  }
+ }
+]
