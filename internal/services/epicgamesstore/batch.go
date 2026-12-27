@@ -34,6 +34,15 @@ import (
 // Runs of 25 back to back were never rate-limited on a 558-game library.
 const metadataBatchSize = 25
 
+// defaultBatchInterval is how far apart the list runs of a sync start. Every
+// run is a new process that opens up to 16 connections to each of two hosts
+// of Epic's, and looks the host up for each, for IPv4 and IPv6: about 70 DNS
+// queries that nothing in the container image caches. Back to back, the runs
+// of a library of 350 games used up a resolver that allows 1000 queries a
+// minute, and the sync failed (#2180). This keeps them to about 600, leaving
+// room for the host's other queries.
+const defaultBatchInterval = 7 * time.Second
+
 // defaultRateLimitWaits are how long a run that Epic rate-limited waits
 // before each retry; after the last, a list run fails the sync with
 // storefrontadapter.ErrRateLimited, and an achievements run ends the
@@ -139,18 +148,66 @@ func (s *session) runRetryingRateLimit(ctx context.Context, prepare func() error
 		slog.WarnContext(ctx, "epic: Epic rate-limited legendary; retrying",
 			logging.KeySource, epicSource, "wait", wait.String(), "attempt", attempt+1,
 			logging.Cat(logging.CategoryExternalAPI))
-		timer := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return nil, nil, ctx.Err()
-		case <-timer.C:
+		if err := sleep(ctx, wait); err != nil {
+			return nil, nil, err
 		}
 	}
 }
 
+// sleep waits for d, or until ctx ends and returns its error.
+func sleep(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// lookupHostPattern finds the host in a line that reports a failed DNS lookup;
+// its quotes are escaped when legendary logs the error's repr.
+var lookupHostPattern = regexp.MustCompile(`host=\\?'([^'\\]+)`)
+
+// nameLookupHost returns the host whose DNS lookup failure ended the run that
+// wrote stderr, or "" when it ended for another reason. legendary crashes with
+// the failure on its traceback's last line, or, signing in, logs it as an
+// ERROR.
+func nameLookupHost(stderr string) string {
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	for _, line := range append(errorLines([]byte(stderr)), lines[len(lines)-1]) {
+		if !strings.Contains(line, "NameResolutionError") {
+			continue
+		}
+		if m := lookupHostPattern.FindStringSubmatch(line); m != nil {
+			return m[1]
+		}
+	}
+	return ""
+}
+
+// nameLookupFailure returns err, or, when it is legendary ending on a failed
+// DNS lookup, a short error wrapping storefrontadapter.ErrNameLookup in its
+// place, logging legendary's output: the user is shown the error's text.
+func nameLookupFailure(ctx context.Context, err error) error {
+	exitErr, ok := errors.AsType[*legendaryExitError](err)
+	if !ok {
+		return err
+	}
+	host := nameLookupHost(exitErr.stderr)
+	if host == "" {
+		return err
+	}
+	slog.ErrorContext(ctx, "epic: legendary could not look up a server of Epic's",
+		logging.KeySource, epicSource, "host", host, logging.KeyErr, err,
+		logging.Cat(logging.CategoryExternalAPI))
+	return fmt.Errorf("epic: %w: %s", storefrontadapter.ErrNameLookup, host)
+}
+
 // listLibrary returns the output of `legendary list --json` for the whole
-// library, fetching metadata for at most metadataBatchSize games per run.
+// library, fetching metadata for at most metadataBatchSize games per run and
+// starting the runs s.batchInterval apart.
 // Before it returns, success or not, every game outside the batches that
 // legendary fetched has its metadata back as it was (or none), so no
 // placeholder reaches the snapshot. legendary builds aliases.json from every
@@ -209,7 +266,13 @@ func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 	for _, name := range pending {
 		later[name] = true
 	}
-	for _, batch := range batches {
+	var started time.Time // the last run, a retry included
+	for i, batch := range batches {
+		if i > 0 {
+			if err := sleep(ctx, s.batchInterval-time.Since(started)); err != nil {
+				return nil, err
+			}
+		}
 		for _, name := range batch {
 			delete(later, name)
 		}
@@ -219,6 +282,7 @@ func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 			}
 			var err error
 			masks, err = s.mask(assets, later, newRules)
+			started = time.Now()
 			return err
 		}
 		var stderr []byte
@@ -227,7 +291,7 @@ func (s *session) listLibrary(ctx context.Context) (out []byte, err error) {
 			return nil, ErrAuthFailed
 		}
 		if err != nil {
-			return nil, err
+			return nil, nameLookupFailure(ctx, err)
 		}
 		if m := fetchingCountPattern.FindSubmatch(stderr); m != nil {
 			if n, _ := strconv.Atoi(string(m[1])); n > len(batch) { //nolint:errcheck // the pattern matched digits
@@ -257,6 +321,12 @@ func (s *session) updateAssets(ctx context.Context) error {
 	// legendary logs a failed login here and, on this path, goes on with exit 0.
 	refused := isSignInRefused(runErr) ||
 		(runErr == nil && isSignInRefused(&legendaryExitError{subcommand: "list-installed", stderr: string(stderr)}))
+	if runErr == nil && nameLookupHost(string(stderr)) != "" {
+		runErr = &legendaryExitError{subcommand: "list-installed", stderr: string(stderr)}
+	}
+	if !refused {
+		runErr = nameLookupFailure(ctx, runErr)
+	}
 	if err := installed.restore(); err != nil {
 		tainted := taintedSnapshot(ctx, err)
 		if refused {

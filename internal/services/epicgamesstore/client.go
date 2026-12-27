@@ -76,6 +76,8 @@ type session struct {
 	// the sync's budget.
 	rateLimitWaits   []time.Duration
 	rateLimitRetries int
+	// batchInterval is how far apart the list runs of a sync start.
+	batchInterval time.Duration
 
 	// catalogURL and httpClient reach Epic's catalog (NamespaceOffers).
 	catalogURL string
@@ -98,6 +100,7 @@ func (c *Client) openSession() (*session, error) {
 		dir:              dir,
 		rateLimitWaits:   defaultRateLimitWaits,
 		rateLimitRetries: defaultRateLimitRetries,
+		batchInterval:    defaultBatchInterval,
 		catalogURL:       catalogURL,
 		httpClient:       &http.Client{Timeout: catalogTimeout, Transport: observability.HTTPTransport()},
 	}

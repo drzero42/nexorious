@@ -121,6 +121,11 @@ var ErrSiteChanged = errors.New("the storefront's site has changed")
 // its requests as too many after every retry the adapter makes.
 var ErrRateLimited = errors.New("the storefront is rate-limiting the sync")
 
+// ErrNameLookup is wrapped by an adapter when the host name of one of the
+// storefront's servers could not be looked up: DNS on Nexorious' side did not
+// answer, not the storefront.
+var ErrNameLookup = errors.New("could not look up the storefront's server name")
+
 // IncompleteLibraryError indicates that a storefront returned a library that
 // cannot safely be treated as complete. Message explains how to retry.
 type IncompleteLibraryError struct {

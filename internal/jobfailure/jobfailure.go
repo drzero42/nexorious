@@ -84,6 +84,9 @@ var (
 	// storefrontadapter.ErrRateLimited in an Epic Games Store sync: Epic kept
 	// rate-limiting legendary after every retry.
 	EpicRateLimited = define("epic_rate_limited")
+	// storefrontadapter.ErrNameLookup in an Epic Games Store sync: DNS did not
+	// answer for one of Epic's servers, or refused to.
+	EpicNameLookup = define("epic_name_lookup_failed")
 	// externalgame.ErrNotFound in the sync's library write.
 	ExternalGameRemoved = define("external_game_removed")
 	// The game row was removed while its metadata was refreshed.
