@@ -21,11 +21,11 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Defaults: %v", err)
 	}
-	if d.Confirmed || !slices.Equal(d.Storefronts, []string{"steam", "gog"}) || d.MinDiscount != 50 || d.Frequency != enum.SyncDaily {
-		t.Errorf("before confirming = %+v, want Steam, GOG, 50%%, daily, unconfirmed", d)
+	if d.Confirmed || !slices.Equal(d.Storefronts, []string{"steam", "gog"}) || !slices.Equal(d.Platforms, []string{"pc-windows"}) || d.MinDiscount != 50 || d.Frequency != enum.SyncDaily {
+		t.Errorf("before confirming = %+v, want Steam, GOG, PC (Windows), 50%%, daily, unconfirmed", d)
 	}
 
-	want := Defaults{Storefronts: []string{"gog"}, MinDiscount: 75, Frequency: enum.SyncWeekly}
+	want := Defaults{Storefronts: []string{"gog"}, Platforms: []string{"nintendo-switch", "pc-linux"}, MinDiscount: 75, Frequency: enum.SyncWeekly}
 	if err := f.SaveDefaults(ctx, user, want); err != nil {
 		t.Fatalf("SaveDefaults: %v", err)
 	}
@@ -33,16 +33,20 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Defaults: %v", err)
 	}
-	if !d.Confirmed || !slices.Equal(d.Storefronts, want.Storefronts) || d.MinDiscount != 75 || d.Frequency != enum.SyncWeekly {
+	if !d.Confirmed || !slices.Equal(d.Storefronts, want.Storefronts) || !slices.Equal(d.Platforms, want.Platforms) || d.MinDiscount != 75 || d.Frequency != enum.SyncWeekly {
 		t.Errorf("after saving = %+v, want %+v, confirmed", d, want)
 	}
 
-	for name, bad := range map[string]Defaults{
-		"no discount":        {Storefronts: []string{"gog"}, Frequency: enum.SyncDaily},
-		"discount over 100":  {Storefronts: []string{"gog"}, MinDiscount: 101, Frequency: enum.SyncDaily},
-		"unknown storefront": {Storefronts: []string{"humble"}, MinDiscount: 50, Frequency: enum.SyncDaily},
-		"unknown frequency":  {Storefronts: []string{"gog"}, MinDiscount: 50, Frequency: "yearly"},
+	for name, spoil := range map[string]func(*Defaults){
+		"no discount":        func(d *Defaults) { d.MinDiscount = 0 },
+		"discount over 100":  func(d *Defaults) { d.MinDiscount = 101 },
+		"unknown storefront": func(d *Defaults) { d.Storefronts = []string{"humble"} },
+		"no platform":        func(d *Defaults) { d.Platforms = nil },
+		"unknown platform":   func(d *Defaults) { d.Platforms = []string{"pc-windows", "pc"} },
+		"unknown frequency":  func(d *Defaults) { d.Frequency = "yearly" },
 	} {
+		bad := want
+		spoil(&bad)
 		if err := f.SaveDefaults(ctx, user, bad); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err = %v, want ErrInvalid", name, err)
 		}
@@ -148,7 +152,7 @@ func TestTrack_UsesOwnDefaults(t *testing.T) {
 	ug := seedWish(t, user, 1, "Hades II")
 	f.steam.put(priced("1", "Hades II", 1, 2))
 	f.gog.put(priced("1", "Hades II", 1, 2))
-	if err := f.SaveDefaults(ctx, user, Defaults{Storefronts: []string{"gog"}, MinDiscount: 70, Frequency: enum.SyncDaily}); err != nil {
+	if err := f.SaveDefaults(ctx, user, Defaults{Storefronts: []string{"gog"}, Platforms: []string{"pc-windows"}, MinDiscount: 70, Frequency: enum.SyncDaily}); err != nil {
 		t.Fatalf("SaveDefaults: %v", err)
 	}
 	tr, err := f.Track(ctx, user, ug)

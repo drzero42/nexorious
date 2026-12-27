@@ -53,7 +53,7 @@ func NewSteam() *Steam { return &Steam{currencies: map[string]steamCurrency{}} }
 // rate is a modest one of our own.
 func (s *Steam) Facts() Facts {
 	return Facts{
-		Name: "steam", Storefront: "steam", IGDBSource: igdb.SourceSteam,
+		Name: "steam", Storefront: "steam", Platforms: pcPlatforms, IGDBSource: igdb.SourceSteam,
 		BatchSize: 100, Rate: Rate{PerHour: 1200, Burst: 20},
 	}
 }
@@ -213,7 +213,7 @@ func (s *Steam) products(ctx context.Context, c *Client, ids []steamItemID, item
 		item := items[id.product()]
 		p := Product{ID: id.product(), Title: item.Name}
 		if item.Name != "" {
-			p.URL = id.url()
+			p.URL, p.Platforms = id.url(), pcPlatforms
 		}
 		switch {
 		case !item.buyable() && (item.Restricted || elsewhere[p.ID]):
@@ -351,7 +351,7 @@ func (s *Steam) Search(ctx context.Context, c *Client, title, region string) ([]
 				continue
 			}
 			seen[id.product()] = true
-			p := Product{ID: id.product(), Title: o.Name, URL: id.url()}
+			p := Product{ID: id.product(), Title: o.Name, URL: id.url(), Platforms: pcPlatforms}
 			if item.ComingSoon {
 				p.State = enum.ListingNotReleased
 			}

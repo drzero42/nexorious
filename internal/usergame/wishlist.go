@@ -33,7 +33,7 @@ func ClearWishlist(ctx context.Context, db *bun.DB, userID string, userGameIDs [
 		).Scan(ctx, &cleared); err != nil {
 			return fmt.Errorf("clear wishlist: %w", err)
 		}
-		return pricetracking.EndTracking(ctx, tx, cleared...)
+		return pricetracking.LeaveWishlist(ctx, tx, cleared...)
 	})
 	if err != nil {
 		return 0, err
@@ -50,7 +50,8 @@ func ClearWishlist(ctx context.Context, db *bun.DB, userID string, userGameIDs [
 // somehow has no platforms — and makes the call idempotent. Accepts bun.IDB so
 // it runs inside a caller's transaction when one is present.
 //
-// A game that leaves the wishlist is no longer price tracked (ADR 0024).
+// A game that leaves the wishlist is no longer price tracked, and the platforms
+// it was wanted on are forgotten (ADR 0024).
 func clearWishlistOnAcquire(ctx context.Context, db bun.IDB, userGameID string) error {
 	var cleared []string
 	if err := db.NewRaw(
@@ -64,5 +65,5 @@ func clearWishlistOnAcquire(ctx context.Context, db bun.IDB, userGameID string) 
 	).Scan(ctx, &cleared); err != nil {
 		return err
 	}
-	return pricetracking.EndTracking(ctx, db, cleared...)
+	return pricetracking.LeaveWishlist(ctx, db, cleared...)
 }

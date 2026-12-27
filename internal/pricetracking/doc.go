@@ -1,13 +1,18 @@
 // Package pricetracking owns price tracking of wishlisted games (GLOSSARY:
-// Listing, Price target, Price check): it is the only code that writes
+// Listing, Price target, Wanted Platforms, Price check): it is the only code that writes
 // price_tracking_defaults, price_targets, price_target_sellers,
-// price_listings, price_quotes and price_seller_outages, and the one place
-// their rules live (ADR 0024).
+// price_listings, price_quotes, price_seller_outages and
+// price_wanted_platforms, and the one place their rules live (ADR 0024).
 //
 // A game is tracked from Track until Stop, or until it leaves the Wishlist:
-// internal/usergame calls EndTracking when it acquires the game, and deleting
+// internal/usergame calls LeaveWishlist when it acquires the game, and deleting
 // the user game cascades. Track asks IGDB for the game's products and keeps
 // them, so the chooser (Choices) never asks IGDB.
+//
+// The Platforms a game is wanted on (platforms.go) can be chosen whether or not
+// it is tracked. Only products for one of them are proposed or listed. Adding
+// one to a tracked game looks for products again, IGDB's included, where no
+// Listing is for it.
 //
 // The Sellers are in internal/pricetracking/seller. This package batches their
 // lookups, gives each one the Client that holds its rate limit, and reuses a

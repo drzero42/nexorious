@@ -28,7 +28,10 @@ type shelfSeller struct {
 }
 
 func (s *shelfSeller) Facts() seller.Facts {
-	return seller.Facts{Name: s.name, Storefront: s.name, IGDBSource: s.source, BatchSize: 10, Rate: seller.Rate{PerHour: 1, Burst: 1}}
+	return seller.Facts{
+		Name: s.name, Storefront: s.name, Platforms: []string{"pc-windows"}, IGDBSource: s.source,
+		BatchSize: 10, Rate: seller.Rate{PerHour: 1, Burst: 1},
+	}
 }
 
 func (s *shelfSeller) Search(context.Context, *seller.Client, string, string) ([]seller.Product, error) {
@@ -41,7 +44,7 @@ func (s *shelfSeller) Prices(_ context.Context, _ *seller.Client, ids []string, 
 	}
 	var out []seller.Product
 	for _, id := range ids {
-		p := seller.Product{ID: id, Title: id, URL: "https://" + s.name + ".example/" + id, State: enum.ListingGone}
+		p := seller.Product{ID: id, Title: id, URL: "https://" + s.name + ".example/" + id, Platforms: []string{"pc-windows"}, State: enum.ListingGone}
 		if price, ok := s.price[id]; ok {
 			p.State, p.Price = enum.ListingPriced, &seller.Price{Current: price, Regular: 10000, Currency: "EUR"}
 		}

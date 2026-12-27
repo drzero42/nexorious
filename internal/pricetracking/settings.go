@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/drzero42/nexorious/internal/enum"
 )
@@ -16,7 +17,7 @@ func (m *Module) SetMinDiscount(ctx context.Context, userID, userGameID string, 
 		return err
 	}
 	return m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if _, err := minDiscount(ctx, tx, userID, userGameID, true); err != nil {
+		if _, err := loadTarget(ctx, tx, userID, userGameID, true); err != nil {
 			return err
 		}
 		if _, err := tx.NewRaw(`UPDATE price_targets SET min_discount = ? WHERE user_game_id = ?`, percent, userGameID).Exec(ctx); err != nil {
@@ -65,10 +66,10 @@ func (m *Module) SetMaxPrice(ctx context.Context, userID, listingID string, pric
 // save stores what can change of the listing.
 func (l *listingRow) save(ctx context.Context, tx bun.Tx) error {
 	if _, err := tx.NewRaw(
-		`UPDATE price_listings SET state = ?, price = ?, regular_price = ?, currency = ?, checked_at = ?,
+		`UPDATE price_listings SET state = ?, price = ?, regular_price = ?, currency = ?, platforms = ?, checked_at = ?,
 		   max_price = ?, max_price_currency = ?, notified_price = ?, pending_notice = ?
 		 WHERE id = ?`,
-		l.State, l.Price, l.Regular, l.Currency, l.CheckedAt, l.MaxPrice, l.MaxPriceCurrency, l.NotifiedPrice, l.PendingNotice, l.ID,
+		l.State, l.Price, l.Regular, l.Currency, pgdialect.Array(l.Platforms), l.CheckedAt, l.MaxPrice, l.MaxPriceCurrency, l.NotifiedPrice, l.PendingNotice, l.ID,
 	).Exec(ctx); err != nil {
 		return fmt.Errorf("save listing: %w", err)
 	}
