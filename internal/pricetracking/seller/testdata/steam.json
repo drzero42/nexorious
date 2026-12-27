@@ -415,6 +415,41 @@
   }
  },
  {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A12120%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 12120,
+      "id": 12120,
+      "item_type": 0,
+      "name": "Grand Theft Auto: San Andreas",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 1118041200,
+       "steam_release_date": 1199469660
+      },
+      "store_url_path": "app/12120/Grand_Theft_Auto_San_Andreas",
+      "store_url_slug": "Grand_Theft_Auto_San_Andreas",
+      "success": 1,
+      "type": 0,
+      "unlisted": true,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
   "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A1245620%7D%2C%7B%22appid%22%3A2622380%7D%2C%7B%22appid%22%3A2778580%7D%2C%7B%22appid%22%3A3655690%7D%2C%7B%22appid%22%3A3531720%7D%2C%7B%22appid%22%3A2778590%7D%5D%7D",
   "status": 200,
   "body": {
@@ -800,6 +835,87 @@
       "success": 1,
       "type": 4,
       "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A570%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 570,
+      "id": 570,
+      "is_free": true,
+      "item_type": 0,
+      "name": "Dota 2",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 0,
+       "steam_release_date": 1373389200
+      },
+      "store_url_path": "app/570/Dota_2",
+      "store_url_slug": "Dota_2",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A5850630%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 5850630,
+      "id": 5850630,
+      "is_coming_soon": true,
+      "item_type": 0,
+      "name": "Alpha Strike",
+      "release": {
+       "coming_soon_display": "text_comingsoon",
+       "custom_release_date_message": "Coming soon",
+       "is_coming_soon": true
+      },
+      "store_url_path": "app/5850630/Alpha_Strike",
+      "store_url_slug": "Alpha_Strike",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A999999999%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 0,
+      "id": 999999999,
+      "item_type": 0,
+      "name": "",
+      "store_url_path": "app/0/",
+      "store_url_slug": "",
+      "success": 15,
+      "visible": false
      }
     ]
    }

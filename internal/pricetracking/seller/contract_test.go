@@ -74,6 +74,10 @@ func TestSellerContract(t *testing.T) {
 					t.Errorf("%s: state = %q, want %q", id, p.State, want)
 				}
 				checkProduct(t, p, id == k.unknown)
+				// GOG answers for one product otherwise than for several.
+				if alone := pricesByID(t, s, c, []string{id}, k.region)[id]; alone.State != want {
+					t.Errorf("%s asked for alone: state = %q, want %q", id, alone.State, want)
+				}
 			}
 
 			if k.restricted != "" {

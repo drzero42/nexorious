@@ -2,8 +2,10 @@ package seller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -162,7 +164,11 @@ func (g *GOG) prices(ctx context.Context, c *Client, ids []string, region string
 		} `json:"_embedded"`
 	}
 	q := url.Values{"ids": {strings.Join(ids, ",")}, "countryCode": {strings.ToUpper(region)}}
-	if err := c.getJSON(ctx, gogPricesURL, q, &answer); err != nil {
+	err := c.getJSON(ctx, gogPricesURL, q, &answer)
+	if noGOGPrice(err) {
+		return nil, nil
+	}
+	if err != nil {
 		return nil, fmt.Errorf("gog: prices: %w", err)
 	}
 	if answer.Embedded == nil {
@@ -185,6 +191,19 @@ func (g *GOG) prices(ctx context.Context, c *Client, ids []string, region string
 		out[strconv.FormatUint(item.Embedded.Product.ID, 10)] = Price{Current: final, Regular: max(final, base), Currency: currency}
 	}
 	return out, nil
+}
+
+// noGOGPrice reports whether err is GOG's answer to a request for the price of
+// one product that has none. Among several, it leaves the product out.
+func noGOGPrice(err error) bool {
+	var status *statusError
+	if !errors.As(err, &status) || status.status != http.StatusBadRequest {
+		return false
+	}
+	var answer struct {
+		Reason string `json:"reason"`
+	}
+	return json.Unmarshal(status.body, &answer) == nil && answer.Reason == "PRICES_NOT_FOUND"
 }
 
 // parseGOGPrice reads a price such as "5950 DKK": hundredths and a currency.

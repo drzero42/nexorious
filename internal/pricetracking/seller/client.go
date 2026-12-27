@@ -20,10 +20,21 @@ const (
 	// requestTimeout bounds one request, apart from the wait for the limit.
 	requestTimeout = 20 * time.Second
 	maxResponse    = 16 << 20
+	maxErrorBody   = 64 << 10
 )
 
 // errNotFound is a Client's answer to a 404.
 var errNotFound = errors.New("the seller answered HTTP 404")
+
+// statusError is any other answer than a 200 or a 404.
+type statusError struct {
+	host   string
+	status int
+	// body is the start of the answer, for a Seller that explains itself.
+	body []byte
+}
+
+func (e *statusError) Error() string { return fmt.Sprintf("%s answered HTTP %d", e.host, e.status) }
 
 // Client makes a Seller's requests: it waits for the Seller's rate limit and
 // identifies the server honestly.
@@ -44,7 +55,7 @@ func NewClient(rate Rate, limiter ratelimit.Limiter, transport http.RoundTripper
 }
 
 // getJSON decodes the JSON answer to a GET of base with query into out. A 404
-// is errNotFound; any other status than 200 is an error.
+// is errNotFound; any other status than 200 is a *statusError.
 func (c *Client) getJSON(ctx context.Context, base string, query url.Values, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	if err != nil {
@@ -68,7 +79,11 @@ func (c *Client) getJSON(ctx context.Context, base string, query url.Values, out
 	case http.StatusNotFound:
 		return errNotFound
 	default:
-		return fmt.Errorf("%s answered HTTP %d", req.URL.Host, resp.StatusCode)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
+		if err != nil {
+			return fmt.Errorf("read the answer of %s: %w", req.URL.Host, err)
+		}
+		return &statusError{host: req.URL.Host, status: resp.StatusCode, body: body}
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponse)).Decode(out); err != nil {
 		return fmt.Errorf("decode the answer of %s: %w", req.URL.Host, err)

@@ -1,5 +1,21 @@
 [
  {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1179418179",
+  "status": 400,
+  "body": {
+   "_embedded": {
+    "items": []
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1179418179"
+    }
+   },
+   "message": "Product 1179418179 not found",
+   "reason": "PRICES_NOT_FOUND"
+  }
+ },
+ {
   "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1207658924",
   "status": 200,
   "body": {
@@ -148,6 +164,62 @@
    "_links": {
     "self": {
      "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1207658924%2C1441199941%2C1179418179"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://api.gog.com/products/prices?countryCode=DK\u0026ids=1441199941",
+  "status": 200,
+  "body": {
+   "_embedded": {
+    "items": [
+     {
+      "_embedded": {
+       "prices": [
+        {
+         "basePrice": "0 DKK",
+         "bonusWalletFunds": "0 DKK",
+         "currency": {
+          "code": "DKK"
+         },
+         "finalPrice": "0 DKK",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 EUR",
+         "bonusWalletFunds": "0 EUR",
+         "currency": {
+          "code": "EUR"
+         },
+         "finalPrice": "0 EUR",
+         "lowestPrice": null
+        },
+        {
+         "basePrice": "0 USD",
+         "bonusWalletFunds": "0 USD",
+         "currency": {
+          "code": "USD"
+         },
+         "finalPrice": "0 USD",
+         "lowestPrice": null
+        }
+       ],
+       "product": {
+        "id": 1441199941
+       }
+      },
+      "_links": {
+       "self": {
+        "href": "https://api.gog.com/api/products/1441199941/prices?countryCode=DK"
+       }
+      }
+     }
+    ]
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.gog.com/api/products/prices?countryCode=DK\u0026ids=1441199941"
     }
    }
   }
