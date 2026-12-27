@@ -2,6 +2,25 @@
 
 ## 0.119.0 (2026-12-26)
 
+### Summary
+
+The last release was about getting your library right. This one is about living in it. Once a collection runs to hundreds of games, the small things you do every day start to add up: finding a game, marking it as finished, putting it in a pool, working through what a sync couldn't place. You can now do all of that without reaching for the mouse, and search no longer cares whether you remember the apostrophe in Baldur's Gate or that the third one is written with a Roman numeral.
+
+It is also more your own. You decide what the dashboard shows and in which order, and it can now remind you of the games you are a few achievements from finishing. You decide which platforms you are asked about too, which made room for a lot of older ones: if you still have a shelf of Amiga or Saturn games, they finally have a place here, and if you don't, you will never see them. And if your server can be reached from the internet, you can now protect your account with more than a password.
+
+* **Command menu:** press Ctrl K (⌘ K on a Mac), or tap the search icon on a phone, to [go to any page, find a game or change the one you're looking at](https://nexorious.org/user/getting-started/#the-command-menu).
+* **Keyboard shortcuts** cover pages, lists, games and a store's Unmatched games. Press `?` to see them all, or turn the single-key ones off in your profile.
+* **Two-factor sign-in** asks for a code from an authenticator app after your password. Each user [turns it on in their profile](https://nexorious.org/user/getting-started/#two-factor-sign-in). API keys never need a code.
+* **Dashboard:** new shelves for games that are almost at 100% achievements, games that are there, and games you love. Use **Customize** to move or hide any section.
+* **Platforms:** Meta Quest and 80 retro and less common platforms are new. The 80 are off until you [turn them on in your profile](https://nexorious.org/user/getting-started/#platforms), where you can also turn off those you don't use.
+* **Library health** has a new check for games with every achievement unlocked that aren't marked Dominated.
+
+### Upgrading
+
+* **Rolling back turns off the second step of signing in.** Older versions let users in with the password alone, even if they have turned on Two-factor sign-in.
+* **Pools may suggest more games.** Title search finds more than it did, and that includes the search text saved in a pool's filter.
+* **If a user loses both their authenticator app and their Recovery codes,** an admin can [turn Two-factor sign-in off for them](https://nexorious.org/admin/admin-section/#two-factor-sign-in). A sole admin can run `nexorious reset-2fa <username>` on the server.
+
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 
 ## What's Changed
