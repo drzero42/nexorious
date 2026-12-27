@@ -171,7 +171,7 @@ What the user is willing to pay for a Game on the Wishlist: a minimum discount o
 _Avoid_: price alert, threshold
 
 **Wanted Platforms**:
-The Platforms a user wants a Game on the Wishlist on: those chosen for that Game or, until then, the user's default ones. Only products for one of them become Listings.
+The Platforms a user wants a Game on the Wishlist on: those chosen for that Game or, until then, the user's default ones, which a tracked Game keeps when the default changes. Only products for one of them become Listings.
 _Avoid_: preferred platforms, target platforms
 
 **Price check**:

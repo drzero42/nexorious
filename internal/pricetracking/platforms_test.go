@@ -315,6 +315,21 @@ func TestSetWantedPlatforms_Tracked(t *testing.T) {
 		check(t, f, user, ug, "steam", OutcomeFound, "1")
 		check(t, f, user, ug, "gog", OutcomeFound, "1")
 	})
+	t.Run("added, with no product, beside a listing", func(t *testing.T) {
+		f, user, ug := start(t)
+		f.gog.shelf = []seller.Product{win}
+		f.want(t, user, ug, "pc-windows", "nintendo-switch")
+		check(t, f, user, ug, "gog", OutcomeFound, "1")
+	})
+	t.Run("the one with the listing removed", func(t *testing.T) {
+		f, user, _ := start(t)
+		f.gog.shelf = []seller.Product{win}
+		f.wantDefault(t, user, "pc-windows", "nintendo-switch")
+		ug := tracked(t, f, user, 2, "Hades")
+		check(t, f, user, ug, "gog", OutcomeFound, "1")
+		f.want(t, user, ug, "nintendo-switch")
+		check(t, f, user, ug, "gog", OutcomeNotFound)
+	})
 	t.Run("a gone listing too", func(t *testing.T) {
 		f, user, ug := start(t)
 		f.steam.put(product("1", "", enum.ListingGone, 0, 0))

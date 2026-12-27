@@ -24,7 +24,7 @@ type Wanted struct {
 var errOvertaken = errors.New("overtaken by another change")
 
 // untilSettled runs do again as long as another change overtakes it. The
-// prices are kept by then, so it asks the Sellers little again.
+// prices are kept by then, so only the searches and IGDB are asked again.
 func untilSettled(do func() error) error {
 	for {
 		if err := do(); !errors.Is(err, errOvertaken) {
@@ -113,7 +113,7 @@ func (m *Module) want(ctx context.Context, userID, userGameID string, choice []s
 		if tracked != (err == nil) || !slices.Equal(target.Platforms, before.Platforms) {
 			return errOvertaken
 		}
-		if err := choosePlatforms(ctx, tx, userGameID, choice); err != nil || !tracked {
+		if err := storeChoice(ctx, tx, userGameID, choice); err != nil || !tracked {
 			return err
 		}
 		if _, err := tx.NewRaw(
@@ -152,7 +152,9 @@ func (m *Module) want(ctx context.Context, userID, userGameID string, choice []s
 
 // findAdded looks for a tracked game's products on the Platforms in wanted
 // that are not in before, at the Sellers of storefronts that sell for them and
-// have no Listing for them. The find of a Seller that isn't asked is empty.
+// have no Listing for them. A Seller that loses a Listing, as it is for none
+// of wanted, is asked for the others it has no Listing for too. The find of a
+// Seller that isn't asked is empty.
 func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID string, before, wanted, storefronts []string, region string) ([]find, error) {
 	var listed []struct {
 		Seller    string   `bun:"seller"`
@@ -164,12 +166,21 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 		return nil, fmt.Errorf("load the platforms of listings: %w", err)
 	}
 	lookFor := make([][]string, len(m.sellers))
+	keeps := make([]bool, len(m.sellers)) // a Listing
 	for i, s := range m.sellers {
+		loses := false
+		for _, l := range listed {
+			if l.Seller == s.facts.Name {
+				stays := overlap(l.Platforms, wanted)
+				keeps[i] = keeps[i] || stays
+				loses = loses || !stays
+			}
+		}
 		if !slices.Contains(storefronts, s.facts.Storefront) {
 			continue
 		}
 		for _, p := range wanted {
-			covered := slices.Contains(before, p)
+			covered := !loses && slices.Contains(before, p)
 			for _, l := range listed {
 				covered = covered || (l.Seller == s.facts.Name && slices.Contains(l.Platforms, p))
 			}
@@ -192,7 +203,16 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 	for _, s := range stored {
 		products[s.Seller] = s.Products
 	}
-	return m.findAll(ctx, game, lookFor, products, region)
+	finds, err := m.findAll(ctx, game, lookFor, products, region)
+	if err != nil {
+		return nil, err
+	}
+	for i := range finds {
+		if keeps[i] && finds[i].outcome == OutcomeNotFound {
+			finds[i].outcome = OutcomeFound // for another Platform
+		}
+	}
+	return finds, nil
 }
 
 // chosenPlatforms returns the Platforms the user chose for a game, nil when
@@ -207,8 +227,8 @@ func chosenPlatforms(ctx context.Context, db bun.IDB, userGameID string) ([]stri
 	return out, nil
 }
 
-// choosePlatforms replaces the Platforms chosen for a game; nil is none.
-func choosePlatforms(ctx context.Context, tx bun.Tx, userGameID string, platforms []string) error {
+// storeChoice replaces the Platforms chosen for a game; nil is none.
+func storeChoice(ctx context.Context, tx bun.Tx, userGameID string, platforms []string) error {
 	if _, err := tx.NewRaw(`DELETE FROM price_wanted_platforms WHERE user_game_id = ?`, userGameID).Exec(ctx); err != nil {
 		return fmt.Errorf("clear wanted platforms: %w", err)
 	}

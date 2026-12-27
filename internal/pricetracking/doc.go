@@ -10,8 +10,9 @@
 // them, so the chooser (Choices) never asks IGDB.
 //
 // The Platforms a game is wanted on (platforms.go) can be chosen whether or not
-// it is tracked. Only products for one of them are proposed or listed. Changing
-// them on a tracked game looks for products again, IGDB's included.
+// it is tracked. Only products for one of them are proposed or listed. Adding
+// one to a tracked game looks for products again, IGDB's included, where no
+// Listing is for it.
 //
 // The Sellers are in internal/pricetracking/seller. This package batches their
 // lookups, gives each one the Client that holds its rate limit, and reuses a
