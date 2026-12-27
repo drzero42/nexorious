@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.119.0 (2026-12-26)
+
+### Summary
+
+The last release was about getting your library right. This one is about living in it. Once a collection runs to hundreds of games, the small things you do every day start to add up: finding a game, marking it as finished, putting it in a pool, working through what a sync couldn't place. You can now do all of that without reaching for the mouse, and search no longer cares whether you remember the apostrophe in Baldur's Gate or that the third one is written with a Roman numeral.
+
+It is also more your own. You decide what the dashboard shows and in which order, and it can now remind you of the games you are a few achievements from finishing. You decide which platforms you are asked about too, which made room for a lot of older ones: if you still have a shelf of Amiga or Saturn games, they finally have a place here, and if you don't, you will never see them. And if your server can be reached from the internet, you can now protect your account with more than a password.
+
+* **Command menu:** press Ctrl K (⌘ K on a Mac), or tap the search icon on a phone, to [go to any page, find a game or change the one you're looking at](https://nexorious.org/user/getting-started/#the-command-menu).
+* **Keyboard shortcuts** cover pages, lists, games and a store's Unmatched games. Press `?` to see them all, or turn the single-key ones off in your profile.
+* **Two-factor sign-in** asks for a code from an authenticator app after your password. Each user [turns it on in their profile](https://nexorious.org/user/getting-started/#two-factor-sign-in). API keys never need a code.
+* **Dashboard:** new shelves for games that are almost at 100% achievements, games that are there, and games you love. Use **Customize** to move or hide any section.
+* **Platforms:** Meta Quest and 80 retro and less common platforms are new. The 80 are off until you [turn them on in your profile](https://nexorious.org/user/getting-started/#platforms), where you can also turn off those you don't use.
+* **Library health** has a new check for games with every achievement unlocked that aren't marked Dominated.
+
+### Upgrading
+
+* **Rolling back turns off the second step of signing in.** Older versions let users in with the password alone, even if they have turned on Two-factor sign-in.
+* **Pools may suggest more games.** Title search finds more than it did, and that includes the search text saved in a pool's filter.
+* **If a user loses both their authenticator app and their Recovery codes,** an admin can [turn Two-factor sign-in off for them](https://nexorious.org/admin/admin-section/#two-factor-sign-in). A sole admin can run `nexorious reset-2fa <username>` on the server.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+### Features
+* feat: show achievement progress clearly on game cards, the games list and the game page by @drzero42 in https://github.com/drzero42/nexorious/pull/2148
+* feat: customizable dashboard with shelves for achievement progress and loved games by @drzero42 in https://github.com/drzero42/nexorious/pull/2151
+* feat: tidier sidebar footer, with help links in the user menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2152
+* feat: Command menu to go to any page, find a game or pool, and start a sync or export by @drzero42 in https://github.com/drzero42/nexorious/pull/2158
+* feat: act on the current game from the Command menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2159
+* feat: show the platforms IGDB lists for a game first when moving it to the library and editing it by @drzero42 in https://github.com/drzero42/nexorious/pull/2164
+* feat: keyboard shortcuts for pages, lists and the current game by @drzero42 in https://github.com/drzero42/nexorious/pull/2165
+* feat: review a storefront's Unmatched games from the keyboard by @drzero42 in https://github.com/drzero42/nexorious/pull/2166
+* feat: rate a game and change its copies and notes from the Command menu by @drzero42 in https://github.com/drzero42/nexorious/pull/2167
+* feat: flag games at 100% achievements that aren't Dominated in Library health by @drzero42 in https://github.com/drzero42/nexorious/pull/2169
+* feat: two-factor sign-in with an authenticator app by @drzero42 in https://github.com/drzero42/nexorious/pull/2170
+* feat: count VR headsets and regional variants as their platform, and add Meta Quest by @drzero42 in https://github.com/drzero42/nexorious/pull/2175
+* feat: let users choose which platforms they are offered by @drzero42 in https://github.com/drzero42/nexorious/pull/2178
+* feat: add 80 retro and less common platforms, off by default by @drzero42 in https://github.com/drzero42/nexorious/pull/2179
+### Bug fixes
+* fix(library): don't flag a version its store names as matched to another game by @drzero42 in https://github.com/drzero42/nexorious/pull/2150
+* fix: find games by alternative names in the IGDB search and always start Add Game on Games by @drzero42 in https://github.com/drzero42/nexorious/pull/2168
+
+
+**Full Changelog**: https://github.com/drzero42/nexorious/compare/v0.118.0...v0.119.0
+
 ## 0.118.0 (2026-12-25)
 
 ### Summary
