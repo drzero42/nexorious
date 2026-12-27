@@ -128,10 +128,10 @@ var (
 var SellerNoAnswer = define("seller_no_answer")
 
 // SellerDidNotAnswer is a Price check's item whose Seller (its display name)
-// didn't answer: cause says how.
+// did not answer, as cause says.
 func SellerDidNotAnswer(seller string, cause error) Reason {
 	return Reason{
-		Message: fmt.Sprintf("%s did not answer: %v", seller, cause),
+		Message: fmt.Sprintf("%s: %v", seller, cause),
 		Code:    SellerNoAnswer,
 		Params:  map[string]any{"seller": seller},
 	}
