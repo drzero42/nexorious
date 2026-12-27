@@ -70,15 +70,11 @@ func New(db *bun.DB, igdb StoreIDs, sellers []seller.Seller, newLimiter func(key
 }
 
 // onScreen runs ask, which asks a Seller while the user waits for it, and gives
-// up after a while with ErrNoAnswer.
+// up after a while. A Seller cut off so is one that didn't answer (ErrNoAnswer).
 func (m *Module) onScreen(ctx context.Context, ask func(context.Context) error) error {
 	limited, cancel := context.WithTimeout(ctx, m.patience)
 	defer cancel()
-	err := ask(limited)
-	if err != nil && limited.Err() != nil && ctx.Err() == nil && !errors.Is(err, ErrNoAnswer) {
-		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
-	}
-	return err
+	return ask(limited)
 }
 
 // sellerNamed returns the registered Seller named name.
