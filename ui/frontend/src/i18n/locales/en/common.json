@@ -77,6 +77,11 @@
       "completed": "Export completed",
       "failed": "Export failed"
     },
+    "wishlist": {
+      "target_met": "Price target met",
+      "listing_gone": "Listing needs attention",
+      "seller_status": "Seller not answering"
+    },
     "admin": {
       "backup": {
         "completed": "Scheduled backup completed",
@@ -94,6 +99,7 @@
   "eventCategories": {
     "sync": "Sync",
     "import_export": "Import / Export",
+    "wishlist": "Wishlist",
     "backups": "Backups",
     "maintenance": "Maintenance",
     "updates": "Updates"

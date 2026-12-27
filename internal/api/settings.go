@@ -15,6 +15,9 @@ import (
 	"github.com/drzero42/nexorious/internal/auth"
 	"github.com/drzero42/nexorious/internal/db/models"
 	"github.com/drzero42/nexorious/internal/dealregion"
+	"github.com/drzero42/nexorious/internal/joblifecycle"
+	"github.com/drzero42/nexorious/internal/pricetracking"
+	"github.com/drzero42/nexorious/internal/worker/tasks"
 )
 
 const defaultDateFormat = "auto"
@@ -52,11 +55,12 @@ var validDashboardSections = map[string]bool{
 // SettingsHandler handles /api/settings endpoints.
 type SettingsHandler struct {
 	db *bun.DB
+	lc *joblifecycle.Module
 }
 
 // NewSettingsHandler constructs a SettingsHandler.
-func NewSettingsHandler(db *bun.DB) *SettingsHandler {
-	return &SettingsHandler{db: db}
+func NewSettingsHandler(db *bun.DB, lc *joblifecycle.Module) *SettingsHandler {
+	return &SettingsHandler{db: db, lc: lc}
 }
 
 type settingsResponse struct {
@@ -121,6 +125,7 @@ type updateSettingsRequest struct {
 }
 
 // HandlePatch handles PATCH /api/settings, upserting the caller's settings row.
+// A changed deal region forgets the tracked prices and has them checked again.
 func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	userID := auth.UserIDFromContext(c)
 	ctx := c.Request().Context()
@@ -145,6 +150,7 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		return apierror.New(apierror.DatabaseError)
 	}
 
+	oldRegion := s.DealRegion
 	if req.DealRegion != nil {
 		if !dealregion.Valid(*req.DealRegion) {
 			return echo.NewHTTPError(http.StatusUnprocessableEntity, "invalid deal_region")
@@ -188,18 +194,35 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 		s.KeyboardShortcuts = *req.KeyboardShortcuts
 	}
 
-	_, err = h.db.NewInsert().Model(&s).
-		On("CONFLICT (user_id) DO UPDATE").
-		Set("deal_region = EXCLUDED.deal_region").
-		Set("date_format = EXCLUDED.date_format").
-		Set("theme = EXCLUDED.theme").
-		Set("language = EXCLUDED.language").
-		Set("dashboard_sections = EXCLUDED.dashboard_sections").
-		Set("keyboard_shortcuts = EXCLUDED.keyboard_shortcuts").
-		Set("updated_at = EXCLUDED.updated_at").
-		Exec(context.WithoutCancel(ctx))
+	regionChanged := s.DealRegion != oldRegion
+	writeCtx := context.WithoutCancel(ctx)
+	err = h.db.RunInTx(writeCtx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewInsert().Model(&s).
+			On("CONFLICT (user_id) DO UPDATE").
+			Set("deal_region = EXCLUDED.deal_region").
+			Set("date_format = EXCLUDED.date_format").
+			Set("theme = EXCLUDED.theme").
+			Set("language = EXCLUDED.language").
+			Set("dashboard_sections = EXCLUDED.dashboard_sections").
+			Set("keyboard_shortcuts = EXCLUDED.keyboard_shortcuts").
+			Set("updated_at = EXCLUDED.updated_at").
+			Exec(ctx); err != nil {
+			return err
+		}
+		if !regionChanged {
+			return nil
+		}
+		return pricetracking.ForgetPrices(ctx, tx, userID)
+	})
 	if err != nil {
-		return dbWriteGenericError(c.Request().Context(), "settings: save failed", err)
+		return dbWriteGenericError(ctx, "settings: save failed", err)
+	}
+	if regionChanged {
+		// The region is saved; without this check the next scheduled one
+		// fills in the prices.
+		if _, err := tasks.StartPriceCheck(writeCtx, h.db, h.lc, userID, models.JobSourceManual); err != nil {
+			logDBError(ctx, "settings: start price check failed", err)
+		}
 	}
 	return c.JSON(http.StatusOK, toSettingsResponse(s))
 }

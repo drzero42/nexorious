@@ -210,6 +210,7 @@ func MaintenanceJobKinds() []string {
 		CleanupUnreferencedGamesArgs{}.Kind(),
 		CleanupExpiredSessionsArgs{}.Kind(),
 		CheckPendingSyncsArgs{}.Kind(),
+		CheckPendingPriceChecksArgs{}.Kind(),
 		CleanupDiffArgs{}.Kind(),
 		joblifecycle.RecoveryArgs{}.Kind(),
 	}
@@ -249,6 +250,11 @@ func BuildPeriodicJobs(cfg *config.Config) []*river.PeriodicJob {
 		river.NewPeriodicJob(
 			mustCron("*/15 * * * *"),
 			func() (river.JobArgs, *river.InsertOpts) { return CheckPendingSyncsArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: false},
+		),
+		river.NewPeriodicJob(
+			mustCron("*/15 * * * *"),
+			func() (river.JobArgs, *river.InsertOpts) { return CheckPendingPriceChecksArgs{}, nil },
 			&river.PeriodicJobOpts{RunOnStart: false},
 		),
 		// The Job lifecycle's recovery rule, for the kinds on the module

@@ -55,7 +55,7 @@ func truncateAllTables(t *testing.T) {
 		"external_game_platforms", "tags", "user_games", "user_game_tags",
 		"user_game_platforms", "jobs", "job_items", "river_job",
 		"backup_config", "user_sync_configs", "rate_limiter_tokens", "events",
-		"changes",
+		"changes", "price_quotes",
 	)
 	if err != nil {
 		t.Fatalf("empty tables: %v", err)

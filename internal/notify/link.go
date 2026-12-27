@@ -10,6 +10,7 @@ import (
 const (
 	dashboardPath        = "/dashboard"
 	reviewPath           = "/review"
+	wishlistPath         = "/wishlist"
 	adminBackupsPath     = "/admin/backups"
 	adminMaintenancePath = "/admin/maintenance"
 	// changelogPath opens the in-app changelog over the dashboard: the SPA reads

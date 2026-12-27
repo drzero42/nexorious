@@ -60,7 +60,8 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 			continue
 		}
 		// Each recipient reads the event in their own saved language.
-		title, body, derr := Format(w.recipientLanguage(ctx, userID), ev.Type, ev.Payload)
+		lang := w.recipientLanguage(ctx, userID)
+		title, body, derr := Format(lang, ev.Type, ev.Payload)
 		if derr != nil && !decodeLogged {
 			decodeLogged = true
 			slog.WarnContext(ctx, "notify: payload decode failed", "event_id", ev.ID, "type", ev.Type, logging.KeyErr, derr, logging.Cat(logging.CategoryValidation))
@@ -77,7 +78,8 @@ func (w *NotifyWorker) Work(ctx context.Context, job *river.Job[NotifyArgs]) err
 			}
 			slog.DebugContext(ctx, "notify: sent", "channel_id", ch.ID, "type", ev.Type)
 		}
-		msg := PushMessage{Title: title, Body: body, URL: Link(ev.Type, ev.Payload)}
+		pushTitle, pushBody, _ := FormatPush(lang, ev.Type, ev.Payload) //nolint:errcheck // the same decode error Format returned, logged above
+		msg := PushMessage{Title: pushTitle, Body: pushBody, URL: Link(ev.Type, ev.Payload)}
 		for _, ch := range pushChannels {
 			w.push(ctx, ch, ev.Type, msg)
 		}

@@ -620,7 +620,7 @@ func registerRoutes(e *echo.Echo, encrypter *crypto.Encrypter, cfg *config.Confi
 		notificationsGroup.POST("/push/channels/:id/test", pch.HandleTest)
 
 		// Settings routes (all auth-protected)
-		sh := NewSettingsHandler(db)
+		sh := NewSettingsHandler(db, lifecycle)
 		settingsGroup := e.Group("/api/settings", auth.AuthMiddleware(db))
 		settingsGroup.GET("", sh.HandleGet)
 		settingsGroup.PATCH("", sh.HandlePatch)

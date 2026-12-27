@@ -5,7 +5,8 @@
       "import": "Importación",
       "export": "Exportación",
       "metadata_refresh": "Actualización de metadatos",
-      "store_link_refresh": "Actualización de enlaces a la tienda"
+      "store_link_refresh": "Actualización de enlaces a la tienda",
+      "price_check": "Comprobación de precios"
     },
     "status": {
       "pending": "Pendiente",

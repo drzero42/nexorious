@@ -14,6 +14,16 @@ import (
 // should log a non-nil decodeErr (it signals schema drift or a corrupt stored
 // payload).
 func Format(lang, eventType string, payload json.RawMessage) (title, body string, decodeErr error) {
+	return format(lang, eventType, payload, true)
+}
+
+// FormatPush is Format for a push notification, which opens a page of its own
+// (Link): it leaves out the product URLs.
+func FormatPush(lang, eventType string, payload json.RawMessage) (title, body string, decodeErr error) {
+	return format(lang, eventType, payload, false)
+}
+
+func format(lang, eventType string, payload json.RawMessage, productURLs bool) (title, body string, decodeErr error) {
 	lang = ResolveLanguage(lang)
 	t := func(id string, data map[string]any) string { return tr(lang, id, data, nil) }
 	sf := func(storefront string) map[string]any {
@@ -120,6 +130,33 @@ func Format(lang, eventType string, payload json.RawMessage) (title, body string
 		decodeErr = json.Unmarshal(payload, &p)
 		title = t("export_failed_title", nil)
 		body = failBody(failureReason(lang, p.Code, p.Params, p.Error), t("export_failed_body", nil), decodeErr)
+
+	case TypeWishlistTargetMet:
+		var p WishlistTargetMetPayload
+		decodeErr = json.Unmarshal(payload, &p)
+		title = t("wishlist_target_met_title", nil)
+		body = wishlistLines(lang, p.Listings, productURLs)
+		if decodeErr != nil || body == "" {
+			body = t("wishlist_target_met_body_fallback", nil)
+		}
+	case TypeWishlistListingGone:
+		var p WishlistListingGonePayload
+		decodeErr = json.Unmarshal(payload, &p)
+		title = t("wishlist_listing_gone_title", nil)
+		if lines := wishlistLines(lang, p.Listings, productURLs); decodeErr != nil || lines == "" {
+			body = t("wishlist_listing_gone_body_fallback", nil)
+		} else {
+			body = t("wishlist_listing_gone_body", nil) + "\n" + lines
+		}
+	case TypeWishlistSellerStatus:
+		var p WishlistSellerStatusPayload
+		decodeErr = json.Unmarshal(payload, &p)
+		id := "wishlist_seller_not_answering"
+		if p.Answering {
+			id = "wishlist_seller_answering"
+		}
+		data := map[string]any{"Seller": fallback(p.Seller, t("word_seller", nil))}
+		title, body = t(id+"_title", data), t(id+"_body", data)
 
 	case TypeAdminBackupCompleted:
 		title, body = t("backup_completed_title", nil), t("backup_completed_body", nil)

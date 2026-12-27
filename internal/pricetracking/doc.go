@@ -1,8 +1,8 @@
 // Package pricetracking owns price tracking of wishlisted games (GLOSSARY:
 // Listing, Price target, Price check): it is the only code that writes
 // price_tracking_defaults, price_targets, price_target_sellers,
-// price_listings and price_quotes, and the one place their rules live
-// (ADR 0024).
+// price_listings, price_quotes and price_seller_outages, and the one place
+// their rules live (ADR 0024).
 //
 // A game is tracked from Track until Stop, or until it leaves the Wishlist:
 // internal/usergame calls EndTracking when it acquires the game, and deleting
@@ -16,7 +16,9 @@
 // The rules of a Price target are in target.go: whether a Listing is on
 // target, and when the user is told of it, once per sale. Check looks up one
 // Seller's Listings of one user and leaves what the user is to be told on the
-// Listings; TakeNotices hands it over, to be sent in the same transaction.
+// Listings; TakeNotices hands it over, to be sent in the same transaction. The
+// Job that calls them is in internal/worker/tasks (price_check.go), which finds
+// who and what to check through schedule.go.
 //
 // It imports none of internal/joblifecycle, internal/worker/tasks,
 // internal/api and internal/usergame (guard_test.go).

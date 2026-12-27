@@ -12,7 +12,11 @@ import (
 	"github.com/drzero42/nexorious/internal/enum"
 )
 
-const defaultMinDiscount = 50
+// What a user who saved no defaults gets.
+const (
+	defaultMinDiscount = 50
+	defaultFrequency   = enum.SyncDaily
+)
 
 // Defaults are what a user starts tracking a game with, and how often their
 // prices are checked.
@@ -37,7 +41,7 @@ func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) 
 		`SELECT storefronts, min_discount, frequency FROM price_tracking_defaults WHERE user_id = ?`, userID,
 	).Scan(ctx, &row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Defaults{Storefronts: m.storefronts(), MinDiscount: defaultMinDiscount, Frequency: enum.SyncDaily}, nil
+		return Defaults{Storefronts: m.storefronts(), MinDiscount: defaultMinDiscount, Frequency: defaultFrequency}, nil
 	}
 	if err != nil {
 		return Defaults{}, fmt.Errorf("load price tracking defaults: %w", err)

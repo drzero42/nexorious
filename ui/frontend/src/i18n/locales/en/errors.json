@@ -155,6 +155,7 @@
   "epic_name_lookup_failed": "Nexorious could not look up the address of an Epic Games Store server, so this sync stopped. Your DNS server may be down or limiting how many lookups it answers. The sync's progress is kept, so the next sync goes on from where this one stopped.",
   "empty_library_fetch_one": "The storefront returned an empty library while {{count}} game is known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
   "empty_library_fetch_other": "The storefront returned an empty library while {{count}} games are known, so nothing was marked as removed. If the library really is empty, reset this storefront's sync data or disconnect it.",
+  "seller_no_answer": "{{seller}} did not answer. The next price check tries again.",
   "external_game_removed": "The game was removed while the sync was running.",
   "game_removed": "The game was removed while its metadata was being refreshed.",
   "job_item_gave_up": "The work on this item failed on every attempt.",

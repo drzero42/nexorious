@@ -11,6 +11,7 @@ import (
 
 var writes = repotest.NewWriteScanner([]string{
 	"price_tracking_defaults", "price_targets", "price_target_sellers", "price_listings", "price_quotes",
+	"price_seller_outages",
 }, nil)
 
 // TestOnlyThisPackageWritesPriceTracking: no non-test Go file outside this

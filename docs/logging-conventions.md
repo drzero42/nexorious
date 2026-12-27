@@ -75,7 +75,7 @@ kind says so with its `UserScope` (set where it registers, in
 
 | Job type             | Job lines (dispatch, ending effects, recovery) | Item lines |
 |----------------------|------------------------------------------------|------------|
-| `sync`, `import`, `export` | the Job's user                           | the item's user (the same) |
+| `sync`, `import`, `export`, `price_check` | the Job's user                           | the item's user (the same) |
 | `store_link_refresh` | none — an all-users refresh is owned by an admin | the item's user (whose store it is) |
 | `metadata_refresh`   | none — shared game metadata, owned by an admin  | none |
 

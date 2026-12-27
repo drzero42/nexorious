@@ -27,8 +27,10 @@ type Notice struct {
 	Kind       NoticeKind
 	UserGameID string
 	GameTitle  string
-	Seller     string
-	Listing    Listing
+	// Edition is the product's title, empty when it is only the game's.
+	Edition string
+	Seller  string
+	Listing Listing
 }
 
 // see records on the listing what its Seller reported, and what that makes
@@ -155,7 +157,7 @@ func checkable(ctx context.Context, db bun.IDB, userID, sellerName string, lock 
 
 // TakeNotices returns what the user is to be told, and marks it told. Send it
 // in the same transaction.
-func (m *Module) TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]Notice, error) {
+func TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]Notice, error) {
 	var rows []struct {
 		targetedRow
 		GameTitle string `bun:"game_title"`
@@ -172,10 +174,14 @@ func (m *Module) TakeNotices(ctx context.Context, tx bun.Tx, userID string) ([]N
 	}
 	var out []Notice
 	for _, r := range rows {
-		out = append(out, Notice{
+		n := Notice{
 			Kind: *r.PendingNotice, UserGameID: r.UserGameID, GameTitle: r.GameTitle, Seller: r.Seller,
 			Listing: r.listing(r.MinDiscount),
-		})
+		}
+		if plainTitle(r.Title) != plainTitle(r.GameTitle) {
+			n.Edition = r.Title
+		}
+		out = append(out, n)
 		if _, err := tx.NewRaw(`UPDATE price_listings SET pending_notice = NULL WHERE id = ?`, r.ID).Exec(ctx); err != nil {
 			return nil, fmt.Errorf("mark price notice told: %w", err)
 		}

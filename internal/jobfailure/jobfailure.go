@@ -124,6 +124,19 @@ var (
 	InterruptedByRestore = fixed("interrupted_by_restore", "interrupted by a restore")
 )
 
+// SellerNoAnswer is the code of SellerDidNotAnswer.
+var SellerNoAnswer = define("seller_no_answer")
+
+// SellerDidNotAnswer is a Price check's item whose Seller (its display name)
+// didn't answer: cause says how.
+func SellerDidNotAnswer(seller string, cause error) Reason {
+	return Reason{
+		Message: fmt.Sprintf("%s did not answer: %v", seller, cause),
+		Code:    SellerNoAnswer,
+		Params:  map[string]any{"seller": seller},
+	}
+}
+
 var emptyLibraryFetch = define("empty_library_fetch")
 
 // EmptyLibrary is the sync's refusal of an empty fetch while known games of
