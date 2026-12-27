@@ -41,7 +41,8 @@ func CanBuildSchemaAt(version string) bool {
 
 // BuildSchemaAt creates the schema as it is at the migration version in an
 // empty public schema: the app's migrations up to and including it, then all of
-// River's. A restore loads a backup's rows into it. It takes no lock and does
+// River's. For v0.17.1 it records that release's own history, so v0.17.1 can run on
+// it and a later release adopts it as usual. A restore loads a backup's rows into it. It takes no lock and does
 // not look at the restore marker: the restore owns the database while it runs.
 func BuildSchemaAt(ctx context.Context, db *bun.DB, version string) error {
 	set, ok := migrationsUpTo(version)
@@ -54,6 +55,11 @@ func BuildSchemaAt(ctx context.Context, db *bun.DB, version string) error {
 	}
 	if _, err := m.Migrate(ctx); err != nil {
 		return fmt.Errorf("build schema: %w", err)
+	}
+	if version == MinRestorableMigration {
+		if err := unadopt(ctx, db); err != nil {
+			return fmt.Errorf("build schema: %w", err)
+		}
 	}
 	rm, err := rivermigrate.New(riverdatabasesql.New(db.DB), nil)
 	if err != nil {

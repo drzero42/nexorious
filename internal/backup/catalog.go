@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/uptrace/bun"
+
+	"github.com/drzero42/nexorious/internal/db/migrations"
 )
 
 // schemaTable is a table in public as the catalog describes it.
@@ -32,44 +34,59 @@ func leftOutSequence(name string) bool {
 	return strings.HasPrefix(name, "bun_migration")
 }
 
-// readTables lists the tables a backup holds, by name.
-func readTables(ctx context.Context, db bun.IConn) ([]schemaTable, error) {
+// readTables lists the tables a backup holds, by name, and apart from them the
+// names of foreign ones: tables in public that no migration makes. Those are the
+// admin's or another program's, and the schema a restore builds has no place for
+// them.
+func readTables(ctx context.Context, db bun.IConn) (tables []schemaTable, foreign []string, err error) {
 	names, err := queryStrings(ctx, db, `SELECT c.relname FROM pg_catalog.pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'`)
 	if err != nil {
-		return nil, fmt.Errorf("list the tables: %w", err)
+		return nil, nil, fmt.Errorf("list the tables: %w", err)
 	}
 	names = slices.DeleteFunc(names, leftOut)
 	slices.Sort(names)
-	tables := make([]schemaTable, 0, len(names))
 	for _, name := range names {
+		if !migrations.Tables()[name] {
+			foreign = append(foreign, name)
+			continue
+		}
 		t := schemaTable{name: name}
 		t.columns, err = queryStrings(ctx, db, `SELECT attname FROM pg_catalog.pg_attribute
 			WHERE attrelid = `+quoteLiteral(qualified(name))+`::regclass
 			AND attnum > 0 AND NOT attisdropped AND attgenerated = '' ORDER BY attnum`)
 		if err != nil {
-			return nil, fmt.Errorf("list the columns of %s: %w", name, err)
+			return nil, nil, fmt.Errorf("list the columns of %s: %w", name, err)
 		}
 		t.references, err = queryStrings(ctx, db, `SELECT DISTINCT c.relname FROM pg_catalog.pg_constraint f
 			JOIN pg_catalog.pg_class c ON c.oid = f.confrelid
 			WHERE f.contype = 'f' AND f.confrelid <> f.conrelid
 			AND f.conrelid = `+quoteLiteral(qualified(name))+`::regclass`)
 		if err != nil {
-			return nil, fmt.Errorf("list the foreign keys of %s: %w", name, err)
+			return nil, nil, fmt.Errorf("list the foreign keys of %s: %w", name, err)
 		}
 		tables = append(tables, t)
 	}
-	return tables, nil
+	return tables, foreign, nil
 }
 
-// readSequenceNames lists the sequences a backup holds, by name.
+// readSequenceNames lists the sequences a backup holds, by name: those that
+// belong to a table of Nexorious's or River's.
 func readSequenceNames(ctx context.Context, db bun.IConn) ([]string, error) {
-	names, err := queryStrings(ctx, db, `SELECT c.relname FROM pg_catalog.pg_class c
+	owned, err := queryStrings(ctx, db, `SELECT t.relname || '/' || c.relname FROM pg_catalog.pg_class c
+		JOIN pg_catalog.pg_depend d ON d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('a', 'i')
+		JOIN pg_catalog.pg_class t ON d.refclassid = 'pg_class'::regclass AND t.oid = d.refobjid
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'S'`)
 	if err != nil {
 		return nil, fmt.Errorf("list the sequences: %w", err)
 	}
-	names = slices.DeleteFunc(names, leftOutSequence)
+	var names []string
+	for _, o := range owned {
+		table, name, _ := strings.Cut(o, "/")
+		if (migrations.Tables()[table] || strings.HasPrefix(table, "river_")) && !leftOutSequence(name) {
+			names = append(names, name)
+		}
+	}
 	slices.Sort(names)
 	return names, nil
 }

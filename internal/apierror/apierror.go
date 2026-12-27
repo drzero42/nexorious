@@ -270,6 +270,7 @@ var (
 	BackupFromNewerVersion  = define("backup_from_newer_version", http.StatusBadRequest, "backup was created by a newer version of Nexorious (migration {{migration}}); this binary only supports up to migration {{max}} — upgrade before restoring")
 	BackupTooOld            = define("backup_too_old", http.StatusBadRequest, "backup predates v0.17.1 (migration {{migration}}); restore requires a backup at migration {{min}} or later — upgrade the source instance to v0.17.1 first, or use export/import")
 	BackupUnknownFormat     = define("backup_unknown_format", http.StatusBadRequest, "unknown manifest version {{version}} (max supported: {{max}})")
+	RestoreForeignTables    = define("restore_foreign_tables", http.StatusConflict, "the database's public schema holds tables that are not Nexorious's ({{tables}}); move them to another schema or database first")
 	RestoreBackgroundBusy   = define("restore_background_busy", http.StatusServiceUnavailable, "background work did not stop in time, so nothing was restored; the server is restarting, try again once it is back")
 	URLRequired             = define("url_required", http.StatusBadRequest, "url is required")
 	URLEmpty                = define("url_required", http.StatusBadRequest, "url cannot be empty")

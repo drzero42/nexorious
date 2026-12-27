@@ -107,9 +107,13 @@ var dumpDatabase = func(ctx context.Context, s *Service, dir string, m *Manifest
 		return errors.New("the database holds no Nexorious schema")
 	}
 
-	tables, err := readTables(ctx, conn)
+	tables, foreign, err := readTables(ctx, conn)
 	if err != nil {
 		return err
+	}
+	if len(foreign) > 0 {
+		slog.WarnContext(ctx, "backup: the public schema holds tables that are not Nexorious's; the backup leaves them out, and a restore is refused while they are there",
+			"tables", foreign, logging.Cat(logging.CategoryConfig))
 	}
 	for _, t := range tables {
 		entry, err := dumpTable(ctx, conn, dir, t)

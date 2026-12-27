@@ -164,8 +164,13 @@ func (l *runLock) check(ctx context.Context) error {
 	return err
 }
 
-// unlockAll frees every lock the session holds; closing the session does it
-// too, only later (see release).
+// end frees every lock the session holds and ends it. release does the same for
+// a session that holds only the migration lock, and reports one it lost.
+func (l *runLock) end(ctx context.Context) {
+	l.unlockAll(ctx)
+	l.close(ctx)
+}
+
 func (l *runLock) unlockAll(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lockQueryTimeout)
 	defer cancel()

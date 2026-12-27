@@ -3,6 +3,8 @@ package migrate
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/uptrace/bun"
 	bunmigrate "github.com/uptrace/bun/migrate"
@@ -96,6 +98,24 @@ func adopt(ctx context.Context, db *bun.DB) error {
 			ModelTableExpr("bun_migrations").
 			Exec(ctx); err != nil {
 			return fmt.Errorf("adopt: insert baseline row: %w", err)
+		}
+		return nil
+	})
+}
+
+// unadopt is adopt the other way round, on a schema just built from the
+// baseline: it leaves the 23 rows a fully migrated v0.17.1 has.
+func unadopt(ctx context.Context, db *bun.DB) error {
+	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM bun_migrations"); err != nil {
+			return fmt.Errorf("unadopt: delete the baseline row: %w", err)
+		}
+		rows := make([]bunmigrate.Migration, 0, len(v0171Manifest))
+		for _, name := range slices.Sorted(maps.Keys(v0171Manifest)) {
+			rows = append(rows, bunmigrate.Migration{Name: name, GroupID: 1})
+		}
+		if _, err := tx.NewInsert().Model(&rows).ModelTableExpr("bun_migrations").Exec(ctx); err != nil {
+			return fmt.Errorf("unadopt: insert the v0.17.1 rows: %w", err)
 		}
 		return nil
 	})

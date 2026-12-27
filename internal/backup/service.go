@@ -305,10 +305,8 @@ func (s *Service) ValidateArchive(archivePath string, verifyChecksums bool, maxM
 			apierror.P("migration", manifest.MigrationVersion), apierror.P("min", minMigrationVersion))}
 	}
 
-	if manifest.Version >= 2 {
-		if err := manifest.checkTables(); err != nil {
-			return nil, err
-		}
+	if err := manifest.checkTables(); err != nil {
+		return nil, err
 	}
 	missing, err := archiveMissing(archivePath, manifest.files())
 	if err != nil {
@@ -417,7 +415,7 @@ func (s *Service) ListAvailableArchives(ctx context.Context, maxMigrationVersion
 			// in the archive. Mirrors the assertion ValidateArchive makes at
 			// restore time, so a Restorable=true entry is a real promise.
 			info.Manifest = manifest
-			if manifest.Version >= 2 && manifest.checkTables() != nil {
+			if manifest.checkTables() != nil {
 				info.Reason = "unreadable manifest"
 				break
 			}

@@ -7,7 +7,9 @@
 //
 // The tables are read from the database's catalog, so a migration that adds a
 // table or a column needs no change here. River's tables and Bun's bookkeeping
-// are left out (leftOut); River's job id counter is kept. The rows are the
+// are left out (leftOut); River's job id counter is kept. A table no migration
+// makes is left out too, with a warning, and a restore, which would drop it, is
+// refused while there is one. The rows are the
 // server's COPY text, taken from one snapshot with the session settings they
 // depend on fixed (pinSession), so a backup restores into any PostgreSQL
 // version Nexorious runs on. A restore refuses a table or column the schema

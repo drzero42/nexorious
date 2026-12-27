@@ -133,6 +133,7 @@
   "backup_busy": "Ya hay una copia de seguridad o restauración en curso. Inténtalo de nuevo cuando termine.",
   "backup_damaged": "El archivo de copia de seguridad está dañado o incompleto.",
   "backup_from_newer_version": "Esta copia de seguridad se hizo con una versión más reciente de Nexorious (migración {{migration}}); este servidor admite hasta la migración {{max}}. Actualiza antes de restaurar.",
+  "restore_foreign_tables": "La base de datos contiene tablas que no son de Nexorious ({{tables}}) y que una restauración eliminaría. Muévelas primero a otro esquema u otra base de datos.",
   "backup_too_old": "Esta copia de seguridad es anterior a la v0.17.1 (migración {{migration}}); para restaurar se necesita la migración {{min}} o posterior. Actualiza primero el servidor de origen a la v0.17.1, o usa exportar e importar.",
   "backup_unknown_format": "Esta copia de seguridad tiene un formato desconocido (versión {{version}}; este servidor admite hasta la {{max}}).",
   "restore_background_busy": "El trabajo en segundo plano no se detuvo a tiempo, así que no se restauró nada. El servidor se está reiniciando; inténtalo de nuevo cuando vuelva.",

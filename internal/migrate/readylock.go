@@ -89,8 +89,7 @@ func (mg *Migrator) dropReadyLock(ctx context.Context) {
 	mg.readyMu.Lock()
 	defer mg.readyMu.Unlock()
 	if mg.readyLock != nil {
-		mg.readyLock.unlockAll(ctx)
-		mg.readyLock.close(ctx)
+		mg.readyLock.end(ctx)
 		mg.readyLock = nil
 	}
 }
@@ -127,8 +126,7 @@ func (mg *Migrator) AcquireRestoreLock(ctx context.Context) (*RestoreLock, error
 		if err == nil && taken {
 			continue
 		}
-		l.unlockAll(ctx)
-		l.close(ctx)
+		l.end(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("lock the database for a restore: %w", err)
 		}
@@ -147,6 +145,5 @@ func (r *RestoreLock) Check(ctx context.Context) error {
 
 // Release frees the locks.
 func (r *RestoreLock) Release(ctx context.Context) {
-	r.l.unlockAll(ctx)
-	r.l.close(ctx)
+	r.l.end(ctx)
 }

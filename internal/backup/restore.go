@@ -309,7 +309,7 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	// 7c. Drop and recreate public.
 	var loadErr error
 	if err := dropPublic(ctx, s); err != nil {
-		intact, checkErr := s.publicIntact(ctx)
+		intact, checkErr := s.hasSchema(ctx)
 		switch {
 		case checkErr != nil:
 			slog.ErrorContext(ctx, "restore: dropping the schema failed and whether it is still there cannot be checked; the restore marker stays at restoring",
@@ -379,8 +379,9 @@ const (
 
 // inspectDatabase reads the database's condition and returns the marker the
 // restore starts with. An unfinished restore's marker stays at restoring and
-// keeps naming the pre-restore backup taken before that one. A database that
-// holds tables but no Nexorious schema is refused: it is something else's.
+// keeps naming the pre-restore backup taken before that one. A database whose
+// public schema holds tables that are not Nexorious's is refused: the restore
+// would drop them, and no backup holds them.
 func (s *Service) inspectDatabase(ctx context.Context) (databaseCondition, restoremarker.Marker, error) {
 	marker := restoremarker.Marker{Phase: restoremarker.PhaseCleanup}
 	found, err := restoremarker.Read(ctx, s.db)
@@ -392,29 +393,29 @@ func (s *Service) inspectDatabase(ctx context.Context) (databaseCondition, resto
 		marker.PreRestoreBackupID = found.PreRestoreBackupID
 		return databaseUnfinished, marker, nil
 	}
-	migrated, err := s.publicIntact(ctx)
-	if err != nil {
-		return 0, marker, err
-	}
-	if migrated {
-		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM public.bun_migrations)").Scan(&migrated); err != nil {
-			return 0, marker, err
-		}
-	}
-	if migrated {
-		return databaseWhole, marker, nil
-	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return 0, marker, err
 	}
 	defer func() { _ = conn.Close() }()
-	tables, err := readTables(ctx, conn)
+	_, foreign, err := readTables(ctx, conn)
 	if err != nil {
 		return 0, marker, err
 	}
-	if len(tables) > 0 {
-		return 0, marker, fmt.Errorf("the database holds tables (%s, ...) that are not Nexorious's", tables[0].name)
+	if len(foreign) > 0 {
+		return 0, marker, apierror.New(apierror.RestoreForeignTables, apierror.P("tables", strings.Join(foreign, ", ")))
+	}
+	migrated, err := s.hasSchema(ctx)
+	if err != nil {
+		return 0, marker, err
+	}
+	if migrated {
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM public.bun_migrations)").Scan(&migrated); err != nil {
+			return 0, marker, err
+		}
+	}
+	if migrated {
+		return databaseWhole, marker, nil
 	}
 	return databaseEmpty, marker, nil
 }
@@ -515,9 +516,9 @@ func (s *Service) setMarkerRetrying(ctx context.Context, m restoremarker.Marker)
 	return err
 }
 
-// publicIntact reports whether the public schema still holds the app's tables
-// after a drop reported an error.
-func (s *Service) publicIntact(ctx context.Context) (bool, error) {
+// hasSchema reports whether the public schema holds the app's tables, or at
+// least the first thing a migration run makes there.
+func (s *Service) hasSchema(ctx context.Context) (bool, error) {
 	var present bool
 	err := s.db.QueryRowContext(ctx, "SELECT to_regclass('public.bun_migrations') IS NOT NULL").Scan(&present)
 	return present, err

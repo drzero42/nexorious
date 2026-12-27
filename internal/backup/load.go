@@ -154,7 +154,7 @@ func loadRows(ctx context.Context, conn bun.Conn, data *databaseRows) error {
 	if _, err := conn.ExecContext(ctx, pinSession); err != nil {
 		return fmt.Errorf("set up the session: %w", err)
 	}
-	schema, err := readTables(ctx, conn)
+	schema, _, err := readTables(ctx, conn)
 	if err != nil {
 		return err
 	}

@@ -21,7 +21,7 @@ A backup or a restore of the database may not run forever, but the limit grows w
 
 A restore loads all rows in one transaction and runs no SQL from the backup file. It refuses a backup with a table or column the schema does not have, and one where a table's number of rows is not what the manifest says. If the load fails, Nexorious rolls back to the pre-restore backup when one was taken.
 
-Keep tables of your own out of Nexorious's `public` schema: a backup would include them, and such a backup is then refused by a restore. Put them in another schema or another database.
+Keep tables of your own out of Nexorious's `public` schema. A backup leaves them out and logs a warning, and a restore, which would delete them, is refused while they are there. Put them in another schema or another database.
 
 Backups made by Nexorious 0.119 and earlier hold a `database.sql` instead. They still restore: Nexorious reads the rows out of that file and ignores everything else in it. The other way round does not work: Nexorious 0.119 and earlier can't restore a backup made by a later release.
 

@@ -62,7 +62,12 @@ func tableFile(table string) string { return dataDir + "/" + table + ".copy" }
 // checkTables refuses a version 2 manifest whose tables do not make sense by
 // themselves. File names are derived, never trusted: one that differs from its
 // table's could name a file outside the backup.
+//
+// A version 1 manifest names none, and passes.
 func (m *Manifest) checkTables() error {
+	if m.Version < 2 {
+		return nil
+	}
 	if len(m.Tables) == 0 {
 		return errors.New("the manifest names no tables")
 	}

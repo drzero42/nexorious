@@ -24,6 +24,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/drzero42/nexorious/internal/apierror"
 	"github.com/drzero42/nexorious/internal/backup"
 	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/migrate"
@@ -186,6 +187,18 @@ func roundTrip(t *testing.T, srcAdmin *bun.DB, srcDSN string, dstAdmin *bun.DB, 
 		if strings.HasPrefix(tab.Name, "river_") || strings.HasPrefix(tab.Name, "bun_") {
 			t.Errorf("the backup holds table %s", tab.Name)
 		}
+	}
+
+	var tables, sequences int
+	if err := src.QueryRowContext(context.Background(), `SELECT
+		count(*) FILTER (WHERE relkind = 'r' AND relname !~ '^(river_|bun_)'),
+		count(*) FILTER (WHERE relkind = 'S' AND relname !~ '^bun_')
+		FROM pg_class WHERE relnamespace = 'public'::regnamespace`).Scan(&tables, &sequences); err != nil {
+		t.Fatal(err)
+	}
+	if len(before.Tables) != tables || len(before.Sequences) != sequences {
+		t.Errorf("the backup holds %d tables and %d sequences, the database %d and %d",
+			len(before.Tables), len(before.Sequences), tables, sequences)
 	}
 
 	dst, dstURL := newDatabase(t, dstAdmin, dstDSN, "round_trip_dst", "timezone = 'America/New_York'", "datestyle = 'ISO, MDY'")
@@ -494,6 +507,39 @@ func TestRestore_RefusesAnotherApplicationsDatabase(t *testing.T) {
 	var rows int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM invoices").Scan(&rows); err != nil || rows != 1 {
 		t.Errorf("invoices = %d rows, %v; want 1", rows, err)
+	}
+}
+
+// A table of the admin's own in public: a backup leaves it out, so it stays
+// restorable, and a restore, which would drop it, is refused.
+func TestRestore_ForeignTableBesideNexoriouss(t *testing.T) {
+	db, dsn := seededDatabase(t, testDB, testDSN, "foreign_beside")
+	ctx := context.Background()
+	storage := t.TempDir()
+	_, before := takeBackup(t, db, dsn, storage)
+	if _, err := db.ExecContext(ctx, "CREATE TABLE my_notes (id serial, body text); INSERT INTO my_notes (body) VALUES ('keep me')"); err != nil {
+		t.Fatal(err)
+	}
+	archive, with := takeBackup(t, db, dsn, storage)
+	assertSameData(t, with, before)
+
+	res, err := restoreArchive(db, dsn, t.TempDir(), storage, archive)
+	if err == nil || !strings.Contains(err.Error(), "my_notes") || res.Restarting {
+		t.Fatalf("restore = %+v, %v; want it refused, naming the table", res, err)
+	}
+	if coded, ok := errors.AsType[*apierror.Error](err); !ok || coded.Code().ID() != "restore_foreign_tables" {
+		t.Errorf("error = %v, want it to carry restore_foreign_tables for the app", err)
+	}
+	var body string
+	if err := db.QueryRowContext(ctx, "SELECT body FROM my_notes").Scan(&body); err != nil || body != "keep me" {
+		t.Errorf("my_notes = %q, %v; want it untouched", body, err)
+	}
+
+	if _, err := db.ExecContext(ctx, "CREATE SCHEMA mine; ALTER TABLE my_notes SET SCHEMA mine"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restoreArchive(db, dsn, t.TempDir(), storage, archive); err != nil {
+		t.Fatalf("restore once the table is moved: %v", err)
 	}
 }
 

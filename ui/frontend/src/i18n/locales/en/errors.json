@@ -133,6 +133,7 @@
   "backup_busy": "A backup or restore is already running. Try again when it has finished.",
   "backup_damaged": "The backup archive is damaged or incomplete.",
   "backup_from_newer_version": "This backup was made by a newer version of Nexorious (migration {{migration}}); this server supports up to migration {{max}}. Upgrade before restoring.",
+  "restore_foreign_tables": "The database holds tables that are not Nexorious's ({{tables}}), which a restore would delete. Move them to another schema or database first.",
   "backup_too_old": "This backup is older than v0.17.1 (migration {{migration}}); a restore needs migration {{min}} or later. Upgrade the source server to v0.17.1 first, or use export and import.",
   "backup_unknown_format": "This backup has an unknown format (version {{version}}; this server supports up to {{max}}).",
   "restore_background_busy": "Background work did not stop in time, so nothing was restored. The server is restarting; try again once it is back.",
