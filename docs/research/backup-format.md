@@ -235,6 +235,22 @@ a large library that is slower **[inferred]**, and it was not measured, since no
 was at hand. The implementation should time a restore of a generated large library before the
 format is final.
 
+The implementation did (#2176), on 2026-12-27: a generated library of 100,000 games, each in one
+user's Collection with one platform and one external game, plus 300,000 Job items and 200,000
+Diff rows, on PostgreSQL 19 in a container on a developer machine. `database.sql` is 217 MiB
+and the database 323 MB on disk. Two runs gave the same to within 0.3 s **[measured]**:
+
+| | `pg_dump` / `psql` | Nexorious |
+|---|---|---|
+| Backup | 1.0 s, dump alone | 4.6 s, whole archive, written and verified |
+| Restore, database part | 4.7 to 4.9 s | 16.2 to 16.5 s, schema rebuild included |
+| Restore, whole | not timed | 18.0 to 18.2 s |
+
+So a restore of a large library takes about 3.5 times as long as before, because the indexes and
+foreign keys are kept up row by row. It is still far inside the time limit (5 minutes plus 2
+seconds per MiB), and dropping and rebuilding indexes around the load was not worth its
+complexity **[decided]**.
+
 ## The way back to the previous release
 
 A release that knows only manifest version 1 cannot restore a Backup the new release wrote,

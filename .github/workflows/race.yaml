@@ -75,7 +75,7 @@ jobs:
           RACE_OUTCOME: ${{ steps.race.outcome }}
         run: |
           # If the test step itself didn't fail, an earlier setup step did
-          # (e.g. a network blip installing the Postgres client, #1241) and no
+          # (e.g. a network blip pulling an image) and no
           # test ran — don't report that as a test failure.
           if [ "$RACE_OUTCOME" != "failure" ]; then
             echo "kind=setup" >> "$GITHUB_OUTPUT"

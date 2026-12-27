@@ -139,7 +139,6 @@ func TestUploadDeadline_SlowUploadSucceeds(t *testing.T) {
 
 	t.Run("setup restore", func(t *testing.T) {
 		truncateAllTables(t) // no users, so the setup zone is open
-		useMatchingClient(t)
 		e := newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 		srv := startDeadlineServer(t, e, testUploadTimeout)
 
@@ -195,7 +194,6 @@ func TestUploadDeadline_TooSlowUploadIsTimeout(t *testing.T) {
 				e = newTestEchoConfiguredIGDB(t, testDB, testCfg(), testIGDBClient(true))
 				_, token = loginNewUser(t, e, "deadline-timeout", false)
 			} else {
-				useMatchingClient(t)
 				e = newTestEchoBackup(t, testDB, backup.NewService(testDB, "", t.TempDir(), t.TempDir(), "0.1.0"))
 			}
 			uploadTimeout := 2 * testReadTimeout

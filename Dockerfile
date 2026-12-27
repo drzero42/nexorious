@@ -68,14 +68,6 @@ RUN CGO_ENABLED=0 GOOS=linux \
 # THIRD-PARTY.md and the nile patch go into /usr/share/doc/nexorious/ next to
 # them: they say what was modified and where the complete source is. The
 # licenses' own texts come with each package's dist-info.
-#
-# Backup and restore run the pg_dump/psql of the database server's major
-# version (#1402), so the image ships every client this Alpine release
-# packages (17 is in community, 18 and 19 in main) and names their
-# directories in PG_CLIENT_PATH. When Alpine is bumped, update this list, the
-# table in docs/admin/postgresql-versions.md and CI's PostgreSQL
-# version (the newest client) together; a dropped client goes in the release
-# notes, as servers of that version lose backups.
 FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime-base
 # renovate: datasource=pypi depName=legendary-gl
 ARG LEGENDARY_VERSION=0.21.1
@@ -87,10 +79,8 @@ LABEL org.opencontainers.image.source="https://github.com/drzero42/nexorious" \
       org.opencontainers.image.licenses="MIT AND GPL-3.0-or-later AND GPL-3.0-only"
 COPY LICENSE THIRD-PARTY.md /usr/share/doc/nexorious/
 COPY deploy/docker/nile/library-status.patch /usr/share/doc/nexorious/nile-library-status.patch
-ENV PG_CLIENT_PATH=/usr/libexec/postgresql17:/usr/libexec/postgresql18:/usr/libexec/postgresql19
 RUN apk add --no-cache \
       ca-certificates tini \
-      postgresql17-client postgresql18-client postgresql19-client \
       python3 py3-requests py3-filelock \
       py3-protobuf py3-pycryptodome py3-pycryptodomex py3-zstandard py3-json5 py3-platformdirs \
  && apk add --no-cache --virtual .pip-tmp py3-pip py3-setuptools patch \

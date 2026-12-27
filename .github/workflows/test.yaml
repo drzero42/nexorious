@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.filter.outputs.go }}
+      backup: ${{ steps.filter.outputs.backup }}
       frontend: ${{ steps.filter.outputs.frontend }}
       helm: ${{ steps.filter.outputs.helm }}
       nix: ${{ steps.filter.outputs.nix }}
@@ -55,6 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           go=false
+          backup=false
           frontend=false
           helm=false
           nix=false
@@ -69,6 +71,7 @@ jobs:
             # No usable base to diff against: build everything.
             echo "Base commit $BASE not found; validating everything."
             go=true
+            backup=true
             frontend=true
             helm=true
             nix=true
@@ -86,7 +89,7 @@ jobs:
               # This workflow and its composite action re-validate everything.
               # Other files under .github/ cannot affect these suites.
               .github/workflows/test.yaml|.github/actions/*)
-                go=true; frontend=true; helm=true; nix=true; extension=true; site=true ;;
+                go=true; backup=true; frontend=true; helm=true; nix=true; extension=true; site=true ;;
               # Everything the Go build and Go tests read: source, migrations,
               # testdata fixtures, and the pages embedded into the binary
               # (ui/ui.go). The help it embeds (docs/embed.go) is a
@@ -104,6 +107,12 @@ jobs:
               ui/*) go=true ;;
               deploy/helm/*) helm=true ;;
               extension/*) extension=true ;;
+            esac
+            # What a backup taken on one PostgreSQL version and restored into
+            # another depends on: the schema, the backup code and the images.
+            case "$f" in
+              internal/db/migrations/*|internal/backup/*|internal/migrate/schema.go|internal/testdb/*|go.mod)
+                backup=true ;;
             esac
             # Inputs that can break the Nix build while every other suite
             # passes: the Go vendor hash and toolchain pin, the frontend's npm
@@ -124,9 +133,10 @@ jobs:
                 site=true ;;
             esac
           done <<< "$CHANGED"
-          echo "Resolved areas: go=$go frontend=$frontend helm=$helm nix=$nix extension=$extension site=$site"
+          echo "Resolved areas: go=$go backup=$backup frontend=$frontend helm=$helm nix=$nix extension=$extension site=$site"
           {
             echo "go=$go"
+            echo "backup=$backup"
             echo "frontend=$frontend"
             echo "helm=$helm"
             echo "nix=$nix"
@@ -161,6 +171,41 @@ jobs:
         # twice the runner's 4 cores finishes sooner than go test's default of
         # one package per core.
         run: go test -p 8 -timeout 600s ./...
+
+  # A backup taken on the oldest PostgreSQL version Nexorious runs on, restored
+  # into the newest, and the other way round. Its test is behind a build tag:
+  # Go Tests runs on one PostgreSQL version.
+  backup-versions:
+    name: Backup across PostgreSQL versions
+    needs: changes
+    if: needs.changes.outputs.backup == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go and Postgres test dependencies
+        uses: ./.github/actions/go-pg-setup
+
+      # From Google's Docker Hub cache, like the newest one (go-pg-setup).
+      - name: Pull the oldest supported Postgres image
+        run: |
+          set -euo pipefail
+          image="$(sed -n 's/^const oldestImage = "\(.*\)"$/\1/p' internal/testdb/oldest.go)"
+          if [ -z "$image" ]; then
+            echo "::error::No PostgreSQL image found in internal/testdb/oldest.go"
+            exit 1
+          fi
+          docker pull "mirror.gcr.io/library/$image"
+          docker tag "mirror.gcr.io/library/$image" "$image"
+
+      - name: Run the cross-version test
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
+        run: go test -tags crossversion -run TestCrossVersion -timeout 600s -v ./internal/backup
 
   go-lint:
     name: Go Lint
@@ -529,6 +574,7 @@ jobs:
     needs:
       - changes
       - go-tests
+      - backup-versions
       - go-lint
       - frontend-tests
       - frontend-checks

@@ -13,7 +13,7 @@ import (
 var testDB *bun.DB
 
 // testDSN is the connection string for the shared postgres container.
-// It is needed by backup.NewService which passes it to pg_dump.
+// backup.NewService needs it to open connections of its own.
 var testDSN string
 
 func TestMain(m *testing.M) {

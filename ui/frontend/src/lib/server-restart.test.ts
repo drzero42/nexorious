@@ -22,8 +22,8 @@ describe('mustWaitForRestart', () => {
   it('does not wait after a refusal that keeps the server running', () => {
     const err = new ApiErrorException('in progress', 409, { restarting: false });
     expect(mustWaitForRestart(undefined, err)).toBe(false);
-    // A 503 from the restore handler (pg_dump missing) keeps it running too.
-    const unavailable = new ApiErrorException('no pg_dump', 503, { restarting: false });
+    // A 503 from the restore handler (the users could not be counted) keeps it running too.
+    const unavailable = new ApiErrorException('check failed', 503, { restarting: false });
     expect(mustWaitForRestart(undefined, unavailable)).toBe(false);
   });
 

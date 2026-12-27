@@ -21,7 +21,7 @@ sudo dnf install ./nexorious-X.Y.Z.x86_64.rpm
 
 Each release's packages are built and install-checked on Debian 13 and Rocky Linux 10. That is what is tested, not a list of supported distributions.
 
-The package depends on some PostgreSQL client tools (`postgresql-client` on Debian/Ubuntu, any `postgresqlNN` on RHEL-family), which your package manager pulls in automatically. Backup and restore need the client of your database server's major version, so install that one if it isn't the one pulled in; see [PostgreSQL versions](postgresql-versions.md). It installs config to `/etc/nexorious/nexorious.env`, presets `STORAGE_PATH`/`BACKUP_PATH` to `/var/lib/nexorious`, and **auto-generates `DB_ENCRYPTION_KEY` on first install**.
+The package installs config to `/etc/nexorious/nexorious.env`, presets `STORAGE_PATH`/`BACKUP_PATH` to `/var/lib/nexorious`, and **auto-generates `DB_ENCRYPTION_KEY` on first install**.
 
 After installing, set your database connection and start the service:
 

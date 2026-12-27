@@ -56,7 +56,6 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
   const { user } = useAuth();
   const { data: adminWarnings } = useAdminHealthWarnings(!!user?.isAdmin);
   const privilegedDbRole = adminWarnings?.find((w) => w.code === 'db_role_privileged');
-  const pgClientUnavailable = adminWarnings?.find((w) => w.code === 'pg_client_unavailable');
 
   return (
     <RouteGuard>
@@ -88,29 +87,6 @@ export function AuthenticatedLayout({ children }: { children?: ReactNode }) {
                     fix: (
                       <a
                         href={helpLinks.databaseRoleWarning}
-                        {...helpLinkProps}
-                        className="underline"
-                      />
-                    ),
-                  }}
-                />
-              </ShellBanner>
-            )}
-            {pgClientUnavailable && (
-              <ShellBanner>
-                <Trans
-                  t={t}
-                  i18nKey="banners.pgClientUnavailable"
-                  values={{
-                    server: pgClientUnavailable.server_version,
-                    needed: pgClientUnavailable.needed,
-                    found: pgClientUnavailable.found,
-                  }}
-                  components={{
-                    ...bannerMarkup,
-                    fix: (
-                      <a
-                        href={helpLinks.postgresqlVersions}
                         {...helpLinkProps}
                         className="underline"
                       />

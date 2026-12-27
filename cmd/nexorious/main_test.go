@@ -28,6 +28,7 @@ func TestRootCmd_StructureAndSubcommands(t *testing.T) {
 	wantSubcommands := map[string]bool{
 		"serve":   false,
 		"migrate": false,
+		"restore": false,
 		"version": false,
 	}
 	for _, sub := range root.Commands() {
@@ -146,7 +147,7 @@ func TestHelp_MentionsAllSubcommands(t *testing.T) {
 		t.Fatalf("execute --help: %v", err)
 	}
 	help := buf.String()
-	for _, name := range []string{"serve", "migrate", "version"} {
+	for _, name := range []string{"serve", "migrate", "restore", "version"} {
 		if !strings.Contains(help, name) {
 			t.Errorf("help output missing subcommand %q. Got:\n%s", name, help)
 		}

@@ -47,7 +47,7 @@ nexorious:
   # -- Writable /tmp emptyDir for the main container and the migrate
   # -- initContainer. Both run with readOnlyRootFilesystem: true,
   # -- so /tmp must be a separate volume. Backups (scheduled, manual and the
-  # -- migrate initContainer's pre-migration backup) stage pg_dump output and a copy
+  # -- migrate initContainer's pre-migration backup) stage the database rows and a copy
   # -- of the cover-art directory here before producing the final archive,
   # -- and restore endpoints buffer uploaded tarballs here before extracting.
   # -- Bump sizeLimit if your cover-art library or restore payloads are
@@ -172,8 +172,7 @@ cnpg:
   # -- release, but the operator updates a cluster only when its image changes;
   # -- to fix one minor release, set a full tag such as
   # -- ghcr.io/cloudnative-pg/postgresql:19.<minor>-standard-trixie.
-  # -- Backup and restore work only on a server major version the nexorious
-  # -- image ships a client for; see https://nexorious.org/admin/postgresql-versions/.
+  # -- The versions Nexorious runs on: https://nexorious.org/admin/postgresql-versions/.
   imageName: ""
   storage:
     # -- Size of each instance's data volume.
@@ -465,8 +464,8 @@ controllers:
           capabilities:
             drop: ["ALL"]
         # -- Default resources for the migrate initContainer. Before it
-        # -- migrates it takes a pre-migration backup: pg_dump runs under the
-        # -- same limit, and the archive is written by the migrate process.
+        # -- migrates it takes a pre-migration backup, which is written under the
+        # -- same limit.
         # -- Operators should override these for production workloads.
         resources:
           requests:

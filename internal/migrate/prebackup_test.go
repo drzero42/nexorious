@@ -146,7 +146,7 @@ func TestPreMigrationBackup_AdoptTakesOne(t *testing.T) {
 func TestPreMigrationBackup_FailureMigratesNothing(t *testing.T) {
 	db, m := migratedTo(t, map[string]string{synthA: "CREATE TABLE pre_backup_marker (id int);"})
 	rec, _ := withBackup(t, db, m, false)
-	rec.err = errors.New("pg_dump: no space left on device")
+	rec.err = errors.New("write tags.copy: no space left on device")
 
 	err := m.RunMigrations(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "no space left on device") {

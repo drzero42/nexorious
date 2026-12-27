@@ -13,7 +13,6 @@ export const helpLinks = {
   browserHelper: '/help/user/browser-helper/',
   helpAndFeedback: '/help/user/help-and-feedback/',
   databaseRoleWarning: '/help/admin/database-role/#fixing-the-database-role-warning',
-  postgresqlVersions: '/help/admin/postgresql-versions/',
 } as const;
 
 /** The attributes of a link into the guides: it opens in a new tab. */

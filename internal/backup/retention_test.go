@@ -29,7 +29,6 @@ func backupsByType(t *testing.T, svc *backup.Service) map[string][]string {
 // TestCreatePreMigrationBackup_KeepsThreeNewest: a 4th pre-migration backup
 // prunes the oldest one, whatever its age, and touches no other kind.
 func TestCreatePreMigrationBackup_KeepsThreeNewest(t *testing.T) {
-	requireClient(t)
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
@@ -65,14 +64,13 @@ func TestCreatePreMigrationBackup_KeepsThreeNewest(t *testing.T) {
 // TestCreatePreMigrationBackup_FailureLeavesOthers: a failing dump reports the
 // error and prunes nothing.
 func TestCreatePreMigrationBackup_FailureLeavesOthers(t *testing.T) {
-	requireClient(t)
 	backupDir := t.TempDir()
 	now := time.Now()
 	for i, name := range []string{"20260101-000000", "20260101-010000", "20260101-020000"} {
 		createValidArchiveWithType(t, backupDir, name, backup.TypePreMigration, now.Add(time.Duration(i-3)*time.Hour))
 	}
 	dumpErr := errors.New("disk full")
-	backup.SetRunPgDumpForTest(t, func(backup.Client, backup.DBConnParams, string, time.Duration) error { return dumpErr })
+	backup.OnDumpForTest(t, func() error { return dumpErr })
 
 	svc := backup.NewService(testDB, testDSN, backupDir, t.TempDir(), "0.1.0")
 	if _, _, err := svc.CreatePreMigrationBackup(context.Background()); !errors.Is(err, dumpErr) {
@@ -142,7 +140,6 @@ func TestPruneKind_SparesNamedBackup(t *testing.T) {
 // TestRestore_PrunesPreRestoreBackups: a restore's pre-restore backup prunes
 // the older ones down to 3, with no backup schedule configured.
 func TestRestore_PrunesPreRestoreBackups(t *testing.T) {
-	requireClient(t)
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()

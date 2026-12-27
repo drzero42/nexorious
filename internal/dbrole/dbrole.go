@@ -1,9 +1,9 @@
 // Package dbrole keeps Nexorious's database role unprivileged.
 //
-// A restored backup is SQL that runs as the application's role. If that role
+// The application needs no more than a role that owns its database. If its role
 // is a PostgreSQL superuser (or holds pg_execute_server_program /
-// pg_write_server_files), the SQL can run programs or write files on the
-// database host. The bundled PostgreSQL in the Docker Compose file and the
+// pg_write_server_files), SQL that gets to run through a flaw in the
+// application can run programs or write files on the database host. The bundled PostgreSQL in the Docker Compose file and the
 // Helm chart creates POSTGRES_USER as a superuser, and the devenv dev cluster
 // belongs to the developer's own superuser role, so EnsureAppRole sets up a
 // separate, plain role that owns the database for the application to use
@@ -195,7 +195,7 @@ type RoleCheck struct {
 	ServerAccess bool
 }
 
-// Privileged reports whether SQL run as this role (e.g. a restored backup)
+// Privileged reports whether SQL run as this role
 // could reach the database host.
 func (c RoleCheck) Privileged() bool { return c.Superuser || c.ServerAccess }
 

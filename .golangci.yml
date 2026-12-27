@@ -1,5 +1,10 @@
 version: "2"
 
+run:
+  # Files behind a build tag are linted too: the cross-version backup test.
+  build-tags:
+    - crossversion
+
 linters:
   enable:
     - gosec
