@@ -6,29 +6,47 @@ import (
 	"time"
 )
 
-// SetRunPgDumpForTest replaces the pg_dump run a backup makes.
-func SetRunPgDumpForTest(t testing.TB, f func(Client, DBConnParams, string, time.Duration) error) {
+// OnDumpForTest makes a backup call f before it reads the database; an error
+// from f fails the backup.
+func OnDumpForTest(t testing.TB, f func() error) {
 	t.Helper()
-	old := runPgDump
-	runPgDump = f
-	t.Cleanup(func() { runPgDump = old })
+	orig := dumpDatabase
+	t.Cleanup(func() { dumpDatabase = orig })
+	dumpDatabase = func(ctx context.Context, s *Service, dir string, m *Manifest) error {
+		if err := f(); err != nil {
+			return err
+		}
+		return orig(ctx, s, dir, m)
+	}
 }
 
-// DropSchemaSQL is the statement a restore drops the public schema with, with
-// the given server-side limits.
-func DropSchemaSQL(lockTimeout, statementTimeout time.Duration) string {
-	return dropSchemaSQL(lockTimeout, statementTimeout)
+// OnDropForTest makes a restore call f instead of dropping the public schema.
+func OnDropForTest(t testing.TB, f func() error) {
+	t.Helper()
+	orig := dropPublic
+	t.Cleanup(func() { dropPublic = orig })
+	dropPublic = func(context.Context, *Service) error { return f() }
 }
 
-// DropPublicSQL is the statement a restore drops the public schema with.
-var DropPublicSQL = dropPublicSQL
+// OnLoadForTest makes a restore call f before it loads the database; an error
+// from f fails the load.
+func OnLoadForTest(t testing.TB, f func() error) {
+	t.Helper()
+	orig := loadDatabase
+	t.Cleanup(func() { loadDatabase = orig })
+	loadDatabase = func(ctx context.Context, s *Service, data *databaseRows) error {
+		if err := f(); err != nil {
+			return err
+		}
+		return orig(ctx, s, data)
+	}
+}
 
-// The server-side limits on a restore's drop, and how long psql may run.
-const (
-	DropLockTimeout      = dropLockTimeout
-	DropStatementTimeout = dropStatementTimeout
-	PsqlCommandTimeout   = psqlCommandTimeout
-)
+// DropPublicWithin drops the public schema as a restore does, with other
+// server-side limits.
+func DropPublicWithin(s *Service, lockTimeout, statementTimeout time.Duration) error {
+	return s.dropPublicWithin(context.Background(), lockTimeout, statementTimeout)
+}
 
 // PruneKindForTest prunes the backups of backupType as a new one of the kind
 // does, sparing spare.

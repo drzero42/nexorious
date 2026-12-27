@@ -545,7 +545,7 @@ the injected annotation.
 Inject a writable /tmp emptyDir for the main container and the migrate
 initContainer. Required because both run with readOnlyRootFilesystem: true
 and the app uses os.MkdirTemp("", ...) to stage backup contents
-(pg_dump output + cover-art copy) and to buffer multipart restore uploads
+(the database rows + a cover-art copy) and to buffer multipart restore uploads
 before archiving/extracting; the migrate initContainer stages its
 pre-migration backup there. Call this BEFORE bjw-s.common.loader.all so
 the loader sees the injected entry.

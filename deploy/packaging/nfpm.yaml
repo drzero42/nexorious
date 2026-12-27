@@ -8,19 +8,6 @@ description: Self-hosted game library manager.
 homepage: https://github.com/drzero42/nexorious
 license: MIT
 
-overrides:
-  # Backup and restore need the client of the database server's major version;
-  # Nexorious finds it in the distro's versioned directories, so the admin
-  # installs that one (docs/admin/postgresql-versions.md). These
-  # dependencies only make sure some client is there.
-  deb:
-    # Debian/Ubuntu meta-package → psql/pg_dump
-    depends: [postgresql-client]
-  rpm:
-    # Provided by every postgresqlNN client package on Rocky 10 and Fedora, so
-    # it does not conflict with the one matching the server (#1402).
-    depends: [postgresql-any]
-
 contents:
   - src: ci-binaries/nexorious-linux-${NFPM_ARCH}
     dst: /usr/bin/nexorious

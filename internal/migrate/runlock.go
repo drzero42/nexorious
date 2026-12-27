@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
 
 	"github.com/drzero42/nexorious/internal/logging"
@@ -64,20 +65,30 @@ var sessionParams = map[string]any{
 }
 
 // runConnector builds the connector for every connection a run opens, its
-// statements' and its lock's: on the run DSN, named appName, setting the DSN's
-// own parameters plus sessionParams (pgdriver's WithConnParams replaces the
-// map the DSN filled, so the two are merged here). opts apply after those.
-func (mg *Migrator) runConnector(appName string, opts ...pgdriver.Option) *pgdriver.Connector {
-	params := maps.Clone(pgdriver.NewConnector(pgdriver.WithDSN(mg.runDSN)).Config().ConnParams)
+// statements' and its lock's: on dsn, named appName, setting the DSN's own
+// parameters plus sessionParams (pgdriver's WithConnParams replaces the map the
+// DSN filled, so the two are merged here). opts apply after those.
+func runConnector(dsn, appName string, opts ...pgdriver.Option) *pgdriver.Connector {
+	params := maps.Clone(pgdriver.NewConnector(pgdriver.WithDSN(dsn)).Config().ConnParams)
 	if params == nil {
 		params = make(map[string]any, len(sessionParams))
 	}
 	maps.Copy(params, sessionParams)
 	return pgdriver.NewConnector(append([]pgdriver.Option{
-		pgdriver.WithDSN(mg.runDSN),
+		pgdriver.WithDSN(dsn),
 		pgdriver.WithConnParams(params),
 		pgdriver.WithApplicationName(appName),
 	}, opts...)...)
+}
+
+// OpenLongRunning opens a handle on dsn for statements that may take longer
+// than the application's queries are allowed to: no client read or write
+// timeout, so the caller bounds them with a deadline on its context. Like a
+// run's connections, a session whose client vanished ends within about a
+// minute. The caller closes it.
+func OpenLongRunning(dsn, appName string) *bun.DB {
+	return bun.NewDB(sql.OpenDB(runConnector(dsn, appName,
+		pgdriver.WithReadTimeout(0), pgdriver.WithWriteTimeout(0))), pgdialect.New())
 }
 
 // runLock is a held migration lock: the session-level advisory lock on a
@@ -98,25 +109,12 @@ type runLock struct {
 // It returns ErrRunInProgress when another session holds the lock, and the
 // error otherwise when it could not ask.
 func (mg *Migrator) acquireRunLock(ctx context.Context, appName string) (*runLock, error) {
-	ctx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
-	defer cancel()
-
-	src := mg.db.DB
-	var owned *sql.DB
-	if mg.runDSN != "" {
-		owned = sql.OpenDB(mg.runConnector(appName+"-lock", pgdriver.WithTimeout(lockQueryTimeout)))
-		src = owned
-	}
-	l := &runLock{owned: owned}
-
-	conn, err := src.Conn(ctx)
+	l, err := mg.openLockSession(ctx, appName+"-lock")
 	if err != nil {
-		l.release(ctx)
 		return nil, fmt.Errorf("ask for the migration lock: %w", err)
 	}
-	l.conn = conn
-	var taken bool
-	if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1, $2)", runLockClassID, runLockObjID).Scan(&taken); err != nil {
+	taken, err := l.try(ctx, "SELECT pg_try_advisory_lock($1, $2)", runLockObjID)
+	if err != nil {
 		l.release(ctx)
 		return nil, fmt.Errorf("ask for the migration lock: %w", err)
 	}
@@ -126,6 +124,59 @@ func (mg *Migrator) acquireRunLock(ctx context.Context, appName string) (*runLoc
 	}
 	l.held = true
 	return l, nil
+}
+
+// openLockSession opens the connection a lock is held on, with no lock taken
+// yet; appName is its application_name.
+func (mg *Migrator) openLockSession(ctx context.Context, appName string) (*runLock, error) {
+	ctx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
+	defer cancel()
+	l := &runLock{}
+	src := mg.db.DB
+	if mg.runDSN != "" {
+		l.owned = sql.OpenDB(runConnector(mg.runDSN, appName, pgdriver.WithTimeout(lockQueryTimeout)))
+		src = l.owned
+	}
+	conn, err := src.Conn(ctx)
+	if err != nil {
+		l.close(ctx)
+		return nil, err
+	}
+	l.conn = conn
+	return l, nil
+}
+
+// try runs query, which asks for the advisory lock on the pair of
+// runLockClassID and objID without waiting, and reports whether it was granted.
+func (l *runLock) try(ctx context.Context, query string, objID int) (taken bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
+	defer cancel()
+	err = l.conn.QueryRowContext(ctx, query, runLockClassID, objID).Scan(&taken)
+	return taken, err
+}
+
+// check reports whether the lock's session, and with it the lock, is still
+// there.
+func (l *runLock) check(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
+	defer cancel()
+	_, err := l.conn.ExecContext(ctx, "SELECT 1")
+	return err
+}
+
+// end frees every lock the session holds and ends it. release does the same for
+// a session that holds only the migration lock, and reports one it lost.
+func (l *runLock) end(ctx context.Context) {
+	l.unlockAll(ctx)
+	l.close(ctx)
+}
+
+func (l *runLock) unlockAll(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lockQueryTimeout)
+	defer cancel()
+	if _, err := l.conn.ExecContext(ctx, "SELECT pg_advisory_unlock_all()"); err != nil {
+		slog.WarnContext(ctx, "migrate: unlock; closing the session frees the locks", logging.KeyErr, err, logging.Cat(logging.CategoryDB))
+	}
 }
 
 // release unlocks a held lock and ends the lock's session. The unlock frees
@@ -141,6 +192,11 @@ func (l *runLock) release(ctx context.Context) {
 		l.unlock(ctx)
 		l.held = false
 	}
+	l.close(ctx)
+}
+
+// close ends the lock's session.
+func (l *runLock) close(ctx context.Context) {
 	// An error from Raw's function makes database/sql close the connection
 	// instead of returning it to the pool; ErrBadConn is the one it expects.
 	if l.conn != nil {
@@ -190,10 +246,7 @@ func (l *runLock) watch(ctx context.Context, interval time.Duration, lost func(e
 				return
 			case <-time.After(interval):
 			}
-			checkCtx, cancel := context.WithTimeout(ctx, lockQueryTimeout)
-			_, err := l.conn.ExecContext(checkCtx, "SELECT 1")
-			cancel()
-			if err != nil {
+			if err := l.check(ctx); err != nil {
 				if ctx.Err() != nil {
 					return
 				}

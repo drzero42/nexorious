@@ -38,8 +38,8 @@ To merge two same-ecosystem PRs (major + group) by hand:
 
 Renovate proposes the next PostgreSQL major version for the bundled databases: the Compose file's `postgres` image, and the Helm chart's StatefulSet and CloudNativePG defaults in `deploy/helm/templates/_helpers.tpl`, once that version's `-alpine` and `-standard-trixie` tags exist. Don't merge these PRs as they come. Merge them by hand, as one change, under the rule in #1326:
 
-- Only once the container image ships that version's client tools (the `postgresql<N>-client` packages of its Alpine release; see `docs/admin/postgresql-versions.md`) and a released CloudNativePG operator supports the version.
-- With the NixOS module's default server and fallback client and the Nix package's client (`postgresqlClient` in `nix/package.nix`) moved in the same PR. Renovate doesn't propose those two.
+- Only once a released CloudNativePG operator supports the version.
+- With the NixOS module's default server (`nix/module.nix`) moved in the same PR. Renovate doesn't propose it.
 - As a `feat:` PR with the `breaking` label, set by hand, and release notes that say what an admin on each bundled database sees and does (the PR for #1668 is the model).
 
 A Helm default applies only to a new database, and an existing database stays on its version until the admin upgrades it (#1839, and `docs/admin/upgrading-postgresql.md`).

@@ -64,7 +64,7 @@ export DB_ENCRYPTION_KEY="<random-secret>"  # required; generate: openssl rand -
 
 One line per package: what it owns and the rule that guards it. Where a package has a doc comment (`go doc ./internal/<pkg>`), the details live there; read it before changing the package. A new package gets one line here, a new rule one sentence — never a list of its functions.
 
-- `cmd/nexorious/` — the server binary, with the commands that need direct DB access (e.g. `migrate`, `ensure-db-role`).
+- `cmd/nexorious/` — the server binary, with the commands that need direct DB access (e.g. `migrate`, `restore`, `ensure-db-role`).
 - `cmd/nexctl/` — the REST client binary; its command reference is the package doc (`cmd/nexctl/doc.go`). It talks to the server only over REST (`cliclient`), puts operations shared with MCP in `internal/clientops`, and never links the MCP SDK or `internal/mcptools` (`TestNexctlDoesNotLinkMCPSDK`).
 - `internal/clientops/` — the one implementation of operations both nexctl and MCP run. Never prompts, imports neither cobra nor the MCP SDK.
 - `internal/mcptools/` — the MCP tools at `/api/mcp`, mirroring nexctl's game/pool/tag/sync/doctor trees on `clientops`. Every tool declares its scope in `toolScopes` (`scope.go`), or `addTool` panics.
@@ -73,8 +73,8 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/api/` — Echo route handlers per domain and the request gates in `router.go`. Handlers translate HTTP to the owning modules, never own rules.
 - `internal/apierror/` — the API error codes the SPA translates, each declared once with its status and English message; a handler answers with one through `apierror.New`. `guard_test.go` fails on a declared message as a string literal elsewhere, and on a code missing from the SPA's English `errors` catalog.
 - `internal/db/` — `migrations/` (SQL, see [Migrations](#essential-workflow), and `NewMigrator`, the only constructor of a Bun migrator) and `models/` (hand-edited Bun structs).
-- `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), and the `/migrate` handlers.
-- `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration runs while it says restoring.
+- `internal/migrate/` — the app state machine, the one place it is computed (`DetermineState`), the `/migrate` handlers, and the database locks a migration run, a Ready server and `nexorious restore` hold against each other.
+- `internal/restoremarker/` — the restore-in-progress marker in the database: `internal/backup` sets it, `internal/migrate` reads it and clears it once the restored database is up to date, and no migration run touches the database while it says restoring (a restore builds the schema itself).
 - `internal/joblifecycle/` — the **only** writer of `jobs.status`, `job_items.status`, `dispatch_complete` and `river_job_id`, the creator of Jobs, items and their River jobs, and the only deleter of Jobs (spec: `docs/job-lifecycle.md`). Imports neither `internal/worker/tasks` nor `internal/api`; `guard_test.go` fails on a `jobs` delete or a raw `river_job` / `jobs.status` write outside it.
 - `internal/jobfailure/` — the job and item failure codes the SPA translates, declared once; a failure with a known cause passes its code to `internal/joblifecycle`. Its test fails on a code missing from the SPA's English `errors` catalog.
 - `internal/worker/tasks/` — the River workers that do a Job's work; every Job kind registers with the lifecycle in `tasks.RegisterLifecycleKinds`.
@@ -100,13 +100,13 @@ One line per package: what it owns and the rule that guards it. Where a package 
 - `internal/dbrole/` — keeps the app's DB role unprivileged.
 - `internal/filter/` — Bun query builder for user-game list filters, and the one place the list's sort rules and the title-matching rule (`TitleMatches`, for every search of the Collection) live.
 - `internal/ratelimit/` — limiter interface: local (`x/time/rate`) and PostgreSQL (`SELECT FOR UPDATE`, multi-instance, opt-in).
-- `internal/backup/` — backup and restore. Every operation runs under the service lock, and a restore always ends by restarting the process.
+- `internal/backup/` — backup and restore. A Backup holds rows and no schema: a restore builds the schema from the migrations and runs no SQL from the archive (ADR 0022), so an applied migration is never edited. Every operation runs under the service lock, and a restore in the server always ends by restarting the process.
 - `internal/notify/` — notification events: the event-type registry, emitting events and delivering them to subscribed channels. An event that must commit with a change is emitted inside the caller's transaction.
 - `internal/logging/` — the slog handler, `Key*` constants and error categories ([docs/logging-conventions.md](docs/logging-conventions.md)). Correlation ids come from `ctx`, never by hand (`TestNoCodeAddsCorrelationIDsByHand`).
 - `internal/observability/` — the OpenTelemetry metrics and tracing setup.
 - `internal/config/`, `internal/enum/`, `internal/middleware/`, `internal/crypto/`, `internal/dbutil/` — env config, shared enums, maintenance-mode middleware, at-rest encryption of secrets, and SQL `LIKE` escaping.
 - `internal/repotest/` — what a guard test needs to check a rule across the repository or against the SPA's catalogs; a new guard uses it rather than finding the module root itself.
-- `internal/testdb/` — the PostgreSQL test container and the one place its image is named. Only test code imports it (its guard test).
+- `internal/testdb/` — the PostgreSQL test container and the one place its image is named; the `crossversion` build tag adds one of the oldest supported version. Only test code imports it (its guard test).
 - `internal/changelog/`, `internal/dealregion/` — the embedded CHANGELOG parsed for the in-app changelog, and the psprices.com deal regions.
 - `ui/` — `frontend/` (React SPA), plus the standalone `migrate/`, `db-error/`, `setup/` pages, embedded into the binary (`ui/ui.go`).
 - `extension/` — the Browser helper add-on for Firefox and Chrome (`extension/README.md`): plain JavaScript with JSDoc types and no bundler, so the files shipped are the source files; every source reaches the browser's API through `api` (`src/browser-api.js`), which tests replace with a fake.

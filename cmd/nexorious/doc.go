@@ -4,6 +4,8 @@
 //     scheduler (see serve.go for the wiring of every component).
 //   - migrate runs pending migrations and exits (migrate status only reports);
 //     for an init container or a one-shot upgrade step.
+//   - restore replaces the database with a backup, without a running server, and
+//     leaves it at the backup's migration version (restore.go).
 //   - ensure-db-role makes the DATABASE_URL role an unprivileged owner of the
 //     database (internal/dbrole), connecting as a superuser.
 //   - reset-password resets a user's password directly in the database.

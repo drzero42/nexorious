@@ -207,12 +207,12 @@ The packages, and the rule that guards each, are listed in the [Project Structur
 
 - **Backend**: Go 1.27, Echo v5, Bun ORM, River job queue, pgx/v5
 - **Frontend**: React 19, Vite 8, TypeScript, TanStack Router + Query, Tailwind CSS v4, shadcn/ui
-- **Database**: PostgreSQL; which versions Nexorious runs on, and which each deployment can back up and restore, are in [PostgreSQL versions](docs/admin/postgresql-versions.md). CI and the dev database run 19.
+- **Database**: PostgreSQL; which versions Nexorious runs on is in [PostgreSQL versions](docs/admin/postgresql-versions.md). CI and the dev database run 19.
 - **Testing**: stdlib `testing` + testcontainers-go (Go); Vitest + @testing-library/react (frontend)
 
 ## Container Image (Docker)
 
-The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, the PostgreSQL client tools of every version its Alpine release packages (for backup/restore, see [PostgreSQL versions](docs/admin/postgresql-versions.md)), and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
+The repo ships a multi-stage `Dockerfile` that builds the React SPA, compiles the Go binary, and produces a minimal Alpine runtime image containing the `nexorious` binary, `ca-certificates`, and `legendary-gl` and `nile` with their Python runtime (for Epic Games Store and Amazon Games sync). No Go or Node toolchain, source, or git is shipped in the final image.
 
 **Build** (full source build — the default `runtime` target):
 

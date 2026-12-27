@@ -198,6 +198,13 @@ type Migrator struct {
 	logWriter         io.Writer
 	readVersion       func(ctx context.Context, q bun.IDB) (nexdb.ServerVersion, error)
 	preBackup         PreMigrationBackup
+
+	// readyMu guards the ready lock (readylock.go).
+	readyMu    sync.Mutex
+	holdsReady bool     // HoldReadyLock was called
+	readyLock  *runLock // nil while not held
+	wasReady   bool     // the lock was held once, so background work may run
+	onRestore  func()
 }
 
 // NewMigrator builds the Migrator for the application's database db. db
@@ -286,7 +293,10 @@ var errRefused = errors.New("migrate: refusing to migrate a database that is not
 //     the database;
 //   - a marker at cleanup is cleared (restoremarker.Clear) when the state would
 //     be Ready, and Ready is stored only once that has committed. A failing
-//     clear stores DBUnavailable with the reason, and the probe retries.
+//     clear stores DBUnavailable with the reason, and the probe retries;
+//   - a server (HoldReadyLock) takes the ready lock before it clears the marker
+//     or stores Ready. While `nexorious restore` holds it, DBUnavailable is
+//     stored and the probe retries. Any other state gives the lock up.
 //
 // A marker that cannot be read stores DBUnavailable: a database that went down
 // during a failed restore must not come back as a normal one.
@@ -294,7 +304,15 @@ var errRefused = errors.New("migrate: refusing to migrate a database that is not
 // Its stores apply whatever the state is (determined.transition), because
 // each is a fresh reading of the database.
 func (mg *Migrator) determineState() error {
-	ctx := context.Background()
+	err := mg.readState(context.Background())
+	if err == nil && mg.State() != AppStateReady {
+		mg.dropReadyLock(context.Background())
+	}
+	return err
+}
+
+// readState is determineState's work, apart from giving the ready lock up.
+func (mg *Migrator) readState(ctx context.Context) error {
 	v, err := mg.readVersion(ctx, mg.db)
 	if err != nil {
 		return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
@@ -347,11 +365,14 @@ func (mg *Migrator) determineState() error {
 		return nil
 	}
 
+	if err := mg.ensureReadyLock(ctx); err != nil {
+		return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
+	}
 	if marker != nil {
 		cleared, err := restoremarker.Clear(ctx, mg.db)
 		if errors.Is(err, restoremarker.ErrStillRestoring) {
 			// The phase changed since it was read.
-			return mg.determineState()
+			return mg.readState(ctx)
 		}
 		if err != nil {
 			return mg.storeUnavailable(fmt.Errorf("determine state: %w", err))
@@ -372,6 +393,19 @@ func (mg *Migrator) determineState() error {
 func (mg *Migrator) storeUnavailable(err error) error {
 	mg.apply(unavailable(err.Error(), time.Now()))
 	return err
+}
+
+// loseReady moves a Ready server to DBUnavailable because of err, recording
+// Ready as the state it left so the probe recovers along that branch.
+func (mg *Migrator) loseReady(err error) {
+	mg.apply(func(cur appSnapshot) (appSnapshot, bool) {
+		if cur.state != AppStateReady {
+			return cur, false
+		}
+		next, ok := probeUnavailable(time.Now())(cur)
+		next.unavailableReason = err.Error()
+		return next, ok
+	})
 }
 
 // UnavailableReason is why the state could not be computed the last time it was
@@ -867,6 +901,8 @@ func (mg *Migrator) StartDBProbe(ctx context.Context, db *bun.DB, onRecovery fun
 			} else {
 				snap := mg.snapshot()
 				switch snap.state {
+				case AppStateReady:
+					mg.keepReadyLock(ctx)
 				case AppStateDBUnavailable:
 					if err := mg.recoverFromUnavailable(ctx, db, snap.prevState, onRecovery); err != nil {
 						slog.ErrorContext(ctx, "db probe: recovery failed, remaining in DBUnavailable", logging.KeyErr, err, logging.Cat(logging.CategoryDB))

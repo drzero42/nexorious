@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/drzero42/nexorious/internal/apierror"
-	nexdb "github.com/drzero42/nexorious/internal/db"
 	"github.com/drzero42/nexorious/internal/logging"
 	"github.com/drzero42/nexorious/internal/restoremarker"
 )
@@ -35,9 +34,9 @@ var (
 	// ErrSetupCheckFailed: a setup-zone restore could not count the users.
 	ErrSetupCheckFailed = errors.New("could not count users")
 	// ErrDamagedArchive: the archive cannot be read as a backup (not gzip or
-	// tar, cut short, no database.sql) or its contents do not match the
-	// checksums in its manifest. A file the server could not open or read is
-	// not this error.
+	// tar, cut short, a file missing), its contents do not match the checksums
+	// in its manifest, or it is of a migration no release has. A file the server
+	// could not open or read is not this error.
 	ErrDamagedArchive = errors.New("the backup archive is damaged")
 )
 
@@ -47,30 +46,6 @@ var ErrBackgroundStillRunning = errors.New("background work did not stop in time
 
 // stopTimeout bounds how long a restore waits for River to stop.
 const stopTimeout = 30 * time.Second
-
-// Server-side limits on dropping the public schema. They are shorter than
-// psqlCommandTimeout, because killing psql does not cancel a DROP that waits
-// for a lock: it could commit later, after the server has gone back to normal.
-const (
-	dropLockTimeout      = 20 * time.Second
-	dropStatementTimeout = 45 * time.Second
-)
-
-// dropPublicSQL is the statement a restore drops the public schema with.
-var dropPublicSQL = dropSchemaSQL(dropLockTimeout, dropStatementTimeout)
-
-// dropSchemaSQL drops and recreates the public schema, giving up on the server
-// once it has waited lockTimeout for a lock or run for statementTimeout.
-func dropSchemaSQL(lockTimeout, statementTimeout time.Duration) string {
-	return fmt.Sprintf("SET lock_timeout = '%dms'; SET statement_timeout = '%dms'; "+
-		"DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;",
-		lockTimeout.Milliseconds(), statementTimeout.Milliseconds())
-}
-
-// terminateSQL ends every other session on the database, so nothing holds a
-// lock the drop needs.
-const terminateSQL = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity " +
-	"WHERE datname = current_database() AND pid <> pg_backend_pid();"
 
 // RestoreHooks connect a restore to the rest of the server. Unset hooks do
 // nothing.
@@ -82,6 +57,10 @@ type RestoreHooks struct {
 	// for good, then stops River, cancelling running work. It returns an error
 	// when that has not finished by the deadline of ctx.
 	StopBackground func(ctx context.Context) error
+	// BeforeReplace is asked last, before the other connections are ended and
+	// the database is replaced. An error stops the restore with nothing
+	// restored. `nexorious restore` checks here that it still holds its lock.
+	BeforeReplace func(ctx context.Context) error
 	// DropIdleConns drops the server pool's idle connections, which the
 	// restore has just terminated.
 	DropIdleConns func()
@@ -144,6 +123,8 @@ type RestoreResult struct {
 	// BackupID is the backup being restored (for an upload, the id it was
 	// given in the backup directory).
 	BackupID string
+	// MigrationVersion is the backup's migration version.
+	MigrationVersion string
 	// PreRestoreBackupID is the backup taken before the database was replaced.
 	PreRestoreBackupID string
 	// Restarting is true once the restore marker was written: the server
@@ -200,10 +181,6 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	ctx := context.Background()
 
 	// 1. Validate the archive and extract it, verifying its checksums.
-	conn, err := ParseDatabaseURL(s.databaseURL)
-	if err != nil {
-		return res, fmt.Errorf("restore: %w", err)
-	}
 	if _, err := os.Stat(archivePath); errors.Is(err, fs.ErrNotExist) {
 		return res, fmt.Errorf("restore %s: %w", backupID, ErrNotFound)
 	}
@@ -228,6 +205,10 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	if err := verifyExtracted(extracted, manifest); err != nil {
 		return res, fmt.Errorf("restore: %w: checksum verification failed: %w", ErrDamagedArchive, err)
 	}
+	data, err := readDatabaseRows(extracted, manifest)
+	if err != nil {
+		return res, fmt.Errorf("restore: %w: %w", ErrDamagedArchive, err)
+	}
 
 	// A setup-zone restore is unauthenticated: establish here, under the lock,
 	// that there are no users. A count that fails counts as "users exist".
@@ -242,18 +223,11 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 		}
 	}
 
-	// 2. Resolve the client of the server's major version now, before the
-	// marker: the pre-restore backup (not made from the setup zone) and the load
-	// use it, and a missing one must refuse the restore while nothing changed.
-	server, err := readServerVersion(ctx, s.db)
-	if err != nil {
-		return res, fmt.Errorf("restore: %w", err)
-	}
-	client, err := ResolveClient(ctx, server)
+	// 2. What the restore replaces decides what it can go back to.
+	current, marker, err := s.inspectDatabase(ctx)
 	if err != nil {
 		return res, fmt.Errorf("restore refused: %w", err)
 	}
-	dump := readDumpVersion(filepath.Join(extracted, "database.sql"))
 
 	if upload {
 		if backupID, err = newBackupID(); err != nil {
@@ -262,8 +236,10 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	}
 
 	// 3. Write the marker. A database user that may not create the schema
-	// cannot restore.
-	marker := restoremarker.Marker{Phase: restoremarker.PhaseCleanup, BackupID: backupID}
+	// cannot restore. What it says until the drop is what stays true when the
+	// restore stops before it.
+	marker.BackupID = backupID
+	phaseBefore := marker.Phase
 	if err := restoremarker.Set(ctx, s.db, marker); err != nil {
 		return res, fmt.Errorf("restore refused: %w", err)
 	}
@@ -273,6 +249,7 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	pastPointOfNoReturn = true
 	res.Restarting = true
 	res.BackupID = backupID
+	res.MigrationVersion = manifest.MigrationVersion
 	defer s.restart()
 	slog.InfoContext(ctx, "restore started", "backup_id", backupID, "setup_zone", opts.SetupZone)
 
@@ -297,8 +274,8 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	}
 
 	// 6. Pre-restore backup.
-	if !opts.SetupZone {
-		pid, err := s.createBackupLocked(TypePreRestore, client)
+	if !opts.SetupZone && current == databaseWhole {
+		pid, err := s.createBackupLocked(ctx, TypePreRestore)
 		if err != nil {
 			return res, fmt.Errorf("pre-restore backup failed, nothing was restored: %w", err)
 		}
@@ -313,7 +290,12 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 
 	// 7a. Terminate the other connections, and drop the idle ones of our own
 	// pool: they were just killed.
-	if err := RunPsqlCommand(client, conn, terminateSQL); err != nil {
+	if s.hooks.BeforeReplace != nil {
+		if err := s.hooks.BeforeReplace(ctx); err != nil {
+			return res, fmt.Errorf("nothing was restored: %w", err)
+		}
+	}
+	if err := s.terminateOthers(ctx); err != nil {
 		return res, fmt.Errorf("terminate connections, nothing was restored: %w", err)
 	}
 	s.dropIdleConns()
@@ -326,17 +308,17 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 
 	// 7c. Drop and recreate public.
 	var loadErr error
-	if err := RunPsqlCommand(client, conn, dropPublicSQL); err != nil {
-		intact, checkErr := s.publicIntact(ctx)
+	if err := dropPublic(ctx, s); err != nil {
+		intact, checkErr := s.hasSchema(ctx)
 		switch {
 		case checkErr != nil:
 			slog.ErrorContext(ctx, "restore: dropping the schema failed and whether it is still there cannot be checked; the restore marker stays at restoring",
 				logging.KeyErr, err, "check_err", checkErr, logging.Cat(logging.CategoryDB))
 			return res, fmt.Errorf("drop schema: %w", err)
 		case intact:
-			marker.Phase = restoremarker.PhaseCleanup
+			marker.Phase = phaseBefore
 			if setErr := s.setMarkerRetrying(ctx, marker); setErr != nil {
-				slog.ErrorContext(ctx, "restore: the schema was not dropped, but the restore marker could not be set back to cleanup",
+				slog.ErrorContext(ctx, "restore: the schema was not dropped, but the restore marker could not be set back",
 					logging.KeyErr, setErr, logging.Cat(logging.CategoryDB))
 			}
 			return res, fmt.Errorf("drop schema, nothing was restored: %w", err)
@@ -345,9 +327,9 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 		}
 	}
 
-	// 7d, 7e. Load the dump and mark the database whole.
+	// 7d, 7e. Load the backup and mark the database whole.
 	if loadErr == nil {
-		loadErr = s.loadAndSettle(ctx, client, conn, extracted, marker)
+		loadErr = s.loadAndSettle(ctx, extracted, data, marker)
 	}
 	if loadErr == nil {
 		// 8. Migrate. A failure does not undo the restore.
@@ -364,37 +346,89 @@ func (s *Service) restore(archivePath, backupID string, upload bool, opts Restor
 	slog.ErrorContext(ctx, "restore: loading the backup failed", logging.KeyErr, loadErr, logging.Cat(logging.CategoryDB))
 	switch {
 	case res.PreRestoreBackupID != "":
-		if err := s.rollback(ctx, client, conn, res.PreRestoreBackupID, tmpDir, marker, &res); err != nil {
+		if err := s.rollback(ctx, res.PreRestoreBackupID, tmpDir, marker, &res); err != nil {
 			slog.ErrorContext(ctx, "restore: rolling back to the pre-restore backup failed; the restore marker stays at restoring",
 				logging.KeyErr, err, "pre_restore_backup_id", res.PreRestoreBackupID, logging.Cat(logging.CategoryDB))
 			return res, fmt.Errorf("restore failed: %w; rolling back to pre-restore backup %s failed too: %v", loadErr, res.PreRestoreBackupID, err)
 		}
 		res.RolledBack = true
-		return res, fmt.Errorf("restore failed: %w (rolled back to pre-restore backup %s)", explainLoadFailure(loadErr, dump, server), res.PreRestoreBackupID)
-	case opts.SetupZone:
-		if err := s.resetToEmpty(ctx, client, conn, marker, &res); err != nil {
-			slog.ErrorContext(ctx, "restore: emptying the database after a failed setup restore failed; the restore marker stays at restoring",
+		return res, fmt.Errorf("restore failed: %w (rolled back to pre-restore backup %s)", loadErr, res.PreRestoreBackupID)
+	case opts.SetupZone || current == databaseEmpty:
+		if err := s.resetToEmpty(ctx, marker, &res); err != nil {
+			slog.ErrorContext(ctx, "restore: emptying the database after a failed restore failed; the restore marker stays at restoring",
 				logging.KeyErr, err, logging.Cat(logging.CategoryDB))
 			return res, fmt.Errorf("restore failed: %w; emptying the database failed too: %v", loadErr, err)
 		}
-		return res, fmt.Errorf("restore failed: %w (the database was left empty)", explainLoadFailure(loadErr, dump, server))
+		return res, fmt.Errorf("restore failed: %w (the database was left empty)", loadErr)
 	default:
 		return res, fmt.Errorf("restore failed with nothing to roll back to: %w", loadErr)
 	}
 }
 
-// errPsqlLoad marks a failure of psql loading the dump, as opposed to the
-// steps around it.
-var errPsqlLoad = errors.New("psql restore")
+// databaseCondition is what a restore finds in the database it replaces.
+type databaseCondition int
 
-// loadAndSettle loads the dump in dir into the freshly created public schema,
-// replaces the cover art, and sets the marker to cleanup (7d and 7e).
+const (
+	databaseWhole databaseCondition = iota
+	// databaseEmpty: nothing to keep, as on a new server at the migration page.
+	databaseEmpty
+	// databaseUnfinished: an earlier restore did not finish. A backup of it
+	// would be worthless, and would push out one that is not.
+	databaseUnfinished
+)
+
+// inspectDatabase reads the database's condition and returns the marker the
+// restore starts with. An unfinished restore's marker stays at restoring and
+// keeps naming the pre-restore backup taken before that one. A database whose
+// public schema holds tables that are not Nexorious's is refused: the restore
+// would drop them, and no backup holds them.
+func (s *Service) inspectDatabase(ctx context.Context) (databaseCondition, restoremarker.Marker, error) {
+	marker := restoremarker.Marker{Phase: restoremarker.PhaseCleanup}
+	found, err := restoremarker.Read(ctx, s.db)
+	if err != nil {
+		return 0, marker, err
+	}
+	if found != nil && found.Restoring() {
+		marker.Phase = restoremarker.PhaseRestoring
+		marker.PreRestoreBackupID = found.PreRestoreBackupID
+		return databaseUnfinished, marker, nil
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return 0, marker, err
+	}
+	defer func() { _ = conn.Close() }()
+	_, foreign, err := readTables(ctx, conn)
+	if err != nil {
+		return 0, marker, err
+	}
+	if len(foreign) > 0 {
+		return 0, marker, apierror.New(apierror.RestoreForeignTables, apierror.P("tables", strings.Join(foreign, ", ")))
+	}
+	migrated, err := s.hasSchema(ctx)
+	if err != nil {
+		return 0, marker, err
+	}
+	if migrated {
+		if err := conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM public.bun_migrations)").Scan(&migrated); err != nil {
+			return 0, marker, err
+		}
+	}
+	if migrated {
+		return databaseWhole, marker, nil
+	}
+	return databaseEmpty, marker, nil
+}
+
+// loadAndSettle loads data into the freshly created public schema, replaces the
+// cover art with the one extracted in dir, and sets the marker to cleanup (7d
+// and 7e).
 //
 // Cover-art copy failures are logged, not returned: the database is the source
 // of truth, and a missing image must not undo an otherwise good restore.
-func (s *Service) loadAndSettle(ctx context.Context, client Client, conn DBConnParams, dir string, marker restoremarker.Marker) error {
-	if err := RunPsqlRestore(client, conn, filepath.Join(dir, "database.sql")); err != nil {
-		return fmt.Errorf("%w: %w", errPsqlLoad, err)
+func (s *Service) loadAndSettle(ctx context.Context, dir string, data *databaseRows, marker restoremarker.Marker) error {
+	if err := loadDatabase(ctx, s, data); err != nil {
+		return fmt.Errorf("load the backup: %w", err)
 	}
 	coverArtSrc := filepath.Join(dir, "cover_art")
 	coverArtDst := filepath.Join(s.storagePath, "cover_art")
@@ -417,7 +451,7 @@ func (s *Service) loadAndSettle(ctx context.Context, client Client, conn DBConnP
 
 // rollback loads the pre-restore backup back (7c to 7e and 8 with it). Any
 // failure before the marker is back at cleanup leaves it at restoring.
-func (s *Service) rollback(ctx context.Context, client Client, conn DBConnParams, preRestoreID, tmpDir string, marker restoremarker.Marker, res *RestoreResult) error {
+func (s *Service) rollback(ctx context.Context, preRestoreID, tmpDir string, marker restoremarker.Marker, res *RestoreResult) error {
 	slog.WarnContext(ctx, "restore: rolling back to the pre-restore backup", "pre_restore_backup_id", preRestoreID)
 	archivePath, err := s.GetBackupPath(preRestoreID)
 	if err != nil {
@@ -427,25 +461,33 @@ func (s *Service) rollback(ctx context.Context, client Client, conn DBConnParams
 	if err != nil {
 		return err
 	}
-	if err := RunPsqlCommand(client, conn, dropPublicSQL); err != nil {
+	manifest, err := readManifestFromArchive(archivePath)
+	if err != nil {
+		return err
+	}
+	data, err := readDatabaseRows(extracted, manifest)
+	if err != nil {
+		return err
+	}
+	if err := dropPublic(ctx, s); err != nil {
 		return fmt.Errorf("drop schema: %w", err)
 	}
-	if err := s.loadAndSettle(ctx, client, conn, extracted, marker); err != nil {
+	if err := s.loadAndSettle(ctx, extracted, data, marker); err != nil {
 		return err
 	}
 	res.MigrationError = s.reinitMigrator(ctx)
 	return nil
 }
 
-// resetToEmpty leaves an empty, migrated database after a failed setup-zone
-// restore, so the server comes back at the setup screen. The database was
-// empty to begin with, so nothing is lost.
+// resetToEmpty leaves an empty database after a failed restore into one that
+// was empty to begin with, so nothing is lost. After a setup-zone restore the
+// migrator then migrates it, and the server comes back at the setup screen.
 //
 // The marker goes to cleanup before the migration, not after: while it says
 // restoring, the migrator refuses to touch the database. An empty schema is a
 // whole database; if the migration fails, the next start offers it again.
-func (s *Service) resetToEmpty(ctx context.Context, client Client, conn DBConnParams, marker restoremarker.Marker, res *RestoreResult) error {
-	if err := RunPsqlCommand(client, conn, dropPublicSQL); err != nil {
+func (s *Service) resetToEmpty(ctx context.Context, marker restoremarker.Marker, res *RestoreResult) error {
+	if err := dropPublic(ctx, s); err != nil {
 		return fmt.Errorf("drop schema: %w", err)
 	}
 	s.dropIdleConns()
@@ -474,27 +516,9 @@ func (s *Service) setMarkerRetrying(ctx context.Context, m restoremarker.Marker)
 	return err
 }
 
-// explainLoadFailure turns the failed load of a dump written by a newer
-// pg_dump than the server into a *NewerDumpError, which tells the admin how to
-// get it restored; PostgreSQL does not promise that such a dump loads into an
-// older server (#1402). Any other failure is returned as it is: one of the
-// steps around the load, a psql too old for \restrict, or a dump whose
-// pg_dump version is unknown, the server's or older. The caller asks only once
-// the database is back where it was: after a failed recovery the version
-// advice would hide that the database was left mid-restore.
-func explainLoadFailure(loadErr error, dump dumpVersion, server nexdb.ServerVersion) error {
-	if !errors.Is(loadErr, errPsqlLoad) || errors.Is(loadErr, ErrPsqlTooOld) {
-		return loadErr
-	}
-	if !dump.known || dump.version.Major <= server.Major() {
-		return loadErr
-	}
-	return &NewerDumpError{Dump: dump.version, Server: server, Err: loadErr}
-}
-
-// publicIntact reports whether the public schema still holds the app's tables
-// after a drop reported an error.
-func (s *Service) publicIntact(ctx context.Context) (bool, error) {
+// hasSchema reports whether the public schema holds the app's tables, or at
+// least the first thing a migration run makes there.
+func (s *Service) hasSchema(ctx context.Context) (bool, error) {
 	var present bool
 	err := s.db.QueryRowContext(ctx, "SELECT to_regclass('public.bun_migrations') IS NOT NULL").Scan(&present)
 	return present, err

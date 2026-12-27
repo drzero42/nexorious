@@ -150,8 +150,6 @@ func createDirTarGz(t *testing.T, dir string) string {
 }
 
 func TestCreateBackup(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	db := testDB
 	dsn := testDSN
@@ -186,8 +184,6 @@ func TestCreateBackup(t *testing.T) {
 }
 
 func TestListBackups(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	db := testDB
 	dsn := testDSN
@@ -217,8 +213,6 @@ func TestListBackups(t *testing.T) {
 }
 
 func TestDeleteBackup(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	db := testDB
 	dsn := testDSN
@@ -281,8 +275,6 @@ func insertUser(t *testing.T, id string) {
 }
 
 func TestRestoreBackup(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
@@ -324,8 +316,6 @@ func TestRestoreBackup(t *testing.T) {
 // second) and overwrite it, so the restore loaded the live database instead
 // of the upload and reported success.
 func TestRestoreFromUpload_WithPreRestoreBackup(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()
@@ -614,8 +604,6 @@ func TestListBackups_EmptyDir(t *testing.T) {
 // TestApplyRetention_CountMode exercises the count-based retention path
 // when count threshold is zero (delete everything).
 func TestApplyRetention_CountZero(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	db := testDB
 	dsn := testDSN
@@ -652,8 +640,6 @@ func TestApplyRetention_CountZero(t *testing.T) {
 // TestCreateBackup_NoCoverArtDir exercises the copyDir path where the cover_art
 // source directory does not exist (returns 0, 0, nil without error).
 func TestCreateBackup_NoCoverArtDir(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	db := testDB
 	dsn := testDSN
@@ -851,8 +837,6 @@ func TestValidateArchive_CoverArtChecksumMismatch(t *testing.T) {
 
 // TestValidateArchive_WithRealArchive exercises the checksum verification path.
 func TestValidateArchive_WithRealArchive(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	db := testDB
 	dsn := testDSN
@@ -929,12 +913,11 @@ func TestListAvailableArchives_EmptyResult(t *testing.T) {
 func writeValidManifestArchive(t *testing.T, dir, filename, migrationVersion, backupType string) string {
 	t.Helper()
 	manifest := backup.Manifest{
-		Version:          backup.ManifestVersion,
+		Version:          1,
 		CreatedAt:        time.Now().UTC(),
 		AppVersion:       "0.0.42",
 		MigrationVersion: migrationVersion,
 		BackupType:       backupType,
-		DatabaseFile:     "database.sql",
 		StatsUsers:       2,
 		StatsGames:       1843,
 		StatsTags:        27,
@@ -968,8 +951,8 @@ func writeValidManifestArchive(t *testing.T, dir, filename, migrationVersion, ba
 			t.Fatalf("write tar body for %s: %v", name, err)
 		}
 	}
-	writeFile("manifest.json", data)
-	writeFile("database.sql", []byte("-- stub"))
+	writeFile("b/manifest.json", data)
+	writeFile("b/database.sql", []byte("-- stub"))
 
 	if err := tw.Close(); err != nil {
 		t.Fatalf("close tar: %v", err)
@@ -1106,8 +1089,6 @@ func mustChtime(t *testing.T, path string, mtime time.Time) {
 // A symbolic link in cover_art is skipped: a link to a file must not pull the
 // file it points at into the backup, and a link to a directory must not fail it.
 func TestCreateBackup_SkipsSymlinksInCoverArt(t *testing.T) {
-	requireClient(t)
-
 	truncateAllTables(t)
 	backupDir := t.TempDir()
 	storageDir := t.TempDir()

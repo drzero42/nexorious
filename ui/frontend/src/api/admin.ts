@@ -167,13 +167,9 @@ export async function resetDatabase(): Promise<{ deleted: number }> {
 }
 
 export interface AdminHealthWarning {
-  code: 'db_role_privileged' | 'pg_client_unavailable' | (string & {});
+  code: 'db_role_privileged' | (string & {});
   /** db_role_privileged: the role the app connects as. */
   role?: string;
-  /** pg_client_unavailable: the database server's version, the client it needs and the clients found. */
-  server_version?: string;
-  needed?: string;
-  found?: string;
 }
 
 /**

@@ -1,6 +1,8 @@
 // Package restoremarker records a backup restore in progress in the database
 // itself (#1341), so that every process that opens the database (the server,
-// `nexorious migrate` in an init container, the database probe) sees it.
+// `nexorious migrate` in an init container, the database probe) sees it. Both a
+// restore in the server and `nexorious restore` write it. While it says
+// restoring, only another restore may touch the database.
 //
 // The marker lives in a schema of its own, nexorious_restore, which a restore
 // does not drop: a restore replaces the public schema only. The table uses

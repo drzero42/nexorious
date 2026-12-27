@@ -5,7 +5,7 @@ sidebar:
 
 # Database role
 
-A restored backup is SQL that runs as the role in `DATABASE_URL`. A PostgreSQL superuser can run programs on the database host from plain SQL (`COPY … TO PROGRAM`), so if Nexorious connects as one, a crafted backup file could run commands there. The same goes for a role in `pg_execute_server_program` or `pg_write_server_files`. Nexorious needs none of that: a plain role that owns its database is enough, migrations included.
+Nexorious connects to PostgreSQL as the role in `DATABASE_URL`. A PostgreSQL superuser can run programs on the database host from plain SQL (`COPY … TO PROGRAM`), so if Nexorious connects as one, a flaw in Nexorious could let someone run commands there. The same goes for a role in `pg_execute_server_program` or `pg_write_server_files`. Nexorious needs none of that: a plain role that owns its database is enough, migrations included.
 
 When Nexorious is connected as such a role, it logs a warning at startup, and admins see a banner in the web interface until it's fixed.
 
@@ -16,7 +16,7 @@ How each deployment handles it:
 - **The Helm chart's CloudNativePG option** (`cnpg.enabled`) — CloudNativePG creates `nexorious_app` as a plain role that owns the database, and the chart connects with the cluster's `-app` Secret. Nothing to do.
 - **Your own PostgreSQL** (including a CloudNativePG cluster you created yourself) — give Nexorious a role that owns its database and is not a superuser. With CloudNativePG, use the cluster's `-app` Secret, not `-superuser`.
 
-`nexorious_app` shares its password with the `nexorious` superuser. SQL in a backup can't use that, but anyone holding the app's credentials could also log in as the superuser. To keep them apart, give the superuser its own password, or clear it so it can only log in from inside the database container:
+`nexorious_app` shares its password with the `nexorious` superuser. SQL that Nexorious runs can't use that, but anyone holding the app's credentials could also log in as the superuser. To keep them apart, give the superuser its own password, or clear it so it can only log in from inside the database container:
 
 ```bash
 docker compose exec db psql -U nexorious -c "ALTER ROLE nexorious PASSWORD NULL"

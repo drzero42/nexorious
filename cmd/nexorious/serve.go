@@ -138,8 +138,6 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	db.SetMaxIdleConns(nexdb.MaxIdleConns)
 	defer func() { _ = db.Close() }()
 
-	logBackupClients(ctx, db)
-
 	// Backup service
 	backupSvc := backup.NewService(db, resolvedDatabaseURL, cfg.BackupPath, cfg.StoragePath, version)
 
@@ -151,6 +149,19 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	// nexctl setup's through it) and serve --migrate's. A restore's catch-up
 	// migrations take none.
 	migrator.SetPreMigrationBackup(preMigrationBackup(backupSvc, cfg.PreMigrationBackupSkipped()))
+
+	// A restore ends by restarting the process (#1341): normal boot is then the
+	// only place that migrates, starts River and hands out the client. A server
+	// that was Ready restarts too when it lost its lock to `nexorious restore`,
+	// which must not run next to its background work.
+	restartRequested := make(chan struct{}, 1)
+	requestRestart := func() {
+		select {
+		case restartRequested <- struct{}{}:
+		default:
+		}
+	}
+	migrator.HoldReadyLock(requestRestart)
 
 	// initAppState runs determineState + InitNeedsSetup.
 	// Called once at startup (if DB is reachable) and as StartDBProbe's onRecovery.
@@ -400,9 +411,6 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		gate.run(gateCtx)
 	}()
 
-	// A restore ends by restarting the process (#1341): normal boot is then the
-	// only place that migrates, starts River and hands out the client.
-	restartRequested := make(chan struct{}, 1)
 	backupSvc.SetRestoreHooks(backup.RestoreHooks{
 		SetMaintenance: func() { maint.SetMaintenanceMode(true) },
 		StopBackground: func(ctx context.Context) error {
@@ -418,12 +426,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		// un-adoptable backup can't reach here — the restore floor gate
 		// rejects it before applying.
 		ReinitMigrator: func(ctx context.Context) error { return migrator.ReinitAfterRestore(ctx, db) },
-		Restart: func() {
-			select {
-			case restartRequested <- struct{}{}:
-			default:
-			}
-		},
+		Restart:        requestRestart,
 	})
 
 	if cfg.PprofEnabled {
@@ -447,7 +450,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 		select {
 		case <-restartRequested:
 			restarting.Store(true)
-			slog.Info("restore finished — restarting the server")
+			slog.Info("restarting the server because of a restore")
 			stopServing()
 		case <-serveCtx.Done():
 		}
@@ -653,34 +656,6 @@ func parseSlogLevel(s string) slog.Level {
 	default:
 		return slog.LevelInfo
 	}
-}
-
-// logBackupClients discovers the PostgreSQL client tools backup and restore
-// run, logs them, and warns when none matches the database server. The server
-// may not be reachable yet; then its version is left out.
-func logBackupClients(ctx context.Context, db *bun.DB) {
-	clients := backup.DiscoverClients(ctx)
-	if len(clients) == 0 {
-		slog.Warn("no PostgreSQL client tools (pg_dump and psql) found; backup and restore are unavailable",
-			"search_env", backup.ClientPathEnv, logging.Cat(logging.CategoryConfig))
-	}
-	for _, c := range clients {
-		slog.Info("PostgreSQL client tools found", "version", c.Version.String(), "dir", c.Dir)
-	}
-	vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	server, err := nexdb.ReadServerVersion(vctx, db)
-	if err != nil {
-		slog.Info("database server version not readable yet; the client tools are matched to it at each backup and restore", logging.KeyErr, err)
-		return
-	}
-	c, err := backup.ResolveClient(ctx, server)
-	if err != nil {
-		slog.Warn("backup and restore will fail until a matching client is installed", logging.KeyErr, err, logging.Cat(logging.CategoryConfig))
-		return
-	}
-	slog.Info("backup and restore use the client tools matching the database server",
-		"server_version", server.String(), "client_version", c.Version.String(), "dir", c.Dir)
 }
 
 // newLimiter builds the rate limiter for one outbound API, keyed key in the

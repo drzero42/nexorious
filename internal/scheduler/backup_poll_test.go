@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -44,19 +46,23 @@ func TestScheduleSlot(t *testing.T) {
 	}
 }
 
-// A due scheduled backup without a usable client fails with a notification
-// and a Warn log, each once per missed schedule slot although the poll
-// retries every minute, and also when no backup was ever made. The retries
-// log at Debug, and the failure in the next slot warns and notifies again.
-func TestCheckScheduledBackup_NoClientNotifiesAndWarnsOncePerSlot(t *testing.T) {
+// A due scheduled backup that fails sends a notification and logs an error,
+// each once per missed schedule slot although the poll retries every minute, and
+// also when no backup was ever made. The retries log at Debug, and the failure
+// in the next slot logs and notifies again.
+func TestCheckScheduledBackup_FailureNotifiesAndLogsOncePerSlot(t *testing.T) {
 	truncateAllTables(t)
 	ctx := context.Background()
-	t.Cleanup(backup.OverrideClients())
+	// A backup directory that cannot be made: a file is in its place.
+	backupPath := filepath.Join(t.TempDir(), "backups")
+	if err := os.WriteFile(backupPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := testDB.ExecContext(ctx,
 		`INSERT INTO backup_config (id, schedule_cron) VALUES (1, '0 0 * * *')`); err != nil {
 		t.Fatal(err)
 	}
-	w := &scheduler.CheckScheduledBackupWorker{DB: testDB, BackupSvc: backup.NewService(testDB, testConnStr, t.TempDir(), t.TempDir(), "0.1.0")}
+	w := &scheduler.CheckScheduledBackupWorker{DB: testDB, BackupSvc: backup.NewService(testDB, testConnStr, backupPath, t.TempDir(), "0.1.0")}
 	logs := captureLogs(t)
 	for range 3 {
 		if err := w.Work(ctx, nil); err != nil {
@@ -84,14 +90,9 @@ func TestCheckScheduledBackup_NoClientNotifiesAndWarnsOncePerSlot(t *testing.T) 
 	for _, l := range failed {
 		levels = append(levels, l["level"])
 	}
-	want := []any{"WARN", "DEBUG", "DEBUG", "WARN"}
+	want := []any{"ERROR", "DEBUG", "DEBUG", "ERROR"}
 	if !slices.Equal(levels, want) {
 		t.Fatalf("scheduled backup failed levels = %v, want %v", levels, want)
-	}
-	for _, i := range []int{0, 3} {
-		if got := failed[i]["category"]; got != "config" {
-			t.Errorf("warn %d category = %v, want config", i, got)
-		}
 	}
 }
 
