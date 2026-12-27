@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -60,8 +62,9 @@ const (
 )
 
 type igdbExternalGame struct {
-	UID  string `json:"uid"`
-	Game *struct {
+	UID    string `json:"uid"`
+	Source int    `json:"external_game_source"`
+	Game   *struct {
 		ID               int    `json:"id"`
 		Name             string `json:"name"`
 		GameType         int16  `json:"game_type"`
@@ -142,4 +145,31 @@ func (c *Client) queryExternalGames(ctx context.Context, body string) ([]igdbExt
 		return nil, fmt.Errorf("decode IGDB external games: %w", err)
 	}
 	return records, nil
+}
+
+// GameStoreIDs returns the IDs IGDB's store records keep for the game gameID
+// at each of sources (Source constants), each ID once. A source without
+// records is absent. IGDB also keeps the IDs of products a store no longer
+// sells. It is LookupStoreIDs the other way around.
+func (c *Client) GameStoreIDs(ctx context.Context, gameID int, sources []int) (map[int][]string, error) {
+	if !c.Configured() {
+		return nil, ErrIGDBNotConfigured
+	}
+	listed := make([]string, len(sources))
+	for i, s := range sources {
+		listed[i] = strconv.Itoa(s)
+	}
+	records, err := c.queryExternalGames(ctx, fmt.Sprintf(
+		`fields uid, external_game_source; where game = %d & external_game_source = (%s); sort id asc; limit %d;`,
+		gameID, strings.Join(listed, ","), maxStoreRecords))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int][]string)
+	for _, r := range records {
+		if r.UID != "" && !slices.Contains(out[r.Source], r.UID) {
+			out[r.Source] = append(out[r.Source], r.UID)
+		}
+	}
+	return out, nil
 }

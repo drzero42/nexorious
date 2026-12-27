@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -181,5 +182,32 @@ func TestClient_LookupStoreIDs_VersionParent(t *testing.T) {
 	}
 	if g := got["40000"]; len(g) != 1 || g[0].VersionParentID != 0 {
 		t.Errorf("40000 = %+v, want no version parent", g)
+	}
+}
+
+func TestClient_GameStoreIDs(t *testing.T) {
+	// GOG's 5 is listed twice (two platforms) and one record has no ID.
+	client, paths, queries := newStoreIDTestClient(t, `[
+		{"uid":"1145350","external_game_source":1},
+		{"uid":"379850","external_game_source":1},
+		{"uid":"5","external_game_source":5},
+		{"uid":"5","external_game_source":5},
+		{"external_game_source":5}]`)
+
+	got, err := client.GameStoreIDs(context.Background(), 113112, []int{SourceSteam, SourceGOG})
+	if err != nil {
+		t.Fatalf("GameStoreIDs: %v", err)
+	}
+	if len(*queries) != 1 || (*paths)[0] != "/external_games" {
+		t.Fatalf("requests = %v %v, want one to /external_games", *paths, *queries)
+	}
+	for _, want := range []string{"game = 113112", "external_game_source = (1,5)"} {
+		if q := (*queries)[0]; !strings.Contains(q, want) {
+			t.Errorf("query %q does not contain %q", q, want)
+		}
+	}
+	want := map[int][]string{SourceSteam: {"1145350", "379850"}, SourceGOG: {"5"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("GameStoreIDs = %v, want %v", got, want)
 	}
 }

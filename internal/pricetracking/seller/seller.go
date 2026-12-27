@@ -1,0 +1,84 @@
+// Package seller asks the Sellers of price tracking for their products and
+// prices. All lists them; each is one implementation of Seller.
+//
+// Prices come only from the seller itself, never from an aggregator, and a
+// request says it is Nexorious (ADR 0023). A Seller makes every request
+// through the Client it is given, which identifies the server and waits for
+// the Seller's rate limit.
+//
+// A Seller only reports what it sells: internal/pricetracking computes
+// discounts, decides whether a Price target is met, and stores everything.
+// Every Seller passes TestSellerContract against recorded responses; adding
+// one is an entry in All, its implementation and its recordings.
+package seller
+
+import (
+	"context"
+
+	"github.com/drzero42/nexorious/internal/enum"
+)
+
+// Facts are what internal/pricetracking needs to know about a Seller.
+type Facts struct {
+	// Name identifies the Seller in the database. A Storefront's own Seller
+	// has the Storefront's slug.
+	Name string
+	// Storefront is the slug of the Storefront its products redeem on.
+	Storefront string
+	// IGDBSource is IGDB's external game source for the Seller's product IDs;
+	// 0 when IGDB has none.
+	IGDBSource int
+	// BatchSize is the most product IDs one Prices call takes.
+	BatchSize int
+	Rate      Rate
+}
+
+// Rate is a Seller's rate limit, shared by every user on the server. At most
+// Burst + PerHour requests are made in any hour.
+type Rate struct {
+	PerHour int
+	Burst   int
+	// PathPrefix limits only the requests whose URL path starts with it, for a
+	// Seller that limits only a part of its API. Empty limits every request.
+	PathPrefix string
+}
+
+// Product is one thing a Seller sells, as it sells it in one deal region.
+type Product struct {
+	// ID is the Seller's own ID, in the form its Prices takes.
+	ID string
+	// Title and URL are empty for a product the Seller doesn't know.
+	Title string
+	URL   string
+	State enum.ListingState
+	// Price is nil unless the product is priced, free, or not yet released
+	// with a pre-order price.
+	Price *Price
+}
+
+// Price is what a product costs. Amounts are hundredths of the currency, also
+// for a currency without decimals: 2040 JPY is 204000.
+type Price struct {
+	Current  int64
+	Regular  int64
+	Currency string
+}
+
+// Seller is one place products are bought from.
+//
+// An error means only that the Seller didn't answer. Everything it does
+// answer, including that it doesn't know a product, is a Product's State.
+type Seller interface {
+	Facts() Facts
+	// Search returns the products the Seller finds by title in a deal region,
+	// editions included, with their prices. It may return unrelated products.
+	Search(ctx context.Context, c *Client, title, region string) ([]Product, error)
+	// Prices returns one Product for each of ids, which are at most
+	// Facts.BatchSize, in any order. A product the Seller doesn't know is Gone.
+	Prices(ctx context.Context, c *Client, ids []string, region string) ([]Product, error)
+}
+
+// All returns every registered Seller, in the order they are shown.
+func All() []Seller {
+	return []Seller{NewSteam(), NewGOG()}
+}

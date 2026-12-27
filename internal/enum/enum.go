@@ -320,3 +320,22 @@ func NextVersionStep(gameType *int16, versionParent, parentGame *int) (next int,
 	}
 	return 0, false
 }
+
+// ListingState is what a Seller says about a Listing's product in the user's
+// deal region (GLOSSARY: Listing). It is not a failure to look the price up.
+type ListingState string
+
+const (
+	// ListingPriced can be bought now.
+	ListingPriced ListingState = "priced"
+	// ListingFree costs nothing now.
+	ListingFree ListingState = "free"
+	// ListingNotInRegion is not sold in the deal region, or a Seller can't
+	// tell that from ListingGone.
+	ListingNotInRegion ListingState = "not_in_region"
+	// ListingNotReleased is not out yet; it may have a pre-order price.
+	ListingNotReleased ListingState = "not_released"
+	// ListingGone can no longer be bought from the Seller in any region, or
+	// is unknown to it.
+	ListingGone ListingState = "gone"
+)

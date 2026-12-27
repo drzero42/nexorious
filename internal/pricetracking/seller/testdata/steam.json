@@ -1,0 +1,1315 @@
+[
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A1145350%7D%2C%7B%22appid%22%3A2950840%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 1145350,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "1739",
+       "formatted_final_price": "17,39€",
+       "formatted_lowest_recent_price": "17,39€",
+       "formatted_original_price": "28,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1739",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "2899",
+       "package_group": "default",
+       "packageid": 390036,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1145350,
+      "item_type": 0,
+      "name": "Hades II",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "1739",
+        "formatted_final_price": "17,39€",
+        "formatted_lowest_recent_price": "17,39€",
+        "formatted_original_price": "28,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1739",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "2899",
+        "package_group": "default",
+        "packageid": 390036,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_steam_release_date": 1715014173,
+       "steam_release_date": 1758816089
+      },
+      "store_url_path": "app/1145350/Hades_II",
+      "store_url_slug": "Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 2950840,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "585",
+       "formatted_final_price": "5,85€",
+       "formatted_lowest_recent_price": "5,85€",
+       "formatted_original_price": "9,75€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "lowest_recent_price_in_cents": "585",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "975",
+       "package_group": "default",
+       "packageid": 1050729,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II Soundtrack",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 2950840,
+      "item_type": 0,
+      "name": "Hades II Original Soundtrack",
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "585",
+        "formatted_final_price": "5,85€",
+        "formatted_lowest_recent_price": "5,85€",
+        "formatted_original_price": "9,75€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "lowest_recent_price_in_cents": "585",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "975",
+        "package_group": "default",
+        "packageid": 1050729,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II Soundtrack",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 1145350
+      },
+      "release": {
+       "steam_release_date": 1715014254
+      },
+      "store_url_path": "app/2950840/Hades_II_Original_Soundtrack",
+      "store_url_slug": "Hades_II_Original_Soundtrack",
+      "success": 1,
+      "type": 11,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A1145350%7D%2C%7B%22appid%22%3A570%7D%2C%7B%22appid%22%3A5850630%7D%2C%7B%22appid%22%3A12120%7D%2C%7B%22appid%22%3A999999999%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 1145350,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "1739",
+       "formatted_final_price": "17,39€",
+       "formatted_lowest_recent_price": "17,39€",
+       "formatted_original_price": "28,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1739",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "2899",
+       "package_group": "default",
+       "packageid": 390036,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1145350,
+      "item_type": 0,
+      "name": "Hades II",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "1739",
+        "formatted_final_price": "17,39€",
+        "formatted_lowest_recent_price": "17,39€",
+        "formatted_original_price": "28,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1739",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "2899",
+        "package_group": "default",
+        "packageid": 390036,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_steam_release_date": 1715014173,
+       "steam_release_date": 1758816089
+      },
+      "store_url_path": "app/1145350/Hades_II",
+      "store_url_slug": "Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 570,
+      "id": 570,
+      "is_free": true,
+      "item_type": 0,
+      "name": "Dota 2",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 0,
+       "steam_release_date": 1373389200
+      },
+      "store_url_path": "app/570/Dota_2",
+      "store_url_slug": "Dota_2",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 5850630,
+      "id": 5850630,
+      "is_coming_soon": true,
+      "item_type": 0,
+      "name": "Alpha Strike",
+      "release": {
+       "coming_soon_display": "text_comingsoon",
+       "custom_release_date_message": "Coming soon",
+       "is_coming_soon": true
+      },
+      "store_url_path": "app/5850630/Alpha_Strike",
+      "store_url_slug": "Alpha_Strike",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 12120,
+      "id": 12120,
+      "item_type": 0,
+      "name": "Grand Theft Auto: San Andreas",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 1118041200,
+       "steam_release_date": 1199469660
+      },
+      "store_url_path": "app/12120/Grand_Theft_Auto_San_Andreas",
+      "store_url_slug": "Grand_Theft_Auto_San_Andreas",
+      "success": 1,
+      "type": 0,
+      "unlisted": true,
+      "visible": true
+     },
+     {
+      "appid": 0,
+      "id": 999999999,
+      "item_type": 0,
+      "name": "",
+      "store_url_path": "app/0/",
+      "store_url_slug": "",
+      "success": 15,
+      "visible": false
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A1145350%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 1145350,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "1739",
+       "formatted_final_price": "17,39€",
+       "formatted_lowest_recent_price": "17,39€",
+       "formatted_original_price": "28,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "1739",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "2899",
+       "package_group": "default",
+       "packageid": 390036,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1145350,
+      "item_type": 0,
+      "name": "Hades II",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "1739",
+        "formatted_final_price": "17,39€",
+        "formatted_lowest_recent_price": "17,39€",
+        "formatted_original_price": "28,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "lowest_recent_price_in_cents": "1739",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "2899",
+        "package_group": "default",
+        "packageid": 390036,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "2861",
+        "formatted_final_price": "28,61€",
+        "formatted_original_price": "65,68€",
+        "formatted_price_before_bundle_discount": "72,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "6568",
+        "package_group": "default",
+        "price_before_bundle_discount": "7299",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_steam_release_date": 1715014173,
+       "steam_release_date": 1758816089
+      },
+      "store_url_path": "app/1145350/Hades_II",
+      "store_url_slug": "Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A12120%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 12120,
+      "id": 12120,
+      "item_type": 0,
+      "name": "Grand Theft Auto: San Andreas",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 1118041200,
+       "steam_release_date": 1199469660
+      },
+      "store_url_path": "app/12120/Grand_Theft_Auto_San_Andreas",
+      "store_url_slug": "Grand_Theft_Auto_San_Andreas",
+      "success": 1,
+      "type": 0,
+      "unlisted": true,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A1245620%7D%2C%7B%22appid%22%3A2622380%7D%2C%7B%22appid%22%3A2778580%7D%2C%7B%22appid%22%3A3655690%7D%2C%7B%22appid%22%3A3531720%7D%2C%7B%22appid%22%3A2778590%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 1245620,
+      "best_purchase_option": {
+       "discount_pct": 35,
+       "final_price_in_cents": "3899",
+       "formatted_final_price": "38,99€",
+       "formatted_lowest_recent_price": "38,99€",
+       "formatted_original_price": "59,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "3899",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "5999",
+       "package_group": "default",
+       "packageid": 440408,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1245620,
+      "item_type": 0,
+      "name": "ELDEN RING",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 35,
+        "final_price_in_cents": "3899",
+        "formatted_final_price": "38,99€",
+        "formatted_lowest_recent_price": "38,99€",
+        "formatted_original_price": "59,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "lowest_recent_price_in_cents": "3899",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5999",
+        "package_group": "default",
+        "packageid": 440408,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "7999",
+        "formatted_final_price": "79,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010505,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1645744078
+      },
+      "store_url_path": "app/1245620/ELDEN_RING",
+      "store_url_slug": "ELDEN_RING",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 2622380,
+      "best_purchase_option": {
+       "discount_pct": 30,
+       "final_price_in_cents": "2799",
+       "formatted_final_price": "27,99€",
+       "formatted_lowest_recent_price": "27,99€",
+       "formatted_original_price": "39,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "lowest_recent_price_in_cents": "2799",
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "3999",
+       "package_group": "default",
+       "packageid": 940681,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING NIGHTREIGN",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 2622380,
+      "item_type": 0,
+      "name": "ELDEN RING NIGHTREIGN",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 30,
+        "final_price_in_cents": "2799",
+        "formatted_final_price": "27,99€",
+        "formatted_lowest_recent_price": "27,99€",
+        "formatted_original_price": "39,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "lowest_recent_price_in_cents": "2799",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "3999",
+        "package_group": "default",
+        "packageid": 940681,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING NIGHTREIGN",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "discount_pct": 25,
+        "final_price_in_cents": "4124",
+        "formatted_final_price": "41,24€",
+        "formatted_lowest_recent_price": "41,24€",
+        "formatted_original_price": "54,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "is_edition": true,
+        "lowest_recent_price_in_cents": "4124",
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "5499",
+        "package_group": "default",
+        "packageid": 1225743,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING NIGHTREIGN Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "steam_release_date": 1748555952
+      },
+      "store_url_path": "app/2622380/ELDEN_RING_NIGHTREIGN",
+      "store_url_slug": "ELDEN_RING_NIGHTREIGN",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     },
+     {
+      "appid": 2778580,
+      "best_purchase_option": {
+       "final_price_in_cents": "3999",
+       "formatted_final_price": "39,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1010513,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Shadow of the Erdtree",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 2778580,
+      "item_type": 0,
+      "name": "ELDEN RING Shadow of the Erdtree",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "final_price_in_cents": "3999",
+        "formatted_final_price": "39,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010513,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "7999",
+        "formatted_final_price": "79,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010505,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Edition",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 1245620
+      },
+      "release": {
+       "steam_release_date": 1718920817
+      },
+      "store_url_path": "app/2778580/ELDEN_RING_Shadow_of_the_Erdtree",
+      "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 3655690,
+      "best_purchase_option": {
+       "final_price_in_cents": "499",
+       "formatted_final_price": "4,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1288122,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Tarnished Pack",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 3655690,
+      "item_type": 0,
+      "name": "ELDEN RING Tarnished Pack",
+      "purchase_options": [
+       {
+        "final_price_in_cents": "499",
+        "formatted_final_price": "4,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1288122,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Tarnished Pack",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 1245620
+      },
+      "release": {
+       "steam_release_date": 1787867988
+      },
+      "store_url_path": "app/3655690/ELDEN_RING_Tarnished_Pack",
+      "store_url_slug": "ELDEN_RING_Tarnished_Pack",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 3531720,
+      "best_purchase_option": {
+       "final_price_in_cents": "1500",
+       "formatted_final_price": "15,00€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1482991,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING NIGHTREIGN The Forsaken Hollows",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 3531720,
+      "item_type": 0,
+      "name": "ELDEN RING NIGHTREIGN The Forsaken Hollows",
+      "purchase_options": [
+       {
+        "final_price_in_cents": "1500",
+        "formatted_final_price": "15,00€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1482991,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING NIGHTREIGN The Forsaken Hollows",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 2622380
+      },
+      "release": {
+       "steam_release_date": 1764802750
+      },
+      "store_url_path": "app/3531720/ELDEN_RING_NIGHTREIGN_The_Forsaken_Hollows",
+      "store_url_slug": "ELDEN_RING_NIGHTREIGN_The_Forsaken_Hollows",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     },
+     {
+      "appid": 2778590,
+      "best_purchase_option": {
+       "final_price_in_cents": "4999",
+       "formatted_final_price": "49,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 0,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1010529,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Shadow of the Erdtree Premium Bundle",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 2778590,
+      "item_type": 0,
+      "name": "ELDEN RING Shadow of the Erdtree Premium Bundle",
+      "purchase_options": [
+       {
+        "final_price_in_cents": "4999",
+        "formatted_final_price": "49,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 0,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010529,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Premium Bundle",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "related_items": {
+       "parent_appid": 1245620
+      },
+      "release": {
+       "steam_release_date": 1718920829
+      },
+      "store_url_path": "app/2778590/ELDEN_RING_Shadow_of_the_Erdtree_Premium_Bundle",
+      "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree_Premium_Bundle",
+      "success": 1,
+      "type": 4,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A570%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 570,
+      "id": 570,
+      "is_free": true,
+      "item_type": 0,
+      "name": "Dota 2",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 0,
+       "steam_release_date": 1373389200
+      },
+      "store_url_path": "app/570/Dota_2",
+      "store_url_slug": "Dota_2",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A5850630%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 5850630,
+      "id": 5850630,
+      "is_coming_soon": true,
+      "item_type": 0,
+      "name": "Alpha Strike",
+      "release": {
+       "coming_soon_display": "text_comingsoon",
+       "custom_release_date_message": "Coming soon",
+       "is_coming_soon": true
+      },
+      "store_url_path": "app/5850630/Alpha_Strike",
+      "store_url_slug": "Alpha_Strike",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A999999999%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 0,
+      "id": 999999999,
+      "item_type": 0,
+      "name": "",
+      "store_url_path": "app/0/",
+      "store_url_slug": "",
+      "success": 15,
+      "visible": false
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22DK%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22packageid%22%3A1010506%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "best_purchase_option": {
+       "final_price_in_cents": "9999",
+       "formatted_final_price": "99,99€",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "must_purchase_as_set": false,
+       "package_group": "default",
+       "packageid": 1010506,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1010506,
+      "included_types": [
+       0,
+       4
+      ],
+      "item_type": 1,
+      "name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+      "purchase_options": [
+       {
+        "final_price_in_cents": "9999",
+        "formatted_final_price": "99,99€",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "package_group": "default",
+        "packageid": 1010506,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "ELDEN RING Shadow of the Erdtree Deluxe Edition",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {},
+      "store_url_path": "sub/1010506/",
+      "store_url_slug": "ELDEN_RING_Shadow_of_the_Erdtree_Deluxe_Edition",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22JP%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A1145350%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 1145350,
+      "best_purchase_option": {
+       "discount_pct": 40,
+       "final_price_in_cents": "204000",
+       "formatted_final_price": "¥2,040",
+       "formatted_original_price": "¥3,400",
+       "hide_discount_pct_for_compliance": false,
+       "included_game_count": 1,
+       "must_purchase_as_set": false,
+       "original_price_in_cents": "340000",
+       "package_group": "default",
+       "packageid": 390036,
+       "price_cannot_be_displayed_as_discount": false,
+       "purchase_option_name": "Hades II",
+       "user_can_purchase_as_gift": true
+      },
+      "id": 1145350,
+      "item_type": 0,
+      "name": "Hades II",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "purchase_options": [
+       {
+        "discount_pct": 40,
+        "final_price_in_cents": "204000",
+        "formatted_final_price": "¥2,040",
+        "formatted_original_price": "¥3,400",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 1,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "340000",
+        "package_group": "default",
+        "packageid": 390036,
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades II",
+        "user_can_purchase_as_gift": true
+       },
+       {
+        "bundle_discount_pct": 10,
+        "bundleid": 61368,
+        "combined_discount_pct": 61,
+        "discount_pct": 56,
+        "final_price_in_cents": "338400",
+        "formatted_final_price": "¥3,384",
+        "formatted_original_price": "¥7,740",
+        "formatted_price_before_bundle_discount": "¥8,600",
+        "hide_discount_pct_for_compliance": false,
+        "included_game_count": 2,
+        "must_purchase_as_set": false,
+        "original_price_in_cents": "774000",
+        "package_group": "default",
+        "price_before_bundle_discount": "860000",
+        "price_cannot_be_displayed_as_discount": false,
+        "purchase_option_name": "Hades + Hades II",
+        "user_can_purchase_as_gift": true
+       }
+      ],
+      "release": {
+       "original_steam_release_date": 1715014173,
+       "steam_release_date": 1758816089
+      },
+      "store_url_path": "app/1145350/Hades_II",
+      "store_url_slug": "Hades_II",
+      "success": 1,
+      "type": 0,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22JP%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A213670%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 213670,
+      "id": 213670,
+      "item_type": 0,
+      "name": "South Park™: The Stick of Truth™",
+      "store_url_path": "app/213670/South_Park_The_Stick_of_Truth",
+      "store_url_slug": "South_Park_The_Stick_of_Truth",
+      "success": 15,
+      "unvailable_for_country_restriction": true,
+      "visible": false
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%7B%22context%22%3A%7B%22country_code%22%3A%22US%22%2C%22language%22%3A%22english%22%7D%2C%22data_request%22%3A%7B%22include_all_purchase_options%22%3Atrue%2C%22include_release%22%3Atrue%7D%2C%22ids%22%3A%5B%7B%22appid%22%3A12120%7D%5D%7D",
+  "status": 200,
+  "body": {
+   "response": {
+    "store_items": [
+     {
+      "appid": 12120,
+      "id": 12120,
+      "item_type": 0,
+      "name": "Grand Theft Auto: San Andreas",
+      "package_groups": [
+       {
+        "name": "default"
+       },
+       {
+        "display_type": 1,
+        "name": "subscriptions"
+       }
+      ],
+      "release": {
+       "original_release_date": 1118041200,
+       "steam_release_date": 1199469660
+      },
+      "store_url_path": "app/12120/Grand_Theft_Auto_San_Andreas",
+      "store_url_slug": "Grand_Theft_Auto_San_Andreas",
+      "success": 1,
+      "type": 0,
+      "unlisted": true,
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ {
+  "url": "https://store.steampowered.com/api/appdetails?appids=550\u0026cc=dk\u0026filters=price_overview",
+  "status": 200,
+  "body": {
+   "550": {
+    "data": {
+     "price_overview": {
+      "currency": "EUR",
+      "discount_percent": 80,
+      "final": 193,
+      "final_formatted": "1,93€",
+      "initial": 969,
+      "initial_formatted": "9,69€"
+     }
+    },
+    "success": true
+   }
+  }
+ },
+ {
+  "url": "https://store.steampowered.com/api/appdetails?appids=550\u0026cc=jp\u0026filters=price_overview",
+  "status": 200,
+  "body": {
+   "550": {
+    "data": {
+     "price_overview": {
+      "currency": "JPY",
+      "discount_percent": 80,
+      "final": 28000,
+      "final_formatted": "¥ 280",
+      "initial": 140000,
+      "initial_formatted": "¥ 1,400"
+     }
+    },
+    "success": true
+   }
+  }
+ },
+ {
+  "url": "https://store.steampowered.com/api/storesearch/?cc=dk\u0026l=english\u0026term=ELDEN+RING",
+  "status": 200,
+  "body": {
+   "items": [
+    {
+     "controller_support": "full",
+     "id": 1245620,
+     "metascore": "94",
+     "name": "ELDEN RING",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 3899,
+      "initial": 5999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 2622380,
+     "metascore": "",
+     "name": "ELDEN RING NIGHTREIGN",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 2799,
+      "initial": 3999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 2778580,
+     "metascore": "92",
+     "name": "ELDEN RING Shadow of the Erdtree",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 3999,
+      "initial": 3999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 3655690,
+     "metascore": "",
+     "name": "ELDEN RING Tarnished Pack",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 499,
+      "initial": 499
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 3531720,
+     "metascore": "",
+     "name": "ELDEN RING NIGHTREIGN The Forsaken Hollows",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 1500,
+      "initial": 1500
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "controller_support": "full",
+     "id": 2778590,
+     "metascore": "92",
+     "name": "ELDEN RING Shadow of the Erdtree Premium Bundle",
+     "platforms": {
+      "linux": false,
+      "mac": false,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 4999,
+      "initial": 4999
+     },
+     "streamingvideo": false,
+     "type": "app"
+    }
+   ],
+   "total": 6
+  }
+ },
+ {
+  "url": "https://store.steampowered.com/api/storesearch/?cc=dk\u0026l=english\u0026term=Hades+II",
+  "status": 200,
+  "body": {
+   "items": [
+    {
+     "controller_support": "full",
+     "id": 1145350,
+     "metascore": "94",
+     "name": "Hades II",
+     "platforms": {
+      "linux": false,
+      "mac": true,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 1739,
+      "initial": 2899
+     },
+     "streamingvideo": false,
+     "type": "app"
+    },
+    {
+     "id": 2950840,
+     "metascore": "",
+     "name": "Hades II Original Soundtrack",
+     "platforms": {
+      "linux": true,
+      "mac": true,
+      "windows": true
+     },
+     "price": {
+      "currency": "EUR",
+      "final": 585,
+      "initial": 975
+     },
+     "streamingvideo": false,
+     "type": "app"
+    }
+   ],
+   "total": 2
+  }
+ }
+]

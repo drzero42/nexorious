@@ -1,0 +1,21 @@
+# internal/pricetracking is the only code that writes price tracking
+
+A tracked game's Listings and Price target are changed from many sides: the API (starting, choosing products, changing the target), the Price check worker, a change of Deal region, an import, and acquiring or removing the game. Whether the user is notified depends on all of them, because a price they are looking at counts as notified. Rules kept at each caller would drift, as they did for pools (ADR 0012).
+
+We decided that `internal/pricetracking` is the only non-test Go code that writes `price_tracking_defaults`, `price_targets`, `price_target_sellers`, `price_listings` and `price_quotes` (#2189). It imports none of `internal/usergame`, `internal/joblifecycle`, `internal/worker/tasks` or `internal/api`, so the dependencies point one way.
+
+- **A game is tracked while it is on the Wishlist.** `internal/usergame` calls `EndTracking` in the transaction that takes a game off the Wishlist; deleting the user game cascades.
+- **Sellers only report.** A Seller (`internal/pricetracking/seller`) answers with a product's state and price. The module computes the discount, decides whether the target is met, batches, limits and reuses. Adding a Seller changes none of that.
+- **One notification per sale.** Each Listing keeps the lowest price the user was told of. It is told of again only for a lower one, until it goes off target. The first price in a Deal region, a price on screen and a target the user just changed count as told.
+- **What to tell is stored on the Listing** until `TakeNotices` hands it over in the transaction that sends it. A Price check has one Job item per Seller and sends one notification, so no single item can send it; and a sale that ends before the notification goes out is dropped from it.
+- **A fetched price is reused for an hour** for other users in the same Deal region, since it is public. A user's own check is never answered with the price they already have.
+
+## Considered options
+
+- **A row in the notifications' own tables instead of a mark on the Listing.** Rejected: it would have to be withdrawn when the sale ends or the user looks at the price, which only this module knows.
+- **Asking IGDB for a game's products whenever the chooser opens.** Rejected: IGDB is asked once, when tracking starts, and the products are stored; opening the chooser again costs no lookup.
+
+## Consequences
+
+- A Gone Listing is not looked up again. If a Seller withdraws a product and brings it back, the user has to add it again.
+- **Guard tests in `internal/pricetracking`** scan the non-test Go sources outside the package for writes to its tables and check what it links, with the known gaps of ADR 0009. Outside the guards by design: test files, backup restore, SQL migrations and foreign-key actions.

@@ -125,6 +125,7 @@ _Avoid_: duplicate, related game
 
 **Edition**:
 The editions of an External game are the External games of the same user and storefront that have the same title, the same match and the same skip. Nothing stores which games are editions: two games are editions for as long as they agree. A sync gives a game without a decision the decision of the oldest same-title game that has one; Match, Skip and Unskip act on every edition unless the user decides one edition alone, which makes it differ and so leaves the set; the storefront list shows the editions as one entry.
+A Listing's edition is something else: there, "edition" is the everyday word for what a Seller sells (Standard, Deluxe).
 _Avoid_: child game, parent, sibling, family
 
 **Set of editions**:
@@ -154,6 +155,32 @@ _Avoid_: resolve (a Resolution is the user's choice for an Unmatched import item
 **Unskip**:
 Removing a Skip from an External game and its Editions, or from one Edition alone when the user asks. A matched game is written to the Library at once; one that was never matched becomes Unmatched.
 _Avoid_: unignore, restore (undoes an Ignore in Library health)
+
+## Price tracking
+
+**Seller**:
+Who a Listing is bought from: a Storefront itself, or a key seller whose product redeems on a Storefront.
+_Avoid_: shop, store, vendor
+
+**Listing**:
+One product a Seller offers for a Game on the Wishlist, such as "Hades II on Steam". Choosing the Listing also chooses the edition (Standard, Deluxe). A Game can have any number of Listings, each a different product, and each may have a maximum price in its own currency.
+_Avoid_: Store link (which belongs to an External game), offer, deal
+
+**Price target**:
+What the user is willing to pay for a Game on the Wishlist: a minimum discount on the Game, and the maximum prices on its Listings. It is met when either holds on any Listing.
+_Avoid_: price alert, threshold
+
+**Price check**:
+A Job that looks up the current price of every Listing of one user.
+_Avoid_: price sync, price refresh
+
+**Deal region**:
+The country whose prices a user sees, one per user.
+_Avoid_: locale, store region
+
+**Gone**:
+What a Listing is when its product can no longer be bought from the Seller in any region, even if its page still exists. A product that is only not sold in the Deal region is not Gone.
+_Avoid_: delisted, unavailable
 
 ## Import and export
 
