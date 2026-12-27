@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/drzero42/nexorious/internal/enum"
 )
@@ -73,6 +74,62 @@ func TestChoices(t *testing.T) {
 	f.steam.down = true
 	if _, err := f.Choices(ctx, user, ug, "steam", "hades"); !errors.Is(err, ErrNoAnswer) {
 		t.Errorf("seller down: err = %v, want ErrNoAnswer", err)
+	}
+}
+
+// TestChoices_TitlesFirst: a Seller's search also finds games that only share
+// a word, so those titled as searched for come first.
+func TestChoices_TitlesFirst(t *testing.T) {
+	f := setup(t)
+	user := seedUser(t)
+	for _, do := range put(
+		priced("1", "Portal Knights", 1, 2), priced("2", "The Portal", 1, 2),
+		priced("3", "Portal 2: Deluxe", 1, 2), priced("4", "PORTAL™ 2", 1, 2),
+	) {
+		do(f.gog)
+	}
+	ug := tracked(t, f, user, 1, "Portal 2")
+	for query, want := range map[string][]string{
+		"":               {"3", "4", "1", "2"},
+		"portal knights": {"1", "2", "3", "4"},
+	} {
+		got, err := f.Choices(ctx, user, ug, "gog", query)
+		if err != nil {
+			t.Fatalf("Choices %q: %v", query, err)
+		}
+		if !slices.Equal(choiceIDs(got), want) {
+			t.Errorf("choices for %q = %v, want %v", query, choiceIDs(got), want)
+		}
+	}
+}
+
+// TestSellerKeepsWaiting: what the user waits for on screen gives up on a
+// Seller that doesn't get to them, as one that didn't answer.
+func TestSellerKeepsWaiting(t *testing.T) {
+	f := setup(t)
+	f.patience = 20 * time.Millisecond
+	user := seedUser(t)
+	f.igdb.ids[sourceSteam] = []string{"1"}
+	f.steam.put(priced("1", "Hades II", 1739, 2899))
+	f.gog.put(priced("2", "Hades II", 1739, 2899))
+	f.gog.hangs = true
+
+	ug := tracked(t, f, user, 1, "Hades II")
+	tr, err := f.Get(ctx, user, ug)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got := sellerOf(t, tr, "gog").Outcome; got != OutcomeUnanswered {
+		t.Errorf("gog outcome = %q, want unanswered", got)
+	}
+	if got := len(sellerOf(t, tr, "steam").Listings); got != 1 {
+		t.Errorf("%d steam listings, want 1", got)
+	}
+	if _, err := f.Choices(ctx, user, ug, "gog", ""); !errors.Is(err, ErrNoAnswer) {
+		t.Errorf("Choices: err = %v, want ErrNoAnswer", err)
+	}
+	if _, err := f.AddListings(ctx, user, ug, "gog", []string{"2"}); !errors.Is(err, ErrNoAnswer) {
+		t.Errorf("AddListings: err = %v, want ErrNoAnswer", err)
 	}
 }
 

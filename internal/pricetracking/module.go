@@ -28,6 +28,10 @@ var (
 	ErrNoAnswer = errors.New("the seller did not answer")
 )
 
+// sellerPatience is how long a user waits for one Seller, or for IGDB, on
+// screen. The wait can be long: a Seller's rate limit is shared by the server.
+const sellerPatience = 30 * time.Second
+
 // StoreIDs finds a game's products in IGDB's store records; *igdb.Client is
 // the implementation outside tests.
 type StoreIDs interface {
@@ -41,6 +45,8 @@ type Module struct {
 	igdb    StoreIDs
 	sellers []registered
 	now     func() time.Time
+	// patience is sellerPatience, but for tests.
+	patience time.Duration
 }
 
 // registered is a Seller with the Client its requests go through.
@@ -54,13 +60,25 @@ type registered struct {
 // builds the rate limiter kept under a key; the server's own shares it between
 // its instances when it is set up to.
 func New(db *bun.DB, igdb StoreIDs, sellers []seller.Seller, newLimiter func(key string, rps float64, burst int) ratelimit.Limiter) *Module {
-	m := &Module{db: db, igdb: igdb, now: func() time.Time { return time.Now().UTC() }}
+	m := &Module{db: db, igdb: igdb, now: func() time.Time { return time.Now().UTC() }, patience: sellerPatience}
 	for _, s := range sellers {
 		facts := s.Facts()
 		limiter := newLimiter("price_"+facts.Name, float64(facts.Rate.PerHour)/time.Hour.Seconds(), facts.Rate.Burst)
 		m.sellers = append(m.sellers, registered{Seller: s, facts: facts, client: seller.NewClient(facts.Rate, limiter, observability.HTTPTransport())})
 	}
 	return m
+}
+
+// onScreen runs ask, which asks a Seller while the user waits for it, and gives
+// up after a while with ErrNoAnswer.
+func (m *Module) onScreen(ctx context.Context, ask func(context.Context) error) error {
+	limited, cancel := context.WithTimeout(ctx, m.patience)
+	defer cancel()
+	err := ask(limited)
+	if err != nil && limited.Err() != nil && ctx.Err() == nil && !errors.Is(err, ErrNoAnswer) {
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	return err
 }
 
 // sellerNamed returns the registered Seller named name.

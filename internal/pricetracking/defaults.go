@@ -46,7 +46,7 @@ func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) 
 	).Scan(ctx, &row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Defaults{
-			Storefronts: m.storefronts(), Platforms: []string{defaultPlatform}, MinDiscount: defaultMinDiscount, Frequency: defaultFrequency,
+			Storefronts: m.Storefronts(), Platforms: []string{defaultPlatform}, MinDiscount: defaultMinDiscount, Frequency: defaultFrequency,
 		}, nil
 	}
 	if err != nil {
@@ -57,8 +57,8 @@ func (m *Module) Defaults(ctx context.Context, userID string) (Defaults, error) 
 	}, nil
 }
 
-// storefronts returns the Storefronts there is a Seller for, each once.
-func (m *Module) storefronts() []string {
+// Storefronts returns the slugs of the Storefronts there is a Seller for, each once.
+func (m *Module) Storefronts() []string {
 	var out []string
 	for _, s := range m.sellers {
 		if !slices.Contains(out, s.facts.Storefront) {
@@ -77,7 +77,7 @@ func (m *Module) SaveDefaults(ctx context.Context, userID string, d Defaults) er
 	if !d.Frequency.Valid() {
 		return fmt.Errorf("frequency %q: %w", d.Frequency, ErrInvalid)
 	}
-	known := m.storefronts()
+	known := m.Storefronts()
 	for _, s := range d.Storefronts {
 		if !slices.Contains(known, s) {
 			return fmt.Errorf("storefront %q: %w", s, ErrInvalid)

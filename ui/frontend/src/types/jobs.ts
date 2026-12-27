@@ -15,6 +15,7 @@ export enum JobType {
   EXPORT = 'export',
   METADATA_REFRESH = 'metadata_refresh',
   STORE_LINK_REFRESH = 'store_link_refresh',
+  PRICE_CHECK = 'price_check',
 }
 
 export enum JobSource {

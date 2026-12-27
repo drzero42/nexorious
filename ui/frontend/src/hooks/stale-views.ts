@@ -10,7 +10,8 @@
  *   and an Unskip write the Library in the request (ADR 0002), so they are also
  *   Library changed.
  * - Job ended: an ended Import, Sync or metadata refresh is also Library
- *   changed; an ended Sync also changes the External games.
+ *   changed; an ended Sync also changes the External games; an ended Price check
+ *   changes the tracked prices.
  */
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { JobType } from '@/types';
@@ -21,6 +22,7 @@ import { tagKeys } from './use-tags';
 import { smellKeys } from './use-library-health';
 import { syncKeys } from './use-sync';
 import { jobsKeys } from './use-jobs';
+import { priceTrackingKeys } from './use-price-tracking';
 
 // What a change to the Library makes stale: game lists, details, stats, active
 // games and filter options (all under gameKeys.all), pools (lists,
@@ -69,6 +71,9 @@ export function markJobEnded(queryClient: QueryClient, kind: JobType) {
   if (kind === JobType.SYNC) {
     // The review badge is a job query, already stale above.
     invalidate(queryClient, [syncKeys.all]);
+  }
+  if (kind === JobType.PRICE_CHECK) {
+    invalidate(queryClient, [priceTrackingKeys.games()]);
   }
   if (libraryWritingKinds.has(kind)) {
     markLibraryChanged(queryClient);

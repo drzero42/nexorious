@@ -12,11 +12,13 @@ Nexorious can let you know when something needs your attention — a sync's cred
 
 If you don't set up any channels, nothing is sent; the in-app badges (like the count of Unmatched games) still work regardless.
 
+The **Wishlist** events come from [tracking prices](library.md#tracking-prices). **Price target met** lists every game that became cheap enough in one check. **Listing needs attention** tells you a product you follow is no longer sold. **Seller not answering** tells you when a store stops answering, and once more when it answers again.
+
 The **Sync left games unmatched** event tells you when a sync could not match some games, so you can match or skip them. It names only the games that sync newly left Unmatched: a game that stays Unmatched across syncs is reported once, and a sync that leaves no new ones sends nothing about them.
 
 ## Push notifications in your browser
 
-Nexorious can show its notifications as your browser's own notifications, even when no Nexorious tab is open. Clicking one opens the page it is about — the job, the sync page or the Unmatched list — in an open Nexorious tab, or in a new one.
+Nexorious can show its notifications as your browser's own notifications, even when no Nexorious tab is open. Clicking one opens the page it is about — the job, the sync page, the Unmatched list or your wishlist — in an open Nexorious tab, or in a new one.
 
 To turn it on, open **Notifications** on your profile in the browser you want them in, choose **Enable on this browser**, and allow notifications when the browser asks. The browser then appears in your channel list, named after the browser and system (for example "Firefox on Linux"). You can rename it, send it a test or remove it there. Push is turned on per browser: do this once in each browser and on each device you want notifications in. Every channel, browser or Shoutrrr, gets the same events you switched on under **Events**.
 

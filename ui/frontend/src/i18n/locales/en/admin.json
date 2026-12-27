@@ -249,7 +249,14 @@
     "typeToConfirmIrreversible": "Type <strong>{{word}}</strong> to confirm. This action is irreversible.",
     "typeToConfirm": "Type <strong>{{word}}</strong> to confirm:",
     "typeToConfirmPlaceholder": "Type {{word}} to confirm",
-    "resetting": "Resetting..."
+    "resetting": "Resetting...",
+    "priceTracking": {
+      "title": "Price tracking",
+      "description": "Lets users track the prices of games on their wishlist.",
+      "label": "Track prices on this server",
+      "detail": "Turning it off hides price tracking from everyone and stops the price checks. What users track is kept for when you turn it on again.",
+      "failed": "Could not change price tracking."
+    }
   },
   "backups": {
     "pageTitle": "Backups | Nexorious",

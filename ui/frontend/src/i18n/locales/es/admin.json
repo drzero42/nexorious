@@ -250,7 +250,14 @@
     "typeToConfirmIrreversible": "Escribe <strong>{{word}}</strong> para confirmar. Esta acción es irreversible.",
     "typeToConfirm": "Escribe <strong>{{word}}</strong> para confirmar:",
     "typeToConfirmPlaceholder": "Escribe {{word}} para confirmar",
-    "resetting": "Restableciendo..."
+    "resetting": "Restableciendo...",
+    "priceTracking": {
+      "title": "Seguimiento de precios",
+      "description": "Permite a los usuarios seguir los precios de los juegos de su lista de deseos.",
+      "label": "Seguir precios en este servidor",
+      "detail": "Al desactivarlo, se oculta a todos y se detienen las comprobaciones de precios. Lo que siguen los usuarios se conserva para cuando vuelvas a activarlo.",
+      "failed": "No se pudo cambiar el seguimiento de precios."
+    }
   },
   "backups": {
     "pageTitle": "Copias de seguridad | Nexorious",

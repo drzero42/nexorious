@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/drzero42/nexorious/internal/pricetracking"
 	"github.com/drzero42/nexorious/internal/scheduler"
 )
 
@@ -19,6 +20,7 @@ func TestCheckPendingPriceChecks(t *testing.T) {
 		source    string // of the latest check
 		state     string // of the Listing; empty: no Listing
 		inactive  bool
+		off       bool // the admin switched price tracking off
 		want      bool
 	}{
 		{name: "never checked", state: "priced", want: true},
@@ -31,6 +33,7 @@ func TestCheckPendingPriceChecks(t *testing.T) {
 		{name: "nothing tracked"},
 		{name: "only a Gone listing", state: "gone"},
 		{name: "disabled user", state: "priced", inactive: true},
+		{name: "switched off", state: "priced", off: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -42,6 +45,14 @@ func TestCheckPendingPriceChecks(t *testing.T) {
 				if _, err := testDB.ExecContext(ctx, query, args...); err != nil {
 					t.Fatal(err)
 				}
+			}
+			t.Cleanup(func() {
+				if err := pricetracking.SetEnabled(ctx, testDB, true); err != nil {
+					t.Error(err)
+				}
+			})
+			if err := pricetracking.SetEnabled(ctx, testDB, !tc.off); err != nil {
+				t.Fatal(err)
 			}
 			if tc.inactive {
 				exec(`UPDATE users SET is_active = false WHERE id = ?`, user)

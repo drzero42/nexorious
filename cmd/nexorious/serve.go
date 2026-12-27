@@ -394,7 +394,7 @@ func runServe(cmd *cobra.Command, _ []string) error {
 	backupSvc.SetMigrationWindow(migrate.LatestMigration(), migrate.MinRestorableMigration)
 
 	e := api.New(encrypter, cfg, migrator, db, resolvedDatabaseURL, igdbClient, backupSvc, version, commit, updateState,
-		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithPushSender(pushSender), api.WithVAPIDStore(vapidStore), api.WithSteamClient(steamClient))
+		api.WithRiverClient(riverClient), api.WithLifecycle(lifecycle), api.WithNotifySender(notifySender), api.WithPushSender(pushSender), api.WithVAPIDStore(vapidStore), api.WithSteamClient(steamClient), api.WithPriceTracking(prices))
 
 	// StartDBProbe — polls every 5s, calls initAppState on recovery.
 	stopProbe := migrator.StartDBProbe(shutdownCtx, db, initAppState)

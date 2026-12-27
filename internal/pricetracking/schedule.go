@@ -16,13 +16,13 @@ type Schedule struct {
 }
 
 // Schedules returns the Schedule of every active user with a Listing to check,
-// but not of those who check only by hand.
+// but not of those who check only by hand. Switched off, there are none.
 func Schedules(ctx context.Context, db bun.IDB) ([]Schedule, error) {
 	var out []Schedule
 	if err := db.NewRaw(
 		`SELECT u.id AS user_id, COALESCE(d.frequency, ?) AS frequency FROM users u
 		 LEFT JOIN price_tracking_defaults d ON d.user_id = u.id
-		 WHERE u.is_active AND COALESCE(d.frequency, ?) <> ? AND EXISTS (
+		 WHERE `+isOn+` AND u.is_active AND COALESCE(d.frequency, ?) <> ? AND EXISTS (
 		   SELECT 1 FROM price_listings l JOIN user_games ug ON ug.id = l.user_game_id
 		   WHERE ug.user_id = u.id AND l.state IS DISTINCT FROM ?)
 		 ORDER BY u.id`,
@@ -34,12 +34,12 @@ func Schedules(ctx context.Context, db bun.IDB) ([]Schedule, error) {
 }
 
 // SellersToCheck returns the names of the Sellers the user has a Listing at
-// that Check looks up.
+// that Check looks up, none when price tracking is switched off.
 func SellersToCheck(ctx context.Context, db bun.IDB, userID string) ([]string, error) {
 	var out []string
 	if err := db.NewRaw(
 		`SELECT DISTINCT l.seller FROM price_listings l JOIN user_games ug ON ug.id = l.user_game_id
-		 WHERE ug.user_id = ? AND l.state IS DISTINCT FROM ? ORDER BY l.seller`,
+		 WHERE `+isOn+` AND ug.user_id = ? AND l.state IS DISTINCT FROM ? ORDER BY l.seller`,
 		userID, enum.ListingGone,
 	).Scan(ctx, &out); err != nil {
 		return nil, fmt.Errorf("load sellers to check: %w", err)

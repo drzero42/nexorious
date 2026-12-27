@@ -67,6 +67,9 @@ type fakeSeller struct {
 	// alias are product IDs the Seller answers with another one.
 	alias map[string]string
 	down  bool
+	// hangs: the Seller's rate limit is used up, so a request waits until its
+	// caller gives up.
+	hangs bool
 	// asked are the product IDs of each Prices call, searches the titles of
 	// each Search.
 	asked    [][]string
@@ -84,8 +87,12 @@ func (f *fakeSeller) in(region string) []seller.Product {
 	return f.shelf
 }
 
-func (f *fakeSeller) Search(_ context.Context, _ *seller.Client, title, region string) ([]seller.Product, error) {
+func (f *fakeSeller) Search(ctx context.Context, _ *seller.Client, title, region string) ([]seller.Product, error) {
 	f.searches = append(f.searches, title)
+	if f.hangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if f.down {
 		return nil, errors.New("down")
 	}
@@ -99,8 +106,12 @@ func (f *fakeSeller) Search(_ context.Context, _ *seller.Client, title, region s
 	return out, nil
 }
 
-func (f *fakeSeller) Prices(_ context.Context, _ *seller.Client, ids []string, region string) ([]seller.Product, error) {
+func (f *fakeSeller) Prices(ctx context.Context, _ *seller.Client, ids []string, region string) ([]seller.Product, error) {
 	f.asked = append(f.asked, ids)
+	if f.hangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	products, err := f.answer(ids, region)
 	if during := f.during; during != nil {
 		f.during = nil
@@ -183,7 +194,7 @@ func (f *fixture) later(d time.Duration) { f.clock = f.clock.Add(d) }
 // setup empties the tables and returns a Module with two fake Sellers.
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	if err := testdb.Empty(context.Background(), testDB, "users", "games", "price_quotes"); err != nil {
+	if err := testdb.Empty(context.Background(), testDB, "users", "games", "price_quotes", "price_tracking_switch"); err != nil {
 		t.Fatalf("empty tables: %v", err)
 	}
 	facts := func(name string, source int) seller.Facts {

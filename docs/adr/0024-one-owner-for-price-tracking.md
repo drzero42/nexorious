@@ -2,7 +2,7 @@
 
 A tracked game's Listings and Price target are changed from many sides: the API (starting, choosing products, changing the target), the Price check worker, a change of Deal region, an import, and acquiring or removing the game. Whether the user is notified depends on all of them, because a price they are looking at counts as notified. Rules kept at each caller would drift, as they did for pools (ADR 0012).
 
-We decided that `internal/pricetracking` is the only non-test Go code that writes `price_tracking_defaults`, `price_targets`, `price_target_sellers`, `price_listings`, `price_quotes`, `price_seller_outages` and `price_wanted_platforms` (#2189). It imports none of `internal/usergame`, `internal/joblifecycle`, `internal/worker/tasks` or `internal/api`, so the dependencies point one way.
+We decided that `internal/pricetracking` is the only non-test Go code that writes `price_tracking_defaults`, `price_targets`, `price_target_sellers`, `price_listings`, `price_quotes`, `price_seller_outages`, `price_wanted_platforms` and `price_tracking_switch` (#2189). It imports none of `internal/usergame`, `internal/joblifecycle`, `internal/worker/tasks` or `internal/api`, so the dependencies point one way.
 
 - **A game is tracked while it is on the Wishlist.** `internal/usergame` calls `LeaveWishlist` in the transaction that takes a game off the Wishlist; deleting the user game cascades.
 - **The wanted Platforms belong to the wishlisted game, not to its Price target**, since the user can choose them before tracking it, and they stay when tracking stops. Only a choice is stored; without one the game follows the user's default. A tracked game also keeps the Platforms it is tracked for, so a changed default leaves it alone.
@@ -12,6 +12,7 @@ We decided that `internal/pricetracking` is the only non-test Go code that write
 - **What to tell is stored on the Listing** until `TakeNotices` hands it over in the transaction that sends it. A Price check has one Job item per Seller and sends one notification, so no single item can send it; and a sale that ends before the notification goes out is dropped from it.
 - **A Seller's outage is told of once per user**, and its end once. A Seller that didn't answer the user's last check has a row in `price_seller_outages`. An outage the user saw through a check they asked for counts as told.
 - **A fetched price is reused for an hour** for other users in the same Deal region, since it is public. A user's own check is never answered with the price they already have.
+- **The admin's switch keeps everything.** Off, the module has nothing to check, so no check starts, and the API refuses the rest. The Listings and Price targets stay for when it is on again.
 
 ## Considered options
 

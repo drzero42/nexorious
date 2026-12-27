@@ -32,8 +32,8 @@ func (m *Module) search(ctx context.Context, s registered, title, region string)
 
 // Choices returns the products of a Seller to choose Listings from: those
 // IGDB named when it was last asked, then what the Seller's search finds for
-// query, by default the game's title. A product that is Gone or for none of
-// the wanted Platforms is left out.
+// query, by default the game's title, those titled so first. A product that is
+// Gone or for none of the wanted Platforms is left out.
 func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, query string) ([]Choice, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
@@ -72,13 +72,22 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 		query = game.Title
 	}
 
-	named, err := m.quotes(ctx, s, game.Products, reg, nil)
-	if err != nil {
+	var named map[string]quote
+	var found []quote
+	if err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+		if named, err = m.quotes(ctx, s, game.Products, reg, nil); err != nil {
+			return err
+		}
+		found, err = m.search(ctx, s, query, reg)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	found, err := m.search(ctx, s, query, reg)
-	if err != nil {
-		return nil, err
+	// A search finds what only shares a word too.
+	titled := map[bool][]quote{}
+	for _, q := range found {
+		match := titleMatches(q.Title, query)
+		titled[match] = append(titled[match], q)
 	}
 	var all []quote
 	for _, id := range game.Products {
@@ -86,7 +95,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 			all = append(all, q)
 		}
 	}
-	all = append(all, found...)
+	all = append(append(all, titled[true]...), titled[false]...)
 
 	isListed := map[string]bool{}
 	for _, id := range listed {
@@ -119,8 +128,11 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 	if err != nil {
 		return Tracking{}, err
 	}
-	quotes, err := m.quotes(ctx, s, productIDs, reg, nil)
-	if err != nil {
+	var quotes map[string]quote
+	if err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+		quotes, err = m.quotes(ctx, s, productIDs, reg, nil)
+		return err
+	}); err != nil {
 		return Tracking{}, err
 	}
 	err = m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {

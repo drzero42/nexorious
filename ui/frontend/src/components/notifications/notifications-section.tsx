@@ -28,6 +28,7 @@ import {
   usePutSubscriptions,
   useResetSubscriptions,
 } from '@/hooks/use-notifications';
+import { usePriceTracking } from '@/hooks/use-price-tracking';
 import { useEventTypeText } from '@/hooks/use-event-type-text';
 import { ChannelDialog } from './channel-dialog';
 import { PushChannelRow, ShoutrrrChannelRow } from './channel-rows';
@@ -51,6 +52,8 @@ export function NotificationsSection() {
     ...(pushChannels ?? []).map((channel) => ({ kind: 'push' as const, channel })),
   ];
   const { data: eventTypes, isLoading: eventTypesLoading } = useEventTypes();
+  // The Wishlist's events all come from price tracking.
+  const pricesOff = usePriceTracking().data?.enabled === false;
   const { data: subscriptions, isLoading: subscriptionsLoading } = useSubscriptions();
 
   const deleteChannel = useDeleteChannel();
@@ -138,6 +141,7 @@ export function NotificationsSection() {
   const categorised = eventTypes
     ? eventTypes.reduce<Record<string, typeof eventTypes>>((acc, et) => {
         const cat = et.category_id;
+        if (cat === 'wishlist' && pricesOff) return acc;
         if (!acc[cat]) acc[cat] = [];
         acc[cat].push(et);
         return acc;

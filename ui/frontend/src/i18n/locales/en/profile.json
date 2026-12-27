@@ -9,7 +9,7 @@
     },
     "dealRegion": {
       "label": "Deal region",
-      "help": "Used for PSprices deal links on your wishlist."
+      "help": "The country whose prices you see: for the games you track, and in the PSprices links on your wishlist."
     },
     "dateFormat": {
       "label": "Date format",
@@ -368,5 +368,13 @@
         "save": "Save"
       }
     }
+  },
+  "priceTracking": {
+    "title": "Price tracking",
+    "description": "What you start tracking a wishlisted game with. Changes here don't affect games you already track.",
+    "frequency": "Check prices",
+    "save": "Save",
+    "saved": "Price tracking settings saved.",
+    "saveFailed": "Could not save the price tracking settings."
   }
 }

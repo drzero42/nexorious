@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { AddToPoolDialog } from '@/components/pools/add-to-pool-dialog';
 import { MoveToLibraryDialog } from '@/components/games/move-to-library-dialog';
+import { PriceTrackingPanel } from '@/components/price-tracking/price-tracking-panel';
 import { RemoveGameDialog } from '@/components/games/remove-game-dialog';
 import { AddDlcButton, GameDlcSection, ParentGameLink } from '@/components/games/game-dlc-section';
 import { GameVersionsSection, RemakeOfLink } from '@/components/games/game-versions-section';
@@ -286,7 +287,7 @@ export function GameDetailPage() {
           {t('detail.moveToLibrary')}
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
         {/* Move-to-library dialog — remounts on each open so state is always fresh */}
         <MoveToLibraryDialog
           key={String(moveDialogOpen)}
@@ -294,6 +295,7 @@ export function GameDetailPage() {
           open={moveDialogOpen}
           onOpenChange={setMoveDialogOpen}
         />
+        <PriceTrackingPanel userGameId={game.id} title={game.game.title} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <a
             href={dealLinks.itad}

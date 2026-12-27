@@ -165,5 +165,8 @@
   "job_interrupted": "The job was interrupted. Start it again.",
   "import_upload_lost": "The import was interrupted while the upload was being read. Start the import again.",
   "interrupted_by_restore": "The job was interrupted by a backup restore.",
-  "igdb_game_removed": "IGDB no longer lists this game, so its metadata could not be refreshed."
+  "igdb_game_removed": "IGDB no longer lists this game, so its metadata could not be refreshed.",
+  "game_not_tracked": "This game's price is not tracked.",
+  "price_tracking_off": "Price tracking is switched off on this server.",
+  "seller_unavailable": "The store did not answer. Try again in a while."
 }

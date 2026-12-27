@@ -244,7 +244,11 @@ func (m *Module) findAll(ctx context.Context, game wishlistedGame, lookFor [][]s
 			finds[i].igdbProducts = products
 			continue
 		}
-		f, err := m.find(ctx, s, game.Title, products, lookFor[i], region)
+		var f find
+		err := m.onScreen(ctx, func(ctx context.Context) (err error) {
+			f, err = m.find(ctx, s, game.Title, products, lookFor[i], region)
+			return err
+		})
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -328,7 +332,9 @@ func (m *Module) igdbProducts(ctx context.Context, gameID int) (map[int][]string
 			sources = append(sources, s.facts.IGDBSource)
 		}
 	}
-	ids, err := m.igdb.GameStoreIDs(ctx, gameID, sources)
+	limited, cancel := context.WithTimeout(ctx, m.patience)
+	defer cancel()
+	ids, err := m.igdb.GameStoreIDs(limited, gameID, sources)
 	if errors.Is(err, igdb.ErrIGDBNotConfigured) {
 		return nil, true
 	}
