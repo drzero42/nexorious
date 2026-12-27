@@ -427,6 +427,7 @@ func TestSettings_DealRegionChecksPricesAgain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	cancelled := 0
 	for _, step := range []struct {
 		body        string
 		wantPrices  int
@@ -435,6 +436,7 @@ func TestSettings_DealRegionChecksPricesAgain(t *testing.T) {
 		{`{"deal_region":"us"}`, 1, 0}, // the default the user already has
 		{`{"theme":"dark"}`, 1, 0},
 		{`{"deal_region":"dk"}`, 0, 1},
+		{`{"deal_region":"se"}`, 0, 1}, // corrected before the first check is done
 	} {
 		req := httptest.NewRequest(http.MethodPatch, "/api/settings", strings.NewReader(step.body))
 		req.Header.Set("Content-Type", "application/json")
@@ -446,11 +448,18 @@ func TestSettings_DealRegionChecksPricesAgain(t *testing.T) {
 		}
 		var prices, checks int
 		if err := testDB.NewRaw(`SELECT (SELECT count(*) FROM price_listings WHERE price IS NOT NULL),
-			(SELECT count(*) FROM jobs WHERE job_type = 'price_check' AND source = 'manual' AND user_id = ?)`, userID).Scan(ctx, &prices, &checks); err != nil {
+			(SELECT count(*) FROM jobs WHERE job_type = 'price_check' AND source = 'manual' AND status <> 'cancelled' AND user_id = ?)`, userID).Scan(ctx, &prices, &checks); err != nil {
 			t.Fatal(err)
 		}
 		if prices != step.wantPrices || checks != step.wantChecked {
 			t.Errorf("after %s: %d prices and %d checks, want %d and %d", step.body, prices, checks, step.wantPrices, step.wantChecked)
 		}
+	}
+	// The check of the region that was left is replaced, not joined.
+	if err := testDB.NewRaw(`SELECT count(*) FROM jobs WHERE job_type = 'price_check' AND status = 'cancelled'`).Scan(ctx, &cancelled); err != nil {
+		t.Fatal(err)
+	}
+	if cancelled != 1 {
+		t.Errorf("%d cancelled checks, want the one of the first region", cancelled)
 	}
 }

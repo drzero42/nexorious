@@ -220,8 +220,8 @@ func (h *SettingsHandler) HandlePatch(c *echo.Context) error {
 	if regionChanged {
 		// The region is saved; without this check the next scheduled one
 		// fills in the prices.
-		if _, err := tasks.StartPriceCheck(writeCtx, h.db, h.lc, userID, models.JobSourceManual); err != nil {
-			logDBError(ctx, "settings: start price check failed", err)
+		if err := tasks.RestartPriceCheck(writeCtx, h.db, h.lc, userID); err != nil {
+			warnDBError(ctx, "settings: start price check failed", err)
 		}
 	}
 	return c.JSON(http.StatusOK, toSettingsResponse(s))

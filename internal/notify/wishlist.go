@@ -9,11 +9,17 @@ import (
 	"golang.org/x/text/number"
 )
 
+// maxWishlistBytes keeps a message within what a service takes, which refuses
+// a longer one as a whole (Telegram: 4096 characters).
+const maxWishlistBytes = 3500
+
 // wishlistLines renders one line per Listing, each followed by its product's
-// URL when productURLs.
+// URL when productURLs. When they don't all fit, the last line says how many
+// more there are.
 func wishlistLines(lang string, listings []WishlistListing, productURLs bool) string {
 	var lines []string
-	for _, l := range listings {
+	size := 0
+	for i, l := range listings {
 		game := l.Game
 		if l.Edition != "" {
 			game += " (" + l.Edition + ")"
@@ -30,10 +36,16 @@ func wishlistLines(lang string, listings []WishlistListing, productURLs bool) st
 				id = "wishlist_listing_discounted"
 			}
 		}
-		lines = append(lines, tr(lang, id, data, nil))
+		line := tr(lang, id, data, nil)
 		if productURLs && l.URL != "" {
-			lines = append(lines, l.URL)
+			line += "\n" + l.URL
 		}
+		if size += len(line) + 1; size > maxWishlistBytes {
+			more := len(listings) - i
+			lines = append(lines, tr(lang, "wishlist_more", map[string]any{"Count": more}, more))
+			break
+		}
+		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
 }

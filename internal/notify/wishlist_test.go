@@ -2,6 +2,7 @@ package notify
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -62,5 +63,23 @@ func TestFormatWishlist_SellerAnswersAgain(t *testing.T) {
 	title, body, _ := Format("en", TypeWishlistSellerStatus, json.RawMessage(`{"seller":"GOG","answering":true}`))
 	if title != "GOG is answering again" || body != "Your prices on GOG are being checked again." {
 		t.Errorf("got %q, %q", title, body)
+	}
+}
+
+// A message longer than a service takes is refused as a whole (Telegram: 4096
+// characters), and the sale would never be told of: a long list is cut.
+func TestFormatWishlist_LongListIsCut(t *testing.T) {
+	var many []WishlistListing
+	for range 100 {
+		many = append(many, WishlistListing{Game: "A Game With a Fairly Long Name", Seller: "Steam", Free: true, URL: "https://store.steampowered.com/app/1145350"})
+	}
+	_, body, _ := Format("en", TypeWishlistTargetMet, targetMet(t, many...))
+	lines := strings.Split(body, "\n")
+	shown := strings.Count(body, "https://")
+	if len(body) > 4000 || shown < 20 {
+		t.Errorf("body has %d bytes and %d listings", len(body), shown)
+	}
+	if want := fmt.Sprintf("and %d more on your wishlist", 100-shown); lines[len(lines)-1] != want {
+		t.Errorf("last line = %q, want %q", lines[len(lines)-1], want)
 	}
 }

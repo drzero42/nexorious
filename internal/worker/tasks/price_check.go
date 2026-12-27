@@ -68,6 +68,26 @@ func StartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, u
 	}, items, nil)
 }
 
+// RestartPriceCheck starts a manual Price check for a user whose Deal region
+// changed. One still under way asks for the prices of the region they left, so
+// it is cancelled instead of joined.
+func RestartPriceCheck(ctx context.Context, db *bun.DB, lc *joblifecycle.Module, userID string) error {
+	var active []string
+	if err := db.NewRaw(
+		`SELECT id FROM jobs WHERE user_id = ? AND job_type = ? AND source = ? AND status IN (?, ?)`,
+		userID, models.JobTypePriceCheck, models.JobSourceManual, models.JobStatusPending, models.JobStatusProcessing,
+	).Scan(ctx, &active); err != nil {
+		return fmt.Errorf("load active price checks: %w", err)
+	}
+	for _, id := range active {
+		if err := lc.Cancel(ctx, id); err != nil && !joblifecycle.IsRefusal(err) {
+			return fmt.Errorf("cancel price check: %w", err)
+		}
+	}
+	_, err := StartPriceCheck(ctx, db, lc, userID, models.JobSourceManual)
+	return err
+}
+
 // sellerDisplayName is the name a user knows a Seller by: its Storefront's.
 func sellerDisplayName(ctx context.Context, db bun.IDB, name string) (string, error) {
 	display, err := storefrontDisplayName(ctx, db, name)
@@ -148,7 +168,7 @@ func priceCheckEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		return fmt.Errorf("load price check items: %w", err)
 	}
 	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		var payloads []wishlistEvent
+		var events []wishlistEvent
 		for _, it := range items {
 			answered := it.Status == models.JobItemStatusCompleted
 			if !answered && (it.ErrorCode == nil || *it.ErrorCode != jobfailure.SellerNoAnswer.ID()) {
@@ -159,7 +179,7 @@ func priceCheckEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 				return err
 			}
 			if news {
-				payloads = append(payloads, wishlistEvent{notify.TypeWishlistSellerStatus,
+				events = append(events, wishlistEvent{notify.TypeWishlistSellerStatus,
 					notify.WishlistSellerStatusPayload{Seller: it.SourceTitle, Answering: answered, JobID: e.Job.ID}})
 			}
 		}
@@ -170,11 +190,11 @@ func priceCheckEffects(ctx context.Context, db *bun.DB, e joblifecycle.Effect) e
 		if err != nil {
 			return err
 		}
-		for _, p := range append(payloads, notices...) {
+		for _, ev := range append(events, notices...) {
 			if err := notify.EmitTx(ctx, tx, notify.EmitParams{
-				Type: p.eventType, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID, Payload: p.payload,
+				Type: ev.eventType, Scope: notify.ScopeUser, ActorUserID: e.Job.UserID, Payload: ev.payload,
 			}); err != nil {
-				return fmt.Errorf("emit %s: %w", p.eventType, err)
+				return fmt.Errorf("emit %s: %w", ev.eventType, err)
 			}
 		}
 		return nil

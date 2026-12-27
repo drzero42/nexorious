@@ -61,6 +61,10 @@
   "wishlist_listing_priced": "{{.Game}} on {{.Seller}}: {{.Price}}",
   "wishlist_listing_discounted": "{{.Game}} on {{.Seller}}: {{.Price}} ({{.Discount}}% off)",
   "wishlist_listing_free": "{{.Game}} on {{.Seller}}: free",
+  "wishlist_more": {
+    "one": "and {{.Count}} more on your wishlist",
+    "other": "and {{.Count}} more on your wishlist"
+  },
   "wishlist_listing_gone_title": "No longer sold",
   "wishlist_listing_gone_body": "Replace or remove on the game's page:",
   "wishlist_listing_gone_body_fallback": "A product you track is no longer sold. Replace or remove it on the game's page.",

@@ -64,6 +64,11 @@
   "wishlist_listing_priced": "{{.Game}} en {{.Seller}}: {{.Price}}",
   "wishlist_listing_discounted": "{{.Game}} en {{.Seller}}: {{.Price}} ({{.Discount}} % de descuento)",
   "wishlist_listing_free": "{{.Game}} en {{.Seller}}: gratis",
+  "wishlist_more": {
+    "one": "y {{.Count}} más en tu lista de deseos",
+    "many": "y {{.Count}} más en tu lista de deseos",
+    "other": "y {{.Count}} más en tu lista de deseos"
+  },
   "wishlist_listing_gone_title": "Ya no está a la venta",
   "wishlist_listing_gone_body": "Sustitúyelo o quítalo en la página del juego:",
   "wishlist_listing_gone_body_fallback": "Un producto que sigues ya no está a la venta. Sustitúyelo o quítalo en la página del juego.",
