@@ -66,7 +66,9 @@ describe('PriceTrackingSection, before the user has confirmed anything', () => {
     const user = userEvent.setup();
     let confirmed = false;
     server.use(
-      http.get('/api/settings', () => HttpResponse.json({ deal_region: 'us', date_format: 'auto' })),
+      http.get('/api/settings', () =>
+        HttpResponse.json({ deal_region: 'us', date_format: 'auto' }),
+      ),
       http.get('/api/price-tracking', () => HttpResponse.json(overview(true, confirmed))),
       http.put('/api/price-tracking/defaults', () => {
         confirmed = true;
