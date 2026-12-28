@@ -130,14 +130,14 @@ A wishlisted game's page can [track its price](#tracking-prices) for you, and li
 
 Nexorious can follow the price of a wishlisted game on Steam, GOG, the Microsoft Store and the Nintendo eShop and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
 
-Open the game and choose **Track prices**. The first time, a dialog asks for four things, which then apply to every game you track unless you choose otherwise for that game:
+Open the game and choose **Track prices**. The first time, a dialog asks for two things:
 
 - your **deal region**, the country whose prices you see
-- the **storefronts** you buy from
-- the **platforms** you want games on
-- the **minimum discount** worth telling you about
+- the **minimum discount** worth telling you about, which you can change for each game
 
-You can change them later in your profile, under **Price tracking**, where you also choose how often prices are checked: every hour, daily, weekly or only by hand. New defaults apply to the games you track from then on.
+The game is followed on the platforms and storefronts its page shows. Those are your defaults until you choose others for that game.
+
+You set your default platforms, storefronts and minimum discount in your profile, under **Price tracking**, where you also choose how often prices are checked: every hour, daily, weekly or only by hand. The default platform is PC (Windows) and the default storefronts are all those Nexorious can follow prices on, including ones added later, until you choose your own. New defaults apply to the games you track from then on.
 
 Nexorious then looks for the game on those storefronts. When it is sure of the product, it follows it at once. Otherwise the page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there.
 

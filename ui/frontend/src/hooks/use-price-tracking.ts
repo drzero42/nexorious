@@ -3,7 +3,7 @@ import * as priceApi from '@/api/price-tracking';
 import { currentSession, isCurrentSession } from '@/lib/session';
 import type {
   GamePriceTracking,
-  PriceDefaults,
+  PriceDefaultsInput,
   PriceProduct,
   PriceTracking,
   StorefrontOutcome,
@@ -46,7 +46,7 @@ function useOverviewMutation<Input>(mutationFn: (input: Input) => Promise<PriceT
 }
 
 export function useSavePriceDefaults() {
-  return useOverviewMutation<Omit<PriceDefaults, 'confirmed'>>(priceApi.savePriceDefaults);
+  return useOverviewMutation<PriceDefaultsInput>(priceApi.savePriceDefaults);
 }
 
 export function useSwitchPriceTracking() {

@@ -4,6 +4,7 @@ import type {
   ListingState,
   Price,
   PriceDefaults,
+  PriceDefaultsInput,
   PriceProduct,
   PriceSeller,
   PriceTracking,
@@ -97,9 +98,7 @@ export async function getPriceTracking(): Promise<PriceTracking> {
   return toPriceTracking(await api.get<PriceTrackingApi>('/price-tracking'));
 }
 
-export async function savePriceDefaults(
-  d: Omit<PriceDefaults, 'confirmed'>,
-): Promise<PriceTracking> {
+export async function savePriceDefaults(d: PriceDefaultsInput): Promise<PriceTracking> {
   return toPriceTracking(
     await api.put<PriceTrackingApi>('/price-tracking/defaults', {
       storefronts: d.storefronts,

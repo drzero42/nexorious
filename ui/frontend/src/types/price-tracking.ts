@@ -12,6 +12,10 @@ export interface PriceDefaults {
   confirmed: boolean;
 }
 
+/** What is saved of the defaults. Storefronts or platforms left out stay as they are. */
+export type PriceDefaultsInput = Pick<PriceDefaults, 'minDiscount' | 'frequency'> &
+  Partial<Pick<PriceDefaults, 'storefronts' | 'platforms'>>;
+
 export interface PriceTracking {
   /** The admin's switch for the whole server. */
   enabled: boolean;

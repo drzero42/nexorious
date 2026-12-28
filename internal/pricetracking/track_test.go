@@ -41,7 +41,8 @@ func TestDefaults(t *testing.T) {
 		"no discount":        func(d *Defaults) { d.MinDiscount = 0 },
 		"discount over 100":  func(d *Defaults) { d.MinDiscount = 101 },
 		"unknown storefront": func(d *Defaults) { d.Storefronts = []string{"humble"} },
-		"no platform":        func(d *Defaults) { d.Platforms = nil },
+		"no storefront":      func(d *Defaults) { d.Storefronts = []string{} },
+		"no platform":        func(d *Defaults) { d.Platforms = []string{} },
 		"unknown platform":   func(d *Defaults) { d.Platforms = []string{"pc-windows", "pc"} },
 		"unknown frequency":  func(d *Defaults) { d.Frequency = "yearly" },
 	} {
@@ -51,6 +52,45 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("%s: err = %v, want ErrInvalid", name, err)
 		}
 	}
+}
+
+// TestSaveDefaults_NotChosen: Storefronts and Platforms left out are not stored
+// as chosen, so a Storefront that gets a Seller later is among the defaults, and
+// leaving them out later keeps the ones chosen.
+func TestSaveDefaults_NotChosen(t *testing.T) {
+	f := setup(t)
+	user := seedUser(t)
+	save := func(d Defaults) {
+		t.Helper()
+		d.Frequency = enum.SyncDaily
+		if err := f.SaveDefaults(ctx, user, d); err != nil {
+			t.Fatalf("SaveDefaults: %v", err)
+		}
+	}
+	check := func(step string, discount int, storefronts, platforms []string) {
+		t.Helper()
+		d, err := f.Defaults(ctx, user)
+		if err != nil {
+			t.Fatalf("Defaults: %v", err)
+		}
+		if !d.Confirmed || d.MinDiscount != discount || !slices.Equal(d.Storefronts, storefronts) || !slices.Equal(d.Platforms, platforms) {
+			t.Errorf("%s = %+v, want %d%%, %v, %v, confirmed", step, d, discount, storefronts, platforms)
+		}
+	}
+
+	both := f.sellers
+	f.sellers = both[:1]
+	save(Defaults{MinDiscount: 30})
+	check("nothing chosen", 30, []string{"steam"}, []string{"pc-windows"})
+	f.sellers = both
+	check("with a new Seller", 30, []string{"steam", "gog"}, []string{"pc-windows"})
+
+	save(Defaults{MinDiscount: 40, Platforms: []string{"mac"}})
+	check("platforms chosen", 40, []string{"steam", "gog"}, []string{"mac"})
+	save(Defaults{MinDiscount: 40, Storefronts: []string{"gog"}})
+	check("storefronts chosen", 40, []string{"gog"}, []string{"mac"})
+	save(Defaults{MinDiscount: 60})
+	check("both left out", 60, []string{"gog"}, []string{"mac"})
 }
 
 // TestTrack_PerStorefront is the rule of "Starting to track": one buyable IGDB

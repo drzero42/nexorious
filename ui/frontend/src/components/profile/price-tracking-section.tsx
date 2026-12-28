@@ -66,7 +66,7 @@ function Section({ tracking }: { tracking: PriceTracking }) {
   const [draft, setDraft] = useState(() => draftOf(tracking.defaults));
   const [frequency, setFrequency] = useState(tracking.defaults.frequency);
   const save = useSavePriceDefaults();
-  const values = readDraft(draft);
+  const values = readDraft(draft, tracking.defaults);
 
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
