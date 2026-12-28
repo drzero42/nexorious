@@ -64,8 +64,9 @@ var playStationLanguages = func() map[string]string {
 	return languages
 }()
 
-// playStationAreas are Europe, the Americas, Japan and the rest of Asia.
-var playStationAreas = []area{{"gb", "de"}, {"us", "ca"}, {"jp", ""}, {"hk", ""}}
+// playStationAreas are the UK, the rest of Europe, the Americas, Japan, the rest
+// of Asia, the Middle East, and Turkey with Ukraine.
+var playStationAreas = []area{{"gb", ""}, {"de", "fr"}, {"us", "ca"}, {"jp", ""}, {"hk", ""}, {"sa", ""}, {"tr", "ua"}}
 
 // playStationPlatforms are the Platforms by the store's names for them.
 var playStationPlatforms = []struct{ store, name string }{{"PS4", "playstation-4"}, {"PS5", "playstation-5"}}
@@ -95,7 +96,7 @@ var playStationSuffix = regexp.MustCompile(`(?i)\s+(?:for\s+)?\(?(?:PS|PlayStati
 //
 // It lists all of a product's offers, those for subscribers and for a trial
 // included. Only the one anybody can buy counts. The same game often has other
-// products in Europe, the Americas, Japan and the rest of Asia, in one concept.
+// products in other areas of the world, in one concept.
 type PlayStationStore struct{}
 
 // NewPlayStationStore returns the PlayStation Store Seller.

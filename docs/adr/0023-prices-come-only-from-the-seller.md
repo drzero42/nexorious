@@ -37,3 +37,4 @@ That API answers only to request IDs on Sony's allowlist. Those of the three req
 - Nintendo's price API still quotes prices for Russia, where its eShop has stopped selling. It is treated as a country without an eShop.
 - The PlayStation Store has prices only for a concept, a game with all its editions, so a product ID there carries its concept. A search names no concepts, so it looks up only the best matches with the words of the search in their title.
 - The PlayStation Store's API still quotes prices for Russia, where Sony has stopped selling. It is treated as a country without a store.
+- A PlayStation Store product is taken to be Gone when it is for sale neither in the user's Deal region nor in one country of each area known to have products of its own. One sold only in a few other countries looks Gone too.

@@ -477,6 +477,22 @@ func TestPlayStationStore_RegionWithoutStore(t *testing.T) {
 	}
 }
 
+// TestPlayStationStore_SoldElsewhere: a product taken to be Gone is no longer
+// checked, so every area with products of its own is asked before that.
+func TestPlayStationStore_SoldElsewhere(t *testing.T) {
+	c := NewClient(Rate{}, noLimit{}, replay(t, "playstation-store"))
+	for id, soldIn := range map[string]string{
+		"234567/EP4497-PPSA04029_00-0000000000000N22":   "Europe, but not the UK",
+		"10000237/EP0001-PPSA01533_00-GAME000000000000": "Saudi Arabia",
+		"10000237/EP0001-PPSA01532_00-GAME000000000000": "Turkey and Ukraine",
+	} {
+		p := pricesByID(t, NewPlayStationStore(), c, []string{id}, "us")[id]
+		if p.State != enum.ListingNotInRegion || p.Price != nil || p.Title == "" {
+			t.Errorf("%s, sold in %s = %+v, want it not sold in the region", id, soldIn, p)
+		}
+	}
+}
+
 func TestPrices_UnreadableIDIsGone(t *testing.T) {
 	for _, s := range All() {
 		c := NewClient(Rate{}, noLimit{}, answer(http.StatusInternalServerError, ""))
