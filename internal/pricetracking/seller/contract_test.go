@@ -38,6 +38,11 @@ var contract = map[string]known{
 		region: "dk", search: "The Witcher 3", title: "The Witcher 3 REDkit",
 		priced: "1207658924", free: "1441199941", unreleased: "1179418179", gone: "1", unknown: "99999999999",
 	},
+	"microsoft-store": {
+		region: "dk", search: "Resident Evil Village", title: "Resident Evil Village Gold Edition",
+		priced: "9N2S04LGXXH4", free: "9MWBFDRGH1SW", unreleased: "9P4P8HDVHH2J", gone: "9P60KL3MHCNH", unknown: "ZZZZZZZZZZZZ",
+		restricted: "9NGN7D8GJN02", restrictedIn: "dk",
+	},
 }
 
 type noLimit struct{}

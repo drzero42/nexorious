@@ -88,7 +88,16 @@ type Seller interface {
 	Prices(ctx context.Context, c *Client, ids []string, region string) ([]Product, error)
 }
 
+// otherRegion returns the country asked about a product that can't be bought in
+// region, to tell "not sold there" from Gone.
+func otherRegion(region string) string {
+	if region == "us" {
+		return "de"
+	}
+	return "us"
+}
+
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG()}
+	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore()}
 }
