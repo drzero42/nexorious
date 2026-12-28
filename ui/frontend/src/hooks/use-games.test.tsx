@@ -5,12 +5,15 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import { QueryWrapper, createTestQueryClient } from '@/test/test-utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { GameId } from '@/types';
 import {
   gameKeys,
   useUserGames,
   useUserGame,
   useSearchIGDB,
   useActiveGames,
+  useCreateUserGame,
+  useMoveToLibrary,
   useUpdateUserGame,
   useDeleteUserGame,
 } from './use-games';
@@ -32,9 +35,12 @@ const mockUserGame = {
 };
 
 // Mutation tests seed the cache without an observer, so entries must outlive gcTime 0.
-function cacheKeepingQueryClient() {
+function cacheKeepingQueryClient(staleTime = 0) {
   return new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity, staleTime },
+      mutations: { retry: false },
+    },
   });
 }
 
@@ -192,6 +198,76 @@ describe('use-games hooks', () => {
       expect(queryClient.getQueryData(gameKeys.detail('ug-1'))).toBeUndefined();
       expect(queryClient.getQueryState(gameKeys.list({}))?.isInvalidated).toBe(true);
       expect(detailFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the marks on IGDB search results (#2211)', () => {
+    type Mark = { user_game_id?: string; user_game_is_wishlisted?: boolean };
+    const none: Mark = {};
+    const wishlisted: Mark = { user_game_id: 'ug-1', user_game_is_wishlisted: true };
+    const inLibrary: Mark = { user_game_id: 'ug-1', user_game_is_wishlisted: false };
+
+    // Searches, makes a change that gives the game another mark, and repeats
+    // the search with results cached for longer than the test takes.
+    async function searchAroundChange(before: Mark, after: Mark, useChange: () => () => unknown) {
+      let mark = before;
+      const change = (status: number) => () => {
+        mark = after;
+        return status === 204
+          ? new HttpResponse(null, { status })
+          : HttpResponse.json(mockUserGame, { status });
+      };
+      server.use(
+        http.post(`${API_URL}/games/search/igdb`, () =>
+          HttpResponse.json({
+            games: [{ igdb_id: 1022, title: 'Zelda', platforms: [], ...mark }],
+            total: 1,
+          }),
+        ),
+        http.post(`${API_URL}/user-games`, change(201)),
+        http.post(`${API_URL}/user-games/ug-1/move-to-library`, change(200)),
+        http.delete(`${API_URL}/user-games/ug-1`, change(204)),
+      );
+      const wrapper = wrapperFor(cacheKeepingQueryClient(5 * 60 * 1000));
+      const search = () => renderHook(() => useSearchIGDB('zelda', { show: 'games' }), { wrapper });
+
+      const first = search();
+      await waitFor(() => expect(first.result.current.data?.[0]).toMatchObject(before));
+      first.unmount();
+
+      const { result } = renderHook(useChange, { wrapper });
+      await act(async () => {
+        await result.current();
+      });
+
+      const second = search();
+      await waitFor(() => expect(second.result.current.isFetching).toBe(false));
+      return second.result.current.data?.[0];
+    }
+
+    it('are gone once the game is removed', async () => {
+      const game = await searchAroundChange(inLibrary, none, () => {
+        const { mutateAsync } = useDeleteUserGame();
+        return () => mutateAsync('ug-1');
+      });
+      expect(game).toBeDefined();
+      expect(game?.user_game_id).toBeUndefined();
+    });
+
+    it('show a game just added', async () => {
+      const game = await searchAroundChange(none, inLibrary, () => {
+        const { mutateAsync } = useCreateUserGame();
+        return () => mutateAsync({ gameId: 1022 as GameId, platforms: [] });
+      });
+      expect(game).toMatchObject(inLibrary);
+    });
+
+    it('follow a game moved from the wishlist to the library', async () => {
+      const game = await searchAroundChange(wishlisted, inLibrary, () => {
+        const { mutateAsync } = useMoveToLibrary();
+        return () => mutateAsync({ userGameId: 'ug-1', platforms: [] });
+      });
+      expect(game).toMatchObject(inLibrary);
     });
   });
 });

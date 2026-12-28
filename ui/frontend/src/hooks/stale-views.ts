@@ -25,13 +25,15 @@ import { jobsKeys } from './use-jobs';
 import { priceTrackingKeys } from './use-price-tracking';
 
 // What a change to the Library makes stale: game lists, details, stats, active
-// games and filter options (all under gameKeys.all), pools (lists,
-// details, suggestions, memberships), tag lists, Library health, the
-// platforms, as one with a Copy on it is on and locked, and whether any game's
-// prices are tracked, which ends when it leaves the Wishlist.
+// games and filter options (all under gameKeys.all), IGDB results, which mark
+// the games the user has, pools (lists, details, suggestions, memberships), tag
+// lists, Library health, the platforms, as one with a Copy on it is on and
+// locked, and whether any game's prices are tracked, which ends when it leaves
+// the Wishlist.
 function libraryViews(): QueryKey[] {
   return [
     gameKeys.all,
+    gameKeys.igdb,
     poolKeys.all,
     tagKeys.lists(),
     smellKeys.all,

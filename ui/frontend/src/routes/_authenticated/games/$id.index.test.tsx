@@ -23,7 +23,7 @@ vi.mock('@/hooks', () => ({
   useUserGame: vi.fn(),
   useUserGameDlc: vi.fn(() => ({ data: undefined })),
   useUserGameVersions: vi.fn(() => ({ data: undefined })),
-  useIGDBDlc: vi.fn(() => ({ data: [], isLoading: false, error: null })),
+  useIGDBDlc: vi.fn(() => ({ data: [], isFetching: false, error: null })),
   useDeleteUserGame: vi.fn(),
   useSettings: vi.fn(),
   useMoveToLibrary: vi.fn(),
