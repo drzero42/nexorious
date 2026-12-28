@@ -35,5 +35,5 @@ That API answers only to request IDs on Sony's allowlist. Those of the three req
 - Steam's price answer has no currency, so the Steam Seller asks for the currency of each Deal region through one app that is priced in all of them.
 - Nintendo's Japanese catalogue doesn't tell a season pass from a game sold as a set with its DLC. Neither is found there, since DLC must never pass for the game.
 - Nintendo's price API still quotes prices for Russia, where its eShop has stopped selling. It is treated as a country without an eShop.
-- The PlayStation Store has prices only for a concept, a game with all its editions, so a product ID there carries its concept. A search names no concepts, so it looks up only the eight best matches.
+- The PlayStation Store has prices only for a concept, a game with all its editions, so a product ID there carries its concept. A search names no concepts, so it looks up only the best matches with the words of the search in their title.
 - The PlayStation Store's API still quotes prices for Russia, where Sony has stopped selling. It is treated as a country without a store.

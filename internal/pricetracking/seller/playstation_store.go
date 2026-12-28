@@ -10,8 +10,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/drzero42/nexorious/internal/enum"
+	"github.com/drzero42/nexorious/internal/services/matching"
 )
 
 const (
@@ -25,9 +27,11 @@ const (
 	// playStationSearchLimit is how many products a search asks for, add-ons
 	// included.
 	playStationSearchLimit = 24
-	// playStationLookUps is how many of the products found are looked up, at two
-	// requests each. The best matches come first.
+	// playStationLookUps is how many of the products found with every word of the
+	// search in their title are looked up, at two requests each, and
+	// playStationGuesses how many when there is none. The best come first.
 	playStationLookUps = 8
+	playStationGuesses = 3
 )
 
 // playStationQuery is a request the store's own pages make. The API answers no
@@ -320,7 +324,7 @@ func (s *PlayStationStore) concepts(ctx context.Context, c *Client, ids []string
 }
 
 // Search implements Seller. The search answers with prices only as text and
-// without concepts, so the concept of each game it finds is looked up, and then
+// without concepts, so the concept of each game titled so is looked up, and then
 // priced with all its editions. In a deal region without a store it finds
 // nothing.
 func (s *PlayStationStore) Search(ctx context.Context, c *Client, title, region string) ([]Product, error) {
@@ -342,14 +346,18 @@ func (s *PlayStationStore) Search(ctx context.Context, c *Client, title, region 
 	if data.Search == nil {
 		return nil, errors.New("playstation store: search: no results in the answer")
 	}
+	results, most := playStationTitled(data.Search.Results, title), playStationLookUps
+	if len(results) == 0 {
+		results, most = data.Search.Results, playStationGuesses
+	}
 	var out []Product
 	lookUps := 0
 	priced, asked := map[string]bool{}, map[string]bool{}
-	for _, result := range data.Search.Results {
+	for _, result := range results {
 		if !result.game() || priced[result.ID] {
 			continue
 		}
-		if lookUps == playStationLookUps {
+		if lookUps == most {
 			break
 		}
 		lookUps++
@@ -377,6 +385,23 @@ func (s *PlayStationStore) Search(ctx context.Context, c *Client, title, region 
 		}
 	}
 	return out, nil
+}
+
+// playStationTitled returns the games of found with every word of title in
+// theirs. The store pads its answer with games that have nothing to do with it.
+func playStationTitled(found []playStationItem, title string) []playStationItem {
+	words := func(s string) []string {
+		return strings.FieldsFunc(matching.NormalizeTitle(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	}
+	wanted := words(title)
+	var out []playStationItem
+	for _, item := range found {
+		has := words(item.Name)
+		if item.game() && !slices.ContainsFunc(wanted, func(w string) bool { return !slices.Contains(has, w) }) {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // game reports whether i is a game or an edition of one, for a Platform the

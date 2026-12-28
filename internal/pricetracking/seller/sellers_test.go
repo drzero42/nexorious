@@ -376,6 +376,28 @@ func TestPlayStationStore_SearchFindsOnlyGames(t *testing.T) {
 	}
 }
 
+// TestPlayStationStore_SearchLooksUpFew: looking up every product found, at two
+// requests each, used up the rate limit after five games.
+func TestPlayStationStore_SearchLooksUpFew(t *testing.T) {
+	s := NewPlayStationStore()
+	rec := replay(t, "playstation-store")
+	for title, atMost := range map[string]int{
+		"Split Fiction": 3, // one concept
+		"Elden Ring":    5, // with Nightreign's
+		"Stalker 2":     7, // titled S.T.A.L.K.E.R. 2: the best three
+	} {
+		limit := &countingLimit{}
+		c := NewClient(s.Facts().Rate, limit, rec)
+		found, err := s.Search(context.Background(), c, title, "dk")
+		if err != nil {
+			t.Fatalf("Search: %v", err)
+		}
+		if len(found) == 0 || limit.n > atMost {
+			t.Errorf("%q: found %d products with %d requests, want some with at most %d", title, len(found), limit.n, atMost)
+		}
+	}
+}
+
 // TestPlayStationStore_NoPublicOffer: what only subscribers or a trial get
 // can't be bought, and never costs 0.
 func TestPlayStationStore_NoPublicOffer(t *testing.T) {

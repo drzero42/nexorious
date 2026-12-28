@@ -7,7 +7,7 @@
    "data": {
     "universalSearch": {
      "__typename": "UniversalSearchResponse",
-     "next": "CBgaUAogNzViOWIxNDRmNGM4NDA5MGJmOGIwNmIxN2RjMTI2ZDQSLHNlYXJjaC1yZWxldmFuY3ktY29uY2VwdC1nYW1lLWFsbC10b3BrLWFzdHJhIh5zZWFyY2gubm9fZXhwZXJpbWVudC5ub24uMC5ub24qBC0xNzg",
+     "next": "CBgaUAogNzViOWIxNDRmNGM4NDA5MGJmOGIwNmIxN2RjMTI2ZDQSLHNlYXJjaC1yZWxldmFuY3ktY29uY2VwdC1nYW1lLWFsbC10b3BrLWFzdHJhIh5zZWFyY2gubm9fZXhwZXJpbWVudC5ub24uMC5ub24qAy03OA",
      "pageInfo": {
       "__typename": "PageInfo",
       "isLast": false,
@@ -90,9 +90,9 @@
       },
       {
        "__typename": "Product",
-       "id": "EP0700-PPSA04609_00-ELDENRINGDX00001",
-       "localizedStoreDisplayClassification": "Premium Edition",
-       "name": "ELDEN RING Shadow of the Erdtree Deluxe Edition PS4 \u0026 PS5",
+       "id": "EP0700-PPSA04609_00-ELDENRING0000000",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "ELDEN RING PS4 \u0026 PS5",
        "npTitleId": "PPSA04609_00",
        "platforms": [
         "PS4",
@@ -100,9 +100,9 @@
        ],
        "price": {
         "__typename": "SkuPrice",
-        "basePrice": "Kr 739,00",
-        "discountText": null,
-        "discountedPrice": "Kr 739,00",
+        "basePrice": "Kr 449,00",
+        "discountText": "-35%",
+        "discountedPrice": "Kr 291,85",
         "includesBundleOffer": false,
         "isExclusive": false,
         "isFree": false,
@@ -110,7 +110,7 @@
         "serviceBranding": [
          "NONE"
         ],
-        "skuId": "EP0700-PPSA04609_00-ELDENRINGDX00001-E002",
+        "skuId": "EP0700-PPSA04609_00-ELDENRING0000000-E005",
         "upsellServiceBranding": [
          "NONE"
         ],
@@ -122,7 +122,7 @@
          "type": "STANDARD"
         }
        ],
-       "storeDisplayClassification": "PREMIUM_EDITION"
+       "storeDisplayClassification": "FULL_GAME"
       },
       {
        "__typename": "Product",
@@ -162,6 +162,42 @@
       },
       {
        "__typename": "Product",
+       "id": "EP0700-PPSA04609_00-ELDENRINGDX00001",
+       "localizedStoreDisplayClassification": "Premium Edition",
+       "name": "ELDEN RING Shadow of the Erdtree Deluxe Edition PS4 \u0026 PS5",
+       "npTitleId": "PPSA04609_00",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 739,00",
+        "discountText": null,
+        "discountedPrice": "Kr 739,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP0700-PPSA04609_00-ELDENRINGDX00001-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "PREMIUM_EDITION"
+      },
+      {
+       "__typename": "Product",
        "id": "EP0700-PPSA04609_00-ELDENRINGDLC0001",
        "localizedStoreDisplayClassification": "Add-on",
        "name": "ELDEN RING Tarnished Pack",
@@ -195,42 +231,6 @@
         }
        ],
        "storeDisplayClassification": "OTHER"
-      },
-      {
-       "__typename": "Product",
-       "id": "EP0700-PPSA04609_00-ELDENRING0000000",
-       "localizedStoreDisplayClassification": "Full Game",
-       "name": "ELDEN RING PS4 \u0026 PS5",
-       "npTitleId": "PPSA04609_00",
-       "platforms": [
-        "PS4",
-        "PS5"
-       ],
-       "price": {
-        "__typename": "SkuPrice",
-        "basePrice": "Kr 449,00",
-        "discountText": "-35%",
-        "discountedPrice": "Kr 291,85",
-        "includesBundleOffer": false,
-        "isExclusive": false,
-        "isFree": false,
-        "isTiedToSubscription": false,
-        "serviceBranding": [
-         "NONE"
-        ],
-        "skuId": "EP0700-PPSA04609_00-ELDENRING0000000-E005",
-        "upsellServiceBranding": [
-         "NONE"
-        ],
-        "upsellText": null
-       },
-       "skus": [
-        {
-         "__typename": "Sku",
-         "type": "STANDARD"
-        }
-       ],
-       "storeDisplayClassification": "FULL_GAME"
       },
       {
        "__typename": "Product",
@@ -402,6 +402,41 @@
       },
       {
        "__typename": "Product",
+       "id": "EP2363-PPSA20540_00-0000010000000000",
+       "localizedStoreDisplayClassification": "Item",
+       "name": "Damage x2 - Eldgear",
+       "npTitleId": "PPSA20540_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 37,00",
+        "discountText": null,
+        "discountedPrice": "Kr 37,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP2363-PPSA20540_00-0000010000000000-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "ITEM"
+      },
+      {
+       "__typename": "Product",
        "id": "EP2363-PPSA20540_00-0000030000000000",
        "localizedStoreDisplayClassification": "Item",
        "name": "Mobility x2 - Eldgear",
@@ -457,41 +492,6 @@
          "NONE"
         ],
         "skuId": "EP2363-PPSA20540_00-0000020000000000-E001",
-        "upsellServiceBranding": [
-         "NONE"
-        ],
-        "upsellText": null
-       },
-       "skus": [
-        {
-         "__typename": "Sku",
-         "type": "STANDARD"
-        }
-       ],
-       "storeDisplayClassification": "ITEM"
-      },
-      {
-       "__typename": "Product",
-       "id": "EP2363-PPSA20540_00-0000010000000000",
-       "localizedStoreDisplayClassification": "Item",
-       "name": "Damage x2 - Eldgear",
-       "npTitleId": "PPSA20540_00",
-       "platforms": [
-        "PS5"
-       ],
-       "price": {
-        "__typename": "SkuPrice",
-        "basePrice": "Kr 37,00",
-        "discountText": null,
-        "discountedPrice": "Kr 37,00",
-        "includesBundleOffer": false,
-        "isExclusive": false,
-        "isFree": false,
-        "isTiedToSubscription": false,
-        "serviceBranding": [
-         "NONE"
-        ],
-        "skuId": "EP2363-PPSA20540_00-0000010000000000-E001",
         "upsellServiceBranding": [
          "NONE"
         ],
@@ -722,41 +722,6 @@
       },
       {
        "__typename": "Product",
-       "id": "EP0770-CUSA57591_00-0072236423654687",
-       "localizedStoreDisplayClassification": "Game Bundle",
-       "name": "The Fortress Deluxe",
-       "npTitleId": "CUSA57591_00",
-       "platforms": [
-        "PS4"
-       ],
-       "price": {
-        "__typename": "SkuPrice",
-        "basePrice": "Kr 149,00",
-        "discountText": null,
-        "discountedPrice": "Kr 149,00",
-        "includesBundleOffer": false,
-        "isExclusive": false,
-        "isFree": false,
-        "isTiedToSubscription": false,
-        "serviceBranding": [
-         "NONE"
-        ],
-        "skuId": "EP0770-CUSA57591_00-0072236423654687-E001",
-        "upsellServiceBranding": [
-         "NONE"
-        ],
-        "upsellText": null
-       },
-       "skus": [
-        {
-         "__typename": "Sku",
-         "type": "STANDARD"
-        }
-       ],
-       "storeDisplayClassification": "GAME_BUNDLE"
-      },
-      {
-       "__typename": "Product",
        "id": "EP0770-CUSA42433_00-0256321657750214",
        "localizedStoreDisplayClassification": "Game Bundle",
        "name": "The Kaiseki Deluxe",
@@ -789,6 +754,41 @@
         }
        ],
        "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP0770-CUSA57591_00-0072236423654687",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "The Fortress Deluxe",
+       "npTitleId": "CUSA57591_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 149,00",
+        "discountText": null,
+        "discountedPrice": "Kr 149,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP0770-CUSA57591_00-0072236423654687-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
       }
      ],
      "searchTerm": "Elden Ring"
@@ -804,7 +804,7 @@
    "data": {
     "universalSearch": {
      "__typename": "UniversalSearchResponse",
-     "next": "CBgaUAogNzViOWIxNDRmNGM4NDA5MGJmOGIwNmIxN2RjMTI2ZDQSLHNlYXJjaC1yZWxldmFuY3ktY29uY2VwdC1nYW1lLWFsbC10b3BrLWFzdHJhIh5zZWFyY2gubm9fZXhwZXJpbWVudC5ub24uMC5ub24qBC05NDI",
+     "next": "CBgaUAogNzViOWIxNDRmNGM4NDA5MGJmOGIwNmIxN2RjMTI2ZDQSLHNlYXJjaC1yZWxldmFuY3ktY29uY2VwdC1nYW1lLWFsbC10b3BrLWFzdHJhIh5zZWFyY2gubm9fZXhwZXJpbWVudC5ub24uMC5ub24qAzE5Nw",
      "pageInfo": {
       "__typename": "PageInfo",
       "isLast": false,
@@ -1094,6 +1094,13 @@
        "storeDisplayClassification": "OTHER"
       },
       {
+       "__typename": "Concept",
+       "id": "10013034",
+       "name": "IKUMA - The Frozen Compass",
+       "price": null,
+       "products": []
+      },
+      {
        "__typename": "Product",
        "id": "EP4291-PPSA16357_00-THEHUNTGAME00078",
        "localizedStoreDisplayClassification": "Costume",
@@ -1127,13 +1134,6 @@
         }
        ],
        "storeDisplayClassification": "COSTUME"
-      },
-      {
-       "__typename": "Concept",
-       "id": "10013034",
-       "name": "IKUMA - The Frozen Compass",
-       "price": null,
-       "products": []
       },
       {
        "__typename": "Concept",
@@ -1275,6 +1275,1690 @@
   }
  },
  {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%224df6284f982e57bec70f23c77e2c219dc792eb19af7fb3d3a81767aa3f1958aa%22%7D%7D\u0026operationName=getSearchResults\u0026variables=%7B%22countryCode%22%3A%22DK%22%2C%22languageCode%22%3A%22en%22%2C%22nextCursor%22%3A%22%22%2C%22pageOffset%22%3A0%2C%22pageSize%22%3A24%2C%22searchTerm%22%3A%22Split+Fiction%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "universalSearch": {
+     "__typename": "UniversalSearchResponse",
+     "next": "CBgaUAogNzViOWIxNDRmNGM4NDA5MGJmOGIwNmIxN2RjMTI2ZDQSLHNlYXJjaC1yZWxldmFuY3ktY29uY2VwdC1nYW1lLWFsbC10b3BrLWFzdHJhIh5zZWFyY2gubm9fZXhwZXJpbWVudC5ub24uMC5ub24qBC01NjI",
+     "pageInfo": {
+      "__typename": "PageInfo",
+      "isLast": false,
+      "offset": 0,
+      "size": 24,
+      "totalCount": 112
+     },
+     "results": [
+      {
+       "__typename": "Product",
+       "id": "UP0006-PPSA08560_00-SPLITSTANDARDED0",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "Split Fiction",
+       "npTitleId": "PPSA08560_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 399,00",
+        "discountText": "-40%",
+        "discountedPrice": "Kr 239,40",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "UP0006-PPSA08560_00-SPLITSTANDARDED0-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "UP0006-PPSA08560_00-FRIENDPASS000000",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "Split Fiction - Friend's Pass",
+       "npTitleId": "PPSA08560_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Free",
+        "discountText": null,
+        "discountedPrice": "Free",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": true,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "UP0006-PPSA08560_00-FRIENDPASS000000-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Concept",
+       "id": "10018778",
+       "name": "It Takes Another Two",
+       "price": null,
+       "products": []
+      },
+      {
+       "__typename": "Concept",
+       "id": "10001747",
+       "name": "THROWDOWN PREVIEW",
+       "price": null,
+       "products": []
+      },
+      {
+       "__typename": "Concept",
+       "id": "10015515",
+       "name": "Couple-Cultivation Saves the World",
+       "price": null,
+       "products": []
+      },
+      {
+       "__typename": "Concept",
+       "id": "10009186",
+       "name": "Sky of Tides",
+       "price": null,
+       "products": []
+      },
+      {
+       "__typename": "Concept",
+       "id": "10010447",
+       "name": "Turbo Sloths",
+       "price": null,
+       "products": []
+      },
+      {
+       "__typename": "Product",
+       "id": "EP8571-CUSA43172_00-0086476054437186",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Split",
+       "npTitleId": "CUSA43172_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 74,00",
+        "discountText": null,
+        "discountedPrice": "Kr 74,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP8571-CUSA43172_00-0086476054437186-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP8181-CUSA26342_00-SPLITGATEPS40000",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Splitgate",
+       "npTitleId": "CUSA26342_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Free",
+        "discountText": null,
+        "discountedPrice": "Free",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": true,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP8181-CUSA26342_00-SPLITGATEPS40000-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP8571-CUSA43172_00-SPLITCREATURAEU0",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "Split \u0026 Creatura Bundle",
+       "npTitleId": "CUSA43172_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 134,00",
+        "discountText": null,
+        "discountedPrice": "Kr 134,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP8571-CUSA43172_00-SPLITCREATURAEU0-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "UP5988-PPSA20608_00-SPLITGATE2PS5000",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "SPLITGATE: Arena Reloaded",
+       "npTitleId": "PPSA20608_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Free",
+        "discountText": null,
+        "discountedPrice": "Free",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": true,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "UP5988-PPSA20608_00-SPLITGATE2PS5000-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "UP5988-CUSA46892_00-SPLITGATE2PS4000",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "SPLITGATE: Arena Reloaded",
+       "npTitleId": "CUSA46892_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Free",
+        "discountText": null,
+        "discountedPrice": "Free",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": true,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "UP5988-CUSA46892_00-SPLITGATE2PS4000-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6950-CUSA27567_00-9043846211041476",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "World Splitter",
+       "npTitleId": "CUSA27567_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 164,00",
+        "discountText": null,
+        "discountedPrice": "Kr 164,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6950-CUSA27567_00-9043846211041476-E003",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP5823-CUSA47984_00-0461296927922064",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "Heritage of Eternal Splitting with Avatar Bundle",
+       "npTitleId": "CUSA47984_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 37,00",
+        "discountText": "-60%",
+        "discountedPrice": "Kr 14,80",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP5823-CUSA47984_00-0461296927922064-E001",
+        "upsellServiceBranding": [
+         "PS_PLUS"
+        ],
+        "upsellText": "Save 5% more"
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6665-PPSA05059_00-ROB0000000000000",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "RoboCop: Rogue City",
+       "npTitleId": "PPSA05059_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 299,00",
+        "discountText": "-80%",
+        "discountedPrice": "Kr 59,80",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6665-PPSA05059_00-ROB0000000000000-E001",
+        "upsellServiceBranding": [
+         "PS_PLUS"
+        ],
+        "upsellText": "Premium"
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP5823-CUSA47984_00-HERITAGEEUUUUUUU",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Heritage of Eternal Splitting",
+       "npTitleId": "CUSA47984_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 7,50",
+        "discountText": null,
+        "discountedPrice": "Kr 7,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP5823-CUSA47984_00-HERITAGEEUUUUUUU-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP5823-PPSA21967_00-0179939256367556",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "Heritage of Eternal Splitting with Avatar Bundle",
+       "npTitleId": "PPSA21967_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 37,00",
+        "discountText": "-60%",
+        "discountedPrice": "Kr 14,80",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP5823-PPSA21967_00-0179939256367556-E001",
+        "upsellServiceBranding": [
+         "PS_PLUS"
+        ],
+        "upsellText": "Save 5% more"
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP5823-PPSA21967_00-HERITAGEEUPS4444",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Heritage of Eternal Splitting",
+       "npTitleId": "PPSA21967_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 7,50",
+        "discountText": null,
+        "discountedPrice": "Kr 7,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP5823-PPSA21967_00-HERITAGEEUPS4444-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6665-PPSA05059_00-0026005929348670",
+       "localizedStoreDisplayClassification": "Premium Edition",
+       "name": "RoboCop: Rogue City - Alex Murphy Edition",
+       "npTitleId": "PPSA05059_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 334,00",
+        "discountText": null,
+        "discountedPrice": "Kr 334,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6665-PPSA05059_00-0026005929348670-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "PREMIUM_EDITION"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6665-PPSA05059_00-ROB00PSAL0000001",
+       "localizedStoreDisplayClassification": "Costume",
+       "name": "RoboCop: Rogue City - Vanguard Pack",
+       "npTitleId": "PPSA05059_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 37,00",
+        "discountText": null,
+        "discountedPrice": "Kr 37,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6665-PPSA05059_00-ROB00PSAL0000001-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "COSTUME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6665-PPSA05059_00-ROB00PSAL0000002",
+       "localizedStoreDisplayClassification": "Costume",
+       "name": "RoboCop: Rogue City - Alex Murphy Pack",
+       "npTitleId": "PPSA05059_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 59,50",
+        "discountText": null,
+        "discountedPrice": "Kr 59,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6665-PPSA05059_00-ROB00PSAL0000002-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "COSTUME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6665-PPSA05059_00-ROBOCOL000000001",
+       "localizedStoreDisplayClassification": "Premium Edition",
+       "name": "RoboCop: Rogue City - Collection",
+       "npTitleId": "PPSA05059_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 369,00",
+        "discountText": "-60%",
+        "discountedPrice": "Kr 147,60",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6665-PPSA05059_00-ROBOCOL000000001-E001",
+        "upsellServiceBranding": [
+         "PS_PLUS"
+        ],
+        "upsellText": "Save 5% more"
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "PREMIUM_EDITION"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP4295-CUSA28433_00-BASSPS40000000EU",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Beyond a Steel Sky",
+       "npTitleId": "CUSA28433_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 149,00",
+        "discountText": "-80%",
+        "discountedPrice": "Kr 29,80",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP4295-CUSA28433_00-BASSPS40000000EU-E003",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP5761-CUSA24440_00-BIRDANDCAGESIEE0",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Of Bird and Cage",
+       "npTitleId": "CUSA24440_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 74,00",
+        "discountText": null,
+        "discountedPrice": "Kr 74,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP5761-CUSA24440_00-BIRDANDCAGESIEE0-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      }
+     ],
+     "searchTerm": "Split Fiction"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%224df6284f982e57bec70f23c77e2c219dc792eb19af7fb3d3a81767aa3f1958aa%22%7D%7D\u0026operationName=getSearchResults\u0026variables=%7B%22countryCode%22%3A%22DK%22%2C%22languageCode%22%3A%22en%22%2C%22nextCursor%22%3A%22%22%2C%22pageOffset%22%3A0%2C%22pageSize%22%3A24%2C%22searchTerm%22%3A%22Stalker+2%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "universalSearch": {
+     "__typename": "UniversalSearchResponse",
+     "next": "CBgaUAogNzViOWIxNDRmNGM4NDA5MGJmOGIwNmIxN2RjMTI2ZDQSLHNlYXJjaC1yZWxldmFuY3ktY29uY2VwdC1nYW1lLWFsbC10b3BrLWFzdHJhIh5zZWFyY2gubm9fZXhwZXJpbWVudC5ub24uMC5ub24qAzU5OQ",
+     "pageInfo": {
+      "__typename": "PageInfo",
+      "isLast": false,
+      "offset": 0,
+      "size": 24,
+      "totalCount": 128
+     },
+     "results": [
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-STALKER2UA000000",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 449,00",
+        "discountText": null,
+        "discountedPrice": "Kr 449,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA28336_00-STALKER2UA000000-E002",
+        "upsellServiceBranding": [
+         "PS_PLUS"
+        ],
+        "upsellText": "Premium"
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-S2DLC10000000000",
+       "localizedStoreDisplayClassification": "Episode",
+       "name": "S.T.A.L.K.E.R. 2: Cost of Hope",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 219,00",
+        "discountText": "-15%",
+        "discountedPrice": "Kr 186,15",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA28336_00-S2DLC10000000000-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "EPISODE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-0800262973451598",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Deluxe Edition",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 594,00",
+        "discountText": null,
+        "discountedPrice": "Kr 594,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA28336_00-0800262973451598-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-0451335334252590",
+       "localizedStoreDisplayClassification": "Add-On Pack",
+       "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Deluxe to Ultimate Upgrade",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Unavailable",
+        "discountText": null,
+        "discountedPrice": "Unavailable",
+        "includesBundleOffer": null,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": null,
+        "serviceBranding": null,
+        "skuId": "EB0236-PPSA28336_00-0451335334252590-E001",
+        "upsellServiceBranding": [],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "ADD_ON_PACK"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-0690310410439955",
+       "localizedStoreDisplayClassification": "Add-On Pack",
+       "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Standard to Ultimate Upgrade",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 409,00",
+        "discountText": null,
+        "discountedPrice": "Kr 409,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA28336_00-0690310410439955-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "ADD_ON_PACK"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-0821195195639920",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Ultimate Edition",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 819,00",
+        "discountText": "-40%",
+        "discountedPrice": "Kr 491,40",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA28336_00-0821195195639920-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA28336_00-0964970714908036",
+       "localizedStoreDisplayClassification": "Add-On Pack",
+       "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Standard to Deluxe Upgrade",
+       "npTitleId": "PPSA28336_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 184,00",
+        "discountText": null,
+        "discountedPrice": "Kr 184,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA28336_00-0964970714908036-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "ADD_ON_PACK"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP0002-CUSA34029_00-CODMW2PROPACK002",
+       "localizedStoreDisplayClassification": "Add-on",
+       "name": "Call of Duty®: Modern Warfare® II - Dune Stalker: Starter Pack",
+       "npTitleId": "CUSA34029_00",
+       "platforms": [],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 74,00",
+        "discountText": null,
+        "discountedPrice": "Kr 74,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP0002-CUSA34029_00-CODMW2PROPACK002-E002",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "OTHER"
+      },
+      {
+       "__typename": "Concept",
+       "id": "10014979",
+       "name": "Tempus Triad",
+       "price": null,
+       "products": []
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0325-CUSA48141_00-0749099132865907",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Soul Stalker",
+       "npTitleId": "CUSA48141_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 55,50",
+        "discountText": null,
+        "discountedPrice": "Kr 55,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0325-CUSA48141_00-0749099132865907-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0325-PPSA22123_00-0100464013405631",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Soul Stalker",
+       "npTitleId": "PPSA22123_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 55,50",
+        "discountText": null,
+        "discountedPrice": "Kr 55,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0325-PPSA22123_00-0100464013405631-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA21734_00-0174767757945332",
+       "localizedStoreDisplayClassification": "Game Bundle",
+       "name": "S.T.A.L.K.E.R.: Legends of the Zone Trilogy PS4 \u0026 PS5",
+       "npTitleId": "PPSA21734_00",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 299,00",
+        "discountText": null,
+        "discountedPrice": "Kr 299,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA21734_00-0174767757945332-E002",
+        "upsellServiceBranding": [
+         "PS_PLUS"
+        ],
+        "upsellText": "Extra"
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "GAME_BUNDLE"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA21734_00-0778461500088717",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "S.T.A.L.K.E.R.: Shadow of Chornobyl - Enhanсed Edition",
+       "npTitleId": "PPSA21734_00",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 149,00",
+        "discountText": "-40%",
+        "discountedPrice": "Kr 89,40",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA21734_00-0778461500088717-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA21733_00-0784463229646064",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "S.T.A.L.K.E.R.: Clear Sky - Enhanсed Edition",
+       "npTitleId": "PPSA21733_00",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 149,00",
+        "discountText": "-40%",
+        "discountedPrice": "Kr 89,40",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA21733_00-0784463229646064-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EB0236-PPSA21732_00-0450712096375802",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "S.T.A.L.K.E.R.: Call of Prypiat - Enhanсed Edition",
+       "npTitleId": "PPSA21732_00",
+       "platforms": [
+        "PS4",
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 149,00",
+        "discountText": "-40%",
+        "discountedPrice": "Kr 89,40",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EB0236-PPSA21732_00-0450712096375802-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        },
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6074-CUSA47917_00-0166426091242996",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "ATOM RPG: TRUDOGRAD",
+       "npTitleId": "CUSA47917_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 199,00",
+        "discountText": null,
+        "discountedPrice": "Kr 199,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6074-CUSA47917_00-0166426091242996-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "UP8703-PPSA34354_00-0672190993981436",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "Escape - Backrooms Horror VR",
+       "npTitleId": "PPSA34354_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 74,00",
+        "discountText": null,
+        "discountedPrice": "Kr 74,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "UP8703-PPSA34354_00-0672190993981436-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6074-PPSA21871_00-0617836369151212",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "ATOM RPG: TRUDOGRAD",
+       "npTitleId": "PPSA21871_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 199,00",
+        "discountText": null,
+        "discountedPrice": "Kr 199,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6074-PPSA21871_00-0617836369151212-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6074-CUSA47917_00-0089622829406475",
+       "localizedStoreDisplayClassification": "Map",
+       "name": "TRUDOGRAD Supporter Pack",
+       "npTitleId": "CUSA47917_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 59,50",
+        "discountText": null,
+        "discountedPrice": "Kr 59,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6074-CUSA47917_00-0089622829406475-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "MAP"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6074-PPSA21871_00-0215488802412996",
+       "localizedStoreDisplayClassification": "Map",
+       "name": "TRUDOGRAD Supporter Pack",
+       "npTitleId": "PPSA21871_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 59,50",
+        "discountText": null,
+        "discountedPrice": "Kr 59,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6074-PPSA21871_00-0215488802412996-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "MAP"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6074-PPSA21871_00-0400686518624821",
+       "localizedStoreDisplayClassification": "Map",
+       "name": "TRUDOGRAD War Supply Pack",
+       "npTitleId": "PPSA21871_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 59,50",
+        "discountText": null,
+        "discountedPrice": "Kr 59,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6074-PPSA21871_00-0400686518624821-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "MAP"
+      },
+      {
+       "__typename": "Product",
+       "id": "EP6074-CUSA47917_00-0101711912048203",
+       "localizedStoreDisplayClassification": "Map",
+       "name": "TRUDOGRAD War Supply Pack",
+       "npTitleId": "CUSA47917_00",
+       "platforms": [
+        "PS4"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 59,50",
+        "discountText": null,
+        "discountedPrice": "Kr 59,50",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "EP6074-CUSA47917_00-0101711912048203-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "MAP"
+      },
+      {
+       "__typename": "Product",
+       "id": "HP7096-PPSA37150_00-0944275671136413",
+       "localizedStoreDisplayClassification": "Full Game",
+       "name": "SILVERPINE CREEK",
+       "npTitleId": "PPSA37150_00",
+       "platforms": [
+        "PS5"
+       ],
+       "price": {
+        "__typename": "SkuPrice",
+        "basePrice": "Kr 74,00",
+        "discountText": null,
+        "discountedPrice": "Kr 74,00",
+        "includesBundleOffer": false,
+        "isExclusive": false,
+        "isFree": false,
+        "isTiedToSubscription": false,
+        "serviceBranding": [
+         "NONE"
+        ],
+        "skuId": "HP7096-PPSA37150_00-0944275671136413-E001",
+        "upsellServiceBranding": [
+         "NONE"
+        ],
+        "upsellText": null
+       },
+       "skus": [
+        {
+         "__typename": "Sku",
+         "type": "STANDARD"
+        }
+       ],
+       "storeDisplayClassification": "FULL_GAME"
+      },
+      {
+       "__typename": "Concept",
+       "id": "10022176",
+       "name": "Bloo Kid 2",
+       "price": null,
+       "products": []
+      }
+     ],
+     "searchTerm": "Stalker 2"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EB0236-PPSA21734_00-0174767757945332%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "productRetrieve": {
+     "__typename": "Product",
+     "backwardsCompatibilityCategory": null,
+     "concept": {
+      "__typename": "Concept",
+      "id": "10008577",
+      "invariantName": "S.T.A.L.K.E.R.: Shadow of Chornobyl",
+      "name": "S.T.A.L.K.E.R.: Shadow of Chornobyl",
+      "privacyPolicy": "https://www.gsc-game.com/privacy-policy/",
+      "publisherName": "GSC Game World Global LTD",
+      "releaseDate": {
+       "__typename": "ReleaseDate",
+       "type": "DAY_MONTH_YEAR",
+       "value": "2024-03-06T19:00:00Z"
+      }
+     },
+     "id": "EB0236-PPSA21734_00-0174767757945332",
+     "invariantName": "S.T.A.L.K.E.R.: Legends of the Zone Trilogy PS4 \u0026 PS5",
+     "localizedStoreDisplayClassification": "Game Bundle",
+     "name": "S.T.A.L.K.E.R.: Legends of the Zone Trilogy PS4 \u0026 PS5",
+     "npTitleId": "PPSA21734_00",
+     "platforms": [
+      "PS4",
+      "PS5"
+     ],
+     "privacyPolicy": "https://www.gsc-game.com/privacy-policy/",
+     "publisherName": "GSC Game World Global LTD",
+     "releaseDate": "2025-05-20T08:00:00Z",
+     "storeDisplayClassification": "GAME_BUNDLE",
+     "subType": "BUNDLE",
+     "topCategory": "GAME",
+     "type": "GAME"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EB0236-PPSA28336_00-STALKER2UA000000%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "productRetrieve": {
+     "__typename": "Product",
+     "backwardsCompatibilityCategory": null,
+     "concept": {
+      "__typename": "Concept",
+      "id": "10014084",
+      "invariantName": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+      "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+      "privacyPolicy": null,
+      "publisherName": "GSC Game World Global LTD",
+      "releaseDate": {
+       "__typename": "ReleaseDate",
+       "type": "DAY_MONTH_YEAR",
+       "value": "2025-11-20T12:00:00Z"
+      }
+     },
+     "id": "EB0236-PPSA28336_00-STALKER2UA000000",
+     "invariantName": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+     "localizedStoreDisplayClassification": "Full Game",
+     "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+     "npTitleId": "PPSA28336_00",
+     "platforms": [
+      "PS5"
+     ],
+     "privacyPolicy": null,
+     "publisherName": "GSC Game World Global LTD",
+     "releaseDate": "2025-11-20T12:00:00Z",
+     "storeDisplayClassification": "FULL_GAME",
+     "subType": "FULL_GAME",
+     "topCategory": "GAME",
+     "type": "GAME"
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EB0325-CUSA48141_00-0749099132865907%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "productRetrieve": {
+     "__typename": "Product",
+     "backwardsCompatibilityCategory": null,
+     "concept": {
+      "__typename": "Concept",
+      "id": "10008850",
+      "invariantName": "Soul Stalker",
+      "name": "Soul Stalker",
+      "privacyPolicy": null,
+      "publisherName": "Radhood Sàrl",
+      "releaseDate": {
+       "__typename": "ReleaseDate",
+       "type": "COMING_SOON",
+       "value": null
+      }
+     },
+     "id": "EB0325-CUSA48141_00-0749099132865907",
+     "invariantName": "Soul Stalker",
+     "localizedStoreDisplayClassification": "Full Game",
+     "name": "Soul Stalker",
+     "npTitleId": "CUSA48141_00",
+     "platforms": [
+      "PS4"
+     ],
+     "privacyPolicy": null,
+     "publisherName": "Radhood Sàrl",
+     "releaseDate": "2024-10-23T22:00:00Z",
+     "storeDisplayClassification": "FULL_GAME",
+     "subType": "FULL_GAME",
+     "topCategory": "GAME",
+     "type": "GAME"
+    }
+   }
+  }
+ },
+ {
   "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EP0006-PPSA02343_00-ITTAKESTWORETAIL%22%7D",
   "locale": "en-DK",
   "status": 200,
@@ -1401,213 +3085,7 @@
   }
  },
  {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EP0770-CUSA42433_00-0256321657750214%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "productRetrieve": {
-     "__typename": "Product",
-     "backwardsCompatibilityCategory": null,
-     "concept": {
-      "__typename": "Concept",
-      "id": "223133",
-      "invariantName": "Spear of Destiny: The Kaiseki",
-      "name": "Spear of Destiny: The Kaiseki",
-      "privacyPolicy": null,
-      "publisherName": "LGS Productions LLC",
-      "releaseDate": {
-       "__typename": "ReleaseDate",
-       "type": "DAY_MONTH_YEAR",
-       "value": "2025-11-25T00:00:00Z"
-      }
-     },
-     "id": "EP0770-CUSA42433_00-0256321657750214",
-     "invariantName": "The Kaiseki Deluxe",
-     "localizedStoreDisplayClassification": "Game Bundle",
-     "name": "The Kaiseki Deluxe",
-     "npTitleId": "CUSA42433_00",
-     "platforms": [
-      "PS4"
-     ],
-     "privacyPolicy": null,
-     "publisherName": "LGS Productions LLC",
-     "releaseDate": "2026-02-10T00:00:00Z",
-     "storeDisplayClassification": "GAME_BUNDLE",
-     "subType": "BUNDLE",
-     "topCategory": "GAME",
-     "type": "GAME"
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EP0770-CUSA57591_00-0230988732512511%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "productRetrieve": {
-     "__typename": "Product",
-     "backwardsCompatibilityCategory": null,
-     "concept": {
-      "__typename": "Concept",
-      "id": "229336",
-      "invariantName": "Sword of Fortress: The Onomuzim",
-      "name": "Sword of Fortress: The Onomuzim",
-      "privacyPolicy": null,
-      "publisherName": "LGS Productions LLC",
-      "releaseDate": {
-       "__typename": "ReleaseDate",
-       "type": "DAY_MONTH_YEAR",
-       "value": "2026-01-27T00:00:00Z"
-      }
-     },
-     "id": "EP0770-CUSA57591_00-0230988732512511",
-     "invariantName": "Sword of Fortress: The Onomuzim",
-     "localizedStoreDisplayClassification": "Full Game",
-     "name": "Sword of Fortress: The Onomuzim",
-     "npTitleId": "CUSA57591_00",
-     "platforms": [
-      "PS4"
-     ],
-     "privacyPolicy": null,
-     "publisherName": "LGS Productions LLC",
-     "releaseDate": "2026-01-27T00:00:00Z",
-     "storeDisplayClassification": "FULL_GAME",
-     "subType": "FULL_GAME",
-     "topCategory": "GAME",
-     "type": "GAME"
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EP0770-CUSA58073_00-0071693675294266%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "productRetrieve": {
-     "__typename": "Product",
-     "backwardsCompatibilityCategory": null,
-     "concept": {
-      "__typename": "Concept",
-      "id": "232078",
-      "invariantName": "Samael: The Legacy of Ophiuchus",
-      "name": "Samael: The Legacy of Ophiuchus",
-      "privacyPolicy": null,
-      "publisherName": "LGS Productions LLC",
-      "releaseDate": {
-       "__typename": "ReleaseDate",
-       "type": "DAY_MONTH_YEAR",
-       "value": "2026-03-30T23:00:00Z"
-      }
-     },
-     "id": "EP0770-CUSA58073_00-0071693675294266",
-     "invariantName": "Samael: The Legacy of Ophiuchus",
-     "localizedStoreDisplayClassification": "Full Game",
-     "name": "Samael: The Legacy of Ophiuchus",
-     "npTitleId": "CUSA58073_00",
-     "platforms": [
-      "PS4"
-     ],
-     "privacyPolicy": null,
-     "publisherName": "LGS Productions LLC",
-     "releaseDate": "2026-03-30T23:00:00Z",
-     "storeDisplayClassification": "FULL_GAME",
-     "subType": "FULL_GAME",
-     "topCategory": "GAME",
-     "type": "GAME"
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EP2363-PPSA20540_00-EU0ELDGEAR000PS5%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "productRetrieve": {
-     "__typename": "Product",
-     "backwardsCompatibilityCategory": null,
-     "concept": {
-      "__typename": "Concept",
-      "id": "10009304",
-      "invariantName": "Eldgear",
-      "name": "Eldgear",
-      "privacyPolicy": "https://www.kemco.jp/psstore_eula_pp.html",
-      "publisherName": "KEMCO",
-      "releaseDate": {
-       "__typename": "ReleaseDate",
-       "type": "DAY_MONTH_YEAR",
-       "value": "2024-03-08T00:00:00Z"
-      }
-     },
-     "id": "EP2363-PPSA20540_00-EU0ELDGEAR000PS5",
-     "invariantName": "Eldgear",
-     "localizedStoreDisplayClassification": "Full Game",
-     "name": "Eldgear",
-     "npTitleId": "PPSA20540_00",
-     "platforms": [
-      "PS4",
-      "PS5"
-     ],
-     "privacyPolicy": "https://www.kemco.jp/psstore_eula_pp.html",
-     "publisherName": "KEMCO",
-     "releaseDate": "2024-03-08T00:00:00Z",
-     "storeDisplayClassification": "FULL_GAME",
-     "subType": "FULL_GAME",
-     "topCategory": "GAME",
-     "type": "GAME"
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22EP4829-PPSA21219_00-TOTSGAME0000SIEE%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "productRetrieve": {
-     "__typename": "Product",
-     "backwardsCompatibilityCategory": null,
-     "concept": {
-      "__typename": "Concept",
-      "id": "10010195",
-      "invariantName": "Tales of the Shire: A The Lord of The Rings™ Game",
-      "name": "Tales of the Shire: A The Lord of The Rings™ Game",
-      "privacyPolicy": "https://www.take2games.com/privacy",
-      "publisherName": "Private Division, LLC",
-      "releaseDate": {
-       "__typename": "ReleaseDate",
-       "type": "DAY_MONTH_YEAR",
-       "value": "2025-07-29T15:00:00Z"
-      }
-     },
-     "id": "EP4829-PPSA21219_00-TOTSGAME0000SIEE",
-     "invariantName": "Tales of the Shire: A The Lord of The Rings™ Game",
-     "localizedStoreDisplayClassification": "Full Game",
-     "name": "Tales of the Shire: A The Lord of The Rings™ Game",
-     "npTitleId": "PPSA21219_00",
-     "platforms": [
-      "PS5"
-     ],
-     "privacyPolicy": "https://www.take2games.com/privacy",
-     "publisherName": "Fictions",
-     "releaseDate": "2025-07-29T16:00:00Z",
-     "storeDisplayClassification": "FULL_GAME",
-     "subType": "FULL_GAME",
-     "topCategory": "GAME",
-     "type": "GAME"
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22UP0006-PPSA08560_00-FRIENDPASS000000%22%7D",
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22a128042177bd93dd831164103d53b73ef790d56f51dae647064cb8f9d9fc9d1a%22%7D%7D\u0026operationName=metGetProductById\u0026variables=%7B%22productId%22%3A%22UP0006-PPSA08560_00-SPLITSTANDARDED0%22%7D",
   "locale": "en-DK",
   "status": 200,
   "body": {
@@ -1628,10 +3106,10 @@
        "value": "2025-03-06T16:00:00Z"
       }
      },
-     "id": "UP0006-PPSA08560_00-FRIENDPASS000000",
-     "invariantName": "Split Fiction - Friend's Pass",
+     "id": "UP0006-PPSA08560_00-SPLITSTANDARDED0",
+     "invariantName": "Split Fiction",
      "localizedStoreDisplayClassification": "Game Bundle",
-     "name": "Split Fiction - Friend's Pass",
+     "name": "Split Fiction",
      "npTitleId": "PPSA08560_00",
      "platforms": [
       "PS5"
@@ -4956,14 +6434,14 @@
   }
  },
  {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%2210009304%22%7D",
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%2210008577%22%7D",
   "locale": "en-DK",
   "status": 200,
   "body": {
    "data": {
     "conceptRetrieve": {
      "__typename": "Concept",
-     "id": "10009304",
+     "id": "10008577",
      "isInWishlist": false,
      "isWishlistable": false,
      "selectableProducts": {
@@ -4972,8 +6450,124 @@
        {
         "__typename": "Product",
         "backwardsCompatibilityCategory": null,
-        "id": "EP2363-PPSA20540_00-EU0ELDGEAR000PS5",
-        "invariantName": "Eldgear",
+        "id": "EB0236-PPSA21734_00-0174767757945332",
+        "invariantName": "S.T.A.L.K.E.R.: Legends of the Zone Trilogy PS4 \u0026 PS5",
+        "isInWishlist": false,
+        "isWishlistable": true,
+        "localizedStoreDisplayClassification": "Game Bundle",
+        "mobilectas": [
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [
+            {
+             "__typename": "IneligibilityReason",
+             "names": [],
+             "type": "UNKNOWN"
+            }
+           ],
+           "preOrder": false,
+           "upSellService": "PS_PLUS"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 299,00",
+           "basePriceValue": 29900,
+           "campaignId": null,
+           "currencyCode": "DKK",
+           "discountText": "Included",
+           "discountedPrice": "Included",
+           "discountedValue": 0,
+           "endTime": null,
+           "isExclusive": false,
+           "isFree": true,
+           "isTiedToSubscription": true,
+           "rewardId": "SUB001-SUBC00002_00-TJ4KZ94GWFC3NYB0",
+           "serviceBranding": [
+            "PS_PLUS"
+           ],
+           "upsellText": "Subscribe to PlayStation Plus Extra to access this game and hundreds more in the Game Catalogue"
+          },
+          "type": "UPSELL_PS_PLUS_GAME_CATALOG"
+         },
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [
+            {
+             "__typename": "IneligibilityReason",
+             "names": [],
+             "type": "UNKNOWN"
+            }
+           ],
+           "preOrder": false,
+           "upSellService": "NONE"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 299,00",
+           "basePriceValue": 29900,
+           "campaignId": null,
+           "currencyCode": "DKK",
+           "discountText": null,
+           "discountedPrice": "Kr 299,00",
+           "discountedValue": 29900,
+           "endTime": null,
+           "isExclusive": false,
+           "isFree": false,
+           "isTiedToSubscription": false,
+           "rewardId": "",
+           "serviceBranding": [
+            "NONE"
+           ],
+           "upsellText": null
+          },
+          "type": "ADD_TO_CART"
+         }
+        ],
+        "name": "S.T.A.L.K.E.R.: Legends of the Zone Trilogy PS4 \u0026 PS5",
+        "npTitleId": "PPSA21734_00",
+        "platforms": [
+         "PS4",
+         "PS5"
+        ],
+        "price": {
+         "__typename": "SkuPrice",
+         "basePrice": "Kr 299,00",
+         "basePriceValue": 29900,
+         "campaignId": null,
+         "currencyCode": "DKK",
+         "discountText": null,
+         "discountedPrice": "Kr 299,00",
+         "discountedValue": 29900,
+         "endTime": null,
+         "isExclusive": false,
+         "isFree": false,
+         "isTiedToSubscription": false,
+         "rewardId": "",
+         "serviceBranding": [
+          "NONE"
+         ],
+         "skuId": "EB0236-PPSA21734_00-0174767757945332-E002",
+         "upsellText": "Extra"
+        },
+        "privacyPolicy": "https://www.gsc-game.com/privacy-policy/",
+        "publisherName": "GSC Game World Global LTD",
+        "releaseDate": "2025-05-20T08:00:00Z",
+        "storeDisplayClassification": "GAME_BUNDLE",
+        "subType": "BUNDLE",
+        "topCategory": "GAME",
+        "type": "GAME"
+       },
+       {
+        "__typename": "Product",
+        "backwardsCompatibilityCategory": null,
+        "id": "EB0236-PPSA21734_00-0778461500088717",
+        "invariantName": "S.T.A.L.K.E.R.: Shadow of Chornobyl - Enhanсed Edition",
         "isInWishlist": false,
         "isWishlistable": true,
         "localizedStoreDisplayClassification": "Full Game",
@@ -4997,11 +6591,112 @@
            "__typename": "Price",
            "basePrice": "Kr 149,00",
            "basePriceValue": 14900,
+           "campaignId": "PROMO-PROD-00020876",
+           "currencyCode": "DKK",
+           "discountText": "-40%",
+           "discountedPrice": "Kr 89,40",
+           "discountedValue": 8940,
+           "endTime": "1799452740000",
+           "isExclusive": false,
+           "isFree": false,
+           "isTiedToSubscription": false,
+           "rewardId": "OFFER-PROD-20876_40",
+           "serviceBranding": [
+            "NONE"
+           ],
+           "upsellText": "Save 40%"
+          },
+          "type": "ADD_TO_CART"
+         }
+        ],
+        "name": "S.T.A.L.K.E.R.: Shadow of Chornobyl - Enhanсed Edition",
+        "npTitleId": "PPSA21734_00",
+        "platforms": [
+         "PS4",
+         "PS5"
+        ],
+        "price": {
+         "__typename": "SkuPrice",
+         "basePrice": "Kr 149,00",
+         "basePriceValue": 14900,
+         "campaignId": "PROMO-PROD-00020876",
+         "currencyCode": "DKK",
+         "discountText": "-40%",
+         "discountedPrice": "Kr 89,40",
+         "discountedValue": 8940,
+         "endTime": "1799452740000",
+         "isExclusive": false,
+         "isFree": false,
+         "isTiedToSubscription": false,
+         "rewardId": "OFFER-PROD-20876_40",
+         "serviceBranding": [
+          "NONE"
+         ],
+         "skuId": "EB0236-PPSA21734_00-0778461500088717-E001",
+         "upsellText": null
+        },
+        "privacyPolicy": "https://www.gsc-game.com/privacy-policy/",
+        "publisherName": "GSC Game World Global LTD",
+        "releaseDate": "2025-05-20T08:00:00Z",
+        "storeDisplayClassification": "FULL_GAME",
+        "subType": "FULL_GAME",
+        "topCategory": "GAME",
+        "type": "GAME"
+       }
+      ],
+      "purchasedTitles": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%2210008850%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "conceptRetrieve": {
+     "__typename": "Concept",
+     "id": "10008850",
+     "isInWishlist": false,
+     "isWishlistable": false,
+     "selectableProducts": {
+      "__typename": "SelectableProducts",
+      "purchasableProducts": [
+       {
+        "__typename": "Product",
+        "backwardsCompatibilityCategory": null,
+        "id": "EB0325-PPSA22123_00-0100464013405631",
+        "invariantName": "Soul Stalker",
+        "isInWishlist": false,
+        "isWishlistable": true,
+        "localizedStoreDisplayClassification": "Full Game",
+        "mobilectas": [
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [
+            {
+             "__typename": "IneligibilityReason",
+             "names": [],
+             "type": "UNKNOWN"
+            }
+           ],
+           "preOrder": false,
+           "upSellService": "NONE"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 55,50",
+           "basePriceValue": 5550,
            "campaignId": null,
            "currencyCode": "DKK",
            "discountText": null,
-           "discountedPrice": "Kr 149,00",
-           "discountedValue": 14900,
+           "discountedPrice": "Kr 55,50",
+           "discountedValue": 5550,
            "endTime": null,
            "isExclusive": false,
            "isFree": false,
@@ -5015,21 +6710,20 @@
           "type": "ADD_TO_CART"
          }
         ],
-        "name": "Eldgear",
-        "npTitleId": "PPSA20540_00",
+        "name": "Soul Stalker",
+        "npTitleId": "PPSA22123_00",
         "platforms": [
-         "PS4",
          "PS5"
         ],
         "price": {
          "__typename": "SkuPrice",
-         "basePrice": "Kr 149,00",
-         "basePriceValue": 14900,
+         "basePrice": "Kr 55,50",
+         "basePriceValue": 5550,
          "campaignId": null,
          "currencyCode": "DKK",
          "discountText": null,
-         "discountedPrice": "Kr 149,00",
-         "discountedValue": 14900,
+         "discountedPrice": "Kr 55,50",
+         "discountedValue": 5550,
          "endTime": null,
          "isExclusive": false,
          "isFree": false,
@@ -5038,12 +6732,91 @@
          "serviceBranding": [
           "NONE"
          ],
-         "skuId": "EP2363-PPSA20540_00-EU0ELDGEAR000PS5-E001",
+         "skuId": "EB0325-PPSA22123_00-0100464013405631-E001",
          "upsellText": null
         },
-        "privacyPolicy": "https://www.kemco.jp/psstore_eula_pp.html",
-        "publisherName": "KEMCO",
-        "releaseDate": "2024-03-08T00:00:00Z",
+        "privacyPolicy": null,
+        "publisherName": "Radhood Sàrl",
+        "releaseDate": "2024-10-23T22:00:00Z",
+        "storeDisplayClassification": "FULL_GAME",
+        "subType": "FULL_GAME",
+        "topCategory": "GAME",
+        "type": "GAME"
+       },
+       {
+        "__typename": "Product",
+        "backwardsCompatibilityCategory": null,
+        "id": "EB0325-CUSA48141_00-0749099132865907",
+        "invariantName": "Soul Stalker",
+        "isInWishlist": false,
+        "isWishlistable": true,
+        "localizedStoreDisplayClassification": "Full Game",
+        "mobilectas": [
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [
+            {
+             "__typename": "IneligibilityReason",
+             "names": [],
+             "type": "UNKNOWN"
+            }
+           ],
+           "preOrder": false,
+           "upSellService": "NONE"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 55,50",
+           "basePriceValue": 5550,
+           "campaignId": null,
+           "currencyCode": "DKK",
+           "discountText": null,
+           "discountedPrice": "Kr 55,50",
+           "discountedValue": 5550,
+           "endTime": null,
+           "isExclusive": false,
+           "isFree": false,
+           "isTiedToSubscription": false,
+           "rewardId": "",
+           "serviceBranding": [
+            "NONE"
+           ],
+           "upsellText": null
+          },
+          "type": "ADD_TO_CART"
+         }
+        ],
+        "name": "Soul Stalker",
+        "npTitleId": "CUSA48141_00",
+        "platforms": [
+         "PS4"
+        ],
+        "price": {
+         "__typename": "SkuPrice",
+         "basePrice": "Kr 55,50",
+         "basePriceValue": 5550,
+         "campaignId": null,
+         "currencyCode": "DKK",
+         "discountText": null,
+         "discountedPrice": "Kr 55,50",
+         "discountedValue": 5550,
+         "endTime": null,
+         "isExclusive": false,
+         "isFree": false,
+         "isTiedToSubscription": false,
+         "rewardId": "",
+         "serviceBranding": [
+          "NONE"
+         ],
+         "skuId": "EB0325-CUSA48141_00-0749099132865907-E001",
+         "upsellText": null
+        },
+        "privacyPolicy": null,
+        "publisherName": "Radhood Sàrl",
+        "releaseDate": "2024-10-23T22:00:00Z",
         "storeDisplayClassification": "FULL_GAME",
         "subType": "FULL_GAME",
         "topCategory": "GAME",
@@ -5332,142 +7105,6 @@
   }
  },
  {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%2210010195%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "conceptRetrieve": {
-     "__typename": "Concept",
-     "id": "10010195",
-     "isInWishlist": false,
-     "isWishlistable": false,
-     "selectableProducts": {
-      "__typename": "SelectableProducts",
-      "purchasableProducts": [
-       {
-        "__typename": "Product",
-        "backwardsCompatibilityCategory": null,
-        "id": "EP4829-PPSA21219_00-TOTSGAME0000SIEE",
-        "invariantName": "Tales of the Shire: A The Lord of The Rings™ Game",
-        "isInWishlist": false,
-        "isWishlistable": true,
-        "localizedStoreDisplayClassification": "Full Game",
-        "mobilectas": [
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "PS_PLUS"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 259,00",
-           "basePriceValue": 25900,
-           "campaignId": null,
-           "currencyCode": "DKK",
-           "discountText": "Included",
-           "discountedPrice": "Included",
-           "discountedValue": 0,
-           "endTime": null,
-           "isExclusive": false,
-           "isFree": true,
-           "isTiedToSubscription": true,
-           "rewardId": "SUB001-SUBC00002_00-TJ4KZ94GWFC3NYB0",
-           "serviceBranding": [
-            "PS_PLUS"
-           ],
-           "upsellText": "Subscribe to PlayStation Plus Extra to access this game and hundreds more in the Game Catalogue"
-          },
-          "type": "UPSELL_PS_PLUS_GAME_CATALOG"
-         },
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "NONE"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 259,00",
-           "basePriceValue": 25900,
-           "campaignId": "PROMO-PROD-00020876",
-           "currencyCode": "DKK",
-           "discountText": "-50%",
-           "discountedPrice": "Kr 129,50",
-           "discountedValue": 12950,
-           "endTime": "1799452740000",
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "OFFER-PROD-20876_50",
-           "serviceBranding": [
-            "NONE"
-           ],
-           "upsellText": "Save 50%"
-          },
-          "type": "ADD_TO_CART"
-         }
-        ],
-        "name": "Tales of the Shire: A The Lord of The Rings™ Game",
-        "npTitleId": "PPSA21219_00",
-        "platforms": [
-         "PS5"
-        ],
-        "price": {
-         "__typename": "SkuPrice",
-         "basePrice": "Kr 259,00",
-         "basePriceValue": 25900,
-         "campaignId": "PROMO-PROD-00020876",
-         "currencyCode": "DKK",
-         "discountText": "-50%",
-         "discountedPrice": "Kr 129,50",
-         "discountedValue": 12950,
-         "endTime": null,
-         "isExclusive": false,
-         "isFree": false,
-         "isTiedToSubscription": false,
-         "rewardId": "OFFER-PROD-20876_50",
-         "serviceBranding": [
-          "NONE"
-         ],
-         "skuId": "EP4829-PPSA21219_00-TOTSGAME0000SIEE-E002",
-         "upsellText": "Extra"
-        },
-        "privacyPolicy": "https://www.take2games.com/privacy",
-        "publisherName": "Fictions",
-        "releaseDate": "2025-07-29T16:00:00Z",
-        "storeDisplayClassification": "FULL_GAME",
-        "subType": "FULL_GAME",
-        "topCategory": "GAME",
-        "type": "GAME"
-       }
-      ],
-      "purchasedTitles": []
-     }
-    }
-   }
-  }
- },
- {
   "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%2210010877%22%7D",
   "locale": "en-DK",
   "status": 200,
@@ -5637,6 +7274,282 @@
         "publisherName": "BANDAI NAMCO ENTERTAINMENT EUROPE",
         "releaseDate": "2025-05-29T22:00:00Z",
         "storeDisplayClassification": "PREMIUM_EDITION",
+        "subType": "BUNDLE",
+        "topCategory": "GAME",
+        "type": "GAME"
+       }
+      ],
+      "purchasedTitles": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%2210014084%22%7D",
+  "locale": "en-DK",
+  "status": 200,
+  "body": {
+   "data": {
+    "conceptRetrieve": {
+     "__typename": "Concept",
+     "id": "10014084",
+     "isInWishlist": false,
+     "isWishlistable": false,
+     "selectableProducts": {
+      "__typename": "SelectableProducts",
+      "purchasableProducts": [
+       {
+        "__typename": "Product",
+        "backwardsCompatibilityCategory": null,
+        "id": "EB0236-PPSA28336_00-0821195195639920",
+        "invariantName": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Ultimate Edition",
+        "isInWishlist": false,
+        "isWishlistable": true,
+        "localizedStoreDisplayClassification": "Game Bundle",
+        "mobilectas": [
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [],
+           "preOrder": false,
+           "upSellService": "NONE"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 819,00",
+           "basePriceValue": 81900,
+           "campaignId": "PROMO-PROD-00020876",
+           "currencyCode": "DKK",
+           "discountText": "-40%",
+           "discountedPrice": "Kr 491,40",
+           "discountedValue": 49140,
+           "endTime": "1799452740000",
+           "isExclusive": false,
+           "isFree": false,
+           "isTiedToSubscription": false,
+           "rewardId": "OFFER-PROD-20876_40",
+           "serviceBranding": [
+            "NONE"
+           ],
+           "upsellText": "Save 40%"
+          },
+          "type": "ADD_TO_CART"
+         }
+        ],
+        "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Ultimate Edition",
+        "npTitleId": "PPSA28336_00",
+        "platforms": [
+         "PS5"
+        ],
+        "price": {
+         "__typename": "SkuPrice",
+         "basePrice": "Kr 819,00",
+         "basePriceValue": 81900,
+         "campaignId": "PROMO-PROD-00020876",
+         "currencyCode": "DKK",
+         "discountText": "-40%",
+         "discountedPrice": "Kr 491,40",
+         "discountedValue": 49140,
+         "endTime": "1799452740000",
+         "isExclusive": false,
+         "isFree": false,
+         "isTiedToSubscription": false,
+         "rewardId": "OFFER-PROD-20876_40",
+         "serviceBranding": [
+          "NONE"
+         ],
+         "skuId": "EB0236-PPSA28336_00-0821195195639920-E002",
+         "upsellText": null
+        },
+        "privacyPolicy": null,
+        "publisherName": "GSC Game World Global LTD",
+        "releaseDate": "2025-11-20T12:00:00Z",
+        "storeDisplayClassification": "GAME_BUNDLE",
+        "subType": "BUNDLE",
+        "topCategory": "GAME",
+        "type": "GAME"
+       },
+       {
+        "__typename": "Product",
+        "backwardsCompatibilityCategory": null,
+        "id": "EB0236-PPSA28336_00-STALKER2UA000000",
+        "invariantName": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+        "isInWishlist": false,
+        "isWishlistable": true,
+        "localizedStoreDisplayClassification": "Full Game",
+        "mobilectas": [
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [],
+           "preOrder": false,
+           "upSellService": "PS_PLUS"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Game Trial",
+           "basePriceValue": 0,
+           "campaignId": null,
+           "currencyCode": "DKK",
+           "discountText": null,
+           "discountedPrice": "Game Trial",
+           "discountedValue": 0,
+           "endTime": null,
+           "isExclusive": true,
+           "isFree": true,
+           "isTiedToSubscription": true,
+           "rewardId": "SUB001-SUBC00002_00-V8A5AF83DXLE1KMA",
+           "serviceBranding": [
+            "PS_PLUS"
+           ],
+           "upsellText": "Subscribe to PlayStation Plus Premium to play a 3-hour full game trial"
+          },
+          "type": "UPSELL_PS_PLUS_TRIAL"
+         },
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [
+            {
+             "__typename": "IneligibilityReason",
+             "names": [],
+             "type": "UNKNOWN"
+            }
+           ],
+           "preOrder": false,
+           "upSellService": "NONE"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 449,00",
+           "basePriceValue": 44900,
+           "campaignId": null,
+           "currencyCode": "DKK",
+           "discountText": null,
+           "discountedPrice": "Kr 449,00",
+           "discountedValue": 44900,
+           "endTime": null,
+           "isExclusive": false,
+           "isFree": false,
+           "isTiedToSubscription": false,
+           "rewardId": "",
+           "serviceBranding": [
+            "NONE"
+           ],
+           "upsellText": null
+          },
+          "type": "ADD_TO_CART"
+         }
+        ],
+        "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+        "npTitleId": "PPSA28336_00",
+        "platforms": [
+         "PS5"
+        ],
+        "price": {
+         "__typename": "SkuPrice",
+         "basePrice": "Kr 449,00",
+         "basePriceValue": 44900,
+         "campaignId": null,
+         "currencyCode": "DKK",
+         "discountText": null,
+         "discountedPrice": "Kr 449,00",
+         "discountedValue": 44900,
+         "endTime": null,
+         "isExclusive": false,
+         "isFree": false,
+         "isTiedToSubscription": false,
+         "rewardId": "",
+         "serviceBranding": [
+          "NONE"
+         ],
+         "skuId": "EB0236-PPSA28336_00-STALKER2UA000000-E002",
+         "upsellText": "Premium"
+        },
+        "privacyPolicy": null,
+        "publisherName": "GSC Game World Global LTD",
+        "releaseDate": "2025-11-20T12:00:00Z",
+        "storeDisplayClassification": "FULL_GAME",
+        "subType": "FULL_GAME",
+        "topCategory": "GAME",
+        "type": "GAME"
+       },
+       {
+        "__typename": "Product",
+        "backwardsCompatibilityCategory": null,
+        "id": "EB0236-PPSA28336_00-0800262973451598",
+        "invariantName": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Deluxe Edition",
+        "isInWishlist": false,
+        "isWishlistable": true,
+        "localizedStoreDisplayClassification": "Game Bundle",
+        "mobilectas": [
+         {
+          "__typename": "GameCTA",
+          "meta": {
+           "__typename": "CTAMeta",
+           "exclusive": false,
+           "ineligibilityReasons": [],
+           "preOrder": false,
+           "upSellService": "NONE"
+          },
+          "price": {
+           "__typename": "Price",
+           "basePrice": "Kr 594,00",
+           "basePriceValue": 59400,
+           "campaignId": null,
+           "currencyCode": "DKK",
+           "discountText": null,
+           "discountedPrice": "Kr 594,00",
+           "discountedValue": 59400,
+           "endTime": null,
+           "isExclusive": false,
+           "isFree": false,
+           "isTiedToSubscription": false,
+           "rewardId": "",
+           "serviceBranding": [
+            "NONE"
+           ],
+           "upsellText": null
+          },
+          "type": "ADD_TO_CART"
+         }
+        ],
+        "name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl — Deluxe Edition",
+        "npTitleId": "PPSA28336_00",
+        "platforms": [
+         "PS5"
+        ],
+        "price": {
+         "__typename": "SkuPrice",
+         "basePrice": "Kr 594,00",
+         "basePriceValue": 59400,
+         "campaignId": null,
+         "currencyCode": "DKK",
+         "discountText": null,
+         "discountedPrice": "Kr 594,00",
+         "discountedValue": 59400,
+         "endTime": null,
+         "isExclusive": false,
+         "isFree": false,
+         "isTiedToSubscription": false,
+         "rewardId": "",
+         "serviceBranding": [
+          "NONE"
+         ],
+         "skuId": "EB0236-PPSA28336_00-0800262973451598-E002",
+         "upsellText": null
+        },
+        "privacyPolicy": null,
+        "publisherName": "GSC Game World Global LTD",
+        "releaseDate": "2025-11-20T12:00:00Z",
+        "storeDisplayClassification": "GAME_BUNDLE",
         "subType": "BUNDLE",
         "topCategory": "GAME",
         "type": "GAME"
@@ -8125,185 +10038,6 @@
   }
  },
  {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%22223133%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "conceptRetrieve": {
-     "__typename": "Concept",
-     "id": "223133",
-     "isInWishlist": false,
-     "isWishlistable": false,
-     "selectableProducts": {
-      "__typename": "SelectableProducts",
-      "purchasableProducts": [
-       {
-        "__typename": "Product",
-        "backwardsCompatibilityCategory": null,
-        "id": "EP0770-CUSA42433_00-0190388643113215",
-        "invariantName": "Spear of Destiny: The Kaiseki",
-        "isInWishlist": false,
-        "isWishlistable": true,
-        "localizedStoreDisplayClassification": "Full Game",
-        "mobilectas": [
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "NONE"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 109,00",
-           "basePriceValue": 10900,
-           "campaignId": null,
-           "currencyCode": "DKK",
-           "discountText": null,
-           "discountedPrice": "Kr 109,00",
-           "discountedValue": 10900,
-           "endTime": null,
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "",
-           "serviceBranding": [
-            "NONE"
-           ],
-           "upsellText": null
-          },
-          "type": "ADD_TO_CART"
-         }
-        ],
-        "name": "Spear of Destiny: The Kaiseki",
-        "npTitleId": "CUSA42433_00",
-        "platforms": [
-         "PS4"
-        ],
-        "price": {
-         "__typename": "SkuPrice",
-         "basePrice": "Kr 109,00",
-         "basePriceValue": 10900,
-         "campaignId": null,
-         "currencyCode": "DKK",
-         "discountText": null,
-         "discountedPrice": "Kr 109,00",
-         "discountedValue": 10900,
-         "endTime": null,
-         "isExclusive": false,
-         "isFree": false,
-         "isTiedToSubscription": false,
-         "rewardId": "",
-         "serviceBranding": [
-          "NONE"
-         ],
-         "skuId": "EP0770-CUSA42433_00-0190388643113215-E001",
-         "upsellText": null
-        },
-        "privacyPolicy": null,
-        "publisherName": "LGS Productions LLC",
-        "releaseDate": "2025-11-25T00:00:00Z",
-        "storeDisplayClassification": "FULL_GAME",
-        "subType": "FULL_GAME",
-        "topCategory": "GAME",
-        "type": "GAME"
-       },
-       {
-        "__typename": "Product",
-        "backwardsCompatibilityCategory": null,
-        "id": "EP0770-CUSA42433_00-0256321657750214",
-        "invariantName": "The Kaiseki Deluxe",
-        "isInWishlist": false,
-        "isWishlistable": true,
-        "localizedStoreDisplayClassification": "Game Bundle",
-        "mobilectas": [
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "NONE"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 149,00",
-           "basePriceValue": 14900,
-           "campaignId": null,
-           "currencyCode": "DKK",
-           "discountText": null,
-           "discountedPrice": "Kr 149,00",
-           "discountedValue": 14900,
-           "endTime": null,
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "",
-           "serviceBranding": [
-            "NONE"
-           ],
-           "upsellText": null
-          },
-          "type": "ADD_TO_CART"
-         }
-        ],
-        "name": "The Kaiseki Deluxe",
-        "npTitleId": "CUSA42433_00",
-        "platforms": [
-         "PS4"
-        ],
-        "price": {
-         "__typename": "SkuPrice",
-         "basePrice": "Kr 149,00",
-         "basePriceValue": 14900,
-         "campaignId": null,
-         "currencyCode": "DKK",
-         "discountText": null,
-         "discountedPrice": "Kr 149,00",
-         "discountedValue": 14900,
-         "endTime": null,
-         "isExclusive": false,
-         "isFree": false,
-         "isTiedToSubscription": false,
-         "rewardId": "",
-         "serviceBranding": [
-          "NONE"
-         ],
-         "skuId": "EP0770-CUSA42433_00-0256321657750214-E001",
-         "upsellText": null
-        },
-        "privacyPolicy": null,
-        "publisherName": "LGS Productions LLC",
-        "releaseDate": "2026-02-10T00:00:00Z",
-        "storeDisplayClassification": "GAME_BUNDLE",
-        "subType": "BUNDLE",
-        "topCategory": "GAME",
-        "type": "GAME"
-       }
-      ],
-      "purchasedTitles": []
-     }
-    }
-   }
-  }
- },
- {
   "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%22228748%22%7D",
   "locale": "en-DK",
   "status": 200,
@@ -8758,321 +10492,6 @@
         "releaseDate": "2023-12-07T12:00:00Z",
         "storeDisplayClassification": "GAME_BUNDLE",
         "subType": "BUNDLE",
-        "topCategory": "GAME",
-        "type": "GAME"
-       }
-      ],
-      "purchasedTitles": []
-     }
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%22229336%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "conceptRetrieve": {
-     "__typename": "Concept",
-     "id": "229336",
-     "isInWishlist": false,
-     "isWishlistable": false,
-     "selectableProducts": {
-      "__typename": "SelectableProducts",
-      "purchasableProducts": [
-       {
-        "__typename": "Product",
-        "backwardsCompatibilityCategory": null,
-        "id": "EP0770-CUSA57591_00-0230988732512511",
-        "invariantName": "Sword of Fortress: The Onomuzim",
-        "isInWishlist": false,
-        "isWishlistable": true,
-        "localizedStoreDisplayClassification": "Full Game",
-        "mobilectas": [
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "PS_PLUS"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 109,00",
-           "basePriceValue": 10900,
-           "campaignId": "PROMO-PROD-00020878,PROMO-PROD-00020878",
-           "currencyCode": "DKK",
-           "discountText": "-67%",
-           "discountedPrice": "Kr 35,97",
-           "discountedValue": 3597,
-           "endTime": "1799452740000",
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "OFFER-PROD-20878_57,OFFER-PROD-20878-PSP_10",
-           "serviceBranding": [
-            "PS_PLUS"
-           ],
-           "upsellText": "Save 10% more with PlayStation Plus"
-          },
-          "type": "UPSELL_PS_PLUS_DISCOUNT"
-         },
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "NONE"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 109,00",
-           "basePriceValue": 10900,
-           "campaignId": "PROMO-PROD-00020878",
-           "currencyCode": "DKK",
-           "discountText": "-57%",
-           "discountedPrice": "Kr 46,87",
-           "discountedValue": 4687,
-           "endTime": "1799452740000",
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "OFFER-PROD-20878_57",
-           "serviceBranding": [
-            "NONE"
-           ],
-           "upsellText": "Save 57%"
-          },
-          "type": "ADD_TO_CART"
-         }
-        ],
-        "name": "Sword of Fortress: The Onomuzim",
-        "npTitleId": "CUSA57591_00",
-        "platforms": [
-         "PS4"
-        ],
-        "price": {
-         "__typename": "SkuPrice",
-         "basePrice": "Kr 109,00",
-         "basePriceValue": 10900,
-         "campaignId": "PROMO-PROD-00020878",
-         "currencyCode": "DKK",
-         "discountText": "-57%",
-         "discountedPrice": "Kr 46,87",
-         "discountedValue": 4687,
-         "endTime": null,
-         "isExclusive": false,
-         "isFree": false,
-         "isTiedToSubscription": false,
-         "rewardId": "OFFER-PROD-20878_57",
-         "serviceBranding": [
-          "NONE"
-         ],
-         "skuId": "EP0770-CUSA57591_00-0230988732512511-E001",
-         "upsellText": "Save 10% more"
-        },
-        "privacyPolicy": null,
-        "publisherName": "LGS Productions LLC",
-        "releaseDate": "2026-01-27T00:00:00Z",
-        "storeDisplayClassification": "FULL_GAME",
-        "subType": "FULL_GAME",
-        "topCategory": "GAME",
-        "type": "GAME"
-       },
-       {
-        "__typename": "Product",
-        "backwardsCompatibilityCategory": null,
-        "id": "EP0770-CUSA57591_00-0072236423654687",
-        "invariantName": "The Fortress Deluxe",
-        "isInWishlist": false,
-        "isWishlistable": true,
-        "localizedStoreDisplayClassification": "Game Bundle",
-        "mobilectas": [
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "NONE"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 149,00",
-           "basePriceValue": 14900,
-           "campaignId": null,
-           "currencyCode": "DKK",
-           "discountText": null,
-           "discountedPrice": "Kr 149,00",
-           "discountedValue": 14900,
-           "endTime": null,
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "",
-           "serviceBranding": [
-            "NONE"
-           ],
-           "upsellText": null
-          },
-          "type": "ADD_TO_CART"
-         }
-        ],
-        "name": "The Fortress Deluxe",
-        "npTitleId": "CUSA57591_00",
-        "platforms": [
-         "PS4"
-        ],
-        "price": {
-         "__typename": "SkuPrice",
-         "basePrice": "Kr 149,00",
-         "basePriceValue": 14900,
-         "campaignId": null,
-         "currencyCode": "DKK",
-         "discountText": null,
-         "discountedPrice": "Kr 149,00",
-         "discountedValue": 14900,
-         "endTime": null,
-         "isExclusive": false,
-         "isFree": false,
-         "isTiedToSubscription": false,
-         "rewardId": "",
-         "serviceBranding": [
-          "NONE"
-         ],
-         "skuId": "EP0770-CUSA57591_00-0072236423654687-E001",
-         "upsellText": null
-        },
-        "privacyPolicy": null,
-        "publisherName": "LGS Productions LLC",
-        "releaseDate": "2026-05-04T23:00:00Z",
-        "storeDisplayClassification": "GAME_BUNDLE",
-        "subType": "BUNDLE",
-        "topCategory": "GAME",
-        "type": "GAME"
-       }
-      ],
-      "purchasedTitles": []
-     }
-    }
-   }
-  }
- },
- {
-  "url": "https://web.np.playstation.com/api/graphql/v1/op?extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%22abcb311ea830e679fe2b697a27f755764535d825b24510ab1239a4ca3092bd09%22%7D%7D\u0026operationName=metGetPricingDataByConceptId\u0026variables=%7B%22conceptId%22%3A%22232078%22%7D",
-  "locale": "en-DK",
-  "status": 200,
-  "body": {
-   "data": {
-    "conceptRetrieve": {
-     "__typename": "Concept",
-     "id": "232078",
-     "isInWishlist": false,
-     "isWishlistable": false,
-     "selectableProducts": {
-      "__typename": "SelectableProducts",
-      "purchasableProducts": [
-       {
-        "__typename": "Product",
-        "backwardsCompatibilityCategory": null,
-        "id": "EP0770-CUSA58073_00-0071693675294266",
-        "invariantName": "Samael: The Legacy of Ophiuchus",
-        "isInWishlist": false,
-        "isWishlistable": true,
-        "localizedStoreDisplayClassification": "Full Game",
-        "mobilectas": [
-         {
-          "__typename": "GameCTA",
-          "meta": {
-           "__typename": "CTAMeta",
-           "exclusive": false,
-           "ineligibilityReasons": [
-            {
-             "__typename": "IneligibilityReason",
-             "names": [],
-             "type": "UNKNOWN"
-            }
-           ],
-           "preOrder": false,
-           "upSellService": "NONE"
-          },
-          "price": {
-           "__typename": "Price",
-           "basePrice": "Kr 109,00",
-           "basePriceValue": 10900,
-           "campaignId": null,
-           "currencyCode": "DKK",
-           "discountText": null,
-           "discountedPrice": "Kr 109,00",
-           "discountedValue": 10900,
-           "endTime": null,
-           "isExclusive": false,
-           "isFree": false,
-           "isTiedToSubscription": false,
-           "rewardId": "",
-           "serviceBranding": [
-            "NONE"
-           ],
-           "upsellText": null
-          },
-          "type": "ADD_TO_CART"
-         }
-        ],
-        "name": "Samael: The Legacy of Ophiuchus",
-        "npTitleId": "CUSA58073_00",
-        "platforms": [
-         "PS4"
-        ],
-        "price": {
-         "__typename": "SkuPrice",
-         "basePrice": "Kr 109,00",
-         "basePriceValue": 10900,
-         "campaignId": null,
-         "currencyCode": "DKK",
-         "discountText": null,
-         "discountedPrice": "Kr 109,00",
-         "discountedValue": 10900,
-         "endTime": null,
-         "isExclusive": false,
-         "isFree": false,
-         "isTiedToSubscription": false,
-         "rewardId": "",
-         "serviceBranding": [
-          "NONE"
-         ],
-         "skuId": "EP0770-CUSA58073_00-0071693675294266-E001",
-         "upsellText": null
-        },
-        "privacyPolicy": null,
-        "publisherName": "LGS Productions LLC",
-        "releaseDate": "2026-03-30T23:00:00Z",
-        "storeDisplayClassification": "FULL_GAME",
-        "subType": "FULL_GAME",
         "topCategory": "GAME",
         "type": "GAME"
        }
@@ -12476,7 +13895,7 @@
       "code": 3166081,
       "message": "Concept not available for [99999999, DK, en]",
       "reason": "data_not_found",
-      "referenceId": "8f6c9107-b6fd-49cf-8531-230aa85f9663",
+      "referenceId": "4602bdaf-eaa6-477b-9009-81ae20f0654d",
       "source": "api"
      },
      "errorCode": 3166081,
@@ -12486,7 +13905,7 @@
        "code": 3166081,
        "message": "Concept not available for [99999999, DK, en]",
        "reason": "data_not_found",
-       "referenceId": "8f6c9107-b6fd-49cf-8531-230aa85f9663",
+       "referenceId": "4602bdaf-eaa6-477b-9009-81ae20f0654d",
        "source": "api"
       },
       "errorCode": 3166081,
@@ -12522,7 +13941,7 @@
       "code": 3166081,
       "message": "Concept not available for [99999999, GB, en]",
       "reason": "data_not_found",
-      "referenceId": "91e5d257-4c92-460b-92aa-22685093b270",
+      "referenceId": "31de9a1f-3507-41ba-b861-b944dff53cdc",
       "source": "api"
      },
      "errorCode": 3166081,
@@ -12532,7 +13951,7 @@
        "code": 3166081,
        "message": "Concept not available for [99999999, GB, en]",
        "reason": "data_not_found",
-       "referenceId": "91e5d257-4c92-460b-92aa-22685093b270",
+       "referenceId": "31de9a1f-3507-41ba-b861-b944dff53cdc",
        "source": "api"
       },
       "errorCode": 3166081,
@@ -12568,7 +13987,7 @@
       "code": 3166081,
       "message": "Concept not available for [99999999, HK, en]",
       "reason": "data_not_found",
-      "referenceId": "d5a1434b-1654-48ee-82ab-a61354a83680",
+      "referenceId": "49830784-b701-42a6-a431-d83b8079d3b9",
       "source": "api"
      },
      "errorCode": 3166081,
@@ -12578,7 +13997,7 @@
        "code": 3166081,
        "message": "Concept not available for [99999999, HK, en]",
        "reason": "data_not_found",
-       "referenceId": "d5a1434b-1654-48ee-82ab-a61354a83680",
+       "referenceId": "49830784-b701-42a6-a431-d83b8079d3b9",
        "source": "api"
       },
       "errorCode": 3166081,
@@ -12614,7 +14033,7 @@
       "code": 3166081,
       "message": "Concept not available for [99999999, US, en]",
       "reason": "data_not_found",
-      "referenceId": "071ad5d3-8f51-489c-bc62-83b3067b5211",
+      "referenceId": "34af2e15-2a19-415e-a4f1-47008585d274",
       "source": "api"
      },
      "errorCode": 3166081,
@@ -12624,7 +14043,7 @@
        "code": 3166081,
        "message": "Concept not available for [99999999, US, en]",
        "reason": "data_not_found",
-       "referenceId": "071ad5d3-8f51-489c-bc62-83b3067b5211",
+       "referenceId": "34af2e15-2a19-415e-a4f1-47008585d274",
        "source": "api"
       },
       "errorCode": 3166081,
@@ -12660,7 +14079,7 @@
       "code": 3166081,
       "message": "Concept not available for [99999999, JP, ja]",
       "reason": "data_not_found",
-      "referenceId": "7b63b04c-c586-4292-a419-edae02c5e41b",
+      "referenceId": "0ca0aa2b-1f76-45d9-8fb4-76720271c699",
       "source": "api"
      },
      "errorCode": 3166081,
@@ -12670,7 +14089,7 @@
        "code": 3166081,
        "message": "Concept not available for [99999999, JP, ja]",
        "reason": "data_not_found",
-       "referenceId": "7b63b04c-c586-4292-a419-edae02c5e41b",
+       "referenceId": "0ca0aa2b-1f76-45d9-8fb4-76720271c699",
        "source": "api"
       },
       "errorCode": 3166081,
