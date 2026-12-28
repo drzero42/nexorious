@@ -17,6 +17,8 @@ export interface PriceTracking {
   enabled: boolean;
   /** The storefronts whose prices can be tracked. */
   storefronts: string[];
+  /** The user tracks a game. */
+  tracksAny: boolean;
   defaults: PriceDefaults;
 }
 
@@ -46,11 +48,20 @@ export interface PriceListing {
   maxPriceIgnored: boolean;
 }
 
+/** What looking for a game came to. */
+type PriceOutcome = 'found' | 'not_found' | 'unanswered';
+
+/** Whether a storefront has the game. */
+export interface StorefrontOutcome {
+  storefront: string;
+  outcome: PriceOutcome;
+}
+
 export interface PriceSeller {
   seller: string;
   storefront: string;
   /** What looking for the game there came to; '' when it was not asked. */
-  outcome: '' | 'found' | 'not_found' | 'unanswered';
+  outcome: '' | PriceOutcome;
   listings: PriceListing[];
 }
 
@@ -59,6 +70,10 @@ export interface GamePriceTracking {
   platforms: string[];
   /** The user chose them for this game; otherwise they are the default. */
   platformsChosen: boolean;
+  /** The storefronts the user would buy the game from. */
+  storefronts: string[];
+  /** The user chose them for this game; otherwise they are the default. */
+  storefrontsChosen: boolean;
   tracked: boolean;
   minDiscount: number;
   sellers: PriceSeller[];

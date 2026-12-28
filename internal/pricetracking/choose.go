@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/uptrace/bun"
 
@@ -116,6 +117,7 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 // AddListings adds products of a Seller to the user's tracked game, with
 // their prices. A product that is Gone, unknown to the Seller or for none of
 // the wanted Platforms is left out, and one that is already listed stays as it is.
+// Adding from another Storefront than those the game is wanted from chooses it too.
 func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName string, productIDs []string) (Tracking, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
@@ -136,6 +138,10 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		return Tracking{}, err
 	}
 	err = m.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		// Locked in the order want does.
+		if _, err := wishlisted(ctx, tx, userID, userGameID, true); err != nil {
+			return err
+		}
 		target, err := loadTarget(ctx, tx, userID, userGameID, true)
 		if err != nil {
 			return err
@@ -165,7 +171,14 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		).Exec(ctx); err != nil {
 			return fmt.Errorf("record found seller: %w", err)
 		}
-		return nil
+		if slices.Contains(target.Storefronts, s.facts.Storefront) {
+			return nil
+		}
+		target.Storefronts = append(target.Storefronts, s.facts.Storefront)
+		if err := target.save(ctx, tx, userGameID); err != nil {
+			return err
+		}
+		return storefrontsWanted.store(ctx, tx, userGameID, target.Storefronts)
 	})
 	if err != nil {
 		return Tracking{}, err

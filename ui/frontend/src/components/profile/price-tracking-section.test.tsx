@@ -11,6 +11,7 @@ import { PriceTrackingSection } from './price-tracking-section';
 const overview = (enabled: boolean, confirmed = true) => ({
   enabled,
   storefronts: ['steam', 'gog'],
+  tracks_any: true,
   defaults: {
     storefronts: ['steam', 'gog'],
     platforms: ['pc-windows'],
@@ -120,7 +121,8 @@ describe('the server-wide switch', () => {
         <NotificationsSection />
       </>,
     );
-    expect(await screen.findByRole('button', { name: 'Check now' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Check prices' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Wishlist' })).toBeInTheDocument();
 
     const control = screen.getByRole('switch', { name: 'Track prices on this server' });
@@ -128,7 +130,7 @@ describe('the server-wide switch', () => {
     await user.click(control);
 
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('combobox', { name: 'Check prices' })).not.toBeInTheDocument(),
     );
     expect(control).not.toBeChecked();
     expect(screen.queryByRole('heading', { name: 'Wishlist' })).not.toBeInTheDocument();

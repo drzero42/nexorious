@@ -47,6 +47,17 @@ func SellersToCheck(ctx context.Context, db bun.IDB, userID string) ([]string, e
 	return out, nil
 }
 
+// TracksAny reports whether the user tracks a game.
+func TracksAny(ctx context.Context, db bun.IDB, userID string) (bool, error) {
+	var tracks bool
+	if err := db.NewRaw(
+		`SELECT EXISTS (SELECT 1 FROM price_targets t JOIN user_games ug ON ug.id = t.user_game_id WHERE ug.user_id = ?)`, userID,
+	).Scan(ctx, &tracks); err != nil {
+		return false, fmt.Errorf("look for tracked games: %w", err)
+	}
+	return tracks, nil
+}
+
 // RecordAnswer records whether a Seller answered the user's Price check, and
 // reports whether that is news: it stopped answering, or answers again.
 func RecordAnswer(ctx context.Context, tx bun.Tx, userID, sellerName string, answered bool) (news bool, err error) {

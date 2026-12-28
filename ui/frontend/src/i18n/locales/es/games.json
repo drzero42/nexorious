@@ -405,7 +405,11 @@
   "priceTracking": {
     "title": "Seguimiento de precios",
     "wantedOn": "Lo quiero en",
-    "changePlatforms": "Cambiar",
+    "buyFrom": "Comprar en",
+    "change": "Cambiar",
+    "changePlatforms": "Cambiar las plataformas",
+    "changeStorefronts": "Cambiar las tiendas",
+    "useDefault": "Usar mis valores predeterminados",
     "track": "Seguir precios",
     "tracking": "Buscando en las tiendas…",
     "trackHint": "Recibe un aviso cuando este juego esté de oferta en una tienda en la que compras.",
@@ -413,7 +417,9 @@
     "failed": "No se pudo guardar el cambio.",
     "nothingSold": "Ninguna de tus tiendas vende para las plataformas en las que quieres este juego.",
     "notFound": "No se encontró en {{storefront}}",
-    "unanswered": "No se pudo buscar este juego en {{storefront}}. Usa «Buscar un producto» para volver a intentarlo.",
+    "unanswered": "No se pudo buscar este juego en {{storefront}}.",
+    "search": "Buscar",
+    "searchOn": "Buscar en {{storefront}}",
     "chooseProduct": "Elegir un producto",
     "findProduct": "Buscar un producto",
     "findProductOn": "Buscar un producto en {{storefront}}",
@@ -457,9 +463,17 @@
     "platforms": {
       "title": "Plataformas en las que quiero este juego",
       "description": "Solo se siguen los productos para una de estas plataformas. Si cambias las de un juego que ya sigues, se vuelve a buscar en las tiendas.",
-      "useDefault": "Usar mis valores predeterminados",
       "none": "Elige al menos una plataforma.",
       "saving": "Buscando en las tiendas…"
+    },
+    "storefronts": {
+      "title": "Tiendas en las que comprar este juego",
+      "description": "Solo se pueden elegir las tiendas que tienen el juego.",
+      "looking": "Buscando el juego en las tiendas…",
+      "failed": "No se pudo buscar el juego.",
+      "noAnswer": "{{storefront}} no respondió",
+      "retry": "Reintentar",
+      "lost": "Dejarás de seguir los productos de {{storefronts}} y se quitarán sus precios máximos."
     },
     "chooser": {
       "title": "Buscar un producto en {{storefront}}",

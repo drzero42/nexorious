@@ -29,6 +29,8 @@ const gog = { seller: 'gog', storefront: 'gog', outcome: 'not_found', listings: 
 const untracked = {
   platforms: ['pc-windows'],
   platforms_chosen: false,
+  storefronts: ['steam', 'gog'],
+  storefronts_chosen: false,
   tracked: false,
   min_discount: 0,
   sellers: [],
@@ -38,6 +40,7 @@ const tracked = { ...untracked, tracked: true, min_discount: 50, sellers: [steam
 const overview = (confirmed: boolean, enabled = true) => ({
   enabled,
   storefronts: ['steam', 'gog'],
+  tracks_any: true,
   defaults: {
     storefronts: ['steam', 'gog'],
     platforms: ['pc-windows'],
@@ -73,6 +76,8 @@ function serve(game: object, { confirmed = true, enabled = true, after = game } 
     http.delete(GAME, change),
     http.put(`${GAME}/platforms`, change),
     http.delete(`${GAME}/platforms`, change),
+    http.put(`${GAME}/storefronts`, change),
+    http.delete(`${GAME}/storefronts`, change),
     http.post(`${GAME}/sellers/:seller/listings`, change),
     http.patch(`${GAME}/listings/:id`, change),
     http.delete(`${GAME}/listings/:id`, change),
@@ -181,6 +186,7 @@ describe('PriceTrackingPanel', () => {
         },
         { ...gog, outcome: '' },
       ],
+      storefronts: ['steam'],
     });
     show();
     const shown = within(await screen.findByRole('region', { name: 'Steam' }));
@@ -267,7 +273,7 @@ describe('PriceTrackingPanel', () => {
     const user = userEvent.setup();
     serve({ ...untracked, platforms_chosen: true });
     show();
-    await user.click(await button('Change'));
+    await user.click(await button('Change the platforms'));
     await user.click(await screen.findByRole('checkbox', { name: 'PC (Windows)' }));
     expect(await button('Save')).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: 'Nintendo Switch' }));
@@ -277,9 +283,112 @@ describe('PriceTrackingPanel', () => {
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await user.click(await button('Change'));
+    await user.click(await button('Change the platforms'));
     await user.click(await button('Use my default'));
     await waitFor(() => expect(sent).toContain(`DELETE ${GAME}/platforms`));
+  });
+
+  /** Answers which storefronts have the game. */
+  const serveOutcomes = (outcomes: Record<string, string>) =>
+    server.use(
+      http.get(`${GAME}/storefronts`, () =>
+        HttpResponse.json({
+          storefronts: Object.entries(outcomes).map(([storefront, outcome]) => ({
+            storefront,
+            outcome,
+          })),
+        }),
+      ),
+    );
+
+  it('chooses a storefront outside the default that has the game', async () => {
+    const user = userEvent.setup();
+    serve({ ...untracked, storefronts: ['steam'] });
+    serveOutcomes({ steam: 'found', gog: 'found' });
+    show();
+    expect(await screen.findByText('Steam')).toBeInTheDocument();
+    await user.click(await button('Change the storefronts'));
+    const steamBox = await screen.findByRole('checkbox', { name: 'Steam' });
+    expect(steamBox).toBeChecked();
+    await user.click(steamBox);
+    expect(await button('Save')).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'GOG' }));
+    await user.click(await button('Save'));
+    await waitFor(() => expect(sent).toEqual([`PUT ${GAME}/storefronts {"storefronts":["gog"]}`]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('cannot choose a storefront without the game, and saves nothing unchanged', async () => {
+    const user = userEvent.setup();
+    serve(tracked);
+    serveOutcomes({ steam: 'found', gog: 'not_found' });
+    show();
+    await user.click(await button('Change the storefronts'));
+    const dialog = within(await screen.findByRole('dialog'));
+    const gogBox = await dialog.findByRole('checkbox', { name: /GOG/ });
+    expect(gogBox).toBeDisabled();
+    expect(gogBox).not.toBeChecked();
+    expect(dialog.getByText('Not found on GOG')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toEqual([]);
+  });
+
+  it('says what is lost before a storefront with followed products is dropped', async () => {
+    const user = userEvent.setup();
+    const gogToo = { ...gog, outcome: 'found', listings: [{ ...listing, id: 'l2' }] };
+    serve({ ...tracked, storefronts_chosen: true, sellers: [steam, gogToo] });
+    server.use(
+      http.get('/api/price-tracking', () =>
+        HttpResponse.json({
+          ...overview(true),
+          defaults: { ...overview(true).defaults, storefronts: ['steam'] },
+        }),
+      ),
+    );
+    serveOutcomes({ steam: 'found', gog: 'found' });
+    show();
+    await user.click(await button('Change the storefronts'));
+    const dialog = within(await screen.findByRole('dialog'));
+    const loss = /^You stop following the products on GOG/;
+    await dialog.findByRole('checkbox', { name: 'GOG' });
+    expect(dialog.queryByText(loss)).not.toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Use my default' }));
+    expect(dialog.getByText(loss)).toBeInTheDocument();
+    expect(dialog.getByRole('checkbox', { name: 'GOG' })).not.toBeChecked();
+    expect(sent).toEqual([]);
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toEqual([`DELETE ${GAME}/storefronts`]));
+  });
+
+  it('keeps a storefront that did not answer, and asks it again', async () => {
+    const user = userEvent.setup();
+    serve({ ...tracked, sellers: [steam, { ...gog, outcome: 'unanswered' }] });
+    serveOutcomes({ steam: 'found', gog: 'unanswered' });
+    show();
+    await user.click(await button('Change the storefronts'));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText('GOG did not answer')).toBeInTheDocument();
+    await user.click(dialog.getByRole('checkbox', { name: 'Steam' }));
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    serveOutcomes({ steam: 'found', gog: 'found' });
+    await user.click(dialog.getByRole('button', { name: 'Try again' }));
+    expect(await dialog.findByRole('checkbox', { name: 'GOG' })).toBeChecked();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toEqual([`PUT ${GAME}/storefronts {"storefronts":["gog"]}`]));
+  });
+
+  it('offers a search where the game was not found', async () => {
+    const user = userEvent.setup();
+    serve(tracked);
+    server.use(http.get(`${GAME}/sellers/gog/products`, () => HttpResponse.json({ products: [] })));
+    show();
+    expect(await screen.findByText('Not found on GOG')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'GOG' })).not.toBeInTheDocument();
+    await user.click(await button('Search on GOG'));
+    expect(
+      await screen.findByRole('dialog', { name: 'Find a product on GOG' }),
+    ).toBeInTheDocument();
   });
 
   it('stops tracking only after a confirmation', async () => {

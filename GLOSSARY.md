@@ -174,6 +174,10 @@ _Avoid_: price alert, threshold
 The Platforms a user wants a Game on the Wishlist on: those chosen for that Game or, until then, the user's default ones, which a tracked Game keeps when the default changes. Only products for one of them become Listings.
 _Avoid_: preferred platforms, target platforms
 
+**Wanted Storefronts**:
+The Storefronts a user would buy a Game on the Wishlist from: those chosen for that Game or, until then, the user's default ones, which a tracked Game keeps when the default changes. Only products there become Listings.
+_Avoid_: preferred stores, tracked stores
+
 **Price check**:
 A Job that looks up the current price of every Listing of one user.
 _Avoid_: price sync, price refresh

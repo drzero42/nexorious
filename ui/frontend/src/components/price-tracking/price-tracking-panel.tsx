@@ -34,6 +34,7 @@ import { CheckPricesButton } from './check-prices-button';
 import { ListingRow } from './listing-row';
 import { ProductChooser } from './product-chooser';
 import { SetupDialog } from './setup-dialog';
+import { StorefrontsDialog } from './storefronts-dialog';
 import { WantedPlatformsDialog } from './wanted-platforms-dialog';
 
 interface PriceTrackingPanelProps {
@@ -58,8 +59,9 @@ function Panel({
   const { data: game, isError } = useGamePriceTracking(userGameId);
   const { data: settings } = useSettings();
   const { data: platforms = [] } = useAllPlatforms();
+  const { data: storefronts = [] } = useAllStorefronts();
   const change = useChangePriceTracking(userGameId);
-  const [dialog, setDialog] = useState<'setup' | 'platforms' | 'stop' | null>(null);
+  const [dialog, setDialog] = useState<'setup' | 'platforms' | 'storefronts' | 'stop' | null>(null);
   // Shows what a check on schedule or after a change of deal region found.
   useJobEndedWatch(JobType.PRICE_CHECK);
 
@@ -81,21 +83,28 @@ function Panel({
     (name) => platforms.find((p) => p.name === name)?.display_name ?? name,
   );
 
+  // In the order they are offered in.
+  const from = tracking.storefronts
+    .filter((slug) => game.storefronts.includes(slug))
+    .map((slug) => storefronts.find((s) => s.name === slug)?.display_name ?? slug);
+
   return (
     <section aria-label={t('priceTracking.title')} className="space-y-4">
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-sm text-muted-foreground">{t('priceTracking.wantedOn')}</span>
-        <span className="text-sm font-medium">{wanted.join(', ')}</span>
-        <Button
-          variant="link"
-          size="sm"
-          className="h-auto min-h-6 p-0"
-          aria-haspopup="dialog"
+      <div className="space-y-1">
+        <Wanted
+          label={t('priceTracking.wantedOn')}
+          values={wanted}
+          changeLabel={t('priceTracking.changePlatforms')}
           disabled={change.isPending || !settings}
-          onClick={() => setDialog('platforms')}
-        >
-          {t('priceTracking.changePlatforms')}
-        </Button>
+          onChange={() => setDialog('platforms')}
+        />
+        <Wanted
+          label={t('priceTracking.buyFrom')}
+          values={from}
+          changeLabel={t('priceTracking.changeStorefronts')}
+          disabled={change.isPending || !settings}
+          onChange={() => setDialog('storefronts')}
+        />
       </div>
 
       {game.tracked ? (
@@ -167,6 +176,14 @@ function Panel({
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog === 'storefronts' && (
+        <StorefrontsDialog
+          userGameId={userGameId}
+          game={game}
+          defaults={tracking.defaults.storefronts}
+          onClose={() => setDialog(null)}
+        />
+      )}
       <AlertDialog open={dialog === 'stop'} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -184,6 +201,37 @@ function Panel({
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+interface WantedProps {
+  label: string;
+  values: string[];
+  /** Names the button that changes them. */
+  changeLabel: string;
+  disabled: boolean;
+  onChange: () => void;
+}
+
+/** What the game is wanted on or from, with a button to change it. */
+function Wanted({ label, values, changeLabel, disabled, onChange }: WantedProps) {
+  const { t } = useTranslation('games');
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium">{values.join(', ')}</span>
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto min-h-6 p-0"
+        aria-haspopup="dialog"
+        aria-label={changeLabel}
+        disabled={disabled}
+        onClick={onChange}
+      >
+        {t('priceTracking.change')}
+      </Button>
+    </div>
   );
 }
 
@@ -241,8 +289,10 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
   const { data: storefronts = [] } = useAllStorefronts();
   const [choosing, setChoosing] = useState<PriceSeller | null>(null);
   // One that wasn't asked sells nothing for the wanted platforms, or isn't one
-  // the user buys from.
+  // to buy this game from.
   const shown = game.sellers.filter((s) => s.outcome !== '' || s.listings.length > 0);
+  const has = shown.filter((s) => s.outcome === 'found' || s.listings.length > 0);
+  const without = shown.filter((s) => !has.includes(s));
   const storefrontOf = (s: PriceSeller) => storefronts.find((sf) => sf.name === s.storefront);
   const nameOf = (s: PriceSeller) => storefrontOf(s)?.display_name ?? s.storefront;
 
@@ -251,7 +301,7 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
   }
   return (
     <div className="space-y-4">
-      {shown.map((s) => {
+      {has.map((s) => {
         const storefront = storefrontOf(s);
         const name = nameOf(s);
         return (
@@ -279,7 +329,7 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
                   <ListingRow key={l.id} listing={l} onChange={onChange} disabled={disabled} />
                 ))}
               </ul>
-            ) : s.outcome === 'found' ? (
+            ) : (
               <Button
                 variant="link"
                 size="sm"
@@ -290,16 +340,34 @@ function Sellers({ userGameId, title, game, onChange, disabled }: SellersProps) 
               >
                 {t('priceTracking.chooseProduct')}
               </Button>
-            ) : (
-              <p className="py-2 text-sm text-muted-foreground">
-                {s.outcome === 'not_found'
-                  ? t('priceTracking.notFound', { storefront: name })
-                  : t('priceTracking.unanswered', { storefront: name })}
-              </p>
             )}
           </section>
         );
       })}
+      {without.length > 0 && (
+        <ul className="space-y-1 border-t pt-4">
+          {without.map((s) => (
+            <li key={s.seller} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span className="text-muted-foreground">
+                {s.outcome === 'not_found'
+                  ? t('priceTracking.notFound', { storefront: nameOf(s) })
+                  : t('priceTracking.unanswered', { storefront: nameOf(s) })}
+              </span>
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto min-h-6 p-0"
+                aria-haspopup="dialog"
+                aria-label={t('priceTracking.searchOn', { storefront: nameOf(s) })}
+                disabled={disabled}
+                onClick={() => setChoosing(s)}
+              >
+                {t('priceTracking.search')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {choosing && (
         <ProductChooser
           userGameId={userGameId}

@@ -7,6 +7,7 @@ import type {
   PriceProduct,
   PriceSeller,
   PriceTracking,
+  StorefrontOutcome,
 } from '@/types/price-tracking';
 
 interface DefaultsApi {
@@ -20,6 +21,7 @@ interface DefaultsApi {
 interface PriceTrackingApi {
   enabled: boolean;
   storefronts: string[];
+  tracks_any: boolean;
   defaults: DefaultsApi;
 }
 
@@ -40,6 +42,8 @@ interface ListingApi {
 interface GameApi {
   platforms: string[];
   platforms_chosen: boolean;
+  storefronts: string[];
+  storefronts_chosen: boolean;
   tracked: boolean;
   min_discount: number;
   sellers: (Omit<PriceSeller, 'listings'> & { listings: ListingApi[] })[];
@@ -47,7 +51,9 @@ interface GameApi {
 
 function toPriceTracking({ defaults: d, ...r }: PriceTrackingApi): PriceTracking {
   return {
-    ...r,
+    enabled: r.enabled,
+    storefronts: r.storefronts,
+    tracksAny: r.tracks_any,
     defaults: {
       storefronts: d.storefronts,
       platforms: d.platforms,
@@ -62,6 +68,8 @@ function toGame(r: GameApi): GamePriceTracking {
   return {
     platforms: r.platforms,
     platformsChosen: r.platforms_chosen,
+    storefronts: r.storefronts,
+    storefrontsChosen: r.storefronts_chosen,
     tracked: r.tracked,
     minDiscount: r.min_discount,
     sellers: r.sellers.map((s) => ({
@@ -116,6 +124,12 @@ export async function getGamePriceTracking(userGameId: string): Promise<GamePric
   return toGame(await api.get<GameApi>(ofGame(userGameId)));
 }
 
+/** Looks for the game at every storefront that sells for its platforms. */
+export async function findStorefronts(userGameId: string): Promise<StorefrontOutcome[]> {
+  const path = `${ofGame(userGameId)}/storefronts`;
+  return (await api.get<{ storefronts: StorefrontOutcome[] }>(path)).storefronts;
+}
+
 export async function getPriceProducts(
   userGameId: string,
   seller: string,
@@ -132,6 +146,8 @@ export type PriceTrackingChange =
   | { kind: 'minDiscount'; percent: number }
   /** null: the user's default platforms. */
   | { kind: 'platforms'; platforms: string[] | null }
+  /** null: the user's default storefronts. */
+  | { kind: 'storefronts'; storefronts: string[] | null }
   | { kind: 'addListings'; seller: string; productIds: string[] }
   | { kind: 'removeListing'; listingId: string }
   /** In hundredths of the currency of the Listing's price; null for none. */
@@ -155,6 +171,10 @@ export async function changePriceTracking(
         return change.platforms
           ? api.put<GameApi>(`${base}/platforms`, { platforms: change.platforms })
           : api.delete<GameApi>(`${base}/platforms`);
+      case 'storefronts':
+        return change.storefronts
+          ? api.put<GameApi>(`${base}/storefronts`, { storefronts: change.storefronts })
+          : api.delete<GameApi>(`${base}/storefronts`);
       case 'addListings':
         return api.post<GameApi>(`${base}/sellers/${change.seller}/listings`, {
           product_ids: change.productIds,

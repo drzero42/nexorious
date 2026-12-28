@@ -53,6 +53,9 @@ func (h *PriceTrackingHandler) RegisterRoutes(e *echo.Echo, adminGroup *echo.Gro
 	game.DELETE("", h.HandleStop)
 	game.PUT("/platforms", h.HandleSetPlatforms)
 	game.DELETE("/platforms", h.HandleDefaultPlatforms)
+	game.GET("/storefronts", h.HandleFindStorefronts)
+	game.PUT("/storefronts", h.HandleSetStorefronts)
+	game.DELETE("/storefronts", h.HandleDefaultStorefronts)
 	game.GET("/sellers/:seller/products", h.HandleListProducts)
 	game.POST("/sellers/:seller/listings", h.HandleAddListings)
 	game.PATCH("/listings/:listing_id", h.HandleSetMaxPrice)
@@ -114,23 +117,32 @@ type priceTrackingResponse struct {
 	// Enabled is the admin's switch.
 	Enabled bool `json:"enabled"`
 	// Storefronts are the slugs of the Storefronts whose prices can be tracked.
-	Storefronts []string          `json:"storefronts"`
-	Defaults    priceDefaultsJSON `json:"defaults"`
+	Storefronts []string `json:"storefronts"`
+	// TracksAny is whether the user tracks a game.
+	TracksAny bool              `json:"tracks_any"`
+	Defaults  priceDefaultsJSON `json:"defaults"`
 }
 
-// HandleGet handles GET /api/price-tracking: whether price tracking is on, and
-// the user's defaults.
+// HandleGet handles GET /api/price-tracking: whether price tracking is on,
+// whether the user tracks a game, and their defaults.
 func (h *PriceTrackingHandler) HandleGet(c *echo.Context) error {
 	ctx := c.Request().Context()
 	on, err := pricetracking.Enabled(ctx, h.db)
 	if err != nil {
 		return dbError(ctx, "price tracking: load switch", err)
 	}
-	d, err := h.prices.Defaults(ctx, auth.UserIDFromContext(c))
+	userID := auth.UserIDFromContext(c)
+	d, err := h.prices.Defaults(ctx, userID)
 	if err != nil {
 		return dbError(ctx, "price tracking: load defaults", err)
 	}
-	return c.JSON(http.StatusOK, priceTrackingResponse{Enabled: on, Storefronts: h.prices.Storefronts(), Defaults: priceDefaultsJSON(d)})
+	tracks, err := pricetracking.TracksAny(ctx, h.db, userID)
+	if err != nil {
+		return dbError(ctx, "price tracking: look for tracked games", err)
+	}
+	return c.JSON(http.StatusOK, priceTrackingResponse{
+		Enabled: on, Storefronts: h.prices.Storefronts(), TracksAny: tracks, Defaults: priceDefaultsJSON(d),
+	})
 }
 
 // HandleSaveDefaults handles PUT /api/price-tracking/defaults.
@@ -197,7 +209,11 @@ type gamePriceTrackingResponse struct {
 	// the user chose them for this game.
 	Platforms       []string `json:"platforms"`
 	PlatformsChosen bool     `json:"platforms_chosen"`
-	Tracked         bool     `json:"tracked"`
+	// Storefronts are the slugs of those the user would buy the game from, and
+	// StorefrontsChosen whether they chose them for this game.
+	Storefronts       []string `json:"storefronts"`
+	StorefrontsChosen bool     `json:"storefronts_chosen"`
+	Tracked           bool     `json:"tracked"`
 	// Zero and empty while the game is not tracked.
 	MinDiscount int               `json:"min_discount"`
 	Sellers     []priceSellerJSON `json:"sellers"`
@@ -218,7 +234,14 @@ func (h *PriceTrackingHandler) HandleGetGame(c *echo.Context) error {
 	if err != nil {
 		return priceTrackingError(c, "price tracking: load wanted platforms", err)
 	}
-	resp := gamePriceTrackingResponse{Platforms: wanted.Platforms, PlatformsChosen: wanted.Chosen, Sellers: []priceSellerJSON{}}
+	storefronts, storefrontsChosen, err := h.prices.WantedStorefronts(ctx, userID, userGameID)
+	if err != nil {
+		return priceTrackingError(c, "price tracking: load wanted storefronts", err)
+	}
+	resp := gamePriceTrackingResponse{
+		Platforms: wanted.Platforms, PlatformsChosen: wanted.Chosen,
+		Storefronts: storefronts, StorefrontsChosen: storefrontsChosen, Sellers: []priceSellerJSON{},
+	}
 	tr, err := h.prices.Get(ctx, userID, userGameID)
 	if errors.Is(err, pricetracking.ErrNotTracked) {
 		return c.JSON(http.StatusOK, resp)
@@ -294,6 +317,47 @@ func (h *PriceTrackingHandler) HandleSetPlatforms(c *echo.Context) error {
 // user's default Platforms.
 func (h *PriceTrackingHandler) HandleDefaultPlatforms(c *echo.Context) error {
 	return h.change(c, "price tracking: use default platforms", h.prices.WantDefaultPlatforms)
+}
+
+type storefrontOutcomeJSON struct {
+	Storefront string                `json:"storefront"`
+	Outcome    pricetracking.Outcome `json:"outcome"`
+}
+
+// HandleFindStorefronts handles GET
+// /api/user-games/:id/price-tracking/storefronts, which looks for the game at
+// every Storefront that sells for its Platforms, to choose from.
+func (h *PriceTrackingHandler) HandleFindStorefronts(c *echo.Context) error {
+	found, err := h.prices.FindStorefronts(c.Request().Context(), auth.UserIDFromContext(c), c.Param("id"))
+	if err != nil {
+		return priceTrackingError(c, "price tracking: find storefronts", err)
+	}
+	out := []storefrontOutcomeJSON{}
+	for _, f := range found {
+		out = append(out, storefrontOutcomeJSON(f))
+	}
+	return c.JSON(http.StatusOK, map[string]any{"storefronts": out})
+}
+
+// HandleSetStorefronts handles PUT
+// /api/user-games/:id/price-tracking/storefronts.
+func (h *PriceTrackingHandler) HandleSetStorefronts(c *echo.Context) error {
+	var req struct {
+		Storefronts []string `json:"storefronts"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return apierror.New(apierror.InvalidRequestBody)
+	}
+	return h.change(c, "price tracking: set wanted storefronts", func(ctx context.Context, userID, userGameID string) error {
+		return h.prices.SetWantedStorefronts(ctx, userID, userGameID, req.Storefronts)
+	})
+}
+
+// HandleDefaultStorefronts handles DELETE
+// /api/user-games/:id/price-tracking/storefronts: the game goes back to the
+// user's default Storefronts.
+func (h *PriceTrackingHandler) HandleDefaultStorefronts(c *echo.Context) error {
+	return h.change(c, "price tracking: use default storefronts", h.prices.WantDefaultStorefronts)
 }
 
 type priceProductJSON struct {

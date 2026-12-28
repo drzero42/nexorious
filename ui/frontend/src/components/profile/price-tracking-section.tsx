@@ -2,7 +2,6 @@ import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { errorText } from '@/api/error-text';
-import { CheckPricesButton } from '@/components/price-tracking/check-prices-button';
 import { DefaultFields } from '@/components/price-tracking/default-fields';
 import { SetupDialog } from '@/components/price-tracking/setup-dialog';
 import { Button } from '@/components/ui/button';
@@ -118,9 +117,6 @@ function Section({ tracking }: { tracking: PriceTracking }) {
             {t('priceTracking.save')}
           </Button>
         </form>
-        <div className="mt-6 border-t pt-6">
-          <CheckPricesButton />
-        </div>
       </CardContent>
     </Card>
   );

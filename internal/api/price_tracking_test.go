@@ -180,6 +180,20 @@ func TestPriceTracking_Game(t *testing.T) {
 	if game = p.ok(http.MethodDelete, gamePath+"/platforms", ""); game["platforms_chosen"] != false || len(steamListings(t, game)) != 1 {
 		t.Fatalf("back to the default = %v, want the steam listing again", game)
 	}
+	found := p.ok(http.MethodGet, gamePath+"/storefronts", "")["storefronts"].([]any)
+	if len(found) != 1 || found[0].(map[string]any)["storefront"] != "steam" || found[0].(map[string]any)["outcome"] != "found" {
+		t.Fatalf("storefronts with the game = %v, want steam", found)
+	}
+	if game = p.ok(http.MethodPut, gamePath+"/storefronts", `{"storefronts":["steam"]}`); game["storefronts_chosen"] != true ||
+		game["storefronts"].([]any)[0] != "steam" {
+		t.Fatalf("wanted from Steam = %v", game)
+	}
+	if game = p.ok(http.MethodDelete, gamePath+"/storefronts", ""); game["storefronts_chosen"] != false || len(steamListings(t, game)) != 1 {
+		t.Fatalf("back to the default storefronts = %v, want the listing kept", game)
+	}
+	if got := p.ok(http.MethodGet, "/api/price-tracking", ""); got["tracks_any"] != true {
+		t.Errorf("tracks_any = %v while tracking", got["tracks_any"])
+	}
 	if game = p.ok(http.MethodDelete, gamePath, ""); game["tracked"] != false {
 		t.Fatalf("after stopping = %v", game)
 	}
@@ -201,6 +215,8 @@ func TestPriceTracking_Refusals(t *testing.T) {
 		{"unknown seller", "owner", http.MethodGet, gamePath + "/sellers/nope/products", "", 404, "not_found"},
 		{"discount out of range", "owner", http.MethodPatch, gamePath, `{"min_discount":101}`, 422, nil},
 		{"no platforms", "owner", http.MethodPut, gamePath + "/platforms", `{"platforms":[]}`, 422, nil},
+		{"no storefronts", "owner", http.MethodPut, gamePath + "/storefronts", `{"storefronts":[]}`, 422, nil},
+		{"storefronts for another user's game", "other", http.MethodGet, gamePath + "/storefronts", "", 404, "not_found"},
 		{"unknown frequency", "owner", http.MethodPut, "/api/price-tracking/defaults",
 			`{"storefronts":["steam"],"platforms":["pc-windows"],"min_discount":50,"frequency":"yearly"}`, 422, nil},
 		{"not an admin", "owner", http.MethodPut, "/api/admin/price-tracking", `{"enabled":false}`, 403, "forbidden"},
@@ -224,7 +240,7 @@ func TestPriceTracking_Defaults(t *testing.T) {
 	p := newPriceAPI(t)
 	got := p.ok(http.MethodGet, "/api/price-tracking", "")
 	d := got["defaults"].(map[string]any)
-	if got["enabled"] != true || d["confirmed"] != false || d["min_discount"] != 50.0 || d["frequency"] != "daily" {
+	if got["enabled"] != true || got["tracks_any"] != false || d["confirmed"] != false || d["min_discount"] != 50.0 || d["frequency"] != "daily" {
 		t.Fatalf("for a new user = %v", got)
 	}
 	d = p.ok(http.MethodPut, "/api/price-tracking/defaults",

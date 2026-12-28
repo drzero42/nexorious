@@ -55,7 +55,7 @@ export function WantedPlatformsDialog({ userGameId, game, onClose }: WantedPlatf
               onClick={() => save(null)}
               disabled={change.isPending}
             >
-              {t('priceTracking.platforms.useDefault')}
+              {t('priceTracking.useDefault')}
             </Button>
           )}
           <Button variant="outline" onClick={onClose} disabled={change.isPending}>

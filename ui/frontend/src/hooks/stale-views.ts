@@ -26,10 +26,18 @@ import { priceTrackingKeys } from './use-price-tracking';
 
 // What a change to the Library makes stale: game lists, details, stats, active
 // games and filter options (all under gameKeys.all), pools (lists,
-// details, suggestions, memberships), tag lists, Library health and the
-// platforms, as one with a Copy on it is on and locked.
+// details, suggestions, memberships), tag lists, Library health, the
+// platforms, as one with a Copy on it is on and locked, and whether any game's
+// prices are tracked, which ends when it leaves the Wishlist.
 function libraryViews(): QueryKey[] {
-  return [gameKeys.all, poolKeys.all, tagKeys.lists(), smellKeys.all, platformKeys.all];
+  return [
+    gameKeys.all,
+    poolKeys.all,
+    tagKeys.lists(),
+    smellKeys.all,
+    platformKeys.all,
+    priceTrackingKeys.overview(),
+  ];
 }
 
 // The sync queries and the review badge.

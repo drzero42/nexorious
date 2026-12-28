@@ -387,7 +387,11 @@
   "priceTracking": {
     "title": "Price tracking",
     "wantedOn": "Wanted on",
-    "changePlatforms": "Change",
+    "buyFrom": "Buy from",
+    "change": "Change",
+    "changePlatforms": "Change the platforms",
+    "changeStorefronts": "Change the storefronts",
+    "useDefault": "Use my default",
     "track": "Track prices",
     "tracking": "Looking in the stores…",
     "trackHint": "Get notified when this game is on sale at a store you buy from.",
@@ -395,7 +399,9 @@
     "failed": "Could not save the change.",
     "nothingSold": "None of your storefronts sells for the platforms you want this game on.",
     "notFound": "Not found on {{storefront}}",
-    "unanswered": "Could not look for this game on {{storefront}}. Use “Find a product” to try again.",
+    "unanswered": "Could not look for this game on {{storefront}}.",
+    "search": "Search",
+    "searchOn": "Search on {{storefront}}",
     "chooseProduct": "Choose a product",
     "findProduct": "Find a product",
     "findProductOn": "Find a product on {{storefront}}",
@@ -439,9 +445,17 @@
     "platforms": {
       "title": "Platforms I want this game on",
       "description": "Only products for one of these platforms are followed. Changing them for a tracked game looks in the stores again.",
-      "useDefault": "Use my default",
       "none": "Choose at least one platform.",
       "saving": "Looking in the stores…"
+    },
+    "storefronts": {
+      "title": "Storefronts to buy this game from",
+      "description": "Only storefronts that have the game can be chosen.",
+      "looking": "Looking for the game in the stores…",
+      "failed": "Could not look for the game.",
+      "noAnswer": "{{storefront}} did not answer",
+      "retry": "Try again",
+      "lost": "You stop following the products on {{storefronts}}, and their maximum prices are removed."
     },
     "chooser": {
       "title": "Find a product on {{storefront}}",

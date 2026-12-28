@@ -340,18 +340,14 @@ func TestSetWantedPlatforms_Tracked(t *testing.T) {
 		f.want(t, user, ug, "nintendo-switch")
 		check(t, f, user, ug, "steam", "")
 	})
-	t.Run("only at the default storefronts", func(t *testing.T) {
+	t.Run("only at the game's storefronts", func(t *testing.T) {
 		f, user, ug := start(t)
-		d, err := f.Defaults(ctx, user)
-		if err != nil {
-			t.Fatalf("Defaults: %v", err)
-		}
-		d.Storefronts = []string{"steam"}
-		if err := f.SaveDefaults(ctx, user, d); err != nil {
-			t.Fatalf("SaveDefaults: %v", err)
-		}
+		f.fromDefault(t, user, "steam")
 		f.want(t, user, ug, "pc-windows", "nintendo-switch")
-		check(t, f, user, ug, "gog", OutcomeFound, "1")
+		check(t, f, user, ug, "gog", OutcomeFound, "1", "2")
+		f.from(t, user, ug, "steam")
+		f.want(t, user, ug, "nintendo-switch")
+		check(t, f, user, ug, "gog", "")
 	})
 	t.Run("the seller doesn't answer", func(t *testing.T) {
 		f, user, ug := start(t)

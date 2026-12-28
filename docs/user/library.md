@@ -130,7 +130,7 @@ A wishlisted game's page can [track its price](#tracking-prices) for you, and li
 
 Nexorious can follow the price of a wishlisted game on Steam and GOG and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
 
-Open the game and choose **Track prices**. The first time, a dialog asks for four things, which then apply to every game you track:
+Open the game and choose **Track prices**. The first time, a dialog asks for four things, which then apply to every game you track unless you choose otherwise for that game:
 
 - your **deal region**, the country whose prices you see
 - the **storefronts** you buy from
@@ -139,12 +139,13 @@ Open the game and choose **Track prices**. The first time, a dialog asks for fou
 
 You can change them later in your profile, under **Price tracking**, where you also choose how often prices are checked: every hour, daily, weekly or only by hand. New defaults apply to the games you track from then on.
 
-Nexorious then looks for the game on your storefronts. When it is sure of the product, it follows it at once. Otherwise the page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words.
+Nexorious then looks for the game on those storefronts. When it is sure of the product, it follows it at once. Otherwise the page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there.
 
 For each product the page shows the last price, the discount, when it was checked, and whether it is on target. A product is on target when it has at least the game's **minimum discount**, or costs no more than the **maximum price** you set for it. Either is enough.
 
 - **Wanted on** — the platforms you want this game on. They start as your default; **Change** chooses others for this game, tracked or not. Only products for one of them are followed. Steam and GOG games count for Windows, Mac and Linux alike. A game you want only on a console isn't followed on either.
-- **Check now** — checks all your tracked games and shows the result on the page, without a notification.
+- **Buy from** — the storefronts to follow this game on. They start as your default too, and **Change** chooses others for this game, tracked or not. Nexorious looks for the game first, and you can only choose a storefront that has it. If you leave one out, the products you followed there go, with their maximum prices.
+- **Check now** — checks all your tracked games, without a notification. It is on your Wishlist page too, once you track a game.
 - **Not sold in your region** and **Not yet released** — the product is still followed, and pre-order prices count.
 - **No longer sold** — the store has withdrawn the product. Remove it, or find another one.
 - **Stop tracking** — drops the followed products and their maximum prices.

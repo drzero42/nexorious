@@ -6,6 +6,7 @@ import type {
   PriceDefaults,
   PriceProduct,
   PriceTracking,
+  StorefrontOutcome,
 } from '@/types/price-tracking';
 
 export const priceTrackingKeys = {
@@ -14,11 +15,14 @@ export const priceTrackingKeys = {
   /** The tracked prices. Not the products to choose from, which a Seller is asked for. */
   games: () => [...priceTrackingKeys.all, 'game'] as const,
   game: (userGameId: string) => [...priceTrackingKeys.games(), userGameId] as const,
+  storefronts: (userGameId: string) =>
+    [...priceTrackingKeys.all, 'storefronts', userGameId] as const,
   products: (userGameId: string, seller: string, query: string) =>
     [...priceTrackingKeys.all, 'products', userGameId, seller, query] as const,
 };
 
-/** Whether price tracking is on for the server, and the user's defaults. */
+/** Whether price tracking is on for the server, whether the user tracks a game,
+ * and their defaults. */
 export function usePriceTracking() {
   return useQuery<PriceTracking, Error>({
     queryKey: priceTrackingKeys.overview(),
@@ -35,7 +39,7 @@ function useOverviewMutation<Input>(mutationFn: (input: Input) => Promise<PriceT
     onSuccess: (overview, _input, session) => {
       if (!isCurrentSession(session)) return;
       queryClient.setQueryData(priceTrackingKeys.overview(), overview);
-      // A game that isn't tracked is wanted on the default platforms.
+      // A game that isn't tracked follows the default platforms and storefronts.
       void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.games() });
     },
   });
@@ -70,10 +74,26 @@ export function useChangePriceTracking(userGameId: string) {
     // One change at a time, so the last answer has them all.
     scope: { id: `price-tracking-${userGameId}` },
     onMutate: currentSession,
-    onSuccess: (game, _change, session) => {
+    onSuccess: (game, change, session) => {
       if (!isCurrentSession(session)) return;
       queryClient.setQueryData(priceTrackingKeys.game(userGameId), game);
+      if (change.kind === 'track' || change.kind === 'stop') {
+        // It says whether any game is tracked.
+        void queryClient.invalidateQueries({ queryKey: priceTrackingKeys.overview() });
+      }
     },
+  });
+}
+
+/** The storefronts to choose from for a game, looked at live and so not retried
+ * either (usePriceProducts). */
+export function useFindStorefronts(userGameId: string) {
+  return useQuery<StorefrontOutcome[], Error>({
+    queryKey: priceTrackingKeys.storefronts(userGameId),
+    queryFn: () => priceApi.findStorefronts(userGameId),
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
   });
 }
 
