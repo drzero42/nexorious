@@ -128,7 +128,7 @@ A wishlisted game's page can [track its price](#tracking-prices) for you, and li
 
 ### Tracking prices
 
-Nexorious can follow the price of a wishlisted game on Steam and GOG and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
+Nexorious can follow the price of a wishlisted game on Steam, GOG and the Microsoft Store and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
 
 Open the game and choose **Track prices**. The first time, a dialog asks for four things, which then apply to every game you track unless you choose otherwise for that game:
 
@@ -143,7 +143,7 @@ Nexorious then looks for the game on those storefronts. When it is sure of the p
 
 For each product the page shows the last price, the discount, when it was checked, and whether it is on target. A product is on target when it has at least the game's **minimum discount**, or costs no more than the **maximum price** you set for it. Either is enough.
 
-- **Wanted on** — the platforms you want this game on. They start as your default; **Change** chooses others for this game, tracked or not. Only products for one of them are followed. Steam and GOG games count for Windows, Mac and Linux alike. A game you want only on a console isn't followed on either.
+- **Wanted on** — the platforms you want this game on. They start as your default; **Change** chooses others for this game, tracked or not. Only products for one of them are followed. Steam and GOG games count for Windows, Mac and Linux alike, and a game you want only on a console isn't followed on either. The Microsoft Store sells games for Windows, Xbox One and Xbox Series X/S, some of them as separate products, and its PC games count for Windows only.
 - **Buy from** — the storefronts to follow this game on. They start as your default too, and **Change** chooses others for this game, tracked or not. Nexorious looks for the game first, and you can only choose a storefront that has it. If you leave one out, the products you followed there go, with their maximum prices.
 - **Check now** — checks all your tracked games, without a notification. It is on your Wishlist page too, once you track a game.
 - **Not sold in your region** and **Not yet released** — the product is still followed, and pre-order prices count.

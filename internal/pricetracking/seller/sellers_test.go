@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,10 +24,14 @@ func TestPrices_AmountsAndCurrency(t *testing.T) {
 		{NewSteam(), "1145350", "jp", Price{Current: 204000, Regular: 340000, Currency: "JPY"}},
 		{NewGOG(), "1207658924", "dk", Price{Current: 900, Regular: 5950, Currency: "DKK"}},
 		{NewGOG(), "1207658924", "jp", Price{Current: 15000, Regular: 99900, Currency: "JPY"}},
+		// On Game Pass, whose offers of 0 come after the public one.
+		{NewMicrosoftStore(), "9N2S04LGXXH4", "dk", Price{Current: 7475, Regular: 29900, Currency: "DKK"}},
+		// Has a free trial.
+		{NewMicrosoftStore(), "9P0617LN3SF9", "dk", Price{Current: 28320, Regular: 35400, Currency: "DKK"}},
 	}
 	for _, tc := range cases {
 		name := tc.seller.Facts().Name
-		t.Run(name+"/"+tc.region, func(t *testing.T) {
+		t.Run(name+"/"+tc.id+"/"+tc.region, func(t *testing.T) {
 			c := NewClient(Rate{}, noLimit{}, replay(t, name))
 			p := pricesByID(t, tc.seller, c, []string{tc.id}, tc.region)[tc.id]
 			if p.Price == nil || *p.Price != tc.want {
@@ -80,10 +85,76 @@ func TestSteam_PageWithoutOffer(t *testing.T) {
 	}
 }
 
+func TestMicrosoftStore_Platforms(t *testing.T) {
+	const pc, one, series = "pc-windows", "xbox-one", "xbox-series"
+	s := NewMicrosoftStore()
+	c := NewClient(Rate{}, noLimit{}, replay(t, "microsoft-store"))
+	want := map[string][]string{
+		"9P0617LN3SF9": {pc},              // 7 Days to Die (Game Preview)
+		"9MT8PTGVHX2P": {one, series},     // Halo: The Master Chief Collection
+		"9N431PX143P8": {pc, series},      // Forza Horizon 6 Standard Edition
+		"9NR3W8070GLN": {pc, one, series}, // Pro Flight Simulator, for Xbox without a generation
+		"9N9LG3F28FBS": {pc, series},      // ONTOS, announced without an offer
+	}
+	got := pricesByID(t, s, c, slices.Sorted(maps.Keys(want)), "dk")
+	for id, platforms := range want {
+		if !slices.Equal(got[id].Platforms, platforms) {
+			t.Errorf("%s (%s): platforms = %v, want %v", id, got[id].Title, got[id].Platforms, platforms)
+		}
+	}
+	// Without an offer in Denmark, the product names every platform there.
+	const consoleOnly = "9NGN7D8GJN02"
+	if p := pricesByID(t, s, c, []string{consoleOnly}, "dk")[consoleOnly]; !slices.Equal(p.Platforms, []string{series}) {
+		t.Errorf("%s: platforms = %v, want those of the offer elsewhere", consoleOnly, p.Platforms)
+	}
+}
+
+// TestMicrosoftStore_NoOffer: a game that is out but sold only through its
+// editions has the release date of an announced one, 9998.
+func TestMicrosoftStore_NoOffer(t *testing.T) {
+	c := NewClient(Rate{}, noLimit{}, replay(t, "microsoft-store"))
+	want := map[string]enum.ListingState{
+		"9N9LG3F28FBS": enum.ListingNotReleased, // ONTOS
+		"9NR1R1XWLCNB": enum.ListingGone,        // Forza Horizon 6
+	}
+	got := pricesByID(t, NewMicrosoftStore(), c, slices.Sorted(maps.Keys(want)), "dk")
+	for id, state := range want {
+		if p := got[id]; p.State != state || p.Price != nil {
+			t.Errorf("%s = %+v, want %s without a price", id, p, state)
+		}
+	}
+}
+
+// TestMicrosoftStore_SearchFindsOnlyGames: the search also answers with
+// add-ons, and with demos, which would pass for the game at no cost.
+func TestMicrosoftStore_SearchFindsOnlyGames(t *testing.T) {
+	const found = `{"Products":[{"ProductId":"GAME00000001","ProductKind":"Game"},
+		{"ProductId":"DEMO00000001","ProductKind":"Game"},{"ProductId":"ADDON0000001","ProductKind":"Durable"}]}`
+	const offer = `"DisplaySkuAvailabilities":[{"Sku":{},"Availabilities":[{"Actions":["Purchase"]}]}]`
+	const products = `{"Products":[{"ProductId":"GAME00000001",` + offer + `},
+		{"ProductId":"DEMO00000001","Properties":{"IsDemo":true},` + offer + `}]}`
+	rt := roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Query().Has("query") {
+			return answer(http.StatusOK, found)(r)
+		}
+		if ids := r.URL.Query().Get("bigIds"); strings.Contains(ids, "ADDON") {
+			t.Errorf("asked for the price of an add-on: %s", ids)
+		}
+		return answer(http.StatusOK, products)(r)
+	})
+	got, err := NewMicrosoftStore().Search(context.Background(), NewClient(Rate{}, noLimit{}, rt), "Game", "dk")
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != "GAME00000001" {
+		t.Errorf("found %+v, want only the game", got)
+	}
+}
+
 func TestPrices_UnreadableIDIsGone(t *testing.T) {
 	for _, s := range All() {
 		c := NewClient(Rate{}, noLimit{}, answer(http.StatusInternalServerError, ""))
-		for _, id := range []string{"", "witcher", "../admin", "sub/x"} {
+		for _, id := range []string{"", "witcher", "../admin", "sub/x", "xbox36066acd000-1111"} {
 			p := pricesByID(t, s, c, []string{id}, "dk")[id]
 			if p.State != enum.ListingGone {
 				t.Errorf("%s: %q = %+v, want gone without asking", s.Facts().Name, id, p)

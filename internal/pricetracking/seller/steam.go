@@ -248,11 +248,7 @@ func (s *Steam) buyableElsewhere(ctx context.Context, c *Client, ids []steamItem
 	if len(ask) == 0 {
 		return nil, nil
 	}
-	other := "us"
-	if region == other {
-		other = "de"
-	}
-	found, err := s.items(ctx, c, ask, other)
+	found, err := s.items(ctx, c, ask, otherRegion(region))
 	if err != nil {
 		return nil, err
 	}

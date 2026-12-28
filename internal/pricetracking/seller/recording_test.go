@@ -106,6 +106,16 @@ var bulky = []string{
 	"categories", "content_descriptorids", "included_appids", "active_discounts", "editions", "genres",
 	"developers", "publishers", "publisher", "pegiRating", "esrbRating", "image", "tiny_image", "additionalRequirements",
 	"coverHorizontal", "coverVertical", "operatingSystems", "filters", "ratings", "userPreferredLanguage", "technologies",
+	// The Microsoft Store.
+	"Images", "Videos", "SearchTitles", "ProductDescription", "ShortDescription", "SkuDescription", "Attributes",
+	"Packages", "RelatedProducts", "LicensingData", "ContentRatings", "Remediations", "AlternateIds", "Markets",
+	"HistoricalBestAvailabilities", "FulfillmentData", "Aggregations", "BundledSkus", "EligibilityProperties",
+	"PackageFeatures", "HardwareProperties", "Franchises", "ValidationData", "MerchandisingTags",
+	"CMSVideos", "LegalText", "PreviewImage", "LastModifiedDate", "MaxVersion", "MinVersion", "WholesaleCurrencyCode",
+	"WholesalePrice", "AvailabilityASchema", "AvailabilityBSchema", "AvailabilityId", "StartDate", "EndDate", "IsPIRequired",
+	"PIFilter", "SupportedLanguages", "AdditionalLicenseTerms", "Tou", "TaxType", "GrantedEntitlementKeys", "ResourceSetIds",
+	"DisplayRank", "ReleaseNotes", "Features", "Copyright", "InstallationTerms", "FirstAvailableDate", "PrivacyPolicyUri",
+	"LastUpdateDate", "FulfillmentPluginId",
 }
 
 // trim removes the bulky parts of a recorded answer. An answer that is not
