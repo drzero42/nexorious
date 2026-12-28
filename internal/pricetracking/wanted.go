@@ -152,7 +152,8 @@ func (m *Module) want(ctx context.Context, userID, userGameID string, c choice, 
 
 // findAdded looks for a tracked game's products where after asks for more than
 // before: at the Sellers of an added Storefront, and on added Platforms at those
-// that have no Listing for them. A Seller that loses a Listing, as it is for no
+// that have no Listing for them. A Seller where the game was not found so far is
+// asked again. A Seller that loses a Listing, as it is for no
 // Platform still wanted, is asked for the others it has no Listing for too. The
 // find of a Seller that isn't asked is empty.
 func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID string, before, after target, region string) ([]find, error) {
@@ -164,6 +165,10 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 		`SELECT seller, platforms FROM price_listings WHERE user_game_id = ?`, userGameID,
 	).Scan(ctx, &listed); err != nil {
 		return nil, fmt.Errorf("load the platforms of listings: %w", err)
+	}
+	stored, outcomes, err := storedSellers(ctx, m.db, userGameID)
+	if err != nil {
+		return nil, err
 	}
 	lookFor := make([][]string, len(m.sellers))
 	keeps := make([]bool, len(m.sellers)) // a Listing
@@ -180,7 +185,7 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 			}
 		}
 		for _, p := range after.Platforms {
-			covered := !loses && before.asks(s) && slices.Contains(before.Platforms, p)
+			covered := !loses && outcomes[s.facts.Name] == OutcomeFound && slices.Contains(before.Platforms, p)
 			for _, l := range listed {
 				covered = covered || (l.Seller == s.facts.Name && slices.Contains(l.Platforms, p))
 			}
@@ -190,10 +195,6 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 		}
 	}
 
-	stored, err := storedProducts(ctx, m.db, userGameID)
-	if err != nil {
-		return nil, err
-	}
 	finds, err := m.findAll(ctx, game, lookFor, stored, region)
 	if err != nil {
 		return nil, err
@@ -206,23 +207,24 @@ func (m *Module) findAdded(ctx context.Context, game wishlistedGame, userGameID 
 	return finds, nil
 }
 
-// storedProducts returns the products IGDB named for a tracked game when it was
-// last asked, by Seller.
-func storedProducts(ctx context.Context, db bun.IDB, userGameID string) (map[string][]string, error) {
+// storedSellers returns the products IGDB named for a tracked game when it was
+// last asked, and what looking for them came to, by Seller.
+func storedSellers(ctx context.Context, db bun.IDB, userGameID string) (products map[string][]string, outcomes map[string]Outcome, err error) {
 	var stored []struct {
 		Seller   string   `bun:"seller"`
 		Products []string `bun:"igdb_product_ids,array"`
+		Outcome  Outcome  `bun:"outcome"`
 	}
 	if err := db.NewRaw(
-		`SELECT seller, igdb_product_ids FROM price_target_sellers WHERE user_game_id = ?`, userGameID,
+		`SELECT seller, igdb_product_ids, COALESCE(outcome, '') AS outcome FROM price_target_sellers WHERE user_game_id = ?`, userGameID,
 	).Scan(ctx, &stored); err != nil {
-		return nil, fmt.Errorf("load the products of a tracked game: %w", err)
+		return nil, nil, fmt.Errorf("load the sellers of a tracked game: %w", err)
 	}
-	products := map[string][]string{}
+	products, outcomes = map[string][]string{}, map[string]Outcome{}
 	for _, s := range stored {
-		products[s.Seller] = s.Products
+		products[s.Seller], outcomes[s.Seller] = s.Products, s.Outcome
 	}
-	return products, nil
+	return products, outcomes, nil
 }
 
 // load returns what the user chose for a game, nil when they chose nothing.

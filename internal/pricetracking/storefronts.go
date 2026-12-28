@@ -2,7 +2,6 @@ package pricetracking
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 )
@@ -57,11 +56,8 @@ func (m *Module) FindStorefronts(ctx context.Context, userID, userGameID string)
 	if err != nil {
 		return nil, err
 	}
-	tracking, err := m.Get(ctx, userID, userGameID)
-	if err != nil && !errors.Is(err, ErrNotTracked) {
-		return nil, err
-	}
-	stored, err := storedProducts(ctx, m.db, userGameID)
+	// Both empty while the game is not tracked.
+	stored, known, err := storedSellers(ctx, m.db, userGameID)
 	if err != nil {
 		return nil, err
 	}
@@ -71,8 +67,8 @@ func (m *Module) FindStorefronts(ctx context.Context, userID, userGameID string)
 	}
 	outcomes := make([]Outcome, len(m.sellers))
 	lookFor := make([][]string, len(m.sellers))
-	for i := range m.sellers {
-		if tracking.Sellers != nil && tracking.Sellers[i].Outcome == OutcomeFound {
+	for i, s := range m.sellers {
+		if known[s.facts.Name] == OutcomeFound {
 			outcomes[i] = OutcomeFound
 		} else {
 			lookFor[i] = wanted.Platforms

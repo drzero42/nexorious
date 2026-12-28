@@ -378,6 +378,20 @@ describe('PriceTrackingPanel', () => {
     await waitFor(() => expect(sent).toEqual([`PUT ${GAME}/storefronts {"storefronts":["gog"]}`]));
   });
 
+  it('follows the game where it is found by now, with nothing else changed', async () => {
+    const user = userEvent.setup();
+    serve(tracked);
+    serveOutcomes({ steam: 'found', gog: 'found' });
+    show();
+    await user.click(await button('Change the storefronts'));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByRole('checkbox', { name: 'GOG' })).toBeChecked();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sent).toEqual([`PUT ${GAME}/storefronts {"storefronts":["steam","gog"]}`]),
+    );
+  });
+
   it('offers a search where the game was not found', async () => {
     const user = userEvent.setup();
     serve(tracked);

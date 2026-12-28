@@ -117,7 +117,8 @@ func (m *Module) Choices(ctx context.Context, userID, userGameID, sellerName, qu
 // AddListings adds products of a Seller to the user's tracked game, with
 // their prices. A product that is Gone, unknown to the Seller or for none of
 // the wanted Platforms is left out, and one that is already listed stays as it is.
-// Adding from another Storefront than those the game is wanted from chooses it too.
+// Adding where the game was not found, or from a Storefront it isn't wanted from,
+// chooses the Storefront for the game too.
 func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName string, productIDs []string) (Tracking, error) {
 	s, err := m.sellerNamed(sellerName)
 	if err != nil {
@@ -164,6 +165,10 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		if !added {
 			return nil
 		}
+		_, outcomes, err := storedSellers(ctx, tx, userGameID)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.NewRaw(
 			`INSERT INTO price_target_sellers (user_game_id, seller, igdb_product_ids, outcome) VALUES (?, ?, '{}', ?)
 			 ON CONFLICT (user_game_id, seller) DO UPDATE SET outcome = EXCLUDED.outcome`,
@@ -171,12 +176,14 @@ func (m *Module) AddListings(ctx context.Context, userID, userGameID, sellerName
 		).Exec(ctx); err != nil {
 			return fmt.Errorf("record found seller: %w", err)
 		}
-		if slices.Contains(target.Storefronts, s.facts.Storefront) {
+		if outcomes[sellerName] == OutcomeFound {
 			return nil
 		}
-		target.Storefronts = append(target.Storefronts, s.facts.Storefront)
-		if err := target.save(ctx, tx, userGameID); err != nil {
-			return err
+		if !slices.Contains(target.Storefronts, s.facts.Storefront) {
+			target.Storefronts = append(target.Storefronts, s.facts.Storefront)
+			if err := target.save(ctx, tx, userGameID); err != nil {
+				return err
+			}
 		}
 		return storefrontsWanted.store(ctx, tx, userGameID, target.Storefronts)
 	})

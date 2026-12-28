@@ -170,6 +170,44 @@ func TestAddListings_ChoosesTheStorefront(t *testing.T) {
 	f.checkAt(t, "from another", user, ug, "gog", OutcomeFound, "2")
 }
 
+// TestSetWantedStorefronts_FoundByNow: a Storefront of the game's where it was
+// not found when tracking started is asked again.
+func TestSetWantedStorefronts_FoundByNow(t *testing.T) {
+	for name, unavailable := range map[string]func(f *fixture){
+		"did not answer": func(f *fixture) { f.gog.down = true },
+		"not there":      func(f *fixture) { f.gog.shelf = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := soldAtBoth(t)
+			shelf := f.gog.shelf
+			user := seedUser(t)
+			unavailable(f)
+			ug := tracked(t, f, user, 1, "Hades II")
+			f.gog.down, f.gog.shelf = false, shelf
+			f.later(2 * quoteTTL)
+			f.from(t, user, ug, "gog")
+			f.checkAt(t, "steam dropped", user, ug, "steam", "")
+			f.checkAt(t, "steam dropped", user, ug, "gog", OutcomeFound, "2")
+		})
+	}
+}
+
+// TestAddListings_WhereNotFound: following a product at a default Storefront
+// where the game was not found chooses that Storefront for the game.
+func TestAddListings_WhereNotFound(t *testing.T) {
+	f := soldAtBoth(t)
+	user := seedUser(t)
+	f.igdb.ids = map[int][]string{sourceSteam: {"1"}}
+	f.gog.shelf = []seller.Product{priced("2", "Hades 2", 10, 20)}
+	ug := tracked(t, f, user, 1, "Hades II")
+	f.checkAt(t, "at first", user, ug, "gog", OutcomeNotFound)
+	if _, err := f.AddListings(ctx, user, ug, "gog", []string{"2"}); err != nil {
+		t.Fatalf("AddListings: %v", err)
+	}
+	f.checkFrom(t, "followed", user, ug, true, "gog", "steam")
+	f.checkAt(t, "followed", user, ug, "gog", OutcomeFound, "2")
+}
+
 // TestFindStorefronts: every Storefront that sells for the wanted Platforms is
 // looked at, whatever the user's defaults, and nothing is stored of it.
 func TestFindStorefronts(t *testing.T) {

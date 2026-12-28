@@ -18,7 +18,7 @@ We decided that `internal/pricetracking` is the only non-test Go code that write
 ## Considered options
 
 - **A row in the notifications' own tables instead of a mark on the Listing.** Rejected: it would have to be withdrawn when the sale ends or the user looks at the price, which only this module knows.
-- **Asking IGDB for a game's products whenever the chooser opens.** Rejected: IGDB is asked when products are looked for, which is when tracking starts when a tracked game is wanted on a Platform or from a Storefront it has no Listing for, and when the user chooses its Storefronts. The products are stored when it is tracked, so opening the chooser again costs no lookup.
+- **Asking IGDB for a game's products whenever the chooser opens.** Rejected: IGDB is asked when products are looked for, which is when tracking starts, when a tracked game is wanted on a Platform or from a Storefront it has no Listing for, and when the user chooses its Storefronts. The products are stored when it is tracked, so opening the chooser again costs no lookup.
 
 ## Consequences
 

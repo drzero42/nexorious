@@ -49,9 +49,21 @@ export function StorefrontsDialog({ userGameId, game, defaults, onClose }: Store
     .filter((s) => s.listings.length > 0 && !selected.includes(s.storefront))
     .map((s) => nameOf(s.storefront));
 
+  // Where the tracked game is found by now, but isn't followed yet.
+  const foundNow =
+    game.tracked &&
+    usable.some(
+      ({ storefront }) =>
+        selected.includes(storefront) &&
+        !game.sellers.some((s) => s.storefront === storefront && s.outcome === 'found'),
+    );
+
   const save = () => {
-    if (!touched) onClose();
-    else change.mutate({ kind: 'storefronts', storefronts: chosen }, { onSuccess: onClose });
+    if (!touched && !foundNow) return onClose();
+    change.mutate(
+      { kind: 'storefronts', storefronts: touched ? chosen : selected },
+      { onSuccess: onClose },
+    );
   };
 
   return (
