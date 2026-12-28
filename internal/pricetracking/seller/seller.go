@@ -97,7 +97,27 @@ func otherRegion(region string) string {
 	return "us"
 }
 
+// area is a part of the world with product IDs of its own: the deal region
+// asked about its products, and one to ask instead when that is the user's own,
+// empty when there is none.
+type area struct{ region, instead string }
+
+// elsewhere returns the deal regions asked about a product of one of areas that
+// can't be bought in region.
+func elsewhere(areas []area, region string) []string {
+	var out []string
+	for _, a := range areas {
+		if a.region == region {
+			a.region = a.instead
+		}
+		if a.region != "" {
+			out = append(out, a.region)
+		}
+	}
+	return out
+}
+
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop()}
+	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore()}
 }

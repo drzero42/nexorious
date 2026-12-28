@@ -48,6 +48,15 @@ var contract = map[string]known{
 		priced: "70010000036786", free: "70010000000458", unreleased: "70010000126832", gone: "70010000035704", unknown: "70019999999999",
 		restricted: "70010000063714", restrictedIn: "dk",
 	},
+	"playstation-store": {
+		region: "dk", search: "Elden Ring", title: "ELDEN RING",
+		priced:     "10000237/EP0001-PPSA01490_00-GAME000000000000",
+		free:       "228748/EP1464-PPSA01923_00-FNBNDL0000000000",
+		unreleased: "10018084/EP0082-PPSA37334_00-0230363907481835",
+		gone:       "234567/EP4497-CUSA18278_00-00000000000000N2",
+		unknown:    "99999999/EP0000-CUSA00000_00-0000000000000000",
+		restricted: "10002684/EP9000-PPSA21567_00-0000000000000000", restrictedIn: "us",
+	},
 }
 
 type noLimit struct{}

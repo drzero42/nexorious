@@ -57,11 +57,20 @@ func NewClient(rate Rate, limiter ratelimit.Limiter, transport http.RoundTripper
 // getJSON decodes the JSON answer to a GET of base with query into out. A 404
 // is errNotFound; any other status than 200 is a *statusError.
 func (c *Client) getJSON(ctx context.Context, base string, query url.Values, out any) error {
+	return c.getJSONWith(ctx, nil, base, query, out)
+}
+
+// getJSONWith is getJSON with more request headers. They can't replace the
+// User-Agent, which says the request is Nexorious.
+func (c *Client) getJSONWith(ctx context.Context, header http.Header, base string, query url.Values, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}
 	req.URL.RawQuery = query.Encode()
+	for name, values := range header {
+		req.Header[http.CanonicalHeaderKey(name)] = values
+	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json")
 	if strings.HasPrefix(req.URL.Path, c.prefix) {
