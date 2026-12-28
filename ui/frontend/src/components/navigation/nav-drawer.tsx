@@ -10,6 +10,7 @@ import { useNavItems } from './nav-items';
 import { NavLink } from './nav-link';
 import { NavSectionCollapsible } from './nav-section';
 import { VersionFooter } from './version-footer';
+import { useActiveNavHref } from './use-active-nav-href';
 import { useSupportLinks } from './use-support-links';
 import { useFooterNews } from './use-footer-news';
 
@@ -29,6 +30,7 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
   const { mainItems, adminSection, navHrefs } = useNavItems();
+  const activeHref = useActiveNavHref(navHrefs);
   const supportLinks = useSupportLinks();
 
   const handleNavigate = () => {
@@ -54,7 +56,13 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
       >
         <SheetHeader className="p-4">
           <SheetTitle>
-            <Link to="/games" onClick={handleNavigate} className="flex items-center gap-2">
+            <Link
+              to="/games"
+              // Not current on the pages under /games: a wishlisted game is not in the Library.
+              activeOptions={{ exact: true, includeSearch: false }}
+              onClick={handleNavigate}
+              className="flex items-center gap-2"
+            >
               <img src="/logo.svg" alt="" className="h-7 w-7" />
               {t('appName')}
             </Link>
@@ -66,7 +74,7 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
           <ul className="space-y-1">
             {mainItems.map((item) => (
               <li key={item.href}>
-                <NavLink {...item} navHrefs={navHrefs} onNavigate={handleNavigate} />
+                <NavLink {...item} activeHref={activeHref} onNavigate={handleNavigate} />
               </li>
             ))}
           </ul>
@@ -76,7 +84,7 @@ export function NavDrawer({ icon: Icon }: NavDrawerProps) {
             <div className="mt-6">
               <NavSectionCollapsible
                 {...adminSection}
-                navHrefs={navHrefs}
+                activeHref={activeHref}
                 onNavigate={handleNavigate}
               />
             </div>

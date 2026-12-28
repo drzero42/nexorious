@@ -21,6 +21,7 @@ vi.mock('./nav-items', () => ({
 }));
 vi.mock('./nav-link', () => ({ NavLink: () => null }));
 vi.mock('./nav-section', () => ({ NavSectionCollapsible: () => null }));
+vi.mock('./use-active-nav-href', () => ({ useActiveNavHref: () => undefined }));
 vi.mock('./use-support-links', () => ({
   useSupportLinks: () => [
     {

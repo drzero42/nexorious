@@ -6,8 +6,8 @@ import { NavLink } from './nav-link';
 import type { NavSection } from './types';
 
 interface NavSectionCollapsibleProps extends NavSection {
-  /** Every href in the navigation; see NavLink. */
-  navHrefs: readonly string[];
+  /** See NavLink. */
+  activeHref: string | undefined;
   onNavigate?: () => void;
   /** See NavLink: an icon rail between md and lg. */
   rail?: boolean;
@@ -19,7 +19,7 @@ export function NavSectionCollapsible({
   items,
   defaultOpen = false,
   needsAttention = false,
-  navHrefs,
+  activeHref,
   onNavigate,
   rail = false,
 }: NavSectionCollapsibleProps) {
@@ -70,7 +70,7 @@ export function NavSectionCollapsible({
         >
           {items.map((item) => (
             <li key={item.href}>
-              <NavLink {...item} navHrefs={navHrefs} onNavigate={onNavigate} rail={rail} />
+              <NavLink {...item} activeHref={activeHref} onNavigate={onNavigate} rail={rail} />
             </li>
           ))}
         </ul>

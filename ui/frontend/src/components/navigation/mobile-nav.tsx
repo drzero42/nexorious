@@ -19,7 +19,12 @@ export function MobileNav() {
       <div className="flex items-center gap-3">
         <NavDrawer icon={Menu} />
 
-        <Link to="/games" className="flex items-center gap-2 rounded-md text-base font-semibold">
+        <Link
+          to="/games"
+          // Not current on the pages under /games: a wishlisted game is not in the Library.
+          activeOptions={{ exact: true, includeSearch: false }}
+          className="flex items-center gap-2 rounded-md text-base font-semibold"
+        >
           <img src="/logo.svg" alt="" className="h-7 w-7" />
           {t('appName')}
         </Link>

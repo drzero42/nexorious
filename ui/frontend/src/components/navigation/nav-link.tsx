@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { cn } from '@/lib/utils';
 import { helpLinkProps } from '@/lib/help-links';
 import { NavBadge } from '@/components/ui/nav-badge';
@@ -6,12 +6,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { NavItem } from './types';
 
 interface NavLinkProps extends NavItem {
-  /**
-   * The href of every item in the navigation this link belongs to (the main
-   * items and the admin section). Only the longest href that matches the
-   * current path is active, so exactly one item is highlighted.
-   */
-  navHrefs: readonly string[];
+  /** The href of the item to highlight, if any; see useActiveNavHref. */
+  activeHref: string | undefined;
   onNavigate?: () => void;
   /**
    * In the desktop sidebar: between md and lg it is a 72px icon rail, where the
@@ -21,24 +17,6 @@ interface NavLinkProps extends NavItem {
   className?: string;
 }
 
-// `/admin` matches only itself: its children are items of their own.
-function matchesPath(href: string, pathname: string): boolean {
-  if (pathname === href) return true;
-  if (href === '/admin' || href === '/') return false;
-  return pathname.startsWith(href.endsWith('/') ? href : `${href}/`);
-}
-
-/** The href of the navigation item to mark active on `pathname`, if any. */
-function activeNavHref(pathname: string, navHrefs: readonly string[]): string | undefined {
-  let best: string | undefined;
-  for (const href of navHrefs) {
-    if (matchesPath(href, pathname) && (best === undefined || href.length > best.length)) {
-      best = href;
-    }
-  }
-  return best;
-}
-
 export function NavLink({
   href,
   label,
@@ -46,15 +24,14 @@ export function NavLink({
   badge,
   badgeHref,
   fullPage = false,
-  navHrefs,
+  activeHref,
   onNavigate,
   rail = false,
   className,
 }: NavLinkProps) {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
 
-  const isActive = activeNavHref(pathname, navHrefs) === href;
+  const isActive = href === activeHref;
 
   const handleBadgeClick = (e: React.MouseEvent) => {
     if (badgeHref) {
