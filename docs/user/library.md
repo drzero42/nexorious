@@ -135,9 +135,9 @@ Open the game and choose **Track prices**. The first time, a dialog asks for two
 - your **deal region**, the country whose prices you see
 - the **minimum discount** worth telling you about, which you can change for each game
 
-The game is followed on the platforms and storefronts its page shows. Until you choose others for a game, those are your defaults: PC (Windows), and every storefront Nexorious can follow prices on, including ones added later.
+The game is followed on the platforms and storefronts its page shows. Those are your defaults until you choose others for that game.
 
-You set your default platforms, storefronts and minimum discount in your profile, under **Price tracking**, where you also choose how often prices are checked: every hour, daily, weekly or only by hand. Once you choose default storefronts yourself, one added later isn't included until you add it. New defaults apply to the games you track from then on.
+You set your default platforms, storefronts and minimum discount in your profile, under **Price tracking**, where you also choose how often prices are checked: every hour, daily, weekly or only by hand. The default platform is PC (Windows) and the default storefronts are all those Nexorious can follow prices on, including ones added later, until you choose your own. New defaults apply to the games you track from then on.
 
 Nexorious then looks for the game on those storefronts. When it is sure of the product, it follows it at once. Otherwise the page shows **Choose a product**: pick one or more, such as the standard and the deluxe edition. **Find a product** opens the same list at any time, and can search with other words. A storefront without the game is shown as **Not found**, with a **Search** in case it goes by another name there.
 

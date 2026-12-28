@@ -17,7 +17,7 @@ interface DefaultFieldsProps {
   disabled?: boolean;
 }
 
-/** What to start tracking a game with, for the first-time dialog and the profile. */
+/** What to start tracking a game with, for the profile and its first-time dialog. */
 export function DefaultFields({ storefronts, value, onChange, disabled }: DefaultFieldsProps) {
   const { t } = useTranslation('games');
   const id = useId();

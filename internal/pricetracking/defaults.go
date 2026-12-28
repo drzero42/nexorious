@@ -20,7 +20,8 @@ const (
 )
 
 // Defaults are what a user starts tracking a game with, and how often their
-// prices are checked.
+// prices are checked. Defaults always fills in Storefronts and Platforms; to
+// SaveDefaults, nil leaves them as they are.
 type Defaults struct {
 	// Storefronts are the slugs of the Storefronts the user buys from.
 	Storefronts []string
