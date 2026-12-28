@@ -21,7 +21,10 @@ const recordEnv = "RECORD_SELLERS"
 
 // exchange is one recorded request and its answer.
 type exchange struct {
-	URL    string          `json:"url"`
+	URL string `json:"url"`
+	// Locale is the country and language a PlayStation Store request asks for,
+	// which is not in its URL.
+	Locale string          `json:"locale,omitempty"`
 	Status int             `json:"status"`
 	Body   json.RawMessage `json:"body"`
 }
@@ -36,6 +39,8 @@ type recording struct {
 	userAgent []string
 }
 
+func (e exchange) key() string { return e.URL + " " + e.Locale }
+
 // replay returns the recorded answers of the Seller named name.
 func replay(t *testing.T, name string) *recording {
 	t.Helper()
@@ -48,7 +53,7 @@ func replay(t *testing.T, name string) *recording {
 			t.Fatalf("read %s: %v", path, err)
 		}
 		for _, e := range all {
-			r.exchanges[e.URL] = e
+			r.exchanges[e.key()] = e
 		}
 	} else if !r.recording {
 		t.Fatalf("read recording: %v", err)
@@ -64,7 +69,7 @@ func (r *recording) save(path string) {
 	for _, e := range r.exchanges {
 		all = append(all, e)
 	}
-	slices.SortFunc(all, func(a, b exchange) int { return strings.Compare(a.URL, b.URL) })
+	slices.SortFunc(all, func(a, b exchange) int { return strings.Compare(a.key(), b.key()) })
 	b, err := json.MarshalIndent(all, "", " ")
 	if err != nil {
 		r.t.Fatalf("encode recording: %v", err)
@@ -78,7 +83,8 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.userAgent = append(r.userAgent, req.Header.Get("User-Agent"))
-	key := req.URL.String()
+	asked := exchange{URL: req.URL.String(), Locale: req.Header.Get(playStationLocaleHeader)}
+	key := asked.key()
 	if r.recording {
 		resp, err := http.DefaultTransport.RoundTrip(req)
 		if err != nil {
@@ -89,7 +95,8 @@ func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			return nil, err
 		}
-		r.exchanges[key] = exchange{URL: key, Status: resp.StatusCode, Body: trim(r.t, b)}
+		asked.Status, asked.Body = resp.StatusCode, trim(r.t, b)
+		r.exchanges[key] = asked
 	}
 	e, ok := r.exchanges[key]
 	if !ok {
@@ -120,6 +127,9 @@ var bulky = []string{
 	"facet", "facets", "relation_words", "relation_contents", "suggest_items", "text", "hcopy", "right", "sslurl", "siurl", "iurl",
 	"mvtype", "mvname", "mvurl", "mvsdates", "mvedates", "dcolors", "tag_name", "lang", "gold_point", "genre", "titlek", "maker",
 	"cero", "cdp", "cont", "pmode", "player", "_highlightResult", "renderingContent", "responseHeader",
+	// The PlayStation Store.
+	"descriptions", "compatibilityNotices", "contentRating", "combinedLocalizedGenres", "media", "telemetryData", "action",
+	"qualifications", "screenLanguages", "spokenLanguages", "personalizedMeta", "defaultProduct", "ownedTitles", "edition",
 }
 
 // trim removes the bulky parts of a recorded answer. An answer that is not

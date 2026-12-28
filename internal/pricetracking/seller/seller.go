@@ -99,5 +99,5 @@ func otherRegion(region string) string {
 
 // All returns every registered Seller, in the order they are shown.
 func All() []Seller {
-	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop()}
+	return []Seller{NewSteam(), NewGOG(), NewMicrosoftStore(), NewNintendoEShop(), NewPlayStationStore()}
 }

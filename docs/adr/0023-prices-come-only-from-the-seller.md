@@ -16,6 +16,12 @@ The `robots.txt` of `www.nintendo.com` also reserves Nintendo's rights against w
 
 Nintendo's catalogue for the Americas is a hosted search that answers only with a key. We ask it with the one Nintendo's store page gives every visitor. It is public and only allows searching, and requests still say they are Nexorious. Nintendo can change it without notice: the Nintendo eShop then isn't answering in the Americas, nor for products looked up there from elsewhere, until Nexorious is updated.
 
+## The PlayStation Store's terms and request IDs
+
+Sony's website terms forbid automated access to its site and services. The PlayStation Store Seller asks the public API behind the store's own pages all the same, without a sign-in. It looks up only products a user tracks or searched for, collects nothing else, and says it is Nexorious. We accept the risk that Sony objects or blocks it.
+
+That API answers only to request IDs on Sony's allowlist. Those of the three requests we make are built into Nexorious. When Sony retires one, the PlayStation Store isn't answering until Nexorious is updated; its products are never taken to be Gone.
+
 ## Considered options
 
 - **IsThereAnyDeal's API.** One integration would cover most PC stores. Rejected: it would hand one company every user's wishlist and make price tracking depend on its terms.
@@ -29,3 +35,5 @@ Nintendo's catalogue for the Americas is a hosted search that answers only with 
 - Steam's price answer has no currency, so the Steam Seller asks for the currency of each Deal region through one app that is priced in all of them.
 - Nintendo's Japanese catalogue doesn't tell a season pass from a game sold as a set with its DLC. Neither is found there, since DLC must never pass for the game.
 - Nintendo's price API still quotes prices for Russia, where its eShop has stopped selling. It is treated as a country without an eShop.
+- The PlayStation Store has prices only for a concept, a game with all its editions, so a product ID there carries its concept. A search names no concepts, so it looks up only the eight best matches.
+- The PlayStation Store's API still quotes prices for Russia, where Sony has stopped selling. It is treated as a country without a store.
