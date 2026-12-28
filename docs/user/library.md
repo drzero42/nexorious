@@ -128,7 +128,7 @@ A wishlisted game's page can [track its price](#tracking-prices) for you, and li
 
 ### Tracking prices
 
-Nexorious can follow the price of a wishlisted game on Steam, GOG and the Microsoft Store and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
+Nexorious can follow the price of a wishlisted game on Steam, GOG, the Microsoft Store and the Nintendo eShop and [notify you](notifications.md) when it is cheap enough. It asks the stores themselves, so no price site learns what you want to buy.
 
 Open the game and choose **Track prices**. The first time, a dialog asks for four things, which then apply to every game you track unless you choose otherwise for that game:
 
@@ -143,12 +143,21 @@ Nexorious then looks for the game on those storefronts. When it is sure of the p
 
 For each product the page shows the last price, the discount, when it was checked, and whether it is on target. A product is on target when it has at least the game's **minimum discount**, or costs no more than the **maximum price** you set for it. Either is enough.
 
-- **Wanted on** — the platforms you want this game on. They start as your default; **Change** chooses others for this game, tracked or not. Only products for one of them are followed. Steam and GOG games count for Windows, Mac and Linux alike, and a game you want only on a console isn't followed on either. The Microsoft Store sells games for Windows, Xbox One and Xbox Series X/S, some of them as separate products, and its PC games count for Windows only.
+- **Wanted on** — the platforms you want this game on. They start as your default; **Change** chooses others for this game, tracked or not. Only products for one of them are followed. Steam and GOG games count for Windows, Mac and Linux alike, and a game you want only on a console isn't followed on either. The Microsoft Store sells games for Windows, Xbox One and Xbox Series X/S, some of them as separate products, and its PC games count for Windows only. A Nintendo Switch game counts for Switch 2 as well, which plays it, but a Switch 2 game or Nintendo Switch 2 Edition counts for Switch 2 only.
 - **Buy from** — the storefronts to follow this game on. They start as your default too, and **Change** chooses others for this game, tracked or not. Nexorious looks for the game first, and you can only choose a storefront that has it. If you leave one out, the products you followed there go, with their maximum prices.
 - **Check now** — checks all your tracked games, without a notification. It is on your Wishlist page too, once you track a game.
 - **Not sold in your region** and **Not yet released** — the product is still followed, and pre-order prices count.
 - **No longer sold** — the store has withdrawn the product. Remove it, or find another one.
 - **Stop tracking** — drops the followed products and their maximum prices.
+
+The **Nintendo eShop** can be followed when your deal region is one of these. In any other, nothing is found there:
+
+- Europe, except countries where Nintendo has no eShop or has stopped selling, such as Ukraine and Russia
+- Australia, New Zealand, South Africa and Israel
+- the US, Canada, Mexico, Brazil, Argentina, Chile, Colombia and Peru
+- Japan, where games sold as a set with their DLC aren't found, and many games only by their Japanese title
+
+You always choose Nintendo eShop products yourself, with **Choose a product** or **Find a product**.
 
 You're told once per sale, and again only if the price drops further. A price you've already seen on the page isn't notified. If you change your deal region, the prices are looked up again there; a maximum price you set in another currency is ignored until you set a new one.
 

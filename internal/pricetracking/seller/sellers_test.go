@@ -28,6 +28,9 @@ func TestPrices_AmountsAndCurrency(t *testing.T) {
 		{NewMicrosoftStore(), "9N2S04LGXXH4", "dk", Price{Current: 7475, Regular: 29900, Currency: "DKK"}},
 		// Has a free trial.
 		{NewMicrosoftStore(), "9P0617LN3SF9", "dk", Price{Current: 28320, Regular: 35400, Currency: "DKK"}},
+		{NewNintendoEShop(), "70010000036786", "dk", Price{Current: 5025, Regular: 12600, Currency: "DKK"}},
+		{NewNintendoEShop(), "70010000105526", "us", Price{Current: 1799, Regular: 2999, Currency: "USD"}},
+		{NewNintendoEShop(), "70010000033130", "jp", Price{Current: 70000, Regular: 280000, Currency: "JPY"}},
 	}
 	for _, tc := range cases {
 		name := tc.seller.Facts().Name
@@ -148,6 +151,165 @@ func TestMicrosoftStore_SearchFindsOnlyGames(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].ID != "GAME00000001" {
 		t.Errorf("found %+v, want only the game", got)
+	}
+}
+
+// nintendoSearch returns what the Nintendo eShop finds, by ID.
+func nintendoSearch(t *testing.T, c *Client, title, region string) map[string]Product {
+	t.Helper()
+	found, err := NewNintendoEShop().Search(context.Background(), c, title, region)
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	out := map[string]Product{}
+	for _, p := range found {
+		out[p.ID] = p
+	}
+	return out
+}
+
+// TestNintendoEShop_Areas: every area has a catalogue and product IDs of its
+// own. Each search finds a Switch game, which Switch 2 plays too, and its
+// Switch 2 Edition, but not the edition's upgrade pack.
+func TestNintendoEShop_Areas(t *testing.T) {
+	both, only2 := []string{"nintendo-switch", "nintendo-switch-2"}, []string{"nintendo-switch-2"}
+	cases := []struct {
+		region, search         string
+		game, edition, upgrade string
+		page                   string
+	}{
+		{"dk", "Tears of the Kingdom", "70010000063715", "70010000096822", "70050000056808", "https://ec.nintendo.com/DK/en/titles/"},
+		{"us", "Hades II", "70010000060675", "70010000105526", "70050000062070", "https://ec.nintendo.com/US/en/titles/"},
+		{"mx", "Hades II", "70010000060675", "70010000105526", "70050000062070", "https://ec.nintendo.com/MX/es/titles/"},
+		{"jp", "HADES", "70010000103275", "70010000105970", "70050000061953", "https://ec.nintendo.com/JP/ja/titles/"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.region, func(t *testing.T) {
+			c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
+			found := nintendoSearch(t, c, tc.search, tc.region)
+			if p, ok := found[tc.upgrade]; ok {
+				t.Errorf("found the upgrade pack %+v", p)
+			}
+			priced := pricesByID(t, NewNintendoEShop(), c, []string{tc.game, tc.edition}, tc.region)
+			for id, platforms := range map[string][]string{tc.game: both, tc.edition: only2} {
+				p := priced[id]
+				if p.State != enum.ListingPriced || p.Title == "" || p.URL != tc.page+id || !slices.Equal(p.Platforms, platforms) {
+					t.Errorf("%s = %+v, want it priced for %v with its page", id, p, platforms)
+				}
+				f, ok := found[id]
+				if !ok || f.Price == nil || p.Price == nil || *f.Price != *p.Price || f.Title != p.Title || !slices.Equal(f.Platforms, platforms) {
+					t.Errorf("search found %+v, want %+v", f, p)
+				}
+			}
+		})
+	}
+}
+
+// TestNintendoEShop_EntryWithSeveralProducts: Europe names a game's upgrade
+// pack or its free Friend's Pass in the entry of the game, under its title.
+func TestNintendoEShop_EntryWithSeveralProducts(t *testing.T) {
+	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
+	const edition = "70010000096822" // the upgrade pack costs 75 kr.
+	if p := nintendoSearch(t, c, "Tears of the Kingdom", "dk")[edition]; p.Price == nil || p.Price.Regular != 59900 {
+		t.Errorf("the Switch 2 Edition = %+v, want 599 kr.", p)
+	}
+	const game, pass = "70010000097435", "70010000095423"
+	found := nintendoSearch(t, c, "Split Fiction", "dk")
+	if p := found[game]; p.State != enum.ListingPriced || p.Title != "SPLIT FICTION" {
+		t.Errorf("the game = %+v, want it priced", p)
+	}
+	if p, ok := found[pass]; ok {
+		t.Errorf("found the Friend's Pass as %+v", p)
+	}
+	// Sold only as a bundle, with a free Friend's Pass that is one too.
+	const bundle, bundlePass = "70070000015106", "70070000014920"
+	found = nintendoSearch(t, c, "It Takes Two", "dk")
+	if p := found[bundle]; p.State != enum.ListingPriced || p.Title != "It Takes Two" || p.URL != "https://ec.nintendo.com/DK/en/bundles/"+bundle {
+		t.Errorf("the bundle = %+v, want it priced with its page", p)
+	}
+	if p, ok := found[bundlePass]; ok {
+		t.Errorf("found the Friend's Pass as %+v", p)
+	}
+}
+
+// TestNintendoEShop_Bundles: a game sold with its DLC is found, DLC sold
+// together is not. Japan doesn't tell them apart, so none is found there.
+func TestNintendoEShop_Bundles(t *testing.T) {
+	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
+	found := nintendoSearch(t, c, "Fire Emblem Warriors Season Pass Bundle", "us")
+	if !slices.ContainsFunc(slices.Collect(maps.Values(found)), func(p Product) bool {
+		return p.Title == "Fire Emblem Warriors + Season Pass Bundle" && strings.HasPrefix(p.URL, "https://ec.nintendo.com/US/en/bundles/7007")
+	}) {
+		t.Errorf("no game with its season pass in %+v", found)
+	}
+	for _, p := range nintendoSearch(t, c, "Dead Cells: DLC Bundle", "us") {
+		if p.Title == "Dead Cells: DLC Bundle" {
+			t.Errorf("found DLC: %+v", p)
+		}
+	}
+	found = nintendoSearch(t, c, "ゼノブレイド3", "jp")
+	if len(found) == 0 {
+		t.Error("found nothing in Japan")
+	}
+	for id := range found {
+		if !strings.HasPrefix(id, "7001") {
+			t.Errorf("found a bundle in Japan: %+v", found[id])
+		}
+	}
+}
+
+// TestNintendoEShop_RegionWithoutShop: a Listing survives a deal region
+// without an eShop, and a search there asks for nothing.
+func TestNintendoEShop_RegionWithoutShop(t *testing.T) {
+	s := NewNintendoEShop()
+	for _, region := range []string{"ua", "in", "ru", "kr"} {
+		found, err := s.Search(context.Background(), NewClient(Rate{}, noLimit{}, answer(http.StatusInternalServerError, "")), "Hades", region)
+		if err != nil || len(found) != 0 {
+			t.Errorf("search in %s = %+v, %v, want nothing", region, found, err)
+		}
+	}
+	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
+	want := map[string]enum.ListingState{
+		"70010000063715": enum.ListingNotInRegion, // Europe
+		"70010000063714": enum.ListingNotInRegion, // the Americas
+		"70010000063713": enum.ListingNotInRegion, // Japan
+		"70010000035704": enum.ListingGone,
+	}
+	got := pricesByID(t, s, c, slices.Sorted(maps.Keys(want)), "ua")
+	for id, state := range want {
+		if p := got[id]; p.State != state || p.Price != nil || p.Title == "" || p.URL == "" {
+			t.Errorf("%s = %+v, want %s with its title and page", id, p, state)
+		}
+	}
+}
+
+// TestNintendoEShop_NotSoldAtHome: the countries asked elsewhere include
+// another one of the user's own area.
+func TestNintendoEShop_NotSoldAtHome(t *testing.T) {
+	for region, other := range map[string]string{"dk": "GB", "gb": "DE", "us": "CA", "mx": "US"} {
+		rt := roundTrip(func(r *http.Request) (*http.Response, error) {
+			q := r.URL.Query()
+			switch {
+			case r.URL.Host != "api.ec.nintendo.com":
+				return answer(http.StatusOK, `{"response":{"docs":[]},"hits":[],"result":{"items":[]}}`)(r)
+			case q.Get("country") == other:
+				return answer(http.StatusOK, `{"prices":[{"title_id":70010000000001,"sales_status":"unreleased"}]}`)(r)
+			}
+			return answer(http.StatusOK, `{"prices":[{"title_id":70010000000001,"sales_status":"not_found"}]}`)(r)
+		})
+		p := pricesByID(t, NewNintendoEShop(), NewClient(Rate{}, noLimit{}, rt), []string{"70010000000001"}, region)["70010000000001"]
+		if p.State != enum.ListingNotInRegion {
+			t.Errorf("in %s, sold in %s: %+v, want not sold in the region", region, other, p)
+		}
+	}
+}
+
+// TestNintendoEShop_CommandInSearch: Europe's search refuses "{!" and excludes
+// a word after "!".
+func TestNintendoEShop_CommandInSearch(t *testing.T) {
+	c := NewClient(Rate{}, noLimit{}, replay(t, "nintendo-eshop"))
+	if found := nintendoSearch(t, c, "{!Hades}", "dk"); found["70010000033132"].Title != "Hades" {
+		t.Errorf("no Hades in %+v", found)
 	}
 }
 

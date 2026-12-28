@@ -43,6 +43,11 @@ var contract = map[string]known{
 		priced: "9N2S04LGXXH4", free: "9MWBFDRGH1SW", unreleased: "9P4P8HDVHH2J", gone: "9P60KL3MHCNH", unknown: "ZZZZZZZZZZZZ",
 		restricted: "9NGN7D8GJN02", restrictedIn: "dk",
 	},
+	"nintendo-eshop": {
+		region: "dk", search: "Hades II", title: "Hades II",
+		priced: "70010000036786", free: "70010000000458", unreleased: "70010000126832", gone: "70010000035704", unknown: "70019999999999",
+		restricted: "70010000063714", restrictedIn: "dk",
+	},
 }
 
 type noLimit struct{}
